@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.117.1
+
+- **No Agora do CorrerIA** (1.53.0 ou mais novo), cada linha do InventarIA tem o ícone do que é: o consumível ou a garantia.
+
 ## 1.117.0
 
 - **No Agora do CorrerIA** (1.52.0 ou mais novo): o InventarIA aparece em **Hoje nos apps**. Mostra os consumíveis que acabaram (em vermelho) ou acabam nesta semana, pelo Dura até, e as garantias que acabam nos próximos 30 dias.

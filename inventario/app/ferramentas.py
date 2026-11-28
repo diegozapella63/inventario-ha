@@ -580,11 +580,11 @@ def _agora(srv) -> str:
             n = (date.fromisoformat(fim) - hoje).days if fim else None
             if n is not None and n <= AGORA_ACABA:
                 tom = "atrasado" if n < 0 else "hoje" if n == 0 else ""
-                itens.append((n, {"texto": nome, "detalhe": _dias_txt(n, "acabou", "acaba"), **({"tom": tom} if tom else {})}))
+                itens.append((n, {"texto": nome, "detalhe": _dias_txt(n, "acabou", "acaba"), **({"tom": tom} if tom else {}), "tipo": "consumivel"}))
         else:
             n = srv.warranty_days(it)
             if n is not None and 0 <= n <= AGORA_GARANTIA:
-                itens.append((n, {"texto": nome, "detalhe": "garantia " + _dias_txt(n, "acabou", "acaba"), **({"tom": "hoje"} if n == 0 else {})}))
+                itens.append((n, {"texto": nome, "detalhe": "garantia " + _dias_txt(n, "acabou", "acaba"), **({"tom": "hoje"} if n == 0 else {}), "tipo": "garantia"}))
     itens.sort(key=lambda x: x[0])
     return _json({"linhas": [x[1] for x in itens[:AGORA_MAX]], "total": len(itens)})
 

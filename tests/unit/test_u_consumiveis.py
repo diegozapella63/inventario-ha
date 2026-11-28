@@ -664,13 +664,13 @@ class Agora117(Base):
         with mock.patch.dict(os.environ, {"INV_HOJE": "2026-11-05"}):
             r = self.json("agora")
         self.assertEqual(r["linhas"], [
-            {"texto": "Creme velho", "detalhe": "acabou há 30 dias", "tom": "atrasado"}, {"texto": "Creme B", "detalhe": "acabou ontem", "tom": "atrasado"},
-            {"texto": "Creme hoje", "detalhe": "acaba hoje", "tom": "hoje"}, {"texto": "Creme A", "detalhe": "acaba em 6 dias"},
-            {"texto": "Lavadora Exemplo", "detalhe": "garantia acaba em 15 dias"}])
+            {"texto": "Creme velho", "detalhe": "acabou há 30 dias", "tom": "atrasado", "tipo": "consumivel"}, {"texto": "Creme B", "detalhe": "acabou ontem", "tom": "atrasado", "tipo": "consumivel"},
+            {"texto": "Creme hoje", "detalhe": "acaba hoje", "tom": "hoje", "tipo": "consumivel"}, {"texto": "Creme A", "detalhe": "acaba em 6 dias", "tipo": "consumivel"},
+            {"texto": "Lavadora Exemplo", "detalhe": "garantia acaba em 15 dias", "tipo": "garantia"}])
         self.assertEqual(r["total"], 5)
         self.assertEqual((F._dias_txt(1, "acabou", "acaba"), F._dias_txt(0, "acabou", "garantia acaba")), ("acaba amanhã", "garantia acaba hoje"))
         self.assertFalse(F.POR_NOME["agora"]["grava"])
         self.store.settings["consumiveis"] = False
         with mock.patch.dict(os.environ, {"INV_HOJE": "2026-11-20"}):
             r = self.json("agora")
-        self.assertEqual(r["linhas"], [{"texto": "Lavadora Exemplo", "detalhe": "garantia acaba hoje", "tom": "hoje"}], "os consumíveis desligados somem")
+        self.assertEqual(r["linhas"], [{"texto": "Lavadora Exemplo", "detalhe": "garantia acaba hoje", "tom": "hoje", "tipo": "garantia"}], "os consumíveis desligados somem")
