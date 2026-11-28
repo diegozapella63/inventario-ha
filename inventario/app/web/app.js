@@ -2804,7 +2804,8 @@
       <ul class="opts"><li${sensorsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="sensors-h">${oti("gauge")}Criar sensores</b><span>${sensorsOn() ? "Ligado." : "Desligado: nenhum sensor no Home Assistant."}</span></div>
         <div class="oa">${switchHtml("sensors-on", sensorsOn(), "sensors-h")}</div></li>
         ${sensorsOn() ? `<li class="sub"><div class="sub-box sensor-list">${[
-          ["sensor.inventaria_ia_hoje", "chamadas de IA hoje, com erros, cota e tokens estimados"],
+          // 1.116.1 (o PADROES.md: sem a IA, some tudo o que é dela): o sensor de IA só com o Usar IA ligado
+          ...(aiOn() ? [["sensor.inventaria_ia_hoje", "chamadas de IA hoje, com erros, cota e tokens estimados"]] : []),
           ...(newsOn() ? [["binary_sensor.inventaria_recall", "ligado com um recall nas Novidades"]] : []),
         ].map(([e, o]) => `<div class="sensor-row"><code>${e}</code><span>${o}</span></div>`).join("")}</div></li>` : ""}</ul>
     </section>` : ""}
@@ -2912,9 +2913,9 @@
       <p class="help">${MULTI_PICK ? "Backup em partes: escolha todas de uma vez." : "Backup em partes: uma de cada vez, começando pela parte 1."}</p>
     </section>
     <section class="panel" id="p-history">
-      <h2>${secIc("history")}Versões anteriores</h2>
+      <h2>${secIc("archive-restore")}Versões anteriores</h2>
       <p class="lead">Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 mais recentes.</p>
-      <div class="sec-acao"><button class="btn" data-act="versions">${ic("history")}Ver versões</button></div>
+      <div class="sec-acao"><button class="btn" data-act="versions">${ic("archive-restore")}Ver versões</button></div>
     </section>
     <section class="panel" id="p-where">
       <h2>${secIc("folder")}Onde ficam os dados</h2>
@@ -5910,7 +5911,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   async function openVersions() {
     const entry = openDialog({
       cls: "modal narrow", label: "Versões anteriores",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("history", `Versões anteriores`)}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("archive-restore", `Versões anteriores`)}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b" data-slot="versions"><p class="muted" style="margin:0">Carregando…</p></div></div>`,
     });
     const slot = $('[data-slot="versions"]', entry.dlg);

@@ -1240,8 +1240,10 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .area-tab th:first-child, .area-tab td:first-child { text-align: left; }
 
 /* Mais: o menu (Novidades, Relatório, Configurações) */
-.menu-list { list-style: none; margin: 22px 0 0; padding: 0; border-top: 1px solid var(--line); }
-.menu-row { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px 4px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+/* 1.116.1 (o PADROES.md, o Mais): um cartão, com a linha fina entre as linhas e nenhuma no fim */
+.menu-list { list-style: none; margin: 22px 0 0; padding: 0 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.menu-row { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px 4px; color: inherit; text-decoration: none; }
+.menu-list > li + li > .menu-row { border-top: 1px solid var(--line); }
 .menu-row:hover { background: var(--surface-2); }
 .menu-row .mb { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .menu-row b { font-size: 17px; font-weight: 600; }

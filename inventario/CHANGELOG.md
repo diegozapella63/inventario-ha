@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.116.1
+
+- **Mais** num cartão, com a linha fina entre as linhas, como nos outros apps.
+- O botão **Conversar**, no alto, é o balão redondo dos outros apps.
+- Com o **Usar IA** desligado, o sensor das chamadas de IA sai da lista dos Sensores (e do Home Assistant).
+- **Versões anteriores** com o ícone de restaurar, como nos outros apps.
+
 ## 1.116.0
 
 - **Mais coisas da tela pela IA do CorrerIA** (no WhatsApp, no Claude, no Gemini e na Conversa de lá): lançar no GerencIA o recebimento de um **vendido** e tirar um item dos Vendidos, **duplicar** um item, **tirar fotos** de um item, pôr a foto da conversa num **cômodo**, mudar a **ordem dos cômodos**, ver e mudar as **opções** (os tipos, as zonas, os consumíveis por cômodo, as novidades com o aviso e quem recebe, os apps do celular, o Valor de hoje e os sensores), renomear ou tirar um **app das novidades** e **fazer um backup**. Ex.: "duplica a cadeira da sala três vezes", "põe a cozinha em primeiro", "confere as novidades a cada 15 dias".
