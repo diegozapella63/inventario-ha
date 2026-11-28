@@ -18,7 +18,7 @@ OdisseIA", abra o código desse app e faça do mesmo jeito: os textos, os botõe
 | InventarIA | `inventario-ha` | inventário da casa | JavaScript puro e Python |
 | EconomIA | `economia-ha` | lista de compras e preços | uma página (`pagina/painel.html`, montada) e Python |
 | OdisseIA | `odisseia` (no GitHub, `OdisseIA`) | filmes, séries e jogos | JavaScript puro e Python |
-| CorrerIA | `correria-ha` (no GitHub, `CorrerIA-ha`) | os apps no WhatsApp, no Claude e no Gemini | JavaScript puro e Python |
+| CorrerIA | `correria-ha` (no GitHub, `CorrerIA-ha`) | os apps no WhatsApp e em qualquer IA com MCP | JavaScript puro e Python |
 
 O Home Assistant instala direto da branch `main`: o que está lá é o que a casa recebe.
 
@@ -101,16 +101,21 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Exportar** (`download`): uma linha por formato, com o ícone pequeno, o nome («Planilha (CSV)», «Dados completos
   (JSON)», «Tudo (ZIP)»), uma frase e o botão «Baixar CSV», «Baixar JSON» ou «Baixar ZIP», com contorno.
 - **Backup na pasta share** (`archive`): «Cópia completa em share/<app>. Os backups do Home Assistant também incluem o
-  <App>.»; o **Criar backup**, cheio na cor do app; embaixo, os backups (os últimos 10), cada um com a data («28/11/2026
-  às 15:37»), o tamanho e o nome do arquivo, e o **Restaurar** com contorno.
+  <App>.»; lado a lado, o **Criar backup**, cheio na cor do app, e o **Ver backups**, com contorno (o dono: "o restaurar
+  backup deve estar dentro de um botão de backups, igual o ver versões"), que abre a janela **Backups**: uma linha por
+  backup (os últimos 10), a data «às» hora em negrito («28/11/2026 às 15:37»), embaixo o tamanho e o nome do arquivo, e
+  o **Restaurar** com contorno; sem nenhum, «Ainda não há backups».
 - **Importar** (`upload`): o que o arquivo traz e o que acontece; o **Escolher arquivo**, com contorno.
 - **Versões anteriores** (`archive-restore`): «Uma cópia… a cada 10 minutos de uso e antes de importar, restaurar ou
   começar do zero. Ficam as 3 mais recentes.»; o **Ver versões**, com contorno, abre a janela **Versões anteriores**: uma
   linha por versão, a data «às» hora em negrito, embaixo o que ela tem e o porquê (automática, antes de importar, antes
   de restaurar, antes de começar do zero) e o **Restaurar** com contorno; sem nenhuma, «Ainda não há versões anteriores».
 - **Onde ficam os dados** (`database`): só o texto, com os caminhos em código.
-- **Começar do zero** (`trash`): o que apaga, o que fica e que uma cópia fica em Versões anteriores; o **Apagar tudo**, com
-  o contorno e o texto em vermelho.
+- **Começar do zero** (`trash`; o dono: "começar do zero é começar do zero mesmo, fora as configurações, o resto todo é
+  resetado"): apaga tudo, menos as configurações. Também sai o que o app pôs no Home Assistant (as tarefas das listas, os
+  compromissos e rotinas dos calendários), só das listas e calendários ligados nele; antes, a cópia em Versões anteriores
+  leva isso junto, e restaurar cria de novo. O texto diz isso numa frase; o **Apagar tudo**, com o contorno e o texto em
+  vermelho.
 - Restaurar, Importar e Apagar tudo pedem a confirmação antes; depois, o aviso curto («Versão restaurada»).
 
 **Seções e ícones**
@@ -138,6 +143,14 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 **Campos e botões**
 - Uma altura só, 50 px: botões, campos, caixas de seleção e escolhas em botões (ficam de fora os botões só com ícone, as
   linhas das listas, as chaves e as cores).
+- **A cor só no que importa** (o dono: "o certo é ter cor só na parte importante"): em cada cartão ou janela, um botão
+  só cheio na cor do app, o da ação principal (o **Criar backup**, o **Salvar**); os outros com contorno, o texto na cor
+  do texto.
+- **Apagar sempre em vermelho** (o dono: "botões de apagar devem ser sempre assim nesse tom vermelho"): todo botão que
+  apaga (Apagar, Apagar tudo, Apagar lista…) tem o contorno e o texto vermelhos, com a lixeira. Na confirmação, o
+  **Apagar** é o único vermelho; o **Cancelar** fica com contorno.
+- **Embaixo de uma chave**, uma frase do que o recurso faz (o dono: "em vez de escrever desligado, que é óbvio já que a
+  chave está desligada, colocar o que o recurso faz"); nunca «Ligado» nem «Desligado».
 - Botões de ação na largura do cartão no celular (dois lado a lado dividem a linha); no computador, com a largura fixa do
   app (250 ou 280 px). Botões lado a lado com o mesmo tamanho e alinhados; nada torto nem cortado.
 - Nas janelas, cada campo fecha pelo título (o aparelho lembra); fechado, o escolhido ou escrito aparece ao lado do
@@ -198,6 +211,29 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   avisos repetidos nem limites do app do celular (a aba Documentação pode explicar).
 - Palavras: **Apagar** (nunca Excluir); **Testar no meu celular**; **Home Assistant Cloud** (não Nabu Casa);
   **Nova conversa**; **Colar mensagem**, **Escolher fotos** (ou **Escolher fotos ou PDF**) e **Digitalizar com IA**.
+- **Os mesmos nomes em todos os apps** (o dono: "padronizar os nomes, em um app é criar backup, em outro é fazer
+  backup"): **Salvar**, **Cancelar**, **Apagar**, **Desfazer**, **Fechar**; **Nova <coisa>** (o + no fim da lista);
+  **Criar backup**, **Ver backups**, **Ver versões**, **Restaurar**, **Escolher arquivo**, **Baixar CSV**, **Baixar JSON**,
+  **Baixar ZIP**, **Apagar tudo**; **Selecionar**, **Alterar**, **Todos**. Uma palavra nova que vale em mais de um app
+  entra nesta lista.
+- O CorrerIA é descrito como os apps «no WhatsApp e em qualquer IA com MCP» (o dono: "serve para WhatsApp e qualquer
+  agente com MCP, não só Claude e Gemini"): nada de citar uma IA pelo nome como se fosse a única.
+
+**Como escrever** (o dono: "nossos textos escritos são muito IA… menos IA e mais humanos"). A base: a Linguagem Simples
+(a Política Nacional, Lei 15.263/2025, e a ABNT NBR ISO 24495-1: a informação fácil de achar, entender e usar), o
+clara, curta e útil do texto de interface e o guia da Wikipédia dos sinais de texto feito por IA.
+- Escreva como se fala com alguém da casa: «você», nunca «o usuário»; o verbo no começo dos botões (Salvar, Criar
+  backup).
+- Ordem direta (quem, faz, o quê) e voz ativa: «O app guarda uma cópia», não «Uma cópia é guardada pelo app».
+- Uma ideia por frase; até 20 palavras; a forma afirmativa («Fica em casa», não «Não sai de casa»).
+- A palavra comum, não a técnica: «apagar», não «remover permanentemente»; sigla só explicada.
+- O mais importante primeiro; o texto diz o que a pessoa precisa para decidir, e para ali.
+- Sem os vícios do texto de IA: o «não só… mas também», a lista de três só para soar bem, «vale destacar», «é importante
+  notar», «além disso» ou «ademais» abrindo frase, a frase que resume o que acabou de ser dito, o travessão (—) para dar
+  efeito, os elogios ao próprio app («poderoso», «incrível», «perfeito», «experiência»), o negrito espalhado, o emoji de
+  enfeite e a pergunta retórica.
+- O mesmo nome para a mesma coisa em toda a tela (a lista de **Palavras** acima).
+- Antes de publicar, leia em voz alta: se ninguém da casa falaria assim, reescreva mais curto.
 - Um site citado na tela é um link que abre o site (o nome, nunca o endereço escrito).
 - Em http (sem https) não há câmera, microfone nem área de transferência: explicar e oferecer escolher a foto.
 
