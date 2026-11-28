@@ -95,7 +95,7 @@ class Novidades(Base):
 class Lista(Base):
     def test_formato_do_contrato(self):
         fs = F.lista()
-        self.assertTrue(5 <= len(fs) <= 30)
+        self.assertTrue(5 <= len(fs) <= 50)
         nomes = [f["nome"] for f in fs]
         self.assertEqual(len(set(nomes)), len(nomes))
         for f in fs:
@@ -115,13 +115,16 @@ class Lista(Base):
         fs = F.lista()
         grava = [f["grava"] for f in fs]
         self.assertEqual(grava, sorted(grava), "primeiro as leituras, depois as gravações")
-        self.assertEqual([f["nome"] for f in fs if f["apaga"]], ["apagar_item", "editar_comodo", "categoria", "apagar_pesquisa"])
-        self.assertEqual([f["nome"] for f in fs if not f["grava"]], ["resumo", "buscar_itens", "novidades", "ver_item", "ler_arquivo", "avaliar", "pareceres", "recursos", "fipe", "tarefas_do_item", "vendas"])
+        self.assertEqual([f["nome"] for f in fs if f["apaga"]], ["apagar_item", "editar_comodo", "categoria", "apagar_pesquisa", "apagar_vendido", "tirar_fotos", "apps_novidades"])
+        self.assertEqual([f["nome"] for f in fs if not f["grava"]], ["resumo", "buscar_itens", "novidades", "ver_item", "ler_arquivo", "avaliar", "pareceres", "recursos", "fipe", "tarefas_do_item", "vendas", "opcoes"])
 
-    def test_nada_de_fotos_backups_ou_configuracoes(self):
+    def test_nada_de_chaves_senhas_nem_restaurar(self):
+        # 1.116.0: o backup e as opções passam pelo CorrerIA (o dono: o que a tela faz, uma ferramenta faz); as chaves, as
+        # senhas, o restaurar, o importar e o Começar do zero, não
         texto = json.dumps(F.lista(), ensure_ascii=False).lower()
-        for proibido in ("backup", "chave", "configura", "senha"):
+        for proibido in ("chave", "senha"):
             self.assertNotIn(proibido, texto)
+        self.assertFalse({"restaurar", "importar", "comecar_do_zero", "apagar_tudo"} & {f["nome"] for f in F.lista()})
         for f in F.lista():
             self.assertFalse({"foto", "fotos", "photos"} & set(f["entrada"]["properties"]))
 

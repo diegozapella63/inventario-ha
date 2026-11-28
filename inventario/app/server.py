@@ -6312,8 +6312,8 @@ def r_settings_get(h, query):
     h.send_json(STORE.settings)
 
 
-def r_settings_put(h, query):
-    body = h.read_body()
+def aplicar_ajustes(body) -> dict:
+    """Mais > Configurações (e as ferramentas do CorrerIA, 1.116.0): confere, grava e põe para andar o que cada opção liga."""
     if not isinstance(body, dict):
         raise ApiError(400, "Pedido inválido.")
     upd = {}  # confere tudo antes: um campo ruim não deixa os outros valendo pela metade
@@ -6374,7 +6374,11 @@ def r_settings_put(h, query):
         correria_publicar()
     if "ha_sensors" in upd or "ai" in upd or "news" in upd or "bens" in upd or "itens" in upd:  # cria ou tira os sensores na hora
         threading.Thread(target=publish_sensors if sensors_enabled() and ai_enabled() else remove_sensors, daemon=True).start()
-    h.send_json(STORE.settings)
+    return STORE.settings
+
+
+def r_settings_put(h, query):
+    h.send_json(aplicar_ajustes(h.read_body()))
 
 
 def r_relatorio_pdf(h, query):

@@ -240,5 +240,6 @@ class Ferramentas(Base):
         Gerencia.status = 400
         self.assertIn("não foi para o GerencIA: Coloque o valor.", self.chamar("marcar_vendido", {"id": self.it["id"], "valor": 10, "receber_no_gerencia": True}))
         nomes = [f["nome"] for f in F.lista()]
-        self.assertEqual(nomes[-3:], ["por_a_venda", "marcar_vendido", "desfazer_venda"])
+        i = nomes.index("por_a_venda")
+        self.assertEqual(nomes[i:i + 3], ["por_a_venda", "marcar_vendido", "desfazer_venda"])
         self.assertFalse(F.POR_NOME["vendas"]["grava"])

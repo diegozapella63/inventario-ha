@@ -133,6 +133,11 @@ FERRAMENTAS = [
      "descricao": "O que está à venda (com o preço pedido e o valor gravado) e os últimos vendidos (com o valor, o dia e se o "
                   "recebimento já foi para o GerencIA), como a tela Mais › Vendas.",
      "entrada": _obj({})},
+    {"nome": "opcoes", "titulo": "Opções do app", "grava": False,
+     "descricao": "As opções de agora do InventarIA (Mais › Configurações): os tipos (itens da casa, bens, consumíveis), as zonas, os "
+                  "consumíveis por cômodo, as novidades (e de quanto em quanto tempo, o aviso e quem recebe), os apps do celular, o "
+                  "Valor de hoje e os sensores. Mude com inventario_mudar_opcoes.",
+     "entrada": _obj({})},
     {"nome": "buscar_recursos", "titulo": "Buscar os recursos com IA", "grava": True,
      "descricao": "Busca na internet, com a IA do InventarIA, os recursos dos eletrônicos: sem ids, os que ainda não têm (o Os que "
                   "faltam da tela); com ids, os escolhidos (o Escolher quais), também os que já têm, que são buscados de novo. O mesmo "
@@ -230,7 +235,8 @@ FERRAMENTAS = [
     {"nome": "anexar_foto", "titulo": "Pôr a foto no item", "grava": True, "anexo": ["image/jpeg"],
      "descricao": "Guarda num item que já existe a foto que a pessoa acabou de mandar na conversa (a nota, o estado, a "
                   "etiqueta). Ache o item antes, com inventario_buscar_itens. Só serve logo depois de a pessoa mandar a foto.",
-     "entrada": _obj({"id": {"type": "string", "description": "O id ou o código do item (SAL-003)."}}, ["id"])},
+     "entrada": _obj({"id": {"type": "string", "description": "O id ou o código do item (SAL-003)."},
+                      "comodo": {"type": "string", "description": "Sem o id: a foto vai para as fotos deste cômodo (1.116.0)."}})},
     {"nome": "apagar_pesquisa", "titulo": "Apagar o que a IA buscou", "grava": True, "apaga": True,
      "descricao": "Apaga de um item o que a IA buscou na internet, como o Apagar da ficha: as novidades (não voltam nas próximas "
                   "conferências), os recursos (de um eletrônico; também nos outros cômodos com o mesmo equipamento) ou o parecer (de "
@@ -254,6 +260,41 @@ FERRAMENTAS = [
      "descricao": "Traz de volta ao inventário um item dos Vendidos (o id dele, que a ferramenta vendas mostra). O recebimento "
                   "que foi para o GerencIA não sai de lá.",
      "entrada": _obj({"id": {"type": "string", "description": "O id do item vendido."}}, ["id"])},
+    # 1.116.0 (a auditoria da tela contra as ferramentas; o dono: "Segue"): o que só a tela fazia
+    {"nome": "receber_venda", "titulo": "Lançar o recebimento de uma venda", "grava": True,
+     "descricao": "Lança no GerencIA o recebimento de um item vendido que ainda não foi lançado (o Lançar no GerencIA dos Vendidos), "
+                  "pelo valor e o dia da venda.",
+     "entrada": _obj({"id": {"type": "string", "description": "O id do item vendido (de inventario_vendas)."}}, ["id"])},
+    {"nome": "apagar_vendido", "titulo": "Apagar um vendido", "grava": True, "apaga": True,
+     "descricao": "Tira um item da lista dos Vendidos de vez (o Apagar dos Vendidos). O recebimento lançado no GerencIA não sai de lá.",
+     "entrada": _obj({"id": {"type": "string", "description": "O id do item vendido (de inventario_vendas)."}}, ["id"])},
+    {"nome": "duplicar_item", "titulo": "Duplicar item", "grava": True,
+     "descricao": "Cria uma cópia de um item (o Duplicar da ficha): o mesmo nome, a categoria, o valor, a quantidade, os detalhes e as "
+                  "fotos, no mesmo cômodo e na mesma zona, ou nos que vierem. Com vezes, várias cópias.",
+     "entrada": _obj({"id": _ID, "nome": {"type": "string", "description": "O nome da cópia (padrão: o mesmo)."},
+                      "comodo": {"type": "string"}, "zona": {"type": "string"}, "vezes": {"type": "integer", "minimum": 1, "maximum": 10}}, ["id"])},
+    {"nome": "tirar_fotos", "titulo": "Tirar fotos de um item", "grava": True, "apaga": True,
+     "descricao": "Tira fotos de um item: as de número tal (1 é a primeira) ou todas.",
+     "entrada": _obj({"id": _ID, "quais": {"type": "array", "items": {"type": "integer", "minimum": 1}}, "todas": {"type": "boolean"}}, ["id"])},
+    {"nome": "ordenar_comodos", "titulo": "Mudar a ordem dos cômodos", "grava": True,
+     "descricao": "Põe um cômodo numa posição da lista (1 é o primeiro), como o Organizar de Cômodos. Bens e Consumíveis ficam sempre no fim.",
+     "entrada": _obj({"comodo": {"type": "string"}, "posicao": {"type": "integer", "minimum": 1}}, ["comodo", "posicao"])},
+    {"nome": "mudar_opcoes", "titulo": "Mudar opções", "grava": True,
+     "descricao": "Muda opções de Mais › Configurações (só o que for mandado): itens_da_casa, bens, consumiveis (pelo menos um fica "
+                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, valor_de_hoje (o do GerencIA), sensores e, das "
+                  "novidades, conferir_a_cada (0, 7, 15 ou 30 dias), avisar_no_celular, horario (HH:MM, de meia em meia hora) e aviso_para (as pessoas).",
+     "entrada": _obj({k: {"type": "boolean"} for k in ("itens_da_casa", "bens", "consumiveis", "zonas", "consumiveis_por_comodo", "novidades",
+                                                       "apps_do_celular", "valor_de_hoje", "sensores", "avisar_no_celular")} | {
+                     "conferir_a_cada": {"type": "integer", "enum": [0, 7, 15, 30]}, "horario": {"type": "string", "description": "HH:MM"},
+                     "aviso_para": {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa."}})},
+    {"nome": "apps_novidades", "titulo": "Apps do celular nas novidades", "grava": True, "apaga": True,
+     "descricao": "Os apps do celular que as Novidades acompanham (Apps detectados): listar, renomear (o nome na tela e nos avisos; vazio volta ao de antes) ou apagar da lista.",
+     "entrada": _obj({"acao": {"type": "string", "enum": ["listar", "renomear", "apagar"]}, "app": {"type": "string", "description": "O nome ou o pacote do app."},
+                      "novo_nome": {"type": "string"}}, ["acao"])},
+    {"nome": "fazer_backup", "titulo": "Fazer backup", "grava": True,
+     "descricao": "Salva um backup do InventarIA (os cômodos, os itens e as fotos) na pasta share do Home Assistant (o Backup de Mais › "
+                  "Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.",
+     "entrada": _obj({})},
 ]
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 
@@ -1370,6 +1411,180 @@ def _marcar_vendido(srv, a, quem) -> str:
     return txt
 
 
+def _vendido(srv, a) -> dict:
+    alvo = str(a.get("id") or "").strip()
+    vend = srv.STORE.sold_item(alvo) or next((i for i in srv.STORE.sold() if srv.fold(i.get("name") or "") == srv.fold(alvo)), None)
+    if not vend:
+        raise ErroFerramenta("Esse item não está nos vendidos. A ferramenta vendas mostra os ids.")
+    return vend
+
+
+def _receber_venda(srv, a) -> str:
+    """O Lançar no GerencIA dos Vendidos (o r_sold_receber): o recebimento pelo valor e o dia da venda."""
+    vend = _vendido(srv, a)
+    if vend.get("soldReceived"):
+        raise ErroFerramenta(f"O recebimento de {vend.get('name')} já foi lançado no GerencIA.")
+    if not srv.gerencia_recebe():
+        raise ErroFerramenta("O GerencIA não está ligado para receber (a integração do GerencIA desligada ou numa versão anterior à 1.102.0).")
+    srv.gerencia_receber(vend)
+    srv.STORE.mark_received(vend["id"], "gerencia")
+    return f"Recebimento lançado no GerencIA: {vend.get('name')} ({srv._money(vend.get('soldValue') or 0)})."
+
+
+def _apagar_vendido(srv, a, quem) -> str:
+    vend = _vendido(srv, a)
+    srv.STORE.delete_sold(vend["id"])
+    return f"Tirado dos Vendidos: {vend.get('name')}." + (" O recebimento lançado no GerencIA continua lá." if vend.get("soldReceived") else "")
+
+
+COPIA = ("zone", "name", "details", "cat", "qty", "value", "photos", "photoSrc", "flag", "dur", "usedIn", "warranty", "fipe", "fipeYear", "source")
+
+
+def _duplicar_item(srv, a, quem) -> str:
+    """O Duplicar da ficha (o openEditor com dup do app.js): os mesmos campos, num item novo."""
+    it = _achar_item(srv, a.get("id"))
+    room = srv.STORE.room(it["room"])
+    if a.get("comodo") not in (None, ""):
+        room = _achar_comodo(srv, a.get("comodo"))
+        if isinstance(room, str):
+            raise ErroFerramenta(room)
+        if (room.get("kind") == "consumiveis") != (srv.STORE.room(it["room"]).get("kind") == "consumiveis"):
+            raise ErroFerramenta("Um consumível se duplica nos Consumíveis, e um item da casa num cômodo da casa.")
+    vezes = a.get("vezes") if isinstance(a.get("vezes"), int) and not isinstance(a.get("vezes"), bool) else 1
+    if not 1 <= vezes <= 10:
+        raise ErroFerramenta("vezes: de 1 a 10.")
+    corpo = {k: it[k] for k in COPIA if it.get(k) not in (None, "", [])}
+    corpo["room"] = room["id"]
+    if a.get("nome") not in (None, ""):
+        corpo["name"] = a["nome"]
+    if a.get("zona") is not None:
+        corpo["zone"] = a["zona"]
+    elif room["id"] != it["room"]:
+        corpo.pop("zone", None)
+    feitos = srv.STORE.create_items([dict(corpo) for _ in range(vezes)], quem)
+    return (f"{'Cópia criada' if vezes == 1 else f'{vezes} cópias criadas'} de {it.get('name')}: "
+            + ", ".join(_frase(srv, x) for x in feitos) + ".")
+
+
+def _tirar_fotos(srv, a, quem) -> str:
+    it = _achar_item(srv, a.get("id"))
+    fotos = list(it.get("photos") or [])
+    if not fotos:
+        raise ErroFerramenta(f"{it.get('name')} não tem fotos.")
+    if a.get("todas") is True:
+        fica = []
+    else:
+        quais = sorted({int(n) for n in a.get("quais") or [] if isinstance(n, int) and not isinstance(n, bool)})
+        if not quais:
+            raise ErroFerramenta(f"Diga quais (os números, de 1 a {len(fotos)}) ou todas true.")
+        fora = [n for n in quais if not 1 <= n <= len(fotos)]
+        if fora:
+            raise ErroFerramenta(f"{it.get('name')} tem {'1 foto' if len(fotos) == 1 else f'{len(fotos)} fotos'}: a {fora[0]} não existe.")
+        fica = [f for k, f in enumerate(fotos) if k + 1 not in quais]
+    srv.STORE.update_item(it["id"], {"photos": fica}, quem)
+    t = len(fotos) - len(fica)
+    return f"{'1 foto tirada' if t == 1 else f'{t} fotos tiradas'} de {it.get('name')} ({srv.STORE.tag(it)})" + (f"; {'fica 1' if len(fica) == 1 else f'ficam {len(fica)}'}." if fica else ".")
+
+
+def _ordenar_comodos(srv, a, quem) -> str:
+    """O Organizar de Cômodos (o room-up e o room-down da tela, o reorder_rooms): as áreas do app ficam no fim."""
+    room = _achar_comodo(srv, a.get("comodo"))
+    if isinstance(room, str) or _area(room):
+        raise ErroFerramenta("Bens e Consumíveis ficam sempre no fim: só os cômodos da casa mudam de lugar.")
+    casa = [r for r in sorted(srv.STORE.data["rooms"], key=lambda r: r.get("order", 0)) if not r.get("kind")]
+    pos = a.get("posicao")
+    if not isinstance(pos, int) or isinstance(pos, bool) or pos < 1:
+        raise ErroFerramenta("posicao: 1 é o primeiro.")
+    pos = min(pos, len(casa))
+    ids = [r["id"] for r in casa if r["id"] != room["id"]]
+    ids.insert(pos - 1, room["id"])
+    srv.STORE.reorder_rooms(ids + [r["id"] for r in srv.STORE.data["rooms"] if r.get("kind")])
+    nomes = [next(r.get("name") for r in srv.STORE.data["rooms"] if r["id"] == i) for i in ids]
+    return f"{room.get('name')} agora é o {pos}º. A ordem: " + ", ".join(nomes) + "."
+
+
+OPCOES = (("itens_da_casa", "itens"), ("bens", "bens"), ("consumiveis", "consumiveis"), ("zonas", "zones"),
+          ("consumiveis_por_comodo", "cons_comodo"), ("novidades", "news"), ("apps_do_celular", "news_apps"),
+          ("valor_de_hoje", "deprec"), ("sensores", "ha_sensors"), ("avisar_no_celular", "news_aviso"))
+
+
+def _opcoes(srv, a) -> str:
+    st = srv.STORE.settings
+    try:
+        pessoas = srv.news_people()
+    except Exception:  # noqa: BLE001  o Home Assistant fora do ar: sem os nomes
+        pessoas = []
+    nome = lambda pid: next((p["name"] for p in pessoas if p["id"] == pid), pid)  # noqa: E731
+    out = {k: (st.get(s) is True if s not in ("itens", "bens") else st.get(s) is not False) for k, s in OPCOES}
+    out.update({"itens_da_casa": srv.itens_enabled(), "bens": srv.bens_enabled(), "consumiveis": srv.consumiveis_enabled(), "zonas": srv.zones_enabled(),
+                "conferir_a_cada": st.get("news_every") or 0, "horario": st.get("news_hora") or "09:00",
+                "aviso_para": [nome(p) for p in st.get("news_para") or []] or "todas as pessoas", "usar_ia": srv.ai_enabled()})
+    return json.dumps(out, ensure_ascii=False)
+
+
+def _mudar_opcoes(srv, a) -> str:
+    corpo, mud = {}, []
+    for k, s in OPCOES:
+        if k in a:
+            if not isinstance(a[k], bool):
+                raise ErroFerramenta(f"{k}: true ou false.")
+            corpo[s] = a[k]
+            mud.append(f"{k.replace('_', ' ')} {'ligado' if a[k] else 'desligado'}")
+    if "conferir_a_cada" in a:
+        corpo["news_every"] = a["conferir_a_cada"]
+        mud.append(f"conferir as novidades {'a cada ' + str(a['conferir_a_cada']) + ' dias' if a['conferir_a_cada'] else 'só quando pedir'}")
+    if "horario" in a:
+        h = str(a["horario"] or "").strip()
+        if not re.fullmatch(r"([01]\d|2[0-3]):(00|30)", h):
+            raise ErroFerramenta("horario: HH:MM, de meia em meia hora (como 09:30).")
+        corpo["news_hora"] = h
+        mud.append(f"às {h}")
+    if "aviso_para" in a:
+        if not isinstance(a["aviso_para"], list):
+            raise ErroFerramenta("aviso_para: a lista das pessoas.")
+        pessoas = srv.news_people()
+        ids = []
+        for v in a["aviso_para"]:
+            n = srv.fold(str(v or ""))
+            p = next((p for p in pessoas if srv.fold(p["name"]) == n), None) or next((p for p in pessoas if n and srv.fold(p["name"]).split(" ")[0] == n), None)
+            if not p:
+                raise ErroFerramenta(f"aviso_para: {v} não é uma pessoa da casa. As pessoas: {', '.join(p['name'] for p in pessoas) or 'nenhuma'}.")
+            if p["id"] not in ids:
+                ids.append(p["id"])
+        corpo["news_para"] = ids
+        mud.append("o aviso vai para " + (", ".join(next(p["name"] for p in pessoas if p["id"] == i) for i in ids) or "ninguém"))
+    if not mud:
+        raise ErroFerramenta("Nada a mudar: mande ao menos uma opção. As de agora estão em inventario_opcoes.")
+    srv.aplicar_ajustes(corpo)
+    return "Opções mudadas: " + "; ".join(mud) + "."
+
+
+def _apps_novidades(srv, a) -> str:
+    srv.need_apps_on()
+    apps = srv.apps_read()["apps"]
+    n = srv.news_read()
+    nomes = {p: srv.app_name(p, apps, n.get("apps_triagem"), n.get("apps_nomes")) for p in apps}
+    if a.get("acao") == "listar":
+        return ("Apps acompanhados: " + "; ".join(f"{v} ({p})" for p, v in sorted(nomes.items(), key=lambda x: srv.fold(x[1])))) if nomes else "Nenhum app acompanhado ainda."
+    v = str(a.get("app") or "").strip()
+    pkg = v if v in apps else next((p for p, nm in nomes.items() if srv.fold(nm) == srv.fold(v)), None)
+    if not pkg:
+        raise ErroFerramenta(f"App não encontrado: {v or '(vazio)'}. Os apps: {', '.join(sorted(nomes.values())) or 'nenhum'}.")
+    if a.get("acao") == "apagar":
+        srv.app_remove(pkg)
+        return f"App tirado das novidades: {nomes[pkg]}. Volta se for usado de novo no celular."
+    if a.get("acao") != "renomear":
+        raise ErroFerramenta("acao: listar, renomear ou apagar.")
+    srv.app_rename({"pacote": pkg, "nome": a.get("novo_nome") or ""})
+    novo = " ".join(str(a.get("novo_nome") or "").split())
+    return f"{nomes[pkg]} agora se chama {novo}." if novo else f"{nomes[pkg]} volta ao nome de antes."
+
+
+def _fazer_backup(srv, a) -> str:
+    b = srv.create_backup()
+    return f"Backup salvo em share/inventario/{b.get('name') if isinstance(b, dict) else b}."
+
+
 def _desfazer_venda(srv, a, quem) -> str:
     alvo = str(a.get("id") or "").strip()
     vend = srv.STORE.sold_item(alvo) or next((i for i in srv.STORE.sold() if srv.fold(i.get("name") or "") == srv.fold(alvo)), None)
@@ -1481,7 +1696,19 @@ def _foto_do_anexo(srv, anexo) -> str:
 
 
 def _anexar_foto(srv, a, quem, anexo) -> str:
-    """1.93.0: a foto da conversa num item que já existe (como o Adicionar foto da ficha)."""
+    """1.93.0: a foto da conversa num item que já existe (como o Adicionar foto da ficha); 1.116.0: ou num cômodo (comodo,
+    sem o id), como o Adicionar foto do Editar cômodo."""
+    if not str(a.get("id") or "").strip():
+        if not str(a.get("comodo") or "").strip():
+            raise ErroFerramenta("Diga o item (id) ou o cômodo (comodo).")
+        with srv.STORE.lock:
+            room = _achar_comodo(srv, a.get("comodo"))
+            if isinstance(room, str) or _area(room):
+                raise ErroFerramenta("A foto vai para um cômodo da casa, não para uma área do app.")
+            arquivo = _foto_do_anexo(srv, anexo)
+            room = srv.STORE.add_room_photo(room["id"], {"file": arquivo})
+            n = len(room.get("photos") or [])
+            return f"Foto guardada no cômodo {room.get('name')}: agora {'tem 1 foto' if n == 1 else f'tem {n} fotos'}."
     with srv.STORE.lock:
         it = _achar_item(srv, a.get("id"))
         arquivo = _foto_do_anexo(srv, anexo)
@@ -1559,6 +1786,12 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None) -> str:
                     "conferir_novidades": _conferir_novidades}[nome](srv, a)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
+    if nome in ("receber_venda", "opcoes", "mudar_opcoes", "apps_novidades", "fazer_backup"):  # 1.116.0: fora da trava do Store
+        try:
+            return {"receber_venda": _receber_venda, "opcoes": _opcoes, "mudar_opcoes": _mudar_opcoes, "apps_novidades": _apps_novidades,
+                    "fazer_backup": _fazer_backup}[nome](srv, a)
+        except srv.ApiError as e:
+            raise ErroFerramenta(e.msg) from None
     if nome == "marcar_vendido":  # 1.115.0: pode falar com o GerencIA, fora da trava do Store
         try:
             return _marcar_vendido(srv, a, quem)
@@ -1593,7 +1826,8 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None) -> str:
                 return _vendas(srv)
             faz = {"cadastrar_itens": _cadastrar, "editar_item": _editar, "mover_itens": _mover, "apagar_item": _apagar,
                    "alterar_itens": _alterar_itens, "novo_comodo": _novo_comodo, "comprei": _comprei, "editar_comodo": _editar_comodo, "categoria": _categoria,
-                   "por_a_venda": _por_a_venda, "desfazer_venda": _desfazer_venda}[nome]
+                   "por_a_venda": _por_a_venda, "desfazer_venda": _desfazer_venda, "apagar_vendido": _apagar_vendido,
+                   "duplicar_item": _duplicar_item, "tirar_fotos": _tirar_fotos, "ordenar_comodos": _ordenar_comodos}[nome]
             return faz(srv, a, quem)
     except srv.ApiError as e:  # as regras do Store (nome obrigatório, valor, cômodo que não existe…) viram 400 para a IA
         raise ErroFerramenta(e.msg) from None
