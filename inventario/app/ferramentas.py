@@ -55,6 +55,10 @@ FERRAMENTAS = [
                   "nome), os itens mais valiosos e os últimos cadastrados. "
                   "Comece por aqui: os ids servem nas outras ferramentas.",
      "entrada": _obj({})},
+    {"nome": "agora", "titulo": "O que vale agora", "grava": False,
+     "descricao": "Em poucas linhas, o que precisa de atenção agora: os consumíveis que acabaram ou acabam nesta semana e as "
+                  "garantias que acabam nos próximos 30 dias, os mais urgentes primeiro. Para os detalhes, use inventario_buscar_itens.",
+     "entrada": _obj({})},
     {"nome": "buscar_itens", "titulo": "Buscar itens", "grava": False,
      "descricao": "Busca itens por texto (todas as palavras, sem ligar para acentos, no nome, nos detalhes, na observação, no "
                   "código, no cômodo, na categoria e na zona), cômodo, zona, categoria e faixa de valor. Devolve quantos achou, a soma dos valores e os itens (id, código, nome, cômodo, "
@@ -296,6 +300,10 @@ FERRAMENTAS = [
                   "Configurações › Dados). Restaurar, importar e começar do zero, só pela tela.",
      "entrada": _obj({})},
 ]
+# 1.117.0: o agora, para o Agora do CorrerIA
+AGORA_MAX = 8
+AGORA_ACABA = 7
+AGORA_GARANTIA = 30
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 
 
@@ -549,6 +557,37 @@ def _quem(pessoa, cliente) -> str | None:
 
 
 # ---------------------------------------------------------------- leitura
+
+def _dias_txt(n: int, passado: str, futuro: str) -> str:
+    """«acabou ontem», «acabou há 3 dias», «acaba hoje», «acaba amanhã», «acaba em 5 dias»."""
+    if n < 0:
+        return f"{passado} ontem" if n == -1 else f"{passado} há {-n} dias"
+    return f"{futuro} hoje" if n == 0 else f"{futuro} amanhã" if n == 1 else f"{futuro} em {n} dias"
+
+
+def _agora(srv) -> str:
+    """1.117.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire
+    uma centralzinha de infos"): o que vale agora, em linhas curtas, para o Agora do CorrerIA: {linhas: [{texto, detalhe?,
+    tom?: atrasado|hoje}], total}. Os consumíveis que acabaram ou acabam em AGORA_ACABA dias (pelo Dura até) e as garantias
+    que acabam em AGORA_GARANTIA dias; o que já passou primeiro, depois o de hoje, depois o resto pela data."""
+    from datetime import date
+    hoje = srv.news_today()
+    itens = []
+    for it in srv.visible_data()[1]:
+        nome = " ".join(str(it.get("name") or "").split())[:90] or "(sem nome)"
+        if _eh_cons(srv, it):
+            fim = srv.dur_until(it)
+            n = (date.fromisoformat(fim) - hoje).days if fim else None
+            if n is not None and n <= AGORA_ACABA:
+                tom = "atrasado" if n < 0 else "hoje" if n == 0 else ""
+                itens.append((n, {"texto": nome, "detalhe": _dias_txt(n, "acabou", "acaba"), **({"tom": tom} if tom else {})}))
+        else:
+            n = srv.warranty_days(it)
+            if n is not None and 0 <= n <= AGORA_GARANTIA:
+                itens.append((n, {"texto": nome, "detalhe": "garantia " + _dias_txt(n, "acabou", "acaba"), **({"tom": "hoje"} if n == 0 else {})}))
+    itens.sort(key=lambda x: x[0])
+    return _json({"linhas": [x[1] for x in itens[:AGORA_MAX]], "total": len(itens)})
+
 
 def _resumo(srv) -> str:
     rooms, items = srv.visible_data(consumiveis=False)  # o patrimônio; os consumíveis vêm à parte, no fim
@@ -1816,6 +1855,8 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None) -> str:
         with srv.STORE.lock:
             if nome == "resumo":
                 return _resumo(srv)
+            if nome == "agora":
+                return _agora(srv)
             if nome == "buscar_itens":
                 return _buscar(srv, a)
             if nome == "ver_item":

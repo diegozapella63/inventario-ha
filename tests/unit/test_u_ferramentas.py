@@ -116,7 +116,7 @@ class Lista(Base):
         grava = [f["grava"] for f in fs]
         self.assertEqual(grava, sorted(grava), "primeiro as leituras, depois as gravações")
         self.assertEqual([f["nome"] for f in fs if f["apaga"]], ["apagar_item", "editar_comodo", "categoria", "apagar_pesquisa", "apagar_vendido", "tirar_fotos", "apps_novidades"])
-        self.assertEqual([f["nome"] for f in fs if not f["grava"]], ["resumo", "buscar_itens", "novidades", "ver_item", "ler_arquivo", "avaliar", "pareceres", "recursos", "fipe", "tarefas_do_item", "vendas", "opcoes"])
+        self.assertEqual([f["nome"] for f in fs if not f["grava"]], ["resumo", "agora", "buscar_itens", "novidades", "ver_item", "ler_arquivo", "avaliar", "pareceres", "recursos", "fipe", "tarefas_do_item", "vendas", "opcoes"])
 
     def test_nada_de_chaves_senhas_nem_restaurar(self):
         # 1.116.0: o backup e as opções passam pelo CorrerIA (o dono: o que a tela faz, uma ferramenta faz); as chaves, as

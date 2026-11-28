@@ -6701,7 +6701,8 @@ def r_ferramentas_usar(h, query):
     cliente = " ".join(str(corpo.get("cliente") or "").split())[:40] or "CorrerIA"
     pessoa = corpo.get("pessoa") if isinstance(corpo.get("pessoa"), dict) else {}
     try:
-        write_json_atomic(os.path.join(DATA_DIR, "correria_uso.json"), {"app": cliente, "em": now_iso(), "nome": nome[:40]})
+        if nome != "agora":  # 1.117.0: o Agora do CorrerIA pede a cada minuto: não conta como uso
+            write_json_atomic(os.path.join(DATA_DIR, "correria_uso.json"), {"app": cliente, "em": now_iso(), "nome": nome[:40]})
     except OSError:
         pass
     try:

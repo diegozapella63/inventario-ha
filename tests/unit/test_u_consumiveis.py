@@ -647,3 +647,30 @@ class AcabaEmDias(Base):
             self.erro("buscar_itens", {"acaba_em_dias": ruim}, "acaba_em_dias")
         self.erro("buscar_itens", {"ordem": "x"}, "acaba")
         self.assertNotIn(d["id"], [i["id"] for i in self.json("buscar_itens", {"acaba_em_dias": 3650})["itens"]])
+
+
+class Agora117(Base):
+    """1.117.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire
+    uma centralzinha de infos"): o agora, para o Agora do CorrerIA."""
+
+    def test_os_que_acabam_e_as_garantias(self):
+        cremes = [self.consumivel(n, dur=d) for n, d in (("Creme A", 10), ("Creme B", 3), ("Creme hoje", 4), ("Creme C", 200), ("Creme velho", 5))]
+        for it, quando in zip(cremes, ("2026-11-01", "2026-11-01", "2026-11-01", "2026-11-01", "2026-10-01")):
+            self.store.item(it["id"])["durAt"] = quando + "T08:00:00"
+        self.consumivel("Sem duração")
+        sala = next(r for r in self.store.data["rooms"] if not r.get("kind"))
+        self.store.create_items([{"room": sala["id"], "name": "Lavadora Exemplo", "warranty": "2026-11-20"},
+                                 {"room": sala["id"], "name": "Forno Exemplo", "warranty": "2027-06-01"}], "Ana")
+        with mock.patch.dict(os.environ, {"INV_HOJE": "2026-11-05"}):
+            r = self.json("agora")
+        self.assertEqual(r["linhas"], [
+            {"texto": "Creme velho", "detalhe": "acabou há 30 dias", "tom": "atrasado"}, {"texto": "Creme B", "detalhe": "acabou ontem", "tom": "atrasado"},
+            {"texto": "Creme hoje", "detalhe": "acaba hoje", "tom": "hoje"}, {"texto": "Creme A", "detalhe": "acaba em 6 dias"},
+            {"texto": "Lavadora Exemplo", "detalhe": "garantia acaba em 15 dias"}])
+        self.assertEqual(r["total"], 5)
+        self.assertEqual((F._dias_txt(1, "acabou", "acaba"), F._dias_txt(0, "acabou", "garantia acaba")), ("acaba amanhã", "garantia acaba hoje"))
+        self.assertFalse(F.POR_NOME["agora"]["grava"])
+        self.store.settings["consumiveis"] = False
+        with mock.patch.dict(os.environ, {"INV_HOJE": "2026-11-20"}):
+            r = self.json("agora")
+        self.assertEqual(r["linhas"], [{"texto": "Lavadora Exemplo", "detalhe": "garantia acaba hoje", "tom": "hoje"}], "os consumíveis desligados somem")
