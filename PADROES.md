@@ -125,6 +125,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Itens dentro de um campo** (o dono escolheu entre três desenhos: "gostei da opção A"): numa janela, o campo que junta
   várias opções (as Opções do Personalizar, por exemplo) mostra os itens no mesmo quadro recuado: um tom acima do cartão,
   a borda fina, os cantos arredondados, recuado até depois do ícone do título, e a linha fina entre um item e outro.
+- **De início, o básico** (o dono: "por padrão o básico deve funcionar, qualquer coisa acima do básico precisa ser ativado
+  mediante parâmetro"): o que vai além do básico do app (a Tela cheia, as Rondas, os sensores, os avisos, uma integração)
+  começa desligado e liga por uma chave nas Opções; uma casa que já usava fica como estava na atualização.
 - **Opção desligada some de tudo** (o dono: "se eu nem controlo prazos não pode aparecer as opções de prazo no buscar,
   agrupar"): o que depende de uma opção desligada (Controlar prazos, Usar cômodos, Usar bens…) some também dos filtros,
   do Agrupar por, dos grupos, das etiquetas, dos campos das janelas, do Alterar e dos relatórios; ligada de novo, volta.
