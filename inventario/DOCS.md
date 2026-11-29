@@ -276,3 +276,5 @@ Um consumível não vai à venda. Os vendidos entram no Exportar e no backup; o 
 ## Tabela FIPE
 
 Num bem do tipo **Veículo**, o editor tem o campo **Tabela FIPE**: escreva o código FIPE e o ano-modelo do veículo (por exemplo, `005340-6 2014`; o código está no site da FIPE e em muitos documentos do seguro). A ficha mostra o valor da tabela do mês e de quando ela é. **Usar este valor** troca o valor do bem pelo da tabela, com o Desfazer; sem esse toque, o valor que você informou continua o mesmo. A consulta é feita pela BrasilAPI, um serviço gratuito mantido pela comunidade: se ele estiver fora do ar, a ficha mostra o último valor guardado. A FIPE é um preço médio de referência, não uma avaliação do seu veículo.
+
+**Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.

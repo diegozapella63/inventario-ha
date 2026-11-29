@@ -925,6 +925,8 @@
     const el = $("#side");
     const cur = base;
     const cr = (name) => (cur.name === name ? ' aria-current="page"' : "");
+    // 1.128.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): cada link leva o
+    // data-caminho do abanova.js (a rota sem o #), que abre a tela no painel do Home Assistant numa aba nova
     el.innerHTML = `
       <a class="brand" href="#/">${BRAND}<span class="brand-name">InventarIA</span></a>
       <nav class="nav" aria-label="Seções">
@@ -941,6 +943,7 @@
         <button type="button" class="side-room" data-act="room-new">${ic("plus", "sm")}<span class="rn">Novo cômodo</span></button>
       </div>
       <div class="side-foot">${PREVIEW ? "Prévia do app do Home Assistant" : `Versão ${esc(S.version)}`}</div>`;
+    el.querySelectorAll('a[href^="#/"]').forEach((a) => a.setAttribute("data-caminho", a.getAttribute("href").slice(1)));
   }
 
   function viewTitle(r) {
@@ -1002,6 +1005,31 @@
       h.setAttribute("aria-expanded", String(!closed));
     });
   }
+  // 1.128.0 (o dono, no Agora: "Falta opção de retrair aqui"): os cartões do Agora (Cômodos, Bens, Consumíveis, Últimos
+  // cadastros) fecham e abrem pelo título, como os de Mais; o aparelho lembra (a mesma lista "fechadas", pelo id)
+  function foldSecs() {
+    const shut = new Set(LS.get("fechadas", []));
+    $$("#view section.sec[id]").forEach((sec) => {
+      const hd = sec.querySelector(":scope > .sec-h");
+      if (!hd) return;
+      if (!hd.querySelector(".fold-ic")) hd.insertAdjacentHTML("beforeend", `<span class="fold-ic" aria-hidden="true">${ic("chev", "sm")}</span>`);
+      const closed = shut.has(sec.id);
+      sec.classList.add("dobra");
+      sec.classList.toggle("fechada", closed);
+      const h = hd.querySelector("h2");
+      h.setAttribute("role", "button");
+      h.setAttribute("tabindex", "-1");
+      h.setAttribute("aria-expanded", String(!closed));
+    });
+  }
+  function toggleSec(hd) {
+    const sec = hd.closest("section.sec"), shut = new Set(LS.get("fechadas", []));
+    const closed = !sec.classList.contains("fechada");
+    if (closed) shut.add(sec.id); else shut.delete(sec.id);
+    LS.set("fechadas", [...shut]);
+    sec.classList.toggle("fechada", closed);
+    hd.querySelector("h2").setAttribute("aria-expanded", String(!closed));
+  }
   function toggleFold(h) {
     const sec = h.closest("section.panel"), key = foldKey(sec), shut = new Set(LS.get("fechadas", []));
     const closed = !sec.classList.contains("fechada");
@@ -1013,6 +1041,8 @@
   document.addEventListener("click", (e) => {
     const h = e.target.closest && e.target.closest("section.panel.dobra > h2");
     if (h && !e.target.closest("button, a, input, label, select, summary")) toggleFold(h);
+    const hd = e.target.closest && e.target.closest("section.sec.dobra > .sec-h");
+    if (hd && !e.target.closest("button, a, input, label, select, summary")) toggleSec(hd);
   });
   document.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("section.panel.dobra > h2")) { e.preventDefault(); toggleFold(e.target); }
@@ -1069,6 +1099,7 @@
     renderTop();
     markTabs();
     foldPanels();
+    foldSecs();
     document.title = base.name === "home" ? "InventarIA" : `InventarIA – ${viewTitle(base)}`;
     if (navigated) {
       const memo = scrollMemo.get(key);
@@ -1244,7 +1275,7 @@
       </div>
     </section>
     ${tiles}
-    ${itensOn() ? `<section class="sec">
+    ${itensOn() ? `<section class="sec" id="home-comodos">
       <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
       <ul class="rows">${D.rooms.map((r) => roomRow(r, maxRoom)).join("")}</ul>
       ${D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn nova room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}
@@ -1257,7 +1288,7 @@
       <div class="sec-h"><h2>${secIc("drop")}Consumíveis</h2><a class="aside" href="#/consumiveis">Ver todos</a></div>
       <ul class="ilist">${[...D.consItems].sort((a, b) => parseDate(b.createdAt) - parseDate(a.createdAt)).slice(0, 5).map((it) => itemRow(it, { mode: "cons" })).join("")}</ul>
     </section>` : ""}
-    ${recent.length ? `<section class="sec">
+    ${recent.length ? `<section class="sec" id="home-recentes">
       <div class="sec-h"><h2>${secIc("clock")}Últimos cadastros</h2><a class="aside" href="#/buscar?ord=new">Ver todos</a></div>
       <ul class="ilist">${recent.map((it) => itemRow(it)).join("")}</ul>
     </section>` : ""}`;
@@ -6717,6 +6748,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const r = D.rooms.find((x) => x.id === alvo) || D.rooms.find((x) => norm(x.name).trim() === norm(alvo).trim());
       if (r) nav(`#/c/${encodeURIComponent(r.id)}`);
     }
+    // 1.128.0: as telas da barra lateral (a aba nova do botão do meio do mouse): o resto do endereço é a rota da tela
+    else if (/^\/(c\/[^/]+|[a-z]+(\/[a-z]+)?)$/.test(p)) nav(`#${p}`);
   }
   if (window.INV_TESTE === true) window.__haOpen = haOpen; // só nos testes
   if (window.parent !== window && !PREVIEW) {
@@ -6772,6 +6805,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   }
   // 1.122.0 (o dono: "fui tentando usar tab… a seta para o lado não mexe", no computador): as setas nas escolhas e o Tab com
   // uma parada por campo, na janela aberta (o teclas.js, o mesmo em todos os apps)
+  if (window.abaNova) window.abaNova.ligar(document); // 1.128.0: a tela numa aba nova pelo botão do meio do mouse
   if (window.dobrarTudo) window.dobrarTudo.observar(document); // 1.127.0 (o dono: "algum atalho para expandir e retrair TUDO"): o Abrir tudo e o Fechar tudo
   if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: "dialog[open]:not(.ss-wrap)", grupos: ".pick-grid, .seg, .chips, .swatches, [role=radiogroup], [role=group]", adicionar: ".tabbar .tab-add" });
   if (!PREVIEW || window.INV_BACKEND) boot();

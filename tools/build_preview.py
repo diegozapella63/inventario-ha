@@ -25,6 +25,8 @@ caixas = open(f"{WEB}/selectsheet.js", encoding="utf-8").read()
 campos = open(f"{WEB}/textareas.js", encoding="utf-8").read()
 # o Abrir tudo e o Fechar tudo (o mesmo arquivo dos outros apps)
 dobrar = open(f"{WEB}/dobrartudo.js", encoding="utf-8").read()
+# a tela numa aba nova pelo botão do meio (o mesmo arquivo dos outros apps)
+abanova = open(f"{WEB}/abanova.js", encoding="utf-8").read()
 # o fundo e os cartões do tema do Home Assistant (o mesmo arquivo dos outros apps)
 tema = open(f"{WEB}/hatema.js", encoding="utf-8").read()
 prev = open(f"{ROOT}/preview/preview.js", encoding="utf-8").read()
@@ -64,6 +66,9 @@ page = f"""<meta charset="utf-8">
 </script>
 <script>
 {campos}
+</script>
+<script>
+{abanova}
 </script>
 <script>
 {dobrar}

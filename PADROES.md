@@ -117,6 +117,10 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   botão diz a tecla («Salvar (F4)»).
 - Os links `/app/<slug>/<caminho>` (dos avisos e das rondas do CorrerIA) chegam pelo painel do Home Assistant
   (`home-assistant/properties`) e abrem a tela do caminho, também com o app já aberto.
+- **Aba nova pela barra lateral** (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página, mas
+  nada acontece"): no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela
+  numa aba nova, dentro do Home Assistant (`/app/<slug>/<caminho>`); o clique comum continua no app. Cada linha diz o
+  caminho dela (`data-caminho`), o `abanova.js` (igual em todos) abre a aba e o app abre a tela pelo caminho.
 
 **Configurações**: 4 abas, nesta ordem, **Integrações › Dados › Aparência › Opções**; abre em Integrações; nenhuma função
 do app vira aba (o CorrerIA tem também WhatsApp e MCP).
@@ -377,7 +381,7 @@ lado (`../resolvia-ha`, …) e o GitHub confere a cada push (job **Arquivos igua
 outros apps). Mudou um arquivo da lista? Copie para os outros do grupo e publique todos. Um arquivo que passa a ser igual
 entra em `GRUPOS`, aqui e nas cópias. Hoje: este `PADROES.md`, as caixas de seleção (`selectsheet.js`), os campos que
 aumentam (`textareas.js`), o tema do Home Assistant (`hatema.js`), o teclado no computador (`teclas.js`), o Abrir tudo
-e o Fechar tudo (`dobrartudo.js`), a Memória da IA (`memoria_ia.py`, `memoria-ia.js`), o
+e o Fechar tudo (`dobrartudo.js`), a aba nova pela barra lateral (`abanova.js`), a Memória da IA (`memoria_ia.py`, `memoria-ia.js`), o
 Sobre, a Conversa, o Falar, a cor e a Cor do dia, o Uso da IA, o PDF, o ZIP e as ligações com o Home Assistant e o CorrerIA.
 
 ## Como rodar cada app

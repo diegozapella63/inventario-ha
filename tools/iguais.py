@@ -45,6 +45,9 @@ GRUPOS = [
     ("o Abrir tudo e o Fechar tudo", [
         "gerencia-ha/gerencia/app/www/dobrartudo.js", "inventario-ha/inventario/app/web/dobrartudo.js",
         "economia-ha/economia/pagina/dobrartudo.js", "correria-ha/correria/app/www/dobrartudo.js", "odisseia/odisseia/app/www/dobrartudo.js", *_src("dobrartudo.js")]),
+    ("a tela numa aba nova (o botão do meio do mouse)", [
+        "gerencia-ha/gerencia/app/www/abanova.js", "inventario-ha/inventario/app/web/abanova.js",
+        "economia-ha/economia/pagina/abanova.js", "correria-ha/correria/app/www/abanova.js", "odisseia/odisseia/app/www/abanova.js", *_src("abanova.js")]),
     ("Mais › Sobre", _src("about.js")),
     ("a janela da Conversa", _src("chat.js")),
     ("o Falar (microfone)", _src("voice.js")),

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.128.0
+
+- No Agora, os cartões Cômodos e Últimos cadastros fecham e abrem num toque no título, como os outros; o aparelho lembra.
+- No computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova, dentro do Home Assistant. O clique comum continua no app.
+
 ## 1.127.0
 
 - **Abrir tudo e Fechar tudo** nas Configurações: um toque fecha ou abre todos os cartões.
