@@ -124,6 +124,11 @@ async def body(r, p):
     await r.open(pg, "#/consumiveis", ".mscreen.cons")
     grupos = await pg.evaluate("[...document.querySelectorAll('.mscreen.cons .zone')].map(z => [z.querySelector('h3').textContent.trim(), z.querySelector('.zs').textContent.trim(), [...z.querySelectorAll('.irow')].map(r => [r.querySelector('.nm').textContent, (r.querySelector('.iv .val') || {textContent: ''}).textContent, ((r.querySelector('.iv .qty') || {}).textContent || '').replace(/\u00a0/g, ' ')])])")
     r.eq([(g[0], g[1]) for g in grupos], [("Higiene e cuidados", "1 consumível"), ("Manutenção e reparos", "2 consumíveis")], "os grupos são as categorias dos consumíveis, com a contagem")
+    # 1.123.0 (o dono: "Campo buscar nos 3"): a busca no alto; o grupo sem nenhum some
+    await pg.fill("#busca-cons", "pilhas")
+    vis = await pg.evaluate("[...document.querySelectorAll('.mscreen.cons .zone:not([hidden]) .ilist > li:not([hidden]) .nm')].map(n => n.textContent)")
+    r.eq(vis, ["Pilhas AA"], "1.123.0: só o consumível que casa, sem maiúscula")
+    await pg.click('.mscreen.cons [data-act="busca-limpar"]')
     import re as _re
     ate = grupos[1][2][0][2]
     r.check(_re.fullmatch(r"até \d\d/\d\d/\d{4}", ate), f"1.87.0: a linha diz até quando dura, com o ano quando não é este ({ate})")
@@ -262,6 +267,11 @@ async def body(r, p):
     await r.open(pg, "#/categorias", "#p-cats-cons")
     novas = await pg.evaluate("[...document.querySelectorAll('[data-act=\"cat-new\"]')].map(b => [b.closest('section').id, b.dataset.kind || ''])")
     r.eq(novas, [["p-cats", ""], ["p-cats-cons", "consumiveis"]], "1.122.8: a Nova categoria nas duas listas")
+    # 1.123.0 (o dono: "Campo para pesquisar categorias"): a lista fechada abre procurando; a que não tem nenhuma some
+    await pg.fill("#busca-cats", "jardim")
+    vis = await pg.evaluate("[...document.querySelectorAll('#view section.panel:not([hidden]) .catrow:not([hidden]) b')].map(b => [b.closest('section').id, b.textContent])")
+    r.eq(vis, [["p-cats-cons", "Jardim"]], "1.123.0: só a categoria que casa")
+    await pg.click('[data-act="busca-limpar"][data-k="cats"]')
     secs = await pg.evaluate("[...document.querySelectorAll('.charts section.panel')].map(s => [s.id, s.classList.contains('dobra'), getComputedStyle(s).borderTopWidth !== '0px'])")
     r.check(len(secs) >= 5 and all(s[1] and s[2] for s in secs), f"todo gráfico é um cartão que fecha pelo cabeçalho ({secs})")
     await pg.click("#g-bands > h2")

@@ -975,7 +975,7 @@
       if (a.dataset.tab === cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     const add = $(".tabbar .tab-add");
-    if (add) add.setAttribute("aria-label", r.name === "rooms" && itensOn() ? "Novo cômodo" : r.name === "cats" ? "Nova categoria" : "Adicionar");
+    if (add) add.setAttribute("aria-label", r.name === "rooms" && itensOn() ? "Novo cômodo" : r.name === "cats" ? "Nova categoria" : r.name === "vendas" ? "Pôr à venda" : "Adicionar");
   }
 
   // ------------------------------------------------------------------ renderização das telas
@@ -1334,6 +1334,7 @@
     const groups = BENS_GROUPS.map(([k, name]) => [name, D.bensItems.filter((it) => bensGroup(it) === k).sort((a, b) => vl(b) - vl(a))])
       .filter(([, its]) => its.length);
     return `<div class="mscreen bens">
+      ${campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.")}
       ${groups.map(([name, its]) => grupoHtml("bens-fechados", name, name, { "Imóveis": "home", "Veículos": "car" }[name] || "gem",
         `${plural(its.length, "bem", "bens")}<b>${moneyR(its.reduce((t, i) => t + vl(i), 0))}</b>`,
         `<ul class="ilist">${its.map((it) => itemRow(it, { mode: name === "Outros" ? "bens" : "room" })).join("")}</ul>`)).join("")}
@@ -1371,7 +1372,9 @@
     const its = aVenda().sort((a, b) => String((b.sale || {}).at || "").localeCompare(String((a.sale || {}).at || "")));
     const vendidos = (S.sold || []).slice().sort((a, b) => String(b.soldAt || "").localeCompare(String(a.soldAt || "")) || String(b.soldTs || "").localeCompare(String(a.soldTs || "")));
     if (!its.length && !vendidos.length) {
-      return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nada à venda</h2><p>Abra um item e toque em Pôr à venda.</p></div></div>`;
+      // 1.123.0 (o dono: "Opção aqui para adicionar um item a venda direto por essa tela"): com a lista vazia, o Pôr à venda (o + também)
+      return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nada à venda</h2><p>Escolha um item da casa ou um bem.</p>
+        <div class="acts"><button type="button" class="btn" data-act="venda-escolher">${ic("tag")}Pôr à venda</button></div></div></div>`;
     }
     const como = LS.get("vendas-agrupar", "comodo");
     const chave = (it) => como === "cat" ? (isArea(it.room) ? "Bens" : CAT[it.cat] || "Outros") : como === "comodo" ? (D.roomById.get(it.room) || {}).name || "Outros" : "";
@@ -1384,6 +1387,7 @@
         ${S.gerenciaRecebe && !v.soldReceived && +v.soldValue ? `<button type="button" class="btn sm" data-act="vendido-receber" data-id="${esc(v.id)}">${ic("wallet", "sm")}Lançar no GerencIA</button>` : ""}
         <button type="button" class="btn sm danger" data-act="vendido-apagar" data-id="${esc(v.id)}">${ic("trash", "sm")}Apagar</button></div></li>`;
     return `<div class="mscreen vendas">
+      ${campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.")}
       ${its.length ? `${agruparHtml("vendas-agrupar", [["comodo", "Cômodo", "rooms"], ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]], como, "vendas-agrupar")}
         <div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span></div>
         ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : lista(its)}`
@@ -1391,6 +1395,36 @@
       ${vendidos.length ? `<details class="news-out vendidos"${document.querySelector(".vendidos[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Vendidos (${int(vendidos.length)})</summary>
         <p class="vend-soma">${esc(money(vendidos.reduce((t, v) => t + (+v.soldValue || 0), 0)))} no total</p><ul class="vend-l">${vendidos.map(linhaV).join("")}</ul></details>` : ""}
     </div>`;
+  }
+  // 1.123.0: Pôr à venda por Mais › Vendas (o + da barra e o botão da lista vazia): os itens da casa e os bens que não estão à
+  // venda, com a busca no alto; o toque abre o preço pedido e a observação, como na ficha
+  function openVendaEscolher() {
+    const its = D.items.concat(D.bensItems || []).filter((it, i, a) => !it.sale && !isCons(it.room) && a.findIndex((x) => x.id === it.id) === i)
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    if (!its.length) { toast("Nenhum item para pôr à venda."); return; }
+    const onde = (it) => [(D.roomById.get(it.room) || {}).name || "", +it.value ? money(it.value) : ""].filter(Boolean).join(" · ");
+    const entry = openDialog({
+      cls: "modal", label: "Pôr à venda",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", "Pôr à venda")}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b"><div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" data-vq autocomplete="off" enterkeyhint="search" placeholder="Procurar item" aria-label="Procurar item">
+          <button type="button" class="busca-x" data-vq-x aria-label="Limpar a busca" hidden>${ic("close", "sm")}</button></div>
+          <p class="muted busca-nada" data-vq-nada hidden>Nenhum item com esse nome.</p>
+          <ul class="nlist venda-esc">${its.map((it) => `<li data-t="${esc(dobra(`${it.name} ${onde(it)}`))}"><button type="button" class="nrow" data-vid="${esc(it.id)}"><span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(onde(it))}</span></span>${ic("chev", "sm")}</button></li>`).join("")}</ul></div></div>`,
+    });
+    const dlg = entry.dlg, inp = $("[data-vq]", dlg), x = $("[data-vq-x]", dlg), nada = $("[data-vq-nada]", dlg);
+    const filtra = () => {
+      const q = dobra(inp.value);
+      let algum = false;
+      $$(".venda-esc > li", dlg).forEach((li) => { const v = !q || li.dataset.t.includes(q); li.hidden = !v; if (v) algum = true; });
+      x.hidden = !inp.value; nada.hidden = algum;
+    };
+    inp.addEventListener("input", filtra);
+    dlg.addEventListener("click", (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      if (e.target.closest("[data-vq-x]")) { inp.value = ""; filtra(); return; }
+      const b = e.target.closest("[data-vid]"), it = b && D.itemById.get(b.dataset.vid);
+      if (it) finalizeThen(entry, () => openVendaPor(it));
+    });
   }
   function openVendaPor(it) {
     const s = it.sale || {};
@@ -1526,6 +1560,7 @@
     ).filter((g) => g[3].length);
     const opcoes = [["cat", "Categoria", "grid"], ["vence", "Vencimento", "clock"], ...(consComodoOn() ? [["comodo", "Cômodo", "rooms"]] : [])];
     return `<div class="mscreen cons">
+      ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.")}
       ${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar")}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
         `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room" })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : "")).join("")}
@@ -2227,6 +2262,43 @@
       const k = inp.dataset.busca, q = dobra(BUSCA[k]);
       const x = inp.parentNode.querySelector(".busca-x");
       if (x) x.hidden = !BUSCA[k];
+      // 1.123.0 (o dono: "Campo para pesquisar categorias"): em Categorias, as linhas das duas listas; procurando, a lista
+      // fechada abre e a que não tem nenhuma some (o campo vazio volta como estava)
+      if (k === "cats") {
+        const shut = new Set(LS.get("fechadas", []));
+        let algum = false;
+        for (const sec of $$("#p-cats, #p-cats-cons")) {
+          let n = 0;
+          for (const r of $$(".catrow", sec)) { const v = !q || dobra(r.textContent).includes(q); r.hidden = !v; n += v ? 1 : 0; }
+          const nova = $(".nova-fim", sec);
+          if (nova) nova.hidden = !!q;
+          sec.hidden = !!q && !n;
+          sec.classList.toggle("fechada", !q && shut.has(foldKey(sec)));
+          if (n) algum = true;
+        }
+        const nada = $('#view [data-busca-nada="cats"]');
+        if (nada) nada.hidden = !q || algum;
+        continue;
+      }
+      // 1.123.0 (o dono: "Campo buscar nos 3"): Bens, Consumíveis e Vendas, as linhas dos itens; procurando, o grupo fechado
+      // abre, o que não tem nenhum some e os Vendidos abrem com o que casa (o campo vazio volta como estava)
+      if (k === "bens" || k === "cons" || k === "vendas") {
+        let algum = false;
+        for (const li of $$("#view .mscreen .ilist > li, #view .mscreen .vend-l > li")) { const v = !q || dobra(li.textContent).includes(q); li.hidden = !v; if (v) algum = true; }
+        for (const z of $$("#view .mscreen .zone.dobra-z")) {
+          const n = $$(".ilist > li:not([hidden])", z).length;
+          z.hidden = !!q && !n;
+          z.classList.toggle("fechada", !q && new Set(LS.get(z.dataset.ls, [])).has(z.dataset.zk));
+        }
+        const vend = $("#view .vendidos");
+        if (vend) { const n = $$(".vend-l > li:not([hidden])", vend).length; vend.hidden = !!q && !n; if (q && n) vend.open = true; }
+        const ssum = $("#view .mscreen .ssum"), nada0 = $("#view .vendas-nada");
+        if (ssum) ssum.hidden = !!q;
+        if (nada0) nada0.hidden = !!q;
+        const nada = $(`#view [data-busca-nada="${k}"]`);
+        if (nada) nada.hidden = !q || algum;
+        continue;
+      }
       const alvos = k === "config" ? $$("#mp > section.panel, #mp > .more-panel > section.panel") : k === "mem" ? $$('#view [data-slot="memoria-ia"] .mem-lista > li') : [];
       let algum = false;
       for (const a of alvos) {
@@ -3411,7 +3483,7 @@
       return `<button type="button" class="catrow" data-act="cat-open" data-cat="${esc(k)}"><span class="cat-tile" data-accent="${esc(corCat(k))}">${ic("tag")}</span>
         <span class="mb"><b>${esc(v)}</b><span>${n ? plural(n, cons ? "consumível" : "item", cons ? "consumíveis" : "itens") : cons ? "Nenhum consumível" : "Nenhum item"}</span></span>${ic("chev", "sm")}</button>`;
     }).join("") + (!pares.length || ambas || cons !== doMais ? `<div class="nova-fim"><button type="button" class="btn nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>` : "");
-    return `
+    return `${campoBusca("cats", "Procurar categoria", "Nenhuma categoria com esse nome.")}
     <section class="panel" id="p-cats">
       <h2>${secIc("tag")}Categorias de itens <span class="cnt">${CATS.length}</span></h2>
       <div class="catlist">${linhas(CATS, false)}</div>
@@ -5994,6 +6066,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // 1.119.0 (o PADROES.md: "o Adicionar do meio sabe onde está"): em Cômodos, um cômodo; em Categorias, uma categoria
     if (base.name === "rooms" && itensOn()) { openRoomNew(); return; }
     if (base.name === "cats") { openCatName(null, itensOn() || bensOn() ? "" : "consumiveis"); return; }
+    if (base.name === "vendas") { openVendaEscolher(); return; } // 1.123.0: em Vendas, pôr um item à venda
     if (addMenuOpening) return;
     // com o Falar, a linha diz quem separa os itens: a IA, se houver uma pronta, ou o app (o mesmo teste do openCatalog)
     let st = null;
@@ -6329,6 +6402,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-par-del": if (item) dismissPar(item); break;
       case "fipe-usar": if (item) usarFipe(item); break;
       case "venda-por": if (item) openVendaPor(item); break; // 1.115.0: Vendas
+      case "venda-escolher": openVendaEscolher(); break; // 1.123.0
       case "venda-tirar": if (item) tirarDaVenda(item); break;
       case "venda-vendido": if (item) openVendido(item); break;
       case "vendido-desfazer": desfazerVenda(b.dataset.id); break;

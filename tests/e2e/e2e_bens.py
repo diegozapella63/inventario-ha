@@ -74,6 +74,7 @@ async def body(r, p):
 
     # -- a tela Bens: Imóveis, Veículos e Outros, cada um com o total
     await r.open(pg, "#/bens", ".mscreen.bens .zone")
+    r.check(await pg.locator("#busca-bens").count() == 1, "1.123.0 (o dono: \"Campo buscar nos 3\"): a busca no alto dos Bens")
     groups = await pg.evaluate("[...document.querySelectorAll('.bens .zone')].map(z => [z.querySelector('h3').textContent, [...z.querySelectorAll('.nm')].map(n => n.textContent)])")
     r.eq(groups, [["Imóveis", ["Apartamento na praia"]], ["Veículos", ["Carro hatch 2020"]], ["Outros", ["Barco inflável"]]], "Imóveis, Veículos e Outros")
     r.eq(await pg.locator('#view [data-act="item-new"]').count(), 0, "com bens, sem o Adicionar bem repetido no alto")

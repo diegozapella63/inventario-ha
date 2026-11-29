@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.123.0
+
+- Mais › Vendas: o **+** da barra de baixo põe um item à venda. Ele abre os itens da casa e os bens que não estão à venda, com um campo para procurar; tocar num abre o preço pedido e a observação. Com a lista vazia, o botão **Pôr à venda** faz o mesmo.
+- Bens, Consumíveis, Vendas e Categorias têm um campo para procurar no alto. Ele filtra enquanto você escreve; o grupo fechado abre, e o que não tem nada some.
+
 ## 1.122.8
 
 - Mais › Categorias: com as categorias de itens e as dos consumíveis na tela, a Nova categoria aparece no fim das duas.

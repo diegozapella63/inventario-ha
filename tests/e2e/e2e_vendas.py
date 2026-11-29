@@ -46,6 +46,24 @@ async def body(r, p):
     await pg.wait_for_selector(".mscreen .empty")
     r.check("Nada à venda" in await pg.inner_text(".mscreen"), "sem nada à venda, a tela diz como pôr")
     r.eq((await pg.text_content("#topbar h1")).strip(), "Vendas", "o título da tela")
+    # 1.123.0 (o dono: "Opção aqui para adicionar um item a venda direto por essa tela"): o Pôr à venda da lista vazia e o +
+    r.eq(await pg.get_attribute(".tabbar .tab-add", "aria-label"), "Pôr à venda", "1.123.0: em Vendas, o + diz Pôr à venda")
+    nome3 = next(i for i in r.data()["items"] if i["id"] == "sal-003")["name"]
+    await pg.click('.mscreen .empty [data-act="venda-escolher"]')
+    await pg.wait_for_selector("dialog.modal .venda-esc")
+    await pg.fill("dialog.modal [data-vq]", nome3[:6].upper())
+    vis = await pg.evaluate("[...document.querySelectorAll('dialog.modal .venda-esc > li:not([hidden]) b')].map(b => b.textContent)")
+    r.check(vis and all(nome3[:6].lower() in v.lower() for v in vis), f"1.123.0: a busca da janela filtra, sem maiúscula ({vis})")
+    await pg.click(f'dialog.modal [data-vid="sal-003"]')
+    await pg.wait_for_selector("#vp-preco")
+    await pg.click("dialog.modal [data-ok]")
+    await pg.wait_for_function("document.querySelector('.mscreen.vendas .ssum')")
+    r.check(next(i for i in r.data()["items"] if i["id"] == "sal-003").get("sale"), "1.123.0: o item escolhido ficou à venda")
+    await pg.click(".tabbar .tab-add")
+    await pg.wait_for_selector("dialog.modal .venda-esc")
+    r.check(not await pg.locator('dialog.modal [data-vid="sal-003"]').count(), "1.123.0: o + abre a escolha, sem o que já está à venda")
+    await pg.keyboard.press("Escape")
+    await pg.wait_for_timeout(300)
 
     # a ficha: Pôr à venda e Vendido, lado a lado
     await r.open(pg, "#/i/sal-001", "dialog.sheet .ivenda")
@@ -80,6 +98,12 @@ async def body(r, p):
     r.eq(await pg.locator(".vendas .ilist .irow").count(), 2, "sem agrupar, a lista inteira")
     r.check(await pg.evaluate(OVERFLOW), "Vendas sem rolagem para o lado")
     await r.shot(pg, "vendas-tela")
+    # 1.123.0 (o dono: "Campo buscar nos 3"): a busca no alto filtra as linhas
+    await pg.fill("#busca-vendas", "zzz-nada")
+    await pg.wait_for_selector('[data-busca-nada="vendas"]:not([hidden])')
+    await pg.fill("#busca-vendas", nome3)
+    r.eq(await pg.evaluate("document.querySelectorAll('.vendas .ilist > li:not([hidden])').length"), 1, "1.123.0: só o que casa")
+    await pg.click('.vendas [data-act="busca-limpar"]')
     await r.open(pg, "#/buscar", ".sbar")
     await pg.fill('[data-input="search-q"]', "Sofá")
     await pg.wait_for_selector(".irow .venda-tag")
