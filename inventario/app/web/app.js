@@ -565,7 +565,7 @@
     LS.set("campos", [...shut]);
     dobrarCampos(l.closest("dialog") || document);
   }
-  function openDialog({ cls = "modal", html, routed = false, guard = null, onClose = null, label = "", back = null }) {
+  function openDialog({ cls = "modal", html, routed = false, guard = null, onClose = null, label = "", over = null, backOver = null }) {
     const dlg = document.createElement("dialog");
     dlg.className = cls;
     if (label) dlg.setAttribute("aria-label", label);
@@ -580,7 +580,7 @@
     for (const ev of ["click", "input"]) dlg.addEventListener(ev, seguir);
     dlg.addEventListener("change", seguir);
     document.body.append(dlg);
-    const entry = { dlg, routed, guard, onClose, back, closing: false, awaitingPop: false };
+    const entry = { dlg, routed, guard, onClose, over, backOver, closing: false, awaitingPop: false };
     stack.push(entry);
     if (!routed) { try { history.pushState({ invModal: stack.length }, ""); entry.pushed = true; } catch { entry.pushed = false; } }
     dlg.addEventListener("cancel", (e) => { e.preventDefault(); requestClose(entry); });
@@ -630,7 +630,8 @@
     if (entry.routed) { entry.onRouteClose && entry.onRouteClose(); return; }
     if (entry.pushed && history.state && history.state.invModal) {
       entry.awaitingPop = true;
-      history.back();
+      // a entrada do microfone ou do menu do clipe (ovSync) sai junto
+      if (entry.ov) { entry.ov = false; history.go(-2); } else history.back();
       // se o navegador não devolver o "voltar" (navegação concorrente), fecha mesmo assim
       setTimeout(() => { if (stack.includes(entry)) finalize(entry); }, 700);
     } else finalize(entry);
@@ -652,12 +653,33 @@
     if (!top || top.routed) return;
     if (top.awaitingPop) { finalize(top); return; }
     // 1.120.2 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
-    // gravar"): a janela que está gravando só para a gravação e continua aberta
-    if (top.back && top.back()) { try { history.pushState({ invModal: stack.length }, ""); } catch { top.pushed = false; } return; }
+    // gravar"): saiu a entrada do microfone ou do menu do clipe (ovSync): só para a gravação ou fecha o menu
+    if (top.ov && !(history.state && history.state.invOv === stack.length)) {
+      top.ov = false;
+      top.backOver && top.backOver();
+      // o Chrome pode pular também a entrada da janela (posta no mesmo toque): aí a janela fecha junto
+      if (!(history.state && history.state.invModal >= stack.length)) finalize(top);
+      return;
+    }
     if (top.guard) { try { history.pushState({ invModal: stack.length }, ""); } catch { top.pushed = false; } requestClose(top); return; }
     finalize(top);
   });
   const topEntry = () => stack[stack.length - 1];
+  /* 1.120.3 (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"): o que abre por cima de uma
+     janela (o microfone, o menu do clipe, as perguntas prontas) ganha uma entrada no histórico quando abre, no toque, e a
+     perde quando fecha pelo botão. Pôr a entrada depois do Voltar não serve: o Chrome pula a entrada posta sem um toque, e
+     o Voltar seguinte sairia do app. A janela diz o que está aberto (over) e chama isto a cada mudança. */
+  function ovSync() {
+    const top = stack[stack.length - 1];
+    if (!top || top.routed || !top.over || !top.pushed || top.closing || top.awaitingPop) return;
+    const quer = !!top.over();
+    if (quer && !top.ov && history.state && history.state.invModal === stack.length && !history.state.invOv) {
+      try { history.pushState({ invModal: stack.length, invOv: stack.length }, ""); top.ov = true; } catch { /* ok */ }
+    } else if (!quer && top.ov) {
+      top.ov = false;
+      if (history.state && history.state.invOv === stack.length) { ignorePops++; history.back(); }
+    }
+  }
 
   // ------------------------------------------------------------------ sugestões no visual do app
   // No lugar da lista do celular (<datalist>, que no Android abre fora do padrão), como no GerencIA: o campo com
@@ -5158,12 +5180,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <span data-slot="pri"></span></div>
         </form></div>`,
       onClose: () => { if (rec) { rec.cancel(); rec = null; } },
-      // e com o menu do clipe (ou as perguntas prontas) aberto, o Voltar fecha só ele ("se cliquei no botão anexos e clico em
-      // voltar, ele deve fechar a parte de anexos e não sair da tela")
-      back: () => {
-        if (rec) { rec.cancel(); rec = null; pri(); return true; }
-        if (U.menu || U.quick || U.ed) { Object.assign(U, { menu: false, quick: false, ed: null }); redraw(); return true; }
-        return false;
+      // ouvindo, ou com o menu do clipe (ou as perguntas prontas) aberto, o Voltar só para o microfone ou fecha o menu ("se
+      // cliquei no botão anexos e clico em voltar, ele deve fechar a parte de anexos e não sair da tela"); ovSync
+      over: () => !!rec || U.menu || !!(CHAT.msgs.length && (U.quick || U.ed)),
+      backOver: () => {
+        if (rec) { rec.cancel(); rec = null; }
+        Object.assign(U, { menu: false, quick: false, ed: null });
+        redraw();
       },
     });
     const dlg = entry.dlg, box = $('[data-slot="msgs"]', dlg), form = $("[data-chat]", dlg), ta = form.t, extra = $('[data-slot="extra"]', dlg);
@@ -5192,6 +5215,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       $("[data-mic-x]", dlg).hidden = !rec; $("[data-clip]", dlg).hidden = !!rec;
       $("[data-quick]", dlg).hidden = !CHAT.msgs.length || !!rec;
       ta.disabled = !!rec; ta.placeholder = rec ? "Ouvindo…" : "Pergunte o que quiser";
+      ovSync();
     };
     const drawExtra = () => {
       const open = CHAT.msgs.length && (U.quick || U.ed);
@@ -5363,7 +5387,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       cls: "modal wide", label: title,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(voice ? "mic" : "scan", `${title}`)}</h2><button type="button" class="btn ghost icon" data-ct="cancel" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b drop" data-slot="body"></div><div class="dlg-f" data-slot="foot"></div></div>`,
-      back: () => { if (!rec) return false; stopRec(); C.rec = "off"; render(); return true; },
+      over: () => !!rec, // ouvindo, o Voltar só para o microfone (ovSync)
+      backOver: () => { stopRec(); C.rec = "off"; render(); },
       guard: async () => C.step !== "review" || !C.results.some((r) => r.on) || confirmBox({ title: "Descartar os itens encontrados?", body: voice ? "Os itens do que você falou ainda não foram adicionados." : "Os itens lidos pela IA ainda não foram adicionados.", ok: "Descartar", cancel: "Voltar", danger: true }),
       onClose: () => { C.token++; stopRec(); },
     });
@@ -5461,6 +5486,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <button type="button" class="btn ghost" data-ct="cancel">${ic("close")}Cancelar</button>
           <button type="button" class="btn primary" data-ct="add"${on ? "" : " disabled"}>${ic("plus")}${on > 1 ? `Adicionar ${on} itens` : on === 1 ? "Adicionar 1 item" : "Adicionar"}</button>`;
       }
+      ovSync();
     }
     const setFile = async (files) => {
       const f = imageFiles(files)[0];

@@ -78,7 +78,9 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
 - O Voltar do celular fecha o que abriu por último (a janela, a Conversa, o menu do clipe, a seleção, uma confirmação,
   o outro horário espiado) e nunca sai do app sem querer: cada coisa aberta ocupa uma entrada no histórico. Gravando
   (o Falar, o microfone da Conversa), o Voltar só para de gravar (o dono: "se eu clico em voltar enquanto está
-  gravando não deve sair do app, só deve parar de gravar"); com o menu do clipe aberto, fecha só o menu. Uma janela
+  gravando não deve sair do app, só deve parar de gravar"); com o menu do clipe aberto, fecha só o menu. A entrada de cada
+  coisa aberta é posta no toque que a abriu, nunca depois de um Voltar: o Chrome pula a entrada posta sem um toque, e o
+  Voltar seguinte sairia do app (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"). Uma janela
   aberta de dentro de outra volta para ela no Voltar, no X e no Cancelar. O ‹ Mais e arrastar para a direita voltam ao
   menu. Uma página do servidor (o Relatório) volta para a tela de onde saiu.
 - **Nada abre o teclado sozinho** (o dono: "tira de todos os apps essa merda de recurso de abrir automático o

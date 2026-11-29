@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.120.3
+
+- O **Voltar** do celular durante a gravação, ou com o menu do clipe aberto, não sai mais do app no segundo toque: o primeiro para a gravação ou fecha o menu, e o segundo fecha a janela.
+- Na Memória da IA, o botão de apagar uma frase ficou vermelho.
+
 ## 1.120.2
 
 - Gravando, o **Voltar** do celular só para de gravar: a janela continua aberta.

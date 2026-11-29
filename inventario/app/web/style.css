@@ -1692,3 +1692,6 @@ h2 > .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 
 .vendas .vend-t span { color: var(--muted); font-size: 14px; }
 .vendas .vend-b { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .vendas .vend-b .btn { min-width: 0; padding-inline: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* PADROES.md, «Apagar sempre em vermelho»: o Apagar de uma frase da Memória da IA */
+.btn.icon[data-act="mem-del"] { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
