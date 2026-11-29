@@ -669,17 +669,10 @@ div.croom:hover { background: none; }
 }
 .rhead-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .rhead-actions .lbl-short { display: none; }
-@media (max-width: 560px) {
-  .rhead-actions { flex-wrap: nowrap; }
-  .rhead-actions .btn { padding: 0 12px; }
-  .rhead-actions .btn.primary { flex: 1; }
-  .rhead-actions .lbl { display: none; }
-  .rhead-actions [data-act="catalog"] .lbl-short { display: inline; }
-  .rhead-actions .btn.primary { min-width: 0; }
-}
-@media (max-width: 360px) { /* celular de 320 px: os três cabem sem a tela encolher */
-  .rhead-actions .btn { padding: 0 10px; gap: 6px; }
-  .rhead-actions .lbl-x { display: none; }
+/* 1.122.2: sem o computador, o Adicionar item e o Catalogar são o + da barra; fica o Editar cômodo, na largura do cartão */
+@media (max-width: 999px) {
+  .rhead-actions .so-pc { display: none; }
+  .rhead-actions [data-act="room-edit"] { flex: 1; justify-content: center; }
 }
 @media (max-width: 560px) { .rhead-val { text-align: left; width: 100%; display: flex; align-items: baseline; gap: 12px; } .rhead-val .small { margin: 0; } .rhead h1 { margin-top: 8px; } .rhead-top { gap: 10px; } }
 

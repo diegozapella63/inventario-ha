@@ -1241,7 +1241,7 @@
     ${itensOn() ? `<section class="sec">
       <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
       <ul class="rows">${D.rooms.map((r) => roomRow(r, maxRoom)).join("")}</ul>
-      <div class="nova-fim"><button type="button" class="btn room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>
+      ${D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}
     </section>` : ""}
     ${D.bensItems.length ? `<section class="sec" id="home-bens">
       <div class="sec-h"><h2>${secIc("home")}Bens</h2><a class="aside" href="#/bens">Ver todos</a></div>
@@ -1275,8 +1275,9 @@
         <div class="rhead-val"><div class="big">${moneyR(total)}</div><div class="small">${pctFmt(pct(total, D.houseTotal))} ${D.bensItems.length ? "da casa" : "do patrimônio"}</div></div>
       </div>
       <div class="rhead-actions">
-        <button type="button" class="btn primary" data-act="item-new" data-room="${esc(id)}" aria-label="Adicionar item">${ic("plus")}<span>Adicionar<span class="lbl-x"> item</span></span></button>
-        ${aiOn() ? `<button type="button" class="btn" data-act="catalog" data-room="${esc(id)}" aria-label="Catalogar itens com IA">${ic("scan")}<span class="lbl">Catalogar itens com IA</span><span class="lbl-short">Catalogar</span></button>` : ""}
+        <!-- 1.122.2 (o dono: "Sim", tirar o Adicionar item do alto do cômodo): no celular, o + da barra faz os dois; ficam só no computador, sem a barra -->
+        <button type="button" class="btn primary so-pc" data-act="item-new" data-room="${esc(id)}" aria-label="Adicionar item">${ic("plus")}<span>Adicionar<span class="lbl-x"> item</span></span></button>
+        ${aiOn() ? `<button type="button" class="btn so-pc" data-act="catalog" data-room="${esc(id)}" aria-label="Catalogar itens com IA">${ic("scan")}<span class="lbl">Catalogar itens com IA</span><span class="lbl-short">Catalogar</span></button>` : ""}
         <button type="button" class="btn ghost" data-act="room-edit" data-room="${esc(id)}" aria-label="Editar cômodo">${ic("edit")}<span class="lbl">Editar cômodo</span></button>
       </div>
     </section>

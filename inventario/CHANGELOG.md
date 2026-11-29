@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.122.2
+
+- No **Agora**, o botão **Novo cômodo** do fim da lista de cômodos saiu. Os cômodos são criados pelo **+** da aba **Cômodos**.
+- Dentro de um cômodo, no celular, saíram o **Adicionar item** e o **Catalogar itens com IA** do alto. O **+** da barra faz os dois. No computador, eles continuam no alto.
+
 ## 1.122.1
 
 - Em **Cômodos** e em **Mais › Categorias**, saíram os botões **Novo cômodo** e **Nova categoria** do fim da lista: o **+** da barra de baixo já cria. Eles só aparecem com a lista vazia. A lista das categorias dos consumíveis continua com o dela, porque ali o + cria uma categoria da casa.
