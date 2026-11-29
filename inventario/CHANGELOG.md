@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.128.1
+
+- Na ficha de um item, o **Apagar** das Novidades fica em vermelho, como os outros; o das novidades de um app também.
+
 ## 1.128.0
 
 - No Agora, os cartões Cômodos e Últimos cadastros fecham e abrem num toque no título, como os outros; o aparelho lembra.

@@ -4265,7 +4265,7 @@
     const head = `<h3 class="inews-h">${ic("spark")}Novidades</h3>`;
     if (!st) return `${head}<p class="muted">Atualizações, recalls e modelos novos.</p>${btn("search", "Buscar novidades")}`;
     if (st.busy) return `${head}<div class="wbusy"><span class="spin"></span><p><b>Procurando novidades…</b><span>Pode levar até um minuto.</span></p></div>`;
-    const del = !st.error && newsCount(st.r) ? `<button type="button" class="btn" data-act="item-news-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button>` : "";
+    const del = !st.error && newsCount(st.r) ? `<button type="button" class="btn danger" data-act="item-news-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button>` : "";
     return `${head}${st.error ? `<p class="formerr">${esc(st.error)}</p>` : newsListHtml(st.r, it)}${del ? `<div class="inews-acts">${btn("refresh", "Buscar de novo")}${del}</div>` : btn("refresh", "Buscar de novo")}`;
   }
   // 1.63.0: Apagar as novidades de um equipamento (na ficha e na janela das Novidades): somem dele e dos outros cômodos
@@ -4398,7 +4398,7 @@
     const error = (m) => show(`<p class="formerr">${esc(m)}</p>`, true);
     // 1.70.0: Apagar as novidades do app (como as de um equipamento): não voltam nas próximas conferências
     const render = (r) => {
-      show(newsListHtml(r, { name: a.nome }) + (newsCount(r) ? `<div class="app-news-del"><button type="button" class="btn block" data-apagar-app>${ic("trash")}Apagar</button></div>` : ""), true);
+      show(newsListHtml(r, { name: a.nome }) + (newsCount(r) ? `<div class="app-news-del"><button type="button" class="btn block danger" data-apagar-app>${ic("trash")}Apagar</button></div>` : ""), true);
       seenNews({ pacote: a.pacote }, r);
     };
     async function dismissApp() {
