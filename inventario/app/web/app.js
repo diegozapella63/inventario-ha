@@ -2329,7 +2329,7 @@
       <h2>${secIc("trash")}Limpar</h2>
       <ul class="opts"><li><div class="ot"><b>${oti("trash")}Apagar o que foi achado</b><span>As novidades encontradas e as escolhas da IA.</span></div>
         ${appsOn() ? `<div class="oa news-tres"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button>
-          <button type="button" class="btn" data-act="news-clear" data-so="itens">${ic("tag")}Só equipamentos</button><button type="button" class="btn" data-act="news-clear" data-so="apps">${ic("phone")}Só apps</button></div>`
+          <button type="button" class="btn danger" data-act="news-clear" data-so="itens">${ic("trash")}Só equipamentos</button><button type="button" class="btn danger" data-act="news-clear" data-so="apps">${ic("trash")}Só apps</button></div>`
           : `<div class="oa"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button></div>`}</li></ul>
     </section>`;
   }
@@ -3403,12 +3403,14 @@
   function viewCats() {
     // 1.122.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): a Nova categoria só na lista em que o +
     // da barra não cria (o openAddMenu: a da casa; só com os consumíveis, a deles), ou numa lista vazia
-    const doMais = !(itensOn() || bensOn());
+    // 1.122.8 (o dono: "Como aqui são duas categorias o botão de nova categoria deve ficar"): com as duas listas na tela, a
+    // Nova categoria fica no fim de cada uma, porque o + cria só numa delas
+    const doMais = !(itensOn() || bensOn()), ambas = consOn() && !doMais;
     const linhas = (pares, cons) => pares.map(([k, v]) => {
       const n = D.catTotals.get(k)?.count || 0;
       return `<button type="button" class="catrow" data-act="cat-open" data-cat="${esc(k)}"><span class="cat-tile" data-accent="${esc(corCat(k))}">${ic("tag")}</span>
         <span class="mb"><b>${esc(v)}</b><span>${n ? plural(n, cons ? "consumível" : "item", cons ? "consumíveis" : "itens") : cons ? "Nenhum consumível" : "Nenhum item"}</span></span>${ic("chev", "sm")}</button>`;
-    }).join("") + (!pares.length || cons !== doMais ? `<div class="nova-fim"><button type="button" class="btn nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>` : "");
+    }).join("") + (!pares.length || ambas || cons !== doMais ? `<div class="nova-fim"><button type="button" class="btn nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>` : "");
     return `
     <section class="panel" id="p-cats">
       <h2>${secIc("tag")}Categorias de itens <span class="cnt">${CATS.length}</span></h2>

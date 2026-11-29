@@ -308,6 +308,8 @@ async def body(r, p):
       return [b.textContent.trim(), Math.round(q.width), Math.round(q.top), !!b.querySelector('svg')]; })""")
     r.check([x[0] for x in bl] == ["Limpar novidades", "Só equipamentos", "Só apps"] and all(x[3] for x in bl) and len({x[1] for x in bl}) == 1
             and bl[0][2] < bl[1][2] < bl[2][2], f"Limpar: um por linha, do mesmo tamanho ({bl})")
+    verm = await pg.evaluate("[...document.querySelectorAll('#p-news-clear .oa .btn')].map(b => b.classList.contains('danger') && !!b.querySelector('use[href=\"#i-trash\"]'))")
+    r.check(len(verm) == 3 and all(verm), f"1.122.8: os três em vermelho, com a lixeira ({verm})")
     await r.shot(pg, "limpar")
     eq_antes = r.api("GET", "api/news")["itens"]
     antes = [x for x in await pg.evaluate(APPS) if "não conferido" not in x[1]]

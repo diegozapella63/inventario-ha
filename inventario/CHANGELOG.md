@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.122.8
+
+- Mais › Categorias: com as categorias de itens e as dos consumíveis na tela, a Nova categoria aparece no fim das duas.
+- Pesquisas da IA › Novidades › Limpar: o Limpar novidades, o Só equipamentos e o Só apps ficam em vermelho, com a lixeira.
+
 ## 1.122.7
 
 - No computador, o F2 abre o Adicionar e o F4 toca no Salvar (o botão verde) da janela aberta; sem janela, o F4 toca no botão verde do cartão onde você está. Passando o mouse, o botão mostra a tecla.

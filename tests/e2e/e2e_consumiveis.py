@@ -258,6 +258,10 @@ async def body(r, p):
     r.check(sorted(int(x[1]) for x in linhas) == sorted(por_cat.values()) and all(x[2] == "#/consumiveis" for x in linhas) and "R$" not in txt(await pg.text_content("#g-cons")),
             f"quantos em cada categoria, sem valor ({linhas} x {por_cat})")
     r.eq(txt(await pg.text_content("#g-cats h2")), "Categorias de itens", "as da casa se chamam Categorias de itens")
+    # 1.122.8: com as duas listas de categorias, a Nova categoria no fim de cada uma
+    await r.open(pg, "#/categorias", "#p-cats-cons")
+    novas = await pg.evaluate("[...document.querySelectorAll('[data-act=\"cat-new\"]')].map(b => [b.closest('section').id, b.dataset.kind || ''])")
+    r.eq(novas, [["p-cats", ""], ["p-cats-cons", "consumiveis"]], "1.122.8: a Nova categoria nas duas listas")
     secs = await pg.evaluate("[...document.querySelectorAll('.charts section.panel')].map(s => [s.id, s.classList.contains('dobra'), getComputedStyle(s).borderTopWidth !== '0px'])")
     r.check(len(secs) >= 5 and all(s[1] and s[2] for s in secs), f"todo gráfico é um cartão que fecha pelo cabeçalho ({secs})")
     await pg.click("#g-bands > h2")
