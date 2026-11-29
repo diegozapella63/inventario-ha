@@ -165,8 +165,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - Uma altura só, 50 px: botões, campos, caixas de seleção e escolhas em botões (ficam de fora os botões só com ícone, as
   linhas das listas, as chaves e as cores).
 - **A cor só no que importa** (o dono: "o certo é ter cor só na parte importante"): em cada cartão ou janela, um botão
-  só cheio na cor do app, o da ação principal (o **Criar backup**, o **Salvar**); os outros com contorno, o texto na cor
-  do texto.
+  só cheio, o da ação principal (o **Criar backup**, o **Salvar**, o **Adicionar**); os outros com contorno, o texto na
+  cor do texto. O cheio é verde, `#1e8e3e` com o texto branco, o mesmo em todos os apps e fora da paleta (o dono: "esses
+  botões de cores iguais quebram… pega um verde padrão que não tenha nas cores dos temas"): a escolha marcada fica na
+  cor do app, e as duas não se confundem.
 - **Apagar sempre em vermelho** (o dono: "botões de apagar devem ser sempre assim nesse tom vermelho"): todo botão que
   apaga (Apagar, Apagar tudo, Apagar lista…) tem o contorno e o texto vermelhos, com a lixeira. Na confirmação, o
   **Apagar** é o único vermelho; o **Cancelar** fica com contorno. Uma lista que se apaga item por item (as conversas)

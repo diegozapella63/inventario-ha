@@ -269,8 +269,9 @@ button.side-room:hover { color: var(--ink); }
 .btn:hover { border-color: var(--ink-2); }
 .btn:active { transform: translateY(1px); }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
-.btn.primary { background: var(--tag); border-color: var(--tag-edge); color: var(--tag-ink); font-weight: 600; }
-.btn.primary:hover { background: var(--tag-hover); }
+/* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
+.btn.primary { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
+.btn.primary:hover { background: color-mix(in srgb, var(--acao, #1e8e3e) 88%, #000); }
 .btn.dark { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .btn.ghost { border-color: transparent; background: transparent; }
 .btn.ghost:hover { background: var(--surface-2); }
@@ -1129,7 +1130,7 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .viewer .vtop .pos { color: #9aa3ad; font-size: 14px; }
 .viewer .btn { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); color: #eef0f2; }
 .viewer .btn:hover { border-color: rgba(255, 255, 255, 0.5); }
-.viewer .btn.primary { background: var(--tag); color: var(--tag-ink); border-color: var(--tag-edge); }
+.viewer .btn.primary { background: var(--acao, #1e8e3e); color: #fff; border-color: transparent; }
 /* a foto ocupa a área dela e se ajusta dentro (contain): nunca passa por cima do painel de baixo */
 .viewer .vimg { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; min-width: 0; padding: 0 8px 8px; touch-action: pan-y pinch-zoom; }
 .viewer .vimg img { width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }

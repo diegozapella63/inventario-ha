@@ -240,3 +240,5 @@ Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versã
 1.122.3 (o dono, com o print de Configurações: "Procurar lá em cima está muito próximo do título superior"): o `.more-anchor + .busca-rapida` com 14 px em cima, o mesmo vão do `.sbar` do Buscar.
 
 1.122.4 (o dono, com o print do rodapé das Configurações: "Que explicação inútil é essa no rodapé?"; "Coloca a versão e objetivo e não coisas técnicas"; "Isso já não é até em nossos padrões?"): o `.foot` do Mais com a versão e a linha do Sobre; o das Configurações (`viewData`) saiu. Teste: `e2e_mais`.
+
+1.122.5 (o dono, com o print de uma janela: "Esses botões de cores iguais quebram, os botões de adicionar/salvar devem ficar com outra cor, verde talvez, isso vale para todos os apps, pega um verde padrão que não tenha nas cores dos temas"): o botão cheio da ação principal em `#1e8e3e` com o texto branco (`var(--acao, #1e8e3e)`), fora da paleta; o PADROES.md diz isso em «A cor só no que importa».
