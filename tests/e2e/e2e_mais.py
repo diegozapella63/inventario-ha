@@ -73,8 +73,7 @@ async def body(r, p):
     r.eq(await pg.get_attribute(".more-tabs [aria-selected=true]", "id"), "mt-integracoes", "Configurações abre em Integrações")
     r.eq(await pg.locator('#view a[href="#/relatorio"]').count(), 0, "o Relatório fica no menu, não em Dados")
     r.eq((await pg.text_content(".page-sub")).replace("\xa0", " "), "38 itens e 9 fotos no inventário", "resumo no alto")
-    foot = await pg.text_content(".foot")
-    r.check(f"v{r.data()['version']}" in foot, f"rodapé com a versão ({foot.strip()[:40]})")
+    r.eq(await pg.locator("#view .foot").count(), 0, "1.122.4: nada embaixo das Configurações")
     for k in ("dados", "aparencia", "opcoes", "integracoes"):
         await tab(pg, k)
         r.check(pg.url.endswith("#/config" if k == "integracoes" else f"#/config/{k}"), f"aba {k} no endereço")

@@ -77,7 +77,9 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   desnecessário, em todos os apps"): só o aviso de que a conexão caiu ou de um erro, enquanto ele vale.
 - **Mais** é um menu: as funções do app (cada uma com a sua tela), depois **Configurações** (o ícone de ajustes, não a
   engrenagem) e por último **Sobre**. É um cartão com uma linha por tela: o ícone num quadrado, o nome, uma linha do que é
-  e a seta; embaixo do cartão, o nome do app e a versão. Os relatórios se chamam **Relatório de/do …**.
+  e a seta; embaixo do cartão, o nome do app, a versão e o que ele é (a linha dele no Sobre), nada técnico (o dono:
+  "Coloca a versão e objetivo e não coisas técnicas"); nas Configurações, nada embaixo. Os relatórios se chamam
+  **Relatório de/do …**.
 - **Sobre**, o mesmo em todos (o `about.js`): o cartão da CorrerIA Code (o raio no quadrado inclinado, Correr**IA** Code,
   DESENVOLVIMENTO DE SOFTWARES e «Feito na correria, rodado pela IA.»), **Por que CorrerIA?**, **Os apps** (os 8, cada um
   com o ícone, o nome, o que é e o link; o deste com «Este app · vX») e o GitHub, com as letras do mesmo tamanho.

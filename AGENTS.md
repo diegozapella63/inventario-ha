@@ -238,3 +238,5 @@ Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versã
 1.122.2 (o dono, à pergunta de tirar o Adicionar item do alto do cômodo: "Sim"; com o print do Agora: "Tira o novo cômodo daqui"): no `rhead`, o `item-new` e o `catalog` com a `.so-pc` (some abaixo de 1000 px, onde o + da barra faz os dois; o `room-edit` fica na largura); no Agora, o `.room-nova` só sem cômodo nenhum. Os testes que tocam nesses botões no celular mudam no fechamento.
 
 1.122.3 (o dono, com o print de Configurações: "Procurar lá em cima está muito próximo do título superior"): o `.more-anchor + .busca-rapida` com 14 px em cima, o mesmo vão do `.sbar` do Buscar.
+
+1.122.4 (o dono, com o print do rodapé das Configurações: "Que explicação inútil é essa no rodapé?"; "Coloca a versão e objetivo e não coisas técnicas"; "Isso já não é até em nossos padrões?"): o `.foot` do Mais com a versão e a linha do Sobre; o das Configurações (`viewData`) saiu. Teste: `e2e_mais`.

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.122.4
+
+- Embaixo do Mais, a linha diz a versão e o que o app é. O texto técnico saiu, e embaixo das Configurações não aparece mais nada.
+
 ## 1.122.3
 
 - Em **Configurações**, o campo **Procurar nas configurações** ficou mais afastado do título, com o mesmo espaço do campo do Buscar.
