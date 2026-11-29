@@ -167,6 +167,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   abaixo de um campo e é dele (um aviso, os botões dele) fecha junto. O título de cada campo da janela é igual em todos os
   apps (o dono: "padronizar a fonte"): 14 px, peso 500, na cor secundária, com o ícone de 18 px na cor do app; as
   escolhas em botões também em 14 px.
+- **Mudanças sem salvar** (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo descartar
+  sem salvar ou salvar as alterações"): numa janela com **Salvar**, mudou algo e tocou no X, no Cancelar, fora da janela ou
+  no Voltar: a pergunta «Salvar as mudanças?», com **Descartar** (vermelho) e **Salvar**. Tocar fora da pergunta, ou o
+  Voltar de novo, continua editando; sem mudança, fecha direto. No Voltar, o app volta para a entrada da janela com o
+  `history.forward()`, que não cria entrada nova.
 - Escolhas curtas (categoria, cômodo, quem, onde, a cor) são botões direto na tela, não uma caixa de seleção.
 - Texto livre que pode ficar longo (o que foi, títulos, descrições, nomes) é uma caixa de texto que mostra tudo: cresce com
   o texto (`field-sizing: content`, até 40vh), sem rolagem dentro dela, e aumenta puxando o canto, com o tamanho guardado
@@ -204,7 +209,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   bloco.
 - **Nova coisa no fim da lista** (o dono: "faz no mesmo padrão da ronda que lá embaixo tem um botão de adicionar"): uma
   tela que lista o que se cria no app (listas, rondas, categorias, blocos) tem, no fim da lista, o botão **Nova <coisa>**
-  com o +, na largura do cartão. E o **Adicionar** do meio sabe onde está ("o sistema precisa ser inteligente"): nessa
+  com o +, na largura do cartão. O modelo é a **Nova lista** do ResolvIA (o dono: "gostei do padrão do ResolvIA, considera
+  ele como o padrão"): um botão com contorno, o texto na cor do texto, dentro do cartão da lista; nunca uma linha da lista. E o **Adicionar** do meio sabe onde está ("o sistema precisa ser inteligente"): nessa
   tela, cria uma dessas; numa lista de tarefas, uma tarefa nela.
 - A linha da contagem, logo antes da lista: à esquerda a contagem (e a soma, onde há valor), em 15 px, cinza; à direita o
   **Selecionar**, na cor do app, com o ícone.
@@ -214,6 +220,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - A lista inteira de uma vez: nada de **Mostrar mais**. A exceção é a lista que vem de uma página da internet (as listas
   do TMDB no OdisseIA): ela é paginada, e o **Mostrar mais** traz a página seguinte (o dono: "quando é página da internet,
   é paginado").
+- **Busca rápida** (o dono: "botões de busca rápida… vale para todos os apps"; "deixar o buscar igual os outros apps, direto
+  num campo em cima"): uma lista longa sem o Buscar do app (as listas, as rondas, as etapas, as conversas, as frases da
+  Memória da IA) e as **Configurações** têm o campo de busca no alto da lista, sempre à vista, com a lupa dentro. Ele filtra
+  enquanto se escreve, sem acento nem maiúscula, e diz quando nada casa. Nas Configurações, procura nos cartões de todas as
+  abas. O X limpa o campo, e a lista volta inteira.
 - **Setas** de tudo o que fecha e abre (seções, campos, grupos, Filtros, Agrupar por): a mesma seta (chevron), cinza;
   aberto, aponta para baixo; fechado, para o lado (direita); nunca para cima.
 
@@ -226,7 +237,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Os mesmos nomes em todos os apps** (o dono: "padronizar os nomes, em um app é criar backup, em outro é fazer
   backup"): **Salvar**, **Cancelar**, **Apagar**, **Desfazer**, **Fechar**; **Nova <coisa>** (o + no fim da lista);
   **Criar backup**, **Ver backups**, **Ver versões**, **Restaurar**, **Escolher arquivo**, **Baixar CSV**, **Baixar JSON**,
-  **Baixar ZIP**, **Apagar tudo**; **Selecionar**, **Alterar**, **Todos**; **Adicionar na memória** (o botão da Memória da
+  **Baixar ZIP**, **Apagar tudo**; **Selecionar**, **Alterar**, **Todos**; **Descartar** (sair sem salvar); **Adicionar na memória** (o botão da Memória da
   IA, com o +). Uma palavra nova que vale em mais de um app entra nesta lista.
 - O CorrerIA é descrito como os apps «no WhatsApp e em qualquer IA com MCP» (o dono: "serve para WhatsApp e qualquer
   agente com MCP, não só Claude e Gemini"): nada de citar uma IA pelo nome como se fosse a única.
