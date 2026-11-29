@@ -5297,7 +5297,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     dlg.addEventListener("click", (e) => {
       const t = e.target;
       if (t.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
-      if (t.closest("[data-new]")) { CHAT.msgs = []; Object.assign(U, { quick: false, menu: false }); render(); ta.focus(); return; }
+      if (t.closest("[data-new]")) { CHAT.msgs = []; Object.assign(U, { quick: false, menu: false }); render(); if (!COARSE) ta.focus(); return; }  // 1.120.1: no celular, sem o teclado
       const idea = t.closest("[data-idea]");
       if (idea) { send(idea.textContent); return; }
       if (t.closest("[data-retry]")) { CHAT.msgs = CHAT.msgs.filter((m) => !m.error); const fs = U.files; U.files = []; render(); ask(fs); return; }

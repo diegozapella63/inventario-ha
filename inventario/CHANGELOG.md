@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.120.1
+
+- **Nova conversa** não abre mais o teclado no celular.
+
 ## 1.120.0
 
 - A cor de cada categoria aparece onde a categoria aparece: no grupo do **Agrupar por**, no pontinho da linha, nas barras dos Gráficos e nas do **Relatório do inventário** em PDF.
