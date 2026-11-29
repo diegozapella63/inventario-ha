@@ -112,7 +112,7 @@ async def body(r, p):
     await r.shot(pg, "catalogar-estreito")
     await ctx.close()
 
-    # -- Catalogar pelo Adicionar da aba Cômodos: sem Adicionar bem; sem cômodo escolhido, a IA escolhe o da foto
+    # -- Catalogar sem cômodo escolhido (pelo Adicionar do Agora): a IA escolhe o da foto
     ctx, pg = await r.page(b, "cel", "light", accent="verde")
     await r.open(pg, "#/c/sala", ".rhead")
     await pg.click(".tabbar .plus")
@@ -120,10 +120,17 @@ async def body(r, p):
     r.eq(await pg.evaluate("[...document.querySelectorAll('[data-go]')].map(b => b.dataset.go)"), ["item", "catalog", "voice"], "num cômodo: só itens, sem Adicionar bem")
     await pg.click("dialog.modal [data-x]")
     await pg.wait_for_timeout(300)
+    # 1.119.0 (o PADROES.md: "o Adicionar do meio sabe onde está"): na aba Cômodos, o + é o Novo cômodo
     await r.open(pg, "#/comodos", ".rooms")
     await pg.click(".tabbar .plus")
-    await pg.wait_for_selector("[data-go]", timeout=4000)
-    r.eq(await pg.evaluate("[...document.querySelectorAll('[data-go]')].map(b => b.dataset.go)"), ["item", "catalog", "voice"], "na aba Cômodos: sem Adicionar bem")
+    await pg.wait_for_selector("#rn-name", timeout=4000)
+    r.eq(await pg.locator("[data-go]").count(), 0, "na aba Cômodos: o + cria um cômodo, sem o menu")
+    await pg.click("dialog.modal [data-x]")
+    await pg.wait_for_timeout(300)
+    # o Catalogar sem cômodo, pelo + do Agora
+    await r.open(pg, "#/", ".tag")
+    await pg.click(".tabbar .plus")
+    await pg.wait_for_selector('[data-go="catalog"]', timeout=4000)
     await pg.click('[data-go="catalog"]')
     await pg.wait_for_selector('[data-ct="upload"]')
     r.eq(await pg.input_value("#c-room"), "", "sem cômodo escolhido")
