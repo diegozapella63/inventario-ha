@@ -72,7 +72,9 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   texto. O Falar abre o «adicionar falando» do app (o nome: «Falar: adicionar … falando»), não a Conversa. Embaixo, o
   título da tela (34 px, condensado, peso 700) com o ícone num quadrado. No computador, os dois vão com as ações da tela,
   à direita, com o nome ao lado do ícone (o dono: "em tela grande os botões lá de cima com labels e não só o ícone"). O
-  CorrerIA, que abre na Conversa, tem o mesmo alto, com os botões dele no lugar dos dois.
+  CorrerIA, que abre na Conversa, tem o mesmo alto, com os botões dele no lugar dos dois. Embaixo do título, nenhuma linha
+  de status («47 pendentes em 3 listas», «Ao vivo»; o dono: "pode eliminar para sempre essa linha… ocupa espaço
+  desnecessário, em todos os apps"): só o aviso de que a conexão caiu ou de um erro, enquanto ele vale.
 - **Mais** é um menu: as funções do app (cada uma com a sua tela), depois **Configurações** (o ícone de ajustes, não a
   engrenagem) e por último **Sobre**. É um cartão com uma linha por tela: o ícone num quadrado, o nome, uma linha do que é
   e a seta; embaixo do cartão, o nome do app e a versão. Os relatórios se chamam **Relatório de/do …**.
@@ -91,6 +93,12 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   teclado"): no celular, o teclado só abre quando a pessoa toca no campo. Abrir uma aba, uma janela, a Conversa ou um
   formulário não põe o foco num campo; o foco que o app põe só vale se a pessoa já estava escrevendo (o `tecladoCalmo`
   segura isso em todos os apps; `data-escrever` marca uma área onde o toque é para escrever, como a folha do MemorIA).
+- **Teclado no computador** (o dono: "fui tentando usar tab, mas o tab foca em expandir/retrair, quando nunca deveria… a
+  seta para o lado não mexe… muda da tela atrás, focando nas opções da barra lateral"; o `teclas.js`, igual em todos):
+  com uma janela aberta, o Tab fica dentro dela (da última para a primeira e o contrário) e o foco vai para a janela ao
+  abrir; o Tab para uma vez em cada campo de escolhas (no escolhido, ou no primeiro), as setas andam entre as opções e o
+  Enter ou o Espaço escolhe; os títulos que fecham e abrem (seções, campos, grupos, Filtros, Agrupar por) ficam fora do
+  Tab; depois de a tela ser desenhada de novo, o foco volta para o mesmo botão.
 - Os links `/app/<slug>/<caminho>` (dos avisos e das rondas do CorrerIA) chegam pelo painel do Home Assistant
   (`home-assistant/properties`) e abrem a tela do caminho, também com o app já aberto.
 
@@ -214,10 +222,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   escolhas ou mais (o dono: "não faz sentido mostrar o agrupar por se só tem 1"): com uma só, os grupos dela ficam, sem o
   bloco.
 - **Nova coisa no fim da lista** (o dono: "faz no mesmo padrão da ronda que lá embaixo tem um botão de adicionar"): uma
-  tela que lista o que se cria no app (listas, rondas, categorias, blocos) tem, no fim da lista, o botão **Nova <coisa>**
+  tela que lista o que se cria no app (listas, rondas, categorias) tem, no fim da lista, o botão **Nova <coisa>**
   com o +, na largura do cartão. O modelo é a **Nova lista** do ResolvIA (o dono: "gostei do padrão do ResolvIA, considera
   ele como o padrão"): um botão com contorno, o texto na cor do texto, dentro do cartão da lista; nunca uma linha da lista. E o **Adicionar** do meio sabe onde está ("o sistema precisa ser inteligente"): nessa
-  tela, cria uma dessas; numa lista de tarefas, uma tarefa nela.
+  tela, cria uma dessas; numa lista de tarefas, uma tarefa nela. Nos Blocos do MemorIA, só o + da barra (o dono: "eliminar o
+  botão de novo bloco ali, já tem o botão padrão lá embaixo"); o Novo bloco aparece só sem nenhum bloco.
 - A linha da contagem, logo antes da lista: à esquerda a contagem (e a soma, onde há valor), em 15 px, cinza; à direita o
   **Selecionar**, na cor do app, com o ícone.
 - Cada grupo: o ícone num quadrado de 36 px (na cor da lista ou da categoria; senão, na do app), o nome em 20 px
@@ -323,7 +332,7 @@ A lista fica em `tools/iguais.py` (também igual em todos): `python3 tools/iguai
 lado (`../resolvia-ha`, …) e o GitHub confere a cada push (job **Arquivos iguais aos dos outros apps**, que baixa os
 outros apps). Mudou um arquivo da lista? Copie para os outros do grupo e publique todos. Um arquivo que passa a ser igual
 entra em `GRUPOS`, aqui e nas cópias. Hoje: este `PADROES.md`, as caixas de seleção (`selectsheet.js`), os campos que
-aumentam (`textareas.js`), o tema do Home Assistant (`hatema.js`), a Memória da IA (`memoria_ia.py`, `memoria-ia.js`), o
+aumentam (`textareas.js`), o tema do Home Assistant (`hatema.js`), o teclado no computador (`teclas.js`), a Memória da IA (`memoria_ia.py`, `memoria-ia.js`), o
 Sobre, a Conversa, o Falar, a cor e a Cor do dia, o Uso da IA, o PDF, o ZIP e as ligações com o Home Assistant e o CorrerIA.
 
 ## Como rodar cada app

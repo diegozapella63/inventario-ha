@@ -39,6 +39,9 @@ GRUPOS = [
     ("o fundo e os cartões do tema do Home Assistant", [
         "gerencia-ha/gerencia/app/www/hatema.js", "inventario-ha/inventario/app/web/hatema.js",
         "economia-ha/economia/pagina/hatema.js", "correria-ha/correria/app/www/hatema.js", "odisseia/odisseia/app/www/hatema.js", *_src("hatema.js")]),
+    ("o teclado no computador (o Tab na janela, as setas nas escolhas)", [
+        "gerencia-ha/gerencia/app/www/teclas.js", "inventario-ha/inventario/app/web/teclas.js",
+        "economia-ha/economia/pagina/teclas.js", "correria-ha/correria/app/www/teclas.js", "odisseia/odisseia/app/www/teclas.js", *_src("teclas.js")]),
     ("Mais › Sobre", _src("about.js")),
     ("a janela da Conversa", _src("chat.js")),
     ("o Falar (microfone)", _src("voice.js")),
