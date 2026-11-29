@@ -644,7 +644,7 @@
     }
     entry.closing = true;
     if (entry.routed) { entry.onRouteClose && entry.onRouteClose(); return; }
-    if (entry.pushed && history.state && history.state.invModal) {
+    if (entry.pushed && !entry.jaSaiu && history.state && history.state.invModal) {
       entry.awaitingPop = true;
       // a entrada do microfone ou do menu do clipe (ovSync) sai junto
       if (entry.ov) { entry.ov = false; history.go(-2); } else history.back();
@@ -666,9 +666,14 @@
   window.addEventListener("popstate", () => {
     if (ignorePops > 0) { ignorePops--; return; }
     const top = stack[stack.length - 1];
-    // 1.121.0: com a pergunta de salvar aberta (ela não tem entrada), o Voltar continua editando: o app volta para a entrada
-    // da janela com o history.forward(), que não cria entrada nova
-    if (top && top.pergunta) { ignorePops++; history.forward(); finalize(top); return; }
+    // 1.130.0 (o dono: "O voltar deve fechar a tela"): com a pergunta de salvar aberta (ela não tem entrada), o Voltar fecha a
+    // janela sem salvar; a entrada dela já saiu
+    if (top && top.pergunta) {
+      const baixo = stack[stack.length - 2];
+      if (baixo) baixo.jaSaiu = true;
+      top.responder("descartar");
+      return;
+    }
     if (!top || top.routed) return;
     if (top.awaitingPop) { finalize(top); return; }
     // 1.120.2 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
@@ -802,7 +807,7 @@
   /* 1.121.0 (o PADROES.md, «Mudanças sem salvar»; o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar
      se quero mesmo descartar sem salvar ou salvar as alterações"): numa janela com Salvar, mudou algo e tocou no X, no
      Cancelar, fora da janela, no Esc ou no Voltar, a pergunta «Salvar as mudanças?», com Descartar (vermelho) e Salvar. A
-     pergunta não ocupa uma entrada no histórico: tocar fora dela, ou o Voltar de novo, continua editando. Devolve
+     pergunta não ocupa uma entrada no histórico: tocar fora dela continua editando; o Voltar de novo fecha sem salvar. Devolve
      "descartar", "salvar" ou "ficar". */
   function perguntaSalvar() {
     return new Promise((resolve) => {
@@ -816,6 +821,7 @@
         onClose: () => resolve(answer),
       });
       entry.pergunta = true;
+      entry.responder = (r) => { answer = r; finalize(entry); };
       entry.onRouteClose = () => finalize(entry);
       entry.dlg.addEventListener("click", (e) => {
         const b = e.target.closest("[data-r]");
@@ -2283,6 +2289,7 @@
       ${stat("Valor médio", moneyR(c.valued.length ? T / c.valued.length : 0), "por item com valor")}
       ${stat("Com foto", pctTxt(c.photos, c.items.length), `${int(c.photos)} de ${int(c.items.length)}`)}
     </div>
+    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".chart-pair > section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>
     <div class="chart-pair">
     <section class="panel" id="g-rooms">
       <h2>${secIc("rooms")}Cômodos</h2>
@@ -2376,10 +2383,12 @@
   const BUSCA = {};
   const dobra = (t) => String(t == null ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   const temBusca = (k) => !!dobra(BUSCA[k]);
-  function campoBusca(k, ph, vazio) {
+  /** 1.130.0 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo */
+  function campoBusca(k, ph, vazio, lado = "") {
     const v = BUSCA[k] || "";
-    return `<div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" id="busca-${k}" data-input="busca-${k}" data-busca="${k}" autocomplete="off" enterkeyhint="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}" value="${esc(v)}">
-      <button type="button" class="busca-x" data-act="busca-limpar" data-k="${k}" aria-label="Limpar a busca"${v ? "" : " hidden"}>${ic("close", "sm")}</button></div>
+    const campo = `<div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" id="busca-${k}" data-input="busca-${k}" data-busca="${k}" autocomplete="off" enterkeyhint="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}" value="${esc(v)}">
+      <button type="button" class="busca-x" data-act="busca-limpar" data-k="${k}" aria-label="Limpar a busca"${v ? "" : " hidden"}>${ic("close", "sm")}</button></div>`;
+    return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
       <p class="muted busca-nada" data-busca-nada="${k}" hidden>${esc(vazio)}</p>`;
   }
   /** Esconde o que não casa (sem desenhar de novo: o teclado não fecha). Configurações: os cartões; Memória: as frases. */
@@ -2447,18 +2456,17 @@
     aplicarBuscas();
   });
 
+  const DOBRAR_CONFIG = `<button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#mp" hidden></button>`;
   function viewData() {
     const tab = moreTab(base.tab);
     const label = ALL_TABS.find(([k]) => k === tab)[1];
     const bodies = { dados: () => moreExport() + moreData(), integracoes: moreIntegrations, aparencia: moreLook, opcoes: moreOptions };
     // 1.121.0: com algo escrito no campo, os cartões de todas as abas, um embaixo do outro, sem as abas
     if (temBusca("config")) return `<div class="more-anchor" aria-hidden="true"></div>
-    ${campoBusca("config", "Procurar nas configurações", "Nenhuma configuração com isso.")}
-    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#mp" hidden></button></div>
+    ${campoBusca("config", "Procurar", "Nenhuma configuração com isso.", DOBRAR_CONFIG)}
     <div class="more-panel config-tudo" id="mp">${ALL_TABS.map(([k]) => bodies[k]()).join("")}</div>`;
     return `<div class="more-anchor" aria-hidden="true"></div>
-    ${campoBusca("config", "Procurar nas configurações", "Nenhuma configuração com isso.")}
-    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#mp" hidden></button></div>
+    ${campoBusca("config", "Procurar", "Nenhuma configuração com isso.", DOBRAR_CONFIG)}
     <div class="tabs-wrap"><div class="more-tabs" role="tablist" aria-label="Seções de Configurações">
       ${moreTabs().map(([k, l, i]) => `<button type="button" role="tab" id="mt-${k}" aria-controls="mp" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-act="more-tab" data-tab="${k}">${ic(i, "sm")}<span>${l}</span></button>`).join("")}
     </div><span class="tabs-fim esq" aria-hidden="true">${ic("back", "sm")}</span><span class="tabs-fim dir" aria-hidden="true">${ic("chev", "sm")}</span></div>
@@ -6038,7 +6046,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   function finalizeThen(entry, fn) {
     // fecha a janela já (sem esperar o voltar do histórico) e segue
     entry.closing = true;
-    if (entry.pushed && history.state && history.state.invModal) {
+    if (entry.pushed && !entry.jaSaiu && history.state && history.state.invModal) {
       entry.awaitingPop = true;
       let ran = false;
       const done = () => { if (ran) return; ran = true; window.removeEventListener("popstate", done); setTimeout(fn, 0); };

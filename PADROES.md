@@ -217,9 +217,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   escolhas em botões também em 14 px.
 - **Mudanças sem salvar** (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo descartar
   sem salvar ou salvar as alterações"): numa janela com **Salvar**, mudou algo e tocou no X, no Cancelar, fora da janela ou
-  no Voltar: a pergunta «Salvar as mudanças?», com **Descartar** (vermelho) e **Salvar**. Tocar fora da pergunta, ou o
-  Voltar de novo, continua editando; sem mudança, fecha direto. No Voltar, o app volta para a entrada da janela com o
-  `history.forward()`, que não cria entrada nova.
+  no Voltar: a pergunta «Salvar as mudanças?», com **Descartar** (vermelho) e **Salvar**. Tocar fora da pergunta continua
+  editando; o Voltar de novo, com a pergunta aberta, fecha a janela sem salvar (o dono: "O voltar deve fechar a tela");
+  sem mudança, fecha direto. No Voltar, o app volta para a entrada da janela com o `history.forward()`, que não cria
+  entrada nova.
 - Escolhas curtas (categoria, cômodo, quem, onde, a cor) são botões direto na tela, não uma caixa de seleção.
 - Texto livre que pode ficar longo (o que foi, títulos, descrições, nomes) é uma caixa de texto que mostra tudo: cresce com
   o texto (`field-sizing: content`, até 40vh), sem rolagem dentro dela, e aumenta puxando o canto, com o tamanho guardado
@@ -284,10 +285,15 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   desenha um X próprio, é o do próprio campo (`input type="search"`), pintado igual em todos os apps: o X cinza, com 36 px
   de toque.
 - **Abrir tudo e Fechar tudo** (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO,
-  no resolvia isso vale para dentro das listas, vale para o agora, o buscar"; no CorrerIA, "quadros, rondas, gráficos,
-  editar rondas, editar quadros"): à direita, embaixo da busca ou na linha da contagem, na cor do app, sem caixa, com o
-  ícone: **Fechar tudo** com algum cartão ou grupo aberto, **Abrir tudo** com todos fechados; com menos de dois, não
-  aparece. O `dobrartudo.js`, igual em todos os apps, toca em cada título, e o aparelho lembra como sempre.
+  no resolvia isso vale para dentro das listas, vale para o agora, o buscar"; nos Gráficos também; no CorrerIA, "quadros,
+  rondas, gráficos, editar rondas, editar quadros"): na cor do app, sem caixa, com o ícone: **Fechar tudo** com algum
+  cartão ou grupo aberto, **Abrir tudo** com todos fechados; com menos de dois, não aparece (nos grupos de uma lista,
+  já com um). Onde fica: na linha da busca, à direita do campo (o dono: "Deixa o abrir e o fechar ao lado da busca"; a
+  busca das Configurações diz só «Procurar», para caber); sem busca, na linha da contagem ou no fim de uma linha fina,
+  à direita, nunca solto (o dono: "não deixa ele avulso, coloca uma linha e na direita coloca a opção"); quando ele fecha
+  só o que está dentro de um cartão, no título do cartão, à direita (o dono: "O fechar tudo serve para dentro das listas
+  e não para a parte de fora"). O `dobrartudo.js`, igual em todos os apps, toca em cada título, e o aparelho lembra como
+  sempre.
 - **Setas** de tudo o que fecha e abre (seções, campos, grupos, Filtros, Agrupar por): a mesma seta (chevron), cinza;
   aberto, aponta para baixo; fechado, para o lado (direita); nunca para cima.
 

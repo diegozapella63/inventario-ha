@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.130.0
+
+- Nas **Configurações**, o **Abrir tudo** e o **Fechar tudo** ficam na linha da busca, à direita do campo. A busca diz só «Procurar», para caber.
+- Onde não há busca ao lado, o Abrir tudo e o Fechar tudo ficam no fim de uma linha fina, e não soltos.
+- Nos **Gráficos**, o **Abrir tudo** e o **Fechar tudo** dos cartões.
+- Numa janela com mudanças sem salvar, o Voltar mostra a pergunta «Salvar as mudanças?». O Voltar de novo fecha a janela sem salvar.
+
 ## 1.129.0
 
 - **Pôr à venda com percentual**: escolha −30%, −20%, −10%, +10%, +20% ou +30%, ou escreva outro (como -15 ou 15). O preço pedido sai do valor do item.

@@ -55,7 +55,7 @@ O valor de cada item é o que você quiser registrar, somando todas as unidades.
 ## Opções da casa
 
 - **Procurar nas configurações**: o campo no alto de Mais > Configurações procura nos cartões de todas as abas enquanto você escreve; na **Memória da IA**, com duas frases ou mais, o campo procura nas frases. O X limpa.
-- **Salvar as mudanças?**: numa janela com Salvar (o item, o cômodo, a categoria, o Por à venda, o Alterar vários e o nome de um app), se você mudou algo e fecha pelo X, pelo Cancelar, fora da janela ou pelo Voltar do celular, o app pergunta se quer **Descartar** ou **Salvar**. Tocar fora da pergunta, ou o Voltar de novo, continua editando.
+- **Salvar as mudanças?**: numa janela com Salvar (o item, o cômodo, a categoria, o Por à venda, o Alterar vários e o nome de um app), se você mudou algo e fecha pelo X, pelo Cancelar, fora da janela ou pelo Voltar do celular, o app pergunta se quer **Descartar** ou **Salvar**. Tocar fora da pergunta continua editando; o Voltar de novo fecha sem salvar.
 - **Usar IA** (Mais > Configurações > Integrações), ligada de início: desligada, o app esconde tudo o que usa IA (Catalogar itens com IA, Digitalizar com IA, Buscar na internet, Novidades, Conversar e Falar) e não chama a IA.
 - **Inventário** (Mais > Configurações > Opções): o app guarda três tipos, cada um com a sua chave: **Usar itens da casa** (os cômodos e o que há neles; ligado de início), **Usar bens** (ligado de início) e **Usar consumíveis** (desligado de início). Qualquer combinação vale, pelo menos um fica ligado, e desligar não apaga nada. Com mais de um em uso, a **Agora** mostra um quadro para cada, com a contagem e o total, e um toque abre o tipo.
   - **Sem os itens da casa**, somem os cômodos, os itens deles, as zonas, o Catalogar e o Falar; a aba **Cômodos** da barra vira **Bens** (ou **Consumíveis**), e os outros apps ficam só com os bens.
@@ -73,7 +73,7 @@ O valor de cada item é o que você quiser registrar, somando todas as unidades.
 - **Usar bens** (Mais > Configurações > Opções), ligado de início: desligado, os bens somem de tudo, do menu Mais, da Agora, da busca, dos gráficos, do relatório, da conversa com a IA e dos outros apps (ResolvIA, CronologIA e o patrimônio do GerencIA). Desligar não apaga os bens: ligado de novo, voltam como estavam.
 - **Usar zonas** (Mais > Configurações > Opções), desligada de início: as zonas dividem um cômodo em partes, como Estante, Bancada ou Rack da TV. Ligadas, aparecem o campo Zona no cadastro, a zona na ficha do item, na busca e no relatório, e os itens de cada cômodo ficam separados por zona.
 
-**Abrir tudo e Fechar tudo**: à direita, embaixo do campo de busca das Configurações, um toque fecha todos os cartões abertos (**Fechar tudo**) ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um.
+**Abrir tudo e Fechar tudo**: na linha do campo de busca das Configurações, à direita, um toque fecha todos os cartões abertos (**Fechar tudo**) ou abre todos (**Abrir tudo**); o aparelho lembra, como no toque em cada um. Nos Gráficos, o mesmo fica no fim de uma linha fina, acima dos cartões.
 
 Desligar uma opção só esconde: nada do que já foi gravado se perde, e ligar de novo traz tudo de volta.
 

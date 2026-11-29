@@ -14,7 +14,7 @@
    data-cabecas: o seletor dos títulos que fecham e abrem (cada um diz se está aberto pelo aria-expanded, e o toque nele
    fecha ou abre, como sempre). data-escopo (opcional): onde procurar, um seletor a partir da raiz (sem ele, a raiz toda).
    O arquivo põe o ícone e o nome: com algum aberto, «Fechar tudo»; com todos fechados, «Abrir tudo». Com menos de dois
-   títulos à vista, o botão fica escondido. O toque toca em cada título que precisa mudar, e o app fecha, abre e guarda no
+   títulos à vista, o botão fica escondido (data-min="1": com um já aparece, como nos grupos de uma lista). O toque toca em cada título que precisa mudar, e o app fecha, abre e guarda no
    aparelho como faria com o toque da pessoa. */
 (function () {
   if (typeof window === "undefined" || window.dobrarTudo) return;
@@ -36,7 +36,7 @@
       const hs = cabecas(b, raiz);
       const fechar = hs.some(aberto);
       const nome = fechar ? "Fechar tudo" : "Abrir tudo";
-      const esconder = hs.length < 2;
+      const esconder = hs.length < (Number(b.getAttribute("data-min")) || 2);
       if (b.hidden !== esconder) b.hidden = esconder;
       if (b.getAttribute("data-estado") !== (fechar ? "fechar" : "abrir")) {
         b.setAttribute("data-estado", fechar ? "fechar" : "abrir");
