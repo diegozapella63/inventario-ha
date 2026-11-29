@@ -1040,7 +1040,7 @@
     let html;
     if (navigated) { roomsOrganize = false; for (const k of Object.keys(BUSCA)) delete BUSCA[k]; } // a busca é da tela de onde se saiu
     try {
-      if (base.name !== "search") SEL = null;
+      if (base.name !== SEL_TELA) SEL = null; // 1.125.0: a seleção é da tela onde começou (o Buscar ou os Consumíveis)
       switch (base.name) {
         case "room": html = viewRoom(base.id); break;
         case "search": html = viewSearch(base.q); break;
@@ -1563,11 +1563,23 @@
         : CCATS.map(([k, name]) => [`c:${k}`, name, "drop", D.consItems.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k)])
     ).filter((g) => g[3].length);
     const opcoes = [["cat", "Categoria", "grid"], ["vence", "Vencimento", "clock"], ...(consComodoOn() ? [["comodo", "Cômodo", "rooms"]] : [])];
+    // 1.125.0 (o dono: "Opção de seleção em lote para poder alterar cômodo e categoria"): o Selecionar do Buscar também aqui,
+    // na linha da contagem; marcados, o Alterar muda a categoria e, com Consumíveis por cômodo, onde são usados
+    const sel = SEL && SEL_TELA === "cons" ? SEL : null;
+    if (sel) { const ok = new Set(D.consItems.map((i) => i.id)); for (const id of [...sel]) if (!ok.has(id)) sel.delete(id); }
+    const n = sel ? sel.size : 0;
+    const topo = sel
+      ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
+        <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
+        <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === D.consItems.length ? "Nenhum" : "Todos"}</button></div>`
+      : `<div class="ssum"><span class="ssum-n">${plural(D.consItems.length, "consumível", "consumíveis")}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     return `<div class="mscreen cons">
       ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.")}
       ${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar")}
+      ${topo}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
-        `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room" })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : "")).join("")}
+        `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room", ...(sel ? { pick: sel.has(it.id) } : {}) })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : "")).join("")}
+      ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "consumível", "consumíveis")}` : "Alterar"}</button></div>` : ""}
     </div>`;
   }
   function matches(it, toks) {
@@ -1739,21 +1751,23 @@
   }
   // Buscar › Selecionar: marcar vários itens e alterar de uma vez o cômodo, a categoria e a zona (com Desfazer), como no
   // ResolvIA. A seleção vale só para o que está na lista (mudou o filtro, sai o que sumiu); o Voltar do celular sai.
-  let SEL = null;
+  let SEL = null, SEL_TELA = "";
   function selRender() {
+    if (base.name === "cons") { renderView(false); return; } // 1.125.0: o Selecionar dos Consumíveis
     const el = $("#results");
     if (el && base.name === "search") el.innerHTML = resultsHtml(base.q);
   }
   function selStart(first = null) {
     SEL = new Set(first ? [first] : []);
+    SEL_TELA = base.name;
     try { history.pushState({ ...(history.state || {}), invSel: 1 }, ""); } catch { /* sem histórico */ }
     selRender();
   }
   // segurar o dedo num item do Buscar começa o Selecionar com ele marcado, como no ResolvIA (no celular, segurar é o
   // contextmenu; o menu do link não abre)
   document.addEventListener("contextmenu", (e) => {
-    if (base.name !== "search") return;
-    const row = e.target.closest && e.target.closest("#results .irow");
+    if (base.name !== "search" && base.name !== "cons") return;
+    const row = e.target.closest && e.target.closest("#results .irow, #view .mscreen.cons .irow");
     if (!row) return;
     const id = row.dataset.id || decodeURIComponent((row.getAttribute("href") || "").split("/").pop());
     const it = D.itemById.get(id);
@@ -2296,7 +2310,7 @@
         }
         const vend = $("#view .vendidos");
         if (vend) { const n = $$(".vend-l > li:not([hidden])", vend).length; vend.hidden = !!q && !n; if (q && n) vend.open = true; }
-        const ssum = $("#view .mscreen .ssum"), nada0 = $("#view .vendas-nada");
+        const ssum = $("#view .mscreen .ssum:not(.sel)"), nada0 = $("#view .vendas-nada");
         if (ssum) ssum.hidden = !!q;
         if (nada0) nada0.hidden = !!q;
         const nada = $(`#view [data-busca-nada="${k}"]`);
@@ -6455,7 +6469,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "sel-toggle": { const id = b.dataset.id; if (SEL) { if (SEL.has(id)) SEL.delete(id); else SEL.add(id); selRender(); } break; }
       case "compra-fazer": compraFazer(b); break;
       case "sel-change": if (SEL && SEL.size) selEdit(); break;
-      case "sel-all": if (SEL) { // todos os da lista (os que já apareceram e os que vêm com Mostrar mais), ou nenhum
+      case "sel-all": if (SEL && base.name === "cons") { // 1.125.0: nos Consumíveis, os que aparecem (com a busca, os que casam), ou nenhum
+        const ids = [...new Set($$("#view .mscreen.cons .zone:not([hidden]) .ilist > li:not([hidden]) [data-id]").map((x) => x.dataset.id))];
+        SEL = new Set(ids.length && ids.every((id) => SEL.has(id)) ? [] : ids); selRender();
+      } else if (SEL) { // todos os da lista (os que já apareceram e os que vêm com Mostrar mais), ou nenhum
         const pd = searchItems(base.q).list.filter((i) => !isArea(i.room) || isCons(i.room)); // 1.89.0: de um lado só (a casa ou os consumíveis)
         const ld = SEL.size ? isCons(D.itemById.get([...SEL][0]).room) : pd.length ? isCons(pd[0].room) : false;
         const ids = pd.filter((i) => isCons(i.room) === ld).map((i) => i.id);

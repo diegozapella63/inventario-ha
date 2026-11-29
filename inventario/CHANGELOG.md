@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.125.0
+
+- Mais › Consumíveis: o **Selecionar** fica ao lado de quantos são. Também dá para segurar o dedo num consumível. Marque vários (ou **Todos**) e toque em **Alterar** para mudar de uma vez a categoria e, com Consumíveis por cômodo ligado, os cômodos onde são usados. O aviso tem **Desfazer**.
+
 ## 1.124.0
 
 - Mais › Configurações › Opções › **Garantia**: a chave **Controlar garantia** mostra ou esconde a **Garantia até** dos itens e dos bens. Desligada, a garantia some da ficha, do editor e da IA; a data gravada fica guardada. Numa instalação nova, começa desligada.

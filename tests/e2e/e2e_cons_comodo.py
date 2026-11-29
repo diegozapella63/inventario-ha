@@ -157,6 +157,23 @@ async def body(r, p):
             "marcado um consumível, os itens da casa ficam de fora")
     await pg.click('[data-act="sel-end"]')
 
+    # -- 1.125.0 (o dono: "Opção de seleção em lote para poder alterar cômodo e categoria"): o Selecionar nos Consumíveis
+    await r.open(pg, "#/consumiveis", ".mscreen.cons .ssum")
+    r.eq(txt(await pg.text_content(".mscreen.cons .ssum-n")), "2 consumíveis", "a contagem e o Selecionar na linha antes da lista")
+    await pg.click('.mscreen.cons [data-act="sel-start"]')
+    await pg.wait_for_selector(".mscreen.cons .selbar")
+    await pg.click('.mscreen.cons [data-act="sel-all"]')
+    r.eq(txt(await pg.text_content(".mscreen.cons .selbar .btn")), "Alterar 2 consumíveis", "Todos marca os dois")
+    await pg.click('.mscreen.cons .selbar [data-act="sel-change"]')
+    await pg.wait_for_selector("dialog.modal [data-bk]")
+    await pg.locator("dialog.modal .chip", has=pg.locator('input[name="bk-usado"][value="quarto"]')).click()
+    await pg.click("dialog.modal [data-ok]")
+    await pg.locator(".toast", has_text="2 consumíveis alterados").wait_for(timeout=6000)
+    d = {i["id"]: i for i in r.data()["items"]}
+    r.eq([d[k].get("usedIn") for k in (iid, i2)], [["quarto"], ["quarto"]], "1.125.0: o cômodo dos dois, pelos Consumíveis")
+    await pg.click('.mscreen.cons [data-act="sel-end"]')
+    await pg.wait_for_selector(".mscreen.cons .ssum:not(.sel)")
+
     # -- as fotos do cômodo no celular: os três botões na mesma linha, com a mesma altura, e o texto dentro do botão
     sala = next(x for x in r.data()["rooms"] if (x.get("photos") or []) and not x.get("kind"))
     await r.open(pg, f"#/c/{sala['id']}", ".rhead")
