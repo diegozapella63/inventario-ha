@@ -1731,6 +1731,7 @@ h2 > .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 
 .busca-rapida .busca-x[hidden], .busca-nada[hidden], #mp section.panel[hidden], .mem-lista > li[hidden] { display: none !important; }
 .busca-nada { margin: 0 0 14px; }
 .mem-campo + .sec-acao + .busca-rapida { margin-top: 14px; }
+.more-anchor + .busca-rapida { margin-top: 14px; } /* 1.122.3 (o dono: "Procurar lá em cima está muito próximo do título"): o mesmo vão do campo do Buscar */
 
 /* 1.122.0: no computador, o foco do teclado aparece nas escolhas e nos botões das janelas */
 dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }

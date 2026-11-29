@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.122.3
+
+- Em **Configurações**, o campo **Procurar nas configurações** ficou mais afastado do título, com o mesmo espaço do campo do Buscar.
+
 ## 1.122.2
 
 - No **Agora**, o botão **Novo cômodo** do fim da lista de cômodos saiu. Os cômodos são criados pelo **+** da aba **Cômodos**.

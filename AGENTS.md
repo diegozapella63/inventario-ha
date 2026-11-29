@@ -236,3 +236,5 @@ Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versã
 1.122.1 (o dono, ao tirar o Novo bloco do MemorIA: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): no `viewRooms`, o Novo cômodo só sem nenhum cômodo; no `viewCats`, a Nova categoria só na lista em que o `openAddMenu` não cria (`doMais`: a da casa, ou só os consumíveis) ou vazia. O Novo cômodo do Agora fica (ali o + adiciona um item). Os testes que tocavam no `cat-new` e no `room-new` dessas telas mudam no fechamento.
 
 1.122.2 (o dono, à pergunta de tirar o Adicionar item do alto do cômodo: "Sim"; com o print do Agora: "Tira o novo cômodo daqui"): no `rhead`, o `item-new` e o `catalog` com a `.so-pc` (some abaixo de 1000 px, onde o + da barra faz os dois; o `room-edit` fica na largura); no Agora, o `.room-nova` só sem cômodo nenhum. Os testes que tocam nesses botões no celular mudam no fechamento.
+
+1.122.3 (o dono, com o print de Configurações: "Procurar lá em cima está muito próximo do título superior"): o `.more-anchor + .busca-rapida` com 14 px em cima, o mesmo vão do `.sbar` do Buscar.
