@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.120.0
+
+- A cor de cada categoria aparece onde a categoria aparece: no grupo do **Agrupar por**, no pontinho da linha, nas barras dos Gráficos e nas do **Relatório do inventário** em PDF.
+- O quadrado de cada grupo do **Agrupar por** ficou maior, como nos outros apps.
+- Numa instalação nova, as **Novidades** começam desligadas e se ligam em Opções. Quem já usava continua como estava.
+- Os títulos dos cartões com o mesmo tamanho dos outros apps; o Conversar e o Falar do alto com o mesmo espaço entre eles.
+- O **Agrupar por** só aparece quando há duas escolhas ou mais.
+
 ## 1.119.0
 
 - **Cômodos**: o **Novo cômodo** foi para o fim da lista, como a Nova categoria. Em cima fica só o **Organizar**.

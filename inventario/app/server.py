@@ -120,6 +120,9 @@ CONS_CATS = {
 CONS_OUTROS = "c-outros"
 # 1.100.0: a paleta da família (as 12 cores, a mesma ordem da tela); cada categoria tem uma (cor)
 CORES = ("vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite")
+# a cor de cada uma (o --a do style.css): a barra de cada categoria nos gráficos do relatório em PDF
+CORES_HEX = {"vermelho": "#ff5a4f", "coral": "#ff8a65", "laranja": "#ffa23e", "ouro": "#f2c14e", "verde": "#8bd45f", "menta": "#4ed3a6",
+             "turquesa": "#3ccbda", "azul": "#62b5ff", "indigo": "#8f9bff", "lilas": "#b99bff", "rosa": "#ff77a9", "grafite": "#b5b9c2"}
 # a duração estimada de um consumível, em dias: os atalhos da tela (qualquer número de 1 a 3650 vale)
 DURACOES = ((7, "1 semana"), (15, "15 dias"), (30, "1 mês"), (90, "3 meses"), (180, "6 meses"), (365, "1 ano"))
 AREAS = ("bens", "consumiveis")  # as áreas do sistema, fora da lista de cômodos e sempre depois deles, nesta ordem
@@ -564,6 +567,10 @@ class Store:
             data = {"format": "inventario-casa", "schema": 1, "rev": 1, "rooms": [], "items": []}
         data["updatedAt"] = now_iso()
         write_json_atomic(DATA_FILE, data)
+        # 1.120.0 (o PADROES.md: "De início, o básico"): numa instalação nova, as Novidades (a IA na internet) começam
+        # desligadas e se ligam em Opções; uma casa que já usava (sem a chave gravada) fica como estava, com elas ligadas
+        if not data.get("items") and not os.path.exists(SETTINGS_FILE):
+            write_json_atomic(SETTINGS_FILE, {"news": False})
 
     def save(self):
         self.snapshot_if_due()
@@ -686,6 +693,10 @@ class Store:
 
     def cat_map(self) -> dict:
         return {c["id"]: c["name"] for c in self.cats()}
+
+    def cat_cores(self) -> dict:
+        """{id: #rrggbb}: a cor de cada categoria da casa (para os gráficos do relatório)."""
+        return {c["id"]: CORES_HEX.get(c.get("cor"), CORES_HEX["grafite"]) for c in self.cats()}
 
     # -- 1.82.0: as categorias dos consumíveis, à parte (a lista padrão até alguém editar)
     def cons_cats(self) -> list[dict]:
@@ -6388,13 +6399,13 @@ def r_relatorio_pdf(h, query):
     fotos = um("fotos", "1") != "0"
     with STORE.lock:
         rooms, items = visible_data(consumiveis=False)  # o relatório é do patrimônio: sem os consumíveis
-        rooms, items, cats = json.loads(json.dumps(rooms)), json.loads(json.dumps(items)), STORE.cat_map()
+        rooms, items, cats, cores = json.loads(json.dumps(rooms)), json.loads(json.dumps(items)), STORE.cat_map(), STORE.cat_cores()
     hoje = deprec_enabled()
     if hoje:  # o valor de hoje, só no relatório (a cópia): o gravado não muda
         taxas = gerencia_taxas()
         for it in items:
             it["value"] = round(item_hoje(it, taxas), 2)
-    d = relatorio.dados(rooms, items, cats, zonas=zones_enabled(), fotos=fotos, hoje=hoje)
+    d = relatorio.dados(rooms, items, cats, zonas=zones_enabled(), fotos=fotos, hoje=hoje, cores=cores)
 
     def ler(nome):
         if not nome or not SAFE_FILE.fullmatch(nome):

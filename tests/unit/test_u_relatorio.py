@@ -51,6 +51,18 @@ class Dados(unittest.TestCase):
         self.assertEqual(d["numeros"], [("Patrimônio", relatorio.brl(total, False)), ("Itens", "38"), ("Cômodos", "6")])
         self.assertEqual(relatorio.nome_arquivo(d), "inventario-2026-11-07.pdf")
 
+    def test_categorias_na_cor_delas(self):
+        """O PADROES.md ("Categorias com cor"): no gráfico das Categorias, a barra de cada uma na cor dela; sem a cor, a do app."""
+        d = relatorio.dados(CASA["rooms"], CASA["items"], CATS, agora=AGORA, cores={"moveis": "#62b5ff", "eletronicos": "#ff77a9"})
+        cats = {l["nome"]: l.get("cor") for l in next(g for g in d["graficos"] if g["titulo"] == "Categorias")["linhas"]}
+        self.assertEqual((cats["Móveis"], cats["Eletrônicos"]), ("#62b5ff", "#ff77a9"))
+        self.assertTrue(any(v is None for v in cats.values()), "sem a cor, a do app")
+        raw = relatorio.gerar_pdf(d, cor="#f5c400", ler_foto=thumb)
+        self.assertTrue(raw.startswith(b"%PDF"))
+        conteudo = textos(raw)
+        self.assertIn("0.384 0.710 1.000 rg", conteudo, "a barra azul de Móveis")
+        self.assertIn("1.000 0.467 0.663 rg", conteudo, "a rosa de Eletrônicos")
+
     def test_graficos_como_na_tela(self):
         g = {x["titulo"]: x for x in self.d["graficos"]}
         self.assertEqual(list(g), ["Cômodos", "Categorias", "Faixas de valor", "Itens mais valiosos"])

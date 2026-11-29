@@ -59,6 +59,9 @@ async def body(r, p):
     await pg.wait_for_selector("#results .zone .zone-h", timeout=6000)
     nomes = [x[0] for x in await pg.evaluate(GRUPOS)]
     r.check("Eletrônicos" in nomes and "Imóveis" not in nomes and len(nomes) == len(set(nomes)), f"Categoria: as dos itens da casa ({nomes})")
+    # 1.120.0 (o PADROES.md: o ícone do grupo num quadrado de 36 px, na cor da categoria)
+    ics = await pg.evaluate("() => [...document.querySelectorAll('#results .zone .zone-ic')].map(e => [Math.round(e.getBoundingClientRect().width), e.dataset.accent || '', getComputedStyle(e).backgroundColor])")
+    r.check(all(w == 36 and a for w, a, _ in ics) and len({bg for _, _, bg in ics}) > 1, f"cada grupo com o quadrado de 36 px na cor da categoria ({ics[:3]})")
     # o bloco fecha pelo título: o escolhido ao lado
     await pg.click(".agrupar-l")
     r.check(await pg.locator(".agrupar-seg").is_hidden() and txt(await pg.text_content(".agrupar-val")) == "· Categoria", "fechado, o escolhido ao lado")

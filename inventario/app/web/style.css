@@ -352,7 +352,6 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
 .mic-top:active, .chat-top:active { transform: scale(0.94); }
 .mic-top:focus-visible, .chat-top:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (min-width: 700px) { .mic-top, .chat-top { margin: 0; } }
-.chat-top + .mic-top { margin-left: -4px; }
 /* Conversar: a janela da conversa (à direita no computador, a tela toda no celular) */
 /* 1.60.0: a Conversar como nos outros apps: uma janela que sobe de baixo (no computador, no meio), sem ocupar a tela toda */
 dialog.modal.chat { width: min(560px, calc(100vw - 32px)); height: min(78dvh, 680px); }
@@ -561,7 +560,7 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
 /* ---------- seções */
 .sec { margin-top: 44px; }
 .sec-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
-.sec-h h2 { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; font: 600 25px/1.1 var(--font-c); letter-spacing: 0.005em; }
+.sec-h h2 { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-c); letter-spacing: 0.005em; } /* o PADROES.md: 23 px, condensado, peso 700 */
 /* ícone dos títulos de seção: quadradinho no tom suave da cor do app */
 .sec-ic { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--tag-soft); color: var(--tag-text); }
 .sec-ic .ic { width: 21px; height: 21px; stroke-width: 1.9; }
@@ -697,8 +696,12 @@ div.croom:hover { background: none; }
 .zone { margin-top: 30px; }
 .zone-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 6px 8px; }
 .zone-h h3 { margin: 0; font: 600 20px/1.2 var(--font-c); display: flex; align-items: center; gap: 10px; min-width: 0; }
-.zone-ic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--tag-soft); color: var(--tag-text); }
-.zone-ic .ic { width: 17px; height: 17px; stroke-width: 1.9; }
+.zone-ic { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; background: var(--tag-soft); color: var(--tag-text); }
+.zone-ic .ic { width: 19px; height: 19px; stroke-width: 1.9; }
+/* o grupo de uma categoria: o quadrado na cor dela (o PADROES.md: "Categorias com cor") */
+.zone-ic[data-accent] { background: color-mix(in srgb, var(--a) 20%, transparent); color: var(--a-text); }
+:root[data-theme="dark"] .zone-ic[data-accent] { color: var(--a); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .zone-ic[data-accent] { color: var(--a); } }
 .zone-h { align-items: center; }
 /* 1.91.0: os grupos dos Consumíveis fecham pelo título; Agrupar por (Categoria ou Cômodo) */
 button.zone-h { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; } /* 1.109.0: sem a faixa azul do toque no Android */
@@ -1203,6 +1206,9 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .hb-bar { grid-column: 1 / -1; height: 8px; }
 .hb-bar i { display: block; height: 100%; min-width: 3px; background: var(--tag); border-radius: 0 4px 4px 0; }
 .hbar:hover .hb-bar i, .hbar:focus-visible .hb-bar i { background: var(--tag-hover); }
+.hbar[data-accent] .hb-bar i { background: var(--a); }
+.hbar[data-accent]:hover .hb-bar i, .hbar[data-accent]:focus-visible .hb-bar i { background: var(--a-hover); }
+.hb-t > .cat-dot { align-self: center; }
 .bands { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; margin-top: 6px; border-bottom: 1px solid var(--line); }
 .band { position: relative; display: grid; justify-items: center; align-content: end; gap: 4px; min-width: 0; height: 196px; padding: 0 2px 8px; border: 0; background: none; color: inherit; font: inherit; cursor: default; border-radius: 6px; }
 .band:hover, .band:focus-visible { background: var(--surface-2); }
@@ -1284,7 +1290,7 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 }
 .ab-github { display: flex; width: 100%; height: 48px; margin-top: 30px; font-size: 16px; }
 .ab-github .ic { width: 19px; height: 19px; }
-.panel > h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font: 600 25px/1.1 var(--font-c); letter-spacing: 0.005em; }
+.panel > h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font: 700 23px/1.1 var(--font-c); letter-spacing: 0.005em; }
 .panel > p.lead { margin: 0 0 14px; color: var(--muted); max-width: 64ch; }
 /* 1.59.0 (padrão da família): dentro de uma seção, as linhas de opções não têm linha entre elas (o ícone de cada uma marca
    onde começa); as listas de dados (categorias, backups, versões, novidades) continuam com a linha fina entre as entradas,
@@ -1658,6 +1664,7 @@ a.tipo .tv { font: 600 15px/1.2 var(--font-c); margin-top: 6px; white-space: now
 .catrow.nova .cat-tile { background: none; border: 1.5px dashed var(--line-2, var(--line)); color: var(--a-text); }
 .cat-dot { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--a); box-shadow: inset 0 0 0 1px var(--a-edge); }
 .chip > .cat-dot { margin-right: 6px; vertical-align: -1px; }
+.irow .z > .cat-dot { width: 9px; height: 9px; margin-right: 5px; vertical-align: 0; }
 h2 > .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: .8em; }
 .cn-cores { margin: 2px -4px 0; }
 :root[data-theme="dark"] .cat-tile, :root[data-theme="dark"] .catrow.nova b { color: var(--a); }

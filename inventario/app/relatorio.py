@@ -68,7 +68,7 @@ def qtd(q):
     return re.sub(r"^~\s*", "", str(q if q is not None else "1")).strip() or "1"
 
 
-def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False):
+def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, cores=None):
     """Os números do relatório. rooms e items: os que contam (sem os bens com Usar bens desligado); cats: {id: nome};
     hoje: os valores já são os de hoje, com a depreciação do GerencIA (a contagem diz).
     Devolve o cabeçalho, os números, os gráficos e as seções (os cômodos na ordem da casa; os bens por último)."""
@@ -98,7 +98,9 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False):
         t = ct.setdefault(k, [0.0, 0])
         t[0] += _num(i.get("value"))
         t[1] += 1
-    g_cats = sorted(({"nome": cats.get(k, "Outros"), "sub": plural(n, "item", "itens"), "v": v, "n": n} for k, (v, n) in ct.items()),
+    # cores: {id: #rrggbb}, a barra de cada categoria na cor dela (o PADROES.md: "Categorias com cor")
+    g_cats = sorted(({"nome": cats.get(k, "Outros"), "sub": plural(n, "item", "itens"), "v": v, "n": n, **({"cor": cores[k]} if (cores or {}).get(k) else {})}
+                     for k, (v, n) in ct.items()),
                     key=lambda x: (-x["v"], -x["n"]))
     valor = sorted(casa, key=lambda i: -_num(i.get("value")))
     com_valor = [i for i in valor if _num(i.get("value")) > 0]
@@ -254,7 +256,7 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
             doc.texto(ix + iw, cy + 18.5, pv, 7, False, MUT, "direita")
             bw = iw - vw
             doc.retangulo(ix, cy + 13.5, bw, 4, fundo=LIN2, raio=2)
-            doc.retangulo(ix, cy + 13.5, max(2, bw * l["v"] / mx), 4, fundo=A, raio=2)
+            doc.retangulo(ix, cy + 13.5, max(2, bw * l["v"] / mx), 4, fundo=pdf.cor_rgb(l["cor"]) if l.get("cor") else A, raio=2)
             cy += LIN_G
 
     gs = d["graficos"]

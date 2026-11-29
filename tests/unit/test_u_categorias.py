@@ -288,6 +288,14 @@ class Cores(Base):
         cs = S.clean_cats([{"id": "a", "name": "A", "cor": "rosa"}, {"id": "b", "name": "B"}, {"id": "c", "name": "C", "cor": "roxo"}])
         self.assertEqual([(c["id"], c["cor"]) for c in cs], [("a", "rosa"), ("b", "vermelho"), ("c", "coral"), ("outros", "grafite")], "uma cor de fora da paleta é trocada")
 
+    def test_a_cor_de_cada_uma_para_o_relatorio(self):
+        """O PADROES.md ("Categorias com cor"): o PDF do relatório pinta a barra de cada categoria na cor dela."""
+        self.store.update_cat("eletronicos", {"cor": "rosa"})
+        cores = self.store.cat_cores()
+        self.assertEqual(cores["eletronicos"], "#ff77a9")
+        self.assertEqual(set(cores), {c["id"] for c in self.store.cats()})
+        self.assertEqual(set(S.CORES_HEX), set(S.CORES), "uma cor para cada uma da paleta")
+
     def test_criar_e_mudar_so_a_cor(self):
         c = self.store.create_cat({"name": "Ferramentas", "cor": "turquesa"})
         self.assertEqual(c["cor"], "turquesa")

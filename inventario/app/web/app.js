@@ -1059,8 +1059,9 @@
     const room = D.roomById.get(it.room);
     let where;
     if (mode === "room") where = [usadoEm(it).length ? `<b class="usado">${esc(usadoNomes(it))}</b>` : "", it.details ? hl(snippet(it.details), toks) : ""].filter(Boolean).join(" · "); // 1.88.0: o cômodo onde o consumível é usado
-    else if (mode === "cons" || (mode === "bens" && isCons(it.room))) where = esc([CCAT[it.cat] || "Outros", usadoNomes(it)].filter(Boolean).join(" · "));
-    else if (mode === "bens") where = esc(CAT[it.cat] || "Outros");
+    // a categoria com o pontinho na cor dela (o PADROES.md: "Categorias com cor")
+    else if (mode === "cons" || (mode === "bens" && isCons(it.room))) where = `${pontoCat(CCAT[it.cat] ? it.cat : "c-outros")}${esc([CCAT[it.cat] || "Outros", usadoNomes(it)].filter(Boolean).join(" · "))}`;
+    else if (mode === "bens") where = `${pontoCat(CAT[it.cat] ? it.cat : "outros")}${esc(CAT[it.cat] || "Outros")}`;
     else if (mode === "venda") where = esc([room?.name, (it.sale || {}).note].filter(Boolean).join(" · "));
     else where = hl([room?.name, zonesOn() ? it.zone : ""].filter(Boolean).join(", "), toks);
     const qty = qtyClean(it.qty);
@@ -1245,7 +1246,7 @@
       ? [...groups.entries()].sort((a, b) => Math.min(...a[1].map((i) => i.seq || 0)) - Math.min(...b[1].map((i) => i.seq || 0)))
       : CATS.map(([k]) => k).filter((k) => groups.has(k)).map((k) => [k, groups.get(k)]);
     return barra + ordered.map(([k, its]) => grupoHtml("comodo-fechados", `${id}:${como}:${k}`, como === "zona" ? k : CAT[k] || "Outros", como === "zona" ? "pin" : "grid",
-      `${plural(its.length, "item", "itens")}<b>${moneyR(its.reduce((s, i) => s + vl(i), 0))}</b>`, linhas(its))).join("");
+      `${plural(its.length, "item", "itens")}<b>${moneyR(its.reduce((s, i) => s + vl(i), 0))}</b>`, linhas(its), "", como === "zona" ? "" : corCat(k))).join("");
   }
   const comodoOpcoes = () => [...(zonesOn() ? [["zona", "Zona", "pin"]] : []), ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]];
   const comodoComo = () => { const k = LS.get("comodo-agrupar", null); const ops = comodoOpcoes(); return ops.some(([o]) => o === k) ? k : ops[0][0]; };
@@ -1269,16 +1270,17 @@
   // num bloco dele, que fecha pelo título (fechado, o escolhido ao lado; o aparelho lembra), com as escolhas do mesmo tamanho
   // numa linha; e cada grupo com o ícone, o nome, a contagem e a seta, que fecha pelo título (o aparelho lembra).
   function agruparHtml(key, opcoes, atual, act) {
+    if (opcoes.length < 2) return "";  // o PADROES.md: só com duas escolhas ou mais (com uma só, os grupos dela ficam)
     const shut = LS.get(`${key}-fechado`, false) === true;
     const nome = (opcoes.find(([k]) => k === atual) || opcoes.find(([k]) => k === "") || opcoes[0])[1];
     return `<div class="agrupar${shut ? " fechado" : ""}">
       <button type="button" class="agrupar-l" id="${key}-l" data-act="agrupar-dobra" data-k="${key}" aria-expanded="${!shut}">${ic("layers", "sm")}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nome)}</span>` : ""}${ic("chev", "sm seta")}</button>
       <div class="seg agrupar-seg" role="group" aria-labelledby="${key}-l" style="--n:${opcoes.length}"${shut ? " hidden" : ""}>${opcoes.map(([k, v, i]) => `<button type="button" data-act="${act}" data-v="${k}" aria-pressed="${atual === k}">${ic(i, "sm")}<span>${v}</span></button>`).join("")}</div></div>`;
   }
-  function grupoHtml(ls, key, name, icone, conta, corpo, cls = "") {
+  function grupoHtml(ls, key, name, icone, conta, corpo, cls = "", cor = "") { // cor: a da categoria do grupo
     const shut = new Set(LS.get(ls, [])).has(key);
     return `<section class="zone dobra-z${shut ? " fechada" : ""}${cls ? ` ${cls}` : ""}" data-zk="${esc(key)}" data-ls="${ls}">
-        <button type="button" class="zone-h" data-act="grupo-dobra" aria-expanded="${!shut}"><h3><span class="zone-ic" aria-hidden="true">${ic(icone)}</span>${esc(name)}</h3><span class="zs">${conta}</span>${ic("chev", "sm seta")}</button>
+        <button type="button" class="zone-h" data-act="grupo-dobra" aria-expanded="${!shut}"><h3><span class="zone-ic"${cor ? ` data-accent="${esc(cor)}"` : ""} aria-hidden="true">${ic(icone)}</span>${esc(name)}</h3><span class="zs">${conta}</span>${ic("chev", "sm seta")}</button>
         ${corpo}</section>`;
   }
   // -- 1.115.0 (o dono: "criar nova aba na parte mais chamada vendas, e criar a possibilidade de marcar itens para venda";
@@ -1311,7 +1313,7 @@
     return `<div class="mscreen vendas">
       ${its.length ? `${agruparHtml("vendas-agrupar", [["comodo", "Cômodo", "rooms"], ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]], como, "vendas-agrupar")}
         <div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span></div>
-        ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls)); }).join("") : lista(its)}`
+        ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : lista(its)}`
         : `<p class="muted vendas-nada">Nada à venda agora.</p>`}
       ${vendidos.length ? `<details class="news-out vendidos"${document.querySelector(".vendidos[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Vendidos (${int(vendidos.length)})</summary>
         <p class="vend-soma">${esc(money(vendidos.reduce((t, v) => t + (+v.soldValue || 0), 0)))} no total</p><ul class="vend-l">${vendidos.map(linhaV).join("")}</ul></details>` : ""}
@@ -1452,7 +1454,7 @@
     return `<div class="mscreen cons">
       ${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar")}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
-        `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room" })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "")).join("")}
+        `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room" })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : "")).join("")}
     </div>`;
   }
   function matches(it, toks) {
@@ -1515,7 +1517,7 @@
       return [`r:${it.room}`];
     };
     for (const it of list) for (const k of por(it)) if (by.has(k)) by.get(k).push(it);
-    return ordem.map(([k, nome, icone]) => ({ k, nome, icone, its: by.get(k) })).filter((g) => g.its.length);
+    return ordem.map(([k, nome, icone]) => ({ k, nome, icone, cor: como === "cat" ? corCat(k) : "", its: by.get(k) })).filter((g) => g.its.length);
   }
   function viewSearch(q) {
     const ord = q.ord || (q.q ? "rel" : "val");
@@ -1607,7 +1609,7 @@
       if (!gs) return `<ul class="ilist">${shown.map(row).join("")}</ul>`;
       return gs.map((g) => grupoHtml("busca-fechados", g.k, g.nome, g.icone,
         g.its.every((i) => isCons(i.room)) ? plural(g.its.length, "consumível", "consumíveis") : `${plural(g.its.length, "item", "itens")}<b>${moneyR(g.its.reduce((t, i) => t + vl(i), 0))}</b>`,
-        `<ul class="ilist">${g.its.map(row).join("")}</ul>`, "busca-g")).join("");
+        `<ul class="ilist">${g.its.map(row).join("")}</ul>`, "busca-g", g.cor)).join("");
     };
     if (!SEL) {
       // 1.109.0 (o dono: "o padrão é na direita"): a contagem e a soma à esquerda, o Selecionar à direita, como nos outros apps
@@ -1816,7 +1818,7 @@
     const graf = (id, icon, title, body) => `<section class="rep-g" id="rg-${id}"><h2>${secIc(icon)}${title}</h2>${body}</section>`;
     const charts = c ? [
       c.rooms.length && graf("rooms", "rooms", "Cômodos", hbars(c.rooms.map((x) => ({ href: `#/c/${encodeURIComponent(x.r.id)}`, tag: `<span class="mt soft">${esc(x.r.code)}</span>`, name: x.r.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))),
-      c.cats.length && graf("cats", "grid", "Categorias", hbars(c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))),
+      c.cats.length && graf("cats", "grid", "Categorias", hbars(c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, cor: corCat(x.k), name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))),
       c.valued.length && graf("bands", "bars", "Faixas de valor", `<div class="bands" role="list" aria-label="Itens por faixa de valor, em reais">
         ${c.bands.map((b) => `<div class="band" role="listitem" aria-label="${esc(`${b.label} reais: ${plural(b.n, "item", "itens")}, ${moneyR(b.v)} no total`)}">
           <span class="bd-bar"><span class="bd-n">${int(b.n)}</span><i style="height:${b.n ? Math.max(3, (b.n / bmax) * 100).toFixed(1) : 0}%"></i></span>
@@ -2005,8 +2007,9 @@
   function hbars(rows, conta = false) { // barras de uma cor, da maior para a menor; cada linha leva a algum lugar (conta: quantos, não reais)
     const max = Math.max(...rows.map((x) => x.v), 1);
     const fmt = conta ? int : moneyR;
-    return `<ul class="hbars">${rows.map((x) => `<li><a class="hbar" href="${x.href}">
-        <span class="hb-t">${x.tag || ""}<b>${esc(x.name)}</b><span class="hb-s">${esc(x.sub)}</span></span>
+    // x.cor: a cor da categoria (o pontinho e a barra nela; o PADROES.md: "Categorias com cor")
+    return `<ul class="hbars">${rows.map((x) => `<li><a class="hbar" href="${x.href}"${x.cor ? ` data-accent="${esc(x.cor)}"` : ""}>
+        <span class="hb-t">${x.cor ? `<span class="cat-dot" aria-hidden="true"></span>` : ""}${x.tag || ""}<b>${esc(x.name)}</b><span class="hb-s">${esc(x.sub)}</span></span>
         <span class="hb-v"><b>${fmt(x.v)}</b><span>${esc(x.share)}</span></span>
         <span class="hb-bar" aria-hidden="true"><i style="width:${Math.max(0.6, (x.v / max) * 100).toFixed(2)}%"></i></span></a></li>`).join("")}</ul>`;
   }
@@ -2014,8 +2017,8 @@
   function consChart() {
     const its = D.consItems || [];
     if (!its.length) return "";
-    const rows = CCATS.map(([k, name]) => ({ name, n: its.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)
-      .map((x) => ({ href: "#/consumiveis", name: x.name, sub: "", v: x.n, share: pctTxt(x.n, its.length) }));
+    const rows = CCATS.map(([k, name]) => ({ k, name, n: its.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)
+      .map((x) => ({ href: "#/consumiveis", cor: corCat(x.k), name: x.name, sub: "", v: x.n, share: pctTxt(x.n, its.length) }));
     return `<section class="panel" id="g-cons">
       <h2>${secIc("drop")}Categorias dos consumíveis</h2>
       <p class="lead">${rows.length > 1 ? `${esc(rows[0].name)} tem ${int(rows[0].v)} de ${plural(its.length, "consumível", "consumíveis")}.` : `${plural(its.length, "consumível", "consumíveis")}.`}</p>
@@ -2033,7 +2036,7 @@
     const roomRows = c.rooms.map((x) => ({ href: `#/c/${encodeURIComponent(x.r.id)}`, tag: `<span class="mt soft">${esc(x.r.code)}</span>`, name: x.r.name,
       sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) }));
     const bensRows = c.bens.slice(0, 10).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: { imoveis: "Imóvel", veiculos: "Veículo" }[i.cat] || CAT[i.cat] || "Outro", v: vl(i), share: pctTxt(vl(i), D.bensTotal) }));
-    const catRows = c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) }));
+    const catRows = c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, cor: corCat(x.k), name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) }));
     const topRows = c.items.slice(0, 10).filter((i) => vl(i) > 0).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: D.roomById.get(i.room)?.name || "", v: vl(i), share: pctTxt(vl(i), T) }));
     const lead = (t) => `<p class="lead">${t}</p>`;
     return `<div class="mscreen charts">

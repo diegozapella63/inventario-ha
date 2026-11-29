@@ -96,6 +96,23 @@ class Carga(UnitBase):
         self.assertEqual([r["id"] for r in st.data["rooms"]], ["sala"])
         self.assertEqual(os.listdir(S.PHOTOS_DIR), [])
 
+    def test_instalacao_nova_comeca_sem_as_novidades(self):
+        """1.120.0 (o PADROES.md: "De início, o básico"): numa casa nova, as Novidades começam desligadas; numa casa que
+        já usava (com itens, sem a chave gravada), continuam ligadas."""
+        seed = tempfile.mkdtemp(prefix="inventaria-seed-")
+        self.addCleanup(shutil.rmtree, seed, True)
+        shutil.rmtree(S.DATA_DIR)
+        with mock.patch.object(S, "SEED_DIR", seed):
+            st = S.Store()
+            st.load()
+        self.assertEqual(st.settings, {"news": False})
+        S.STORE, antes = st, S.STORE
+        self.addCleanup(setattr, S, "STORE", antes)
+        self.assertFalse(S.news_enabled())
+        self.assertTrue(self.store.data["items"] and "news" not in self.store.settings)
+        S.STORE = self.store
+        self.assertTrue(S.news_enabled(), "a casa que já usava fica como estava")
+
     def test_lembra_a_ultima_copia_ao_reiniciar(self):
         r = relogio(self)
         self.store.save()
