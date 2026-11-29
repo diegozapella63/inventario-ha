@@ -226,3 +226,5 @@ Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versã
 1.120.4 (o dono: "Verificar de novo deve ficar embaixo, igual os outros apps"; "Desligar não apaga zonas? Não combinamos nos padrões de explicar o que é?"): o `li.oa-fim` no fim do `renderAiPanel` e do `renderVoicePanel` (na largura do cartão; 280 px à direita no computador); o Usar zonas com o que faz, sem a `.lead` do cartão Zonas e do Inventário; no `.sub-box`, a chave à direita do nome (`li:has(> .oa > .switch)`); os avisos «… desligados» sem o «continuam guardados».
 
 1.120.5 (a revisão tela por tela contra o PADROES.md; o dono: "nosso foco agora é estabilizar os apps arrumando coisas fora do padrão, telas desorganizadas"): o `.sec` do Agora é um cartão (sem a linha da última entrada; no celular, sem o «N itens» do cômodo); o Novo cômodo do Agora no fim (`.catrow.nova.room-nova`); «Últimos cadastros»; o `.sfilters` com um filtro por linha até 430 px; o `i-database` no Onde ficam os dados.
+
+1.120.6 (o dono: "aqui o botão deve se chamar adicionar na memória, em todos os apps"): o `mem-add` diz «Adicionar na memória», com o `plus`.

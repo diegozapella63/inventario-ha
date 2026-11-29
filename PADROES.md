@@ -226,8 +226,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Os mesmos nomes em todos os apps** (o dono: "padronizar os nomes, em um app é criar backup, em outro é fazer
   backup"): **Salvar**, **Cancelar**, **Apagar**, **Desfazer**, **Fechar**; **Nova <coisa>** (o + no fim da lista);
   **Criar backup**, **Ver backups**, **Ver versões**, **Restaurar**, **Escolher arquivo**, **Baixar CSV**, **Baixar JSON**,
-  **Baixar ZIP**, **Apagar tudo**; **Selecionar**, **Alterar**, **Todos**. Uma palavra nova que vale em mais de um app
-  entra nesta lista.
+  **Baixar ZIP**, **Apagar tudo**; **Selecionar**, **Alterar**, **Todos**; **Adicionar na memória** (o botão da Memória da
+  IA, com o +). Uma palavra nova que vale em mais de um app entra nesta lista.
 - O CorrerIA é descrito como os apps «no WhatsApp e em qualquer IA com MCP» (o dono: "serve para WhatsApp e qualquer
   agente com MCP, não só Claude e Gemini"): nada de citar uma IA pelo nome como se fosse a única.
 

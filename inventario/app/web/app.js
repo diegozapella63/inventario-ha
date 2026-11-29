@@ -3397,7 +3397,7 @@
     const lista = (r && r.lista) || [];
     slot.innerHTML = `<label class="field mem-campo"><span class="lbl">${oti("edit")}O que lembrar</span>
         <textarea class="input" id="mem-texto" rows="1" maxlength="240" placeholder="Creme é sempre da categoria Higiene"></textarea></label>
-      <div class="sec-acao"><button class="btn primary" data-act="mem-add">${ic("check")}Salvar</button></div>
+      <div class="sec-acao"><button class="btn primary" data-act="mem-add">${ic("plus")}Adicionar na memória</button></div>
       ${lista.length ? `<ul class="opts mem-lista">${lista.map((x) => `<li><div class="ot"><b>${esc(x.texto)}</b><span>${esc([shortDateTime(x.em), x.app, x.quem].filter(Boolean).join(" · "))}</span></div>
         <div class="oa"><button class="btn icon" data-act="mem-del" data-mid="${esc(x.id)}" aria-label="Apagar">${ic("trash")}</button></div></li>`).join("")}</ul>` : ""}`;
   }

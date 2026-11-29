@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.120.6
+
+- Na **Memória da IA**, o botão se chama **Adicionar na memória**, com o +, como em todos os apps.
+
 ## 1.120.5
 
 - No **Agora**, Cômodos e os outros grupos ficaram em cartões, como as seções das outras telas. O **Novo cômodo** fica no fim da lista dos cômodos.
