@@ -1207,7 +1207,9 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .kpi b { font: 700 30px/1.05 var(--font-c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi small { color: var(--muted); font-size: 13px; }
 .charts .panel > .lead { margin-bottom: 10px; }
-@media (min-width: 1000px) { .chart-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; align-items: start; } }
+/* 1.122.6 (o dono: "a borda do card da direita do mesmo tamanho do da esquerda… respeitando quem é maior"; "vale também
+   para a aba de gráficos"): os dois gráficos de uma linha com a altura do maior; um fechado fica só com o título */
+@media (min-width: 1000px) { .chart-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; align-items: stretch; } .chart-pair > section.panel.fechada { align-self: start; } }
 /* 1.83.0: a Outra da Duração estimada: o número e a unidade, num quadro logo abaixo dos atalhos */
 .dur-outra { margin-top: 10px; }
 .dur-outra .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

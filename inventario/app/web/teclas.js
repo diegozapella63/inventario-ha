@@ -13,7 +13,9 @@
    - Os títulos que fecham e abrem (os cartões, os campos, os grupos, Filtros e Agrupar por) ficam fora do Tab: o app põe
      tabindex="-1" neles; aqui o Tab também pula o que tiver data-sem-tab.
    - Nas escolhas em botões (Onde, Prazo, Quem faz, a cor…), as setas andam entre as opções do campo, e o Enter ou o
-     Espaço escolhe. A tela de trás não se mexe. */
+     Espaço escolhe. A tela de trás não se mexe. Para o lado, a opção do lado (no fim da linha, a primeira da linha de
+     baixo); para cima e para baixo (o dono: "tecla para cima e para baixo deveria de fato subir e descer a linha"), a opção
+     da linha de cima ou de baixo, a mais perto na mesma coluna; sem linha ali, numa janela, o campo de antes ou o seguinte. */
 (function () {
   if (typeof window === "undefined" || window.tecladoComputador) return;
   const FOCAVEIS = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
@@ -51,10 +53,11 @@
         const raiz = o.raiz();
         const caixa = janelaDeCima(raiz, o.janelas);
         const a = ativo();
-        if (e.key === "Tab") {
-          if (!caixa) return;
-          // uma parada por campo de escolhas (a escolhida, ou a primeira); dentro dele, as setas
-          const grupo = (el) => (el && el.closest && el.matches("button, [role=radio]") ? el.closest(o.grupos) : null);
+        // uma parada por campo de escolhas (a escolhida, ou a primeira); dentro dele, as setas
+        const grupo = (el) => (el && el.closest && el.matches("button, [role=radio]") ? el.closest(o.grupos) : null);
+        // a próxima parada do Tab na janela (para trás com volta), o mesmo que o Tab; sem a ronda (as setas), não passa
+        // do fim para o começo
+        const pararEm = (volta, ronda = true) => {
           const vistos = new Set();
           const L = [];
           for (const el of focaveis(caixa)) {
@@ -65,12 +68,18 @@
             const bts = focaveis(g).filter((x) => grupo(x) === g);
             L.push(bts.find((x) => x.classList.contains("on") || x.getAttribute("aria-checked") === "true" || x.getAttribute("aria-pressed") === "true") || bts[0] || el);
           }
-          if (!L.length) return;
-          e.preventDefault();
+          if (!L.length) return null;
           const ga = dentro(caixa, a) ? grupo(a) : null;
           let i = ga ? L.findIndex((x) => grupo(x) === ga) : L.indexOf(a);
-          if (i < 0 && !dentro(caixa, a)) i = e.shiftKey ? 0 : -1;
-          const prox = e.shiftKey ? L[(i <= 0 ? L.length : i) - 1] : L[(i + 1) % L.length];
+          if (i < 0 && !dentro(caixa, a)) i = volta ? 0 : -1;
+          if (!ronda && (volta ? i <= 0 : i >= L.length - 1)) return null;
+          return volta ? L[(i <= 0 ? L.length : i) - 1] : L[(i + 1) % L.length];
+        };
+        if (e.key === "Tab") {
+          if (!caixa) return;
+          const prox = pararEm(e.shiftKey);
+          if (!prox) return;
+          e.preventDefault();
           prox.focus();
           return;
         }
@@ -81,6 +90,31 @@
         const L = [...g.querySelectorAll("button:not([disabled]), [role=radio], [role=tab]")].filter((x) => visivel(x) && x.closest(o.grupos) === g);
         const i = L.indexOf(a);
         if (i < 0 || L.length < 2) return;
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          // a linha de cima ou de baixo: a opção mais perto na mesma coluna
+          const baixo = e.key === "ArrowDown";
+          const r = a.getBoundingClientRect();
+          const cy = r.top + r.height / 2;
+          const cx = r.left + r.width / 2;
+          const meio = (x) => { const q = x.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; };
+          const outras = L.filter((x) => x !== a).map((x) => [x, ...meio(x)]).filter(([, , y]) => (baixo ? y > cy + r.height / 2 : y < cy - r.height / 2));
+          if (outras.length) {
+            const alvoY = baixo ? Math.min(...outras.map((v) => v[2])) : Math.max(...outras.map((v) => v[2]));
+            const linha = outras.filter((v) => Math.abs(v[2] - alvoY) < r.height / 2);
+            linha.sort((u, v) => Math.abs(u[1] - cx) - Math.abs(v[1] - cx));
+            e.preventDefault();
+            e.stopPropagation();
+            linha[0][0].focus();
+            return;
+          }
+          // sem linha ali: numa janela, o campo de antes ou o seguinte; fora dela, a página rola como sempre
+          if (!caixa) return;
+          const prox = pararEm(!baixo, false);
+          e.preventDefault();
+          e.stopPropagation();
+          if (prox) prox.focus();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         const d = SETAS[e.key];

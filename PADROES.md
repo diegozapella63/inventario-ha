@@ -64,7 +64,9 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   barra lateral da família no lugar da de baixo e as janelas no meio. Tema claro e escuro.
 - **Tela grande** (1000 px ou mais; o dono, com o computador): cada seção continua um cartão; a barra lateral tem também
   as telas mais usadas do Mais (os Gráficos e o Relatório; no CorrerIA, as Rondas: a escolha da ronda); os cartões que se
-  repetem numa tela (os do Agora, os grupos do Buscar, as rondas) ficam em duas colunas, na ordem de sempre.
+  repetem numa tela (os do Agora, os gráficos, as rondas) ficam em duas colunas, na ordem de sempre, e os dois de uma
+  linha com a altura do maior (o dono: "sempre respeitando quem é maior para deixar mais harmonioso"); um fechado fica só
+  com o título.
 - **O alto das telas** (o dono: "os botões de chat e falar… deve ter a mesma característica"): à esquerda, o ícone do app,
   o nome com o IA na cor (21 px, condensado) e «· OLÁ, NOME» (12 px, em maiúsculas, cinza); à direita, o **Conversar**
   (o balão redondo, `message-circle`) e o **Falar** (o microfone): círculos de 44 px, o fundo na cor do app clarinha, o
@@ -99,7 +101,9 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   seta para o lado não mexe… muda da tela atrás, focando nas opções da barra lateral"; o `teclas.js`, igual em todos):
   com uma janela aberta, o Tab fica dentro dela (da última para a primeira e o contrário) e o foco vai para a janela ao
   abrir; o Tab para uma vez em cada campo de escolhas (no escolhido, ou no primeiro), as setas andam entre as opções e o
-  Enter ou o Espaço escolhe; os títulos que fecham e abrem (seções, campos, grupos, Filtros, Agrupar por) ficam fora do
+  Enter ou o Espaço escolhe: para o lado, a opção do lado; para cima e para baixo, a da linha de cima ou de baixo, na
+  mesma coluna (o dono: "tecla para cima e para baixo deveria de fato subir e descer a linha"), e sem linha ali, o campo
+  de antes ou o seguinte; os títulos que fecham e abrem (seções, campos, grupos, Filtros, Agrupar por) ficam fora do
   Tab; depois de a tela ser desenhada de novo, o foco volta para o mesmo botão.
 - Os links `/app/<slug>/<caminho>` (dos avisos e das rondas do CorrerIA) chegam pelo painel do Home Assistant
   (`home-assistant/properties`) e abrem a tela do caminho, também com o app já aberto.
