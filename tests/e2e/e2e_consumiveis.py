@@ -49,10 +49,16 @@ async def body(r, p):
     r.eq(await pg.evaluate(TIPOS), [["Itens da casa", str(n_house), "itens", "#/comodos"], ["Bens", "0", "bens", "#/bens"], ["Consumíveis", "0", "consumíveis", "#/consumiveis"]],
          "com os consumíveis ligados, o Agora ganha um quadro para cada tipo")
 
-    # -- o Mais ganha Consumíveis, depois de Bens; sem nenhum, o convite
+    # -- 1.126.0 (o dono: "Se consumíveis está ativo, trocar pelo cômodo aqui na tela principal"): a 3ª aba vira
+    # Consumíveis e o Mais ganha Cômodos, antes de Bens; sem nenhum consumível, o convite
     await r.open(pg, "#/mais", ".menu-list")
-    r.eq((await pg.evaluate(MENU))[:2], ["Bens", "Consumíveis"], "o Mais com Bens e Consumíveis no alto")
-    await pg.click('.menu-row[href="#/consumiveis"]')
+    r.eq((await pg.evaluate(MENU))[:2], ["Cômodos", "Bens"], "o Mais com Cômodos e Bens no alto")
+    r.eq(await pg.evaluate(TAB3), ["Consumíveis", "#/consumiveis", None], "1.126.0: a 3ª aba é Consumíveis")
+    await pg.click('.menu-row[href="#/comodos"]')
+    await pg.wait_for_selector(".uplink", timeout=5000)
+    r.eq(txt(await pg.text_content(".uplink")), "Mais", "Cômodos pelo Mais, com o ‹ Mais")
+    r.eq(await pg.get_attribute('.tabbar a[href="#/mais"]', "aria-current"), "page", "e o Mais marcado na barra")
+    await pg.click('.tabbar [data-tab="rooms"]')
     await pg.wait_for_selector(".mscreen .empty", timeout=5000)
     r.eq(txt(await pg.text_content(".page-title")), "Consumíveis", "a tela Consumíveis")
     r.check(await pg.locator(".page-title .sec-ic .ic").count() == 1, "o título com o ícone")
@@ -133,8 +139,8 @@ async def body(r, p):
     ate = grupos[1][2][0][2]
     r.check(_re.fullmatch(r"até \d\d/\d\d/\d{4}", ate), f"1.87.0: a linha diz até quando dura, com o ano quando não é este ({ate})")
     r.eq([grupos[1][2][0][:2], grupos[1][2][1]], [["Pasta térmica", "1 ano"], ["Pilhas AA", "", ""]], "cada linha com a duração em destaque (de quem tem); sem quantidade e sem valor")
-    r.eq(txt(await pg.text_content(".page-sub")), "3 consumíveis", "o alto diz quantos")
-    r.check(await pg.locator(".uplink").count() == 1, "com ‹ Mais no alto")
+    r.eq(txt(await pg.text_content(".mscreen.cons .ssum-n")), "3 consumíveis", "a linha da contagem diz quantos")
+    r.eq(await pg.locator(".uplink").count(), 0, "1.126.0: Consumíveis é a aba da barra, sem o ‹ Mais")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "lista", full_page=True)
 
@@ -263,15 +269,6 @@ async def body(r, p):
     r.check(sorted(int(x[1]) for x in linhas) == sorted(por_cat.values()) and all(x[2] == "#/consumiveis" for x in linhas) and "R$" not in txt(await pg.text_content("#g-cons")),
             f"quantos em cada categoria, sem valor ({linhas} x {por_cat})")
     r.eq(txt(await pg.text_content("#g-cats h2")), "Categorias de itens", "as da casa se chamam Categorias de itens")
-    # 1.122.8: com as duas listas de categorias, a Nova categoria no fim de cada uma
-    await r.open(pg, "#/categorias", "#p-cats-cons")
-    novas = await pg.evaluate("[...document.querySelectorAll('[data-act=\"cat-new\"]')].map(b => [b.closest('section').id, b.dataset.kind || ''])")
-    r.eq(novas, [["p-cats", ""], ["p-cats-cons", "consumiveis"]], "1.122.8: a Nova categoria nas duas listas")
-    # 1.123.0 (o dono: "Campo para pesquisar categorias"): a lista fechada abre procurando; a que não tem nenhuma some
-    await pg.fill("#busca-cats", "jardim")
-    vis = await pg.evaluate("[...document.querySelectorAll('#view section.panel:not([hidden]) .catrow:not([hidden]) b')].map(b => [b.closest('section').id, b.textContent])")
-    r.eq(vis, [["p-cats-cons", "Jardim"]], "1.123.0: só a categoria que casa")
-    await pg.click('[data-act="busca-limpar"][data-k="cats"]')
     secs = await pg.evaluate("[...document.querySelectorAll('.charts section.panel')].map(s => [s.id, s.classList.contains('dobra'), getComputedStyle(s).borderTopWidth !== '0px'])")
     r.check(len(secs) >= 5 and all(s[1] and s[2] for s in secs), f"todo gráfico é um cartão que fecha pelo cabeçalho ({secs})")
     await pg.click("#g-bands > h2")
@@ -281,6 +278,15 @@ async def body(r, p):
     await r.shot(pg, "graficos", full_page=True)
     await r.open(pg, "#/relatorio", ".report")
     r.check("Pilhas AA" not in txt(await pg.text_content(".report")), "o relatório sem os consumíveis")
+    # 1.122.8: com as duas listas de categorias, a Nova categoria no fim de cada uma
+    await r.open(pg, "#/categorias", "#p-cats-cons")
+    novas = await pg.evaluate("[...document.querySelectorAll('[data-act=\"cat-new\"]')].map(b => [b.closest('section').id, b.dataset.kind || ''])")
+    r.eq(novas, [["p-cats", ""], ["p-cats-cons", "consumiveis"]], "1.122.8: a Nova categoria nas duas listas")
+    # 1.123.0 (o dono: "Campo para pesquisar categorias"): a lista fechada abre procurando; a que não tem nenhuma some
+    await pg.fill("#busca-cats", "jardim")
+    vis = await pg.evaluate("[...document.querySelectorAll('#view section.panel:not([hidden]) .catrow:not([hidden]) b')].map(b => [b.closest('section').id, b.textContent])")
+    r.eq(vis, [["p-cats-cons", "Jardim"]], "1.123.0: só a categoria que casa")
+    await pg.click('[data-act="busca-limpar"][data-k="cats"]')
     await ctx.close()
 
     # -- computador: a lateral com os três tipos; os quadros
@@ -305,15 +311,15 @@ async def body(r, p):
     d = r.data()
     r.check(d["settings"]["itens"] is False and len(d["items"]) == n_house + 4, "desligado fica gravado, e os itens continuam guardados")
     r.eq(await pg.locator("#p-zones").count(), 0, "sem os itens da casa, as Zonas somem das Opções")
-    r.eq(await pg.evaluate(TAB3), ["Bens", "#/bens", None], "a 3ª aba vira Bens")
+    r.eq(await pg.evaluate(TAB3), ["Consumíveis", "#/consumiveis", None], "com os consumíveis ligados, a 3ª aba continua Consumíveis")
     await r.shot(pg, "opcoes-sem-itens", full_page=True)
     await pg.click('.tabbar [data-tab="rooms"]')
-    await pg.wait_for_selector(".mscreen.bens")
-    r.eq((await pg.evaluate(TAB3))[2], "page", "Bens marcado na barra")
+    await pg.wait_for_selector(".mscreen.cons")
+    r.eq((await pg.evaluate(TAB3))[2], "page", "Consumíveis marcado na barra")
     r.eq(await pg.locator(".uplink").count(), 0, "na aba, sem o ‹ Mais")
     await r.open(pg, "#/mais", ".menu-list")
     m = await pg.evaluate(MENU)
-    r.check(m[0] == "Consumíveis" and "Bens" not in m, f"o Mais sem Bens (está na barra) e com Consumíveis ({m[:3]})")
+    r.check(m[0] == "Bens" and "Consumíveis" not in m and "Cômodos" not in m, f"o Mais com Bens, sem Consumíveis (está na barra) e sem Cômodos ({m[:3]})")
     await r.open(pg, "#/", ".tag")
     r.eq(await pg.evaluate(TIPOS), [["Bens", "1", "bem", "#/bens"], ["Consumíveis", "3", "consumíveis", "#/consumiveis"]], "Agora: só os dois quadros")
     r.eq(txt(await pg.text_content(".tag-sub")), "1 bem", "a etiqueta só com o bem")
@@ -321,8 +327,8 @@ async def body(r, p):
     r.eq(await pg.locator('.sec [data-act="room-new"]').count(), 0, "sem a seção Cômodos")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "agora-sem-itens", full_page=True)
-    await r.open(pg, "#/comodos", ".mscreen.bens")
-    r.check(pg.url.endswith("#/bens"), "o endereço dos Cômodos abre Bens")
+    await r.open(pg, "#/comodos", ".mscreen.cons")
+    r.check(pg.url.endswith("#/consumiveis"), "o endereço dos Cômodos abre a aba (Consumíveis)")
     await r.open(pg, "#/", ".tag")
     await pg.click(".tabbar .plus")
     await pg.wait_for_selector("[data-go]", timeout=4000)
@@ -352,7 +358,7 @@ async def body(r, p):
     for k, t in (("itens-on", "Itens da casa ligados"), ("bens-on", "Bens ligados")):
         await pg.click(f'label.switch:has([data-input="{k}"])')
         await pg.locator(".toast", has_text=t).wait_for(timeout=5000)
-    r.eq(await pg.evaluate(TAB3), ["Cômodos", "#/comodos", None], "ligados de novo: a aba volta a ser Cômodos")
+    r.eq(await pg.evaluate(TAB3), ["Consumíveis", "#/consumiveis", None], "ligados de novo: com os consumíveis, a aba continua Consumíveis")
     await r.open(pg, "#/", ".tag")
     r.eq(txt(await pg.text_content(".tag-sub")), f"{n_house} itens em 6 cômodos e 1 bem", "e tudo volta, como estava")
     await ctx.close()

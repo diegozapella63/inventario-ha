@@ -196,7 +196,7 @@
   const ALL_TABS = [["integracoes", "Integrações", "plug"], ["dados", "Dados", "archive"], ["aparencia", "Aparência", "palette"], ["opcoes", "Opções", "toggle"]];
   const moreTabs = () => ALL_TABS;
   const moreTab = (t) => (ALL_TABS.some(([k]) => k === t) ? t : ALL_TABS[0][0]);
-  const IN_MORE = ["menu", "bens", "cons", "vendas", "charts", "news", "cats", "data", "report", "about"]; // telas que ficam embaixo de Mais
+  const IN_MORE = ["menu", "rooms", "bens", "cons", "vendas", "charts", "news", "cats", "data", "report", "about"]; // telas que ficam embaixo de Mais
   function applyAccent(a) {
     if (a === ACCENT0) delete document.documentElement.dataset.accent;
     else document.documentElement.dataset.accent = a;
@@ -275,8 +275,10 @@
   const usadoEm = (it) => (consComodoOn() && usadoIds(it).length ? S.rooms.filter((r) => !r.kind && usadoIds(it).includes(r.id)) : []);
   const usadoNomes = (it) => usadoEm(it).map((r) => r.name).join(", ");
   const tiposOn = () => [itensOn(), bensOn(), consOn()].filter(Boolean).length;
-  // a tela principal de cada tipo: a dos itens da casa é a aba Cômodos; sem eles, a aba vira Bens (ou Consumíveis)
-  const mainTab = () => (itensOn() ? "rooms" : bensOn() ? "bens" : "cons");
+  // a tela principal de cada tipo: a dos itens da casa é a aba Cômodos; sem eles, a aba vira Bens (ou Consumíveis).
+  // 1.126.0 (o dono: "Se consumíveis está ativo, trocar pelo cômodo aqui na tela principal"): com os consumíveis ligados,
+  // a aba é Consumíveis, e Cômodos vai para o Mais (o Agora continua com os cômodos)
+  const mainTab = () => (consOn() ? "cons" : itensOn() ? "rooms" : bensOn() ? "bens" : "cons");
   const TIPO = { rooms: ["#/comodos", "rooms", "Cômodos"], bens: ["#/bens", "home", "Bens"], cons: ["#/consumiveis", "drop", "Consumíveis"] };
   const correriaOn = () => S.settings.correria === true; // Mais > Configurações > Integrações > CorrerIA (desligado de início)
   // Valor de hoje (Mais > Configurações > Integrações > GerencIA, desligado de início): com a depreciação que o GerencIA
@@ -845,7 +847,7 @@
       case "i": return { name: "item", id: parts[1], q };
       case "buscar": return { name: "search", q };
       case "relatorio": return { name: "report", q };
-      case "comodos": return { name: mainTab(), q }; // sem os itens da casa, a aba é Bens (ou Consumíveis)
+      case "comodos": return { name: itensOn() ? "rooms" : mainTab(), q }; // sem os itens da casa, a aba é Bens (ou Consumíveis)
       case "mais": // #/mais é o menu; #/mais/<aba> é o endereço antigo de Configurações (e de Novidades)
         if (!parts[1]) return { name: "menu", q };
         if (parts[1] === "novidades") return pesqOn() ? { name: "news", tab: pesqTab("novidades"), q } : { name: "menu", q };
@@ -974,7 +976,7 @@
     // a 3ª aba é a tela do tipo principal: Cômodos; sem os itens da casa, Bens (ou Consumíveis)
     const mt = mainTab(), tab3 = $('.tabbar [data-tab="rooms"]');
     if (tab3 && tab3.dataset.tipo !== mt) { tab3.dataset.tipo = mt; tab3.href = TIPO[mt][0]; tab3.innerHTML = `${ic(TIPO[mt][1])}${TIPO[mt][2]}`; }
-    const cur = r.name === mt ? "rooms" : TAB_OF[r.name];
+    const cur = r.name === mt ? "rooms" : r.name === "rooms" || (r.name === "room" && mt !== "rooms") ? "data" : TAB_OF[r.name]; // 1.126.0: Cômodos fora da aba fica no Mais
     $$(".tabbar [data-tab]").forEach((a) => {
       if (a.dataset.tab === cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
@@ -1282,9 +1284,11 @@
         <!-- 1.122.2 (o dono: "Sim", tirar o Adicionar item do alto do cômodo): no celular, o + da barra faz os dois; ficam só no computador, sem a barra -->
         <button type="button" class="btn primary so-pc" data-act="item-new" data-room="${esc(id)}" aria-label="Adicionar item">${ic("plus")}<span>Adicionar<span class="lbl-x"> item</span></span></button>
         ${aiOn() ? `<button type="button" class="btn so-pc" data-act="catalog" data-room="${esc(id)}" aria-label="Catalogar itens com IA">${ic("scan")}<span class="lbl">Catalogar itens com IA</span><span class="lbl-short">Catalogar</span></button>` : ""}
-        <button type="button" class="btn ghost" data-act="room-edit" data-room="${esc(id)}" aria-label="Editar cômodo">${ic("edit")}<span class="lbl">Editar cômodo</span></button>
+        <button type="button" class="btn" data-act="room-edit" data-room="${esc(id)}" aria-label="Editar cômodo">${ic("edit")}<span class="lbl">Editar cômodo</span></button>
       </div>
     </section>
+    ${list.length > 6 ? `<div class="filterbar"><label class="search">${ic("search")}<span class="sr">Filtrar itens deste cômodo</span>
+      <input class="input" type="search" data-input="room-filter" data-room="${esc(id)}" placeholder="Filtrar neste cômodo" value="${esc(roomFilter[id] || "")}" autocomplete="off"></label></div>` : ""}
     <div class="strip" role="list" aria-label="Fotos do cômodo">
       ${photos.map((p, i) => {
         const n = (D.photoItems.get(p.file) || []).length;
@@ -1293,8 +1297,6 @@
       }).join("")}
       <div class="phi" role="listitem"><button type="button" class="ph add" data-act="room-photo-add" data-room="${esc(id)}">${ic("plus")}Foto do cômodo</button></div>
     </div>
-    ${list.length > 6 ? `<div class="filterbar"><label class="search">${ic("search")}<span class="sr">Filtrar itens deste cômodo</span>
-      <input class="input" type="search" data-input="room-filter" data-room="${esc(id)}" placeholder="Filtrar neste cômodo" value="${esc(roomFilter[id] || "")}" autocomplete="off"></label></div>` : ""}
     <div id="zones">${zonesHtml(id)}</div>`;
   }
   function zonesHtml(id) {
@@ -2029,6 +2031,7 @@
   // -- Mais: um menu com o que não cabe na barra (Novidades, Relatório), Configurações e, por último, Sobre
   function viewMenu() {
     const rows = [
+      itensOn() && mainTab() !== "rooms" && ["#/comodos", "rooms", "Cômodos", "Os cômodos e o que há neles."], // 1.126.0
       bensOn() && mainTab() !== "bens" && ["#/bens", "home", "Bens", "Casa, terreno, carro: o que fica fora de casa."],
       consOn() && mainTab() !== "cons" && ["#/consumiveis", "drop", "Consumíveis", "Pasta térmica, creme, pilhas: o que se gasta."],
       ["#/vendas", "tag", "Vendas", aVenda().length ? `${plural(aVenda().length, "item à venda", "itens à venda")}.` : "O que está à venda e o que já foi vendido."],

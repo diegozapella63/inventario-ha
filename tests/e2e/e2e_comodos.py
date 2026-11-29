@@ -18,8 +18,8 @@ async def body(r, p):
     await r.shot(pg, "lista")
     # 1.119.0 (o PADROES.md: "Nova <coisa> no fim da lista" e "o Adicionar do meio sabe onde está"): o Novo cômodo depois do
     # último cômodo, e o + da barra de baixo, aqui, também cria um cômodo
-    ultimo = await pg.evaluate("(() => { const v = document.querySelector('#view'); const xs = [...v.querySelectorAll('.croom, [data-act=room-new]')]; return xs.at(-1).textContent.trim(); })()")
-    r.eq(ultimo, "Novo cômodo", "o Novo cômodo no fim da lista")
+    # 1.122.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): com cômodos, sem o Novo cômodo na lista
+    r.eq(await pg.locator('#view [data-act="room-new"]').count(), 0, "1.122.1: com cômodos, o Novo cômodo só pelo +")
     r.eq(await pg.locator('.rooms-bar [data-act="room-new"]').count(), 0, "e não em cima")
     r.eq(await pg.get_attribute(".tabbar .tab-add", "aria-label"), "Novo cômodo", "o + diz Novo cômodo")
     await pg.click(".tabbar .tab-add")
@@ -49,7 +49,7 @@ async def body(r, p):
     await pg.click('[data-act="rooms-organize"]')
 
     # novo cômodo
-    await pg.click('#view [data-act="room-new"]')
+    await pg.click(".tabbar .tab-add")
     await pg.wait_for_selector("#rn-name")
     await pg.fill("#rn-name", "Área de serviço")
     r.eq(await pg.input_value("#rn-code"), "ARE", "código sugerido pelo nome")
@@ -101,6 +101,11 @@ async def body(r, p):
     tags = await pg.evaluate("[...document.querySelectorAll('#view .irow .mt')].map(e => e.textContent.trim())")
     r.check(tags == sorted(tags), f"Nenhum: itens na ordem dos códigos ({tags[:4]})")
     r.check(await pg.locator(".strip .ph").count() >= 3, "fotos do cômodo no alto")
+    # 1.126.0 (o dono: "Cadê as bordas do botão editar cômodo?"; "coloca o buscar dali lá em cima"): o Editar cômodo com
+    # contorno e o Filtrar logo embaixo do cabeçalho, antes das fotos
+    ed = await pg.evaluate("getComputedStyle(document.querySelector('.rhead-actions [data-act=\"room-edit\"]')).borderTopColor")
+    r.check(ed not in ("rgba(0, 0, 0, 0)", "transparent"), f"1.126.0: o Editar cômodo com contorno ({ed})")
+    r.check(await pg.evaluate("(f => !!f && f.previousElementSibling.classList.contains('rhead'))(document.querySelector('#view .filterbar'))"), "1.126.0: o Filtrar logo embaixo do cabeçalho")
     await pg.fill('[data-input="room-filter"]', "tv")
     await pg.wait_for_timeout(300)
     names = await pg.evaluate("[...document.querySelectorAll('#view .irow .nm')].map(e => e.textContent)")
@@ -124,7 +129,8 @@ async def body(r, p):
     zonas = await pg.evaluate("[...document.querySelectorAll('#view .zone-h h3')].map(e => e.textContent.trim())")
     r.check(len(zonas) >= 3 and "Sofá" in zonas, f"zonas ligadas: itens separados por zona ({zonas})")
     await r.shot(pg, "sala-zonas")
-    await pg.click('.rhead-actions [data-act="item-new"]')
+    await pg.click(".tabbar .tab-add")  # 1.122.2: no celular, o Adicionar item é o + da barra
+    await pg.click('dialog [data-go="item"]')
     await pg.wait_for_selector("#f-name")
     r.check(await pg.locator("#f-zone").count() == 1, "o cadastro ganha o campo Zona")
     await pg.click('[data-ed="cancel"]')

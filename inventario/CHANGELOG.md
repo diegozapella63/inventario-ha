@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.126.0
+
+- Com **Usar consumíveis** ligado, a aba do meio da barra de baixo é **Consumíveis**. **Cômodos** vai para o Mais, no alto da lista, e o Agora continua mostrando os cômodos.
+- No cômodo, o **Editar cômodo** ganhou o contorno, como os outros botões, e o **Filtrar neste cômodo** subiu para logo embaixo dele, na largura da tela.
+
 ## 1.125.0
 
 - Mais › Consumíveis: o **Selecionar** fica ao lado de quantos são. Também dá para segurar o dedo num consumível. Marque vários (ou **Todos**) e toque em **Alterar** para mudar de uma vez a categoria e, com Consumíveis por cômodo ligado, os cômodos onde são usados. O aviso tem **Desfazer**.

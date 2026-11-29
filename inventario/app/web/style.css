@@ -1744,3 +1744,7 @@ dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px 
   dialog.modal.chat::backdrop { background: rgba(0, 0, 0, .12); backdrop-filter: none; }
 }
 
+/* 1.126.0 (o dono: "coloca o buscar dali lá em cima"): no cômodo, o Filtrar logo embaixo do cabeçalho, na largura toda */
+.rhead + .filterbar { margin: 0 0 14px; }
+.rhead + .filterbar .search { max-width: none; }
+.rhead + .filterbar .search .input { height: var(--altura); width: 100%; }
