@@ -385,8 +385,17 @@ def r_fipe(h, query):
     h.send_json(fipe_item((query.get("item") or [""])[0]))
 
 
+def garantia_enabled() -> bool:
+    """1.124.0 (o dono: "Criar na tela de config a opção de controlar garantia"): Controlar garantia, em Opções. Numa
+    instalação nova começa desligada (o seed grava); uma casa que já usava, sem a chave gravada, fica como estava, ligada.
+    Desligada, a Garantia até some da tela, da IA e do CorrerIA; a data gravada fica guardada."""
+    return STORE.settings.get("garantia") is not False
+
+
 def warranty_days(it, hoje=None):
-    """Quantos dias faltam para a garantia acabar (negativo: já acabou); None sem garantia."""
+    """Quantos dias faltam para a garantia acabar (negativo: já acabou); None sem garantia ou com a opção desligada."""
+    if not garantia_enabled():
+        return None
     w = str((it or {}).get("warranty") or "")
     try:
         return (date.fromisoformat(w) - (hoje or news_today())).days
@@ -570,7 +579,7 @@ class Store:
         # 1.120.0 (o PADROES.md: "De início, o básico"): numa instalação nova, as Novidades (a IA na internet) começam
         # desligadas e se ligam em Opções; uma casa que já usava (sem a chave gravada) fica como estava, com elas ligadas
         if not data.get("items") and not os.path.exists(SETTINGS_FILE):
-            write_json_atomic(SETTINGS_FILE, {"news": False})
+            write_json_atomic(SETTINGS_FILE, {"news": False, "garantia": False})  # 1.124.0: e a Garantia até
 
     def save(self):
         self.snapshot_if_due()
@@ -952,7 +961,7 @@ class Store:
                     new.pop("sale", None)
             if cons:  # 1.113.0: um consumível não tem garantia
                 new.pop("warranty", None)
-            elif "warranty" in body:
+            elif "warranty" in body and self.settings.get("garantia") is not False:  # 1.124.0: desligada, a data gravada fica
                 if clean_warranty(body["warranty"]):
                     new["warranty"] = clean_warranty(body["warranty"])
                 else:
@@ -6005,7 +6014,8 @@ def r_data(h, query):
                              "news": news_enabled(), "news_every": news_every(), "news_notify": news_notify_target(), "correria": correria_enabled(),
                              "news_hora": news_hora(), "news_aviso": news_aviso(), "news_para": news_para_salvo(),
                              "news_apps": STORE.settings.get("news_apps") is True,
-                             "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True},
+                             "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True,
+                             "garantia": garantia_enabled()},
                 "gerencia_recebe": gerencia_recebe() is not None,
                 "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "economia": economia_on(), "atalho": ingress_path(),
                 "correria_uso": correria_uso() if correria_enabled() else None,
@@ -6337,7 +6347,7 @@ def aplicar_ajustes(body) -> dict:
             if e and not re.fullmatch(rx, e):
                 raise ApiError(400, msg)
             upd[key] = e
-    for key in ("ai", "zones", "ha_sensors", "news", "news_apps", "bens", "itens", "consumiveis", "cons_comodo", "correria", "deprec"):
+    for key in ("ai", "zones", "ha_sensors", "news", "news_apps", "bens", "itens", "consumiveis", "cons_comodo", "correria", "deprec", "garantia"):
         if key in body:
             if not isinstance(body[key], bool):
                 raise ApiError(400, "Use verdadeiro ou falso nesta opção.")

@@ -37,6 +37,22 @@ async def body(r, p):
     await pg.wait_for_selector('[data-slot="garantia"]')
     r.eq(await pg.text_content('[data-slot="garantia"]'), f"{em.strftime('%d/%m/%Y')} · faltam 20 dias", "a ficha diz até quando e quantos dias faltam")
     await r.shot(pg, "garantia-ficha")
+    # 1.124.0 (o dono: "Criar na tela de config a opção de controlar garantia"): Opções › Garantia; desligada, some da ficha
+    # e do editor, e a data gravada fica
+    await r.open(pg, "#/config/opcoes", "#p-garantia")
+    await pg.click('label.switch:has([data-input="gar-on"])')
+    await pg.locator(".toast", has_text="Garantia desligada").wait_for(timeout=5000)
+    r.check(r.data()["settings"].get("garantia") is False, "1.124.0: desligada fica gravada")
+    await r.open(pg, "#/i/qua-001", "dialog.sheet h1")
+    r.check(not await pg.locator('[data-slot="garantia"]').count(), "1.124.0: desligada, a ficha não mostra a garantia")
+    await pg.click('dialog.sheet [data-act="item-edit"]')
+    await pg.wait_for_selector("#f-name, [data-ed=\"save\"]")
+    r.check(not await pg.locator("#f-gar-f").count(), "1.124.0: e o editor não tem o campo")
+    await pg.keyboard.press("Escape")
+    await pg.wait_for_timeout(300)
+    r.eq(next(i for i in r.data()["items"] if i["id"] == "qua-001").get("warranty"), em.isoformat(), "1.124.0: a data gravada fica")
+    r.api("PUT", "api/settings", {"garantia": True})
+    await r.open(pg, "#/i/qua-001", '[data-slot="garantia"]')
     # de novo no editor: vem preenchida e aberta; apagada, sai
     await pg.click('dialog.sheet [data-act="item-edit"]')
     await pg.wait_for_selector("#f-gar")

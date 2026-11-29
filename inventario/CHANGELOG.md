@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.124.0
+
+- Mais › Configurações › Opções › **Garantia**: a chave **Controlar garantia** mostra ou esconde a **Garantia até** dos itens e dos bens. Desligada, a garantia some da ficha, do editor e da IA; a data gravada fica guardada. Numa instalação nova, começa desligada.
+
 ## 1.123.0
 
 - Mais › Vendas: o **+** da barra de baixo põe um item à venda. Ele abre os itens da casa e os bens que não estão à venda, com um campo para procurar; tocar num abre o preço pedido e a observação. Com a lista vazia, o botão **Pôr à venda** faz o mesmo.

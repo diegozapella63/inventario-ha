@@ -285,10 +285,10 @@ FERRAMENTAS = [
      "entrada": _obj({"comodo": {"type": "string"}, "posicao": {"type": "integer", "minimum": 1}}, ["comodo", "posicao"])},
     {"nome": "mudar_opcoes", "titulo": "Mudar opções", "grava": True,
      "descricao": "Muda opções de Mais › Configurações (só o que for mandado): itens_da_casa, bens, consumiveis (pelo menos um fica "
-                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, valor_de_hoje (o do GerencIA), sensores e, das "
+                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens) e, das "
                   "novidades, conferir_a_cada (0, 7, 15 ou 30 dias), avisar_no_celular, horario (HH:MM, de meia em meia hora) e aviso_para (as pessoas).",
      "entrada": _obj({k: {"type": "boolean"} for k in ("itens_da_casa", "bens", "consumiveis", "zonas", "consumiveis_por_comodo", "novidades",
-                                                       "apps_do_celular", "valor_de_hoje", "sensores", "avisar_no_celular")} | {
+                                                       "apps_do_celular", "valor_de_hoje", "sensores", "avisar_no_celular", "garantia")} | {
                      "conferir_a_cada": {"type": "integer", "enum": [0, 7, 15, 30]}, "horario": {"type": "string", "description": "HH:MM"},
                      "aviso_para": {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa."}})},
     {"nome": "apps_novidades", "titulo": "Apps do celular nas novidades", "grava": True, "apaga": True,
@@ -643,7 +643,7 @@ def _resumo(srv) -> str:
                                                                  "com a duração estimada (duracao_dias). Cadastre com comodo Consumíveis.",
                               "lista": [_linha(srv, i, cats, taxas) for i in sorted(consumiveis, key=lambda i: i.get("seq") or 0)[:MAX_RESUMO * 3]]}
     out["opcoes"] = {"zonas": zonas, "itens_da_casa": srv.itens_enabled(), "bens": srv.bens_enabled(), "consumiveis": srv.consumiveis_enabled(),
-                     "consumiveis_por_comodo": srv.cons_comodo_enabled(), "novidades": srv.news_enabled()}
+                     "consumiveis_por_comodo": srv.cons_comodo_enabled(), "novidades": srv.news_enabled(), "garantia": srv.garantia_enabled()}
     return _json(out)
 
 
@@ -732,8 +732,13 @@ def _criar_tarefa_do_item(srv, a, quem) -> str:
             + ("" if r["ligada"] else " A tarefa está na lista, mas não ficou ligada ao item (o Home Assistant não respondeu)."))
 
 
+GARANTIA_OFF = "A garantia está desligada. Para usar, ligue Controlar garantia em Mais › Configurações › Opções (ou mudar_opcoes com garantia)."
+
+
 def _garantia(srv, v, cons=False) -> str:
     """1.113.0: a Garantia até (AAAA-MM-DD ou DD/MM/AAAA; vazio tira), só num item da casa ou num bem."""
+    if not srv.garantia_enabled():  # 1.124.0: a opção Controlar garantia
+        raise ErroFerramenta(GARANTIA_OFF)
     if cons:
         raise ErroFerramenta("Um consumível não tem garantia: garantia_ate vale num item da casa ou num bem.")
     try:
@@ -768,6 +773,8 @@ def _buscar(srv, a) -> str:
     gar = a.get("garantia_em_dias")
     if gar is not None and (isinstance(gar, bool) or not isinstance(gar, (int, float)) or gar != int(gar) or not 0 <= gar <= 3650):
         raise ErroFerramenta("garantia_em_dias: de 0 a 3650 (60 é os próximos dois meses).")
+    if (gar is not None or a.get("ordem") == "garantia") and not srv.garantia_enabled():
+        raise ErroFerramenta(GARANTIA_OFF)
     if vmin is not None and vmax is not None and vmax < vmin:
         raise ErroFerramenta("valor_max é menor que valor_min.")
     zonas = srv.zones_enabled()
@@ -1544,7 +1551,7 @@ def _ordenar_comodos(srv, a, quem) -> str:
 
 OPCOES = (("itens_da_casa", "itens"), ("bens", "bens"), ("consumiveis", "consumiveis"), ("zonas", "zones"),
           ("consumiveis_por_comodo", "cons_comodo"), ("novidades", "news"), ("apps_do_celular", "news_apps"),
-          ("valor_de_hoje", "deprec"), ("sensores", "ha_sensors"), ("avisar_no_celular", "news_aviso"))
+          ("valor_de_hoje", "deprec"), ("sensores", "ha_sensors"), ("avisar_no_celular", "news_aviso"), ("garantia", "garantia"))
 
 
 def _opcoes(srv, a) -> str:
@@ -1556,7 +1563,7 @@ def _opcoes(srv, a) -> str:
     nome = lambda pid: next((p["name"] for p in pessoas if p["id"] == pid), pid)  # noqa: E731
     out = {k: (st.get(s) is True if s not in ("itens", "bens") else st.get(s) is not False) for k, s in OPCOES}
     out.update({"itens_da_casa": srv.itens_enabled(), "bens": srv.bens_enabled(), "consumiveis": srv.consumiveis_enabled(), "zonas": srv.zones_enabled(),
-                "conferir_a_cada": st.get("news_every") or 0, "horario": st.get("news_hora") or "09:00",
+                "garantia": srv.garantia_enabled(), "conferir_a_cada": st.get("news_every") or 0, "horario": st.get("news_hora") or "09:00",
                 "aviso_para": [nome(p) for p in st.get("news_para") or []] or "todas as pessoas", "usar_ia": srv.ai_enabled()})
     return json.dumps(out, ensure_ascii=False)
 

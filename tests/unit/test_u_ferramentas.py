@@ -728,6 +728,26 @@ class Novas1113(Base):
     def casa(self):
         return next(i for i in self.store.data["items"] if not (self.store.room(i["room"]) or {}).get("kind"))
 
+    def test_1_124_garantia_desligada(self):
+        """1.124.0 (o dono: "Criar na tela de config a opção de controlar garantia"): desligada, a garantia some do que a IA lê,
+        não se grava nem se procura por ela, e a data gravada fica guardada."""
+        sala = next(r for r in self.store.data["rooms"] if not r.get("kind"))
+        self.chamar("cadastrar_itens", {"comodo": sala["name"], "itens": [{"nome": "Lavadora Exemplo", "garantia_ate": "2026-12-01"}]})
+        lav = next(i for i in self.store.data["items"] if i["name"] == "Lavadora Exemplo")
+        self.assertTrue(self.json("resumo", {})["opcoes"]["garantia"], "uma casa que já usava: ligada")
+        self.store.settings["garantia"] = False
+        try:
+            self.assertNotIn("garantia_ate", self.json("ver_item", {"id": lav["id"]}))
+            self.erro("editar_item", {"id": lav["id"], "garantia_ate": "2027-01-01"}, "garantia está desligada")
+            self.erro("buscar_itens", {"garantia_em_dias": 60}, "garantia está desligada")
+            self.erro("buscar_itens", {"ordem": "garantia"}, "garantia está desligada")
+            self.store.update_item(lav["id"], {"name": "Lavadora Exemplo", "warranty": ""}, "Ana")
+            self.assertEqual(self.store.item(lav["id"])["warranty"], "2026-12-01", "desligada, a data gravada fica")
+            self.assertFalse(self.json("resumo", {})["opcoes"]["garantia"])
+        finally:
+            self.store.settings.pop("garantia", None)
+        self.assertEqual(self.json("ver_item", {"id": lav["id"]})["garantia_ate"], "2026-12-01", "ligada de novo, volta")
+
     def test_garantia_ate_ao_cadastrar_editar_ver_e_buscar(self):
         sala = next(r for r in self.store.data["rooms"] if not r.get("kind"))
         self.chamar("cadastrar_itens", {"comodo": sala["name"], "itens": [{"nome": "Lavadora Exemplo", "valor": 2000, "garantia_ate": "2026-12-01"},

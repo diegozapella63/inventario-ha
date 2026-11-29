@@ -237,6 +237,9 @@
   // Desligar só esconde: nada do que já foi gravado se perde.
   const aiOn = () => S.settings.ai !== false;
   const zonesOn = () => S.settings.zones === true;
+  // 1.124.0 (o dono: "Criar na tela de config a opção de controlar garantia"): desligada, a Garantia até some da ficha e do
+  // editor; a data gravada fica guardada
+  const garOn = () => S.settings.garantia !== false && (itensOn() || bensOn());
   const newsOn = () => aiOn() && S.settings.news !== false; // Novidades: precisa da IA e pode ser desligada em Opções
   const appsOn = () => newsOn() && S.settings.news_apps === true; // Apps do celular nas Novidades (1.56.0): desligado de início
   // 1.107.0 (o dono: "uma central mesmo de coisas que eu vou buscar de novidades, recursos, avaliações"): Mais › Pesquisas da
@@ -533,6 +536,7 @@
   }
   // quantos dias faltam para a garantia acabar (negativo: acabou); null sem garantia
   function garDias(it) {
+    if (!garOn()) return null;
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String((it && it.warranty) || ""));
     if (!m) return null;
     const h = new Date();
@@ -3444,6 +3448,11 @@
       <ul class="opts"><li><div class="ot"><b id="zones-h">${oti("grid")}Usar zonas</b><span>Divide cada cômodo em partes, como Estante ou Rack da TV.</span></div>
         <div class="oa">${switchHtml("zones-on", zonesOn(), "zones-h")}</div></li></ul>
     </section>` : ""}
+    ${itensOn() || bensOn() ? `<section class="panel" id="p-garantia">
+      <h2>${secIc("calendar")}Garantia</h2>
+      <ul class="opts"><li><div class="ot"><b id="gar-h">${oti("calendar")}Controlar garantia</b><span>Cada item ou bem guarda até quando vale a garantia.</span></div>
+        <div class="oa">${switchHtml("gar-on", garOn(), "gar-h")}</div></li></ul>
+    </section>` : ""}
     ${moreShortcut()}`;
   }
   // Atalho no celular (igual em todos os apps da família): o caminho do app no Home Assistant, para um ícone na tela inicial
@@ -4823,7 +4832,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               </div>
             </div>
             ${bem ? `<div class="field dobravel${F.fipe ? "" : " shut"}" data-lembra="nao" data-f="fipe" id="f-fipe-f"${F.cat === "veiculos" ? "" : " hidden"}><span class="lbl" id="f-fipe-l">Tabela FIPE</span><input id="f-fipe" class="input" name="fipe" inputmode="text" maxlength="20" autocomplete="off" aria-labelledby="f-fipe-l" placeholder="Código e ano: 005340-6 2014" value="${esc(F.fipe)}"><p class="err" data-err="fipe" hidden></p></div>` : ""}
-            ${cons ? "" : `<div class="field dobravel${F.warranty ? "" : " shut"}" data-lembra="nao" data-f="warranty" id="f-gar-f"><span class="lbl" id="f-gar-l">Garantia até</span><input id="f-gar" class="input" name="warranty" inputmode="numeric" maxlength="10" autocomplete="off" aria-labelledby="f-gar-l" placeholder="DD/MM/AAAA" value="${esc(F.warranty)}"><p class="err" data-err="warranty" hidden></p></div>`}
+            ${cons || !garOn() ? "" : `<div class="field dobravel${F.warranty ? "" : " shut"}" data-lembra="nao" data-f="warranty" id="f-gar-f"><span class="lbl" id="f-gar-l">Garantia até</span><input id="f-gar" class="input" name="warranty" inputmode="numeric" maxlength="10" autocomplete="off" aria-labelledby="f-gar-l" placeholder="DD/MM/AAAA" value="${esc(F.warranty)}"><p class="err" data-err="warranty" hidden></p></div>`}
             <div class="field dobravel${F.flag ? "" : " shut"}" data-lembra="nao" data-f="flag"><span class="lbl" id="f-flag-l">Observação</span><textarea id="f-flag" class="input grow" rows="1" name="flag" maxlength="200" aria-labelledby="f-flag-l" placeholder="Algo para lembrar sobre este item">${esc(F.flag)}</textarea></div>
             <div class="formerr" data-slot="formerr" hidden></div>
           </div>
@@ -5013,13 +5022,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         $("#f-dur", dlg).classList.remove("shut");
         fieldErr("dur", "Diga quanto dura, até 10 anos."); bad = true;
       }
-      const gar = cons ? "" : garIso(F.warranty);
+      const gar = cons || !garOn() ? "" : garIso(F.warranty);
       if (gar === null) { fieldErr("warranty", "Uma data, como 31/12/2027."); form.warranty.focus(); return; }
       if (bad) { (name ? form.value : form.name).focus(); return; }
       // sem zonas, a zona escondida só fica se o item continuar no mesmo cômodo
       const zone = cons ? "" : zonesOn() ? F.zone.trim() : item && F.room === item.room ? item.zone || "" : "";
       const body = { name, details: F.details.trim(), room: F.room, zone, cat: F.cat || "outros", qty: F.qty.trim() || "1", value, photos: F.photos, photoSrc: F.photoSrc, flag: F.flag.trim(), source: F.source };
-      if (!cons) body.warranty = gar;
+      if (!cons && garOn()) body.warranty = gar; // 1.124.0: desligada, a data gravada fica como está
       if (bem) {
         const fp = F.cat === "veiculos" ? String(F.fipe || "").trim() : "";
         if (fp && !/\d{6}\s*-?\s*\d(?!\d).*(19[5-9]\d|20\d\d)/.test(fp)) { $("#f-fipe-f", dlg).classList.remove("shut"); fieldErr("fipe", "O código e o ano, como 005340-6 2014."); form.fipe.focus(); return; }
@@ -6578,8 +6587,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (t.checked && !newsPara().length && me) patch.news_para = [me.id];
       saveNews(patch, t.checked ? "Aviso no celular ligado" : "Aviso no celular desligado");
     }
-    else if (k === "ai-on" || k === "zones-on" || k === "sensors-on" || k === "news-on" || k === "bens-on" || k === "itens-on" || k === "cons-on" || k === "consc-on" || k === "correria-on" || k === "deprec-on") {
-      const key = { "ai-on": "ai", "zones-on": "zones", "news-on": "news", "bens-on": "bens", "itens-on": "itens", "cons-on": "consumiveis", "consc-on": "cons_comodo", "correria-on": "correria", "deprec-on": "deprec" }[k] || "ha_sensors", on = t.checked;
+    else if (k === "ai-on" || k === "zones-on" || k === "sensors-on" || k === "news-on" || k === "bens-on" || k === "itens-on" || k === "cons-on" || k === "consc-on" || k === "correria-on" || k === "deprec-on" || k === "gar-on") {
+      const key = { "ai-on": "ai", "zones-on": "zones", "news-on": "news", "bens-on": "bens", "itens-on": "itens", "cons-on": "consumiveis", "consc-on": "cons_comodo", "correria-on": "correria", "deprec-on": "deprec", "gar-on": "garantia" }[k] || "ha_sensors", on = t.checked;
       t.disabled = true;
       try {
         await API.put("api/settings", { [key]: on });
@@ -6596,6 +6605,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           : key === "cons_comodo" ? (on ? "Consumíveis por cômodo ligados" : "Consumíveis por cômodo desligados")
           : key === "correria" ? (on ? "CorrerIA ligado" : "CorrerIA desligado")
           : key === "deprec" ? (on ? "Valor de hoje ligado" : "Valor de hoje desligado")
+          : key === "garantia" ? (on ? "Garantia ligada" : "Garantia desligada")
           : on ? "Zonas ligadas" : "Zonas desligadas");
       } catch (er) { t.checked = !on; fail(er); }
       finally { t.disabled = false; }

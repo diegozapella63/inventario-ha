@@ -105,10 +105,11 @@ class Carga(UnitBase):
         with mock.patch.object(S, "SEED_DIR", seed):
             st = S.Store()
             st.load()
-        self.assertEqual(st.settings, {"news": False})
+        self.assertEqual(st.settings, {"news": False, "garantia": False}, "1.124.0: e a Garantia até")
         S.STORE, antes = st, S.STORE
         self.addCleanup(setattr, S, "STORE", antes)
         self.assertFalse(S.news_enabled())
+        self.assertFalse(S.garantia_enabled())
         self.assertTrue(self.store.data["items"] and "news" not in self.store.settings)
         S.STORE = self.store
         self.assertTrue(S.news_enabled(), "a casa que já usava fica como estava")
