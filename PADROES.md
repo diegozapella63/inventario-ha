@@ -209,7 +209,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - Cada grupo: o ícone num quadrado de 36 px (na cor da lista ou da categoria; senão, na do app), o nome em 20 px
   condensado, quantos (14 px, cinza) e a seta, à direita; fecha num toque no nome. O toque não pinta faixa nenhuma (no
   Android, `-webkit-tap-highlight-color: transparent`).
-- A lista inteira de uma vez: nada de **Mostrar mais**.
+- A lista inteira de uma vez: nada de **Mostrar mais**. A exceção é a lista que vem de uma página da internet (as listas
+  do TMDB no OdisseIA): ela é paginada, e o **Mostrar mais** traz a página seguinte (o dono: "quando é página da internet,
+  é paginado").
 - **Setas** de tudo o que fecha e abre (seções, campos, grupos, Filtros, Agrupar por): a mesma seta (chevron), cinza;
   aberto, aponta para baixo; fechado, para o lado (direita); nunca para cima.
 
