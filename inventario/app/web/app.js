@@ -2456,13 +2456,14 @@
     aplicarBuscas();
   });
 
-  const DOBRAR_CONFIG = `<button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#mp" hidden></button>`;
+  const DOBRAR_CONFIG = `<button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#mp" data-todas hidden></button>`;
+  let CFG_TODAS = false;
   function viewData() {
     const tab = moreTab(base.tab);
     const label = ALL_TABS.find(([k]) => k === tab)[1];
     const bodies = { dados: () => moreExport() + moreData(), integracoes: moreIntegrations, aparencia: moreLook, opcoes: moreOptions };
     // 1.121.0: com algo escrito no campo, os cartões de todas as abas, um embaixo do outro, sem as abas
-    if (temBusca("config")) return `<div class="more-anchor" aria-hidden="true"></div>
+    if (temBusca("config") || CFG_TODAS) return `<div class="more-anchor" aria-hidden="true"></div>
     ${campoBusca("config", "Procurar", "Nenhuma configuração com isso.", DOBRAR_CONFIG)}
     <div class="more-panel config-tudo" id="mp">${ALL_TABS.map(([k]) => bodies[k]()).join("")}</div>`;
     return `<div class="more-anchor" aria-hidden="true"></div>
@@ -6889,7 +6890,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   // 1.122.0 (o dono: "fui tentando usar tab… a seta para o lado não mexe", no computador): as setas nas escolhas e o Tab com
   // uma parada por campo, na janela aberta (o teclas.js, o mesmo em todos os apps)
   if (window.abaNova) window.abaNova.ligar(document); // 1.128.0: a tela numa aba nova pelo botão do meio do mouse
-  if (window.dobrarTudo) window.dobrarTudo.observar(document); // 1.127.0 (o dono: "algum atalho para expandir e retrair TUDO"): o Abrir tudo e o Fechar tudo
+  // 1.127.0 (o dono: "algum atalho para expandir e retrair TUDO"): o Abrir tudo e o Fechar tudo; 1.131.0, nas janelas também,
+  // numa linha no alto (o dono: "faltou o abrir tudo e fechar tudo dentro das telas de cadastro")
+  if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: ".dlg-b", cabeca: "", cabecas: ".field.dobravel > [aria-expanded]" }] });
+  // 1.131.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
+  // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
+  document.addEventListener("dobrartudo-todas", (e) => { CFG_TODAS = !!e.detail.liga; if (base.name === "data") renderView(false); });
   if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: "dialog[open]:not(.ss-wrap)", grupos: ".pick-grid, .seg, .chips, .swatches, [role=radiogroup], [role=group]", adicionar: ".tabbar .tab-add" });
   if (!PREVIEW || window.INV_BACKEND) boot();
   else window.INV_BOOT = boot;

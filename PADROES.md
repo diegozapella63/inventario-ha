@@ -292,8 +292,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   busca das Configurações diz só «Procurar», para caber); sem busca, na linha da contagem ou no fim de uma linha fina,
   à direita, nunca solto (o dono: "não deixa ele avulso, coloca uma linha e na direita coloca a opção"); quando ele fecha
   só o que está dentro de um cartão, no título do cartão, à direita (o dono: "O fechar tudo serve para dentro das listas
-  e não para a parte de fora"). O `dobrartudo.js`, igual em todos os apps, toca em cada título, e o aparelho lembra como
-  sempre.
+  e não para a parte de fora"). Numa janela com dois campos que fecham ou mais (o dono: "faltou o abrir tudo e fechar tudo
+  dentro das telas de cadastro"; o modelo é o Novo quadro do CorrerIA), logo depois do título, no fim da linha fina, à
+  direita. Nas Configurações, vale para os cartões de todas as abas (o dono: "vale para todas as abas e não só a aba
+  selecionada"). O `dobrartudo.js`, igual em todos os apps, toca em cada título, e o aparelho lembra como sempre.
 - **Setas** de tudo o que fecha e abre (seções, campos, grupos, Filtros, Agrupar por): a mesma seta (chevron), cinza;
   aberto, aponta para baixo; fechado, para o lado (direita); nunca para cima.
 

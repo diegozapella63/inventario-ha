@@ -12,7 +12,19 @@
      <button type="button" class="dobrar-tudo" data-cabecas=".panel > .mais-head" data-escopo=".page" hidden></button>
 
    data-cabecas: o seletor dos títulos que fecham e abrem (cada um diz se está aberto pelo aria-expanded, e o toque nele
-   fecha ou abre, como sempre). data-escopo (opcional): onde procurar, um seletor a partir da raiz (sem ele, a raiz toda).
+   fecha ou abre, como sempre). data-escopo (opcional): onde procurar, um seletor a partir da raiz (sem ele, a raiz toda);
+   começando por «^», o mais perto em volta do botão (data-escopo="^.sheet": a janela do botão).
+
+   data-todas (as Configurações; o dono: "vale para todas as abas e não só a aba selecionada"): antes de tocar, o arquivo
+   avisa o app na raiz com o evento «dobrartudo-todas» (detail.liga true), e o app desenha por um instante os cartões de
+   todas as abas; depois (detail.liga false), só a aba de antes. Um app que desenha depois (Lit) põe em detail.espera a
+   promessa de quando terminou. Tudo antes de o navegador pintar a tela: ninguém vê as outras abas.
+
+   As janelas (o dono: "faltou o abrir tudo e fechar tudo dentro das telas de cadastro"; o modelo é o do CorrerIA): com
+   observar(raiz, {janelas: [{janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field > .flabel"}]}), o arquivo põe sozinho,
+   logo depois do título de cada janela aberta, a linha fina com o botão à direita (.dobrar-linha.dt-janela), que só aparece
+   com dois campos que fecham ou mais. Uma janela que já tem a linha dela (.dobrar-linha > .dobrar-tudo) ou o atributo
+   data-sem-dobrar fica como está.
    O arquivo põe o ícone e o nome: com algum aberto, «Fechar tudo»; com todos fechados, «Abrir tudo». Com menos de dois
    títulos à vista, o botão fica escondido (data-min="1": com um já aparece, como nos grupos de uma lista). O toque toca em cada título que precisa mudar, e o app fecha, abre e guarda no
    aparelho como faria com o toque da pessoa. */
@@ -24,14 +36,43 @@
   const visivel = (el) => el.getClientRects().length > 0;
   const aberto = (h) => h.getAttribute("aria-expanded") !== "false";
   const raizDe = (b) => b.getRootNode();
-  function cabecas(b, raiz = raizDe(b)) {
+  function cabecas(b, raiz = raizDe(b), perto = null) {
     const sel = b.getAttribute("data-escopo");
-    const onde = (sel && raiz.querySelector && raiz.querySelector(sel)) || raiz;
+    const onde = sel && sel[0] === "^" ? perto || b.closest(sel.slice(1)) : (sel && raiz.querySelector && raiz.querySelector(sel)) || raiz;
     if (!onde || !onde.querySelectorAll) return [];
     return [...onde.querySelectorAll(b.getAttribute("data-cabecas") || "[aria-expanded]")].filter((h) => h !== b && h.hasAttribute("aria-expanded") && visivel(h));
   }
+  // as janelas: a linha logo depois do título, posta de novo quando o app desenha a janela outra vez
+  function janelas(raiz) {
+    for (const r of (regras.get(raiz) || [])) {
+      for (const j of raiz.querySelectorAll(r.janela)) {
+        if (j.hasAttribute("data-sem-dobrar")) continue;
+        const tem = j.querySelector(".dobrar-linha > .dobrar-tudo");
+        if (tem && !tem.parentElement.classList.contains("dt-janela")) continue;
+        const cab = r.cabeca ? j.querySelector(r.cabeca) : null;
+        if (tem) {
+          const linha = tem.parentElement;
+          if (cab ? linha.previousElementSibling === cab : linha.parentElement === j) continue;
+          linha.remove();
+        }
+        const linha = document.createElement("div");
+        linha.className = "dobrar-linha dt-janela";
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "dobrar-tudo";
+        b.hidden = true;
+        b.setAttribute("data-cabecas", r.cabecas);
+        b.setAttribute("data-escopo", "^" + r.janela);
+        linha.appendChild(b);
+        if (cab) cab.after(linha);
+        else j.prepend(linha);
+      }
+    }
+  }
+  const regras = new WeakMap();
   function rotular(raiz) {
     if (!raiz || !raiz.querySelectorAll) return;
+    janelas(raiz);
     for (const b of raiz.querySelectorAll(".dobrar-tudo")) {
       const hs = cabecas(b, raiz);
       const fechar = hs.some(aberto);
@@ -46,22 +87,41 @@
     }
   }
   // toca em cada título que precisa mudar; procura de novo a cada toque (um app que desenha a tela de novo troca os títulos)
-  function alternar(b) {
+  async function alternar(b) {
     const raiz = raizDe(b);
+    // «^»: a janela do botão; um app que desenha a janela de novo a cada toque tira o botão dela, e a janela é achada de novo
+    // pela posição entre as iguais
+    const sel = b.getAttribute("data-escopo") || "";
+    const em = sel[0] === "^" ? sel.slice(1) : "";
+    const pos = em ? [...raiz.querySelectorAll(em)].indexOf(b.closest(em)) : -1;
+    const perto = () => (!em ? null : b.isConnected ? b.closest(em) : raiz.querySelectorAll(em)[pos] || null);
     const fechar = cabecas(b, raiz).some(aberto);
+    const todas = b.hasAttribute("data-todas");
+    if (todas) await avisar(raiz, true);
     const tocados = new Set();
-    for (let n = 0; n < 200; n++) {
-      const h = cabecas(b, raiz).find((x) => aberto(x) === fechar && !tocados.has(x));
+    for (let n = 0; n < 400; n++) {
+      const onde = perto();
+      if (em && !onde) break;
+      const h = cabecas(b, raiz, onde).find((x) => aberto(x) === fechar && !tocados.has(x));
       if (!h) break;
       tocados.add(h);
       h.click();
     }
+    if (todas) await avisar(raiz, false);
     rotular(raiz);
     setTimeout(() => rotular(raiz), 80);
   }
+  // data-todas: o app desenha as outras abas (liga) e volta (desliga); detail.espera, a promessa de quando terminou
+  async function avisar(raiz, liga) {
+    const ev = new CustomEvent("dobrartudo-todas", { detail: { liga, espera: null } });
+    raiz.dispatchEvent(ev);
+    if (ev.detail.espera) await ev.detail.espera;
+  }
   const vistas = new WeakSet();
-  function observar(raiz) {
-    if (!raiz || vistas.has(raiz)) return;
+  function observar(raiz, opcoes = {}) {
+    if (!raiz) return;
+    if (opcoes.janelas) regras.set(raiz, [...(regras.get(raiz) || []), ...opcoes.janelas]);
+    if (vistas.has(raiz)) return rotular(raiz);
     vistas.add(raiz);
     let agendado = false;
     const depois = () => {
