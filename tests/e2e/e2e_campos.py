@@ -57,7 +57,7 @@ async def body(r, p):
     await r.open(pg, "#/categorias", "#p-cats")
     nova = await pg.evaluate(LARG, '[data-act="cat-new"]')
     linha = await pg.evaluate(LARG, '#p-cats .catrow[data-act="cat-open"]')
-    r.check(nova and linha and nova[0] == linha[0], f"1.100.0: Nova categoria é uma linha da lista, da largura das outras ({nova}, {linha[:1]})")
+    r.check(nova and linha and abs(nova[0] - linha[0]) <= 2, f"1.121.0: Nova categoria é o botão com contorno no fim da lista, na largura do cartão ({nova}, {linha[:1]})")
     await r.open(pg, "#/novidades", "#p-news")
     ids = await pg.evaluate("[...document.querySelectorAll('#view section.panel')].map(s => s.id)")
     r.eq(ids[-1], "p-news-clear", "Limpar novidades no fim da tela")
@@ -71,7 +71,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "pc", "light")
     await r.open(pg, "#/categorias", "#p-cats")
     nova, linha = await pg.evaluate(LARG, '[data-act="cat-new"]'), await pg.evaluate(LARG, '#p-cats .catrow[data-act="cat-open"]')
-    r.check(nova and linha and nova[0] == linha[0], f"no computador, também uma linha da lista ({nova}, {linha[:1]})")
+    r.check(nova and linha and abs(nova[0] - linha[0]) <= 2, f"no computador, também na largura do cartão ({nova}, {linha[:1]})")
     await ctx.close()
     await b.close()
 

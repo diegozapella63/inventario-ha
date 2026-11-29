@@ -650,6 +650,9 @@
   window.addEventListener("popstate", () => {
     if (ignorePops > 0) { ignorePops--; return; }
     const top = stack[stack.length - 1];
+    // 1.121.0: com a pergunta de salvar aberta (ela não tem entrada), o Voltar continua editando: o app volta para a entrada
+    // da janela com o history.forward(), que não cria entrada nova
+    if (top && top.pergunta) { ignorePops++; history.forward(); finalize(top); return; }
     if (!top || top.routed) return;
     if (top.awaitingPop) { finalize(top); return; }
     // 1.120.2 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
@@ -661,7 +664,8 @@
       if (!(history.state && history.state.invModal >= stack.length)) finalize(top);
       return;
     }
-    if (top.guard) { try { history.pushState({ invModal: stack.length }, ""); } catch { top.pushed = false; } requestClose(top); return; }
+    // a janela com guard: o Voltar volta para a entrada dela (history.forward(), sem entrada nova) e pergunta
+    if (top.guard) { ignorePops++; history.forward(); requestClose(top); return; }
     finalize(top);
   });
   const topEntry = () => stack[stack.length - 1];
@@ -777,6 +781,50 @@
       });
       setTimeout(() => $(`[data-r="${danger ? 0 : 1}"]`, entry.dlg)?.focus(), 30);
     });
+  }
+
+  /* 1.121.0 (o PADROES.md, «Mudanças sem salvar»; o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar
+     se quero mesmo descartar sem salvar ou salvar as alterações"): numa janela com Salvar, mudou algo e tocou no X, no
+     Cancelar, fora da janela, no Esc ou no Voltar, a pergunta «Salvar as mudanças?», com Descartar (vermelho) e Salvar. A
+     pergunta não ocupa uma entrada no histórico: tocar fora dela, ou o Voltar de novo, continua editando. Devolve
+     "descartar", "salvar" ou "ficar". */
+  function perguntaSalvar() {
+    return new Promise((resolve) => {
+      let answer = "ficar";
+      const entry = openDialog({
+        cls: "modal narrow sair", label: "Salvar as mudanças?", routed: true,
+        html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("info", "Salvar as mudanças?")}</h2></div>
+          <div class="dlg-b"><p style="margin:0">Você mudou e ainda não salvou.</p></div>
+          <div class="dlg-f sair-bts"><button type="button" class="btn danger" data-r="descartar">${ic("close")}Descartar</button>
+          <button type="button" class="btn primary" data-r="salvar">${ic("check")}Salvar</button></div></div>`,
+        onClose: () => resolve(answer),
+      });
+      entry.pergunta = true;
+      entry.onRouteClose = () => finalize(entry);
+      entry.dlg.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-r]");
+        if (!b) return;
+        answer = b.dataset.r;
+        finalize(entry);
+      });
+    });
+  }
+  /** O guard de uma janela com Salvar: sem mudança, fecha; com, a pergunta (Salvar chama salvar, que fecha a janela). */
+  function guardaPor(mudou, salvar) {
+    return async () => {
+      if (!mudou()) return true;
+      const r = await perguntaSalvar();
+      if (r === "descartar") return true;
+      if (r === "salvar") salvar();
+      return false;
+    };
+  }
+  /** Uma janela de campos simples: mudou é o que está nos campos agora contra o que estava ao abrir; Salvar toca no OK. */
+  function guardaCampos(entry, ok = "[data-ok]") {
+    const foto = () => JSON.stringify([...entry.dlg.querySelectorAll("input, textarea, select, [aria-pressed], [aria-checked]")].filter((x) => x.type !== "file")
+      .map((x) => (x.matches("input, textarea, select") ? (x.type === "checkbox" || x.type === "radio" ? x.checked : x.value) : x.getAttribute("aria-pressed") || x.getAttribute("aria-checked"))));
+    const antes = foto();
+    entry.guard = guardaPor(() => foto() !== antes, () => { const b = $(ok, entry.dlg); if (b && !b.disabled) b.click(); });
   }
 
   // ------------------------------------------------------------------ rotas
@@ -989,7 +1037,7 @@
     const focus = navigated ? null : captureFocus();
     const y = window.scrollY;
     let html;
-    if (navigated) roomsOrganize = false;
+    if (navigated) { roomsOrganize = false; for (const k of Object.keys(BUSCA)) delete BUSCA[k]; } // a busca é da tela de onde se saiu
     try {
       if (base.name !== "search") SEL = null;
       switch (base.name) {
@@ -1028,6 +1076,7 @@
     }
     if (navigated) navCount++;
     afterRender(navigated);
+    aplicarBuscas();
   }
   // No computador, abrir pelo menu uma tela que tem busca já deixa o cursor nela, pronto para digitar
   // (Buscar, a busca do Início e o filtro do cômodo). A primeira tela, ao abrir o app, não puxa o cursor.
@@ -1195,7 +1244,7 @@
     ${itensOn() ? `<section class="sec">
       <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
       <ul class="rows">${D.rooms.map((r) => roomRow(r, maxRoom)).join("")}</ul>
-      <button type="button" class="catrow nova room-nova" data-act="room-new"><span class="cat-tile">${ic("plus")}</span><span class="mb"><b>Novo cômodo</b></span></button>
+      <div class="nova-fim"><button type="button" class="btn room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>
     </section>` : ""}
     ${D.bensItems.length ? `<section class="sec" id="home-bens">
       <div class="sec-h"><h2>${secIc("home")}Bens</h2><a class="aside" href="#/bens">Ver todos</a></div>
@@ -1366,7 +1415,8 @@
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
-    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); if (e.target.closest("[data-ok]")) go(); });
+    guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
+    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
   }
   async function tirarDaVenda(it) {
     const antes = it.sale;
@@ -1754,7 +1804,8 @@
       finally { busy = false; }
     };
     $("[data-bk]", dlg).addEventListener("submit", (e) => { e.preventDefault(); go(); });
-    dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); if (e.target.closest("[data-ok]")) go(); });
+    guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
+    dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
   }
 
   // 1.89.0: Alterar N consumíveis: a categoria (as dos consumíveis) e, com Consumíveis por cômodo ligado, o cômodo onde são
@@ -1801,7 +1852,8 @@
       finally { busy = false; }
     };
     $("[data-bk]", dlg).addEventListener("submit", (e) => { e.preventDefault(); go(); });
-    dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); if (e.target.closest("[data-ok]")) go(); });
+    guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
+    dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
   }
 
   function updateSearch(patch) {
@@ -1917,7 +1969,7 @@
     ${org ? `<p class="rooms-hint">A ordem vale também para o relatório.</p>` : ""}
     <ul class="ilist rooms">${rows}</ul>
     ${/* 1.119.0 (o PADROES.md: "Nova <coisa> no fim da lista"): o Novo cômodo no fim, como a Nova categoria */ ""}
-    ${org ? "" : `<button type="button" class="catrow nova room-nova" data-act="room-new"><span class="cat-tile">${ic("plus")}</span><span class="mb"><b>Novo cômodo</b></span></button>`}`;
+    ${org ? "" : `<div class="nova-fim"><button type="button" class="btn room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}`;
   }
 
   // -- dados e ajustes
@@ -2159,11 +2211,56 @@
   }
   let areaTimer = null;
   window.addEventListener("resize", () => { clearTimeout(areaTimer); areaTimer = setTimeout(() => { if (base.name === "charts") drawArea(); }, 150); });
+  /* 1.121.0 (o PADROES.md, «Busca rápida»; o dono: "busca rápida de uma config, vale para todos os apps"; "busca rápida de
+     memórias cadastradas"; "deixar o buscar igual os outros apps, direto num campo em cima"): o campo fica sempre no alto da
+     lista e filtra enquanto se escreve, sem acento nem maiúscula; o X limpa. BUSCA: o que está escrito em cada busca. */
+  const BUSCA = {};
+  const dobra = (t) => String(t == null ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const temBusca = (k) => !!dobra(BUSCA[k]);
+  function campoBusca(k, ph, vazio) {
+    const v = BUSCA[k] || "";
+    return `<div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" id="busca-${k}" data-input="busca-${k}" data-busca="${k}" autocomplete="off" enterkeyhint="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}" value="${esc(v)}">
+      <button type="button" class="busca-x" data-act="busca-limpar" data-k="${k}" aria-label="Limpar a busca"${v ? "" : " hidden"}>${ic("close", "sm")}</button></div>
+      <p class="muted busca-nada" data-busca-nada="${k}" hidden>${esc(vazio)}</p>`;
+  }
+  /** Esconde o que não casa (sem desenhar de novo: o teclado não fecha). Configurações: os cartões; Memória: as frases. */
+  function aplicarBuscas() {
+    for (const inp of $$("#view input[data-busca]")) {
+      const k = inp.dataset.busca, q = dobra(BUSCA[k]);
+      const x = inp.parentNode.querySelector(".busca-x");
+      if (x) x.hidden = !BUSCA[k];
+      const alvos = k === "config" ? $$("#mp > section.panel, #mp > .more-panel > section.panel") : k === "mem" ? $$('#view [data-slot="memoria-ia"] .mem-lista > li') : [];
+      let algum = false;
+      for (const a of alvos) {
+        const v = !q || dobra(a.textContent).includes(q);
+        a.hidden = !v;
+        if (v) algum = true;
+      }
+      const nada = $(`#view [data-busca-nada="${k}"]`);
+      if (nada) nada.hidden = !q || algum;
+    }
+  }
+  document.addEventListener("input", (e) => {
+    const inp = e.target.closest && e.target.closest("#view input[data-busca]");
+    if (!inp) return;
+    const k = inp.dataset.busca, antes = temBusca(k);
+    BUSCA[k] = inp.value;
+    // nas Configurações, o primeiro caractere (e o campo vazio de novo) troca a aba pelos cartões de todas: a tela é desenhada
+    // de novo e o cursor volta para o campo (o captureFocus pelo data-input)
+    if (k === "config" && antes !== temBusca(k)) { renderView(false); return; }
+    aplicarBuscas();
+  });
+
   function viewData() {
     const tab = moreTab(base.tab);
     const label = ALL_TABS.find(([k]) => k === tab)[1];
     const bodies = { dados: () => moreExport() + moreData(), integracoes: moreIntegrations, aparencia: moreLook, opcoes: moreOptions };
+    // 1.121.0: com algo escrito no campo, os cartões de todas as abas, um embaixo do outro, sem as abas
+    if (temBusca("config")) return `<div class="more-anchor" aria-hidden="true"></div>
+    ${campoBusca("config", "Procurar nas configurações", "Nenhuma configuração com isso.")}
+    <div class="more-panel config-tudo" id="mp">${ALL_TABS.map(([k]) => bodies[k]()).join("")}</div>`;
     return `<div class="more-anchor" aria-hidden="true"></div>
+    ${campoBusca("config", "Procurar nas configurações", "Nenhuma configuração com isso.")}
     <div class="tabs-wrap"><div class="more-tabs" role="tablist" aria-label="Seções de Configurações">
       ${moreTabs().map(([k, l, i]) => `<button type="button" role="tab" id="mt-${k}" aria-controls="mp" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-act="more-tab" data-tab="${k}">${ic(i, "sm")}<span>${l}</span></button>`).join("")}
     </div><span class="tabs-fim esq" aria-hidden="true">${ic("back", "sm")}</span><span class="tabs-fim dir" aria-hidden="true">${ic("chev", "sm")}</span></div>
@@ -3109,7 +3206,8 @@
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
-    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); if (e.target.closest("[data-ok]")) go(); });
+    guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
+    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
   }
   // 1.68.0: Apagar um app de Apps detectados (com o que foi achado dele); volta se for usado de novo no celular
   async function removeApp(a) {
@@ -3310,7 +3408,7 @@
       const n = D.catTotals.get(k)?.count || 0;
       return `<button type="button" class="catrow" data-act="cat-open" data-cat="${esc(k)}"><span class="cat-tile" data-accent="${esc(corCat(k))}">${ic("tag")}</span>
         <span class="mb"><b>${esc(v)}</b><span>${n ? plural(n, cons ? "consumível" : "item", cons ? "consumíveis" : "itens") : cons ? "Nenhum consumível" : "Nenhum item"}</span></span>${ic("chev", "sm")}</button>`;
-    }).join("") + `<button type="button" class="catrow nova" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}><span class="cat-tile">${ic("plus")}</span><span class="mb"><b>Nova categoria</b></span></button>`;
+    }).join("") + `<div class="nova-fim"><button type="button" class="btn nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>`;
     return `
     <section class="panel" id="p-cats">
       <h2>${secIc("tag")}Categorias de itens <span class="cnt">${CATS.length}</span></h2>
@@ -3352,8 +3450,9 @@
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
+    guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
     entry.dlg.addEventListener("click", (e) => {
-      if (e.target.closest("[data-x]")) requestClose(entry, { force: true });
+      if (e.target.closest("[data-x]")) requestClose(entry);
       if (e.target.closest("[data-ok]")) go();
       if (e.target.closest("[data-del]")) finalizeThen(entry, () => deleteCat(id));
     });
@@ -3398,8 +3497,10 @@
     slot.innerHTML = `<label class="field mem-campo"><span class="lbl">${oti("edit")}O que lembrar</span>
         <textarea class="input" id="mem-texto" rows="1" maxlength="240" placeholder="Creme é sempre da categoria Higiene"></textarea></label>
       <div class="sec-acao"><button class="btn primary" data-act="mem-add">${ic("plus")}Adicionar na memória</button></div>
+      ${lista.length > 1 ? campoBusca("mem", "Procurar na memória", "Nenhuma frase com isso.") : ""}
       ${lista.length ? `<ul class="opts mem-lista">${lista.map((x) => `<li><div class="ot"><b>${esc(x.texto)}</b><span>${esc([shortDateTime(x.em), x.app, x.quem].filter(Boolean).join(" · "))}</span></div>
         <div class="oa"><button class="btn icon" data-act="mem-del" data-mid="${esc(x.id)}" aria-label="Apagar">${ic("trash")}</button></div></li>`).join("")}</ul>` : ""}`;
+    aplicarBuscas();
   }
   async function memoriaAcao(corpo, ok) {
     const slot = $('#view [data-slot="memoria-ia"]');
@@ -3411,13 +3512,14 @@
   }
 
   async function loadDataPanels() {
-    const tab = moreTab(base.tab);
-    const mslot = tab === "integracoes" ? $('#view [data-slot="memoria-ia"]') : null;
+    // 1.121.0: procurando, todas as abas estão na tela (e os cartões que se carregam depois também)
+    const tab = temBusca("config") ? "tudo" : moreTab(base.tab), em = (t) => tab === t || tab === "tudo";
+    const mslot = em("integracoes") ? $('#view [data-slot="memoria-ia"]') : null;
     if (mslot) API.get("api/memoria-ia").then((r) => { if (document.contains(mslot)) renderMemoria(mslot, r); })
       .catch(() => { if (document.contains(mslot)) mslot.innerHTML = '<p class="help">Não consegui ler a memória.</p>'; });
-    if (tab === "opcoes") { loadNewsTargets(); loadAppsDet(); }
-    const bslot = tab === "dados" ? $('#view [data-slot="backups"]') : null;
-    const aslot = tab === "integracoes" ? $('#view [data-slot="ai-panel"]') : null;
+    if (em("opcoes")) { loadNewsTargets(); loadAppsDet(); }
+    const bslot = em("dados") ? $('#view [data-slot="backups"]') : null;
+    const aslot = em("integracoes") ? $('#view [data-slot="ai-panel"]') : null;
     if (bslot) try {
       const b = await API.get("api/backups");
       if (document.contains(bslot)) {
@@ -3429,13 +3531,14 @@
     } catch (e) { bslot.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
     if (aslot) { const st = await aiStatus(true); if (document.contains(aslot)) { renderAiPanel(aslot, st); paintVoiceLead(); } }
     showMoreTab();
-    const vslot = tab === "integracoes" ? $('#view [data-slot="voice-panel"]') : null;
+    const vslot = em("integracoes") ? $('#view [data-slot="voice-panel"]') : null;
     if (vslot) { renderVoicePanel(vslot); }
-    const uslot = tab === "integracoes" ? $('#view [data-slot="usage"]') : null;
+    const uslot = em("integracoes") ? $('#view [data-slot="usage"]') : null;
     if (uslot) {
       try { usageData = PREVIEW ? usageExample() : await API.get("api/ai/usage"); if (document.contains(uslot)) renderUsage(uslot); }
       catch (e) { if (document.contains(uslot)) uslot.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
     }
+    aplicarBuscas(); // 1.121.0: os cartões que chegaram depois também passam pela busca
   }
   const fmtSize = (n) => (n > 1048576 ? `${(n / 1048576).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -4658,7 +4761,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <button type="button" class="btn ghost hide-narrow" data-ed="cancel">${ic("close")}Cancelar</button>
           <button type="button" class="btn primary" data-ed="save">${ic("check")}${saveLbl}</button>
         </div></div>`,
-      guard: async () => !F.dirty || confirmBox({ title: "Descartar o que foi preenchido?", ok: "Descartar", cancel: "Continuar editando", danger: true }),
+      guard: guardaPor(() => F.dirty, () => save(false)),
     });
     const dlg = entry.dlg;
     const form = $("[data-ed-form]", dlg);
@@ -5790,7 +5893,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         </div></form>
         <div class="dlg-f"><button type="button" class="btn danger" data-re="delete"${count ? ` title="Mova ou apague os ${count} itens antes"` : ""}>${ic("trash")}<span class="lbl">Apagar cômodo</span></button><span class="grow"></span>
           <button type="button" class="btn ghost" data-re="cancel">${ic("close")}Cancelar</button><button type="button" class="btn primary" data-re="save">${ic("check")}Salvar</button></div></div>`,
-      guard: async () => !R.dirty || confirmBox({ title: "Descartar as alterações?", ok: "Descartar", cancel: "Continuar editando", danger: true }),
+      guard: guardaPor(() => R.dirty, () => save()),
     });
     const dlg = entry.dlg;
     const form = $("[data-re-form]", dlg);
@@ -6189,6 +6292,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "room-edit": openRoomEdit(b.dataset.room); break;
       case "room-up": moveRoom(b.dataset.room, -1); break;
       case "room-down": moveRoom(b.dataset.room, 1); break;
+      case "busca-limpar": { // 1.121.0: o X limpa o campo e a lista volta inteira
+        const k = b.dataset.k, tudo = k === "config" && temBusca(k);
+        delete BUSCA[k];
+        if (tudo) renderView(false); else { const i = $(`#busca-${k}`); if (i) i.value = ""; aplicarBuscas(); }
+        break;
+      }
       case "rooms-organize": roomsOrganize = !roomsOrganize; renderView(false); $('#view [data-act="rooms-organize"]')?.focus({ preventScroll: true }); break;
       case "room-photo-add": {
         const rid = b.dataset.room;

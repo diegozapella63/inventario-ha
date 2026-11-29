@@ -1713,3 +1713,19 @@ h2 > .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 
 
 /* PADROES.md, «Apagar sempre em vermelho»: o Apagar de uma frase da Memória da IA */
 .btn.icon[data-act="mem-del"] { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+
+/* 1.121.0 (o PADROES.md, «Mudanças sem salvar»): «Salvar as mudanças?», o Descartar e o Salvar do mesmo tamanho, lado a lado */
+.dlg-f.sair-bts { display: grid; grid-template-columns: 1fr 1fr; }
+/* 1.121.0 (o PADROES.md, «Nova coisa no fim da lista»; o dono: "gostei do padrão do ResolvIA, considera ele como o padrão"):
+   a Nova categoria e o Novo cômodo são o botão com contorno no fim da lista, como a Nova lista do ResolvIA */
+.nova-fim { display: flex; margin-top: 12px; }
+.nova-fim .btn { flex: 1; }
+/* 1.121.0 (o PADROES.md, «Busca rápida»): o campo no alto da lista, com a lupa dentro e o X que limpa */
+.busca-rapida { position: relative; display: flex; align-items: center; margin: 0 0 14px; }
+.busca-rapida > .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.busca-rapida .input { flex: 1; min-width: 0; padding-left: 42px; padding-right: 46px; }
+.busca-rapida .input::-webkit-search-cancel-button { display: none; }
+.busca-rapida .busca-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.busca-rapida .busca-x[hidden], .busca-nada[hidden], #mp section.panel[hidden], .mem-lista > li[hidden] { display: none !important; }
+.busca-nada { margin: 0 0 14px; }
+.mem-campo + .sec-acao + .busca-rapida { margin-top: 14px; }

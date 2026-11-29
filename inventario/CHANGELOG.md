@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.121.0
+
+- **Configurações** e **Memória da IA** ganharam o campo de busca no alto. Ele filtra enquanto você escreve, sem se preocupar com acentos. Nas Configurações, procura nos cartões de todas as abas. O X limpa o campo.
+- **Mudou e fechou sem salvar?** Agora o app pergunta: **Salvar as mudanças?**, com **Descartar** e **Salvar**. Vale no X, no Cancelar, fora da janela e no Voltar do celular. Isso acontece no item, no cômodo, na categoria, no Por à venda, no Alterar vários e no nome de um app. Sem mudança, a janela fecha direto.
+- **Nova categoria** e **Novo cômodo** viraram um botão com contorno no fim da lista, como a Nova lista do ResolvIA.
+
 ## 1.120.6
 
 - Na **Memória da IA**, o botão se chama **Adicionar na memória**, com o +, como em todos os apps.
