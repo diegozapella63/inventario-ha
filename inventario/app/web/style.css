@@ -352,6 +352,13 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
 .mic-top:active, .chat-top:active { transform: scale(0.94); }
 .mic-top:focus-visible, .chat-top:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (min-width: 700px) { .mic-top, .chat-top { margin: 0; } }
+/* 1.122.0 (o PADROES.md; o dono: "em tela grande os botões lá de cima com labels e não só o ícone"): no computador, o
+   Conversar e o Falar com o nome */
+.top-lbl { display: none; }
+@media (min-width: 1000px) {
+  .mh-row > .mic-top, .mh-row > .chat-top { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 44px; padding: 0 16px 0 12px; border-radius: 10px; font: 600 14px/1 var(--font, inherit); }
+  .mh-row > .mic-top .top-lbl, .mh-row > .chat-top .top-lbl { display: inline; }
+}
 /* Conversar: a janela da conversa (à direita no computador, a tela toda no celular) */
 /* 1.60.0: a Conversar como nos outros apps: uma janela que sobe de baixo (no computador, no meio), sem ocupar a tela toda */
 dialog.modal.chat { width: min(560px, calc(100vw - 32px)); height: min(78dvh, 680px); }
@@ -1477,13 +1484,15 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 .mem-lista .ot b { font-weight: 500; overflow-wrap: anywhere; }
 .sec-acao > .btn, #p-export .opts .oa > .btn:not(.icon) { width: 100%; height: 50px; justify-content: center; font-size: 15px; }
 #p-export .opts .oa { flex: 1 1 100%; }
-@media (min-width: 1000px) { .sec-acao > .btn, #p-export .opts .oa > .btn:not(.icon) { width: 250px; } #p-export .opts .oa { flex: none; } }
+/* 1.122.0 (o PADROES.md; o dono: "em nova linha mas à direita, gostei, faz assim"; "segue o padrão do adicionar na memória"):
+   no computador, o botão numa linha embaixo do texto, à direita, com 280 px */
+@media (min-width: 1000px) { .sec-acao { justify-content: flex-end; } .sec-acao > .btn, #p-export .opts .oa > .btn:not(.icon) { width: 280px; } #p-export .opts .oa { flex: none; } }
 #p-backup .bk-lista:empty { display: none; }
 /* 1.118.0: Criar backup e Ver backups lado a lado, do mesmo tamanho (a linha toda no celular; 250 px cada no computador) */
 .sec-acao.dois { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sec-acao.dois > .btn { width: auto; min-width: 0; white-space: nowrap; padding: 0 10px; }
 @media (max-width: 359px) { .sec-acao.dois > .btn svg { display: none; } }
-@media (min-width: 1000px) { .sec-acao.dois { grid-template-columns: 250px 250px; } }
+@media (min-width: 1000px) { .sec-acao.dois { grid-template-columns: 280px 280px; justify-content: end; } }
 /* cada backup como no ResolvIA: a data e a hora, embaixo o tamanho e o nome do arquivo (cortado com …, inteiro ao segurar o
    dedo), e o Restaurar ao lado, do tamanho do texto */
 #p-backup .bk-lista > li, .dlg .bk-lista > li { flex-wrap: nowrap; gap: 12px; padding: 12px 0; }
@@ -1729,3 +1738,12 @@ h2 > .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 
 .busca-rapida .busca-x[hidden], .busca-nada[hidden], #mp section.panel[hidden], .mem-lista > li[hidden] { display: none !important; }
 .busca-nada { margin: 0 0 14px; }
 .mem-campo + .sec-acao + .busca-rapida { margin-top: 14px; }
+
+/* 1.122.0: no computador, o foco do teclado aparece nas escolhas e nos botões das janelas */
+dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+/* 1.122.0: a Conversa na lateral direita, da altura da tela (o dono: "o botão de conversar deve abrir na lateral") */
+@media (min-width: 1000px) {
+  dialog.modal.chat { width: 440px !important; max-width: 440px !important; height: 100dvh !important; max-height: 100dvh !important; margin: 0 0 0 auto !important; inset: 0 0 0 auto; border-radius: 0 !important; border: 0; border-left: 1px solid var(--line); }
+  dialog.modal.chat::backdrop { background: rgba(0, 0, 0, .12); backdrop-filter: none; }
+}
+

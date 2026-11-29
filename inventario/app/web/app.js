@@ -483,7 +483,7 @@
       else if (f.dataset.lembraFeito) continue;
       else f.dataset.lembraFeito = "1";
       l.setAttribute("role", "button");
-      l.tabIndex = 0;
+      l.tabIndex = -1; // 1.122.0: os títulos que fecham ficam fora do Tab
       l.setAttribute("aria-expanded", f.classList.contains("shut") ? "false" : "true");
     }
     valoresCampos(root);
@@ -953,23 +953,20 @@
     const first = (S.user || "").trim().split(/\s+/)[0];
     const up = r.name === "room" ? ["#/comodos", "Cômodos"] : inMore(r.name) && r.name !== "menu" ? ["#/mais", "Mais"] : null;
     const title = r.name === "room" || r.name === "report" ? "" : viewTitle(r);
-    const sub = r.name === "rooms" && D.rooms.length
-      ? `${plural(D.rooms.length, "cômodo", "cômodos")}, ${plural(D.houseCount, "item", "itens")}, ${money(D.houseTotal)}`
-      : r.name === "bens" && D.bensItems.length ? `${plural(D.bensItems.length, "bem", "bens")}, ${money(D.bensTotal)}`
-      : r.name === "cons" && D.consItems.length ? plural(D.consItems.length, "consumível", "consumíveis")
-      : r.name === "data" ? `${plural(S.items.length, "item", "itens")} e ${plural(D.photoCount, "foto", "fotos")} no inventário` : "";
+    // 1.122.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): sem a linha
+    // embaixo do título
     el.innerHTML = `
       <div class="mh-row">
         <p class="eyebrow"><span class="brand-word">${APP_ICON}Inventar<span>IA</span></span>${first ? `<span class="hello"><span class="sep"> · </span>Olá, ${esc(first)}</span>` : ""}</p>
-        ${aiOn() ? `<button type="button" class="chat-top" data-act="chat" aria-label="Conversar com a IA" title="Conversar">${ic("chat")}</button>` : ""}
-        ${voiceReady() && itensOn() ? `<button type="button" class="mic-top" data-act="voice" aria-label="Falar: adicionar itens falando" title="Falar">${ic("mic")}</button>` : ""}
+        ${aiOn() ? `<button type="button" class="chat-top" data-act="chat" aria-label="Conversar com a IA" title="Conversar">${ic("chat")}<span class="top-lbl">Conversar</span></button>` : ""}
+        ${voiceReady() && itensOn() ? `<button type="button" class="mic-top" data-act="voice" aria-label="Falar: adicionar itens falando" title="Falar">${ic("mic")}<span class="top-lbl">Falar</span></button>` : ""}
         ${r.name !== "room" ? `<div class="top-actions">
           ${aiOn() && itensOn() ? `<button type="button" class="btn wide" data-act="catalog">${ic("scan")}Catalogar itens com IA</button>` : ""}
           <button type="button" class="btn primary wide" data-act="item-new">${ic("plus")}Adicionar item</button></div>` : ""}
       </div>
       ${up ? `<a class="uplink" href="${up[0]}">${ic("back", "sm")}${up[1]}</a>` : ""}
       ${title ? `<h1 class="page-title">${PAGE_IC[r.name] ? `<span class="sec-ic" aria-hidden="true">${ic(PAGE_IC[r.name])}</span>` : ""}${esc(title)}</h1>` : ""}
-      ${sub ? `<p class="page-sub">${sub}</p>` : ""}`;
+`;
     // a 3ª aba é a tela do tipo principal: Cômodos; sem os itens da casa, Bens (ou Consumíveis)
     const mt = mainTab(), tab3 = $('.tabbar [data-tab="rooms"]');
     if (tab3 && tab3.dataset.tipo !== mt) { tab3.dataset.tipo = mt; tab3.href = TIPO[mt][0]; tab3.innerHTML = `${ic(TIPO[mt][1])}${TIPO[mt][2]}`; }
@@ -995,7 +992,7 @@
       sec.classList.add("dobra");
       sec.classList.toggle("fechada", closed);
       h.setAttribute("role", "button");
-      h.setAttribute("tabindex", "0");
+      h.setAttribute("tabindex", "-1"); // 1.122.0 (o dono: "o tab foca em expandir/retrair, quando nunca deveria")
       h.setAttribute("aria-expanded", String(!closed));
     });
   }
@@ -1349,13 +1346,13 @@
     const shut = LS.get(`${key}-fechado`, false) === true;
     const nome = (opcoes.find(([k]) => k === atual) || opcoes.find(([k]) => k === "") || opcoes[0])[1];
     return `<div class="agrupar${shut ? " fechado" : ""}">
-      <button type="button" class="agrupar-l" id="${key}-l" data-act="agrupar-dobra" data-k="${key}" aria-expanded="${!shut}">${ic("layers", "sm")}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nome)}</span>` : ""}${ic("chev", "sm seta")}</button>
+      <button type="button" class="agrupar-l" id="${key}-l" tabindex="-1" data-act="agrupar-dobra" data-k="${key}" aria-expanded="${!shut}">${ic("layers", "sm")}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nome)}</span>` : ""}${ic("chev", "sm seta")}</button>
       <div class="seg agrupar-seg" role="group" aria-labelledby="${key}-l" style="--n:${opcoes.length}"${shut ? " hidden" : ""}>${opcoes.map(([k, v, i]) => `<button type="button" data-act="${act}" data-v="${k}" aria-pressed="${atual === k}">${ic(i, "sm")}<span>${v}</span></button>`).join("")}</div></div>`;
   }
   function grupoHtml(ls, key, name, icone, conta, corpo, cls = "", cor = "") { // cor: a da categoria do grupo
     const shut = new Set(LS.get(ls, [])).has(key);
     return `<section class="zone dobra-z${shut ? " fechada" : ""}${cls ? ` ${cls}` : ""}" data-zk="${esc(key)}" data-ls="${ls}">
-        <button type="button" class="zone-h" data-act="grupo-dobra" aria-expanded="${!shut}"><h3><span class="zone-ic"${cor ? ` data-accent="${esc(cor)}"` : ""} aria-hidden="true">${ic(icone)}</span>${esc(name)}</h3><span class="zs">${conta}</span>${ic("chev", "sm seta")}</button>
+        <button type="button" class="zone-h" tabindex="-1" data-act="grupo-dobra" aria-expanded="${!shut}"><h3><span class="zone-ic"${cor ? ` data-accent="${esc(cor)}"` : ""} aria-hidden="true">${ic(icone)}</span>${esc(name)}</h3><span class="zs">${conta}</span>${ic("chev", "sm seta")}</button>
         ${corpo}</section>`;
   }
   // -- 1.115.0 (o dono: "criar nova aba na parte mais chamada vendas, e criar a possibilidade de marcar itens para venda";
@@ -1606,7 +1603,7 @@
         <input class="input" type="search" name="q" data-input="search-q" value="${esc(q.q || "")}" placeholder="${zonesOn() ? "Nome, marca, detalhe ou zona" : "Nome, marca ou detalhe"}" aria-label="Buscar itens" autocomplete="off" enterkeyhint="search">
         <button type="button" class="btn ghost icon sm clear" data-act="search-clear" aria-label="Limpar busca"${q.q ? "" : " hidden"}>${ic("close", "sm")}</button>
       </form>
-      <button type="button" class="filtros-h" id="filtros-h" data-act="search-filtros" aria-expanded="${!filtrosShut}">${ic("sliders", "sm")}<span>Filtros${filtrosShut ? filtrosVal(q, TIPOS, tipo, F) : ""}</span>${ic("chev", "sm seta")}</button>
+      <button type="button" class="filtros-h" id="filtros-h" tabindex="-1" data-act="search-filtros" aria-expanded="${!filtrosShut}">${ic("sliders", "sm")}<span>Filtros${filtrosShut ? filtrosVal(q, TIPOS, tipo, F) : ""}</span>${ic("chev", "sm seta")}</button>
       <div class="sfilters n${n}" role="group" aria-labelledby="filtros-h"${filtrosShut ? " hidden" : ""}>
         ${TIPOS.length ? `<select class="select" data-input="search-tipo" aria-label="Tipo">
           ${TIPOS.map(([k, v]) => `<option value="${k}"${k === tipo ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>` : ""}
@@ -6662,6 +6659,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       splitSpoken, wordsToNumbers, newsDate, moneyK, pctTxt, chatHtml, webFills, siteOf, suggestCode, hl, applyCats, cats: () => CATS,
       colorOfDay, nearestAccent, dayAccents: () => DAY_ACCENTS, accents: () => ACCENTS.map(([k]) => k) });
   }
+  // 1.122.0 (o dono: "fui tentando usar tab… a seta para o lado não mexe", no computador): as setas nas escolhas e o Tab com
+  // uma parada por campo, na janela aberta (o teclas.js, o mesmo em todos os apps)
+  if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: "dialog[open]:not(.ss-wrap)", grupos: ".pick-grid, .seg, .chips, .swatches, [role=radiogroup], [role=group]" });
   if (!PREVIEW || window.INV_BACKEND) boot();
   else window.INV_BOOT = boot;
 })();

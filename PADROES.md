@@ -62,13 +62,17 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   (três pontos). O CorrerIA não tem barra: abre na Conversa e os três pontos levam ao Mais.
 - Celular primeiro: 390 px de referência e nada passa da largura em 320 px. Com 1000 px ou mais (fora da Tela cheia), a
   barra lateral da família no lugar da de baixo e as janelas no meio. Tema claro e escuro.
+- **Tela grande** (1000 px ou mais; o dono, com o computador): cada seção continua um cartão; a barra lateral tem também
+  as telas mais usadas do Mais (os Gráficos e o Relatório; no CorrerIA, as Rondas: a escolha da ronda); os cartões que se
+  repetem numa tela (os do Agora, os grupos do Buscar, as rondas) ficam em duas colunas, na ordem de sempre.
 - **O alto das telas** (o dono: "os botões de chat e falar… deve ter a mesma característica"): à esquerda, o ícone do app,
   o nome com o IA na cor (21 px, condensado) e «· OLÁ, NOME» (12 px, em maiúsculas, cinza); à direita, o **Conversar**
   (o balão redondo, `message-circle`) e o **Falar** (o microfone): círculos de 44 px, o fundo na cor do app clarinha, o
   ícone de 22 px na cor do app, 8 px entre os dois; o Conversar só com o Usar IA ligado e o Falar só com uma fala para
   texto. O Falar abre o «adicionar falando» do app (o nome: «Falar: adicionar … falando»), não a Conversa. Embaixo, o
   título da tela (34 px, condensado, peso 700) com o ícone num quadrado. No computador, os dois vão com as ações da tela,
-  à direita. O CorrerIA, que abre na Conversa, tem o mesmo alto, com os botões dele no lugar dos dois.
+  à direita, com o nome ao lado do ícone (o dono: "em tela grande os botões lá de cima com labels e não só o ícone"). O
+  CorrerIA, que abre na Conversa, tem o mesmo alto, com os botões dele no lugar dos dois.
 - **Mais** é um menu: as funções do app (cada uma com a sua tela), depois **Configurações** (o ícone de ajustes, não a
   engrenagem) e por último **Sobre**. É um cartão com uma linha por tela: o ícone num quadrado, o nome, uma linha do que é
   e a seta; embaixo do cartão, o nome do app e a versão. Os relatórios se chamam **Relatório de/do …**.
@@ -159,8 +163,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   tem também o **Apagar todas** no fim, com a confirmação (o dono: "botão de apagar todos").
 - **Embaixo de uma chave**, uma frase do que o recurso faz (o dono: "em vez de escrever desligado, que é óbvio já que a
   chave está desligada, colocar o que o recurso faz"); nunca «Ligado» nem «Desligado».
-- Botões de ação na largura do cartão no celular (dois lado a lado dividem a linha); no computador, com a largura fixa do
-  app (250 ou 280 px). Botões lado a lado com o mesmo tamanho e alinhados; nada torto nem cortado.
+- Botões de ação na largura do cartão no celular (dois lado a lado dividem a linha); no computador, numa linha embaixo do
+  texto, à direita, com 280 px cada (o modelo é o **Adicionar na memória** do CorrerIA; o dono: "em nova linha mas à
+  direita, gostei"). O botão de uma linha de opção (o **Baixar CSV**) fica à direita da linha, também com 280 px; o
+  **Nova <coisa>** fica na largura do cartão. Botões lado a lado com o mesmo tamanho e alinhados; nada torto nem cortado.
 - Nas janelas, cada campo fecha pelo título (o aparelho lembra); fechado, o escolhido ou escrito aparece ao lado do
   título («Onde · Casa», «Prazo · Sem prazo»), numa linha só, com «…» no fim; sem nada escolhido nem escrito, «Nenhum»
   («Nenhuma», «Ninguém», «Sem categoria»). O nome do que se cria (Título, Item, Tarefa) não fecha. O que vem logo
@@ -279,8 +285,9 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   app, quem?}]}`, até 60 frases de 240 letras; a vez de gravar pela pasta `memoria_ia.json.trava`). O cartão vem logo
   depois do IA, só com o Usar IA ligado, lê de novo depois de meio minuto e diz: «Uma memória só, da casa, compartilhada
   por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.»
-- **Conversa**: o botão no alto das telas (e o do Falar ao lado). Abre sempre no chat (fechados o clipe e as perguntas
-  prontas); **Nova conversa** recomeça; o Voltar do celular fecha. As **perguntas prontas**: 6 à vista e, em **Editar
+- **Conversa**: o botão no alto das telas (e o do Falar ao lado). No computador, abre na lateral direita, da altura da
+  tela, e não no meio (o dono: "o botão de conversar deve abrir na lateral e não em tela nova"; o CorrerIA, que é a
+  Conversa, fica como está). Abre sempre no chat (fechados o clipe e as perguntas prontas); **Nova conversa** recomeça; o Voltar do celular fecha. As **perguntas prontas**: 6 à vista e, em **Editar
   perguntas**, as **Mais perguntas** (20 modelos; um toque põe), guardadas no aparelho; todas gerais, que valem em
   qualquer casa (nada de itens, valores, cômodos, compromissos ou nomes inventados). No celular (`(hover: none) and
   (pointer: coarse)`) o Enter é uma linha nova e o botão envia; com teclado de verdade, o Enter envia. As mudanças só

@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.122.0
+
+- A linha embaixo do título das telas («38 itens e 9 fotos no inventário») saiu.
+- **No computador** (tela de 1000 px ou mais):
+  - O **Conversar** e o **Falar** do alto mostram o nome ao lado do ícone.
+  - A **Conversa** abre na lateral direita, da altura da tela.
+  - Os botões das Configurações (Criar backup, Escolher arquivo, Ver versões, Apagar tudo…) ficam numa linha embaixo do texto, à direita, todos do mesmo tamanho.
+- **Teclado no computador**:
+  - Na janela de um item, o Tab para uma vez em cada campo de escolha (Cômodo, Categoria).
+  - As setas andam entre as opções, e o Enter ou o Espaço escolhe.
+  - Os títulos que fecham e abrem ficam fora do Tab.
+
 ## 1.121.0
 
 - **Configurações** e **Memória da IA** ganharam o campo de busca no alto. Ele filtra enquanto você escreve, sem se preocupar com acentos. Nas Configurações, procura nos cartões de todas as abas. O X limpa o campo.
