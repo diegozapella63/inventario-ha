@@ -2,26 +2,35 @@
    acontece"): o mesmo arquivo em todos os apps da família (tools/iguais.py).
 
    Uma linha da barra lateral (ou qualquer botão) com data-caminho="/buscar" abre, com o botão do meio do mouse ou com
-   Ctrl (⌘ no Mac) + clique, o app numa aba nova, já naquela tela. O endereço é o do painel do app no Home Assistant
-   (/app/<slug>/<caminho>): o Home Assistant passa o caminho ao app (home-assistant/properties), como nos links dos avisos.
-   O clique comum continua dentro do app. data-caminho="/" é o app no começo.
+   Ctrl (⌘ no Mac) + clique, o app numa aba nova, já naquela tela. O endereço é o do painel do app no Home Assistant, o
+   mesmo da página em volta: /<slug>/<caminho> (o app aberto pela barra lateral do Home Assistant) ou /app/<slug>/<caminho>
+   (os links dos avisos); o Home Assistant passa o caminho ao app (home-assistant/properties). O clique comum continua
+   dentro do app. data-caminho="/" é o app no começo.
 
    window.abaNova.ligar(raiz): uma vez, com o documento ou a raiz da tela (o shadowRoot dos apps em Lit).
    window.abaNova.endereco(caminho): o endereço da aba nova, ou null fora do Home Assistant. */
 (function () {
   if (typeof window === "undefined" || window.abaNova) return;
 
-  // o painel do app: /app/<slug> (Home Assistant 2026.2 ou mais novo) ou /hassio/ingress/<slug>; a página em volta, ou a de cima
-  const PAINEL = /^\/(?:app|hassio\/ingress)\/[^/]+/;
+  /* o painel do app na página em volta (ou na de cima):
+     - /<slug>: o app na barra lateral do Home Assistant (o painel tem o nome do app, como a1b2c3d4_correria ou local_correria);
+     - /app/<slug>: o painel geral dos apps (Home Assistant 2026.2 ou mais novo), o dos links dos avisos;
+     - /hassio/ingress/<slug>: o de antes.
+     O dono ("fizemos o recurso de com o clique do scroll abrir nova janela, não está funcionando"): só valiam os dois
+     últimos, e o app aberto pela barra lateral do Home Assistant (o jeito de sempre) não abria nada. */
+  const PAINEL = /^\/(?:(?:app|hassio\/ingress)\/[^/]+|[a-z0-9]+_[a-z0-9_.-]+(?=\/|$))/;
+  // a página em volta é outro app (o painel da CronologIA dentro da Tela cheia do CorrerIA): o painel de cima é o dele
+  const OUTRO_APP = /^\/api\/hassio_ingress\//;
   function base() {
     const janelas = [];
     try { if (window.parent && window.parent !== window) janelas.push(window.parent); } catch (e) { /* outra origem */ }
     try { if (window.top && window.top !== window && window.top !== window.parent) janelas.push(window.top); } catch (e) { /* outra origem */ }
     for (const w of janelas) {
-      try {
-        const m = PAINEL.exec(w.location.pathname);
-        if (m) return w.location.origin + m[0];
-      } catch (e) { /* outra origem */ }
+      let p;
+      try { p = String(w.location.pathname); } catch (e) { continue; /* outra origem */ }
+      if (OUTRO_APP.test(p)) return null;
+      const m = PAINEL.exec(p);
+      if (m) return w.location.origin + m[0];
     }
     return null;
   }

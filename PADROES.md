@@ -119,8 +119,10 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   (`home-assistant/properties`) e abrem a tela do caminho, também com o app já aberto.
 - **Aba nova pela barra lateral** (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página, mas
   nada acontece"): no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela
-  numa aba nova, dentro do Home Assistant (`/app/<slug>/<caminho>`); o clique comum continua no app. Cada linha diz o
-  caminho dela (`data-caminho`), o `abanova.js` (igual em todos) abre a aba e o app abre a tela pelo caminho.
+  numa aba nova, dentro do Home Assistant, no mesmo painel em que o app está: `/<slug>/<caminho>` (o app aberto pela
+  barra lateral do Home Assistant, o jeito de sempre) ou `/app/<slug>/<caminho>` (os links); o clique comum continua no
+  app. Cada linha diz o caminho dela (`data-caminho`), o `abanova.js` (igual em todos) abre a aba e o app abre a tela
+  pelo caminho.
 
 **Configurações**: 4 abas, nesta ordem, **Integrações › Dados › Aparência › Opções**; abre em Integrações; nenhuma função
 do app vira aba (o CorrerIA tem também WhatsApp e MCP).
