@@ -6651,7 +6651,7 @@ class Conexao:
 CONEXAO = Conexao()
 
 
-# O CorrerIA (o contato no WhatsApp e o servidor MCP do Claude e do Gemini) usa as ferramentas daqui (ferramentas.py): lê e
+# O CorrerIA (o WhatsApp e qualquer IA com MCP) usa as ferramentas daqui (ferramentas.py): lê e
 # grava o inventário. Só com Mais > Configurações > Integrações > CorrerIA ligado (desligado de início; não depende da IA,
 # porque quem pensa é a IA do CorrerIA, o Claude ou o Gemini): grava share/inventario/correria.json com uma chave própria
 # (/data/correria.key); desligado, o arquivo some e a rota responde 401.

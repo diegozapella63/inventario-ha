@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.118.0
+
+- **Backup na pasta share**: **Criar backup** e **Ver backups** lado a lado. A lista dos backups abre numa janela, com o **Restaurar** de cada um.
+- **Começar do zero** diz o que faz: apaga tudo, menos as configurações (os cômodos, os itens, os bens, os consumíveis e as vendas; as categorias e as opções ficam).
+- Todo botão que apaga é vermelho, com o contorno: o **Apagar** das janelas e das vendas, o **Limpar** das Pesquisas da IA e o **Apagar** das confirmações. O **Cancelar** fica com contorno, e o **Restaurar** deixa de ser vermelho.
+- Embaixo de cada chave, o que o recurso faz, sem o «Ligado» e o «Desligado».
+- O CorrerIA aparece como os apps no WhatsApp e em qualquer IA com MCP, não só no Claude e no Gemini.
+
 ## 1.117.1
 
 - **No Agora do CorrerIA** (1.53.0 ou mais novo), cada linha do InventarIA tem o ícone do que é: o consumível ou a garantia.

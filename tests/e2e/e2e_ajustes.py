@@ -72,7 +72,7 @@ async def body(r, p):
     st = " ".join((await pg.text_content('[data-slot="voice-panel"] li .ot')).split())
     r.eq(st, "Pronto para ouvir Transcreve com Home Assistant Cloud.", "Falar: quem transcreve, como nos outros apps")
     r.eq((await pg.text_content("#p-voice > .lead")).strip(), "Quem transforma a fala em texto. Não muda o assistente de voz do Home Assistant.", "Falar: o mesmo texto dos outros apps")
-    r.eq((await pg.text_content("#p-correria > .lead")).strip(), "O CorrerIA junta os apps da casa no WhatsApp, no Claude e no Gemini.", "CorrerIA: o mesmo texto dos outros apps")
+    r.eq((await pg.text_content("#p-correria > .lead")).strip(), "O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.", "CorrerIA: o mesmo texto dos outros apps")
     r.eq((await pg.text_content("#p-usage > .lead")).strip(), "As chamadas do app para a IA. Os tokens são estimados.", "Uso da IA: o mesmo texto dos outros apps")
     r.eq(await pg.locator("#p-voice .steps-box").count(), 0, "pronto: sem o Como configurar")
     engines = await pg.evaluate("[...document.querySelectorAll('[data-input=voice-stt] option')].map(o => o.textContent)")
@@ -134,7 +134,7 @@ async def body(r, p):
     for sel, label in (("[data-input=ai-entity]", "IA para ler fotos e PDFs"), ("#p-usage", "Uso da IA"), ("#p-sensors", "Sensores"), ('[data-act="catalog"]', "Catalogar no alto")):
         r.eq(await pg.locator(sel).count(), 0, f"IA desligada: sem {label}")
     r.eq(await pg.locator("#p-voice").count(), 0, "IA desligada: sem o Falar")
-    r.check("Os botões de IA e o Falar ficam escondidos." in await pg.text_content("#p-ai"), "e diz que o Falar some junto")
+    r.check("Ler fotos, catalogar, buscar na internet, Conversar e Falar." in await pg.text_content("#p-ai"), "e diz o que a IA faz, sem «Desligado»")
     await r.shot(pg, "ia-desligada", full_page=True)
     n = len(ha.calls("POST", "/core/api/services"))
     await pg.click('label.switch:has([data-input="ai-on"])')

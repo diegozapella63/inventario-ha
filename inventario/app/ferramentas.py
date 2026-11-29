@@ -1,4 +1,4 @@
-"""Ferramentas do InventarIA para o CorrerIA (o WhatsApp e o servidor MCP do Claude e do Gemini): ler o inventário e gravar
+"""Ferramentas do InventarIA para o CorrerIA (o WhatsApp e qualquer IA com MCP): ler o inventário e gravar
 (cadastrar, editar, mover e apagar itens; criar cômodo). O CorrerIA lista (GET /api/integracao/ferramentas) e chama uma
 (POST {nome, argumentos, pessoa, cliente}); aqui ficam a lista e as regras, e as gravações passam pelas mesmas funções da
 tela (o Store do server.py: o número do item no cômodo, a data do valor, as versões automáticas). A tela vê a mudança pelo

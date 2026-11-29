@@ -198,10 +198,10 @@ Tudo fica em arquivos abertos, dentro da pasta de dados do app:
 Formas de guardar uma cópia:
 
 - **Backups do Home Assistant**: incluem o app e os dados dele.
-- **Mais > Configurações > Dados > Backup na pasta share**: cria um `.zip` completo (JSON, CSV e fotos) em `share/inventario`, que você acessa pela rede (por exemplo `\\homeassistant.local\share\inventario` com o app Samba).
+- **Mais > Configurações > Dados > Backup na pasta share**: o **Criar backup** cria um `.zip` completo (JSON, CSV e fotos) em `share/inventario`, que você acessa pela rede (por exemplo `\\homeassistant.local\share\inventario` com o app Samba); o **Ver backups** abre a lista, com o **Restaurar** de cada um.
 - **Mais > Configurações > Dados > Exportar**: CSV (abre no Excel), JSON ou ZIP com fotos, direto para o seu computador ou celular.
 
-Para restaurar, use **Mais > Configurações > Dados**: escolha um backup da pasta share, volte para uma versão anterior (**Versões anteriores > Ver versões**, com a data, quantos itens cada uma tem e por que foi guardada) ou importe um arquivo (`.zip` de backup ou `.json`) do computador ou do celular. Antes de restaurar ou importar, o app guarda uma cópia do que existe naquele momento.
+Para restaurar, use **Mais > Configurações > Dados**: escolha um backup da pasta share (**Ver backups**), volte para uma versão anterior (**Versões anteriores > Ver versões**, com a data, quantos itens cada uma tem e por que foi guardada) ou importe um arquivo (`.zip` de backup ou `.json`) do computador ou do celular. Antes de restaurar ou importar, o app guarda uma cópia do que existe naquele momento.
 
 ## Cômodos e itens nos outros apps
 
@@ -225,10 +225,10 @@ O valor gravado não muda: ao editar, você vê e muda o valor que informou, e o
 
 ## CorrerIA
 
-O **CorrerIA** é o app da família que liga o inventário ao WhatsApp, ao Claude e ao Gemini. Pelo WhatsApp ou numa conversa com o Claude ou o Gemini, dá para perguntar "quanto vale o que tem na sala?", "onde está a bicicleta?" ou pedir "cadastra uma rede de R$ 150 na varanda".
+O **CorrerIA** é o app da família que liga o inventário ao WhatsApp e a qualquer IA com MCP (o Claude, o Gemini, o ChatGPT…). Pelo WhatsApp ou numa conversa com uma dessas IAs, dá para perguntar "quanto vale o que tem na sala?", "onde está a bicicleta?" ou pedir "cadastra uma rede de R$ 150 na varanda".
 
-1. Aqui, em **Mais > Configurações > Integrações > CorrerIA**, ligue **Usar com o CorrerIA** (vem desligada). Não precisa da IA do InventarIA: quem pensa é a IA do CorrerIA, o Claude ou o Gemini.
-2. No app **CorrerIA**, conecte o WhatsApp, o Claude ou o Gemini. O InventarIA aparece lá sozinho.
+1. Aqui, em **Mais > Configurações > Integrações > CorrerIA**, ligue **Usar com o CorrerIA** (vem desligada). Não precisa da IA do InventarIA: quem pensa é a IA do CorrerIA ou a IA conectada a ele.
+2. No app **CorrerIA**, conecte o WhatsApp ou uma IA com MCP. O InventarIA aparece lá sozinho.
 
 O que dá para fazer: ver o resumo da casa (o total, os cômodos, os bens e as categorias), buscar itens (por nome, pelo uso, cômodo, zona, categoria ou valor), ver um item, cadastrar um ou vários itens num cômodo (ou em Bens, ou em Consumíveis), editar (nome, valor, quantidade, categoria, zona, detalhes e observação), mover para outro cômodo e apagar, mudar a categoria de vários de uma vez, conferir as novidades na hora, criar, renomear e apagar um cômodo (vazio), anotar o **Comprei** de um consumível (o Dura até conta de hoje), achar os consumíveis que acabam nos próximos dias, criar, mudar (nome e cor) e apagar categorias, e as Pesquisas da IA: as novidades, os **recursos** dos eletrônicos e os **pareceres** dos consumíveis, buscar os recursos (os que faltam ou os escolhidos) e avaliar vários consumíveis de uma vez (em segundo plano, como na tela). As mudanças seguem as mesmas regras da tela: o item ganha o próximo código do cômodo, a data do valor muda quando o valor muda, e as versões automáticas continuam valendo. Pelo WhatsApp, o CorrerIA pede para você confirmar antes de gravar.
 

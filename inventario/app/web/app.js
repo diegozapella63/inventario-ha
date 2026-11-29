@@ -740,7 +740,7 @@
         cls: "modal narrow", label: title,
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(danger ? "trash" : "info", `${esc(title)}`)}</h2></div>
           ${body ? `<div class="dlg-b"><p style="margin:0">${body}</p></div>` : ""}
-          <div class="dlg-f"><span class="grow"></span><button type="button" class="btn ghost" data-r="0">${ic("close")}${esc(cancel)}</button>
+          <div class="dlg-f"><span class="grow"></span><button type="button" class="btn" data-r="0">${ic("close")}${esc(cancel)}</button>
           <button type="button" class="btn ${danger ? "danger" : "primary"}" data-r="1">${ic(danger ? "trash" : "check")}${esc(ok)}</button></div></div>`,
         onClose: () => resolve(answer),
       });
@@ -1305,7 +1305,7 @@
         <span>${esc(money(v.soldValue || 0))} · ${esc(dataCurta(v.soldAt))}${v.soldRoom ? ` · ${esc(v.soldRoom)}` : ""}${v.soldReceived ? " · no GerencIA" : ""}</span></div>
       <div class="vend-b"><button type="button" class="btn sm" data-act="vendido-desfazer" data-id="${esc(v.id)}">${ic("history", "sm")}Desfazer</button>
         ${S.gerenciaRecebe && !v.soldReceived && +v.soldValue ? `<button type="button" class="btn sm" data-act="vendido-receber" data-id="${esc(v.id)}">${ic("wallet", "sm")}Lançar no GerencIA</button>` : ""}
-        <button type="button" class="btn sm" data-act="vendido-apagar" data-id="${esc(v.id)}">${ic("trash", "sm")}Apagar</button></div></li>`;
+        <button type="button" class="btn sm danger" data-act="vendido-apagar" data-id="${esc(v.id)}">${ic("trash", "sm")}Apagar</button></div></li>`;
     return `<div class="mscreen vendas">
       ${its.length ? `${agruparHtml("vendas-agrupar", [["comodo", "Cômodo", "rooms"], ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]], como, "vendas-agrupar")}
         <div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span></div>
@@ -2202,9 +2202,9 @@
     <section class="panel" id="p-news-clear">
       <h2>${secIc("trash")}Limpar</h2>
       <ul class="opts"><li><div class="ot"><b>${oti("trash")}Apagar o que foi achado</b><span>As novidades encontradas e as escolhas da IA.</span></div>
-        ${appsOn() ? `<div class="oa news-tres"><button type="button" class="btn" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button>
+        ${appsOn() ? `<div class="oa news-tres"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button>
           <button type="button" class="btn" data-act="news-clear" data-so="itens">${ic("tag")}Só equipamentos</button><button type="button" class="btn" data-act="news-clear" data-so="apps">${ic("phone")}Só apps</button></div>`
-          : `<div class="oa"><button type="button" class="btn" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button></div>`}</li></ul>
+          : `<div class="oa"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button></div>`}</li></ul>
     </section>`;
   }
   // Recursos: os eletrônicos (Novidades › Eletrônicos até a 1.106) e Buscar recursos (antes, Conferir novidades › Só eletrônicos)
@@ -2229,7 +2229,7 @@
     return `<section class="panel" id="${id}">
       <h2>${secIc("trash")}Limpar</h2>
       <ul class="opts"><li><div class="ot"><b>${oti("trash")}Apagar o que foi achado</b><span>${sub}</span></div>
-        <div class="oa"><button type="button" class="btn" data-act="${act}">${ic("trash")}${rot}</button></div></li></ul>
+        <div class="oa"><button type="button" class="btn danger" data-act="${act}">${ic("trash")}${rot}</button></div></li></ul>
     </section>`;
   }
   async function clearPesquisa(qual) {
@@ -2530,7 +2530,7 @@
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("sliders", "Recursos")}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div data-slot="rec" aria-live="polite"></div></div>
         <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Ver de novo</button>
-          <button type="button" class="btn" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
+          <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
           <button type="button" class="btn primary" data-item>${ic("external")}Ver item</button></div></div>`,
       onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/recursos/${job}`).catch(() => {}); job = null; },
     });
@@ -2672,7 +2672,7 @@
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("star", "Parecer da IA")}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div data-slot="par" aria-live="polite"></div></div>
         <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Avaliar de novo</button>
-          <button type="button" class="btn" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
+          <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
           <button type="button" class="btn primary" data-item>${ic("external")}Ver item</button></div></div>`,
       onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/parecer/${job}`).catch(() => {}); job = null; },
     });
@@ -2762,24 +2762,20 @@
     return `
     ${S.gerencia && S.gerencia.taxas ? `<section class="panel" id="p-gerencia">
       <h2>${secIc("wallet")}GerencIA</h2>
-      <ul class="opts"><li><div class="ot"><b id="deprec-h">${oti("wallet")}Valor de hoje</b><span>${deprecOn()
-        ? "Ligado: os valores perdem, por ano, a taxa de cada categoria do GerencIA."
-        : "Os valores com a depreciação de cada categoria, a do GerencIA."}</span></div>
+      <ul class="opts"><li><div class="ot"><b id="deprec-h">${oti("wallet")}Valor de hoje</b><span>Os valores perdem, por ano, a taxa de cada categoria do GerencIA.</span></div>
         <div class="oa">${switchHtml("deprec-on", deprecOn(), "deprec-h")}</div></li></ul>
     </section>` : ""}
     <section class="panel" id="p-correria">
       <h2>${secIc("flash")}CorrerIA</h2>
-      <p class="lead">O CorrerIA junta os apps da casa no WhatsApp, no Claude e no Gemini.</p>
-      <ul class="opts"><li><div class="ot"><b id="correria-h">${oti("chat")}Usar com o CorrerIA</b><span>${correriaOn()
-        ? "Ligado: pelo WhatsApp, o Claude e o Gemini leem e mudam o inventário."
-        : "Para o WhatsApp, o Claude e o Gemini lerem e mudarem o inventário."}</span></div>
+      <p class="lead">O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.</p>
+      <ul class="opts"><li><div class="ot"><b id="correria-h">${oti("chat")}Usar com o CorrerIA</b><span>Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda o inventário.</span></div>
         <div class="oa">${switchHtml("correria-on", correriaOn(), "correria-h")}</div></li></ul>
       ${correriaOn() ? `<p class="help" data-slot="correria-uso">${esc(correriaUsoTxt())}</p>` : ""}
     </section>
     <section class="panel" id="p-ai">
       <h2>${secIc("scan")}IA</h2>
       <p class="lead">Usa a IA configurada no Home Assistant: Claude, OpenAI, Gemini ou Ollama.</p>
-      <ul class="opts"><li${on ? ' class="tem-sub"' : ""}><div class="ot"><b id="ai-on-h">${oti("spark")}Usar IA</b><span>${on ? "Ler fotos, catalogar e buscar na internet." : "Os botões de IA e o Falar ficam escondidos."}</span></div>
+      <ul class="opts"><li${on ? ' class="tem-sub"' : ""}><div class="ot"><b id="ai-on-h">${oti("spark")}Usar IA</b><span>Ler fotos, catalogar, buscar na internet, Conversar e Falar.</span></div>
         <div class="oa">${switchHtml("ai-on", on, "ai-on-h")}</div></li></ul>
       ${on ? `<div class="sub-op"><div class="sub-box" data-slot="ai-panel"><p class="muted">Verificando…</p></div></div>` : ""}
     </section>
@@ -2801,7 +2797,7 @@
     <section class="panel" id="p-sensors">
       <h2>${secIc("gauge")}Sensores no Home Assistant</h2>
       <p class="lead">Para usar em painéis e automações do Home Assistant.</p>
-      <ul class="opts"><li${sensorsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="sensors-h">${oti("gauge")}Criar sensores</b><span>${sensorsOn() ? "Ligado." : "Desligado: nenhum sensor no Home Assistant."}</span></div>
+      <ul class="opts"><li${sensorsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="sensors-h">${oti("gauge")}Criar sensores</b><span>O inventário e o patrimônio viram sensores no Home Assistant.</span></div>
         <div class="oa">${switchHtml("sensors-on", sensorsOn(), "sensors-h")}</div></li>
         ${sensorsOn() ? `<li class="sub"><div class="sub-box sensor-list">${[
           // 1.116.1 (o PADROES.md: sem a IA, some tudo o que é dela): o sensor de IA só com o Usar IA ligado
@@ -2811,7 +2807,7 @@
     </section>` : ""}
 `;
   }
-  // CorrerIA (o contato no WhatsApp e o servidor MCP do Claude e do Gemini) usa as ferramentas do servidor (ferramentas.py),
+  // CorrerIA (o WhatsApp e qualquer IA com MCP) usa as ferramentas do servidor (ferramentas.py),
   // sem a IA daqui: não depende do Usar IA. A linha diz quem usou por último (o cliente do último pedido) e quando.
   function correriaUsoTxt() {
     const u = S.correriaUso, d = u && u.em ? new Date(u.em) : null;
@@ -2923,7 +2919,7 @@
     </section>
     <section class="panel" id="p-zero">
       <h2>${secIc("trash")}Começar do zero</h2>
-      <p class="lead">Apaga os cômodos, os bens e os itens. As categorias e as opções continuam. Uma cópia fica em Versões anteriores.</p>
+      <p class="lead">Apaga tudo, menos as configurações: os cômodos, os itens, os bens, os consumíveis e as vendas. Ficam as categorias e as opções. Uma cópia fica em Versões anteriores.</p>
       <div class="sec-acao"><button type="button" class="btn danger" data-act="erase-all"${S.items.length || S.rooms.length ? "" : " disabled"}>${ic("trash")}Apagar tudo</button></div>
     </section>`;
   }
@@ -2983,7 +2979,7 @@
     ${on ? `<section class="panel" id="p-apps">
       <h2>${secIc("phone")}Apps do celular</h2>
       <p class="lead">As novidades dos apps que vocês usam, pelo sensor Último app usado do app Home Assistant.</p>
-      <ul class="opts"><li${appsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-apps-h">${oti("phone")}Usar os apps do celular</b><span>${appsOn() ? "Ligado: a IA confere as novidades deles também." : "Desligado."}</span></div>
+      <ul class="opts"><li${appsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-apps-h">${oti("phone")}Usar os apps do celular</b><span>A IA confere as novidades dos apps do celular também.</span></div>
         <div class="oa">${switchHtml("news-apps", appsOn(), "news-apps-h")}</div></li>
       ${appsOn() ? `<li class="apps-det-li" data-slot="apps-det">${appsDetHtml()}</li>` : ""}</ul>
     </section>` : ""}`;
@@ -3395,12 +3391,10 @@
     if (bslot) try {
       const b = await API.get("api/backups");
       if (document.contains(bslot)) {
-        bslot.innerHTML = `<div class="sec-acao"><button class="btn primary" data-act="backup-create"${b.available === false ? " disabled" : ""}>${ic("archive")}Criar backup</button></div>
-          ${b.available === false ? '<p class="help">A pasta share não está disponível.</p>' : ""}
-          <ul class="opts bk-lista">
-          ${(b.backups || []).slice(0, 12).map((x) => `<li><div class="ot"><b>${esc(shortDateTime(x.date))}</b><span title="${esc(x.name)}">${esc(fmtSize(x.size))} · ${esc(x.name)}</span></div>
-            <div class="oa"><button class="btn" data-act="backup-restore" data-name="${esc(x.name)}">${ic("history")}Restaurar</button></div></li>`).join("")}
-        </ul>`;
+        // 1.118.0 (PADROES.md: "o restaurar backup deve estar dentro de um botão de backups, igual o ver versões")
+        bslot.innerHTML = `<div class="sec-acao dois"><button class="btn primary" data-act="backup-create"${b.available === false ? " disabled" : ""}>${ic("archive")}Criar backup</button>
+          <button class="btn" data-act="backups">${ic("archive-restore")}Ver backups</button></div>
+          ${b.available === false ? '<p class="help">A pasta share não está disponível.</p>' : ""}`;
       }
     } catch (e) { bslot.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
     if (aslot) { const st = await aiStatus(true); if (document.contains(aslot)) { renderAiPanel(aslot, st); paintVoiceLead(); } }
@@ -3856,7 +3850,7 @@
     const r = st.r || {};
     const list = (r.recursos || []).map((x) => `<li><b>${esc(x.nome)}</b>${x.detalhe ? `<span>${esc(x.detalhe)}</span>` : ""}</li>`).join("");
     const src = r.fonte ? `<p class="rec-src">Fonte: <a href="${esc(r.fonte)}" target="_blank" rel="noopener">${esc(r.site || r.fonte)}</a></p>` : "";
-    return `${head}<ul class="rec-list">${list}</ul>${src}<div class="inews-acts">${btn("refresh", "Ver de novo")}<button type="button" class="btn" data-act="item-rec-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button></div>`;
+    return `${head}<ul class="rec-list">${list}</ul>${src}<div class="inews-acts">${btn("refresh", "Ver de novo")}<button type="button" class="btn danger" data-act="item-rec-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button></div>`;
   }
   function paintItemRec() {
     const slot = sheet && sheet.itemId === IREC.id && $('[data-slot="item-rec"]', sheet.dlg);
@@ -3911,7 +3905,7 @@
     if (!st) return `${head}<p class="muted">Qualidade, pontos fortes e fracos, dicas e outras opções, pelas avaliações na internet.</p>${btn("spark", "Avaliar com IA")}`;
     if (st.busy) return `${head}<div class="wbusy"><span class="spin"></span><p><b>Avaliando…</b><span>Pode levar até um minuto.</span></p></div>`;
     if (st.error) return `${head}<p class="formerr">${esc(st.error)}</p>${btn("refresh", "Avaliar de novo")}`;
-    return `${head}${parBody(st.p || {})}<div class="inews-acts">${btn("refresh", "Avaliar de novo")}<button type="button" class="btn" data-act="item-par-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button></div>`;
+    return `${head}${parBody(st.p || {})}<div class="inews-acts">${btn("refresh", "Avaliar de novo")}<button type="button" class="btn danger" data-act="item-par-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button></div>`;
   }
   // o parecer (na ficha e na janela das Pesquisas da IA): a nota, o resumo, o preço, os pontos fortes e fracos, as dicas e as fontes
   function parBody(p) {
@@ -4074,7 +4068,7 @@
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", `Novidades`)}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div data-slot="news" aria-live="polite"></div></div>
         <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Buscar de novo</button>
-          <button type="button" class="btn" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
+          <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
           <button type="button" class="btn primary" data-item>${ic("external")}Ver item</button></div></div>`,
       onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/news/${job}`).catch(() => {}); job = null; },
     });
@@ -5895,17 +5889,41 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     catch (e) { fail(e); btn.disabled = false; btn.innerHTML = `${ic("archive")}Criar backup`; }
   }
   async function restoreBackup(name) {
-    const ok = await confirmBox({ title: "Restaurar este backup?", body: `O inventário atual vira o de <b>${esc(name)}</b>. Antes, o app guarda uma cópia do atual.`, ok: "Restaurar", danger: true });
-    if (!ok) return;
-    try { await API.post("api/backups/restore", { name }); await loadData(); refreshAll(); toast("Backup restaurado"); }
-    catch (e) { fail(e); }
+    // PADROES.md: na confirmação, só o Apagar é vermelho
+    const ok = await confirmBox({ title: "Restaurar este backup?", body: `O inventário atual vira o de <b>${esc(name)}</b>. Antes, o app guarda uma cópia do atual.`, ok: "Restaurar" });
+    if (!ok) return false;
+    try { await API.post("api/backups/restore", { name }); await loadData(); refreshAll(); toast("Backup restaurado"); return true; }
+    catch (e) { fail(e); return false; }
   }
   const VERSION_WHY = { auto: "automática", restore: "antes de restaurar", import: "antes de importar", erase: "antes de apagar tudo" };
   async function restoreHistory(v) {
-    const ok = await confirmBox({ title: "Restaurar esta versão?", body: `O inventário volta a ser o de <b>${esc(dateTime(v.date))}</b>${v.items != null ? `, com ${esc(plural(v.items, "item", "itens"))} em ${esc(plural(v.rooms || 0, "cômodo", "cômodos"))}` : ""}. Antes, o app guarda uma cópia do atual.`, ok: "Restaurar", danger: true });
+    const ok = await confirmBox({ title: "Restaurar esta versão?", body: `O inventário volta a ser o de <b>${esc(dateTime(v.date))}</b>${v.items != null ? `, com ${esc(plural(v.items, "item", "itens"))} em ${esc(plural(v.rooms || 0, "cômodo", "cômodos"))}` : ""}. Antes, o app guarda uma cópia do atual.`, ok: "Restaurar" });
     if (!ok) return false;
     try { await API.post("api/history/restore", { name: v.name }); await loadData(); refreshAll(); toast("Versão restaurada"); return true; }
     catch (e) { fail(e); return false; }
+  }
+  // 1.118.0: Ver backups, como o Ver versões: a lista na janela, cada um com a data, o tamanho e o Restaurar
+  async function openBackups() {
+    const entry = openDialog({
+      cls: "modal narrow", label: "Backups",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("archive", "Backups")}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b" data-slot="bks"><p class="muted" style="margin:0">Carregando…</p></div></div>`,
+    });
+    const slot = $('[data-slot="bks"]', entry.dlg);
+    let list = [];
+    try {
+      const b = await API.get("api/backups");
+      list = (b.backups || []).slice(0, 10);
+      slot.innerHTML = b.available === false ? '<p class="muted" style="margin:0">A pasta share não está disponível.</p>'
+        : list.length ? `<ul class="opts bk-lista">${list.map((x, i) => `<li><div class="ot"><b>${esc(shortDateTime(x.date))}</b><span title="${esc(x.name)}">${esc(fmtSize(x.size))} · ${esc(x.name)}</span></div>
+          <div class="oa"><button type="button" class="btn sm" data-bk="${i}">${ic("history", "sm")}Restaurar</button></div></li>`).join("")}</ul>`
+          : '<p class="muted" style="margin:0">Ainda não há backups.</p>';
+    } catch (e) { slot.innerHTML = `<p class="muted" style="margin:0">${esc(e.message)}</p>`; }
+    entry.dlg.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      const b = e.target.closest("[data-bk]");
+      if (b && list[+b.dataset.bk] && (await restoreBackup(list[+b.dataset.bk].name))) requestClose(entry, { force: true });
+    });
   }
   // Versões anteriores, como no ResolvIA: o botão abre a lista, e cada versão tem o Restaurar
   async function openVersions() {
@@ -6207,6 +6225,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "backup-create": createBackup(b); break;
       case "backup-restore": restoreBackup(b.dataset.name); break;
       case "versions": openVersions(); break;
+      case "backups": openBackups(); break;
       case "news-all": startNewsAll(b.dataset.so || ""); break;
       case "news-cancel": cancelNewsAll(); break;
       case "news-clear": clearNews(b.dataset.so || ""); break;
