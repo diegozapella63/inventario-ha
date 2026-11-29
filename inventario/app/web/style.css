@@ -558,7 +558,16 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
 @media (pointer: coarse) { .homesearch kbd { display: none; } }
 
 /* ---------- seções */
-.sec { margin-top: 44px; }
+/* 1.120.5 (o PADROES.md: cada seção principal é um cartão; a linha fina entre as entradas, sem a do fim): as seções do Agora */
+.sec { margin-top: 18px; padding: 20px 18px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+.sec > .rows, .sec > .ilist { border-top: 0; }
+.sec > .rows > li:last-child > .rrow, .sec > .ilist > li:last-child > .irow { border-bottom: 0; }
+.sec > .rows:has(+ .room-nova) > li:last-child > .rrow { border-bottom: 1px solid var(--line); }
+.sec .rrow, .sec .irow { padding-left: 0; padding-right: 0; column-gap: 12px; }
+.sec .rrow .mt { min-width: 48px; }
+@media (max-width: 420px) { .sec .rrow .rn small { display: none; } } /* no celular, o nome inteiro do cômodo (a parte dele já vem no %) */
+.sec-h h2 { flex: 1 1 auto; }
+@media (max-width: 380px) { .sec { padding: 18px 14px 4px; } }
 .sec-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
 .sec-h h2 { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0; font: 700 23px/1.1 var(--font-c); letter-spacing: 0.005em; } /* o PADROES.md: 23 px, condensado, peso 700 */
 /* ícone dos títulos de seção: quadradinho no tom suave da cor do app */
@@ -767,7 +776,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .sfilters.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 560px) { .sfilters, .sfilters.n4 { grid-template-columns: 1fr 1fr; } .sfilters.n3 .ord { grid-column: span 2; } }
 @media (max-width: 384px) { .sfilters .select { font-size: 14px; padding-left: 8px; padding-right: 22px; background-position: right 4px center; background-size: 16px; } }
-@media (max-width: 356px) { .sfilters, .sfilters.n4, .sfilters.n2 { grid-template-columns: 1fr; } .sfilters.n3 .ord { grid-column: auto; } } /* 320 px: uma por linha, nada cortado */
+@media (max-width: 430px) { .sfilters, .sfilters.n4, .sfilters.n2 { grid-template-columns: 1fr; } .sfilters.n3 .ord { grid-column: auto; } } /* no celular, uma por linha: «Todos os cômodos» não cabe em meia largura (nada cortado) */
 .ssum { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0 8px; padding: 0 2px; color: var(--muted); font-size: 15px; }
 /* 1.109.0 (PADROES.md): a contagem (e a soma) à esquerda, o Selecionar à direita, na cor do app */
 .ssum .ssum-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

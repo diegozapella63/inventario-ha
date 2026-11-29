@@ -1193,8 +1193,9 @@
     </section>
     ${tiles}
     ${itensOn() ? `<section class="sec">
-      <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2><button type="button" class="btn ghost sm" data-act="room-new">${ic("plus", "sm")}Novo cômodo</button></div>
+      <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
       <ul class="rows">${D.rooms.map((r) => roomRow(r, maxRoom)).join("")}</ul>
+      <button type="button" class="catrow nova room-nova" data-act="room-new"><span class="cat-tile">${ic("plus")}</span><span class="mb"><b>Novo cômodo</b></span></button>
     </section>` : ""}
     ${D.bensItems.length ? `<section class="sec" id="home-bens">
       <div class="sec-h"><h2>${secIc("home")}Bens</h2><a class="aside" href="#/bens">Ver todos</a></div>
@@ -1205,7 +1206,7 @@
       <ul class="ilist">${[...D.consItems].sort((a, b) => parseDate(b.createdAt) - parseDate(a.createdAt)).slice(0, 5).map((it) => itemRow(it, { mode: "cons" })).join("")}</ul>
     </section>` : ""}
     ${recent.length ? `<section class="sec">
-      <div class="sec-h"><h2>${secIc("clock")}Cadastrados recentemente</h2><a class="aside" href="#/buscar?ord=new">Ver todos</a></div>
+      <div class="sec-h"><h2>${secIc("clock")}Últimos cadastros</h2><a class="aside" href="#/buscar?ord=new">Ver todos</a></div>
       <ul class="ilist">${recent.map((it) => itemRow(it)).join("")}</ul>
     </section>` : ""}`;
   }
@@ -2945,7 +2946,7 @@
       <div class="sec-acao"><button class="btn" data-act="versions">${ic("archive-restore")}Ver versões</button></div>
     </section>
     <section class="panel" id="p-where">
-      <h2>${secIc("folder")}Onde ficam os dados</h2>
+      <h2>${secIc("database")}Onde ficam os dados</h2>
       <p class="lead">Itens em <span class="codepath">inventario.json</span> e fotos em JPG, dentro do app, no backup do Home Assistant.</p>
     </section>
     <section class="panel" id="p-zero">

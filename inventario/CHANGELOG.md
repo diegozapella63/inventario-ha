@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.120.5
+
+- No **Agora**, Cômodos e os outros grupos ficaram em cartões, como as seções das outras telas. O **Novo cômodo** fica no fim da lista dos cômodos.
+- **Cadastrados recentemente** virou **Últimos cadastros**: no celular estreito, o título não encosta mais no Ver todos.
+- No **Buscar**, no celular, cada filtro fica numa linha e o nome não aparece mais cortado («Todos os cômodos»).
+- O cartão **Onde ficam os dados** ganhou o ícone do banco de dados, como nos outros apps.
+
 ## 1.120.4
 
 - Em Integrações, o **Verificar de novo** da IA e do Falar fica no fim do cartão, como nos outros apps.
