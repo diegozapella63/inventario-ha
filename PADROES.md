@@ -104,7 +104,10 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   Enter ou o Espaço escolhe: para o lado, a opção do lado; para cima e para baixo, a da linha de cima ou de baixo, na
   mesma coluna (o dono: "tecla para cima e para baixo deveria de fato subir e descer a linha"), e sem linha ali, o campo
   de antes ou o seguinte; os títulos que fecham e abrem (seções, campos, grupos, Filtros, Agrupar por) ficam fora do
-  Tab; depois de a tela ser desenhada de novo, o foco volta para o mesmo botão.
+  Tab; depois de a tela ser desenhada de novo, o foco volta para o mesmo botão. Atalhos (o dono: "se eu apertar f2 ele
+  abrir o adicionar, f4 ele clica no salvar"): o **F2** é o Adicionar do meio (o + da barra); o **F4** toca no botão
+  verde da janela aberta (o Salvar, o Adicionar) ou, sem janela, no do cartão onde está o foco. Passando o mouse, o
+  botão diz a tecla («Salvar (F4)»).
 - Os links `/app/<slug>/<caminho>` (dos avisos e das rondas do CorrerIA) chegam pelo painel do Home Assistant
   (`home-assistant/properties`) e abrem a tela do caminho, também com o app já aberto.
 

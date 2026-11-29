@@ -44,7 +44,7 @@ Depois disso, tudo o que você muda fica salvo no app. Atualizar ou reiniciar o 
 - **Sobre** (Mais > Sobre), por último: quem faz o app (**CorrerIA Code**), os apps da família, cada um com uma linha e o link para o GitHub (o InventarIA com a versão instalada), e **Meu GitHub**.
 - No celular, **arrastar para o lado** troca de aba (Agora, Buscar, Cômodos e Mais); dentro de um cômodo, arrastar para a direita volta para Cômodos, e em Gráficos, Novidades, Categorias, Relatório, Configurações ou Sobre, volta para o menu Mais.
 - No computador (tela de 1000 pixels ou mais), a barra de baixo vira uma **barra lateral**: Agora, Buscar, Cômodos, Relatório e Mais, e embaixo os cômodos, com o valor de cada um, e **Novo cômodo**. **Catalogar itens com IA** e **Adicionar item** ficam no alto da tela (no celular, são o **+** da barra).
-- Atalhos no computador: `/` abre a busca, `N` cria um item, `Ctrl+Enter` salva o formulário.
+- Atalhos no computador: `/` abre a busca, `N` ou **F2** cria um item, `Ctrl+Enter` ou **F4** salva o formulário (o botão verde da janela aberta; sem janela, o do cartão onde você está). Passando o mouse no botão, ele mostra a tecla.
 - As **caixas de seleção** (como o cômodo de um item ou os filtros da busca) abrem uma janela de baixo para cima com as opções; a atual vem marcada. O Voltar do celular, o **X** ou tocar fora fecham sem mudar nada. No computador, a janela abre no meio da tela, e dá para escolher com as setas e Enter.
 
 - **No celular**: o teclado só abre quando você toca num campo. Gravando, o Voltar do celular só para de gravar; com o menu do clipe aberto na Conversa, ele fecha só o menu. Ouvindo, o **Falar** tem só o **Pronto** embaixo: o X fecha sem mandar nada.

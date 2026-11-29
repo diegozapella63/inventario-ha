@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.122.7
+
+- No computador, o F2 abre o Adicionar e o F4 toca no Salvar (o botão verde) da janela aberta; sem janela, o F4 toca no botão verde do cartão onde você está. Passando o mouse, o botão mostra a tecla.
+
 ## 1.122.6
 
 - No computador, os gráficos lado a lado ficam com a altura do maior. Um gráfico fechado continua só com o título.

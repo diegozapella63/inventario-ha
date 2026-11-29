@@ -5,7 +5,8 @@
    Arquivo igual em todos os apps (tools/iguais.py). Sem exportar nada: num app com módulos, `import "./teclas.js"`; numa
    página comum, <script src="teclas.js">. Os dois põem window.tecladoComputador, que cada app chama uma vez:
 
-     tecladoComputador({ raiz: () => document ou o shadowRoot, janelas: ".sheet, .sair-caixa", grupos: ".chip-row, .seg" })
+     tecladoComputador({ raiz: () => document ou o shadowRoot, janelas: ".sheet, .sair-caixa", grupos: ".chip-row, .seg",
+                         adicionar: ".tab.fab" })
 
    O que faz, só com teclado de verdade (o celular não tem Tab nem setas):
    - Com uma janela aberta, o Tab fica dentro dela (a última aberta, a de cima): vai e volta entre os campos e os botões
@@ -15,11 +16,19 @@
    - Nas escolhas em botões (Onde, Prazo, Quem faz, a cor…), as setas andam entre as opções do campo, e o Enter ou o
      Espaço escolhe. A tela de trás não se mexe. Para o lado, a opção do lado (no fim da linha, a primeira da linha de
      baixo); para cima e para baixo (o dono: "tecla para cima e para baixo deveria de fato subir e descer a linha"), a opção
-     da linha de cima ou de baixo, a mais perto na mesma coluna; sem linha ali, numa janela, o campo de antes ou o seguinte. */
+     da linha de cima ou de baixo, a mais perto na mesma coluna; sem linha ali, numa janela, o campo de antes ou o seguinte.
+   - Atalhos (o dono: "se eu apertar f2 ele abrir o adicionar, f4 ele clica no salvar"): o F2 toca no Adicionar do app (a
+     opção adicionar: o seletor do botão, ou uma função), com nenhuma janela aberta; o F4 toca no botão verde da janela de
+     cima (o Salvar, o Adicionar: a opção principal, conferida pela cor verde) e, sem janela, no botão verde do cartão onde
+     está o foco. Passando o mouse, os dois botões dizem a tecla («Salvar (F4)»). */
 (function () {
   if (typeof window === "undefined" || window.tecladoComputador) return;
   const FOCAVEIS = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
   const SETAS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: -Infinity, End: Infinity };
+  // o botão da ação principal (o Salvar, o Adicionar): o verde de todos os apps (PADROES.md, «A cor só no que importa»)
+  const PRINCIPAL = ".btn.primary, .btn.pri, .sair-salvar, [data-principal]";
+  const VERDE = "rgb(30, 142, 62)";
+  const CARTAO = "form, section, .panel, .card, .sec, [role=dialog]";
 
   // o elemento com o foco, também dentro do Shadow DOM
   function ativo() {
@@ -45,7 +54,43 @@
   const selecaoAberta = () => !!document.querySelector(".ss-wrap");
 
   window.tecladoComputador = function (op) {
-    const o = Object.assign({ raiz: () => document, janelas: "", grupos: ".chip-row, .seg, [role=radiogroup], [role=group]" }, op || {});
+    const o = Object.assign({ raiz: () => document, janelas: "", grupos: ".chip-row, .seg, [role=radiogroup], [role=group]", adicionar: "", principal: PRINCIPAL }, op || {});
+    // o F2: o botão do Adicionar (o que está à vista; senão, o da barra escondida no computador)
+    const botaoAdicionar = () => {
+      if (!o.adicionar || typeof o.adicionar !== "string") return null;
+      const raiz = o.raiz();
+      const todos = raiz ? [...raiz.querySelectorAll(o.adicionar)].filter((b) => !b.disabled) : [];
+      return todos.find(visivel) || todos[0] || null;
+    };
+    // o F4: o botão verde da janela de cima ou, sem janela, o do cartão onde está o foco
+    const botaoPrincipal = () => {
+      const raiz = o.raiz();
+      let onde = janelaDeCima(raiz, o.janelas);
+      if (!onde) {
+        const a = ativo();
+        onde = a && a.closest && a !== document.body ? a.closest(CARTAO) : null;
+        if (!onde || !dentro(raiz, onde)) return null;
+      }
+      const bts = [...onde.querySelectorAll(o.principal)].filter((b) => !b.disabled && b.getAttribute("aria-disabled") !== "true" && !b.closest("[inert]") && visivel(b));
+      const verdes = bts.filter((b) => getComputedStyle(b).backgroundColor === VERDE);
+      return verdes[verdes.length - 1] || (onde.matches(o.janelas || ":not(*)") ? bts[bts.length - 1] : null) || null;
+    };
+    const dica = (b, tecla) => {
+      const nome = (b.getAttribute("aria-label") || b.textContent || "").replace(/\s+/g, " ").trim();
+      const t = nome ? `${nome} (${tecla})` : tecla;
+      if (b.title !== t) b.title = t;
+    };
+    window.addEventListener(
+      "pointerover",
+      (e) => {
+        if (e.pointerType && e.pointerType !== "mouse") return;
+        const b = e.composedPath().find((x) => x instanceof Element && x.matches("button, a[href], [role=button]"));
+        if (!b) return;
+        if (b === botaoAdicionar()) dica(b, "F2");
+        else if (b === botaoPrincipal()) dica(b, "F4");
+      },
+      true,
+    );
     window.addEventListener(
       "keydown",
       (e) => {
@@ -53,6 +98,24 @@
         const raiz = o.raiz();
         const caixa = janelaDeCima(raiz, o.janelas);
         const a = ativo();
+        if (e.key === "F2" || e.key === "F4") {
+          if (e.shiftKey || e.repeat) return;
+          if (e.key === "F2") {
+            if (caixa || !o.adicionar) return;
+            e.preventDefault();
+            if (typeof o.adicionar === "function") o.adicionar();
+            else { const b = botaoAdicionar(); if (b) b.click(); }
+            return;
+          }
+          const b = botaoPrincipal();
+          if (!b) return;
+          e.preventDefault();
+          e.stopPropagation();
+          // o campo com o foco entrega o que foi escrito (o change) antes do toque
+          if (a && a !== b && a.matches && a.matches("input, textarea, select, [contenteditable]")) a.blur();
+          setTimeout(() => { const c = botaoPrincipal() || b; if (c.isConnected) c.click(); }, 0);
+          return;
+        }
         // uma parada por campo de escolhas (a escolhida, ou a primeira); dentro dele, as setas
         const grupo = (el) => (el && el.closest && el.matches("button, [role=radio]") ? el.closest(o.grupos) : null);
         // a próxima parada do Tab na janela (para trás com volta), o mesmo que o Tab; sem a ronda (as setas), não passa
