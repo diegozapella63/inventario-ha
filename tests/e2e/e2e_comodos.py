@@ -39,11 +39,12 @@ async def body(r, p):
     # organizar
     await pg.click('[data-act="rooms-organize"]')
     await pg.wait_for_selector(".rooms-hint")
-    await pg.click('[data-act="room-down"][data-room="sala"]')
+    # 1.132.0: arrastar e soltar pela alça, no lugar das setas
+    await r.arrastar(pg, '.ilist.rooms li[data-id="sala"] .grip', '.ilist.rooms li[data-id="cozinha"]', acima=False)
     await pg.wait_for_timeout(500)
-    r.eq([x["id"] for x in r.data()["rooms"]][:2], ["cozinha", "sala"], "a seta muda a ordem e grava")
+    r.eq([x["id"] for x in r.data()["rooms"]][:2], ["cozinha", "sala"], "arrastar muda a ordem e grava")
     await r.shot(pg, "organizar")
-    await pg.click('[data-act="room-up"][data-room="sala"]')
+    await r.arrastar(pg, '.ilist.rooms li[data-id="sala"] .grip', '.ilist.rooms li[data-id="cozinha"]')
     await pg.wait_for_timeout(500)
     r.eq(r.data()["rooms"][0]["id"], "sala", "e volta")
     await pg.click('[data-act="rooms-organize"]')

@@ -662,15 +662,20 @@ mark { background: var(--tag-soft); color: inherit; border-radius: 2px; padding:
 .rph img { grid-area: img; width: 64px; height: 48px; object-fit: cover; border-radius: 6px; }
 .rph .input { grid-area: lbl; height: 38px; min-width: 0; }
 .rph [data-re="cover"] { grid-area: cov; justify-self: stretch; } /* Capa e Usar como capa do mesmo tamanho: as legendas ficam alinhadas */
-.rph [data-re="up"] { grid-area: up; }
+.rph .grip, .rph .grip-vazio { grid-area: up; }
 .rph [data-re="rm"] { grid-area: rm; }
+/* 1.132.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): a alça (o .grip) e a linha que anda; as outras abrem espaço */
+.grip { cursor: grab; touch-action: none; color: var(--muted); }
+.grip:active { cursor: grabbing; }
+.arrastando { position: relative; z-index: 5; background: var(--surface); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }
+.abrindo { transition: transform .16s ease; }
 @media (max-width: 480px) {
   /* 1.88.0: no celular, a capa ocupa o que sobra da linha (o texto não passa do botão) e os três botões têm a mesma altura */
   .opts > li.rph { grid-template-columns: 64px minmax(0, 1fr) var(--altura, 50px) var(--altura, 50px); grid-template-areas: "img lbl lbl lbl" "cov cov up rm"; }
   .rph img { height: var(--altura, 50px); }
   .rph [data-re="cover"] { justify-self: stretch; width: auto; min-width: 0; }
-  .rph [data-re="cover"], .rph [data-re="up"], .rph [data-re="rm"] { height: var(--altura, 50px); min-height: var(--altura, 50px); }
-  .opts > li.rph .btn.icon[data-re="up"], .opts > li.rph .btn.icon[data-re="rm"] { width: var(--altura, 50px); min-width: var(--altura, 50px); padding: 0; justify-self: end; }
+  .rph [data-re="cover"], .rph .grip, .rph [data-re="rm"] { height: var(--altura, 50px); min-height: var(--altura, 50px); }
+  .opts > li.rph .btn.icon.grip, .opts > li.rph .btn.icon[data-re="rm"] { width: var(--altura, 50px); min-width: var(--altura, 50px); padding: 0; justify-self: end; }
   .rph-add { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
   .rph-add .muted { grid-column: 1 / -1; }
 }
@@ -746,6 +751,12 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .agrupar.fechado > .agrupar-l > .seta { transform: none; }
 .agrupar-l > .agrupar-val { color: var(--muted); font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sbar .agrupar { margin: 0; }
+/* 1.132.0 (PADROES.md, «O alto das listas»: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas
+   padrões dos apps"): o Filtros e o Agrupar por num cartão só, com o fundo, a borda e os cantos do `.sec` */
+.alto-lista { margin: 0 0 18px; padding: 4px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+.alto-lista .agrupar { margin: 0; }
+.alto-lista .agrupar.fechado .seg.agrupar-seg, .alto-lista .sfilters[hidden] { display: none; }
+.sbar .alto-lista { margin: 0; }
 .agrupar .seg.agrupar-seg { margin-bottom: 8px; }
 .agrupar.fechado { gap: 0; }
 #results .busca-g:first-child { margin-top: 18px; }
@@ -1287,6 +1298,13 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .menu-list { list-style: none; margin: 22px 0 0; padding: 0 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
 .menu-row { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px 4px; color: inherit; text-decoration: none; }
 .menu-list > li + li > .menu-row { border-top: 1px solid var(--line); }
+/* 1.132.0 (PADROES.md: no computador, o Mais não repete a barra lateral): os tipos e o Relatório saem; a linha entre as que
+   ficam continua, e a primeira que aparece fica sem a de cima */
+@media (min-width: 1000px) {
+  .menu-list > li.na-lateral { display: none; }
+  .menu-list > li:not(.na-lateral) > .menu-row { border-top: 0; }
+  .menu-list > li:not(.na-lateral) ~ li:not(.na-lateral) > .menu-row { border-top: 1px solid var(--line); }
+}
 .menu-row:hover { background: var(--surface-2); }
 .menu-row .mb { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .menu-row b { font-size: 17px; font-weight: 600; }

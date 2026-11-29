@@ -1396,13 +1396,15 @@
   // 1.108.0, o padrão da família (o dono: "deixa tudo bem bonito nesse padrão"; o modelo é o dos Consumíveis): o Agrupar por
   // num bloco dele, que fecha pelo título (fechado, o escolhido ao lado; o aparelho lembra), com as escolhas do mesmo tamanho
   // numa linha; e cada grupo com o ícone, o nome, a contagem e a seta, que fecha pelo título (o aparelho lembra).
-  function agruparHtml(key, opcoes, atual, act) {
+  // 1.132.0 (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"):
+  // o bloco vem dentro do cartão `.alto-lista`; no Buscar (`solto`), o cartão é um só para o Filtros e o Agrupar por
+  function agruparHtml(key, opcoes, atual, act, solto = false) {
     if (opcoes.length < 2) return "";  // o PADROES.md: só com duas escolhas ou mais (com uma só, os grupos dela ficam)
     const shut = LS.get(`${key}-fechado`, false) === true;
     const nome = (opcoes.find(([k]) => k === atual) || opcoes.find(([k]) => k === "") || opcoes[0])[1];
-    return `<div class="agrupar${shut ? " fechado" : ""}">
+    return `${solto ? "" : `<div class="alto-lista">`}<div class="agrupar${shut ? " fechado" : ""}">
       <button type="button" class="agrupar-l" id="${key}-l" tabindex="-1" data-act="agrupar-dobra" data-k="${key}" aria-expanded="${!shut}">${ic("layers", "sm")}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nome)}</span>` : ""}${ic("chev", "sm seta")}</button>
-      <div class="seg agrupar-seg" role="group" aria-labelledby="${key}-l" style="--n:${opcoes.length}"${shut ? " hidden" : ""}>${opcoes.map(([k, v, i]) => `<button type="button" data-act="${act}" data-v="${k}" aria-pressed="${atual === k}">${ic(i, "sm")}<span>${v}</span></button>`).join("")}</div></div>`;
+      <div class="seg agrupar-seg" role="group" aria-labelledby="${key}-l" style="--n:${opcoes.length}"${shut ? " hidden" : ""}>${opcoes.map(([k, v, i]) => `<button type="button" data-act="${act}" data-v="${k}" aria-pressed="${atual === k}">${ic(i, "sm")}<span>${v}</span></button>`).join("")}</div></div>${solto ? "" : "</div>"}`;
   }
   function grupoHtml(ls, key, name, icone, conta, corpo, cls = "", cor = "") { // cor: a da categoria do grupo
     const shut = new Set(LS.get(ls, [])).has(key);
@@ -1739,7 +1741,7 @@
       ...(tipo === "" && tipos().length ? [["tipo", "Tipo", "layers"]] : []), ["", "Nenhum", "sort"]];
   }
   const buscaComo = (q) => { const k = LS.get("busca-agrupar", ""); return buscaOpcoes(q).some(([o]) => o === k) ? k : ""; };
-  const buscaAgrupar = (q) => (buscaOpcoes(q).length > 1 ? agruparHtml("busca-agrupar", buscaOpcoes(q), buscaComo(q), "busca-agrupar") : "");
+  const buscaAgrupar = (q) => (buscaOpcoes(q).length > 1 ? agruparHtml("busca-agrupar", buscaOpcoes(q), buscaComo(q), "busca-agrupar", true) : "");
   function gruposDaBusca(q, list) {
     const como = buscaComo(q), tipo = tipoDaBusca(q);
     let ordem;
@@ -1768,6 +1770,7 @@
         <input class="input" type="search" name="q" data-input="search-q" value="${esc(q.q || "")}" placeholder="${zonesOn() ? "Nome, marca, detalhe ou zona" : "Nome, marca ou detalhe"}" aria-label="Buscar itens" autocomplete="off" enterkeyhint="search">
         <button type="button" class="btn ghost icon sm clear" data-act="search-clear" aria-label="Limpar busca"${q.q ? "" : " hidden"}>${ic("close", "sm")}</button>
       </form>
+      <div class="alto-lista">
       <button type="button" class="filtros-h" id="filtros-h" tabindex="-1" data-act="search-filtros" aria-expanded="${!filtrosShut}">${ic("sliders", "sm")}<span>Filtros${filtrosShut ? filtrosVal(q, TIPOS, tipo, F) : ""}</span>${ic("chev", "sm seta")}</button>
       <div class="sfilters n${n}" role="group" aria-labelledby="filtros-h"${filtrosShut ? " hidden" : ""}>
         ${TIPOS.length ? `<select class="select" data-input="search-tipo" aria-label="Tipo">
@@ -1780,6 +1783,7 @@
           ${ORDERS.map(([k, v]) => `<option value="${k}"${k === ord ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>
       </div>
       ${buscaAgrupar(q)}
+      </div>
     </section>
     <div id="results" data-resultados>${resultsHtml(q)}</div>`;
   }
@@ -2121,10 +2125,10 @@
         return `<li><a class="irow croom" href="#/c/${encodeURIComponent(r.id)}" data-room-row="${id}">${roomThumb(r)}${body}
           <span class="iv"><span class="val">${moneyR(D.roomTotals.get(r.id) || 0)}</span></span></a></li>`;
       }
-      return `<li><div class="irow croom org" data-room-row="${id}">${roomThumb(r)}${body}<span class="ra">
-        <button type="button" class="btn sm icon" data-act="room-up" data-room="${id}" aria-label="Subir ${name}"${i === 0 ? " disabled" : ""}>${ic("up", "sm")}</button>
-        <button type="button" class="btn sm icon" data-act="room-down" data-room="${id}" aria-label="Descer ${name}"${i === last ? " disabled" : ""}>${ic("down", "sm")}</button>
-        <button type="button" class="btn sm icon" data-act="room-edit" data-room="${id}" aria-label="Editar ${name}">${ic("edit", "sm")}</button></span></div></li>`;
+      // 1.132.0: a alça no lugar do Subir e do Descer (arrastar e soltar, `alca`/`arrastar`)
+      return `<li data-ordem="${i}" data-id="${id}"><div class="irow croom org" data-room-row="${id}">${roomThumb(r)}${body}<span class="ra">
+        <button type="button" class="btn sm icon" data-act="room-edit" data-room="${id}" aria-label="Editar ${name}">${ic("edit", "sm")}</button>
+        ${last > 0 ? alca("comodo", r.name) : ""}</span></div></li>`;
     }).join("");
     return `
     <div class="rooms-bar">
@@ -2140,6 +2144,10 @@
   const SW_TAG = "M8 0h20a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8L0 13V7z";
   const SWATCH = `<svg viewBox="-5 -5 40 30" aria-hidden="true"><path class="sw-ring" d="${SW_TAG}"/><path class="sw-gap" d="${SW_TAG}"/><path class="sw-fill" d="${SW_TAG}M9.7 10a2.7 2.7 0 1 0-5.4 0a2.7 2.7 0 1 0 5.4 0z"/><path class="sw-check" d="m14.6 10.3 3.2 3.2 6.5-6.9"/></svg>`;
   // -- Mais: um menu com o que não cabe na barra (Novidades, Relatório), Configurações e, por último, Sobre
+  // 1.132.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em todos
+  // os apps"): as linhas que a barra lateral do computador já tem (os tipos e o Relatório) levam o `.na-lateral`, que o CSS
+  // esconde a partir de 1000 px; no celular, o Mais tem tudo
+  const NA_LATERAL = ["#/comodos", "#/bens", "#/consumiveis", "#/relatorio"];
   function viewMenu() {
     const rows = [
       itensOn() && mainTab() !== "rooms" && ["#/comodos", "rooms", "Cômodos", "Os cômodos e o que há neles."], // 1.126.0
@@ -2153,7 +2161,7 @@
       ["#/config", "gear", "Configurações", "Integrações, dados e backup, aparência e opções."],
       ["#/sobre", "info", "Sobre", "CorrerIA Code, os apps e o GitHub."],
     ].filter(Boolean);
-    return `<nav aria-label="Mais"><ul class="menu-list">${rows.map(([h, i, t, d]) => `<li><a class="menu-row" href="${h}">${secIc(i)}
+    return `<nav aria-label="Mais"><ul class="menu-list">${rows.map(([h, i, t, d]) => `<li${NA_LATERAL.includes(h) ? ' class="na-lateral"' : ""}><a class="menu-row" href="${h}">${secIc(i)}
         <span class="mb"><b>${t}</b><span>${d}</span></span>${ic("chev", "sm")}</a></li>`).join("")}</ul></nav>
     <p class="foot"><b>InventarIA</b><br>${PREVIEW ? "Prévia" : `v${esc(S.version)}`} · Inventário da casa: cômodos, itens e valores.</p>`; // 1.122.4 (o dono: "Coloca a versão e objetivo e não coisas técnicas")
   }
@@ -4880,7 +4888,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   }
 
   // ------------------------------------------------------------------ editor de item
-  function openEditor({ item = null, dup = null, room = null, zone = null, photos = null } = {}) {
+  function openEditor({ item = null, dup = null, room = null, zone = null, photos = null, cat = "" } = {}) {
     const from = item || dup || {};
     // sem os itens da casa, o que se adiciona é um bem (ou um consumível)
     const rid = from.room || (room && (D.roomById.has(room) || room === BENS_NEW || room === CONS_NEW) ? room : itensOn() ? lastRoom() : bensOn() ? bensId() : consId());
@@ -4895,7 +4903,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       name: from.name || "", details: from.details || "", room: rid,
       // sem zonas, item novo nasce sem zona; um item existente guarda a dele, escondida
       zone: item ? item.zone || "" : !zonesOn() ? "" : from.zone != null ? from.zone : zone != null ? zone : LS.get("lastZone:" + rid, "") || "",
-      cat: from.cat || "", qty: from.qty ? qtyClean(from.qty) : "1", value: from.value ? moneyInput(from.value) : "",
+      cat: from.cat || cat || "", qty: from.qty ? qtyClean(from.qty) : "1", value: from.value ? moneyInput(from.value) : "", // 1.132.0: `cat`, a do filtro da tela
       dur: durNum(from.dur) ? String(durNum(from.dur)) : "", // 1.82.0: só num consumível
       usedIn: usadoIds(from), // 1.88.0: onde se usa (Consumíveis por cômodo); 1.91.0: um ou vários
       flag: from.flag || "", photos: [...(from.photos || photos || [])], photoSrc: { ...(from.photoSrc || {}) },
@@ -6114,11 +6122,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const dlg = entry.dlg;
     const form = $("[data-re-form]", dlg);
     const renderPhotos = () => {
-      $('[data-slot="rphotos"]', dlg).innerHTML = `<ul class="opts">${R.photos.map((p, i) => `<li class="rph">
+      $('[data-slot="rphotos"]', dlg).innerHTML = `<ul class="opts">${R.photos.map((p, i) => `<li class="rph" data-ordem="${i}">
           <img src="${esc(src(p.file))}" alt="">
           <textarea class="input grow" rows="1" data-re-label="${i}" placeholder="Legenda" aria-label="Legenda da foto" data-size="legenda">${esc(p.label || "")}</textarea>
           <button type="button" class="btn sm${R.cover === i ? " primary" : ""}" data-re="cover" data-i="${i}" aria-pressed="${R.cover === i}">${ic("image", "sm")}${R.cover === i ? "Capa" : "Usar como capa"}</button>
-          <button type="button" class="btn sm icon" data-re="up" data-i="${i}" aria-label="Subir foto"${i === 0 ? " disabled" : ""}>${ic("up", "sm")}</button>
+          ${R.photos.length > 1 ? alca("foto", p.label || `foto ${i + 1}`) : `<span class="grip-vazio"></span>`}
           <button type="button" class="btn sm icon" data-re="rm" data-i="${i}" aria-label="Apagar foto">${ic("trash", "sm")}</button></li>`).join("")}</ul>
         <div class="rph-add" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
           ${R.uploading ? `<span class="muted"><span class="spin sm"></span> Enviando ${R.uploading} foto(s)…</span>` : ""}
@@ -6154,6 +6162,15 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
+    // 1.132.0: a ordem das fotos pela alça (o evento `arrastou` do `arrastar`); a capa vai junto com a foto dela
+    dlg.addEventListener("arrastou", (e) => {
+      const { grupo, de, para, teclado } = e.detail;
+      if (grupo !== "foto" || !R.photos[de] || !R.photos[para]) return;
+      const capa = R.photos[R.cover];
+      moverEm(R.photos, de, para);
+      R.cover = Math.max(0, R.photos.indexOf(capa)); R.dirty = true; renderPhotos();
+      if (teclado) $(`.rph[data-ordem="${para}"] .grip`, dlg)?.focus();
+    });
     dlg.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-re]");
       if (!b) return;
@@ -6163,7 +6180,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       else if (act === "upload") pickFiles(addFiles);
       else if (act === "camera") camera(addFiles, { max: 12, title: "Fotos do cômodo" });
       else if (act === "cover") { R.cover = i; R.dirty = true; renderPhotos(); }
-      else if (act === "up" && i > 0) { const [p] = R.photos.splice(i, 1); R.photos.splice(i - 1, 0, p); if (R.cover === i) R.cover = i - 1; else if (R.cover === i - 1) R.cover = i; R.dirty = true; renderPhotos(); }
       else if (act === "rm") { R.photos.splice(i, 1); if (R.cover >= R.photos.length) R.cover = 0; else if (R.cover > i) R.cover -= 1; R.dirty = true; renderPhotos(); }
       else if (act === "delete") {
         if (count) { toast(`Mova ou apague os ${count} itens de ${r.name} antes de apagar o cômodo.`, { error: true }); return; }
@@ -6178,31 +6194,122 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     });
   }
 
-  // Um movimento por vez (toques seguidos entram na fila), e a linha movida fica sob o dedo
-  // para dar para subir o mesmo cômodo várias posições seguidas.
+  // 1.132.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»; o dono: "essa opção de subir e descer é muito ruim, nossos apps
+  // tem o padrão de arrastar e soltar para que eu possa rapidamente trocar as ordens"): a alça (`alca`, o `.grip` com o
+  // `data-arrasta` do grupo); a linha é o pai mais perto com o `data-ordem` (o índice na lista que se grava); as linhas do mesmo
+  // grupo e do mesmo pai abrem espaço e, solta noutro lugar, a alça avisa pelo evento `arrastou` ({grupo, de, para, id}), que
+  // sobe até quem grava. Pelo ponteiro (o dedo e o mouse), como o `_dragStart` do ResolvIA; com o foco na alça, as setas para
+  // cima e para baixo andam uma posição (`teclado: true`).
+  function alca(grupo, nome) {
+    return `<button type="button" class="btn ghost icon sm grip" data-arrasta="${grupo}" aria-label="Arrastar ${esc(nome)}" title="Arrastar para mudar a ordem">${ic("grip", "sm")}</button>`;
+  }
+  const moverEm = (arr, de, para) => { const [x] = arr.splice(de, 1); arr.splice(para, 0, x); return arr; };
+  const linhasDe = (linha, g) => [...linha.parentElement.children].filter((x) => x.hasAttribute("data-ordem") && x.querySelector(`.grip[data-arrasta="${g}"]`));
+  const avisaArrastou = (grip, linha, alvo, teclado = false) => grip.dispatchEvent(new CustomEvent("arrastou", {
+    bubbles: true, detail: { grupo: grip.dataset.arrasta, de: +linha.dataset.ordem, para: +alvo.dataset.ordem, id: linha.dataset.id || "", teclado } }));
+  function rolante(el) {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  function arrastar(ev, grip) {
+    const linha = grip.closest("[data-ordem]");
+    if (!linha || ev.button > 0) return;
+    const linhas = linhasDe(linha, grip.dataset.arrasta), de = linhas.indexOf(linha);
+    if (de < 0 || linhas.length < 2) return;
+    ev.preventDefault();
+    const sc = rolante(linha), doc = sc === (document.scrollingElement || document.documentElement), sc0 = sc.scrollTop;
+    const rects = linhas.map((r) => r.getBoundingClientRect()), meios = rects.map((r) => r.top + r.height / 2 + sc0);
+    const st = { y: ev.clientY, ly: ev.clientY, alvo: de, raf: 0 };
+    try { grip.setPointerCapture(ev.pointerId); } catch { /* sem captura */ }
+    linha.classList.add("arrastando");
+    linhas.forEach((r, i) => i !== de && r.classList.add("abrindo"));
+    const pos = () => {
+      const d = st.ly - st.y + (sc.scrollTop - sc0);
+      linha.style.transform = `translateY(${d}px)`;
+      let t = 0;
+      for (let i = 0; i < linhas.length; i++) if (i !== de && meios[i] < meios[de] + d) t += 1;
+      st.alvo = t;
+      linhas.forEach((r, i) => {
+        if (i === de) return;
+        const vai = de < t && i > de && i <= t ? -1 : t < de && i >= t && i < de ? 1 : 0;
+        r.style.transform = vai ? `translateY(${rects[i + vai].top - rects[i].top}px)` : "";
+      });
+    };
+    const rolar = () => { // perto da borda de cima ou de baixo, a tela (ou a janela) rola sozinha
+      const box = doc ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect(), borda = 70;
+      const dy = st.ly < box.top + borda ? -Math.ceil((box.top + borda - st.ly) / 6) : st.ly > box.bottom - borda ? Math.ceil((st.ly - (box.bottom - borda)) / 6) : 0;
+      if (dy) { sc.scrollTop += dy; pos(); }
+      st.raf = requestAnimationFrame(rolar);
+    };
+    st.raf = requestAnimationFrame(rolar);
+    const mover = (e) => { st.ly = e.clientY; pos(); };
+    const fim = () => {
+      cancelAnimationFrame(st.raf);
+      grip.removeEventListener("pointermove", mover); grip.removeEventListener("pointerup", fim); grip.removeEventListener("pointercancel", fim);
+      linhas.forEach((r) => { r.style.transform = ""; r.classList.remove("arrastando", "abrindo"); });
+      if (st.alvo !== de) avisaArrastou(grip, linha, linhas[st.alvo]);
+    };
+    grip.addEventListener("pointermove", mover); grip.addEventListener("pointerup", fim); grip.addEventListener("pointercancel", fim);
+  }
+  document.addEventListener("pointerdown", (ev) => {
+    const g = ev.target && ev.target.closest && ev.target.closest(".grip[data-arrasta]");
+    if (g) arrastar(ev, g);
+  });
+  document.addEventListener("keydown", (ev) => {
+    const g = ev.target && ev.target.closest && ev.target.closest(".grip[data-arrasta]");
+    if (!g || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
+    const linha = g.closest("[data-ordem]");
+    if (!linha) return;
+    const linhas = linhasDe(linha, g.dataset.arrasta), alvo = linhas[linhas.indexOf(linha) + (ev.key === "ArrowUp" ? -1 : 1)];
+    ev.preventDefault(); ev.stopPropagation();
+    if (alvo) avisaArrastou(g, linha, alvo, true);
+  }, true);
+  // os cômodos (Cômodos › Organizar): um movimento por vez (os seguidos entram na fila), pelo id da linha, e a linha movida fica
+  // no mesmo lugar da tela
   let roomMoves = Promise.resolve();
-  function moveRoom(id, d) { roomMoves = roomMoves.then(() => moveRoomNow(id, d)); return roomMoves; }
-  async function moveRoomNow(id, d) {
+  document.addEventListener("arrastou", (e) => {
+    if (e.detail.grupo !== "comodo") return;
+    const { id, de, para, teclado } = e.detail, passo = teclado ? Math.sign(para - de) : null;
+    roomMoves = roomMoves.then(() => moveRoomNow(id, passo, para));
+  });
+  async function moveRoomNow(id, passo, para) {
     const ids = D.rooms.map((r) => r.id);
-    const i = ids.indexOf(id), j = i + d;
-    if (i < 0 || j < 0 || j >= ids.length) return;
-    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const i = ids.indexOf(id), j = passo != null ? i + passo : para;
+    if (i < 0 || j < 0 || j >= ids.length || i === j) return;
+    moverEm(ids, i, j);
     const rowOf = () => $(`#view [data-room-row="${CSS.escape(id)}"]`);
     const before = rowOf()?.getBoundingClientRect().top;
     try {
       const res = await API.post("api/rooms/order", { ids }); setRev(res.rev); S.rooms = res.rooms; derive(); refreshAll();
       const row = rowOf();
       if (!row) return;
-      if (before != null) window.scrollBy(0, row.getBoundingClientRect().top - before);
+      if (passo != null && before != null) window.scrollBy(0, row.getBoundingClientRect().top - before);
       row.classList.add("moved");
-      const btn = $(`[data-act="${d < 0 ? "room-up" : "room-down"}"]:not([disabled])`, row) || $(`[data-act="${d < 0 ? "room-down" : "room-up"}"]`, row);
-      btn?.focus({ preventScroll: true });
+      if (passo != null) $(".grip", row)?.focus({ preventScroll: true });
     } catch (e) { fail(e); }
   }
 
   let addMenuOpening = false;
+  // 1.132.0 (PADROES.md, «O Adicionar sabe onde está»; o dono: "se eu clico em adicionar dentro da lista de compras ele deve já
+  // sugerir por padrão a lista de compras… vale para todos os apps"): no Buscar, o que os filtros dizem (o tipo, o cômodo e a
+  // categoria); a pessoa ainda pode trocar na janela
+  function addContexto() {
+    const q = (base && base.q) || {}, tipo = tipoDaBusca(q), F = filtrosDe(tipo);
+    return {
+      tipo,
+      room: F.room && tipo !== "consumiveis" && D.rooms.some((r) => r.id === q.room) ? q.room : "",
+      cat: F.cats.some(([k]) => k === q.cat) ? q.cat : "",
+    };
+  }
   async function openAddMenu() {
-    const rid = base.name === "room" ? base.id : null;
+    const ctx = base.name === "search" ? addContexto() : null;
+    if (ctx && ctx.tipo === "consumiveis" && consOn()) { openEditor({ room: consId(), cat: ctx.cat }); return; }
+    if (ctx && tipoBens(ctx.tipo) && bensOn()) { openEditor({ room: bensId(), cat: ctx.tipo === "outros" ? "" : ctx.tipo }); return; }
+    const rid = base.name === "room" ? base.id : (ctx && ctx.room) || null;
+    const cat = ctx && ctx.tipo === "casa" ? ctx.cat : "";
     if (base.name === "bens") { openEditor({ room: bensId() }); return; } // em Bens, Adicionar é um bem (sem foto do cômodo nem Falar)
     if (base.name === "cons") { openEditor({ room: consId() }); return; } // em Consumíveis, um consumível
     // 1.119.0 (o PADROES.md: "o Adicionar do meio sabe onde está"): em Cômodos, um cômodo; em Categorias, uma categoria
@@ -6221,7 +6328,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       bensOn() && base.name !== "rooms" && !rid && ["bem", "home", "Adicionar bem", "Casa, terreno, carro: o que fica fora de casa"], // por último: o que não é item da casa; nos cômodos, só itens
       consOn() && base.name !== "rooms" && !rid && ["cons", "drop", "Adicionar consumível", "Pasta térmica, creme, pilhas: o que se gasta"],
     ].filter(Boolean);
-    if (opts.length === 1) { openEditor({ room: { item: rid, bem: bensId(), cons: consId() }[opts[0][0]] }); return; } // uma opção só: direto nela, sem um menu de uma linha
+    if (opts.length === 1) { openEditor({ room: { item: rid, bem: bensId(), cons: consId() }[opts[0][0]], cat: opts[0][0] === "item" ? cat : "" }); return; } // uma opção só: direto nela, sem um menu de uma linha
     const entry = openDialog({
       cls: "modal narrow", label: "Adicionar",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("plus", `Adicionar`)}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
@@ -6234,7 +6341,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const b = e.target.closest("[data-go]");
       if (!b) return;
       const go = b.dataset.go;
-      finalizeThen(entry, () => { if (go === "item") openEditor({ room: rid }); else if (go === "bem") openEditor({ room: bensId() }); else if (go === "cons") openEditor({ room: consId() }); else if (go === "catalog") openCatalog({ room: rid }); else if (go === "voice") openCatalog({ room: rid, voice: true }); });
+      finalizeThen(entry, () => { if (go === "item") openEditor({ room: rid, cat }); else if (go === "bem") openEditor({ room: bensId() }); else if (go === "cons") openEditor({ room: consId() }); else if (go === "catalog") openCatalog({ room: rid }); else if (go === "voice") openCatalog({ room: rid, voice: true }); });
     });
   }
 
@@ -6507,8 +6614,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "cat-open": case "cat-edit": openCatName(b.dataset.cat); break;
       case "cat-del": deleteCat(b.dataset.cat); break;
       case "room-edit": openRoomEdit(b.dataset.room); break;
-      case "room-up": moveRoom(b.dataset.room, -1); break;
-      case "room-down": moveRoom(b.dataset.room, 1); break;
       case "busca-limpar": { // 1.121.0: o X limpa o campo e a lista volta inteira
         const k = b.dataset.k, tudo = k === "config" && temBusca(k);
         delete BUSCA[k];

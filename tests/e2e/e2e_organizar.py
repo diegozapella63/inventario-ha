@@ -1,10 +1,11 @@
-"""Organizar cômodos: as setas das pontas desligadas, cada toque grava a ordem (toques seguidos entram na fila), o foco fica
-na seta, Concluir, e a mesma ordem no Início, na barra lateral, no relatório, na busca, no cadastro e em outro aparelho."""
+"""Organizar cômodos: a alça de cada cômodo (1.132.0, arrastar e soltar no lugar das setas), soltar grava a ordem, as setas
+do teclado na alça andam uma posição (as seguidas entram na fila) e o foco fica na alça, Concluir, e a mesma ordem no Início,
+na barra lateral, no relatório, na busca, no cadastro e em outro aparelho."""
 from e2e_lib import main
 
 ROWS = "[...document.querySelectorAll('.ilist.rooms [data-room-row]')].map(e => e.dataset.roomRow)"
-ARROWS = """[...document.querySelectorAll('.ilist.rooms [data-room-row]')].map(e => [e.dataset.roomRow,
-  e.querySelector('[data-act=room-up]').disabled, e.querySelector('[data-act=room-down]').disabled])"""
+GRIP = '.ilist.rooms li[data-id="{}"] .grip'
+LINHA = '.ilist.rooms li[data-id="{}"]'
 NAMES = {"sala": "Sala de estar", "cozinha": "Cozinha", "quarto": "Quarto", "escritorio": "Escritório", "lavanderia": "Lavanderia", "varanda": "Varanda"}
 
 
@@ -31,30 +32,27 @@ async def body(r, p):
     r.check((await pg.text_content('[data-act="rooms-organize"]')).strip() == "Concluir" and await pg.locator(".ilist.rooms a.croom").count() == 0,
             "Organizar: o botão vira Concluir e as linhas deixam de ser links")
     r.eq((await pg.text_content(".rooms-hint")).strip(), "A ordem vale também para o relatório.", "explica onde a ordem vale")
-    arrows = await pg.evaluate(ARROWS)
-    r.check(arrows[0][1] and not arrows[0][2] and arrows[-1][2] and not arrows[-1][1] and all(not u and not d for _, u, d in arrows[1:-1]),
-            "a seta para cima do primeiro e a para baixo do último ficam desligadas; as outras, ligadas")
-    r.eq([await pg.get_attribute('[data-act="room-up"][data-room="quarto"]', "aria-label"), await pg.get_attribute('[data-act="room-down"][data-room="quarto"]', "aria-label")],
-         ["Subir Quarto", "Descer Quarto"], "cada seta diz o que faz e com qual cômodo")
+    r.eq(await pg.locator(".ilist.rooms .grip").count(), 6, "cada cômodo com a alça")
+    r.eq(await pg.locator('[data-act="room-up"], [data-act="room-down"]').count(), 0, "sem as setas de subir e descer")
+    r.eq(await pg.get_attribute(GRIP.format("quarto"), "aria-label"), "Arrastar Quarto", "a alça diz com qual cômodo")
     await r.shot(pg, "organizar")
 
-    # -- uma seta por vez
-    await pg.click('[data-act="room-down"][data-room="sala"]')
+    # -- arrastar e soltar
+    await r.arrastar(pg, GRIP.format("sala"), LINHA.format("cozinha"), acima=False)
     want = ["cozinha", "sala", "quarto", "escritorio", "lavanderia", "varanda"]
-    r.check(await wait_order(r, pg, want), "descer a Sala grava a ordem nova")
-    arrows = dict((k, (u, d)) for k, u, d in await pg.evaluate(ARROWS))
-    r.check(arrows["cozinha"][0] and not arrows["sala"][0], "agora a Cozinha é a primeira (sem subir) e a Sala pode subir")
-    r.eq(await pg.evaluate("[document.activeElement.dataset.act, document.activeElement.dataset.room]"), ["room-down", "sala"],
-         "o foco continua na seta da Sala, para tocar de novo")
-    await pg.click('[data-act="room-up"][data-room="varanda"]')
+    r.check(await wait_order(r, pg, want), "soltar a Sala depois da Cozinha grava a ordem nova")
+    # pelo teclado: a seta na alça anda uma posição e o foco fica na alça
+    await pg.focus(GRIP.format("varanda"))
+    await pg.keyboard.press("ArrowUp")
     want = ["cozinha", "sala", "quarto", "escritorio", "varanda", "lavanderia"]
-    r.check(await wait_order(r, pg, want), "subir a Varanda grava")
-    arrows = dict((k, (u, d)) for k, u, d in await pg.evaluate(ARROWS))
-    r.check(arrows["lavanderia"][1] and not arrows["varanda"][1], "a Lavanderia vira a última (sem descer)")
-    # toques seguidos entram na fila
-    await pg.evaluate("(() => { const b = document.querySelector('[data-act=room-down][data-room=sala]'); b.click(); b.click(); b.click(); })()")
+    r.check(await wait_order(r, pg, want), "a seta para cima na alça sobe a Varanda")
+    r.eq(await pg.evaluate("[document.activeElement.classList.contains('grip'), document.activeElement.closest('li').dataset.id]"), [True, "varanda"],
+         "o foco continua na alça da Varanda, para andar de novo")
+    # as seguidas entram na fila
+    await pg.evaluate(f"""(() => {{ const g = document.querySelector('{GRIP.format("sala")}');
+      for (let i = 0; i < 3; i++) g.dispatchEvent(new KeyboardEvent('keydown', {{key: 'ArrowDown', bubbles: true}})); }})()""")
     want = ["cozinha", "quarto", "escritorio", "varanda", "sala", "lavanderia"]
-    r.check(await wait_order(r, pg, want), f"três toques seguidos descem três posições ({order(r)})")
+    r.check(await wait_order(r, pg, want), f"três setas seguidas descem três posições ({order(r)})")
     # o lápis abre o cômodo para editar
     await pg.click('[data-act="room-edit"][data-room="quarto"]')
     await pg.wait_for_selector("#re-name")
@@ -99,9 +97,9 @@ async def body(r, p):
     await r.open(pg, "#/comodos", ".ilist.rooms")
     await r.open(pc, "#/comodos", ".ilist.rooms")
     await pc.click('[data-act="rooms-organize"]')
-    await pc.click('[data-act="room-up"][data-room="sala"]')
+    await r.arrastar(pc, GRIP.format("sala"), LINHA.format("varanda"))
     want = ["cozinha", "quarto", "escritorio", "sala", "varanda", "lavanderia"]
-    r.check(await wait_order(r, pc, want), "no computador, a Sala sobe uma posição")
+    r.check(await wait_order(r, pc, want), "no computador, a Sala arrastada para antes da Varanda")
     await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     await pg.wait_for_function(f"[...document.querySelectorAll('.ilist.rooms [data-room-row]')].map(e => e.dataset.roomRow).join() === '{','.join(want)}'", timeout=5000)
     r.check(True, "o celular, ao voltar para o app, mostra a ordem que o computador gravou")

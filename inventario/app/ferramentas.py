@@ -1551,7 +1551,7 @@ def _tirar_fotos(srv, a, quem) -> str:
 
 
 def _ordenar_comodos(srv, a, quem) -> str:
-    """O Organizar de Cômodos (o room-up e o room-down da tela, o reorder_rooms): as áreas do app ficam no fim."""
+    """O Organizar de Cômodos (a alça de arrastar da tela, o reorder_rooms): as áreas do app ficam no fim."""
     room = _achar_comodo(srv, a.get("comodo"))
     if isinstance(room, str) or _area(room):
         raise ErroFerramenta("Bens e Consumíveis ficam sempre no fim: só os cômodos da casa mudam de lugar.")

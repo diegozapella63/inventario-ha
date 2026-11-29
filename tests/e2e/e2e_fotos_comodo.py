@@ -119,21 +119,20 @@ async def body(r, p):
     r.check(pg.url.endswith("#/i/sal-001") and await pg.locator(V).count() == 0, "tocar num item da foto abre a ficha dele")
     await ctx.close()
 
-    # -- Editar cômodo: subir, legendar e tirar; a capa acompanha a foto
+    # -- Editar cômodo: arrastar (1.132.0, no lugar do Subir), legendar e tirar; a capa acompanha a foto
     files = [x["file"] for x in room(r)["photos"]]  # estante, cadeira nova, foto 4
     r.api("PUT", "api/rooms/escritorio", {"photos": [{"file": files[0], "label": "Estante do escritório"}, {"file": files[1], "label": "Cadeira nova"},
                                                        {"file": files[2], "label": ""}], "cover": 0})
     ctx, pg = await r.page(b, "pc", "light", accent="verde")
     await r.open(pg, "#/c/escritorio", ".rhead")
     await pg.click('.rhead-actions [data-act="room-edit"]')
-    await pg.wait_for_selector('[data-re="up"]')
-    r.check(await pg.is_disabled('[data-re="up"][data-i="0"]'), "a primeira foto não sobe")
+    await pg.wait_for_selector(".rph .grip")
+    r.eq([await pg.locator(".rph .grip").count(), await pg.locator('[data-re="up"]').count()], [3, 0], "cada foto com a alça, sem o Subir")
     widths = await pg.evaluate("[...document.querySelectorAll('[data-re-label]')].map(i => Math.round(i.getBoundingClientRect().width))")
     r.eq(len(set(widths)), 1, f"as legendas de todas as fotos com a mesma largura, alinhadas ({widths})")
-    await pg.click('[data-re="up"][data-i="2"]')
-    await pg.click('[data-re="up"][data-i="1"]')
+    await r.arrastar(pg, '.rph[data-ordem="2"] .grip', '.rph[data-ordem="0"]')
     pressed = await pg.evaluate("[...document.querySelectorAll('[data-re=cover]')].map(b => b.getAttribute('aria-pressed'))")
-    r.eq(pressed, ["false", "true", "false"], "subir a foto 3 duas vezes: ela vai para o começo e a capa acompanha a estante")
+    r.eq(pressed, ["false", "true", "false"], "arrastar a foto 3 para o começo: a capa acompanha a estante")
     await pg.fill('[data-re-label="0"]', "Janela")
     await pg.click('[data-re="rm"][data-i="2"]')
     await r.shot(pg, "editar-comodo")

@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.132.0
+
+- A ordem dos cômodos (Cômodos › Organizar) e a das fotos de um cômodo (Editar cômodo) mudam arrastando a alça de cada linha, no dedo ou no mouse. Saíram as setas de subir e descer.
+- No Buscar, o **Filtros** e o **Agrupar por** ficam dentro de um cartão, com a borda e os cantos dos outros cartões. Nos Consumíveis, nas Vendas e no cômodo, o Agrupar por também.
+- No Buscar, com um cômodo ou uma categoria nos filtros, o **+** abre o item novo já com eles. Com o tipo Consumíveis ou um tipo de bem, abre um consumível ou um bem.
+- No computador, o **Mais** não repete o que já está na barra lateral (Cômodos, Bens, Consumíveis e Relatório).
+
 ## 1.131.1
 
 - No computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre a tela numa aba nova também com o app aberto pela barra lateral do Home Assistant. Antes, ali, nada acontecia.

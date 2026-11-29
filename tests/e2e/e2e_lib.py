@@ -169,6 +169,17 @@ class Run:
         await pg.wait_for_selector(wait, timeout=15000)
         await pg.wait_for_timeout(250)
 
+    async def arrastar(self, pg, alca, ate, acima=True):
+        """1.132.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): segura a alça (o .grip) e solta na borda de cima (ou de
+        baixo) da linha `ate`, pelo mouse (o ponteiro, como o dedo)."""
+        a, b = await pg.locator(alca).bounding_box(), await pg.locator(ate).bounding_box()
+        x, y = a["x"] + a["width"] / 2, a["y"] + a["height"] / 2
+        await pg.mouse.move(x, y)
+        await pg.mouse.down()
+        await pg.mouse.move(x, b["y"] + 2 if acima else b["y"] + b["height"] - 2, steps=8)
+        await pg.mouse.up()
+        await pg.wait_for_timeout(150)
+
     def finish(self):
         if COV and self.cov:
             os.makedirs(COV, exist_ok=True)
