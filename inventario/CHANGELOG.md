@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.127.0
+
+- **Abrir tudo e Fechar tudo** nas Configurações: um toque fecha ou abre todos os cartões.
+- **Adicionar item**, **Adicionar bem**, **Adicionar consumível**, **Novo cômodo**, **Nova categoria**, **Adicionar foto**, **Nova tarefa**, **Adicionar na memória** e o **Adicionar** das perguntas prontas ficam em laranja, a cor de criar algo novo em todos os apps.
+- Passar o mouse não pinta mais fundo nem borda nos botões e nas linhas.
+- O **Agrupar por** do cômodo aparece também com um item só.
+- No Buscar e no Pôr à venda, no computador, a seta para baixo vai da busca aos itens, as setas andam entre eles e o Tab pula a lista.
+- Todo campo de busca tem o X no fim: aparece assim que você escreve e limpa num toque.
+
 ## 1.126.0
 
 - Com **Usar consumíveis** ligado, a aba do meio da barra de baixo é **Consumíveis**. **Cômodos** vai para o Mais, no alto da lista, e o Agora continua mostrando os cômodos.

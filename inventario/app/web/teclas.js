@@ -17,6 +17,12 @@
      Espaço escolhe. A tela de trás não se mexe. Para o lado, a opção do lado (no fim da linha, a primeira da linha de
      baixo); para cima e para baixo (o dono: "tecla para cima e para baixo deveria de fato subir e descer a linha"), a opção
      da linha de cima ou de baixo, a mais perto na mesma coluna; sem linha ali, numa janela, o campo de antes ou o seguinte.
+   - Busca com lista de resultados (o dono: "quando eu escrevo tipo balança e aperto para seta para baixo, deveria navegar
+     entre os itens, o tab não pode navegar dentro deles e sim somente ir para a próxima"): a lista que o app marca com
+     data-resultados, logo depois de um campo de busca (input type=search ou data-busca). No campo, a seta para baixo vai
+     ao primeiro resultado; nos resultados, as setas sobem e descem (para cima no primeiro, volta ao campo), o Home e o
+     End vão ao primeiro e ao último, e o Enter escolhe. O Tab pula os resultados: do campo ou de um resultado, vai para o
+     que vem depois da lista (com o Shift, de um resultado volta ao campo).
    - Atalhos (o dono: "se eu apertar f2 ele abrir o adicionar, f4 ele clica no salvar"): o F2 toca no Adicionar do app (a
      opção adicionar: o seletor do botão, ou uma função), com nenhuma janela aberta; o F4 toca no botão verde da janela de
      cima (o Salvar, o Adicionar: a opção principal, conferida pela cor verde) e, sem janela, no botão verde do cartão onde
@@ -54,7 +60,42 @@
   const selecaoAberta = () => !!document.querySelector(".ss-wrap");
 
   window.tecladoComputador = function (op) {
-    const o = Object.assign({ raiz: () => document, janelas: "", grupos: ".chip-row, .seg, [role=radiogroup], [role=group]", adicionar: "", principal: PRINCIPAL }, op || {});
+    const o = Object.assign({ raiz: () => document, janelas: "", grupos: ".chip-row, .seg, [role=radiogroup], [role=group]", adicionar: "", principal: PRINCIPAL, resultados: "[data-resultados]" }, op || {});
+    // a busca e a lista de resultados dela: a primeira lista marcada que vem depois do campo, na mesma janela (ou na tela)
+    const ehBusca = (el) => !!el && !!el.matches && el.matches('input[type="search"], input[data-busca], [data-busca] input');
+    const casaDe = (el) => (o.janelas && el.closest && el.closest(o.janelas)) || o.raiz();
+    const listaDe = (campo) => {
+      const casa = casaDe(campo);
+      if (!casa) return null;
+      return [...casa.querySelectorAll(o.resultados)].find((l) => campo.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING && itensDe(l).length) || null;
+    };
+    const buscaDe = (lista) => {
+      const casa = casaDe(lista);
+      const cs = casa ? [...casa.querySelectorAll('input[type="search"], input[data-busca], [data-busca] input')].filter((c) => visivel(c) && c.compareDocumentPosition(lista) & Node.DOCUMENT_POSITION_FOLLOWING) : [];
+      return cs.length ? cs[cs.length - 1] : null;
+    };
+    // as linhas da lista (li, [role=option], tr ou o que o app marca com data-resultado); o resto dela (o Selecionar, o
+    // Agrupar por, os títulos dos grupos) fica como está
+    const LINHA = "li, [role=listitem], [role=option], tr, [data-resultado]";
+    const nasLinhas = (lista) => [...lista.querySelectorAll(FOCAVEIS)].filter((el) => !!el.closest(LINHA) && dentro(lista, el.closest(LINHA)) && !el.matches("input, select, textarea"));
+    // um resultado por linha (o primeiro botão ou link dela), na ordem da tela; o que já era tabindex=-1 (um título que
+    // fecha) fica de fora
+    const itensDe = (lista) => {
+      const linhas = new Set();
+      return nasLinhas(lista).filter((el) => {
+        if (el.disabled || !visivel(el) || (el.tabIndex < 0 && !el.hasAttribute("data-res"))) return false;
+        const linha = el.closest(LINHA);
+        if (linhas.has(linha)) return false;
+        linhas.add(linha);
+        return true;
+      });
+    };
+    // fora do Tab: os resultados ganham tabindex=-1 (as setas ainda os alcançam)
+    const tirarDoTab = () => {
+      const raiz = o.raiz();
+      if (!raiz) return;
+      for (const l of raiz.querySelectorAll(o.resultados)) for (const el of nasLinhas(l)) if (el.tabIndex >= 0) { el.tabIndex = -1; el.setAttribute("data-res", ""); }
+    };
     // o F2: o botão do Adicionar (o que está à vista; senão, o da barra escondida no computador)
     const botaoAdicionar = () => {
       if (!o.adicionar || typeof o.adicionar !== "string") return null;
@@ -120,7 +161,7 @@
         const grupo = (el) => (el && el.closest && el.matches("button, [role=radio]") ? el.closest(o.grupos) : null);
         // a próxima parada do Tab na janela (para trás com volta), o mesmo que o Tab; sem a ronda (as setas), não passa
         // do fim para o começo
-        const pararEm = (volta, ronda = true) => {
+        const pararEm = (volta, ronda = true, de = a) => {
           const vistos = new Set();
           const L = [];
           for (const el of focaveis(caixa)) {
@@ -132,13 +173,27 @@
             L.push(bts.find((x) => x.classList.contains("on") || x.getAttribute("aria-checked") === "true" || x.getAttribute("aria-pressed") === "true") || bts[0] || el);
           }
           if (!L.length) return null;
-          const ga = dentro(caixa, a) ? grupo(a) : null;
-          let i = ga ? L.findIndex((x) => grupo(x) === ga) : L.indexOf(a);
-          if (i < 0 && !dentro(caixa, a)) i = volta ? 0 : -1;
+          const ga = dentro(caixa, de) ? grupo(de) : null;
+          let i = ga ? L.findIndex((x) => grupo(x) === ga) : L.indexOf(de);
+          if (i < 0 && !dentro(caixa, de)) i = volta ? 0 : -1;
           if (!ronda && (volta ? i <= 0 : i >= L.length - 1)) return null;
           return volta ? L[(i <= 0 ? L.length : i) - 1] : L[(i + 1) % L.length];
         };
+        // o resultado onde está o foco, e a lista dele
+        const naLista = a && a.closest && a.closest(LINHA) ? a.closest(o.resultados) : null;
         if (e.key === "Tab") {
+          tirarDoTab();
+          if (naLista) {
+            // de um resultado: com o Shift, o campo de busca; sem, o que vem depois da lista (o mesmo que o Tab do campo)
+            const campo = buscaDe(naLista);
+            if (e.shiftKey && campo) { e.preventDefault(); campo.focus(); return; }
+            if (!caixa) return;
+            const prox = pararEm(false, true, campo || a);
+            if (!prox) return;
+            e.preventDefault();
+            prox.focus();
+            return;
+          }
           if (!caixa) return;
           const prox = pararEm(e.shiftKey);
           if (!prox) return;
@@ -147,6 +202,30 @@
           return;
         }
         if (!(e.key in SETAS) || !a || !a.closest) return;
+        // a busca e os resultados: para baixo no campo, o primeiro; nos resultados, para cima e para baixo
+        if (e.key === "ArrowDown" && ehBusca(a)) {
+          const lista = listaDe(a);
+          const L = lista ? itensDe(lista) : [];
+          if (!L.length) return;
+          tirarDoTab();
+          e.preventDefault();
+          e.stopPropagation();
+          L[0].focus();
+          return;
+        }
+        if (naLista && (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Home" || e.key === "End")) {
+          const L = itensDe(naLista);
+          const i = L.findIndex((x) => x === a || x.contains(a));
+          if (i < 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.key === "Home") L[0].focus();
+          else if (e.key === "End") L[L.length - 1].focus();
+          else if (e.key === "ArrowDown") L[Math.min(L.length - 1, i + 1)].focus();
+          else if (i > 0) L[i - 1].focus();
+          else { const campo = buscaDe(naLista); if (campo) campo.focus(); }
+          return;
+        }
         if (a.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable]')) return;
         const g = a.closest(o.grupos);
         if (!g || (caixa && !dentro(caixa, g))) return;

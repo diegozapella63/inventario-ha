@@ -42,6 +42,9 @@ GRUPOS = [
     ("o teclado no computador (o Tab na janela, as setas nas escolhas)", [
         "gerencia-ha/gerencia/app/www/teclas.js", "inventario-ha/inventario/app/web/teclas.js",
         "economia-ha/economia/pagina/teclas.js", "correria-ha/correria/app/www/teclas.js", "odisseia/odisseia/app/www/teclas.js", *_src("teclas.js")]),
+    ("o Abrir tudo e o Fechar tudo", [
+        "gerencia-ha/gerencia/app/www/dobrartudo.js", "inventario-ha/inventario/app/web/dobrartudo.js",
+        "economia-ha/economia/pagina/dobrartudo.js", "correria-ha/correria/app/www/dobrartudo.js", "odisseia/odisseia/app/www/dobrartudo.js", *_src("dobrartudo.js")]),
     ("Mais › Sobre", _src("about.js")),
     ("a janela da Conversa", _src("chat.js")),
     ("o Falar (microfone)", _src("voice.js")),

@@ -65,15 +65,19 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
 - **Tela grande** (1000 px ou mais; o dono, com o computador): cada seção continua um cartão; a barra lateral tem também
   as telas mais usadas do Mais (os Gráficos e o Relatório; no CorrerIA, as Rondas: a escolha da ronda); os cartões que se
   repetem numa tela (os do Agora, os gráficos, as rondas) ficam em duas colunas, na ordem de sempre, e os dois de uma
-  linha com a altura do maior (o dono: "sempre respeitando quem é maior para deixar mais harmonioso"); um fechado fica só
-  com o título.
+  linha com a altura do maior (o dono: "sempre respeitando quem é maior para deixar mais harmonioso"), com os botões
+  ancorados embaixo, alinhados entre os dois (o dono: "para que entre as linhas os botões fiquem alinhados"); um fechado
+  fica só com o título. Os itens de uma lista em duas colunas têm a linha fina em pé entre as colunas (o dono: "Faltou uma
+  linha divisora entre as colunas").
 - **O alto das telas** (o dono: "os botões de chat e falar… deve ter a mesma característica"): à esquerda, o ícone do app,
   o nome com o IA na cor (21 px, condensado) e «· OLÁ, NOME» (12 px, em maiúsculas, cinza); à direita, o **Conversar**
   (o balão redondo, `message-circle`) e o **Falar** (o microfone): círculos de 44 px, o fundo na cor do app clarinha, o
   ícone de 22 px na cor do app, 8 px entre os dois; o Conversar só com o Usar IA ligado e o Falar só com uma fala para
   texto. O Falar abre o «adicionar falando» do app (o nome: «Falar: adicionar … falando»), não a Conversa. Embaixo, o
   título da tela (34 px, condensado, peso 700) com o ícone num quadrado. No computador, os dois vão com as ações da tela,
-  à direita, com o nome ao lado do ícone (o dono: "em tela grande os botões lá de cima com labels e não só o ícone"). O
+  à direita, com o nome ao lado do ícone (o dono: "em tela grande os botões lá de cima com labels e não só o ícone"), e o
+  **Adicionar** vai junto, depois deles, à direita (o dono: "No resolvia em tela grande o adicionar fica no lado direito e
+  no memória no lado esquerdo, deixa do lado direito também"); a barra lateral fica só com as telas. O
   CorrerIA, que abre na Conversa, tem o mesmo alto, com os botões dele no lugar dos dois. Embaixo do título, nenhuma linha
   de status («47 pendentes em 3 listas», «Ao vivo»; o dono: "pode eliminar para sempre essa linha… ocupa espaço
   desnecessário, em todos os apps"): só o aviso de que a conexão caiu ou de um erro, enquanto ele vale.
@@ -104,7 +108,10 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   Enter ou o Espaço escolhe: para o lado, a opção do lado; para cima e para baixo, a da linha de cima ou de baixo, na
   mesma coluna (o dono: "tecla para cima e para baixo deveria de fato subir e descer a linha"), e sem linha ali, o campo
   de antes ou o seguinte; os títulos que fecham e abrem (seções, campos, grupos, Filtros, Agrupar por) ficam fora do
-  Tab; depois de a tela ser desenhada de novo, o foco volta para o mesmo botão. Atalhos (o dono: "se eu apertar f2 ele
+  Tab; numa busca com a lista de resultados embaixo (o dono: "quando eu escrevo tipo balança e aperto para seta para
+  baixo, deveria navegar entre os itens, o tab não pode navegar dentro deles e sim somente ir para a próxima"), a seta para
+  baixo vai do campo ao primeiro resultado, as setas andam entre eles (para cima no primeiro, volta ao campo) e o Tab pula
+  a lista (o app marca a lista com `data-resultados`); depois de a tela ser desenhada de novo, o foco volta para o mesmo botão. Atalhos (o dono: "se eu apertar f2 ele
   abrir o adicionar, f4 ele clica no salvar"): o **F2** é o Adicionar do meio (o + da barra); o **F4** toca no botão
   verde da janela aberta (o Salvar, o Adicionar) ou, sem janela, no do cartão onde está o foco. Passando o mouse, o
   botão diz a tecla («Salvar (F4)»).
@@ -176,14 +183,26 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   cor do texto. O cheio é verde, `#1e8e3e` com o texto branco, o mesmo em todos os apps e fora da paleta (o dono: "esses
   botões de cores iguais quebram… pega um verde padrão que não tenha nas cores dos temas"): a escolha marcada fica na
   cor do app, e as duas não se confundem.
+- **Nova e Adicionar em laranja** (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser
+  cor laranja que não temos em nossos temas"): o botão das telas que começa uma coisa nova (**Nova lista**, **Novo
+  cômodo**, **Nova categoria**, **Adicionar item**, **Adicionar na memória**, o Adicionar do alto no computador) é cheio,
+  em `#d9480f` com o texto branco, o mesmo em todos os apps (um laranja queimado, longe do Laranja e do Coral da
+  paleta). O + da barra de baixo fica na cor do app; numa janela, o botão que grava (o Salvar, o Adicionar do pé) é o
+  verde.
+- **Passar o mouse não pinta nada** (o dono: "a borda dos botões quando passa com o mouse está estranha, bem em cima dos
+  ícones… pode tirar"): nos botões e nas linhas, nem borda, nem contorno, nem fundo ao passar o mouse; o cursor de mão
+  basta. Fica só o fundo claro das linhas da barra lateral.
 - **Apagar sempre em vermelho** (o dono: "botões de apagar devem ser sempre assim nesse tom vermelho"): todo botão que
   apaga (Apagar, Apagar tudo, Apagar lista…) tem o contorno e o texto vermelhos, com a lixeira. Na confirmação, o
   **Apagar** é o único vermelho; o **Cancelar** fica com contorno. Uma lista que se apaga item por item (as conversas)
   tem também o **Apagar todas** no fim, com a confirmação (o dono: "botão de apagar todos").
 - **Embaixo de uma chave**, uma frase do que o recurso faz (o dono: "em vez de escrever desligado, que é óbvio já que a
   chave está desligada, colocar o que o recurso faz"); nunca «Ligado» nem «Desligado».
+- Numa janela, o botão do pé (o Salvar, o Adicionar) fica na largura da janela, também no computador (o dono: "deixa
+  aquele botão de salvar assim preenchendo a largura da tela que já fica top").
 - Botões de ação na largura do cartão no celular (dois lado a lado dividem a linha); no computador, numa linha embaixo do
-  texto, à direita, com 280 px cada (o modelo é o **Adicionar na memória** do CorrerIA; o dono: "em nova linha mas à
+  texto, à direita, com 280 px cada (o dono: "Botões devem ter a mesma largura": os do quadro recuado também, alinhados
+  pela direita com os do cartão) (o modelo é o **Adicionar na memória** do CorrerIA; o dono: "em nova linha mas à
   direita, gostei"). O botão de uma linha de opção (o **Baixar CSV**) fica à direita da linha, também com 280 px; o
   **Nova <coisa>** fica na largura do cartão. Botões lado a lado com o mesmo tamanho e alinhados; nada torto nem cortado.
 - Nas janelas, cada campo fecha pelo título (o aparelho lembra); fechado, o escolhido ou escrito aparece ao lado do
@@ -231,7 +250,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Agrupar por**: fora dos Filtros; as escolhas numa barra só, do mesmo tamanho (com o ícone; sem ele onde não cabe); de
   início, a escolha que mais ajuda naquela tela (um **Nenhum**, onde houver, fica por último). Só aparece com duas
   escolhas ou mais (o dono: "não faz sentido mostrar o agrupar por se só tem 1"): com uma só, os grupos dela ficam, sem o
-  bloco.
+  bloco. Com qualquer número de itens, mesmo um (o dono: "O agrupar por deve sempre aparecer, mesmo quando só tem 1
+  item").
 - **Nova coisa no fim da lista** (o dono: "faz no mesmo padrão da ronda que lá embaixo tem um botão de adicionar"): o
   **Adicionar** do meio sabe onde está ("o sistema precisa ser inteligente"): numa tela que lista o que se cria no app
   (listas, rondas, categorias, blocos), ele cria uma dessas; numa lista de tarefas, uma tarefa nela. Onde o + da barra já
@@ -239,7 +259,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   padrão lá embaixo"; para todos: "Sim"); ele aparece só com a lista vazia. Onde o + faz outra coisa (a Nova oportunidade
   do GerencIA, o Novo remédio da CronologIA) ou não há a barra (a Nova ronda do CorrerIA), o botão fica no fim, com o +, na
   largura do cartão. O modelo é a **Nova lista** do ResolvIA (o dono: "gostei do padrão do ResolvIA, considera ele como o
-  padrão"): um botão com contorno, o texto na cor do texto, dentro do cartão da lista; nunca uma linha da lista.
+  padrão"): um botão cheio em laranja (veja **Nova e Adicionar em laranja**), dentro do cartão da lista; nunca uma linha
+  da lista.
 - A linha da contagem, logo antes da lista: à esquerda a contagem (e a soma, onde há valor), em 15 px, cinza; à direita o
   **Selecionar**, na cor do app, com o ícone.
 - Cada grupo: o ícone num quadrado de 36 px (na cor da lista ou da categoria; senão, na do app), o nome em 20 px
@@ -253,6 +274,16 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   Memória da IA) e as **Configurações** têm o campo de busca no alto da lista, sempre à vista, com a lupa dentro. Ele filtra
   enquanto se escreve, sem acento nem maiúscula, e diz quando nada casa. Nas Configurações, procura nos cartões de todas as
   abas. O X limpa o campo, e a lista volta inteira.
+- **O X no fim de toda busca** (o dono: "Cadê o x no final das buscas… quando eu começo a digitar?"; "Documentar isso
+  como padrão"): todo campo de busca, de qualquer tela ou janela, tem o X no fim. Ele aparece assim que há algo escrito,
+  também com o teclado fechado, e some com o campo vazio; um toque limpa o campo e a lista volta inteira. Onde o app não
+  desenha um X próprio, é o do próprio campo (`input type="search"`), pintado igual em todos os apps: o X cinza, com 36 px
+  de toque.
+- **Abrir tudo e Fechar tudo** (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO,
+  no resolvia isso vale para dentro das listas, vale para o agora, o buscar"; no CorrerIA, "quadros, rondas, gráficos,
+  editar rondas, editar quadros"): à direita, embaixo da busca ou na linha da contagem, na cor do app, sem caixa, com o
+  ícone: **Fechar tudo** com algum cartão ou grupo aberto, **Abrir tudo** com todos fechados; com menos de dois, não
+  aparece. O `dobrartudo.js`, igual em todos os apps, toca em cada título, e o aparelho lembra como sempre.
 - **Setas** de tudo o que fecha e abre (seções, campos, grupos, Filtros, Agrupar por): a mesma seta (chevron), cinza;
   aberto, aponta para baixo; fechado, para o lado (direita); nunca para cima.
 
@@ -266,7 +297,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   backup"): **Salvar**, **Cancelar**, **Apagar**, **Desfazer**, **Fechar**; **Nova <coisa>** (o + no fim da lista);
   **Criar backup**, **Ver backups**, **Ver versões**, **Restaurar**, **Escolher arquivo**, **Baixar CSV**, **Baixar JSON**,
   **Baixar ZIP**, **Apagar tudo**; **Selecionar**, **Alterar**, **Todos**; **Descartar** (sair sem salvar); **Adicionar na memória** (o botão da Memória da
-  IA, com o +). Uma palavra nova que vale em mais de um app entra nesta lista.
+  IA, com o +); **Abrir tudo** e **Fechar tudo**. Uma palavra nova que vale em mais de um app entra nesta lista.
 - O CorrerIA é descrito como os apps «no WhatsApp e em qualquer IA com MCP» (o dono: "serve para WhatsApp e qualquer
   agente com MCP, não só Claude e Gemini"): nada de citar uma IA pelo nome como se fosse a única.
 
@@ -345,7 +376,8 @@ A lista fica em `tools/iguais.py` (também igual em todos): `python3 tools/iguai
 lado (`../resolvia-ha`, …) e o GitHub confere a cada push (job **Arquivos iguais aos dos outros apps**, que baixa os
 outros apps). Mudou um arquivo da lista? Copie para os outros do grupo e publique todos. Um arquivo que passa a ser igual
 entra em `GRUPOS`, aqui e nas cópias. Hoje: este `PADROES.md`, as caixas de seleção (`selectsheet.js`), os campos que
-aumentam (`textareas.js`), o tema do Home Assistant (`hatema.js`), o teclado no computador (`teclas.js`), a Memória da IA (`memoria_ia.py`, `memoria-ia.js`), o
+aumentam (`textareas.js`), o tema do Home Assistant (`hatema.js`), o teclado no computador (`teclas.js`), o Abrir tudo
+e o Fechar tudo (`dobrartudo.js`), a Memória da IA (`memoria_ia.py`, `memoria-ia.js`), o
 Sobre, a Conversa, o Falar, a cor e a Cor do dia, o Uso da IA, o PDF, o ZIP e as ligações com o Home Assistant e o CorrerIA.
 
 ## Como rodar cada app

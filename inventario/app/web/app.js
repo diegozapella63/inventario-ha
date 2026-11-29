@@ -968,7 +968,7 @@
         ${voiceReady() && itensOn() ? `<button type="button" class="mic-top" data-act="voice" aria-label="Falar: adicionar itens falando" title="Falar">${ic("mic")}<span class="top-lbl">Falar</span></button>` : ""}
         ${r.name !== "room" ? `<div class="top-actions">
           ${aiOn() && itensOn() ? `<button type="button" class="btn wide" data-act="catalog">${ic("scan")}Catalogar itens com IA</button>` : ""}
-          <button type="button" class="btn primary wide" data-act="item-new">${ic("plus")}Adicionar item</button></div>` : ""}
+          <button type="button" class="btn nova wide" data-act="item-new">${ic("plus")}Adicionar item</button></div>` : ""}
       </div>
       ${up ? `<a class="uplink" href="${up[0]}">${ic("back", "sm")}${up[1]}</a>` : ""}
       ${title ? `<h1 class="page-title">${PAGE_IC[r.name] ? `<span class="sec-ic" aria-hidden="true">${ic(PAGE_IC[r.name])}</span>` : ""}${esc(title)}</h1>` : ""}
@@ -1247,7 +1247,7 @@
     ${itensOn() ? `<section class="sec">
       <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
       <ul class="rows">${D.rooms.map((r) => roomRow(r, maxRoom)).join("")}</ul>
-      ${D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}
+      ${D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn nova room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}
     </section>` : ""}
     ${D.bensItems.length ? `<section class="sec" id="home-bens">
       <div class="sec-h"><h2>${secIc("home")}Bens</h2><a class="aside" href="#/bens">Ver todos</a></div>
@@ -1282,7 +1282,7 @@
       </div>
       <div class="rhead-actions">
         <!-- 1.122.2 (o dono: "Sim", tirar o Adicionar item do alto do cômodo): no celular, o + da barra faz os dois; ficam só no computador, sem a barra -->
-        <button type="button" class="btn primary so-pc" data-act="item-new" data-room="${esc(id)}" aria-label="Adicionar item">${ic("plus")}<span>Adicionar<span class="lbl-x"> item</span></span></button>
+        <button type="button" class="btn nova so-pc" data-act="item-new" data-room="${esc(id)}" aria-label="Adicionar item">${ic("plus")}<span>Adicionar<span class="lbl-x"> item</span></span></button>
         ${aiOn() ? `<button type="button" class="btn so-pc" data-act="catalog" data-room="${esc(id)}" aria-label="Catalogar itens com IA">${ic("scan")}<span class="lbl">Catalogar itens com IA</span><span class="lbl-short">Catalogar</span></button>` : ""}
         <button type="button" class="btn" data-act="room-edit" data-room="${esc(id)}" aria-label="Editar cômodo">${ic("edit")}<span class="lbl">Editar cômodo</span></button>
       </div>
@@ -1303,7 +1303,7 @@
     const all = D.byRoom.get(id) || [];
     if (!all.length) {
       return `<div class="empty">${emptyMark()}<h2>Nenhum item aqui ainda</h2>
-        <div class="acts"><button class="btn primary" data-act="item-new" data-room="${esc(id)}">${ic("plus")}Adicionar item</button>
+        <div class="acts"><button class="btn nova" data-act="item-new" data-room="${esc(id)}">${ic("plus")}Adicionar item</button>
         ${aiOn() ? `<button class="btn" data-act="catalog" data-room="${esc(id)}">${ic("scan")}Catalogar itens com IA</button>` : ""}</div></div>`;
     }
     const toks = tokens(roomFilter[id] || "");
@@ -1312,7 +1312,7 @@
     // 1.109.0 (o dono: "cadê a opção de agrupar?", no cômodo): Agrupar por Zona (com as zonas ligadas), Categoria ou Nenhum;
     // cada grupo com o ícone, o nome, quantos e o valor, que fecha pelo nome (o aparelho lembra)
     const ops = comodoOpcoes(), como = comodoComo();
-    const barra = all.length > 1 ? agruparHtml("comodo-agrupar", ops, como, "comodo-agrupar") : "";
+    const barra = all.length ? agruparHtml("comodo-agrupar", ops, como, "comodo-agrupar") : ""; // 1.127.0 (o dono: "O agrupar por deve sempre aparecer, mesmo quando só tem 1 item")
     const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { toks, mode: "room" })).join("")}</ul>`;
     if (!como) return `${barra}<section class="zone">${linhas(list)}</section>`;
     const groups = new Map();
@@ -1332,7 +1332,7 @@
   // -- Bens (Mais > Bens): Imóveis, Veículos e Outros, cada grupo com o total
   function viewBens() { // com bens, adicionar é o + de baixo (ou o Adicionar do alto, no computador): sem botão repetido
     const rid = D.bens ? D.bens.id : BENS_NEW;
-    const add = `<button type="button" class="btn primary" data-act="item-new" data-room="${esc(rid)}">${ic("plus")}Adicionar bem</button>`;
+    const add = `<button type="button" class="btn nova" data-act="item-new" data-room="${esc(rid)}">${ic("plus")}Adicionar bem</button>`;
     if (!D.bensItems.length) {
       return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nenhum bem ainda</h2>
         <p>Casa, apartamento, terreno, carro, moto: o que tem valor e fica fora de casa.</p><div class="acts">${add}</div></div></div>`;
@@ -1415,7 +1415,7 @@
         <div class="dlg-b"><div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" data-vq autocomplete="off" enterkeyhint="search" placeholder="Procurar item" aria-label="Procurar item">
           <button type="button" class="busca-x" data-vq-x aria-label="Limpar a busca" hidden>${ic("close", "sm")}</button></div>
           <p class="muted busca-nada" data-vq-nada hidden>Nenhum item com esse nome.</p>
-          <ul class="nlist venda-esc">${its.map((it) => `<li data-t="${esc(dobra(`${it.name} ${onde(it)}`))}"><button type="button" class="nrow" data-vid="${esc(it.id)}"><span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(onde(it))}</span></span>${ic("chev", "sm")}</button></li>`).join("")}</ul></div></div>`,
+          <ul class="nlist venda-esc" data-resultados>${its.map((it) => `<li data-t="${esc(dobra(`${it.name} ${onde(it)}`))}"><button type="button" class="nrow" data-vid="${esc(it.id)}"><span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(onde(it))}</span></span>${ic("chev", "sm")}</button></li>`).join("")}</ul></div></div>`,
     });
     const dlg = entry.dlg, inp = $("[data-vq]", dlg), x = $("[data-vq-x]", dlg), nada = $("[data-vq-nada]", dlg);
     const filtra = () => {
@@ -1547,7 +1547,7 @@
     if (!D.consItems.length) {
       return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nenhum consumível ainda</h2>
         <p>Pasta térmica, creme de massagem, pilhas: o que se gasta e se compra de novo.</p>
-        <div class="acts"><button type="button" class="btn primary" data-act="item-new" data-room="${esc(consId())}">${ic("plus")}Adicionar consumível</button></div></div></div>`;
+        <div class="acts"><button type="button" class="btn nova" data-act="item-new" data-room="${esc(consId())}">${ic("plus")}Adicionar consumível</button></div></div></div>`;
     }
     // 1.91.0 (o dono: "agrupamento por cômodo e categoria e opção de retrair"): Agrupar por Categoria ou, com Consumíveis por
     // cômodo, por Cômodo (o de vários cômodos aparece em cada um; os sem cômodo, no fim); cada grupo fecha pelo título e o aparelho lembra.
@@ -1670,7 +1670,7 @@
       </div>
       ${buscaAgrupar(q)}
     </section>
-    <div id="results">${resultsHtml(q)}</div>`;
+    <div id="results" data-resultados>${resultsHtml(q)}</div>`;
   }
   /** 1.110.0 (PADROES.md): o Filtros fechado diz o que está escolhido (o tipo, o cômodo e a categoria; a ordem não). */
   function filtrosVal(q, TIPOS, tipo, F) {
@@ -1999,7 +1999,7 @@
   function viewRooms() {
     if (!D.rooms.length) {
       return `<div class="empty">${emptyMark()}<h2>Nenhum cômodo ainda</h2>
-        <div class="acts"><button type="button" class="btn primary" data-act="room-new">${ic("plus")}Novo cômodo</button></div></div>`;
+        <div class="acts"><button type="button" class="btn nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div></div>`;
     }
     const org = roomsOrganize, last = D.rooms.length - 1;
     const rows = D.rooms.map((r, i) => {
@@ -2022,7 +2022,7 @@
     ${org ? `<p class="rooms-hint">A ordem vale também para o relatório.</p>` : ""}
     <ul class="ilist rooms">${rows}</ul>
     ${/* 1.122.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): o Novo cômodo só sem nenhum cômodo */ ""}
-    ${org || D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}`;
+    ${org || D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn nova room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}`;
   }
 
   // -- dados e ajustes
@@ -2159,7 +2159,7 @@
   }
   function viewCharts() {
     if (!D.pat.length && consChart()) return `<div class="mscreen charts">${consChart()}</div>`;
-    if (!D.pat.length) return `<div class="empty"><h2>Nada para mostrar ainda</h2><p>Cadastre itens para ver os gráficos.</p><div class="acts"><button class="btn primary" data-act="item-new">${ic("plus")}Adicionar item</button></div></div>`;
+    if (!D.pat.length) return `<div class="empty"><h2>Nada para mostrar ainda</h2><p>Cadastre itens para ver os gráficos.</p><div class="acts"><button class="btn nova" data-act="item-new">${ic("plus")}Adicionar item</button></div></div>`;
     const c = chartData(), T = c.total;
     const stat = (label, value, sub = "") => `<div class="kpi"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
     const bmax = Math.max(...c.bands.map((b) => b.n), 1);
@@ -2349,9 +2349,11 @@
     // 1.121.0: com algo escrito no campo, os cartões de todas as abas, um embaixo do outro, sem as abas
     if (temBusca("config")) return `<div class="more-anchor" aria-hidden="true"></div>
     ${campoBusca("config", "Procurar nas configurações", "Nenhuma configuração com isso.")}
+    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#mp" hidden></button></div>
     <div class="more-panel config-tudo" id="mp">${ALL_TABS.map(([k]) => bodies[k]()).join("")}</div>`;
     return `<div class="more-anchor" aria-hidden="true"></div>
     ${campoBusca("config", "Procurar nas configurações", "Nenhuma configuração com isso.")}
+    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#mp" hidden></button></div>
     <div class="tabs-wrap"><div class="more-tabs" role="tablist" aria-label="Seções de Configurações">
       ${moreTabs().map(([k, l, i]) => `<button type="button" role="tab" id="mt-${k}" aria-controls="mp" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-act="more-tab" data-tab="${k}">${ic(i, "sm")}<span>${l}</span></button>`).join("")}
     </div><span class="tabs-fim esq" aria-hidden="true">${ic("back", "sm")}</span><span class="tabs-fim dir" aria-hidden="true">${ic("chev", "sm")}</span></div>
@@ -3508,7 +3510,7 @@
       const n = D.catTotals.get(k)?.count || 0;
       return `<button type="button" class="catrow" data-act="cat-open" data-cat="${esc(k)}"><span class="cat-tile" data-accent="${esc(corCat(k))}">${ic("tag")}</span>
         <span class="mb"><b>${esc(v)}</b><span>${n ? plural(n, cons ? "consumível" : "item", cons ? "consumíveis" : "itens") : cons ? "Nenhum consumível" : "Nenhum item"}</span></span>${ic("chev", "sm")}</button>`;
-    }).join("") + (!pares.length || ambas || cons !== doMais ? `<div class="nova-fim"><button type="button" class="btn nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>` : "");
+    }).join("") + (!pares.length || ambas || cons !== doMais ? `<div class="nova-fim"><button type="button" class="btn nova nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>` : "");
     return `${campoBusca("cats", "Procurar categoria", "Nenhuma categoria com esse nome.")}
     <section class="panel" id="p-cats">
       <h2>${secIc("tag")}Categorias de itens <span class="cnt">${CATS.length}</span></h2>
@@ -3596,7 +3598,7 @@
     const lista = (r && r.lista) || [];
     slot.innerHTML = `<label class="field mem-campo"><span class="lbl">${oti("edit")}O que lembrar</span>
         <textarea class="input" id="mem-texto" rows="1" maxlength="240" placeholder="Creme é sempre da categoria Higiene"></textarea></label>
-      <div class="sec-acao"><button class="btn primary" data-act="mem-add">${ic("plus")}Adicionar na memória</button></div>
+      <div class="sec-acao"><button class="btn nova" data-act="mem-add">${ic("plus")}Adicionar na memória</button></div>
       ${lista.length > 1 ? campoBusca("mem", "Procurar na memória", "Nenhuma frase com isso.") : ""}
       ${lista.length ? `<ul class="opts mem-lista">${lista.map((x) => `<li><div class="ot"><b>${esc(x.texto)}</b><span>${esc([shortDateTime(x.em), x.app, x.quem].filter(Boolean).join(" · "))}</span></div>
         <div class="oa"><button class="btn icon" data-act="mem-del" data-mid="${esc(x.id)}" aria-label="Apagar">${ic("trash")}</button></div></li>`).join("")}</ul>` : ""}`;
@@ -3961,7 +3963,7 @@
         cls: "modal", label: "Buscar foto na internet",
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("search", `Buscar foto na internet`)}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
           <div class="dlg-b"><form class="wq" data-wq><label class="sr" for="wq">O que buscar</label>
-            <input id="wq" class="input" name="q" value="${esc(name)}" maxlength="200" autocomplete="off" enterkeyhint="search">
+            <input id="wq" class="input" type="search" name="q" value="${esc(name)}" maxlength="200" autocomplete="off" enterkeyhint="search">
             <button type="submit" class="btn" data-go>${ic("search")}<span class="lbl">Buscar</span></button></form>
             <div data-slot="web" aria-live="polite"></div></div>
           <div class="dlg-f"><span class="grow"></span><button type="button" class="btn ghost" data-x>${ic("close")}Cancelar</button>
@@ -4654,7 +4656,7 @@
       <div class="dlg-b">
         <div data-slot="gallery">${(it.photos || []).length ? galleryHtml(it, 0)
           : `<div class="gal"><div class="gal-none">${ic("image", "lg")}<span>Sem foto</span><div class="gal-acts">
-              <button type="button" class="btn sm" data-act="item-edit" data-id="${esc(it.id)}">${ic("plus", "sm")}Adicionar foto</button>
+              <button type="button" class="btn nova sm" data-act="item-edit" data-id="${esc(it.id)}">${ic("plus", "sm")}Adicionar foto</button>
               ${aiOn() ? `<button type="button" class="btn sm" data-act="web-photo" data-id="${esc(it.id)}">${ic("search", "sm")}Buscar na internet</button>` : ""}</div></div></div>`}</div>
         <div class="ihead"><h1>${esc(it.name)}</h1>
           <div class="ival">${room.kind === "consumiveis" // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
@@ -4685,7 +4687,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         ${S.resolvia && room.kind !== "consumiveis" ? `<div class="inews itasks" data-slot="item-tarefas">
           <h3 class="inews-h">${ic("checks")}Tarefas no ResolvIA</h3>
           <div data-slot="tarefas-lista" aria-live="polite">${tarefasHtml(it)}</div>
-          <button type="button" class="btn" data-act="tarefa-nova" data-id="${esc(it.id)}">${ic("plus")}Nova tarefa</button></div>` : ""}
+          <button type="button" class="btn nova" data-act="tarefa-nova" data-id="${esc(it.id)}">${ic("plus")}Nova tarefa</button></div>` : ""}
         ${S.economia && room.kind === "consumiveis" ? `<div class="inews itasks icompras" data-slot="item-compras">
           <h3 class="inews-h">${ic("receipt")}Compras no EconomIA</h3>
           <div data-slot="compras-lista" aria-live="polite">${comprasHtml(it)}</div></div>` : ""}
@@ -5399,7 +5401,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (ed) return `<div class="chat-ed">${edHead("prontas", "edit", `Perguntas prontas (${ed.list.length})`, shut.has("prontas"))}
           ${shut.has("prontas") ? "" : `${ed.list.map((q, i) => `<div class="chat-ed-row"><textarea class="chat-ed-txt" data-ed-q="${i}" rows="${Math.min(4, Math.max(1, Math.ceil(q.length / 32)))}" maxlength="120" enterkeyhint="done" data-size="off" aria-label="Mudar “${esc(q)}”">${esc(q)}</textarea><button type="button" class="btn ghost icon" data-ed-rm="${i}" aria-label="Tirar “${esc(q)}”" title="Tirar">${ic("close", "sm")}</button></div>`).join("")}
           <div class="chat-ed-new"><input class="input" data-ed-in maxlength="120" placeholder="Nova pergunta" aria-label="Nova pergunta" enterkeyhint="done" value="${esc(ed.draft || "")}">
-            <button type="button" class="btn" data-ed-add>${ic("plus")}Adicionar</button></div>`}
+            <button type="button" class="btn nova" data-ed-add>${ic("plus")}Adicionar</button></div>`}
           ${((more) => (more.length ? `${edHead("mais", "spark", `Mais perguntas (${more.length})`, shut.has("mais"), " chat-ed-mais")}
             ${shut.has("mais") ? "" : more.map((q) => `<button type="button" class="chat-ed-row chat-ed-modelo" data-ed-put="${esc(q)}" aria-label="Pôr “${esc(q)}”"><span>${esc(q)}</span><span class="chat-ed-mais-ic">${ic("plus", "sm")}</span></button>`).join("")}` : ""))(
             chatModels(sc).filter((q) => !ed.list.includes(q)))}
@@ -6770,6 +6772,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   }
   // 1.122.0 (o dono: "fui tentando usar tab… a seta para o lado não mexe", no computador): as setas nas escolhas e o Tab com
   // uma parada por campo, na janela aberta (o teclas.js, o mesmo em todos os apps)
+  if (window.dobrarTudo) window.dobrarTudo.observar(document); // 1.127.0 (o dono: "algum atalho para expandir e retrair TUDO"): o Abrir tudo e o Fechar tudo
   if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: "dialog[open]:not(.ss-wrap)", grupos: ".pick-grid, .seg, .chips, .swatches, [role=radiogroup], [role=group]", adicionar: ".tabbar .tab-add" });
   if (!PREVIEW || window.INV_BACKEND) boot();
   else window.INV_BOOT = boot;

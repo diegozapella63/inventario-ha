@@ -150,7 +150,10 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
 ::selection { background: var(--tag); color: var(--tag-ink); }
 [hidden] { display: none !important; }
-input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+/* O X no fim de toda busca (o dono: "Cadê o x no final das buscas… quando eu começo a digitar?"; o PADROES.md): o do próprio
+   campo, à vista com algo escrito, também com o teclado fechado; onde o app desenha o X dele, o do campo fica escondido */
+input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; flex: none; width: 36px; height: 36px; margin: -8px -10px -8px 4px; opacity: 1; pointer-events: auto; cursor: pointer; background: var(--muted); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / 18px 18px no-repeat; }
 .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .ic.sm { width: 16px; height: 16px; }
@@ -224,7 +227,6 @@ button.side-room:hover { color: var(--ink); }
   display: inline-flex; align-items: center; gap: 4px; margin: 12px 0 0 -6px; padding: 6px 10px 6px 4px; border-radius: var(--r-sm);
   color: var(--ink-2); font-weight: 500; text-decoration: none;
 }
-.uplink:hover { background: var(--surface-2); color: var(--ink); }
 .page-title { margin: 4px 0 0; font: 700 clamp(34px, 8vw, 46px)/1.02 var(--font-c); letter-spacing: 0; }
 .page-title:has(> .sec-ic) { display: flex; align-items: center; gap: 12px; }
 .page-title > .sec-ic { width: 42px; height: 42px; border-radius: 12px; }
@@ -266,18 +268,18 @@ button.side-room:hover { color: var(--ink); }
   font: 500 15px/1 var(--font); text-decoration: none; white-space: nowrap; user-select: none;
   transition: background-color 0.15s, border-color 0.15s;
 }
-.btn:hover { border-color: var(--ink-2); }
 .btn:active { transform: translateY(1px); }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
 .btn.primary { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
 .btn.primary:hover { background: color-mix(in srgb, var(--acao, #1e8e3e) 88%, #000); }
+/* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não temos em
+   nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
+button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; color: #fff; font-weight: 600; }
 .btn.dark { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .btn.ghost { border-color: transparent; background: transparent; }
-.btn.ghost:hover { background: var(--surface-2); }
 /* PADROES.md: Apagar sempre em vermelho, o contorno e o texto (também na confirmação) */
 .btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
-.btn.danger:hover { border-color: var(--danger); background: var(--danger-soft); }
 .btn.icon { width: 40px; padding: 0; }
 .btn.sm { height: 34px; padding: 0 12px; font-size: 14px; }
 .btn.sm.icon { width: 34px; }
@@ -591,7 +593,6 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 14px; row-gap: 8px; align-items: center;
   padding: 13px 6px 14px; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit;
 }
-a.rrow:hover, button.rrow:hover { background: var(--surface-2); }
 button.rrow { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font: inherit; }
 .rrow .mt { grid-row: span 2; align-self: start; margin-top: 1px; min-width: 52px; justify-content: flex-start; }
 .rrow .rn { font-weight: 500; font-size: 17px; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -609,7 +610,6 @@ button.rrow { width: 100%; border: 0; border-bottom: 1px solid var(--line); back
   display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 14px; align-items: center;
   padding: 10px 6px; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; min-height: 76px;
 }
-.irow:hover { background: var(--surface-2); }
 .thumb {
   width: 56px; height: 56px; border-radius: var(--r-sm); object-fit: cover; background: var(--line);
   display: grid; place-items: center; color: var(--faint); overflow: hidden;
@@ -636,7 +636,6 @@ mark { background: var(--tag-soft); color: inherit; border-radius: 2px; padding:
 .rooms-hint { margin: -2px 0 14px; color: var(--muted); font-size: 14px; max-width: 64ch; }
 .croom .meta .rc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .croom .thumb .ic { width: 24px; height: 24px; }
-div.croom:hover { background: none; }
 .croom .ra { display: flex; gap: 6px; }
 .croom.moved { animation: moved 1.1s ease-out; }
 @keyframes moved { from { background: var(--tag-soft); } }
@@ -690,7 +689,6 @@ div.croom:hover { background: none; }
   color: #fff; font: 600 12px/1 var(--font); letter-spacing: 0.01em;
 }
 .strip .ph.add { display: grid; place-items: center; align-content: center; gap: 6px; background: transparent; border: 1.5px dashed var(--line-2); color: var(--muted); font-size: 14px; font-weight: 500; }
-.strip .ph.add:hover { border-color: var(--ink-2); color: var(--ink); }
 @media (max-width: 560px) { .strip .ph { width: 120px; } }
 
 .filterbar { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
@@ -909,7 +907,6 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .wimg { display: grid; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--muted); font-size: 13px; text-align: center; }
 .wimg img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 5px; }
 .wimg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wimg:hover { border-color: var(--ink-2); }
 .wimg[aria-checked="true"] { border-color: var(--tag-edge); box-shadow: 0 0 0 3px var(--tag); color: var(--ink); font-weight: 600; }
 .wtip { font-size: 13px; margin: 12px 0 0; }
 /* novidades do produto */
@@ -943,7 +940,6 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .njob .btn { justify-self: start; }
 .nlist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .nrow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.nrow:hover { background: var(--surface-2); }
 .nrow .nb { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .nrow b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nrow .nm { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -955,7 +951,6 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .news-out .nlist { margin-top: 8px; }
 .nlist > li:last-child > .nrow { border-bottom: 0; } /* sem a linha do fim: a próxima seção já começa com o cabeçalho */
 .nrow.static { cursor: default; }
-.nrow.static:hover { background: none; }
 .nrow.static .switch { flex: none; }
 /* Apps detectados (1.58.0): uma sub-opção de Apps do celular, num quadro recuado logo abaixo dela; cada app com o nome, de
    quem é, o Ver novidades (um botão como os outros, do tamanho do texto) e a chave; os desligados no fim, em Inativos (n) */
@@ -1070,7 +1065,6 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
   aspect-ratio: 1; border-radius: var(--r); border: 1.5px dashed var(--line-2); background: transparent; color: var(--ink-2);
   display: grid; place-items: center; align-content: center; gap: 6px; font-size: 13px; font-weight: 500; padding: 6px; text-align: center;
 }
-.phs .add:hover { border-color: var(--ink-2); background: var(--surface-2); }
 .phs .ph-dica { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; min-width: 0; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); font-size: 14px; line-height: 1.35; }
 .phs .ph-dica .ic { flex: none; color: var(--tag-text); }
 .drop { border-radius: var(--r-lg); transition: outline-color 0.15s; outline: 2px dashed transparent; outline-offset: 6px; }
@@ -1129,7 +1123,6 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .viewer .vtop .cap { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .viewer .vtop .pos { color: #9aa3ad; font-size: 14px; }
 .viewer .btn { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); color: #eef0f2; }
-.viewer .btn:hover { border-color: rgba(255, 255, 255, 0.5); }
 .viewer .btn.primary { background: var(--acao, #1e8e3e); color: #fff; border-color: transparent; }
 /* a foto ocupa a área dela e se ajusta dentro (contain): nunca passa por cima do painel de baixo */
 .viewer .vimg { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; min-width: 0; padding: 0 8px 8px; touch-action: pan-y pinch-zoom; }
@@ -1216,7 +1209,7 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .dur-outra .field { margin: 0; }
 .hbars { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .hbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 7px; padding: 12px 4px 13px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
-.hbar:hover, .hbar:focus-visible { background: var(--surface-2); }
+.hbar:focus-visible { background: var(--surface-2); }
 .hb-t { min-width: 0; display: flex; align-items: baseline; gap: 8px; }
 .hb-t .mt { align-self: center; flex: none; }
 .hb-t b { flex: 0 1 auto; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -1748,3 +1741,9 @@ dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px 
 .rhead + .filterbar { margin: 0 0 14px; }
 .rhead + .filterbar .search { max-width: none; }
 .rhead + .filterbar .search .input { height: var(--altura); width: 100%; }
+
+/* PADROES.md (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o Abrir tudo e o
+   Fechar tudo (o dobrartudo.js, o mesmo em todos os apps), na cor do app, sem caixa, à direita */
+.dobrar-linha { display: flex; justify-content: flex-end; margin: -4px 0 4px; }
+.dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--tag-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dobrar-tudo[hidden] { display: none; }
