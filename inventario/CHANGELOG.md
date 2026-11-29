@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.120.2
+
+- Gravando, o **Voltar** do celular só para de gravar: a janela continua aberta.
+- Com o menu do clipe aberto na Conversa, o **Voltar** fecha só o menu.
+- O teclado só abre quando você toca num campo. Abrir uma janela, a Conversa ou um formulário não abre mais o teclado sozinho.
+- No **Falar**, ouvindo, embaixo só o **Pronto**; o X e o Voltar fecham.
+
 ## 1.120.1
 
 - **Nova conversa** não abre mais o teclado no celular.

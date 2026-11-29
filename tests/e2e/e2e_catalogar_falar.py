@@ -161,6 +161,15 @@ async def body(r, p):
     # -- Falar com IA (simulada)
     ctx, pg = await r.page(b, "cel", "dark", accent="lilas", perms=["microphone"])
     await r.open(pg, "#/", ".tag")
+    # 1.120.2 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
+    # gravar"): o Voltar do celular só para a gravação; a janela do Falar continua aberta
+    await pg.click(".mic-top")
+    await pg.wait_for_selector(".voice.on", timeout=8000)
+    await pg.go_back()
+    await pg.wait_for_function("!document.querySelector('.voice.on')", timeout=4000)
+    r.eq(await pg.locator('[data-ct="cancel"]').count(), 1, "Voltar gravando: a janela do Falar continua aberta")
+    await pg.go_back()
+    await pg.wait_for_function("!document.querySelector('[data-ct=\"cancel\"]')", timeout=4000)
     await pg.click(".mic-top")
     await pg.wait_for_selector(".voice.on", timeout=8000)
     r.check(True, "o microfone abre e já ouve")
@@ -205,9 +214,11 @@ async def body(r, p):
     await pg.click('[data-ct="back"]')
     await pg.wait_for_selector(".voice.on", timeout=8000)
     r.check(True, "Falar de novo volta a ouvir")
-    await pg.click('.dlg-f [data-ct="cancel"]')
+    # 1.120.2 (o dono: "tirar o botão cancelar dessa parte em todos os apps"): ouvindo, embaixo só o Pronto; o X fecha
+    r.eq([t.strip() for t in await pg.locator(".dlg-f .btn").all_inner_texts()], ["Pronto"], "ouvindo: só o Pronto embaixo")
+    await pg.click('.dlg-h [data-ct="cancel"]')
     await pg.wait_for_timeout(300)
-    r.eq(await pg.locator("dialog[open]").count(), 0, "Cancelar enquanto ouve fecha sem perguntar")
+    r.eq(await pg.locator("dialog[open]").count(), 0, "o X enquanto ouve fecha sem perguntar")
     await ctx.close()
 
     # -- IA desligada: o Falar some junto (sem o microfone no alto); Adicionar fica com item e bem (e, sem bens, vai direto ao item)

@@ -565,7 +565,7 @@
     LS.set("campos", [...shut]);
     dobrarCampos(l.closest("dialog") || document);
   }
-  function openDialog({ cls = "modal", html, routed = false, guard = null, onClose = null, label = "" }) {
+  function openDialog({ cls = "modal", html, routed = false, guard = null, onClose = null, label = "", back = null }) {
     const dlg = document.createElement("dialog");
     dlg.className = cls;
     if (label) dlg.setAttribute("aria-label", label);
@@ -580,7 +580,7 @@
     for (const ev of ["click", "input"]) dlg.addEventListener(ev, seguir);
     dlg.addEventListener("change", seguir);
     document.body.append(dlg);
-    const entry = { dlg, routed, guard, onClose, closing: false, awaitingPop: false };
+    const entry = { dlg, routed, guard, onClose, back, closing: false, awaitingPop: false };
     stack.push(entry);
     if (!routed) { try { history.pushState({ invModal: stack.length }, ""); entry.pushed = true; } catch { entry.pushed = false; } }
     dlg.addEventListener("cancel", (e) => { e.preventDefault(); requestClose(entry); });
@@ -651,6 +651,9 @@
     const top = stack[stack.length - 1];
     if (!top || top.routed) return;
     if (top.awaitingPop) { finalize(top); return; }
+    // 1.120.2 (o PADROES.md; o dono: "se eu clico em voltar enquanto está gravando não deve sair do app, só deve parar de
+    // gravar"): a janela que está gravando só para a gravação e continua aberta
+    if (top.back && top.back()) { try { history.pushState({ invModal: stack.length }, ""); } catch { top.pushed = false; } return; }
     if (top.guard) { try { history.pushState({ invModal: stack.length }, ""); } catch { top.pushed = false; } requestClose(top); return; }
     finalize(top);
   });
@@ -5155,6 +5158,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <span data-slot="pri"></span></div>
         </form></div>`,
       onClose: () => { if (rec) { rec.cancel(); rec = null; } },
+      // e com o menu do clipe (ou as perguntas prontas) aberto, o Voltar fecha só ele ("se cliquei no botão anexos e clico em
+      // voltar, ele deve fechar a parte de anexos e não sair da tela")
+      back: () => {
+        if (rec) { rec.cancel(); rec = null; pri(); return true; }
+        if (U.menu || U.quick || U.ed) { Object.assign(U, { menu: false, quick: false, ed: null }); redraw(); return true; }
+        return false;
+      },
     });
     const dlg = entry.dlg, box = $('[data-slot="msgs"]', dlg), form = $("[data-chat]", dlg), ta = form.t, extra = $('[data-slot="extra"]', dlg);
     const quickBlock = () => {
@@ -5353,6 +5363,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       cls: "modal wide", label: title,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(voice ? "mic" : "scan", `${title}`)}</h2><button type="button" class="btn ghost icon" data-ct="cancel" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b drop" data-slot="body"></div><div class="dlg-f" data-slot="foot"></div></div>`,
+      back: () => { if (!rec) return false; stopRec(); C.rec = "off"; render(); return true; },
       guard: async () => C.step !== "review" || !C.results.some((r) => r.on) || confirmBox({ title: "Descartar os itens encontrados?", body: voice ? "Os itens do que você falou ainda não foram adicionados." : "Os itens lidos pela IA ainda não foram adicionados.", ok: "Descartar", cancel: "Voltar", danger: true }),
       onClose: () => { C.token++; stopRec(); },
     });
@@ -5386,8 +5397,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           </div>
           ${C.error ? `<div class="formerr" style="margin-top:14px">${esc(C.error)}</div>` : ""}
           <p class="voice-note">${useAi ? "" : "Sem IA, o app separa pelas vírgulas. "}Até 2 minutos.${PREVIEW ? " Na prévia, o microfone não grava: entra um exemplo." : ""}</p>`;
-        foot.innerHTML = `<span class="grow"></span><button type="button" class="btn ghost" data-ct="cancel">${ic("close")}Cancelar</button>
-          <button type="button" class="btn primary" data-ct="done"${on ? "" : " disabled"}>${ic("check")}Pronto</button>`;
+        // 1.120.2 (o dono: "tirar o botão cancelar dessa parte em todos os apps"): só o Pronto; o X e o Voltar fecham
+        foot.innerHTML = `<button type="button" class="btn primary grow" data-ct="done"${on ? "" : " disabled"}>${ic("check")}Pronto</button>`;
       } else if (C.step === "transcribing") {
         body.innerHTML = `<div class="ai-wait voice-wait"><span class="spin lg"></span><b>Transcrevendo…</b></div>`;
         foot.innerHTML = `<span class="grow"></span><button type="button" class="btn ghost" data-ct="stop">${ic("close")}Cancelar</button>`;
@@ -6527,6 +6538,42 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
 (function (win) {
   if (!win || win.__tecladoCalmo) return;
   win.__tecladoCalmo = true;
+  // Nada abre o teclado sozinho (o dono: "tira de todos os apps essa merda de recurso de abrir automático o teclado"):
+  // no celular, o foco num campo de texto só vem do toque da pessoa nele. O foco que o app põe (ao abrir uma janela, a
+  // Conversa, um formulário) só vale se a pessoa já estava escrevendo: um campo com o foco agora ou há menos de 1 s.
+  const fino = win.matchMedia && win.matchMedia("(hover: none) and (pointer: coarse)");
+  const P = win.HTMLElement && win.HTMLElement.prototype;
+  if (fino && fino.matches && P && P.focus) {
+    let escrevendo = null, saiu = 0, toque = null, toqueEm = 0;
+    const texto = (t) => {
+      if (!t || !t.tagName || t.disabled || t.readOnly) return false;
+      if (t.isContentEditable || t.tagName === "TEXTAREA") return true;
+      return t.tagName === "INPUT" && /^(text|search|email|number|tel|url|password|)$/.test((t.getAttribute("type") || "").toLowerCase());
+    };
+    const alvo = (e) => (e.composedPath && e.composedPath()[0]) || e.target;
+    const pode = () => !!escrevendo || Date.now() - saiu < 1000;
+    // o toque foi no campo, no rótulo dele ou numa área de escrever (data-escrever: a folha do MemorIA, que põe o cursor ali)
+    const tocou = (t) => {
+      if (!toque || Date.now() - toqueEm > 1500) return false;
+      if (toque === t || (t.contains && t.contains(toque))) return true;
+      const r = toque.closest && toque.closest("label");
+      return !!(r && (r.contains(t) || (r.htmlFor && r.htmlFor === t.id))) || !!(toque.closest && toque.closest("[data-escrever]"));
+    };
+    win.addEventListener("pointerdown", (e) => { toque = alvo(e); toqueEm = Date.now(); }, true);
+    win.addEventListener("focusin", (e) => {
+      const t = alvo(e);
+      if (!texto(t)) { escrevendo = null; return; }
+      // o foco que o navegador põe sozinho (a primeira caixa de uma janela que abre) também sai
+      if (!pode() && !tocou(t)) { t.blur(); return; }
+      escrevendo = t;
+    }, true);
+    win.addEventListener("focusout", (e) => { if (texto(alvo(e))) { escrevendo = null; saiu = Date.now(); } }, true);
+    const focar = P.focus;
+    P.focus = function () {
+      if (texto(this) && !pode() && !tocou(this)) return;
+      return focar.apply(this, arguments);
+    };
+  }
   const voltar = () => {
     for (const w of [win.parent, win.top]) {
       try {

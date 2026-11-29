@@ -46,6 +46,8 @@ Depois disso, tudo o que você muda fica salvo no app. Atualizar ou reiniciar o 
 - No computador (tela de 1000 pixels ou mais), a barra de baixo vira uma **barra lateral**: Agora, Buscar, Cômodos, Relatório e Mais, e embaixo os cômodos, com o valor de cada um, e **Novo cômodo**. **Catalogar itens com IA** e **Adicionar item** ficam no alto da tela.
 - Atalhos no computador: `/` abre a busca, `N` cria um item, `Ctrl+Enter` salva o formulário.
 - As **caixas de seleção** (como o cômodo de um item ou os filtros da busca) abrem uma janela de baixo para cima com as opções; a atual vem marcada. O Voltar do celular, o **X** ou tocar fora fecham sem mudar nada. No computador, a janela abre no meio da tela, e dá para escolher com as setas e Enter.
+
+- **No celular**: o teclado só abre quando você toca num campo. Gravando, o Voltar do celular só para de gravar; com o menu do clipe aberto na Conversa, ele fecha só o menu. Ouvindo, o **Falar** tem só o **Pronto** embaixo: o X fecha sem mandar nada.
 - O campo **Zona** (no cadastro, no **Mover** e no **Catalogar**) mostra logo abaixo as zonas do cômodo que combinam com o que você digita, até 6; ao tocar num campo que já tem uma zona, aparecem as outras. Tocar numa preenche o campo; sair do campo ou Esc fecha a lista. No computador, as setas e o Enter também escolhem.
 
 O valor de cada item é o que você quiser registrar, somando todas as unidades.

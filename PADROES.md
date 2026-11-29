@@ -76,10 +76,15 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   DESENVOLVIMENTO DE SOFTWARES e «Feito na correria, rodado pela IA.»), **Por que CorrerIA?**, **Os apps** (os 8, cada um
   com o ícone, o nome, o que é e o link; o deste com «Este app · vX») e o GitHub, com as letras do mesmo tamanho.
 - O Voltar do celular fecha o que abriu por último (a janela, a Conversa, o menu do clipe, a seleção, uma confirmação,
-  o outro horário espiado) e nunca sai do app sem querer: cada coisa aberta ocupa uma entrada no histórico. Uma janela
+  o outro horário espiado) e nunca sai do app sem querer: cada coisa aberta ocupa uma entrada no histórico. Gravando
+  (o Falar, o microfone da Conversa), o Voltar só para de gravar (o dono: "se eu clico em voltar enquanto está
+  gravando não deve sair do app, só deve parar de gravar"); com o menu do clipe aberto, fecha só o menu. Uma janela
   aberta de dentro de outra volta para ela no Voltar, no X e no Cancelar. O ‹ Mais e arrastar para a direita voltam ao
   menu. Uma página do servidor (o Relatório) volta para a tela de onde saiu.
-- Abrir uma aba não põe o foco num campo (o Buscar abre sem o teclado).
+- **Nada abre o teclado sozinho** (o dono: "tira de todos os apps essa merda de recurso de abrir automático o
+  teclado"): no celular, o teclado só abre quando a pessoa toca no campo. Abrir uma aba, uma janela, a Conversa ou um
+  formulário não põe o foco num campo; o foco que o app põe só vale se a pessoa já estava escrevendo (o `tecladoCalmo`
+  segura isso em todos os apps; `data-escrever` marca uma área onde o toque é para escrever, como a folha do MemorIA).
 - Os links `/app/<slug>/<caminho>` (dos avisos e das rondas do CorrerIA) chegam pelo painel do Home Assistant
   (`home-assistant/properties`) e abrem a tela do caminho, também com o app já aberto.
 
@@ -148,7 +153,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   do texto.
 - **Apagar sempre em vermelho** (o dono: "botões de apagar devem ser sempre assim nesse tom vermelho"): todo botão que
   apaga (Apagar, Apagar tudo, Apagar lista…) tem o contorno e o texto vermelhos, com a lixeira. Na confirmação, o
-  **Apagar** é o único vermelho; o **Cancelar** fica com contorno.
+  **Apagar** é o único vermelho; o **Cancelar** fica com contorno. Uma lista que se apaga item por item (as conversas)
+  tem também o **Apagar todas** no fim, com a confirmação (o dono: "botão de apagar todos").
 - **Embaixo de uma chave**, uma frase do que o recurso faz (o dono: "em vez de escrever desligado, que é óbvio já que a
   chave está desligada, colocar o que o recurso faz"); nunca «Ligado» nem «Desligado».
 - Botões de ação na largura do cartão no celular (dois lado a lado dividem a linha); no computador, com a largura fixa do
@@ -266,7 +272,8 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   depois do **Sim** da pessoa.
 - **Falar**: o microfone grava em PCM de 16 kHz (como o Assist) e a fala para texto do Home Assistant transcreve. O
   cartão: «Pronto para ouvir · Transcreve com …», a **Fala para texto** (com **Automático: nome**), **Verificar de novo**
-  e, sem fala para texto, **Como configurar**.
+  e, sem fala para texto, **Como configurar**. A janela do Falar tem só o **Pronto** embaixo (o dono: "tirar o botão
+  cancelar dessa parte em todos os apps"): o X e o Voltar fecham.
 - **Uso da IA**: as chamadas do app, com os tokens estimados; **Últimas chamadas (n)** recolhidas e, no fim, uma linha por
   IA em uso com o site onde se vê o consumo.
 
