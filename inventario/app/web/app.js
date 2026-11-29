@@ -904,6 +904,8 @@
     $$(".tabbar [data-tab]").forEach((a) => {
       if (a.dataset.tab === cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
+    const add = $(".tabbar .tab-add");
+    if (add) add.setAttribute("aria-label", r.name === "rooms" && itensOn() ? "Novo cômodo" : r.name === "cats" ? "Nova categoria" : "Adicionar");
   }
 
   // ------------------------------------------------------------------ renderização das telas
@@ -1882,11 +1884,12 @@
     }).join("");
     return `
     <div class="rooms-bar">
-      <button type="button" class="btn primary" data-act="room-new">${ic("plus")}Novo cômodo</button>
       <button type="button" class="btn${org ? " dark" : ""}" data-act="rooms-organize">${ic(org ? "check" : "sort")}${org ? "Concluir" : "Organizar"}</button>
     </div>
     ${org ? `<p class="rooms-hint">A ordem vale também para o relatório.</p>` : ""}
-    <ul class="ilist rooms">${rows}</ul>`;
+    <ul class="ilist rooms">${rows}</ul>
+    ${/* 1.119.0 (o PADROES.md: "Nova <coisa> no fim da lista"): o Novo cômodo no fim, como a Nova categoria */ ""}
+    ${org ? "" : `<button type="button" class="catrow nova room-nova" data-act="room-new"><span class="cat-tile">${ic("plus")}</span><span class="mb"><b>Novo cômodo</b></span></button>`}`;
   }
 
   // -- dados e ajustes
@@ -5843,6 +5846,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const rid = base.name === "room" ? base.id : null;
     if (base.name === "bens") { openEditor({ room: bensId() }); return; } // em Bens, Adicionar é um bem (sem foto do cômodo nem Falar)
     if (base.name === "cons") { openEditor({ room: consId() }); return; } // em Consumíveis, um consumível
+    // 1.119.0 (o PADROES.md: "o Adicionar do meio sabe onde está"): em Cômodos, um cômodo; em Categorias, uma categoria
+    if (base.name === "rooms" && itensOn()) { openRoomNew(); return; }
+    if (base.name === "cats") { openCatName(null, itensOn() || bensOn() ? "" : "consumiveis"); return; }
     if (addMenuOpening) return;
     // com o Falar, a linha diz quem separa os itens: a IA, se houver uma pronta, ou o app (o mesmo teste do openCatalog)
     let st = null;

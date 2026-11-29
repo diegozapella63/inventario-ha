@@ -616,6 +616,7 @@ mark { background: var(--tag-soft); color: inherit; border-radius: 2px; padding:
 /* ---------- aba Cômodos */
 .rooms-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 14px; }
 @media (max-width: 560px) { .rooms-bar .btn { flex: 1; } }
+.room-nova { margin-top: 4px; border-bottom: 0; }
 .rooms-hint { margin: -2px 0 14px; color: var(--muted); font-size: 14px; max-width: 64ch; }
 .croom .meta .rc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .croom .thumb .ic { width: 24px; height: 24px; }

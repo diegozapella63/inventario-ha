@@ -36,7 +36,13 @@ async def body(r, p):
     ctx, pg = await r.page(b, "cel", "dark")
     await r.open(pg, "#/comodos", "#view .empty")
     r.eq((await pg.text_content("#view .empty h2")).strip(), "Nenhum cômodo ainda", "Cômodos vazio convida a criar")
-    # Adicionar sem cômodo: pede o cômodo antes
+    # 1.119.0 (o PADROES.md: "o Adicionar do meio sabe onde está"): em Cômodos, o + é o Novo cômodo, direto
+    await pg.click(".tabbar .plus")
+    await pg.wait_for_selector("#rn-name", timeout=5000)
+    r.check(await pg.locator(".toast", has_text="Crie um cômodo antes").count() == 0, "em Cômodos, o + cria um cômodo")
+    await pg.click("dialog [data-x]")
+    # Adicionar sem cômodo (no Agora): pede o cômodo antes
+    await r.open(pg, "#/", ".welcome")
     await pg.click(".tabbar .plus")
     await pg.click('[data-go="item"]')
     await pg.wait_for_selector("#rn-name", timeout=5000)

@@ -156,7 +156,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - Nas janelas, cada campo fecha pelo título (o aparelho lembra); fechado, o escolhido ou escrito aparece ao lado do
   título («Onde · Casa», «Prazo · Sem prazo»), numa linha só, com «…» no fim; sem nada escolhido nem escrito, «Nenhum»
   («Nenhuma», «Ninguém», «Sem categoria»). O nome do que se cria (Título, Item, Tarefa) não fecha. O que vem logo
-  abaixo de um campo e é dele (um aviso, os botões dele) fecha junto.
+  abaixo de um campo e é dele (um aviso, os botões dele) fecha junto. O título de cada campo da janela é igual em todos os
+  apps (o dono: "padronizar a fonte"): 14 px, peso 500, na cor secundária, com o ícone de 18 px na cor do app; as
+  escolhas em botões também em 14 px.
 - Escolhas curtas (categoria, cômodo, quem, onde, a cor) são botões direto na tela, não uma caixa de seleção.
 - Texto livre que pode ficar longo (o que foi, títulos, descrições, nomes) é uma caixa de texto que mostra tudo: cresce com
   o texto (`field-sizing: content`, até 40vh), sem rolagem dentro dela, e aumenta puxando o canto, com o tamanho guardado

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.119.0
+
+- **Cômodos**: o **Novo cômodo** foi para o fim da lista, como a Nova categoria. Em cima fica só o **Organizar**.
+- O **+** da barra de baixo sabe onde está: em **Cômodos**, cria um cômodo; em **Mais › Categorias**, uma categoria. Dentro de um cômodo, nos Bens e nos Consumíveis, continua como era.
+
 ## 1.118.0
 
 - **Backup na pasta share**: **Criar backup** e **Ver backups** lado a lado. A lista dos backups abre numa janela, com o **Restaurar** de cada um.

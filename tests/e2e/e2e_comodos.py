@@ -16,6 +16,25 @@ async def body(r, p):
     r.check("12 itens" in meta, f"número de itens do cômodo ({meta.strip()})")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "lista")
+    # 1.119.0 (o PADROES.md: "Nova <coisa> no fim da lista" e "o Adicionar do meio sabe onde está"): o Novo cômodo depois do
+    # último cômodo, e o + da barra de baixo, aqui, também cria um cômodo
+    ultimo = await pg.evaluate("(() => { const v = document.querySelector('#view'); const xs = [...v.querySelectorAll('.croom, [data-act=room-new]')]; return xs.at(-1).textContent.trim(); })()")
+    r.eq(ultimo, "Novo cômodo", "o Novo cômodo no fim da lista")
+    r.eq(await pg.locator('.rooms-bar [data-act="room-new"]').count(), 0, "e não em cima")
+    r.eq(await pg.get_attribute(".tabbar .tab-add", "aria-label"), "Novo cômodo", "o + diz Novo cômodo")
+    await pg.click(".tabbar .tab-add")
+    await pg.wait_for_selector("#rn-name")
+    await pg.go_back()
+    await pg.wait_for_selector("#rn-name", state="detached")
+    await r.open(pg, "#/categorias", ".catlist")
+    r.eq(await pg.get_attribute(".tabbar .tab-add", "aria-label"), "Nova categoria", "em Categorias, o + diz Nova categoria")
+    await pg.click(".tabbar .tab-add")
+    await pg.wait_for_selector("dialog[aria-label='Nova categoria'], dialog .dlg-h h2:has-text('Nova categoria')")
+    await pg.go_back()
+    await pg.wait_for_timeout(300)
+    await r.open(pg, "#/", ".hero")
+    r.eq(await pg.get_attribute(".tabbar .tab-add", "aria-label"), "Adicionar", "no Agora, o Adicionar")
+    await r.open(pg, "#/comodos", ".ilist.rooms")
 
     # organizar
     await pg.click('[data-act="rooms-organize"]')
