@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.122.1
+
+- Em **Cômodos** e em **Mais › Categorias**, saíram os botões **Novo cômodo** e **Nova categoria** do fim da lista: o **+** da barra de baixo já cria. Eles só aparecem com a lista vazia. A lista das categorias dos consumíveis continua com o dela, porque ali o + cria uma categoria da casa.
+
 ## 1.122.0
 
 - A linha embaixo do título das telas («38 itens e 9 fotos no inventário») saiu.

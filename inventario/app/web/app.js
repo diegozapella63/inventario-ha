@@ -1965,8 +1965,8 @@
     </div>
     ${org ? `<p class="rooms-hint">A ordem vale também para o relatório.</p>` : ""}
     <ul class="ilist rooms">${rows}</ul>
-    ${/* 1.119.0 (o PADROES.md: "Nova <coisa> no fim da lista"): o Novo cômodo no fim, como a Nova categoria */ ""}
-    ${org ? "" : `<div class="nova-fim"><button type="button" class="btn room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}`;
+    ${/* 1.122.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): o Novo cômodo só sem nenhum cômodo */ ""}
+    ${org || D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}`;
   }
 
   // -- dados e ajustes
@@ -3401,11 +3401,14 @@
   // igual os outros, o do OdisseIA ficou bom"): uma linha por categoria, com o ícone na cor dela e quantos itens; o toque abre a
   // janela com o nome e a cor; no fim, Nova categoria
   function viewCats() {
+    // 1.122.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): a Nova categoria só na lista em que o +
+    // da barra não cria (o openAddMenu: a da casa; só com os consumíveis, a deles), ou numa lista vazia
+    const doMais = !(itensOn() || bensOn());
     const linhas = (pares, cons) => pares.map(([k, v]) => {
       const n = D.catTotals.get(k)?.count || 0;
       return `<button type="button" class="catrow" data-act="cat-open" data-cat="${esc(k)}"><span class="cat-tile" data-accent="${esc(corCat(k))}">${ic("tag")}</span>
         <span class="mb"><b>${esc(v)}</b><span>${n ? plural(n, cons ? "consumível" : "item", cons ? "consumíveis" : "itens") : cons ? "Nenhum consumível" : "Nenhum item"}</span></span>${ic("chev", "sm")}</button>`;
-    }).join("") + `<div class="nova-fim"><button type="button" class="btn nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>`;
+    }).join("") + (!pares.length || cons !== doMais ? `<div class="nova-fim"><button type="button" class="btn nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>` : "");
     return `
     <section class="panel" id="p-cats">
       <h2>${secIc("tag")}Categorias de itens <span class="cnt">${CATS.length}</span></h2>
