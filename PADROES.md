@@ -81,11 +81,20 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   CorrerIA, que abre na Conversa, tem o mesmo alto, com os botões dele no lugar dos dois. Embaixo do título, nenhuma linha
   de status («47 pendentes em 3 listas», «Ao vivo»; o dono: "pode eliminar para sempre essa linha… ocupa espaço
   desnecessário, em todos os apps"): só o aviso de que a conexão caiu ou de um erro, enquanto ele vale.
+- **O Adicionar sabe onde está** (o dono: "se eu clico em adicionar dentro da lista de compras ele deve já sugerir por
+  padrão a lista de compras, os apps precisam ser inteligentes e saber definir algumas coisas padrões ao adicionar novo
+  item com base na tela.. vale para todos os apps"): todo Adicionar (o + da barra de baixo, o Adicionar do alto no
+  computador, o F2, o Falar e o Ler com IA) abre já com o que a tela diz: dentro de uma lista, a lista; num cômodo, o
+  cômodo; numa categoria, num grupo ou num filtro, o que está escolhido nele; num bloco, o bloco. A pessoa ainda pode
+  trocar. Fora de uma tela assim, abre como sempre. O texto da tela vazia diz o botão que está à vista (no computador
+  não há o + embaixo).
 - **Mais** é um menu: as funções do app (cada uma com a sua tela), depois **Configurações** (o ícone de ajustes, não a
   engrenagem) e por último **Sobre**. É um cartão com uma linha por tela: o ícone num quadrado, o nome, uma linha do que é
   e a seta; embaixo do cartão, o nome do app, a versão e o que ele é (a linha dele no Sobre), nada técnico (o dono:
   "Coloca a versão e objetivo e não coisas técnicas"); nas Configurações, nada embaixo. Os relatórios se chamam
-  **Relatório de/do …**.
+  **Relatório de/do …**. No computador, com a barra lateral à vista, o Mais não repete as telas que já estão nela (o
+  dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em todos os
+  apps"): os Gráficos, o Relatório ou as Rondas saem do Mais e ficam só na barra; no celular, o Mais tem tudo.
 - **Sobre**, o mesmo em todos (o `about.js`): o cartão da CorrerIA Code (o raio no quadrado inclinado, Correr**IA** Code,
   DESENVOLVIMENTO DE SOFTWARES e «Feito na correria, rodado pela IA.»), **Por que CorrerIA?**, **Os apps** (os 8, cada um
   com o ícone, o nome, o que é e o link; o deste com «Este app · vX») e o GitHub, com as letras do mesmo tamanho.
@@ -223,6 +232,12 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   editando; o Voltar de novo, com a pergunta aberta, fecha a janela sem salvar (o dono: "O voltar deve fechar a tela");
   sem mudança, fecha direto. No Voltar, o app volta para a entrada da janela com o `history.forward()`, que não cria
   entrada nova.
+- **Mudar a ordem é arrastar e soltar** (o dono: "essa opção de subir e descer é muito ruim, nossos apps tem o padrão de
+  arrastar e soltar para que eu possa rapidamente trocar as ordens, substituir em todos os apps"): toda lista que a pessoa
+  ordena (os itens de uma lista, os cards do Agora, os cômodos, as fotos, as etapas de uma ronda, os quadros e o que vai
+  neles) tem a alça (`grip-vertical`) na linha; segurar a alça e arrastar leva a linha, os outros abrem espaço, e soltar
+  grava a ordem nova. Vale no dedo e no mouse (pelo ponteiro). Nunca botões de subir, descer ou levar para o alto. O
+  modelo é o dos itens de uma lista do ResolvIA (o `_dragStart`).
 - Escolhas curtas (categoria, cômodo, quem, onde, a cor) são botões direto na tela, não uma caixa de seleção.
 - Texto livre que pode ficar longo (o que foi, títulos, descrições, nomes) é uma caixa de texto que mostra tudo: cresce com
   o texto (`field-sizing: content`, até 40vh), sem rolagem dentro dela, e aumenta puxando o canto, com o tamanho guardado
@@ -250,7 +265,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   pé (1 px, 32 px de altura, na cor das linhas).
 
 **O alto das listas** (o Buscar e toda tela com uma lista; o dono: "documenta nos padrões.md e aplica ele em todos os apps")
-- Embaixo da busca, um embaixo do outro e sem vão entre eles, o **Filtros** e o **Agrupar por**: cada um é uma linha que
+- Embaixo da busca, um embaixo do outro e sem vão entre eles, o **Filtros** e o **Agrupar por**, dentro de um cartão
+  (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"; "essa
+  regra vale por padrão"): o fundo, a borda e os cantos dos cartões do app, com o respiro de dentro deles; um cartão só
+  para os dois (ou para o que houver), e o que eles mostram abertos (os botões dos filtros e as escolhas) fica dentro
+  dele. Cada um é uma linha que
   fecha e abre num toque, com o ícone pequeno (18 px) na cor do app, o nome em 15 px, peso 500, na cor do texto e, no fim,
   a seta. Fechado, «· o escolhido» ao lado do nome, em cinza, numa linha só: o que não cabe termina em «…». Aberto, o conteúdo logo abaixo, e 8 px até a linha seguinte.
   O aparelho lembra.
@@ -270,7 +289,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   da lista.
 - A linha da contagem, logo antes da lista: à esquerda a contagem (e a soma, onde há valor), em 15 px, cinza; à direita o
   **Selecionar**, na cor do app, com o ícone.
-- Cada grupo: o ícone num quadrado de 36 px (na cor da lista ou da categoria; senão, na do app), o nome em 20 px
+- Cada grupo é um cartão, com o título dentro (o dono: "deve estar tudo dentro de um card para não ficar solto assim,
+  igual o app resolvia"): o ícone num quadrado de 36 px (na cor da lista ou da categoria; senão, na do app), o nome em 20 px
   condensado, quantos (14 px, cinza) e a seta, à direita; fecha num toque no nome. O toque não pinta faixa nenhuma (no
   Android, `-webkit-tap-highlight-color: transparent`).
 - A lista inteira de uma vez: nada de **Mostrar mais**. A exceção é a lista que vem de uma página da internet (as listas
