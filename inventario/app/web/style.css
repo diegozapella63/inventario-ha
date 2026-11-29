@@ -393,6 +393,16 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
 .chat-in { display: flex; align-items: flex-end; gap: 8px; }
 .chat-in .input { flex: 1; min-width: 0; height: 44px; min-height: 44px; max-height: 140px; padding: 10px 12px; resize: none; line-height: 1.4; }
 .chat-in .btn.icon { flex: none; width: 44px; height: 44px; }
+/* 1.133.0 (PADROES.md; o dono, com o print da barra da Conversa larga: "em modo tela cheia pode colocar os labels nos botões,
+   isso vale para todos os apps"): com a barra larga (600 px ou mais), cada botão com o nome ao lado do ícone; estreita (o
+   celular, a Conversa na lateral do computador), só o ícone */
+.chat-in { container-type: inline-size; }
+.chat-in .cb-n { display: none; }
+@container (min-width: 600px) {
+  .chat-in .btn.icon:has(> .cb-n):not([hidden]) { width: auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px 0 12px;
+    font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; }
+  .chat-in .cb-n { display: inline; }
+}
 .chat-in [data-mic].on { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
 /* 1.69.0: o clipe (Tirar foto, Escolher fotos, Escolher arquivo), os arquivos escolhidos e as perguntas prontas, acima da caixa */
 .chat-in .input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

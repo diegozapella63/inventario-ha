@@ -378,7 +378,10 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   perguntas**, as **Mais perguntas** (20 modelos; um toque põe), guardadas no aparelho; todas gerais, que valem em
   qualquer casa (nada de itens, valores, cômodos, compromissos ou nomes inventados). No celular (`(hover: none) and
   (pointer: coarse)`) o Enter é uma linha nova e o botão envia; com teclado de verdade, o Enter envia. As mudanças só
-  depois do **Sim** da pessoa.
+  depois do **Sim** da pessoa. Com a barra da Conversa larga (600 px ou mais: a Conversa do CorrerIA no computador, um
+  tablet), cada botão dela tem o nome ao lado do ícone (**Anexar**, **Perguntas prontas**, **Falar**, **Enviar**,
+  **Pronto**, **Cancelar**; o dono: "em modo tela cheia pode colocar os labels nos botões, isso vale para todos os apps");
+  estreita (o celular, a Conversa na lateral do computador), só o ícone. Quem decide é a largura da barra (`@container`).
 - **Falar**: o microfone grava em PCM de 16 kHz (como o Assist) e a fala para texto do Home Assistant transcreve. O
   cartão: «Pronto para ouvir · Transcreve com …», a **Fala para texto** (com **Automático: nome**), **Verificar de novo**
   e, sem fala para texto, **Como configurar**. A janela do Falar tem só o **Pronto** embaixo (o dono: "tirar o botão

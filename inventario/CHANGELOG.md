@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.133.0
+
+- Com a Conversa larga (um tablet ou uma janela grande), cada botão da barra dela mostra o nome ao lado do ícone: **Anexar**, **Perguntas prontas**, **Falar** e **Enviar**. No celular e na Conversa na lateral do computador, continua só o ícone.
+
 ## 1.132.0
 
 - A ordem dos cômodos (Cômodos › Organizar) e a das fotos de um cômodo (Editar cômodo) mudam arrastando a alça de cada linha, no dedo ou no mouse. Saíram as setas de subir e descer.
