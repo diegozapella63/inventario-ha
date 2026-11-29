@@ -221,12 +221,14 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   início, a escolha que mais ajuda naquela tela (um **Nenhum**, onde houver, fica por último). Só aparece com duas
   escolhas ou mais (o dono: "não faz sentido mostrar o agrupar por se só tem 1"): com uma só, os grupos dela ficam, sem o
   bloco.
-- **Nova coisa no fim da lista** (o dono: "faz no mesmo padrão da ronda que lá embaixo tem um botão de adicionar"): uma
-  tela que lista o que se cria no app (listas, rondas, categorias) tem, no fim da lista, o botão **Nova <coisa>**
-  com o +, na largura do cartão. O modelo é a **Nova lista** do ResolvIA (o dono: "gostei do padrão do ResolvIA, considera
-  ele como o padrão"): um botão com contorno, o texto na cor do texto, dentro do cartão da lista; nunca uma linha da lista. E o **Adicionar** do meio sabe onde está ("o sistema precisa ser inteligente"): nessa
-  tela, cria uma dessas; numa lista de tarefas, uma tarefa nela. Nos Blocos do MemorIA, só o + da barra (o dono: "eliminar o
-  botão de novo bloco ali, já tem o botão padrão lá embaixo"); o Novo bloco aparece só sem nenhum bloco.
+- **Nova coisa no fim da lista** (o dono: "faz no mesmo padrão da ronda que lá embaixo tem um botão de adicionar"): o
+  **Adicionar** do meio sabe onde está ("o sistema precisa ser inteligente"): numa tela que lista o que se cria no app
+  (listas, rondas, categorias, blocos), ele cria uma dessas; numa lista de tarefas, uma tarefa nela. Onde o + da barra já
+  cria aquilo, a lista não tem o **Nova <coisa>** no fim (o dono: "eliminar o botão de novo bloco ali, já tem o botão
+  padrão lá embaixo"; para todos: "Sim"); ele aparece só com a lista vazia. Onde o + faz outra coisa (a Nova oportunidade
+  do GerencIA, o Novo remédio da CronologIA) ou não há a barra (a Nova ronda do CorrerIA), o botão fica no fim, com o +, na
+  largura do cartão. O modelo é a **Nova lista** do ResolvIA (o dono: "gostei do padrão do ResolvIA, considera ele como o
+  padrão"): um botão com contorno, o texto na cor do texto, dentro do cartão da lista; nunca uma linha da lista.
 - A linha da contagem, logo antes da lista: à esquerda a contagem (e a soma, onde há valor), em 15 px, cinza; à direita o
   **Selecionar**, na cor do app, com o ícone.
 - Cada grupo: o ícone num quadrado de 36 px (na cor da lista ou da categoria; senão, na do app), o nome em 20 px
