@@ -475,6 +475,16 @@
       const l = f.querySelector(":scope > label:not(.sr)");
       if (l && f.querySelector(":scope > textarea.textarea, :scope > select")) { l.classList.add("lbl"); f.classList.add("dobravel"); }
     }
+    // 1.129.0 (o dono, no Pôr à venda: "Cadê as opções de retrair?"): em toda janela, cada campo de uma linha só (o texto, o
+    // valor, a caixa de seleção) também fecha pelo título; o nome do que se cria (Nome, Item, Título, Tarefa) não fecha
+    for (const f of root.querySelectorAll(".dlg-b .form > .field")) {
+      if (f.classList.contains("dobravel") || f.hasAttribute("data-sem-dobra")) continue;
+      const l = f.querySelector(":scope > label:not(.sr):not(.switch):not(.chip)");
+      const campo = f.querySelector(":scope > textarea, :scope > select, :scope > .money, :scope > input.input:not([type='search'])");
+      if (!l || !campo || !l.textContent.trim()) continue;
+      if (/^(nome|item|t[ií]tulo|tarefa)\b/i.test(l.textContent.trim()) || /-(name|nome)$/.test(campo.id || "")) continue;
+      l.classList.add("lbl"); f.classList.add("dobravel");
+    }
 
   }
   function dobrarCampos(root) {
@@ -1463,24 +1473,88 @@
       if (it) finalizeThen(entry, () => openVendaPor(it));
     });
   }
-  function openVendaPor(it) {
-    const s = it.sale || {};
+  // 1.129.0 (o dono: "Poder colocar um percentual, exemplo -20% ou 20% onde o preço será vendido com base neste valor
+  // calculado"; "Poder colocar vários itens a venda"): o Percentual sobre o valor (o de cada item, o de hoje com o Valor de
+  // hoje ligado) calcula o preço pedido; com vários itens (Buscar › Selecionar › Pôr à venda), cada um pelo seu valor
+  const PCTS = [-30, -20, -10, 10, 20, 30];
+  const pctDe = (t) => {
+    const m = /^\s*([+\-−–]?)\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*%?\s*$/.exec(String(t || ""));
+    if (!m) return null;
+    const p = parseFloat(m[2].replace(",", ".")) * (m[1] && m[1] !== "+" ? -1 : 1);
+    return p > -100 && p <= 500 ? p : null;
+  };
+  const comPct = (v, p) => Math.round(v * (1 + p / 100) * 100) / 100;
+  const pctRotulo = (p) => `${p > 0 ? "+" : "−"}${numTxt(Math.abs(p))}%`;
+  function openVendaPor(arg) {
+    const its = (Array.isArray(arg) ? arg : [arg]).filter(Boolean);
+    if (!its.length) return;
+    const um = its.length === 1, it = its[0], s = um ? it.sale || {} : {}, editar = um && !!it.sale;
+    const base = new Map(its.map((i) => [i.id, Math.round((vl(i) || 0) * 100) / 100]));
+    const comValor = its.filter((i) => base.get(i.id) > 0).length;
+    const titulo = editar ? "À venda" : um ? "Pôr à venda" : `Pôr ${plural(its.length, "item", "itens")} à venda`;
+    const pctCampo = comValor ? `<div class="field" data-f="pct"><span class="lbl" id="vp-pct-l">Percentual sobre o valor</span>
+            <p class="help">${um ? `O valor do item: ${esc(money(base.get(it.id)))}.` : `Sobre o valor de cada um.${comValor < its.length ? ` ${plural(its.length - comValor, "item sem valor fica", "itens sem valor ficam")} sem preço.` : ""}`}</p>
+            <div class="chips vp-pcts" role="radiogroup" aria-labelledby="vp-pct-l">${PCTS.map((p) => `<label class="chip"><input type="radio" name="vp-pct" value="${p}">${pctRotulo(p)}</label>`).join("")}</div>
+            <div class="vp-outro"><input id="vp-pct" class="input" name="pct" inputmode="text" placeholder="Outro: -15 ou 15" autocomplete="off" aria-label="Outro percentual"><span aria-hidden="true">%</span></div></div>` : "";
     const entry = openDialog({
-      cls: "modal narrow", label: it.sale ? "À venda" : "Pôr à venda",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", it.sale ? "À venda" : "Pôr à venda")}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      cls: "modal narrow", label: titulo,
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", titulo)}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-vp><div class="form">
-          <div class="field"><label for="vp-preco">Preço pedido</label><div class="money"><input id="vp-preco" class="input" name="preco" inputmode="decimal" value="${esc(moneyInput(s.price))}" placeholder="Opcional" autocomplete="off"></div></div>
+          ${pctCampo}
+          ${um ? `<div class="field"><label for="vp-preco">Preço pedido</label><div class="money"><input id="vp-preco" class="input" name="preco" inputmode="decimal" value="${esc(moneyInput(s.price))}" placeholder="Opcional" autocomplete="off"></div></div>`
+            : `<ul class="vp-lista" data-vp-lista></ul>`}
           <div class="field"><label for="vp-nota">Observação</label><textarea id="vp-nota" class="input grow" rows="1" name="nota" maxlength="200" placeholder="Opcional" autocomplete="off">${esc(s.note || "")}</textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok>${ic("check")}${it.sale ? "Salvar" : "Pôr à venda"}</button></div></div>`,
+        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok>${ic("check")}${editar ? "Salvar" : "Pôr à venda"}</button></div></div>`,
     });
     const form = $("[data-vp]", entry.dlg), err = $("[data-err]", entry.dlg);
+    const pct = () => { const r = $('input[name="vp-pct"]:checked', entry.dlg); return r ? +r.value : form.pct ? pctDe(form.pct.value) : null; };
+    const lista = () => {
+      const ul = $("[data-vp-lista]", entry.dlg);
+      if (!ul) return;
+      const p = pct();
+      ul.innerHTML = its.map((i) => {
+        const b = base.get(i.id), preco = p != null && b > 0 ? comPct(b, p) : (i.sale || {}).price || 0;
+        return `<li><span class="vp-n">${esc(i.name)}</span><span class="vp-v">${preco ? esc(money(preco)) : "Sem preço"}</span></li>`;
+      }).join("");
+    };
+    const aplicarPct = () => {
+      const p = pct();
+      if (um && p != null && base.get(it.id) > 0) form.preco.value = moneyInput(comPct(base.get(it.id), p));
+      lista();
+    };
+    lista();
+    entry.dlg.addEventListener("change", (e) => {
+      if (e.target.name === "vp-pct") { if (form.pct) form.pct.value = ""; aplicarPct(); }
+    });
+    entry.dlg.addEventListener("input", (e) => {
+      if (e.target === form.pct) { $$('input[name="vp-pct"]', entry.dlg).forEach((r) => (r.checked = false)); if (pctDe(form.pct.value) != null) aplicarPct(); else lista(); }
+      else if (um && e.target === form.preco) { $$('input[name="vp-pct"]', entry.dlg).forEach((r) => (r.checked = false)); if (form.pct) form.pct.value = ""; } // o preço escrito à mão vale
+    });
     const go = async () => {
+      if (form.pct && form.pct.value.trim() && pctDe(form.pct.value) == null) { err.hidden = false; err.textContent = "Percentual: um número de -99 a 500, como -20 ou 20."; return; }
+      const nota = form.nota.value.trim();
       try {
-        const res = await API.put(`api/items/${encodeURIComponent(it.id)}`, { sale: { price: form.preco.value.trim(), note: form.nota.value.trim() }, _base: it.updatedAt });
-        setRev(res.rev); upsertItem(res.item); derive();
-        finalizeThen(entry, () => { refreshAll(); toast(it.sale ? "Venda salva" : "À venda"); });
+        if (um) {
+          const res = await API.put(`api/items/${encodeURIComponent(it.id)}`, { sale: { price: form.preco.value.trim(), note: nota }, _base: it.updatedAt });
+          setRev(res.rev); upsertItem(res.item); derive();
+          finalizeThen(entry, () => { refreshAll(); toast(editar ? "Venda salva" : "À venda"); });
+          return;
+        }
+        const p = pct();
+        const todo = its.map((i) => ({ id: i.id, sale: { ...(p != null && base.get(i.id) > 0 ? { price: comPct(base.get(i.id), p) } : {}), ...(nota ? { note: nota } : {}) } }));
+        const antes = its.map((i) => ({ id: i.id, sale: i.sale || false }));
+        const res = await API.post("api/items/bulk", { items: todo });
+        if (SEL) SEL = new Set(); // feita a mudança, os itens ficam desmarcados (como no Alterar)
+        setRev(res.rev); res.items.forEach(upsertItem); derive();
+        finalizeThen(entry, () => {
+          refreshAll();
+          toast(`${plural(res.items.length, "item", "itens")} à venda`, { action: "Desfazer", onAction: async () => {
+            try { const back = await API.post("api/items/bulk", { items: antes }); setRev(back.rev); back.items.forEach(upsertItem); derive(); refreshAll(); }
+            catch (er) { fail(er); }
+          } });
+        });
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
@@ -1780,7 +1854,7 @@
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>${n && !lado ? `<b>${moneyR(selSum)}</b>` : ""}
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${all ? "Nenhum" : "Todos"}</button></div>
       ${lista((it) => itemRow(it, { toks, pick: pickable.includes(it) ? SEL.has(it.id) : "off" }))}${more}
-      <div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${lado ? plural(n, "consumível", "consumíveis") : plural(n, "item", "itens")}` : "Alterar"}</button></div>`;
+      <div class="selbar${lado ? "" : " dois"}">${lado ? "" : `<button type="button" class="btn" data-act="sel-venda"${n ? "" : " disabled"}>${ic("tag")}Pôr à venda</button>`}<button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${lado ? plural(n, "consumível", "consumíveis") : plural(n, "item", "itens")}` : "Alterar"}</button></div>`;
   }
   // Buscar › Selecionar: marcar vários itens e alterar de uma vez o cômodo, a categoria e a zona (com Desfazer), como no
   // ResolvIA. A seleção vale só para o que está na lista (mudou o filtro, sai o que sumiu); o Voltar do celular sai.
@@ -4887,9 +4961,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <div class="formerr" data-slot="formerr" hidden></div>
           </div>
         </form>
-        <div class="dlg-f">
+        <div class="dlg-f${F.id ? "" : " so-salvar"}">
           ${F.id ? `<button type="button" class="btn danger" data-ed="delete" aria-label="Apagar">${ic("trash")}<span class="lbl">Apagar</span></button>`
-            : `<button type="button" class="btn" data-ed="again">${ic("plus")}Salvar e adicionar outro</button>`}
+            : ""}${"" /* 1.129.0 (o dono: "Tira esse salvar e adicionar outro"): o item novo só com o Salvar, na largura da janela */}
           <span class="grow"></span>
           <button type="button" class="btn ghost hide-narrow" data-ed="cancel">${ic("close")}Cancelar</button>
           <button type="button" class="btn primary" data-ed="save">${ic("check")}${saveLbl}</button>
@@ -6505,6 +6579,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "sel-toggle": { const id = b.dataset.id; if (SEL) { if (SEL.has(id)) SEL.delete(id); else SEL.add(id); selRender(); } break; }
       case "compra-fazer": compraFazer(b); break;
       case "sel-change": if (SEL && SEL.size) selEdit(); break;
+      case "sel-venda": if (SEL && SEL.size) openVendaPor([...SEL].map((id) => D.itemById.get(id)).filter((i) => i && !isCons(i.room))); break; // 1.129.0
       case "sel-all": if (SEL && base.name === "cons") { // 1.125.0: nos Consumíveis, os que aparecem (com a busca, os que casam), ou nenhum
         const ids = [...new Set($$("#view .mscreen.cons .zone:not([hidden]) .ilist > li:not([hidden]) [data-id]").map((x) => x.dataset.id))];
         SEL = new Set(ids.length && ids.every((id) => SEL.has(id)) ? [] : ids); selRender();

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.129.0
+
+- **Pôr à venda com percentual**: escolha −30%, −20%, −10%, +10%, +20% ou +30%, ou escreva outro (como -15 ou 15). O preço pedido sai do valor do item.
+- **Vários itens à venda de uma vez**: em Buscar › Selecionar, o botão **Pôr à venda** fica ao lado do Alterar. Com um percentual, cada item ganha o preço pelo valor dele, e a janela mostra os preços antes de confirmar. Depois dá para desfazer.
+- Em toda janela, cada campo fecha pelo título, também o Preço pedido, a Observação e os valores; o Nome do que se cria fica sempre aberto.
+- O **Novo item** fica só com o **Salvar item**, na largura da janela (saiu o Salvar e adicionar outro).
+- Pela IA: a ferramenta Pôr à venda aceita o percentual, também com vários itens.
+
 ## 1.128.1
 
 - Na ficha de um item, o **Apagar** das Novidades fica em vermelho, como os outros; o das novidades de um app também.

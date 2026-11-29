@@ -251,8 +251,11 @@ FERRAMENTAS = [
     # 1.115.0: Vendas
     {"nome": "por_a_venda", "titulo": "Pôr à venda (ou tirar)", "grava": True,
      "descricao": "Marca itens da casa ou bens como À venda (com o preco pedido, opcional, e uma observacao), ou tira da venda "
-                  "(tirar true). Vários de uma vez pelos ids; o preço e a observação só com um item. Um consumível não vai à venda.",
+                  "(tirar true). Vários de uma vez pelos ids; o preço só com um item. Com percentual (-20 é 20% abaixo, 20 é "
+                  "20% acima), o preço de cada item sai do valor dele (o de hoje, com o Valor de hoje ligado), também com "
+                  "vários. Um consumível não vai à venda.",
      "entrada": _obj({"ids": {"type": "array", "minItems": 1, "maxItems": 200, "items": _ID}, "preco": {"type": "number", "minimum": 0},
+                      "percentual": {"type": "number", "minimum": -99, "maximum": 500},
                       "observacao": {"type": "string"}, "tirar": {"type": "boolean"}}, ["ids"])},
     {"nome": "marcar_vendido", "titulo": "Marcar como vendido", "grava": True,
      "descricao": "O item foi vendido: sai do inventário e do patrimônio e fica nos Vendidos, com o valor e o dia (hoje, sem a "
@@ -1419,8 +1422,11 @@ def _por_a_venda(srv, a, quem) -> str:
     if cons:
         raise ErroFerramenta(f"{cons[0].get('name')} é um consumível: não vai à venda.")
     tirar = a.get("tirar") is True
-    if not tirar and len(its) > 1 and (a.get("preco") is not None or a.get("observacao")):
-        raise ErroFerramenta("O preço e a observação valem para um item só: mande um id de cada vez.")
+    if not tirar and len(its) > 1 and a.get("preco") is not None:
+        raise ErroFerramenta("O preço vale para um item só: mande um id de cada vez, ou o percentual.")
+    pct = a.get("percentual")
+    if pct is not None and a.get("preco") is not None:
+        raise ErroFerramenta("Mande o preco ou o percentual, não os dois.")
     if tirar:
         fora = [i for i in its if not i.get("sale")]
         if fora:
@@ -1432,11 +1438,23 @@ def _por_a_venda(srv, a, quem) -> str:
         venda["price"] = a["preco"]
     if a.get("observacao"):
         venda["note"] = a["observacao"]
+    if pct is not None:
+        # 1.129.0 (o dono: "Poder colocar um percentual, exemplo -20% ou 20%"): o preço de cada um pelo valor dele
+        if not -99 <= float(pct) <= 500:
+            raise ErroFerramenta("percentual: de -99 a 500 (-20 é 20% abaixo do valor).")
+        taxas = _taxas(srv)
+        todo = []
+        for i in its:
+            v = _v(srv, i, taxas)
+            todo.append({"id": i["id"], "sale": {**venda, **({"price": round(v * (1 + float(pct) / 100), 2)} if v > 0 else {})}})
+        novos = srv.STORE.update_items(todo, quem)
+        linhas = [f"{n.get('name')}: " + (f"R$ {_num((n.get('sale') or {}).get('price')):.2f}".replace(".", ",") if (n.get("sale") or {}).get("price") else "sem preço (sem valor)") for n in novos]
+        return f"À venda ({'+' if float(pct) > 0 else ''}{_num(pct):g}% sobre o valor): " + "; ".join(linhas) + "."
     if len(its) == 1:
         novo = srv.STORE.update_item(its[0]["id"], {"sale": venda or True}, quem)
         preco = (novo.get("sale") or {}).get("price")
         return f"À venda: {_frase(srv, novo)}" + (f", pedindo R$ {_num(preco):.2f}".replace(".", ",") if preco else "") + "."
-    srv.STORE.update_items([{"id": i["id"], "sale": True} for i in its], quem)
+    srv.STORE.update_items([{"id": i["id"], "sale": venda or True} for i in its], quem)
     return f"{len(its)} itens à venda: " + ", ".join(i.get("name") or "" for i in its) + "."
 
 

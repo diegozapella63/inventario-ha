@@ -807,6 +807,17 @@ button.irow { width: 100%; font: inherit; text-align: left; background: none; bo
 .selbar { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
   margin: 12px -6px 0; padding: 10px 6px; background: var(--paper); border-top: 1px solid var(--line); }
 .selbar .btn { min-width: 0; padding: 0 8px; }
+/* 1.129.0: Buscar › Selecionar com o Pôr à venda ao lado do Alterar; na janela, o Outro percentual e os preços de cada item */
+.selbar.dois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vp-outro { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.vp-outro .input { flex: 1 1 auto; min-width: 0; }
+.vp-outro > span { color: var(--muted); font-weight: 600; }
+.vp-lista { list-style: none; margin: 0; padding: 4px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 92%, var(--ink)); }
+.vp-lista li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; }
+.vp-lista li + li { border-top: 1px solid var(--line); }
+.vp-lista .vp-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-lista .vp-v { flex: none; font-weight: 600; }
+
 @media (max-width: 360px) { .ssum.sel b { display: none; } }
 @media (min-width: 1000px) { .selbar { bottom: 0; } }
 .more { display: flex; justify-content: center; padding: 18px 0; }
@@ -837,6 +848,9 @@ dialog::backdrop { background: var(--scrim); }
   padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface);
 }
 .dlg-f .grow { flex: 1; }
+/* 1.129.0: o item novo só com o Salvar, na largura da janela (o PADROES.md) */
+.dlg-f.so-salvar > .grow, .dlg-f.so-salvar > [data-ed="cancel"] { display: none; }
+.dlg-f.so-salvar > .btn.primary { flex: 1 1 auto; justify-content: center; }
 
 /* gaveta à direita (detalhe do item) */
 dialog.sheet { width: min(560px, 100vw); height: 100vh; height: 100dvh; margin: 0 0 0 auto; border-left: 1px solid var(--line); }
