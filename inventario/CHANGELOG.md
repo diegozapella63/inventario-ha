@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.120.4
+
+- Em Integrações, o **Verificar de novo** da IA e do Falar fica no fim do cartão, como nos outros apps.
+- Em Opções, o **Usar zonas** diz o que faz: divide cada cômodo em partes, como Estante ou Rack da TV.
+- O **Consumíveis por cômodo** tem a chave à direita do nome, como as outras.
+- Os avisos de ligar e desligar ficaram mais curtos.
+
 ## 1.120.3
 
 - O **Voltar** do celular durante a gravação, ou com o menu do clipe aberto, não sai mais do app no segundo toque: o primeiro para a gravação ou fecha o menu, e o segundo fecha a janela.

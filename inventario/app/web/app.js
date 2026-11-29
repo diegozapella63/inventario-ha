@@ -3262,7 +3262,6 @@
     return `${moreNewsOptions()}
     <section class="panel" id="p-tipos">
       <h2>${secIc("package")}Inventário</h2>
-      <p class="lead">Desligar não apaga nada.</p>
       <ul class="opts">${[["itens-on", "itens-h", "rooms", "Usar itens da casa", "Os cômodos e o que há neles.", itensOn()],
         ["bens-on", "bens-h", "gem", "Usar bens", "Casa, terreno, carro: o que fica fora de casa.", bensOn()],
         ["cons-on", "cons-h", "drop", "Usar consumíveis", "Pasta térmica, creme, pilhas: o que se gasta.", consOn()]]
@@ -3274,8 +3273,7 @@
     </section>
     ${itensOn() ? `<section class="panel" id="p-zones">
       <h2>${secIc("pin")}Zonas</h2>
-      <p class="lead">Partes de um cômodo, como Estante ou Rack da TV.</p>
-      <ul class="opts"><li><div class="ot"><b id="zones-h">${oti("grid")}Usar zonas</b><span>Desligar não apaga as zonas.</span></div>
+      <ul class="opts"><li><div class="ot"><b id="zones-h">${oti("grid")}Usar zonas</b><span>Divide cada cômodo em partes, como Estante ou Rack da TV.</span></div>
         <div class="oa">${switchHtml("zones-on", zonesOn(), "zones-h")}</div></li></ul>
     </section>` : ""}
     ${moreShortcut()}`;
@@ -3476,7 +3474,7 @@
     const opt = (e, sel) => `<option value="${esc(e.id)}"${e.id === sel ? " selected" : ""}>${esc(e.name)}</option>`;
     slot.innerHTML = `<ul class="opts">
       <li><div class="ot"><b><span class="status ${cls}"><i></i>${st.ready ? "Pronta para ler fotos" : "Não configurada"}</span></b><span>${esc(aiReasonText(st))}</span></div>
-        <div class="oa"><button class="btn" data-act="ai-refresh">${ic("refresh")}Verificar de novo</button></div></li>
+</li>
       ${ents.length ? `<li><div class="ot"><b>${oti("chat")}Para conversar</b><span>A Conversa e o Falar.</span></div>
         <div class="oa"><select class="select" data-input="ai-chat" aria-label="IA para conversar">
           <option value="">Padrão do Home Assistant</option>
@@ -3493,6 +3491,7 @@
           ${ents.length ? `<optgroup label="Tarefas de IA">${ents.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}
           ${agents.length ? `<optgroup label="Assistentes de conversa">${agents.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}
         </select></div></li>` : ""}
+      <li class="oa-fim"><div class="oa"><button class="btn" data-act="ai-refresh">${ic("refresh")}Verificar de novo</button></div></li>
     </ul>${st.ready ? "" : `<div style="margin-top:12px"><b>Como configurar</b>${AI_STEPS}</div>`}`;
   }
   async function needAi() {
@@ -5000,13 +4999,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const split = v && v.ready && aiCache.data && !aiCache.data.ready ? " Sem a IA, o app separa os itens pelas vírgulas." : "";
     const using = v && v.ready ? `Transcreve com ${esc(v.name || v.engine)}.${v.missing ? " O escolhido não foi encontrado: usando o automático." : ""}${split}` : "";
     slot.innerHTML = `<ul class="opts"><li><div class="ot"><b><span class="status ${v && v.ready ? "ok" : "bad"}"><i></i>${v && v.ready ? "Pronto para ouvir" : v ? "Sem fala para texto" : "Verificando…"}</span></b>
-        <span>${v && v.ready ? using : esc((v && v.reason) || "")}</span></div>
-      <div class="oa"><button class="btn" data-act="voice-refresh">${ic("refresh")}Verificar de novo</button></div></li>
+        <span>${v && v.ready ? using : esc((v && v.reason) || "")}</span></div></li>
       ${engines.length ? `<li><div class="ot"><b id="voice-stt-l">${oti("mic")}Fala para texto</b></div>
         <div class="oa"><select class="select" data-input="voice-stt" aria-labelledby="voice-stt-l">
           <option value="">Automático${!sel && v.ready && innerWidth >= 384 ? `: ${esc(v.name || v.engine)}` : "" /* num celular estreito o nome não cabe na caixa: a linha de cima já diz quem transcreve */}</option>
           ${engines.map((e) => `<option value="${esc(e.id)}"${e.id === sel ? " selected" : ""}>${esc(e.name)}</option>`).join("")}
-        </select></div></li>` : ""}</ul>
+        </select></div></li>` : ""}
+      <li class="oa-fim"><div class="oa"><button class="btn" data-act="voice-refresh">${ic("refresh")}Verificar de novo</button></div></li></ul>
       ${v && !v.ready ? `<div class="steps-box"><b>Como configurar</b><ol class="steps">
         <li>Com o <a class="site" href="https://www.nabucasa.com/" target="_blank" rel="noopener noreferrer">Home Assistant Cloud</a>, a fala para texto já vem pronta.</li>
         <li>Sem ele, instale um motor de fala: o app Whisper (local, de graça) com a integração Wyoming, ou a fala para texto de uma IA como Google Gemini ou OpenAI.</li>
@@ -6402,16 +6401,16 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         aiCache.at = 0;
         if (key === "bens" || key === "deprec" || key === "itens" || key === "consumiveis") derive(); // os bens (ou o valor de hoje) entram ou saem de tudo (patrimônio, busca, gráficos, relatório)
         renderView(false);
-        toast(key === "ai" ? (on ? "IA ligada" : "IA desligada: os botões de IA ficaram escondidos")
+        toast(key === "ai" ? (on ? "IA ligada" : "IA desligada")
           : key === "ha_sensors" ? (on ? "Sensores criados no Home Assistant" : "Sensores desligados: saíram do Home Assistant")
           : key === "news" ? (on ? "Novidades ligadas" : "Novidades desligadas")
-          : key === "bens" ? (on ? "Bens ligados" : "Bens desligados: os bens gravados continuam guardados")
-          : key === "itens" ? (on ? "Itens da casa ligados" : "Itens da casa desligados: os cômodos e os itens continuam guardados")
-          : key === "consumiveis" ? (on ? "Consumíveis ligados" : "Consumíveis desligados: os gravados continuam guardados")
-          : key === "cons_comodo" ? (on ? "Consumíveis por cômodo ligados" : "Consumíveis por cômodo desligados: o cômodo de cada um continua guardado")
+          : key === "bens" ? (on ? "Bens ligados" : "Bens desligados")
+          : key === "itens" ? (on ? "Itens da casa ligados" : "Itens da casa desligados")
+          : key === "consumiveis" ? (on ? "Consumíveis ligados" : "Consumíveis desligados")
+          : key === "cons_comodo" ? (on ? "Consumíveis por cômodo ligados" : "Consumíveis por cômodo desligados")
           : key === "correria" ? (on ? "CorrerIA ligado" : "CorrerIA desligado")
           : key === "deprec" ? (on ? "Valor de hoje ligado" : "Valor de hoje desligado")
-          : on ? "Zonas ligadas" : "Zonas desligadas: as zonas gravadas continuam guardadas");
+          : on ? "Zonas ligadas" : "Zonas desligadas");
       } catch (er) { t.checked = !on; fail(er); }
       finally { t.disabled = false; }
     }

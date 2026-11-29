@@ -963,6 +963,15 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .sub-box > p.muted { margin: 0; }
 .sub-box .opts .ot { min-width: 0; flex-basis: 100%; }
 .sub-box .opts .oa { flex: 1 1 100%; min-width: 0; }
+/* uma chave no quadro recuado fica à direita do nome, como fora dele (o dono, com o print do Consumíveis por cômodo) */
+.sub-box .opts > li:has(> .oa > .switch) { flex-wrap: nowrap; }
+.sub-box .opts > li:has(> .oa > .switch) .ot { flex: 1 1 auto; }
+.sub-box .opts > li:has(> .oa > .switch) .oa { flex: none; }
+/* o Verificar de novo no fim do cartão (IA e Falar), como nos outros apps; no computador, à direita */
+.opts > li.oa-fim { justify-content: flex-end; }
+.opts > li.oa-fim .oa { flex: 1 1 100%; }
+.opts > li.oa-fim .oa > .btn { width: 100%; justify-content: center; }
+@media (min-width: 1000px) { .opts > li.oa-fim .oa { flex: none; } .opts > li.oa-fim .oa > .btn { width: 280px; } }
 .more-panel .sub-box .opts .oa > .select, .more-panel .sub-box .opts .oa > .btn:not(.icon) { flex: 1 1 100%; width: 100%; min-width: 0; max-width: 100%; }
 @media (min-width: 1000px) { .more-panel .sub-box .opts .oa > .select, .more-panel .sub-box .opts .oa > .btn:not(.icon) { flex: none; width: 280px; } .sub-box .opts .ot { flex-basis: auto; flex: 1; } .sub-box .opts .oa { flex: none; } }
 .apps-det > summary { width: 100%; }
