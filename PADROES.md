@@ -298,7 +298,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   é paginado").
 - **Busca rápida** (o dono: "botões de busca rápida… vale para todos os apps"; "deixar o buscar igual os outros apps, direto
   num campo em cima"): uma lista longa sem o Buscar do app (as listas, as rondas, as etapas, as conversas, as frases da
-  Memória da IA) e as **Configurações** têm o campo de busca no alto da lista, sempre à vista, com a lupa dentro. Ele filtra
+  Memória da IA) e as **Configurações** têm o campo de busca no alto da lista, sempre à vista, com a lupa dentro. Na
+  barra lateral do computador, a lista do app (as listas, os blocos, os cômodos, as conversas) tem o **Procurar** em
+  cima dela, à vista também com um item só (o dono: "a opção de busca aqui deve estar sempre visivel"). Ele filtra
   enquanto se escreve, sem acento nem maiúscula, e diz quando nada casa. Nas Configurações, procura nos cartões de todas as
   abas. O X limpa o campo, e a lista volta inteira.
 - **O X no fim de toda busca** (o dono: "Cadê o x no final das buscas… quando eu começo a digitar?"; "Documentar isso
@@ -309,10 +311,13 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Abrir tudo e Fechar tudo** (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO,
   no resolvia isso vale para dentro das listas, vale para o agora, o buscar"; nos Gráficos também; no CorrerIA, "quadros,
   rondas, gráficos, editar rondas, editar quadros"): na cor do app, sem caixa, com o ícone: **Fechar tudo** com algum
-  cartão ou grupo aberto, **Abrir tudo** com todos fechados; com menos de dois, não aparece (nos grupos de uma lista,
-  já com um). Onde fica: na linha da busca, à direita do campo (o dono: "Deixa o abrir e o fechar ao lado da busca"; a
-  busca das Configurações diz só «Procurar», para caber); sem busca, na linha da contagem ou no fim de uma linha fina,
-  à direita, nunca solto (o dono: "não deixa ele avulso, coloca uma linha e na direita coloca a opção"); quando ele fecha
+  cartão ou grupo aberto, **Abrir tudo** com todos fechados; com menos de dois, não aparece (nos grupos de uma lista e
+  nos cartões do Agora, já com um; o dono: "opção de abrir e fechar tudo aqui também"). Onde fica: numa lista com a linha
+  da contagem, nela, logo à esquerda do **Selecionar** (o dono: "o fechar tudo e abrir tudo deve ficar do lado do
+  selecionar"; "na mesma linha do selecionar ali, igual os outros apps"); sem ela, na linha da busca, à direita do campo
+  (o dono: "Deixa o abrir e o fechar ao lado da busca"; a busca das Configurações diz só «Procurar», para caber); sem
+  busca, no fim de uma linha fina, à direita, nunca solto (o dono: "não deixa ele avulso, coloca uma linha e na direita
+  coloca a opção"); quando ele fecha
   só o que está dentro de um cartão, no título do cartão, à direita (o dono: "O fechar tudo serve para dentro das listas
   e não para a parte de fora"). Numa janela com dois campos que fecham ou mais (o dono: "faltou o abrir tudo e fechar tudo
   dentro das telas de cadastro"; o modelo é o Novo quadro do CorrerIA), logo depois do título, no fim da linha fina, à
