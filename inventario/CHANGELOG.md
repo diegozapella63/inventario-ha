@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.136.1
+
+- No computador, a barra de rolagem ficou fina e discreta, sem as setas, na cor do tema.
+
 ## 1.136.0
 
 - **Barra lateral** (no computador): o **Procurar** dos cômodos, sempre à vista. Ele acha o cômodo pelo nome, pelo código e pelos itens que estão nele.

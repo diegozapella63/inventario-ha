@@ -207,6 +207,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Passar o mouse não pinta nada** (o dono: "a borda dos botões quando passa com o mouse está estranha, bem em cima dos
   ícones… pode tirar"): nos botões e nas linhas, nem borda, nem contorno, nem fundo ao passar o mouse; o cursor de mão
   basta. Fica só o fundo claro das linhas da barra lateral.
+- **Rolagem fina** (o dono: "esses scrolls dos apps são muito feios, não tem como melhorar?"): no computador, toda rolagem
+  é fina, sem as setas, a barra na cor do texto bem clara e o fundo transparente, no claro e no escuro; no celular, a do
+  aparelho. O que rola sem barra de propósito (as abas, a Tela cheia) continua sem ela.
 - **Apagar sempre em vermelho** (o dono: "botões de apagar devem ser sempre assim nesse tom vermelho"): todo botão que
   apaga (Apagar, Apagar tudo, Apagar lista…) tem o contorno e o texto vermelhos, com a lixeira. Na confirmação, o
   **Apagar** é o único vermelho; o **Cancelar** fica com contorno. Uma lista que se apaga item por item (as conversas)
