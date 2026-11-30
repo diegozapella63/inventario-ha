@@ -784,6 +784,9 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 /* ---------- busca */
 .sbar { display: grid; gap: 0; padding: 14px 0 4px; } /* 1.109.0: o Filtros e o Agrupar por um embaixo do outro, sem vão */
 .sbar .q { margin-bottom: 12px; }
+/* 1.135.1: a busca e o Abrir tudo dos grupos na mesma linha */
+.sbar .busca-linha { margin: 0 0 12px; }
+.sbar .busca-linha > .q { flex: 1; min-width: 0; margin: 0; }
 .sbar .q { position: relative; }
 .sbar .q .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
 .sbar .q .input { height: 52px; padding-left: 46px; padding-right: 44px; font-size: 18px; border-radius: 10px; }

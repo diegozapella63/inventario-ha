@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.135.1
+
+- **Buscar**: o **Abrir tudo** e o **Fechar tudo** dos grupos ficam ao lado da busca.
+
 ## 1.135.0
 
 - **Garantia até** segue o padrão das datas: **Sem garantia**, **Em 1 ano**, **Em 2 anos** ou **Outra data**, que abre o mês para tocar no dia. Antes, a data era escrita com os números.
