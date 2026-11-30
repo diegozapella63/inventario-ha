@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.136.0
+
+- **Barra lateral** (no computador): o **Procurar** dos cômodos, sempre à vista. Ele acha o cômodo pelo nome, pelo código e pelos itens que estão nele.
+- **Pesquisas da IA**: o **Abrir tudo** e o **Fechar tudo** ficam acima das abas e valem para os cartões de todas elas.
+- **Buscar**, **Consumíveis** e **Vendas**: o **Abrir tudo** e o **Fechar tudo** dos grupos ficam na linha da contagem, ao lado do **Selecionar**.
+
 ## 1.135.1
 
 - **Buscar**: o **Abrir tudo** e o **Fechar tudo** dos grupos ficam ao lado da busca.

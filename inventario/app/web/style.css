@@ -200,6 +200,11 @@ kbd { font: 500 12px/1 var(--font); color: var(--muted); border: 1px solid var(-
 .side-h h2 { margin: 0; font: 600 17px/1.2 var(--font-c); color: var(--ink); }
 .side-h span { font-size: 13px; color: var(--muted); }
 .side-rooms { display: grid; gap: 1px; }
+/* 1.136.0: o Procurar dos cômodos da barra lateral, como o do ResolvIA e do CorrerIA */
+.side-busca { display: flex; align-items: center; gap: 8px; margin: 0 4px 8px; padding: 0 10px; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: var(--surface); }
+.side-busca input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); outline: none; }
+.side-room[hidden], .side-vazio[hidden] { display: none !important; }
+.side-vazio { margin: 4px 10px 8px; font-size: 13px; color: var(--muted); }
 .side-room { min-height: 38px; padding: 6px 10px; font-weight: 400; }
 button.side-room { width: 100%; border: 0; background: none; text-align: left; font: inherit; color: var(--muted); }
 button.side-room:hover { color: var(--ink); }
@@ -813,6 +818,8 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .ssum .ssum-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ssum .sel-go { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; margin: -8px 0; padding: 0 2px; border: 0; background: none; color: var(--tag-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ssum b { color: var(--ink); font: 600 19px/1 var(--font-c); }
+/* 1.136.0 (o dono: "o fechar tudo e abrir tudo deve ficar do lado do selecionar"): na linha da contagem, colado à esquerda do Selecionar */
+.ssum > .dobrar-tudo { flex: none; margin: -8px 4px -8px auto; }
 /* Buscar › Selecionar: marcar vários e mudar o cômodo, a categoria ou a zona de uma vez */
 .ssum.sel { align-items: center; }
 .ssum.sel { gap: 8px; }
@@ -1791,8 +1798,8 @@ h2 > .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 
 .more-anchor + .busca-rapida, .more-anchor + .busca-linha { margin-top: 14px; }
 /* 1.134.0 (o dono, com o print das Categorias: "o buscar ficou muito colado com o título"): a busca que abre a tela, o mesmo vão */
 .mscreen > .busca-rapida:first-child, .mscreen > .busca-linha:first-child { margin-top: 14px; }
-/* e a linha do Abrir tudo das Pesquisas da IA, logo abaixo das abas */
-.mscreen.pesq .more-panel > .dobrar-linha:first-child { margin-top: 4px; } /* 1.122.3 (o dono: "Procurar lá em cima está muito próximo do título"): o mesmo vão do campo do Buscar */
+/* 1.135.2: e a linha do Abrir tudo das Pesquisas da IA, acima das abas, com o vão da busca de uma tela */
+.mscreen.pesq > .dobrar-linha:first-child { margin: 14px 0 4px; } /* 1.122.3 (o dono: "Procurar lá em cima está muito próximo do título"): o mesmo vão do campo do Buscar */
 
 /* 1.122.0: no computador, o foco do teclado aparece nas escolhas e nos botões das janelas */
 dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }

@@ -22,8 +22,12 @@ class Tela1134(unittest.TestCase):
         self.assertIn('campoBusca("cats", "Procurar categoria", "Nenhuma categoria com esse nome.", dobrar)', self.js)
 
     def test_pesquisas_da_ia_com_o_abrir_tudo(self):
-        self.assertIn('<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#pp" hidden></button></div>', self.js)
-        self.assertIn('aria-label="${label}">${dobrar}${bodies[tab]()}</div></div>`', self.js)
+        # 1.136.0 (o dono: "o fechar tudo deve estar acima da parte de novidades e recursos e deve fechar e abrir tudo de
+        # todas as abas"): acima das abas, com o data-todas, e o PESQ_TODAS desenha os cartões de todas as abas
+        self.assertIn('data-escopo="#pp"${T.length > 1 ? " data-todas" : ""} hidden></button></div>`', self.js)
+        self.assertIn('return `<div class="mscreen pesq">${dobrar}${bar}<div class="more-panel" id="pp"', self.js)
+        self.assertIn("const corpo = PESQ_TODAS ? T.map(([k]) => bodies[k]()).join(\"\") : bodies[tab]();", self.js)
+        self.assertIn('else if (base.name === "news") { PESQ_TODAS = !!e.detail.liga; renderView(false); }', self.js)
 
     def test_graficos_fecham_todos_os_cartoes(self):
         """1.134.0 (o dono: "fechar tudo não está fechando tudo"): o Bens, os consumíveis e o Patrimônio mês a mês ficam fora das
@@ -32,11 +36,10 @@ class Tela1134(unittest.TestCase):
         self.assertNotIn('data-cabecas=".chart-pair > section.panel > h2"', self.js)
 
     def test_grupos_com_o_abrir_tudo_ao_lado_da_busca(self):
+        # 1.136.0: os Bens não têm a linha da contagem, o botão fica ao lado da busca; os Consumíveis e as Vendas, na linha
+        # da contagem (test_u_tela_1136)
         self.assertIn('data-cabecas="section.zone > .zone-h" data-escopo="${escopo}" data-min="1" hidden', self.js)
-        for tela in ('campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.", dobrarGrupos(".mscreen.bens"))',
-                     'campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.", its.length && como ? dobrarGrupos(".mscreen.vendas") : "")',
-                     'campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.", dobrarGrupos(".mscreen.cons"))'):
-            self.assertIn(tela, self.js)
+        self.assertIn('campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.", dobrarGrupos(".mscreen.bens"))', self.js)
 
     def test_o_agrupar_por_na_largura_toda(self):
         self.assertIn(".seg.agrupar-seg { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); width: 100%; }", self.css)

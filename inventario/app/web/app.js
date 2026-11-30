@@ -936,6 +936,20 @@
   function nav(hash) { inAppNavs++; location.hash = hash; }
 
   // ------------------------------------------------------------------ moldura: lateral, topo, abas
+  // 1.136.0 (o dono, com o print da barra lateral: "opção de busca aqui"; "igual do correria e resolvia"): o Procurar dos
+  // cômodos, sempre à vista, pelo nome, pelo código e pelos itens de dentro (sem acento nem maiúscula); filtra sem desenhar a barra de novo
+  let SIDE_Q = "";
+  function filtraSide() {
+    const q = dobra(SIDE_Q);
+    let n = 0;
+    for (const a of $$("#side .side-rooms a.side-room")) {
+      const ok = !q || (a.dataset.busca || "").includes(q);
+      a.hidden = !ok;
+      n += ok ? 1 : 0;
+    }
+    const v = $("#side .side-vazio");
+    if (v) v.hidden = !q || n > 0;
+  }
   function renderSide() {
     const el = $("#side");
     const cur = base;
@@ -952,13 +966,16 @@
         <a href="#/mais"${inMore(cur.name) && cur.name !== "report" && !(cur.name in TIPO) ? ' aria-current="page"' : ""}>${ic("menu")}Mais</a>
       </nav>
       ${itensOn() ? `<div class="side-h"><h2>Cômodos</h2><span>${int(D.rooms.length)}</span></div>` : ""}
+      ${itensOn() ? `<label class="side-busca">${ic("search", "sm")}<input type="search" id="side-busca" placeholder="Procurar" aria-label="Procurar cômodo" autocomplete="off" enterkeyhint="search" value="${esc(SIDE_Q)}"></label>` : ""}
       <div class="side-rooms"${itensOn() ? "" : " hidden"}>
-        ${D.rooms.map((r) => `<a class="side-room" href="#/c/${encodeURIComponent(r.id)}"${cur.name === "room" && cur.id === r.id ? ' aria-current="page"' : ""}>
+        <p class="side-vazio" hidden>Nenhum cômodo com isso.</p>
+        ${D.rooms.map((r) => `<a class="side-room" href="#/c/${encodeURIComponent(r.id)}" data-busca="${esc(dobra(`${r.name} ${r.code} ${D.items.filter((it) => it.room === r.id).map((it) => it.name).join(" ")}`))}"${cur.name === "room" && cur.id === r.id ? ' aria-current="page"' : ""}>
           <span class="mt soft">${esc(r.code)}</span><span class="rn">${esc(r.name)}</span><span class="rv">${numTxt(Math.round(D.roomTotals.get(r.id) || 0))}</span></a>`).join("")}
         <button type="button" class="side-room" data-act="room-new">${ic("plus", "sm")}<span class="rn">Novo cômodo</span></button>
       </div>
       <div class="side-foot">${PREVIEW ? "Prévia do app do Home Assistant" : `Versão ${esc(S.version)}`}</div>`;
     el.querySelectorAll('a[href^="#/"]').forEach((a) => a.setAttribute("data-caminho", a.getAttribute("href").slice(1)));
+    filtraSide();
   }
 
   function viewTitle(r) {
@@ -1444,9 +1461,9 @@
         ${S.gerenciaRecebe && !v.soldReceived && +v.soldValue ? `<button type="button" class="btn sm" data-act="vendido-receber" data-id="${esc(v.id)}">${ic("wallet", "sm")}Lançar no GerencIA</button>` : ""}
         <button type="button" class="btn sm danger" data-act="vendido-apagar" data-id="${esc(v.id)}">${ic("trash", "sm")}Apagar</button></div></li>`;
     return `<div class="mscreen vendas">
-      ${campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.", its.length && como ? dobrarGrupos(".mscreen.vendas") : "")}
+      ${campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.")}
       ${its.length ? `${agruparHtml("vendas-agrupar", [["comodo", "Cômodo", "rooms"], ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]], como, "vendas-agrupar")}
-        <div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span></div>
+        <div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span>${como ? dobrarGrupos(".mscreen.vendas") : ""}</div>
         ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : lista(its)}`
         : `<p class="muted vendas-nada">Nada à venda agora.</p>`}
       ${vendidos.length ? `<details class="news-out vendidos"${document.querySelector(".vendidos[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Vendidos (${int(vendidos.length)})</summary>
@@ -1692,9 +1709,9 @@
       ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === D.consItems.length ? "Nenhum" : "Todos"}</button></div>`
-      : `<div class="ssum"><span class="ssum-n">${plural(D.consItems.length, "consumível", "consumíveis")}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
+      : `<div class="ssum"><span class="ssum-n">${plural(D.consItems.length, "consumível", "consumíveis")}</span>${dobrarGrupos(".mscreen.cons")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     return `<div class="mscreen cons">
-      ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.", dobrarGrupos(".mscreen.cons"))}
+      ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.")}
       ${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar")}
       ${topo}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
@@ -1776,7 +1793,6 @@
         <input class="input" type="search" name="q" data-input="search-q" value="${esc(q.q || "")}" placeholder="${zonesOn() ? "Nome, marca, detalhe ou zona" : "Nome, marca ou detalhe"}" aria-label="Buscar itens" autocomplete="off" enterkeyhint="search">
         <button type="button" class="btn ghost icon sm clear" data-act="search-clear" aria-label="Limpar busca"${q.q ? "" : " hidden"}>${ic("close", "sm")}</button>
       </form>
-      ${dobrarGrupos("#results") /* 1.135.1 (o dono, com o print do Buscar: "opção de abrir tudo e fechar tudo"): os grupos, ao lado da busca */}
       </div>
       <div class="alto-lista">
       <button type="button" class="filtros-h" id="filtros-h" tabindex="-1" data-act="search-filtros" aria-expanded="${!filtrosShut}">${ic("sliders", "sm")}<span>Filtros${filtrosShut ? filtrosVal(q, TIPOS, tipo, F) : ""}</span>${ic("chev", "sm seta")}</button>
@@ -1863,7 +1879,8 @@
     };
     if (!SEL) {
       // 1.109.0 (o dono: "o padrão é na direita"): a contagem e a soma à esquerda, o Selecionar à direita, como nos outros apps
-      return `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")}${soCons ? "" : ` · <b>${moneyR(sum)}</b>`}</span>${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>` : ""}</div>
+      // 1.136.0 (o dono: "o fechar tudo e abrir tudo deve ficar do lado do selecionar"): o dos grupos, na linha da contagem
+      return `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")}${soCons ? "" : ` · <b>${moneyR(sum)}</b>`}</span>${dobrarGrupos("#results")}${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>` : ""}</div>
       ${lista((it) => itemRow(it, { toks }))}${more}`;
     }
     const n = SEL.size, all = n > 0 && n === podem.filter((i) => isCons(i.room) === lado).length;
@@ -2502,6 +2519,7 @@
   }
   // -- Pesquisas da IA (1.107.0; antes, Novidades): uma aba para cada coisa que a IA busca na internet, cada uma com o que
   // foi achado e o botão de buscar todos. Com uma aba só, sem a barra.
+  let PESQ_TODAS = false;
   function viewPesq() {
     const T = pesqTabs(), tab = pesqTab(base.tab), label = T.find(([k]) => k === tab)[1];
     const bodies = { novidades: pesqNovidades, recursos: pesqRecursos, pareceres: pesqPareceres };
@@ -2509,10 +2527,13 @@
     <div class="tabs-wrap"><div class="more-tabs" role="tablist" aria-label="Seções das Pesquisas da IA">
       ${T.map(([k, l, i]) => `<button type="button" role="tab" id="pt-${k}" aria-controls="pp" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-act="pesq-tab" data-tab="${k}">${ic(i, "sm")}<span>${l}</span></button>`).join("")}
     </div><span class="tabs-fim esq" aria-hidden="true">${ic("back", "sm")}</span><span class="tabs-fim dir" aria-hidden="true">${ic("chev", "sm")}</span></div>` : "";
-    // 1.134.0 (o dono, com o print das Pesquisas da IA: "opção para abrir tudo e fechar tudo"): os cartões da aba, no fim de
-    // uma linha fina, antes do primeiro (sem a busca no alto: a de cada lista fica dentro do cartão dela)
-    const dobrar = `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#pp" hidden></button></div>`;
-    return `<div class="mscreen pesq">${bar}<div class="more-panel" id="pp" role="tabpanel"${T.length > 1 ? ` aria-labelledby="pt-${tab}"` : ""} aria-label="${label}">${dobrar}${bodies[tab]()}</div></div>`;
+    // 1.134.0 (o dono, com o print das Pesquisas da IA: "opção para abrir tudo e fechar tudo"): no fim de uma linha fina.
+    // 1.136.0 (o dono: "o fechar tudo deve estar acima da parte de novidades e recursos e deve fechar e abrir tudo de todas
+    // as abas"): acima das abas, com o data-todas (como nas Configurações: o PESQ_TODAS desenha por um instante os cartões
+    // de todas as abas, e o dobrartudo.js toca em cada título)
+    const dobrar = `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#pp"${T.length > 1 ? " data-todas" : ""} hidden></button></div>`;
+    const corpo = PESQ_TODAS ? T.map(([k]) => bodies[k]()).join("") : bodies[tab]();
+    return `<div class="mscreen pesq">${dobrar}${bar}<div class="more-panel" id="pp" role="tabpanel"${T.length > 1 ? ` aria-labelledby="pt-${tab}"` : ""} aria-label="${label}">${corpo}</div></div>`;
   }
   function loadPesq() {
     const tab = pesqTab(base.tab);
@@ -7076,7 +7097,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: ".dlg-b", cabeca: "", cabecas: ".field.dobravel > [aria-expanded]" }] });
   // 1.131.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
   // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos
-  document.addEventListener("dobrartudo-todas", (e) => { CFG_TODAS = !!e.detail.liga; if (base.name === "data") renderView(false); });
+  document.addEventListener("input", (e) => { if (e.target && e.target.id === "side-busca") { SIDE_Q = e.target.value; filtraSide(); } });
+  document.addEventListener("dobrartudo-todas", (e) => {
+    if (base.name === "data") { CFG_TODAS = !!e.detail.liga; renderView(false); }
+    else if (base.name === "news") { PESQ_TODAS = !!e.detail.liga; renderView(false); } // 1.136.0: as abas das Pesquisas da IA
+  });
   if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: "dialog[open]:not(.ss-wrap)", grupos: ".pick-grid, .seg, .chips, .swatches, [role=radiogroup], [role=group]", adicionar: ".tabbar .tab-add" });
   if (!PREVIEW || window.INV_BACKEND) boot();
   else window.INV_BOOT = boot;
