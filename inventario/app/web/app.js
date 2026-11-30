@@ -536,7 +536,6 @@
   const CAMPO_FEM = /^(fotos?|categoria|observaç|zona|dica|nota|cor\b|duraç|marca|loja|data|garantia)/i;
   // 1.113.0: a Garantia até (os itens da casa e os bens): guardada AAAA-MM-DD, escrita DD/MM/AAAA
   const garBr = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
-  const garMask = (v) => { const d = String(v || "").replace(/\D/g, "").slice(0, 8); return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/"); };
   // "" sem nada; null numa data que não existe
   function garIso(br) {
     const t = String(br || "").trim();
@@ -1605,24 +1604,17 @@
     const val = (name) => (form.querySelector(`input[name="${name}"]:checked`) || {}).value || "";
     // 1.134.0 (o dono, com o print do Quando: "campos de data deve ser no padrão"): a Outra data abre o mês no visual do app,
     // como o Prazo da Nova tarefa (o calHtml); escolhido o dia, ele fica no botão e o mês fecha. Até amanhã, como o servidor
-    let outra = "", mes = hojeIso.slice(0, 7);
-    const cal = $("[data-vd-cal]", dlg), ate = diaMais(1);
-    const pintaCal = (aberto) => { cal.hidden = !aberto; cal.innerHTML = aberto ? calHtml(mes, outra, ate) : ""; if (aberto) cal.scrollIntoView({ block: "nearest" }); };
-    dlg.addEventListener("change", (e) => { if (e.target.name === "vd-dia") pintaCal(e.target.value === "outra"); err.hidden = true; });
-    $("[data-outra]", dlg).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && cal.hidden && outra) pintaCal(true); });
-    cal.addEventListener("click", (e) => {
-      const nav = e.target.closest("[data-cal]"), d = e.target.closest("[data-day]");
-      if (nav) { mes = mesMais(mes, +nav.dataset.cal); pintaCal(true); }
-      if (d && !d.disabled) { outra = d.dataset.day; mes = outra.slice(0, 7); $("[data-outra-l]", dlg).textContent = dataCurta(outra); pintaCal(false); err.hidden = true; }
-    });
+    const cal = calendario($("[data-vd-cal]", dlg), { ate: diaMais(1), aoEscolher: (d) => { $("[data-outra-l]", dlg).textContent = dataCurta(d); err.hidden = true; } });
+    dlg.addEventListener("change", (e) => { if (e.target.name === "vd-dia") { if (e.target.value === "outra") cal.abrir(); else cal.fechar(); } err.hidden = true; });
+    $("[data-outra]", dlg).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && !cal.aberto && cal.valor) cal.abrir(); });
     setTimeout(() => form.valor.focus(), 50);
     let busy = false;
     const go = async () => {
       if (busy) return;
       const erro = (m, campo) => { err.hidden = false; err.textContent = m; if (campo) campo.focus(); };
       if (!form.valor.value.trim()) return erro("Coloque o valor da venda.", form.valor);
-      const dia = val("vd-dia") === "outra" ? outra : val("vd-dia");
-      if (!dia) { pintaCal(true); return erro("Escolha a data."); }
+      const dia = val("vd-dia") === "outra" ? cal.valor : val("vd-dia");
+      if (!dia) { cal.abrir(); return erro("Escolha a data."); }
       const rec = val("vd-rec");
       if (S.gerenciaRecebe && !rec) return erro("Escolha se o recebimento vai para o GerencIA.");
       busy = true;
@@ -4691,23 +4683,63 @@
     } catch (e) { b.disabled = false; fail(e); }
   }
   const PRAZOS = [["", "Sem prazo"], [0, "Hoje"], [1, "Amanhã"], [7, "Em 7 dias"], [30, "Em 30 dias"], ["outra", "Outra data"]];
+  // 1.135.0: a Garantia até (o valor: os meses a partir de hoje)
+  const GARANTIAS = [["", "Sem garantia", "close"], ["12", "Em 1 ano", "calendar"], ["24", "Em 2 anos", "calendar"], ["outra", "Outra data", "calendar"]];
   const PRAZO_IC = { "": "close", 0: "sun", 1: "clock", 7: "calendar", 30: "calendar" };
   const diaMais = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   // Outra data (1.49.1): o mês no visual do app (nunca a janela de data do celular), como no ResolvIA; o domingo primeiro
   const mesMais = (ym, n) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
   // ate (1.134.0): o último dia que dá para escolher (os depois ficam inativos; o Vendido: até amanhã, a folga do fuso)
-  function calHtml(ym, valor, ate = "") {
+  // meses (1.135.0, o dono: "campos de data deve ser no padrão"; como no ResolvIA): tocar no nome do mês mostra os meses do
+  // ano, com as setas do ano; um toque no mês volta aos dias dele
+  const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  function calHtml(ym, valor, ate = "", meses = false) {
     const [y, m] = ym.split("-").map(Number);
     const hoje = diaMais(0), n = new Date(y, m, 0).getDate(), antes = new Date(y, m - 1, 1).getDay();
+    if (meses) {
+      const mes = (k) => `${y}-${String(k + 1).padStart(2, "0")}`;
+      return `<div class="tcal" role="group" aria-label="Escolher o mês"><div class="tcal-h">
+        <button type="button" class="btn ghost icon" data-cal="-12" aria-label="Ano anterior">${ic("back", "sm")}</button>
+        <button type="button" class="tcal-t" data-cal-meses aria-live="polite" aria-label="${y}: voltar aos dias">${y}</button>
+        <button type="button" class="btn ghost icon tcal-next" data-cal="12" aria-label="Próximo ano">${ic("chev", "sm")}</button></div>
+        <div class="tcal-m">${MESES_CURTOS.map((nome, k) => `<button type="button" class="tcal-mes${mes(k) === String(valor).slice(0, 7) ? " on" : ""}${mes(k) === hoje.slice(0, 7) ? " hoje" : ""}" data-mes="${mes(k)}"${ate && mes(k) > ate.slice(0, 7) ? " disabled" : ""}>${nome}</button>`).join("")}</div></div>`;
+    }
     const titulo = new Date(y, m - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+    const nomeMes = titulo.charAt(0).toUpperCase() + titulo.slice(1);
     const dia = (k) => `${ym}-${String(k).padStart(2, "0")}`;
     return `<div class="tcal" role="group" aria-label="Escolher a data"><div class="tcal-h">
         <button type="button" class="btn ghost icon" data-cal="-1" aria-label="Mês anterior">${ic("back", "sm")}</button>
-        <b aria-live="polite">${esc(titulo.charAt(0).toUpperCase() + titulo.slice(1))}</b>
+        <button type="button" class="tcal-t" data-cal-meses aria-live="polite" aria-label="${esc(nomeMes)}: escolher o mês e o ano">${esc(nomeMes)}</button>
         <button type="button" class="btn ghost icon tcal-next" data-cal="1" aria-label="Próximo mês">${ic("chev", "sm")}</button></div>
       <div class="tcal-g">${["D", "S", "T", "Q", "Q", "S", "S"].map((w) => `<span class="tcal-w" aria-hidden="true">${w}</span>`).join("")}${"<span></span>".repeat(antes)}${Array.from({ length: n }, (_, k) => dia(k + 1)).map((d) =>
         `<button type="button" class="tcal-d${d === valor ? " on" : ""}${d === hoje ? " hoje" : ""}" data-day="${d}" aria-pressed="${d === valor}" aria-label="${esc(dataCurta(d))}"${ate && d > ate ? " disabled" : ""}>${+d.slice(8)}</button>`).join("")}</div></div>`;
   }
+  // 1.135.0: o mês de uma Outra data, num lugar só (a Nova tarefa, o Vendido e a Garantia até): as setas trocam o mês (ou o
+  // ano, nos meses), o nome do mês mostra os meses do ano, e o toque no dia escolhe e fecha o mês (aoEscolher(AAAA-MM-DD))
+  function calendario(cal, { ate = "", aoEscolher = () => {} } = {}) {
+    const st = { mes: diaMais(0).slice(0, 7), valor: "", meses: false };
+    const pinta = (aberto) => { cal.hidden = !aberto; cal.innerHTML = aberto ? calHtml(st.mes, st.valor, ate, st.meses) : ""; if (aberto) cal.scrollIntoView({ block: "nearest" }); };
+    cal.addEventListener("click", (e) => {
+      const nav = e.target.closest("[data-cal]"), troca = e.target.closest("[data-cal-meses]"), mes = e.target.closest("[data-mes]"), dia = e.target.closest("[data-day]");
+      if (nav) { st.mes = mesMais(st.mes, +nav.dataset.cal); pinta(true); }
+      else if (troca) { st.meses = !st.meses; pinta(true); }
+      else if (mes && !mes.disabled) { st.mes = mes.dataset.mes; st.meses = false; pinta(true); }
+      else if (dia && !dia.disabled) { st.valor = dia.dataset.day; st.mes = st.valor.slice(0, 7); st.meses = false; pinta(false); aoEscolher(st.valor); }
+    });
+    return {
+      abrir() { st.meses = false; pinta(true); },
+      fechar() { pinta(false); },
+      get aberto() { return !cal.hidden; },
+      get valor() { return st.valor; },
+      set valor(v) { st.valor = v || ""; if (v) st.mes = v.slice(0, 7); },
+    };
+  }
+  // daqui a N meses, AAAA-MM-DD (num mês mais curto, o último dia dele: 31/01 + 1 mês = 28/02)
+  const emMeses = (n) => {
+    const h = new Date(), fim = new Date(h.getFullYear(), h.getMonth() + n + 1, 0).getDate();
+    const d = new Date(h.getFullYear(), h.getMonth() + n, Math.min(h.getDate(), fim));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
   function openTarefaNova(it) {
     const entry = openDialog({
       cls: "modal narrow", label: "Nova tarefa no ResolvIA",
@@ -4741,16 +4773,9 @@
     }).catch((e) => { err.hidden = false; err.textContent = e.message; slot.innerHTML = ""; });
     slot.addEventListener("change", prazoOk);
     // Outra data: o mês abre embaixo; escolhido o dia, ele fica no botão e o mês fecha (tocar de novo reabre)
-    let outra = "", mes = diaMais(0).slice(0, 7);
-    const cal = $("[data-tn-cal]", entry.dlg);
-    const pintaCal = (aberto) => { cal.hidden = !aberto; cal.innerHTML = aberto ? calHtml(mes, outra) : ""; if (aberto) cal.scrollIntoView({ block: "nearest" }); };
-    $("[data-tn-prazo] .chips", entry.dlg).addEventListener("change", (e) => { if (e.target.name === "prazo") pintaCal(e.target.value === "outra"); err.hidden = true; });
-    $("[data-outra]", entry.dlg).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && cal.hidden && outra) pintaCal(true); });
-    cal.addEventListener("click", (e) => {
-      const nav = e.target.closest("[data-cal]"), d = e.target.closest("[data-day]");
-      if (nav) { mes = mesMais(mes, +nav.dataset.cal); pintaCal(true); }
-      if (d) { outra = d.dataset.day; mes = outra.slice(0, 7); $("[data-outra-l]", entry.dlg).textContent = dataCurta(outra); pintaCal(false); err.hidden = true; }
-    });
+    const cal = calendario($("[data-tn-cal]", entry.dlg), { aoEscolher: (d) => { $("[data-outra-l]", entry.dlg).textContent = dataCurta(d); err.hidden = true; } });
+    $("[data-tn-prazo] .chips", entry.dlg).addEventListener("change", (e) => { if (e.target.name === "prazo") { if (e.target.value === "outra") cal.abrir(); else cal.fechar(); } err.hidden = true; });
+    $("[data-outra]", entry.dlg).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && !cal.aberto && cal.valor) cal.abrir(); });
     form.tarefa.addEventListener("input", () => { err.hidden = true; });
     setTimeout(() => form.tarefa.focus(), 50);
     const go = async () => {
@@ -4760,10 +4785,10 @@
       const pv = (form.querySelector('input[name="prazo"]:checked') || {}).value || "";
       const lista = escolhida(), l = listas.find((x) => x.id === lista);
       const comPrazo = pv !== "" && l && l.prazo;
-      if (comPrazo && pv === "outra" && !outra) { err.hidden = false; err.textContent = "Escolha a data."; pintaCal(true); return; }
+      if (comPrazo && pv === "outra" && !cal.valor) { err.hidden = false; err.textContent = "Escolha a data."; cal.abrir(); return; }
       ok.disabled = true;
       try {
-        const r = await API.post("api/resolvia/tarefa", { item: it.id, lista, tarefa, prazo: comPrazo ? (pv === "outra" ? outra : diaMais(+pv)) : "" });
+        const r = await API.post("api/resolvia/tarefa", { item: it.id, lista, tarefa, prazo: comPrazo ? (pv === "outra" ? cal.valor : diaMais(+pv)) : "" });
         LS.set("resolviaLista", lista);
         const msg = r.ja_existia ? `${r.tarefa} já estava em ${r.nome_lista}: ${r.ligada === false ? "não consegui ligar a este item" : "agora ligada a este item também"}`
           : r.ligada === false ? `Tarefa criada em ${r.nome_lista}, sem a ligação com o item` : `Tarefa criada em ${r.nome_lista}`;
@@ -4993,7 +5018,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               </div>
             </div>
             ${bem ? `<div class="field dobravel${F.fipe ? "" : " shut"}" data-lembra="nao" data-f="fipe" id="f-fipe-f"${F.cat === "veiculos" ? "" : " hidden"}><span class="lbl" id="f-fipe-l">Tabela FIPE</span><input id="f-fipe" class="input" name="fipe" inputmode="text" maxlength="20" autocomplete="off" aria-labelledby="f-fipe-l" placeholder="Código e ano: 005340-6 2014" value="${esc(F.fipe)}"><p class="err" data-err="fipe" hidden></p></div>` : ""}
-            ${cons || !garOn() ? "" : `<div class="field dobravel${F.warranty ? "" : " shut"}" data-lembra="nao" data-f="warranty" id="f-gar-f"><span class="lbl" id="f-gar-l">Garantia até</span><input id="f-gar" class="input" name="warranty" inputmode="numeric" maxlength="10" autocomplete="off" aria-labelledby="f-gar-l" placeholder="DD/MM/AAAA" value="${esc(F.warranty)}"><p class="err" data-err="warranty" hidden></p></div>`}
+            ${cons || !garOn() ? "" : `<div class="field dobravel${F.warranty ? "" : " shut"}" data-lembra="nao" data-f="warranty" id="f-gar-f"><span class="lbl" id="f-gar-l">Garantia até</span>
+              <div class="chips grid" role="radiogroup" aria-labelledby="f-gar-l">${GARANTIAS.map(([v, t, i]) => `<label class="chip"${v === "outra" ? " data-gar-outra" : ""}><input type="radio" name="garEsc" value="${v}">${ic(i, "sm")}<span${v === "outra" ? " data-gar-l" : ""}>${t}</span></label>`).join("")}</div>
+              <div data-gar-cal hidden></div><input type="hidden" id="f-gar" name="warranty" value="${esc(F.warranty)}"><p class="err" data-err="warranty" hidden></p></div>`}
             <div class="field dobravel${F.flag ? "" : " shut"}" data-lembra="nao" data-f="flag"><span class="lbl" id="f-flag-l">Observação</span><textarea id="f-flag" class="input grow" rows="1" name="flag" maxlength="200" aria-labelledby="f-flag-l" placeholder="Algo para lembrar sobre este item">${esc(F.flag)}</textarea></div>
             <div class="formerr" data-slot="formerr" hidden></div>
           </div>
@@ -5072,6 +5099,23 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     };
 
     renderZones(); renderPhotos(); renderUnit(); pintaEscolhas();
+    // 1.135.0 (o dono: "campos de data deve ser no padrão"): a Garantia até em botões e, na Outra data, o mês no visual do app;
+    // a data fica no campo escondido, DD/MM/AAAA, como quando era escrita (o salvar e o fill seguem iguais)
+    const garF = $("#f-gar-f", dlg);
+    const garCal = garF ? calendario($("[data-gar-cal]", garF), { aoEscolher: (d) => { F.warranty = garBr(d); F.dirty = true; pintaGar("outra"); fieldErr("warranty", ""); } }) : null;
+    function pintaGar(marcar) {
+      if (!garF) return;
+      const atual = (garF.querySelector('input[name="garEsc"]:checked') || {}).value;
+      const rapido = (n) => atual === n && F.warranty === garBr(emMeses(+n));
+      const v = marcar != null ? marcar : !F.warranty ? "" : rapido("12") ? "12" : rapido("24") ? "24" : "outra";
+      garF.querySelector(`input[name="garEsc"][value="${v}"]`).checked = true;
+      $("[data-gar-l]", garF).textContent = v === "outra" && F.warranty ? F.warranty : "Outra data";
+      form.warranty.value = F.warranty;
+      garCal.valor = garIso(F.warranty) || "";
+      valoresCampos(dlg);
+    }
+    pintaGar();
+    if (garF) $("[data-gar-outra]", garF).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && !garCal.aberto) garCal.abrir(); });
     setTimeout(() => { if (!COARSE && !F.photos.length) form.name.focus(); }, 60);
 
     form.addEventListener("input", (e) => {
@@ -5087,7 +5131,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         if (F.durOutra) form.durN.focus();
         return;
       }
-      if (t.name === "warranty") { const m = garMask(t.value); if (m !== t.value) t.value = m; fieldErr("warranty", ""); }
+      if (t.name === "garEsc") { // 1.135.0: Sem garantia, Em 1 ano, Em 2 anos (a partir de hoje) ou a Outra data (o mês abre)
+        if (t.value === "outra") { garCal.abrir(); return; }
+        F.warranty = t.value ? garBr(emMeses(+t.value)) : "";
+        F.dirty = true; garCal.fechar(); pintaGar(t.value); fieldErr("warranty", "");
+        return;
+      }
       if (t.name === "fipe") fieldErr("fipe", "");
       F[t.name] = t.value;
       F.dirty = true;
@@ -5165,7 +5214,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       pintaEscolhas();
       if (bem) slot("tipo").innerHTML = tipoBtns();
       if (cons) { F.durOutra = undefined; F.durN = F.durU = undefined; slot("durs").innerHTML = durChips(); slot("dur-outra").innerHTML = durOutra(); iconesCampos(dlg); }
-      form.qty.value = F.qty; form.value.value = F.value; form.flag.value = F.flag; if (form.warranty) form.warranty.value = F.warranty;
+      form.qty.value = F.qty; form.value.value = F.value; form.flag.value = F.flag; if (form.warranty) { form.warranty.value = F.warranty; pintaGar(); }
       if (form.zone) form.zone.value = F.zone;
       renderUnit(); fieldErr("name", ""); fieldErr("value", "");
     }

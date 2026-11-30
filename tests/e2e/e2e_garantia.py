@@ -1,5 +1,6 @@
-"""1.113.0: a Garantia até de um item da casa (ou de um bem): no Editar item, um campo que fecha, escrito DD/MM/AAAA (os
-números ganham as barras); a ficha diz até quando e, perto do fim, quantos dias faltam; um consumível não tem."""
+"""1.113.0: a Garantia até de um item da casa (ou de um bem): no Editar item, um campo que fecha; a ficha diz até quando e,
+perto do fim, quantos dias faltam; um consumível não tem. 1.135.0 (o dono: "campos de data deve ser no padrão"): Sem garantia,
+Em 1 ano, Em 2 anos ou a Outra data, com o mês no visual do app (o nome do mês mostra os meses do ano)."""
 from datetime import date, timedelta
 
 from e2e_lib import OVERFLOW, main
@@ -14,20 +15,25 @@ async def body(r, p):
     await pg.click('dialog.sheet [data-act="item-edit"]')
     await pg.wait_for_selector("#f-gar-f")
     lbl = pg.locator("#f-gar-f > .lbl")
-    r.check("shut" in (await pg.get_attribute("#f-gar-f", "class")) and await lbl.get_attribute("data-val") == "Nenhuma", "vazia, começa fechada e diz Nenhuma")
+    r.check("shut" in (await pg.get_attribute("#f-gar-f", "class")) and await lbl.get_attribute("data-val") == "Sem garantia", "vazia, começa fechada e diz Sem garantia")
     r.check(await lbl.locator("svg").count() == 1, "o título tem o ícone")
     await lbl.click()
     await pg.wait_for_timeout(200)
-    r.check(await pg.locator("#f-gar").is_visible(), "o toque no título abre o campo")
-    await pg.fill("#f-gar", "")
-    await pg.type("#f-gar", "31022027")
-    r.eq(await pg.input_value("#f-gar"), "31/02/2027", "os números ganham as barras")
-    await pg.click('[data-ed="save"]')
-    await pg.wait_for_timeout(300)
-    r.check(await pg.is_visible('[data-err="warranty"]'), "uma data que não existe: o editor avisa e não salva")
+    gar = pg.locator("#f-gar-f")
+    r.eq([t.strip() for t in await gar.locator(".chip").all_text_contents()], ["Sem garantia", "Em 1 ano", "Em 2 anos", "Outra data"], "1.135.0: as escolhas em botões")
+    r.eq(await pg.locator('input[type="date"], #f-gar-f input.input').count(), 0, "1.135.0: nada de escrever a data nem da janela do celular")
+    await gar.locator('label.chip:has(input[value="12"])').click()
+    um_ano = date.today().replace(year=date.today().year + 1) if not (date.today().month == 2 and date.today().day == 29) else date(date.today().year + 1, 2, 28)
+    r.eq(await pg.input_value("#f-gar"), um_ano.strftime("%d/%m/%Y"), "1.135.0: Em 1 ano, a partir de hoje")
     em = date.today() + timedelta(days=20)
-    await pg.fill("#f-gar", "")
-    await pg.type("#f-gar", em.strftime("%d%m%Y"))
+    await gar.locator("[data-gar-outra]").click()
+    cal = gar.locator("[data-gar-cal]")
+    r.check(await cal.is_visible() and await cal.locator(".tcal-d.hoje").count() == 1, "1.135.0: Outra data abre o mês, com hoje marcado")
+    await cal.locator("[data-cal-meses]").click()
+    r.eq(await cal.locator(".tcal-mes").count(), 12, "1.135.0: o nome do mês mostra os meses do ano")
+    await cal.locator(f'[data-mes="{em.strftime("%Y-%m")}"]').click()
+    await cal.locator(f'[data-day="{em.isoformat()}"]').click()
+    r.check(await cal.is_hidden() and (await gar.locator("[data-gar-l]").inner_text()).strip() == em.strftime("%d/%m/%Y"), "o dia escolhido no botão, o mês fecha")
     r.check(await pg.evaluate(OVERFLOW), "o editor sem rolagem para o lado")
     await r.shot(pg, "garantia-editor")
     await pg.click('[data-ed="save"]')
@@ -55,9 +61,10 @@ async def body(r, p):
     await r.open(pg, "#/i/qua-001", '[data-slot="garantia"]')
     # de novo no editor: vem preenchida e aberta; apagada, sai
     await pg.click('dialog.sheet [data-act="item-edit"]')
-    await pg.wait_for_selector("#f-gar")
-    r.eq(await pg.input_value("#f-gar"), em.strftime("%d/%m/%Y"), "no editor, a data como foi escrita")
-    await pg.fill("#f-gar", "")
+    await pg.wait_for_selector("#f-gar-f")
+    r.eq((await pg.locator("#f-gar-f [data-gar-l]").inner_text()).strip(), em.strftime("%d/%m/%Y"), "no editor, a Outra data com a data")
+    await pg.locator('#f-gar-f label.chip:has(input[value=""])').click()
+    r.eq(await pg.input_value("#f-gar"), "", "Sem garantia tira a data")
     await pg.click('[data-ed="save"]')
     await pg.wait_for_selector("dialog.modal", state="detached", timeout=8000)
     it = next(i for i in r.data()["items"] if i["id"] == "qua-001")

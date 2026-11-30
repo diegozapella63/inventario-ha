@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.135.0
+
+- **Garantia até** segue o padrão das datas: **Sem garantia**, **Em 1 ano**, **Em 2 anos** ou **Outra data**, que abre o mês para tocar no dia. Antes, a data era escrita com os números.
+- No mês de toda **Outra data** (a Garantia até, o Vendido e a Nova tarefa do ResolvIA), tocar no nome do mês mostra os meses do ano, com as setas do ano. Fica fácil chegar a uma garantia de dois anos.
+
 ## 1.134.0
 
 - **Categorias**: o **Abrir tudo** e o **Fechar tudo** ficam ao lado do **Procurar categoria**, e a busca ganhou espaço embaixo do título.

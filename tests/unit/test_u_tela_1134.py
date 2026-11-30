@@ -53,7 +53,7 @@ class Tela1134(unittest.TestCase):
         self.assertNotIn('id="vd-data"', self.js)
         self.assertIn('<div class="chips grid" role="radiogroup" aria-labelledby="vd-dia-l">', self.js)
         self.assertIn('<div data-vd-cal hidden></div>', self.js)
-        self.assertIn("calHtml(mes, outra, ate)", self.js)
+        self.assertIn('calendario($("[data-vd-cal]", dlg), { ate: diaMais(1)', self.js)  # 1.135.0: o mês pelo calendario()
         self.assertIn('${ate && d > ate ? " disabled" : ""}', self.js)
         self.assertIn(".tcal-d[disabled]", self.css)
 
