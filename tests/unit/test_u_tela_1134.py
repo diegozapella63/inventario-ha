@@ -1,0 +1,65 @@
+"""1.134.0 (o dono: "criar opção para abrir tudo e fechar tudo e veja que o buscar ficou muito colado com o título"; nas
+Pesquisas da IA: "opção para abrir tudo e fechar tudo"): o app.js e o style.css lidos como texto."""
+import os
+import unittest
+
+WEB = os.path.join(os.path.dirname(__file__), "..", "..", "inventario", "app", "web")
+
+
+def ler(nome):
+    with open(os.path.join(WEB, nome), encoding="utf-8") as f:
+        return f.read()
+
+
+class Tela1134(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.js, cls.css = ler("app.js"), ler("style.css")
+
+    def test_categorias_com_o_abrir_tudo_ao_lado_da_busca(self):
+        self.assertIn('html = `<div class="mscreen cats">${viewCats()}</div>`', self.js)
+        self.assertIn('data-cabecas="section.panel > h2" data-escopo=".mscreen.cats" data-min="1" hidden', self.js)
+        self.assertIn('campoBusca("cats", "Procurar categoria", "Nenhuma categoria com esse nome.", dobrar)', self.js)
+
+    def test_pesquisas_da_ia_com_o_abrir_tudo(self):
+        self.assertIn('<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#pp" hidden></button></div>', self.js)
+        self.assertIn('aria-label="${label}">${dobrar}${bodies[tab]()}</div></div>`', self.js)
+
+    def test_graficos_fecham_todos_os_cartoes(self):
+        """1.134.0 (o dono: "fechar tudo não está fechando tudo"): o Bens, os consumíveis e o Patrimônio mês a mês ficam fora das
+        duplas (.chart-pair) e também fecham."""
+        self.assertIn('data-cabecas="section.panel > h2" data-escopo=".mscreen.charts"', self.js)
+        self.assertNotIn('data-cabecas=".chart-pair > section.panel > h2"', self.js)
+
+    def test_grupos_com_o_abrir_tudo_ao_lado_da_busca(self):
+        self.assertIn('data-cabecas="section.zone > .zone-h" data-escopo="${escopo}" data-min="1" hidden', self.js)
+        for tela in ('campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.", dobrarGrupos(".mscreen.bens"))',
+                     'campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.", its.length && como ? dobrarGrupos(".mscreen.vendas") : "")',
+                     'campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.", dobrarGrupos(".mscreen.cons"))'):
+            self.assertIn(tela, self.js)
+
+    def test_o_agrupar_por_na_largura_toda(self):
+        self.assertIn(".seg.agrupar-seg { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); width: 100%; }", self.css)
+        self.assertNotIn("width: min(100%, 520px)", self.css)
+
+    def test_catalogar_com_os_campos_que_fecham(self):
+        """1.134.0 (o dono, no Catalogar itens com IA: "opção para abrir tudo e fechar tudo"): o corpo da janela é desenhado
+        depois de ela abrir; a cada desenho, os campos ganham o ícone e o fecha-e-abre (o dobrartudo.js põe o Abrir tudo)."""
+        self.assertRegex(self.js, r'Adicionar 1 item" : "Adicionar"\}</button>`;\s*\}\s*(//[^\n]*\s*)*iconesCampos\(body\);\s*dobrarCampos\(dlg\);\s*ovSync\(\);')
+
+    def test_vendido_com_a_data_no_padrao(self):
+        """1.134.0 (o dono, com o print do Quando do Vendido: "campos de data deve ser no padrão"): os botões na grade e a
+        Outra data com o mês no visual do app, nunca o campo de texto DD/MM/AAAA."""
+        self.assertNotIn('id="vd-data"', self.js)
+        self.assertIn('<div class="chips grid" role="radiogroup" aria-labelledby="vd-dia-l">', self.js)
+        self.assertIn('<div data-vd-cal hidden></div>', self.js)
+        self.assertIn("calHtml(mes, outra, ate)", self.js)
+        self.assertIn('${ate && d > ate ? " disabled" : ""}', self.js)
+        self.assertIn(".tcal-d[disabled]", self.css)
+
+    def test_a_busca_longe_do_titulo(self):
+        self.assertIn(".mscreen > .busca-rapida:first-child, .mscreen > .busca-linha:first-child { margin-top: 14px; }", self.css)
+
+
+if __name__ == "__main__":
+    unittest.main()

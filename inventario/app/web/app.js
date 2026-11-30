@@ -1096,7 +1096,7 @@
         case "rooms": html = viewRooms(); break;
         case "menu": html = viewMenu(); break;
         case "news": html = viewPesq(); break;
-        case "cats": html = `<div class="mscreen">${viewCats()}</div>`; break;
+        case "cats": html = `<div class="mscreen cats">${viewCats()}</div>`; break;
         case "charts": html = viewCharts(); break;
         case "bens": html = viewBens(); break;
         case "cons": html = viewCons(); break;
@@ -1387,7 +1387,7 @@
     const groups = BENS_GROUPS.map(([k, name]) => [name, D.bensItems.filter((it) => bensGroup(it) === k).sort((a, b) => vl(b) - vl(a))])
       .filter(([, its]) => its.length);
     return `<div class="mscreen bens">
-      ${campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.")}
+      ${campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.", dobrarGrupos(".mscreen.bens"))}
       ${groups.map(([name, its]) => grupoHtml("bens-fechados", name, name, { "Imóveis": "home", "Veículos": "car" }[name] || "gem",
         `${plural(its.length, "bem", "bens")}<b>${moneyR(its.reduce((t, i) => t + vl(i), 0))}</b>`,
         `<ul class="ilist">${its.map((it) => itemRow(it, { mode: name === "Outros" ? "bens" : "room" })).join("")}</ul>`)).join("")}
@@ -1406,6 +1406,9 @@
       <button type="button" class="agrupar-l" id="${key}-l" tabindex="-1" data-act="agrupar-dobra" data-k="${key}" aria-expanded="${!shut}">${ic("layers", "sm")}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nome)}</span>` : ""}${ic("chev", "sm seta")}</button>
       <div class="seg agrupar-seg" role="group" aria-labelledby="${key}-l" style="--n:${opcoes.length}"${shut ? " hidden" : ""}>${opcoes.map(([k, v, i]) => `<button type="button" data-act="${act}" data-v="${k}" aria-pressed="${atual === k}">${ic(i, "sm")}<span>${v}</span></button>`).join("")}</div></div>${solto ? "" : "</div>"}`;
   }
+  // 1.134.0 (o dono, com o print das Vendas: "opção de abrir e fechar tudo"): o Abrir tudo e o Fechar tudo dos grupos de uma
+  // lista (o grupoHtml), ao lado da busca; com um grupo, já aparece (data-min="1")
+  const dobrarGrupos = (escopo) => `<button type="button" class="dobrar-tudo" data-cabecas="section.zone > .zone-h" data-escopo="${escopo}" data-min="1" hidden></button>`;
   function grupoHtml(ls, key, name, icone, conta, corpo, cls = "", cor = "") { // cor: a da categoria do grupo
     const shut = new Set(LS.get(ls, [])).has(key);
     return `<section class="zone dobra-z${shut ? " fechada" : ""}${cls ? ` ${cls}` : ""}" data-zk="${esc(key)}" data-ls="${ls}">
@@ -1442,7 +1445,7 @@
         ${S.gerenciaRecebe && !v.soldReceived && +v.soldValue ? `<button type="button" class="btn sm" data-act="vendido-receber" data-id="${esc(v.id)}">${ic("wallet", "sm")}Lançar no GerencIA</button>` : ""}
         <button type="button" class="btn sm danger" data-act="vendido-apagar" data-id="${esc(v.id)}">${ic("trash", "sm")}Apagar</button></div></li>`;
     return `<div class="mscreen vendas">
-      ${campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.")}
+      ${campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.", its.length && como ? dobrarGrupos(".mscreen.vendas") : "")}
       ${its.length ? `${agruparHtml("vendas-agrupar", [["comodo", "Cômodo", "rooms"], ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]], como, "vendas-agrupar")}
         <div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span></div>
         ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : lista(its)}`
@@ -1582,7 +1585,7 @@
   }
   // Vendido: o valor, o dia e, com o GerencIA ligado, a pergunta do recebimento (a pessoa escolhe: lançar ou não)
   function openVendido(it) {
-    const chip = (name, value, label, on = false) => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${label}</label>`;
+    const chip = (name, value, label, on = false, icone = "") => `<label class="chip"${value === "outra" ? " data-outra" : ""}><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${icone ? `${ic(icone, "sm")}<span${value === "outra" ? " data-outra-l" : ""}>${label}</span>` : label}</label>`;
     const hojeIso = diaMais(0), ontemIso = diaMais(-1);
     const entry = openDialog({
       cls: "modal narrow", label: "Vendido",
@@ -1590,26 +1593,36 @@
         <form class="dlg-b" data-vd><div class="form">
           <p class="help">${esc(it.name)} sai do inventário e fica em Vendas › Vendidos.</p>
           <div class="field"><label for="vd-valor">Valor da venda</label><div class="money"><input id="vd-valor" class="input" name="valor" inputmode="decimal" value="${esc(moneyInput((it.sale || {}).price))}" autocomplete="off"></div></div>
-          <div class="field"><span class="lbl" id="vd-dia-l">Quando</span><div class="chips" role="radiogroup" aria-labelledby="vd-dia-l">${chip("vd-dia", hojeIso, "Hoje", true)}${chip("vd-dia", ontemIso, "Ontem")}${chip("vd-dia", "outra", "Outra data")}</div>
-            <input id="vd-data" class="input" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off" aria-label="Data da venda" hidden></div>
+          <div class="field"><span class="lbl" id="vd-dia-l">Quando</span><div class="chips grid" role="radiogroup" aria-labelledby="vd-dia-l">${chip("vd-dia", hojeIso, "Hoje", true, "sun")}${chip("vd-dia", ontemIso, "Ontem", false, "history")}${chip("vd-dia", "outra", "Outra data", false, "calendar")}</div>
+            <div data-vd-cal hidden></div></div>
           ${S.gerenciaRecebe ? `<div class="field" data-f="receber"><span class="lbl" id="vd-rec-l">Lançar o recebimento no GerencIA?</span>
-            <div class="chips" role="radiogroup" aria-labelledby="vd-rec-l">${chip("vd-rec", "sim", "Lançar")}${chip("vd-rec", "nao", "Não lançar")}</div></div>` : ""}
+            <div class="chips grid" role="radiogroup" aria-labelledby="vd-rec-l">${chip("vd-rec", "sim", "Lançar", false, "wallet")}${chip("vd-rec", "nao", "Não lançar", false, "close")}</div></div>` : ""}
           <div class="formerr" data-err hidden></div>
         </div></form>
         <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok>${ic("check")}Vendido</button></div></div>`,
     });
-    const dlg = entry.dlg, form = $("[data-vd]", dlg), err = $("[data-err]", dlg), data = $("#vd-data", dlg);
+    const dlg = entry.dlg, form = $("[data-vd]", dlg), err = $("[data-err]", dlg);
     const val = (name) => (form.querySelector(`input[name="${name}"]:checked`) || {}).value || "";
-    dlg.addEventListener("change", (e) => { if (e.target.name === "vd-dia") { data.hidden = e.target.value !== "outra"; if (!data.hidden) setTimeout(() => data.focus(), 0); } err.hidden = true; });
-    data.addEventListener("input", () => { data.value = garMask(data.value); });
+    // 1.134.0 (o dono, com o print do Quando: "campos de data deve ser no padrão"): a Outra data abre o mês no visual do app,
+    // como o Prazo da Nova tarefa (o calHtml); escolhido o dia, ele fica no botão e o mês fecha. Até amanhã, como o servidor
+    let outra = "", mes = hojeIso.slice(0, 7);
+    const cal = $("[data-vd-cal]", dlg), ate = diaMais(1);
+    const pintaCal = (aberto) => { cal.hidden = !aberto; cal.innerHTML = aberto ? calHtml(mes, outra, ate) : ""; if (aberto) cal.scrollIntoView({ block: "nearest" }); };
+    dlg.addEventListener("change", (e) => { if (e.target.name === "vd-dia") pintaCal(e.target.value === "outra"); err.hidden = true; });
+    $("[data-outra]", dlg).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && cal.hidden && outra) pintaCal(true); });
+    cal.addEventListener("click", (e) => {
+      const nav = e.target.closest("[data-cal]"), d = e.target.closest("[data-day]");
+      if (nav) { mes = mesMais(mes, +nav.dataset.cal); pintaCal(true); }
+      if (d && !d.disabled) { outra = d.dataset.day; mes = outra.slice(0, 7); $("[data-outra-l]", dlg).textContent = dataCurta(outra); pintaCal(false); err.hidden = true; }
+    });
     setTimeout(() => form.valor.focus(), 50);
     let busy = false;
     const go = async () => {
       if (busy) return;
       const erro = (m, campo) => { err.hidden = false; err.textContent = m; if (campo) campo.focus(); };
       if (!form.valor.value.trim()) return erro("Coloque o valor da venda.", form.valor);
-      const dia = val("vd-dia") === "outra" ? garIso(data.value) : val("vd-dia");
-      if (!dia) return erro("A data: como 28/11/2026.", data);
+      const dia = val("vd-dia") === "outra" ? outra : val("vd-dia");
+      if (!dia) { pintaCal(true); return erro("Escolha a data."); }
       const rec = val("vd-rec");
       if (S.gerenciaRecebe && !rec) return erro("Escolha se o recebimento vai para o GerencIA.");
       busy = true;
@@ -1689,7 +1702,7 @@
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === D.consItems.length ? "Nenhum" : "Todos"}</button></div>`
       : `<div class="ssum"><span class="ssum-n">${plural(D.consItems.length, "consumível", "consumíveis")}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     return `<div class="mscreen cons">
-      ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.")}
+      ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.", dobrarGrupos(".mscreen.cons"))}
       ${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar")}
       ${topo}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
@@ -2297,7 +2310,7 @@
       ${stat("Valor médio", moneyR(c.valued.length ? T / c.valued.length : 0), "por item com valor")}
       ${stat("Com foto", pctTxt(c.photos, c.items.length), `${int(c.photos)} de ${int(c.items.length)}`)}
     </div>
-    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas=".chart-pair > section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>
+    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>
     <div class="chart-pair">
     <section class="panel" id="g-rooms">
       <h2>${secIc("rooms")}Cômodos</h2>
@@ -2501,7 +2514,10 @@
     <div class="tabs-wrap"><div class="more-tabs" role="tablist" aria-label="Seções das Pesquisas da IA">
       ${T.map(([k, l, i]) => `<button type="button" role="tab" id="pt-${k}" aria-controls="pp" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-act="pesq-tab" data-tab="${k}">${ic(i, "sm")}<span>${l}</span></button>`).join("")}
     </div><span class="tabs-fim esq" aria-hidden="true">${ic("back", "sm")}</span><span class="tabs-fim dir" aria-hidden="true">${ic("chev", "sm")}</span></div>` : "";
-    return `<div class="mscreen pesq">${bar}<div class="more-panel" id="pp" role="tabpanel"${T.length > 1 ? ` aria-labelledby="pt-${tab}"` : ""} aria-label="${label}">${bodies[tab]()}</div></div>`;
+    // 1.134.0 (o dono, com o print das Pesquisas da IA: "opção para abrir tudo e fechar tudo"): os cartões da aba, no fim de
+    // uma linha fina, antes do primeiro (sem a busca no alto: a de cada lista fica dentro do cartão dela)
+    const dobrar = `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#pp" hidden></button></div>`;
+    return `<div class="mscreen pesq">${bar}<div class="more-panel" id="pp" role="tabpanel"${T.length > 1 ? ` aria-labelledby="pt-${tab}"` : ""} aria-label="${label}">${dobrar}${bodies[tab]()}</div></div>`;
   }
   function loadPesq() {
     const tab = pesqTab(base.tab);
@@ -3633,7 +3649,10 @@
       return `<button type="button" class="catrow" data-act="cat-open" data-cat="${esc(k)}"><span class="cat-tile" data-accent="${esc(corCat(k))}">${ic("tag")}</span>
         <span class="mb"><b>${esc(v)}</b><span>${n ? plural(n, cons ? "consumível" : "item", cons ? "consumíveis" : "itens") : cons ? "Nenhum consumível" : "Nenhum item"}</span></span>${ic("chev", "sm")}</button>`;
     }).join("") + (!pares.length || ambas || cons !== doMais ? `<div class="nova-fim"><button type="button" class="btn nova nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>` : "");
-    return `${campoBusca("cats", "Procurar categoria", "Nenhuma categoria com esse nome.")}
+    // 1.134.0 (o dono, com o print das Categorias: "criar opção para abrir tudo e fechar tudo"): ao lado da busca; com um cartão
+    // só (sem os consumíveis), aparece também (data-min="1")
+    const dobrar = `<button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.cats" data-min="1" hidden></button>`;
+    return `${campoBusca("cats", "Procurar categoria", "Nenhuma categoria com esse nome.", dobrar)}
     <section class="panel" id="p-cats">
       <h2>${secIc("tag")}Categorias de itens <span class="cnt">${CATS.length}</span></h2>
       <div class="catlist">${linhas(CATS, false)}</div>
@@ -4676,7 +4695,8 @@
   const diaMais = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   // Outra data (1.49.1): o mês no visual do app (nunca a janela de data do celular), como no ResolvIA; o domingo primeiro
   const mesMais = (ym, n) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
-  function calHtml(ym, valor) {
+  // ate (1.134.0): o último dia que dá para escolher (os depois ficam inativos; o Vendido: até amanhã, a folga do fuso)
+  function calHtml(ym, valor, ate = "") {
     const [y, m] = ym.split("-").map(Number);
     const hoje = diaMais(0), n = new Date(y, m, 0).getDate(), antes = new Date(y, m - 1, 1).getDay();
     const titulo = new Date(y, m - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
@@ -4686,7 +4706,7 @@
         <b aria-live="polite">${esc(titulo.charAt(0).toUpperCase() + titulo.slice(1))}</b>
         <button type="button" class="btn ghost icon tcal-next" data-cal="1" aria-label="Próximo mês">${ic("chev", "sm")}</button></div>
       <div class="tcal-g">${["D", "S", "T", "Q", "Q", "S", "S"].map((w) => `<span class="tcal-w" aria-hidden="true">${w}</span>`).join("")}${"<span></span>".repeat(antes)}${Array.from({ length: n }, (_, k) => dia(k + 1)).map((d) =>
-        `<button type="button" class="tcal-d${d === valor ? " on" : ""}${d === hoje ? " hoje" : ""}" data-day="${d}" aria-pressed="${d === valor}" aria-label="${esc(dataCurta(d))}">${+d.slice(8)}</button>`).join("")}</div></div>`;
+        `<button type="button" class="tcal-d${d === valor ? " on" : ""}${d === hoje ? " hoje" : ""}" data-day="${d}" aria-pressed="${d === valor}" aria-label="${esc(dataCurta(d))}"${ate && d > ate ? " disabled" : ""}>${+d.slice(8)}</button>`).join("")}</div></div>`;
   }
   function openTarefaNova(it) {
     const entry = openDialog({
@@ -5813,6 +5833,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <button type="button" class="btn ghost" data-ct="cancel">${ic("close")}Cancelar</button>
           <button type="button" class="btn primary" data-ct="add"${on ? "" : " disabled"}>${ic("plus")}${on > 1 ? `Adicionar ${on} itens` : on === 1 ? "Adicionar 1 item" : "Adicionar"}</button>`;
       }
+      // 1.134.0 (o dono, com o print do Catalogar itens com IA: "opção para abrir tudo e fechar tudo"): o corpo é desenhado
+      // depois de a janela abrir, então os campos ganham aqui o ícone e o fecha-e-abre (e, com dois ou mais, o Abrir tudo)
+      iconesCampos(body);
+      dobrarCampos(dlg);
       ovSync();
     }
     const setFile = async (files) => {

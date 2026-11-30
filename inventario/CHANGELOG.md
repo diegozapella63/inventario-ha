@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.134.0
+
+- **Categorias**: o **Abrir tudo** e o **Fechar tudo** ficam ao lado do **Procurar categoria**, e a busca ganhou espaço embaixo do título.
+- **Pesquisas da IA**: o **Abrir tudo** e o **Fechar tudo** dos cartões de cada aba, no alto, embaixo das abas.
+- **Vendas**, **Bens** e **Consumíveis**: o **Abrir tudo** e o **Fechar tudo** dos grupos, ao lado da busca.
+- O **Agrupar por** ocupa a largura toda do cartão, como no ResolvIA.
+- **Catalogar itens com IA**: o **Cômodo** e a **Dica para a IA** fecham pelo título, com o **Abrir tudo** e o **Fechar tudo** no alto da janela.
+- **Vendido**: o **Quando** segue o padrão dos apps. **Hoje**, **Ontem** e **Outra data** ficam em botões na largura da janela, e a **Outra data** abre o mês para tocar no dia (até amanhã). O **Lançar** e o **Não lançar** do GerencIA também viraram botões assim.
+- **Gráficos**: o **Fechar tudo** fecha todos os cartões. Antes, o **Bens**, as **Categorias dos consumíveis** e o **Patrimônio mês a mês** ficavam abertos.
+
 ## 1.133.0
 
 - Com a Conversa larga (um tablet ou uma janela grande), cada botão da barra dela mostra o nome ao lado do ícone: **Anexar**, **Perguntas prontas**, **Falar** e **Enviar**. No celular e na Conversa na lateral do computador, continua só o ícone.
