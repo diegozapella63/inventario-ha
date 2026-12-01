@@ -465,3 +465,18 @@ Sobre, a Conversa, o Falar, a cor e a Cor do dia, o Uso da IA, o PDF, o ZIP e as
 | OdisseIA, CorrerIA | `tests/run.sh` (servidor e tela) | — |
 
 Os visuais usam portas fixas: nunca duas baterias ao mesmo tempo, e os servidores de teste que sobram são encerrados.
+
+**Numa máquina nova** (o dono: "coloca isso… para evitar que outra IA ou outra máquina passe pela mesma coisa"):
+- Para os visuais: `pip install playwright tzdata` e `python -m playwright install chromium`. O `tzdata` traz os fusos
+  (o `America/Sao_Paulo`): o Python do Windows não tem, e todo teste que usa o fuso cai com `ZoneInfoNotFoundError`
+  (na CronologIA, 10 scripts caíam só por isso).
+- No Windows, o `python3` que os `tests/e2e/run.sh` chamam (pelo Git Bash) pode ser outro Python, como o da Microsoft
+  Store, diferente do `python`: instale nos dois (`python3 -m pip install playwright tzdata` e
+  `python3 -m playwright install chromium`).
+- No Windows, o console e o `open()` sem `encoding` são cp1252: rode com `PYTHONIOENCODING=utf-8` e `PYTHONUTF8=1`
+  (o `run.sh` da CronologIA já põe).
+- O que só falha no Windows e passa no GitHub (Linux): a permissão 600 dos arquivos, o `os.uname`, o `time.tzset`, o
+  `pdftotext`, o caminho absoluto sem `file://` num `import` do Node e o microfone de mentira do Chromium. Antes de achar
+  que uma mudança quebrou um teste, compare com um worktree do HEAD.
+- Os visuais de dois apps nunca ao mesmo tempo, nem de duas pessoas ou IAs: o `run.sh` de cada um derruba os servidores
+  da família entre um script e outro e usa as mesmas portas.
