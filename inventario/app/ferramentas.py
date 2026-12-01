@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import json
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 MAX_LISTA = 200   # itens numa busca
 PADRAO_LISTA = 50
@@ -47,6 +47,31 @@ _GARANTIA = {"type": "string", "description": "Garantia até: a data em que a ga
 _USADO = {"type": "string", "description": "Só num consumível, com Consumíveis por cômodo ligado (opcoes.consumiveis_por_comodo no resumo): "
                                            "o id ou o nome do cômodo onde é usado; mais de um, separados por ponto e vírgula (Cozinha; Lavanderia). Vazio tira."}
 
+# O Vencimento por semana (o dono, no Agrupar por Vencimento dos Consumíveis: "ao agrupar por data ter a opção Essa Semana e Semana que vem"): os
+# grupos do Vencimento da tela (o VENCE e o venceGrupo do app.js), pelo Dura até; a semana vai de segunda a domingo
+VENCE = (("acabou", "Já acabou"), ("esta_semana", "Esta semana"), ("semana_que_vem", "Semana que vem"), ("este_mes", "Este mês"),
+         ("mes_que_vem", "Mês que vem"), ("depois", "Depois"), ("sem_duracao", "Sem duração"))
+
+
+def vence_grupo(fim, hoje) -> str:
+    """O grupo do Vencimento de um consumível que dura até fim (AAAA-MM-DD; vazio: sem duração), contado de hoje: o que já
+    passou, esta semana (até o domingo, com o de hoje), a semana que vem, o resto do mês, o mês que vem e depois."""
+    if not fim:
+        return "sem_duracao"
+    d = date.fromisoformat(fim)
+    if d < hoje:
+        return "acabou"
+    domingo = hoje + timedelta(days=6 - hoje.weekday())
+    if d <= domingo:
+        return "esta_semana"
+    if d <= domingo + timedelta(days=7):
+        return "semana_que_vem"
+    if (d.year, d.month) == (hoje.year, hoje.month):
+        return "este_mes"
+    prox = (hoje.replace(day=1) + timedelta(days=32)).replace(day=1)
+    return "mes_que_vem" if (d.year, d.month) == (prox.year, prox.month) else "depois"
+
+
 FERRAMENTAS = [
     {"nome": "resumo", "titulo": "Resumo do inventário", "grava": False,
      "descricao": "Visão geral: o total, os cômodos (id, código, quantos itens e quanto valem; com as zonas ligadas, as zonas), "
@@ -63,7 +88,8 @@ FERRAMENTAS = [
      "descricao": "Busca itens por texto (todas as palavras, sem ligar para acentos, no nome, nos detalhes, na observação, no "
                   "código, no cômodo, na categoria e na zona), cômodo, zona, categoria e faixa de valor. Devolve quantos achou, a soma dos valores e os itens (id, código, nome, cômodo, "
                   "zona, categoria, quantidade, valor; num consumível, no lugar da quantidade e do valor, quanto dura, até quando (dura_ate) e para que serve). Sem filtros, todos. "
-                  "Com acaba_em_dias, só os consumíveis que acabam até daqui a N dias (os que já acabaram também), primeiro os que acabam antes. Para achar pelo uso "
+                  "Com acaba_em_dias, só os consumíveis que acabam até daqui a N dias (os que já acabaram também), primeiro os que acabam antes; "
+                  "com vencimento, só os de um grupo (esta semana, semana que vem, este mês…). Para achar pelo uso "
                   "(o que temos para massagem?), busque só o começo da palavra do uso (massag acha massagem e massageador): ele vale no "
                   "nome e nos detalhes, onde fica o que é e para que serve.",
      "entrada": _obj({"texto": {"type": "string", "description": "Palavras ou o código (ex.: SAL-003)."},
@@ -76,8 +102,12 @@ FERRAMENTAS = [
                                            "description": "Só os itens com a Garantia até que acaba de hoje até daqui a N dias (60 é os próximos dois meses), a que acaba antes primeiro (1.113.0)."},
                       "acaba_em_dias": {"type": "integer", "minimum": 0, "maximum": 3650,
                                         "description": "Só os consumíveis que acabam até daqui a N dias, pelo Dura até (0: hoje; 7: esta semana). Os que já acabaram entram."},
+                      "vencimento": {"type": "string", "enum": [k for k, _ in VENCE],
+                                     "description": "Só os consumíveis deste grupo do Agrupar por Vencimento da tela, pelo Dura até (a semana vai de "
+                                                    "segunda a domingo): acabou, esta_semana (até domingo, com o de hoje), semana_que_vem, este_mes "
+                                                    "(o resto do mês), mes_que_vem, depois ou sem_duracao. Cada consumível diz o dele em vencimento."},
                       "ordem": {"type": "string", "enum": ["codigo", "valor", "nome", "recentes", "acaba", "garantia"],
-                                "description": "codigo: na ordem dos cômodos (padrão); valor: do maior para o menor; recentes: os últimos cadastrados primeiro; acaba: os consumíveis que acabam antes primeiro (padrão com acaba_em_dias)."},
+                                "description": "codigo: na ordem dos cômodos (padrão); valor: do maior para o menor; recentes: os últimos cadastrados primeiro; acaba: os consumíveis que acabam antes primeiro (padrão com acaba_em_dias e com vencimento)."},
                       "limite": {"type": "integer", "minimum": 1, "maximum": MAX_LISTA, "description": f"Padrão: {PADRAO_LISTA}."}})},
     # 1.98.0 (o dono: "pode criar ferramenta… o que precisar para melhorarmos o processo"; a Ronda da casa do CorrerIA 1.33.0
     # pergunta pelas novidades): só lê o que o app já conferiu e guardou; não procura na internet nem chama a IA
@@ -515,6 +545,7 @@ def _linha(srv, it, cats=None, taxas=None) -> dict:
             out["duracao"], out["duracao_dias"] = srv.dur_text(it.get("dur")), srv.clean_dur(it.get("dur"))
             if srv.dur_until(it):  # 1.83.0: até quando dura
                 out["dura_ate"] = srv.dur_until(it)
+        out["vencimento"] = dict(VENCE)[vence_grupo(srv.dur_until(it), srv.news_today())]  # o grupo do Vencimento da tela
         d = " ".join(str(it.get("details") or "").split())
         if d:
             out["para_que_serve"] = d[:240]
@@ -773,6 +804,9 @@ def _buscar(srv, a) -> str:
     if acaba is not None and (isinstance(acaba, bool) or not isinstance(acaba, (int, float)) or acaba != int(acaba) or not 0 <= acaba <= 3650):
         raise ErroFerramenta("acaba_em_dias: de 0 a 3650 (7 é esta semana).")
     ate = (srv.news_today() + timedelta(days=int(acaba))).isoformat() if acaba is not None else None
+    vence = a.get("vencimento")
+    if vence not in (None, "") and vence not in dict(VENCE):
+        raise ErroFerramenta("vencimento: " + ", ".join(k for k, _ in VENCE) + ".")
     gar = a.get("garantia_em_dias")
     if gar is not None and (isinstance(gar, bool) or not isinstance(gar, (int, float)) or gar != int(gar) or not 0 <= gar <= 3650):
         raise ErroFerramenta("garantia_em_dias: de 0 a 3650 (60 é os próximos dois meses).")
@@ -786,7 +820,7 @@ def _buscar(srv, a) -> str:
         raise ErroFerramenta("As zonas estão desligadas no InventarIA. Busque sem a zona.")
     palavras = [srv.fold(w) for w in str(a.get("texto") or "").split()][:12]
     usado = (_usado_em(srv, a["usado_em"]) or None) if a.get("usado_em") not in (None, "") else None
-    ordem = a.get("ordem") or ("acaba" if ate else "garantia" if gar is not None else "codigo")
+    ordem = a.get("ordem") or ("acaba" if ate or vence else "garantia" if gar is not None else "codigo")
     if ordem not in ("codigo", "valor", "nome", "recentes", "acaba", "garantia"):
         raise ErroFerramenta("ordem: codigo, valor, nome, recentes, acaba ou garantia.")
     lim = a.get("limite", PADRAO_LISTA)
@@ -811,6 +845,8 @@ def _buscar(srv, a) -> str:
         if a.get("a_venda") is True and not it.get("sale"):
             continue
         if ate and not (_eh_cons(srv, it) and srv.dur_until(it) and srv.dur_until(it) <= ate):
+            continue
+        if vence and not (_eh_cons(srv, it) and vence_grupo(srv.dur_until(it), srv.news_today()) == vence):
             continue
         if gar is not None and not (not _eh_cons(srv, it) and srv.warranty_days(it) is not None and 0 <= srv.warranty_days(it) <= int(gar)):
             continue
@@ -915,6 +951,7 @@ def _ver(srv, a) -> str:
             out["usado_em"] = srv.used_in_text(it)
         if srv.dur_until(it):
             out["dura_ate"] = srv.dur_until(it)
+        out["vencimento"] = dict(VENCE)[vence_grupo(srv.dur_until(it), srv.news_today())]  # o grupo do Vencimento da tela
         p = srv.par_of(it["id"])
         if p:  # 1.103.0: o parecer guardado do Avaliar com IA
             out["parecer"] = {"nota": p.get("nota"), "resumo": p.get("resumo"), "em": (p.get("at") or "")[:10]}

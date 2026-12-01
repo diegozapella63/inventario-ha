@@ -1,8 +1,10 @@
 """Relatório do inventário em PDF (Mais > Relatório > Baixar PDF): o app do Home Assistant no Android não imprime a página,
 então o arquivo é feito aqui e baixado. O mesmo relatório da tela: o cabeçalho dos relatórios dos apps (o do ResolvIA e do
 GerencIA), os números, os gráficos da tela Gráficos (cômodos, categorias, faixas de valor, os mais valiosos e os bens) e um
-cômodo depois do outro, com a foto, o código, o item, a zona (com as zonas ligadas), a quantidade e o valor; no pé de cada
-página, a marca da CorrerIA Code (como no Mais > Sobre) e o número da página. Sempre claro, A4 em pé.
+cômodo depois do outro, com a foto, o código, o item, a zona (com as zonas ligadas), a quantidade e o valor (sem o Mostrar
+itens da tela, sem os cômodos); no pé de cada página, a marca da CorrerIA Code (como no Mais > Sobre) e o número da página.
+Os gráficos em duas colunas, no mosaico (cada um na coluna mais curta, nenhum cortado entre as páginas). Sempre claro, A4
+em pé.
 
 dados() só monta os números (sem tocar em arquivo); gerar_pdf() desenha, lendo as miniaturas pela função que recebe."""
 import math
@@ -68,9 +70,10 @@ def qtd(q):
     return re.sub(r"^~\s*", "", str(q if q is not None else "1")).strip() or "1"
 
 
-def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, cores=None):
+def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, cores=None, itens=True):
     """Os números do relatório. rooms e items: os que contam (sem os bens com Usar bens desligado); cats: {id: nome};
-    hoje: os valores já são os de hoje, com a depreciação do GerencIA (a contagem diz).
+    hoje: os valores já são os de hoje, com a depreciação do GerencIA (a contagem diz); itens=False: o Mostrar itens da
+    tela desligado, sem as tabelas de cada cômodo (ficam o cabeçalho, os números e os gráficos).
     Devolve o cabeçalho, os números, os gráficos e as seções (os cômodos na ordem da casa; os bens por último)."""
     agora = agora or datetime.now()
     ordem = sorted(rooms, key=lambda r: r.get("order") or 0)
@@ -130,7 +133,7 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
         "contagem": f"{plural(len(casa), 'item', 'itens')} em {plural(len(comodos), 'cômodo', 'cômodos')}" + (" · valor de hoje" if hoje else ""),
         "numeros": [("Na casa" if bens else "Patrimônio", brl(casa_total, False)), ("Itens", _milhar(len(casa))),
                     ("Cômodos", _milhar(len(comodos)))] + ([("Bens", brl(bens_total, False))] if bens else []),
-        "casa_total": casa_total, "bens_total": bens_total, "fotos": fotos,
+        "casa_total": casa_total, "bens_total": bens_total, "fotos": fotos, "vazio": not secoes,
         "graficos": [g for g in [
             {"titulo": "Cômodos", "linhas": g_comodos, "total": casa_total} if g_comodos else None,
             {"titulo": "Categorias", "linhas": g_cats, "total": casa_total} if g_cats else None,
@@ -138,7 +141,7 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
             {"titulo": "Itens mais valiosos", "linhas": g_top, "total": casa_total} if g_top else None,
             {"titulo": "Bens", "linhas": g_bens, "total": bens_total} if g_bens else None,
         ] if g],
-        "secoes": secoes,
+        "secoes": secoes if itens else [],
     }
 
 
@@ -149,6 +152,58 @@ def nome_arquivo(d):
 def _tom(cor, k):
     """A cor misturada com o branco (k = quanto da cor fica)."""
     return tuple(1 - (1 - c) * k for c in cor)
+
+
+LIN_G = 24  # a altura de cada linha de um gráfico de barras
+
+
+def altura(g):
+    """A altura do cartão de um gráfico no PDF: o título e as linhas (ou as colunas das faixas)."""
+    if "faixas" in g:
+        return 34 + 104 + (14 if g["sem_valor"] else 0) + 6
+    return 34 + len(g["linhas"]) * LIN_G + 4
+
+
+def partes(g, cabe):
+    """Um gráfico de linhas mais alto que uma página inteira (cabe) vai em partes, cada uma num cartão que cabe numa página;
+    as seguintes com «(continuação)» no título e as barras na escala do gráfico todo."""
+    if "faixas" in g or altura(g) <= cabe:
+        return [g]
+    por = max(1, int((cabe - 38) // LIN_G))
+    mx = max([l["v"] for l in g["linhas"]] + [1])
+    return [dict(g, linhas=g["linhas"][k:k + por], mx=mx, **({"titulo": g["titulo"] + " (continuação)"} if k else {}))
+            for k in range(0, len(g["linhas"]), por)]
+
+
+def mosaico(alturas, topo, fim, inicio, vao=12):
+    """Onde vai cada cartão dos gráficos, em duas colunas, como o mosaico() dos Gráficos do CorrerIA 1.79.0 (o dono: "os bens
+    cabiam abaixo ali no lado esquerdo, pq ele foi para o final?"): na ordem, cada um entra na coluna mais curta (no empate,
+    a da esquerda). O que não cabe no resto da página vai para a página seguinte: nenhum cartão cortado (o partes() deixa
+    cada um do tamanho de uma página). No fim de cada página, o último de cada coluna estica até o fim do mais comprido (as
+    bordas de baixo alinhadas). topo: onde começam na primeira página; inicio: numa página nova; fim: o pé.
+    Devolve [(página, coluna, y, altura)], a página contada a partir da dos gráficos (0)."""
+    pos, ys, pag = [], [topo, topo], [0]
+
+    def fecha():
+        ult = {}
+        for k, (p, c, _y, _h) in enumerate(pos):
+            if p == pag[0]:
+                ult[c] = k
+        if len(ult) == 2:
+            fundo = max(pos[k][2] + pos[k][3] for k in ult.values())
+            for k in ult.values():
+                p, c, y, _h = pos[k]
+                pos[k] = (p, c, y, fundo - y)
+    for h in alturas:
+        c = 0 if ys[0] <= ys[1] else 1  # a mais curta: se lá não cabe, na outra também não
+        if ys[c] + h > fim and ys[c] > inicio:  # numa página nova há mais lugar
+            fecha()
+            pag[0] += 1
+            ys, c = [inicio, inicio], 0
+        pos.append((pag[0], c, ys[c], h))
+        ys[c] += h + vao
+    fecha()
+    return pos
 
 
 def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
@@ -209,14 +264,7 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
         doc.texto(x + 12, y[0] + 40, pdf.cortar(val, tw - 24, 17, True), 17, True, FG)
     y[0] += 64
 
-    # os gráficos, dois a dois, cada um num cartão (como na tela Gráficos)
-    LIN_G = 24
-
-    def altura(g):
-        if "faixas" in g:
-            return 34 + 104 + (14 if g["sem_valor"] else 0) + 6
-        return 34 + len(g["linhas"]) * LIN_G + 4
-
+    # os gráficos em duas colunas, cada um num cartão (como na tela Gráficos), no mosaico: cada um na coluna mais curta
     def grafico(g, x, top, w, h):
         doc.retangulo(x, top, w, h, borda=LIN, raio=8)
         ix, iw = x + 12, w - 24
@@ -240,7 +288,7 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
             if g["sem_valor"]:
                 doc.texto(ix, base + 38, f"{plural(g['sem_valor'], 'item está', 'itens estão')} sem valor.", 8.5, False, MUT)
             return
-        mx = max([l["v"] for l in g["linhas"]] + [1])
+        mx = g.get("mx") or max([l["v"] for l in g["linhas"]] + [1])
         for l in g["linhas"]:
             val = brl(l["v"], False)
             pv = parte(l["v"], g["total"])
@@ -259,17 +307,18 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
             doc.retangulo(ix, cy + 13.5, max(2, bw * l["v"] / mx), 4, fundo=pdf.cor_rgb(l["cor"]) if l.get("cor") else A, raio=2)
             cy += LIN_G
 
-    gs = d["graficos"]
+    INICIO = M + 26  # numa página nova, depois do título do alto (o novo())
+    gs = [p for g in d["graficos"] for p in partes(g, FIM - INICIO)]
     cw = (W - 12) / 2
-    for k in range(0, len(gs), 2):
-        par = gs[k:k + 2]
-        h = max(altura(g) for g in par)
-        cabe(h)
-        for j, g in enumerate(par):
-            grafico(g, M + j * (cw + 12), y[0], cw, h)
-        y[0] += h + 12
+    pag, fundo = 0, y[0]
+    for g, (p, c, top, h) in zip(gs, mosaico([altura(g) for g in gs], y[0], FIM, INICIO)):
+        while pag < p:
+            novo()
+            pag, fundo = pag + 1, y[0]
+        grafico(g, M + c * (cw + 12), top, cw, h)
+        fundo = max(fundo, top + h + 12)
     if gs:
-        y[0] += 6
+        y[0] = fundo + 6
 
     # os cômodos, um depois do outro
     FOTO = 30
@@ -323,7 +372,7 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
         doc.texto(M, y[0] + 16, "Total dos bens" if s["bens"] else "Subtotal", 10, True, FG)
         doc.texto(M + W, y[0] + 16, brl(s["total"]), 10.5, True, FG, "direita")
         y[0] += 36
-    if not d["secoes"]:
+    if d.get("vazio", not d["secoes"]):  # a casa sem nenhum item (sem o Mostrar itens, as seções não vêm e a frase não aparece)
         doc.texto(M, y[0] + 12, "Nenhum item cadastrado.", 11, False, MUT)
 
     # no pé de cada página: a marca da CorrerIA Code (como no Mais > Sobre) e, com mais de uma, o número da página

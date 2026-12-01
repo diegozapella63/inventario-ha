@@ -6404,9 +6404,10 @@ def r_settings_put(h, query):
 
 def r_relatorio_pdf(h, query):
     """Mais > Relatório > Baixar PDF: o relatório do inventário como arquivo (o app do Home Assistant no Android não imprime
-    a página). fotos=0 sem as fotos (o Mostrar fotos da tela); cor e tinta: a cor do app e a do texto em destaque."""
+    a página). fotos=0 sem as fotos (o Mostrar fotos da tela); itens=0 sem as tabelas de cada cômodo (o Mostrar itens);
+    cor e tinta: a cor do app e a do texto em destaque."""
     um = lambda k, padrao="": (query.get(k) or [padrao])[0]  # noqa: E731
-    fotos = um("fotos", "1") != "0"
+    fotos, itens = um("fotos", "1") != "0", um("itens", "1") != "0"
     with STORE.lock:
         rooms, items = visible_data(consumiveis=False)  # o relatório é do patrimônio: sem os consumíveis
         rooms, items, cats, cores = json.loads(json.dumps(rooms)), json.loads(json.dumps(items)), STORE.cat_map(), STORE.cat_cores()
@@ -6415,7 +6416,7 @@ def r_relatorio_pdf(h, query):
         taxas = gerencia_taxas()
         for it in items:
             it["value"] = round(item_hoje(it, taxas), 2)
-    d = relatorio.dados(rooms, items, cats, zonas=zones_enabled(), fotos=fotos, hoje=hoje, cores=cores)
+    d = relatorio.dados(rooms, items, cats, zonas=zones_enabled(), fotos=fotos, hoje=hoje, cores=cores, itens=itens)
 
     def ler(nome):
         if not nome or not SAFE_FILE.fullmatch(nome):
