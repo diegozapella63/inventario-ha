@@ -22,6 +22,12 @@ TMP = os.environ.get("E2E_TMP") or os.path.join(os.environ.get("TMPDIR", "/tmp")
 SHOTS = os.path.join(TMP, "shots")
 os.makedirs(SHOTS, exist_ok=True)
 COV = os.environ.get("E2E_COV")  # pasta: grava a cobertura do app.js (tools/cobertura.py)
+# pasta: linhas, caminhos e funções de cada .js da tela (tools/cobertura_tela.py). O tests/cobertura_tela.py, igual nos apps
+# em Python, liga sozinho no Playwright síncrono; os testes daqui usam o assíncrono: o Run faz a mesma medida (com o _resumir
+# e o formato do arquivo dele) e grava um arquivo por teste.
+TELA = os.environ.get("COBERTURA_TELA")
+if TELA:
+    import cobertura_tela  # noqa: E402
 
 ANDROID_APP_UA = ("Mozilla/5.0 (Linux; Android 14; SM-S921B Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 "
                   "Chrome/130.0 Mobile Safari/537.36 Home Assistant/2026.10.1-full")
@@ -44,6 +50,7 @@ class Run:
         self.site: FakeSite | None = None
         self.pages = []  # para a captura de tela quando o teste para no meio
         self.cov, self._cdp = [], {}
+        self._scripts, self.tela = {}, {}  # COBERTURA_TELA: os scripts de cada página e o que rodou de cada um
 
     # -- conferências
     def check(self, cond, label):
@@ -95,7 +102,7 @@ class Run:
         if camera or mic:
             args = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]
         b = await p.chromium.launch(args=args)
-        if COV:
+        if COV or TELA:
             close = b.close
 
             async def b_close(*a, **k):
@@ -121,7 +128,7 @@ class Run:
             await ctx.add_init_script(init)
         pg = await ctx.new_page()
         self.pages.append(pg)
-        if COV:
+        if COV or TELA:
             await self._cov_start(ctx, pg)
         pg.on("pageerror", lambda e: self.logs.append(f"[pageerror] {e}"))
         pg.on("console", lambda m: self.logs.append(f"[console] {m.text}") if m.type == "error" and "Failed to load resource" not in m.text else None)
@@ -130,8 +137,13 @@ class Run:
     # -- cobertura do app.js (E2E_COV): o Chromium perde a contagem ao recarregar, então ela é lida antes de cada goto/reload e ao fechar
     async def _cov_start(self, ctx, pg):
         cdp = await ctx.new_cdp_session(pg)
+        if TELA:  # o código de cada script (para as linhas) e a contagem de cada função e de cada bloco (caminhos)
+            scripts = self._scripts[id(pg)] = {}
+            cdp.on("Debugger.scriptParsed", lambda e: scripts.__setitem__(e["scriptId"], e))
+            await cdp.send("Debugger.enable")
+            await cdp.send("Debugger.setSkipAllPauses", {"skip": True})
         await cdp.send("Profiler.enable")
-        await cdp.send("Profiler.startPreciseCoverage", {"callCount": False, "detailed": True})
+        await cdp.send("Profiler.startPreciseCoverage", {"callCount": bool(TELA), "detailed": True})
         self._cdp[id(pg)] = cdp
         for name in ("goto", "reload", "close"):
             orig = getattr(pg, name)
@@ -155,9 +167,47 @@ class Run:
             res = (await cdp.send("Profiler.takePreciseCoverage"))["result"]
         except Exception:  # noqa: BLE001
             return
-        for sc in res:
-            if sc["url"].split("?")[0].endswith("/app.js"):
-                self.cov.append([[[r["startOffset"], r["endOffset"], r["count"]] for r in f["ranges"]] for f in sc["functions"]])
+        if COV:
+            for sc in res:
+                if sc["url"].split("?")[0].endswith("/app.js"):
+                    self.cov.append([[[r["startOffset"], r["endOffset"], r["count"]] for r in f["ranges"]] for f in sc["functions"]])
+        if TELA:
+            await self._tela_juntar(cdp, self._scripts.get(id(pg), {}), res)
+
+    async def _tela_juntar(self, cdp, scripts, res):
+        """Como o _guardar do tests/cobertura_tela.py: o código de cada script vai uma vez para <pasta>/fontes/<hash>.js;
+        o que rodou fica junto por script até o fim do teste (o finish grava)."""
+        T = cobertura_tela
+        for s in res:
+            info = scripts.get(s["scriptId"]) or {}
+            url = s.get("url") or info.get("url") or ""
+            if not url.startswith("http") or not info.get("hash"):
+                continue
+            h = info["hash"]
+            if h not in T._FONTES:
+                try:
+                    fonte = (await cdp.send("Debugger.getScriptSource", {"scriptId": s["scriptId"]}))["scriptSource"]
+                except Exception:  # noqa: BLE001
+                    continue
+                caminho = os.path.join(T._PASTA, "fontes", h + ".js")
+                with open(f"{caminho}.{os.getpid()}.tmp", "w", encoding="utf-8", newline="", errors="surrogatepass") as f:
+                    f.write(fonte)
+                os.replace(f"{caminho}.{os.getpid()}.tmp", caminho)
+                T._FONTES.add(h)
+            linha0, coluna0 = info.get("startLine", 0), info.get("startColumn", 0)
+            r = T._resumir(s["functions"])
+            p = self.tela.setdefault((url.split("?")[0], h, linha0, coluna0), {"cobertos": [], "blocos": set(), "funcoes": {}})
+            p["cobertos"] = T._unir(p["cobertos"] + r["cobertos"])
+            p["blocos"].update(map(tuple, r["blocos"]))
+            for a, b, fn, chamada in r["funcoes"]:
+                p["funcoes"][(a, b)] = (fn, chamada or p["funcoes"].get((a, b), ("", 0))[1])
+
+    def _tela_gravar(self):
+        saida = [{"url": url, "fonte": h, "linha0": l0, "coluna0": c0, "cobertos": p["cobertos"], "blocos": sorted(p["blocos"]),
+                  "funcoes": [[a, b, fn, ch] for (a, b), (fn, ch) in sorted(p["funcoes"].items())]}
+                 for (url, h, l0, c0), p in self.tela.items()]
+        with open(os.path.join(cobertura_tela._PASTA, f"{self.name}-{os.getpid()}.json"), "w", encoding="utf-8") as f:
+            json.dump(saida, f)
 
     async def cov_take_all(self):
         for pg in self.pages:
@@ -189,6 +239,8 @@ class Run:
             os.makedirs(COV, exist_ok=True)
             with open(os.path.join(COV, f"js-{self.name}-{os.getpid()}.json"), "w") as f:
                 json.dump(self.cov, f)
+        if TELA and self.tela:
+            self._tela_gravar()
         if self.app:
             self.app.stop()
         if self.site:
