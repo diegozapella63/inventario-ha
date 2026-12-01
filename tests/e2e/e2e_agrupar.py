@@ -73,7 +73,8 @@ async def body(r, p):
     await pg.click('[data-act="sel-start"]')
     await pg.wait_for_selector(".selbar")
     await pg.locator("#results .zone .irow.selr").first.click()
-    r.eq(txt(await pg.text_content(".selbar .btn")), "Alterar 1 item", "o Selecionar marca dentro de um grupo")
+    # o Pôr à venda (com vários de uma vez) vem antes do Alterar
+    r.eq(txt(await pg.text_content('.selbar [data-act="sel-change"]')), "Alterar 1 item", "o Selecionar marca dentro de um grupo")
     await pg.click('[data-act="sel-end"]')
     # um tipo de bem: sem nada a agrupar
     await pg.select_option('[data-input="search-tipo"]', "imoveis")

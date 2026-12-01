@@ -1,7 +1,7 @@
 """1.88.0: Consumíveis por cômodo (Mais > Configurações > Opções > Inventário, embaixo do Usar consumíveis; desligado de
 início): ligado, o consumível ganha o campo Cômodo onde é usado (Nenhum ou um cômodo da casa), a linha da lista e a ficha
 dizem o cômodo, e o /api/integracao/consumiveis leva o comodo. E os botões das fotos do cômodo (Editar cômodo) alinhados
-no celular: a Capa, o Subir e o Apagar na mesma linha e com a mesma altura, sem texto para fora do botão."""
+no celular: a Capa, a alça (1.132.0) e o Apagar na mesma linha e com a mesma altura, sem texto para fora do botão."""
 from e2e_lib import OVERFLOW, main
 
 
@@ -179,13 +179,14 @@ async def body(r, p):
     await r.open(pg, f"#/c/{sala['id']}", ".rhead")
     await pg.click('.rhead [data-act="room-edit"], [data-act="room-edit"]')
     await pg.wait_for_selector(".rph", timeout=5000)
-    cx = await pg.evaluate("""[...document.querySelectorAll('.rph')].map(li => ['cover', 'up', 'rm'].map(k => { const b = li.querySelector(`[data-re="${k}"]`), q = b.getBoundingClientRect();
+    # 1.132.0 (o PADROES.md, «Mudar a ordem é arrastar e soltar»): a alça (.grip) no lugar do Subir
+    cx = await pg.evaluate("""[...document.querySelectorAll('.rph')].map(li => ['[data-re="cover"]', '.grip', '[data-re="rm"]'].map(k => { const b = li.querySelector(k), q = b.getBoundingClientRect();
       return [Math.round(q.top), Math.round(q.height), b.scrollWidth <= b.clientWidth + 1]; }))""")
-    r.check(all(len({(t, h) for t, h, _ in li}) == 1 for li in cx), f"Capa, Subir e Apagar na mesma linha e com a mesma altura ({cx[:2]})")
+    r.check(all(len({(t, h) for t, h, _ in li}) == 1 for li in cx), f"Capa, a alça e Apagar na mesma linha e com a mesma altura ({cx[:2]})")
     r.check(all(ok for li in cx for _, _, ok in li), "o texto da capa cabe no botão")
-    quad = await pg.evaluate("[...document.querySelectorAll('.rph [data-re=\"up\"], .rph [data-re=\"rm\"]')].map(b => { const q = b.getBoundingClientRect(); return Math.round(q.width) === Math.round(q.height); })")
+    quad = await pg.evaluate("[...document.querySelectorAll('.rph .grip, .rph [data-re=\"rm\"]')].map(b => { const q = b.getBoundingClientRect(); return Math.round(q.width) === Math.round(q.height); })")
     borda = await pg.evaluate("(li => Math.round(li.querySelector('[data-re=\"rm\"]').getBoundingClientRect().right - li.querySelector('.input').getBoundingClientRect().right))(document.querySelector('.rph'))")
-    r.check(all(quad) and abs(borda) <= 1, f"o Subir e o Apagar quadrados, até a borda da legenda ({borda})")
+    r.check(all(quad) and abs(borda) <= 1, f"a alça e o Apagar quadrados, até a borda da legenda ({borda})")
     ad = await pg.evaluate("[...document.querySelectorAll('.rph-add .btn')].map(b => { const q = b.getBoundingClientRect(); return [Math.round(q.top), Math.round(q.width)]; })")
     r.check(len(set(map(tuple, ad))) == 1, f"Tirar foto e Escolher fotos dividem a linha ({ad})")
     await r.shot(pg, "fotos-comodo")

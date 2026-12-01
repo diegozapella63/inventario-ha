@@ -170,6 +170,9 @@ class Run:
         await pg.wait_for_selector(wait, timeout=15000)  # abrir o app: a tela e os dados do servidor; no GitHub, com três scripts de cada vez, pode passar dos 8 s
         await pg.wait_for_timeout(250)
 
+    async def adicionar(self, pg, go="item"):
+        await adicionar(pg, go)
+
     async def arrastar(self, pg, alca, ate, acima=True):
         """1.132.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): segura a alça (o .grip) e solta na borda de cima (ou de
         baixo) da linha `ate`, pelo mouse (o ponteiro, como o dedo)."""
@@ -197,6 +200,20 @@ class Run:
                 print("     " + l)
         print(f"{self.ok} conferências ok, {len(self.failed)} com falha", flush=True)
         sys.exit(1 if self.failed else 0)
+
+
+async def adicionar(pg, go="item"):
+    """1.138.0: o Adicionar item e o Catalogar ficam no alto da tela (o .top-actions, a partir de 700 px); no celular,
+    são o + da barra, que abre o menu (com a IA desligada, o + já abre o item)."""
+    act = {"item": "item-new", "catalog": "catalog"}[go]
+    top = pg.locator(f'.top-actions [data-act="{act}"]')
+    if await top.count() and await top.first.is_visible():
+        await top.first.click()
+        return
+    await pg.click(".tabbar .plus")
+    await pg.wait_for_selector(f'[data-go="{go}"], #f-name')
+    if await pg.locator(f'[data-go="{go}"]').count():
+        await pg.click(f'[data-go="{go}"]')
 
 
 def main(name: str, body):

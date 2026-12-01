@@ -1,6 +1,7 @@
-"""Itens: ficha, cadastro com foto, salvar e adicionar outro, editar, mover, duplicar, excluir e desfazer, conflito, rascunho e atalhos."""
+"""Itens: ficha, cadastro com foto (só com o Salvar item, 1.129.0), editar, mover, duplicar, excluir e desfazer, conflito, rascunho e atalhos."""
 import os
 
+import e2e_lib
 from e2e_lib import OVERFLOW, helpers, main
 
 
@@ -29,7 +30,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "cel", "dark")
     # cadastro com foto, valor e quantidade
     await r.open(pg, "#/c/escritorio", ".rhead")
-    await pg.click('.top-actions [data-act="item-new"]')
+    await e2e_lib.adicionar(pg)
     await pg.wait_for_selector("#f-name")
     r.eq(await pg.input_value("#f-room"), "escritorio", "dentro do cômodo, o item novo vai para ele")
     # 1.61.2: cada título de campo com o ícone; Fotos fecha pelo título e abre de novo
@@ -88,24 +89,21 @@ async def body(r, p):
     toast = await pg.text_content(".toast")
     r.check("Item adicionado" in toast, f"aviso com Ver ({toast.strip()})")
 
-    # salvar e adicionar outro
-    await pg.click('.top-actions [data-act="item-new"]')
+    # 1.129.0 (o dono: "Tira esse salvar e adicionar outro"): o item novo só com o Salvar item
+    await e2e_lib.adicionar(pg)
     await pg.wait_for_selector("#f-name")
-    await pg.fill("#f-name", "Grampeador")
-    await pg.click('[data-ed="again"]')
-    await pg.wait_for_timeout(700)
-    r.eq(await pg.input_value("#f-name"), "", "Salvar e adicionar outro limpa o nome")
-    r.eq(await pg.input_value("#f-room"), "escritorio", "e mantém o cômodo")
-    r.check(r.item_named("Grampeador") is not None, "o primeiro foi salvo")
+    r.eq(await pg.locator('[data-ed="again"]').count(), 0, "1.129.0: sem o Salvar e adicionar outro")
     await pg.fill("#f-name", "rascunho")
     await pg.go_back()
-    await pg.wait_for_selector('[data-r="1"]', timeout=4000)
+    # 1.121.0 (o PADROES.md, «Mudanças sem salvar»): a pergunta «Salvar as mudanças?», com Descartar e Salvar; tocar fora
+    # dela continua editando
+    await pg.wait_for_selector('[data-r="descartar"]', timeout=4000)
     r.check(True, "Voltar com rascunho pergunta antes de descartar")
-    await pg.click('[data-r="0"]')
-    await pg.wait_for_timeout(300)
-    r.eq(await pg.input_value("#f-name"), "rascunho", "Continuar editando mantém o rascunho")
-    await pg.click('[data-ed="cancel"]')
-    await pg.click('[data-r="1"]')
+    await pg.mouse.click(5, 5)
+    await pg.wait_for_selector('[data-r="descartar"]', state="detached", timeout=4000)
+    r.eq(await pg.input_value("#f-name"), "rascunho", "tocar fora da pergunta continua editando, com o rascunho")
+    await pg.click('[data-ed="cancel"] >> nth=0')
+    await pg.click('[data-r="descartar"]')
     await pg.wait_for_timeout(400)
     r.eq(await pg.locator("dialog[open]").count(), 0, "Descartar fecha")
 

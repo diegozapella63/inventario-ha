@@ -84,7 +84,7 @@ async def body(r, p):
     await pg.click(f'{V} [data-v="remove"]')
     ask = pg.locator('dialog[aria-label="Tirar a foto do cômodo?"]')
     await ask.wait_for(timeout=4000)
-    r.eq(" ".join((await ask.locator(".dlg-b").text_content()).split()), "Os itens que usam esta foto continuam com ela.", "Tirar do cômodo pergunta antes e diz que os itens ficam com a foto")
+    r.eq(" ".join((await ask.locator(".dlg-b").inner_text()).split()), "Os itens que usam esta foto continuam com ela.", "Tirar do cômodo pergunta antes e diz que os itens ficam com a foto")
     await r.shot(pg, "tirar-pergunta")
     await ask.locator('[data-r="0"]').click()
     await pg.wait_for_timeout(300)

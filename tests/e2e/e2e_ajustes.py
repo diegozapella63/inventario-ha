@@ -121,8 +121,8 @@ async def body(r, p):
     r.eq(linhas, ["sensor.inventaria_ia_hoje", "binary_sensor.inventaria_recall"], "os sensores no quadro embaixo da chave")
     await pg.click('label.switch:has([data-input="sensors-on"])')
     await pg.locator(".toast", has_text="Sensores desligados").wait_for(timeout=8000)
-    for _ in range(30):
-        if ha.state(SENSOR) is None:
+    for _ in range(30):  # espera os dois saírem (o do recall pode sair um pouco depois)
+        if ha.state(SENSOR) is None and ha.state(RECALL) is None:
             break
         time.sleep(0.2)
     r.check(ha.state(SENSOR) is None and ha.state(RECALL) is None, "desligar tira os sensores do Home Assistant")
@@ -334,7 +334,8 @@ async def body(r, p):
     await pg.locator(".toast", has_text="Categoria salva").wait_for(timeout=5000)
     r.eq(next(c for c in r.data()["cats"] if c["id"] == "eletronicos").get("cor"), "indigo", "a cor de uma fixa muda")
     r.eq(await pg.get_attribute('#p-cats .catrow[data-cat="eletronicos"] .cat-tile', "data-accent"), "indigo", "e a linha mostra a cor nova")
-    await pg.click('[data-act="cat-new"]')
+    # 1.122.1: o + da barra cria a categoria (a lista da casa não tem o Nova categoria no fim)
+    await pg.click(".tabbar .plus")
     await pg.wait_for_selector("#cn-name")
     await pg.click("dialog [data-ok]")
     r.check(await pg.is_visible("dialog [data-err]"), "sem nome: avisa")
@@ -346,12 +347,13 @@ async def body(r, p):
     cat = next((c for c in r.data()["cats"] if c["name"] == "Ferramentas"), None)
     r.check(cat is not None and cat.get("cor") == "rosa", f"categoria nova gravada, com a cor ({cat})")
     r.eq(await pg.locator("#p-cats .catrow[data-act=cat-open]").count(), 16, "e conta na lista")
-    await pg.click('[data-act="cat-new"]')
+    await pg.click(".tabbar .plus")
     await pg.fill("#cn-name", "móveis")
     await pg.click("dialog [data-ok]")
     await pg.wait_for_selector("dialog [data-err]:not([hidden])", timeout=4000)
     r.check("Já existe" in await pg.text_content("dialog [data-err]"), "nome repetido (sem ligar para acento): avisa")
     await pg.click("dialog [data-x]")
+    await pg.click('[data-r="descartar"]')  # 1.121.0: o nome escrito é uma mudança: «Salvar as mudanças?» › Descartar
     await pg.click(f'[data-act="cat-open"][data-cat="{cat["id"]}"]')
     await pg.fill("#cn-name", "Ferramentas e jardim")
     await pg.click("dialog [data-ok]")

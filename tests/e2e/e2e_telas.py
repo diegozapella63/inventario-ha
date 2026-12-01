@@ -1,7 +1,7 @@
 """Todas as telas e janelas em todos os tamanhos (celular de 320 px até computador), claro e escuro:
 nada passa da largura (o Chrome do celular encolheria a página), as janelas cabem na altura com os botões
 de baixo visíveis, e nenhum texto de botão fica cortado."""
-from e2e_lib import main
+from e2e_lib import adicionar, main
 
 PAGES = ["#/", "#/buscar", "#/buscar?q=mesa", "#/comodos", "#/c/sala", "#/c/varanda", "#/relatorio", "#/mais", "#/bens", "#/consumiveis", "#/vendas", "#/graficos", "#/novidades", "#/pesquisas/recursos", "#/pesquisas/pareceres", "#/categorias", "#/config", "#/config/dados", "#/config/aparencia", "#/config/opcoes", "#/sobre"]
 
@@ -9,17 +9,19 @@ PAGES = ["#/", "#/buscar", "#/buscar?q=mesa", "#/comodos", "#/c/sala", "#/c/vara
 DIALOGS = [
     ("ficha", "#/i/sal-001", None, "dialog.sheet h1"),
     ("adicionar", "#/", ".tabbar .plus", "[data-go]"),
-    ("item-novo", "#/c/escritorio", '.top-actions [data-act="item-new"]', "#f-name"),
+    # 1.138.0: o Adicionar item e o Catalogar do alto no computador; no celular, o + da barra (o adicionar do e2e_lib)
+    ("item-novo", "#/c/escritorio", lambda pg: adicionar(pg), "#f-name"),
     ("bem-novo", "#/bens", '.mscreen [data-act="item-new"]', "#f-name"),
     ("consumivel-novo", "#/consumiveis", ".tabbar .plus:visible, .top-actions [data-act='item-new']:visible", "#f-name"),
     ("editar-item", "#/i/esc-001", 'dialog.sheet [data-act="item-edit"].primary', "#f-name"),
-    ("catalogar", "#/c/quarto", '.top-actions [data-act="catalog"]', '[data-ct="upload"]'),
+    ("catalogar", "#/c/quarto", lambda pg: adicionar(pg, "catalog"), '[data-ct="upload"]'),
     ("falar", "#/", ".mic-top", ".voice"),
-    ("novo-comodo", "#/comodos", '#view [data-act="room-new"]', "#rn-name"),
+    # 1.122.1: o Novo cômodo é o + da barra (no computador, o Adicionar do alto, 1.138.1)
+    ("novo-comodo", "#/comodos", ".tabbar .plus:visible, .top-actions [data-act='room-new']:visible", "#rn-name"),
     ("editar-comodo", "#/c/sala", '.rhead-actions [data-act="room-edit"]', "#re-name"),
     ("mover", "#/i/sal-002", 'dialog.sheet [data-act="item-move"]', "#mv-room"),
     ("versoes", "#/config/dados", '[data-act="versions"]', "dialog .dlg-b"),
-    ("categoria", "#/categorias", '[data-act="cat-new"]', "#cn-name"),
+    ("categoria", "#/categorias", ".tabbar .plus:visible, .top-actions [data-act='cat-new']:visible", "#cn-name"),  # 1.122.1: o + cria
     ("foto-comodo", "#/c/sala", ".strip .ph", "dialog.viewer"),
     ("excluir-item", "#/i/var-001", 'dialog.sheet [data-act="item-delete"]', '[data-r="1"]'),
     ("novidades", "#/i/sal-007", 'dialog.sheet [data-act="item-news"]', ".news li"),
@@ -125,7 +127,10 @@ async def body(r, p):
                     continue
                 await r.open(pg, h, ".tag, .sbar, .rooms, .more-tabs, .report, .rhead, #p-cats, .mscreen, dialog[open]")
                 for o in opener if isinstance(opener, list) else [opener] if opener else []:
-                    await pg.locator(o).first.click()
+                    if callable(o):
+                        await o(pg)
+                    else:
+                        await pg.locator(o).first.click()
                     await pg.wait_for_timeout(150)
                 await pg.wait_for_selector(wait, timeout=8000)
                 await pg.wait_for_timeout(350)

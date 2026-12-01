@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 
+import e2e_lib
 from e2e_lib import OVERFLOW, TMP, helpers, main
 
 
@@ -65,7 +66,7 @@ async def body(r, p):
     await pg.click('[data-r="1"]')
     await pg.goto(r.base + "#/c/quarto")
     await pg.wait_for_selector(".rhead")
-    await pg.click('.top-actions [data-act="catalog"]')
+    await e2e_lib.adicionar(pg, "catalog")
     await pg.wait_for_selector('[data-ct="roomphoto"]')
     await pg.click('[data-ct="roomphoto"]')
     picker = pg.locator("dialog", has=pg.locator(".pick"))

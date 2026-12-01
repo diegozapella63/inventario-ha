@@ -280,7 +280,7 @@ async def body(r, p):
     r.check("Pilhas AA" not in txt(await pg.text_content(".report")), "o relatório sem os consumíveis")
     # 1.122.8: com as duas listas de categorias, a Nova categoria no fim de cada uma
     await r.open(pg, "#/categorias", "#p-cats-cons")
-    novas = await pg.evaluate("[...document.querySelectorAll('[data-act=\"cat-new\"]')].map(b => [b.closest('section').id, b.dataset.kind || ''])")
+    novas = await pg.evaluate("[...document.querySelectorAll('#view [data-act=\"cat-new\"]')].map(b => [b.closest('section').id, b.dataset.kind || ''])")
     r.eq(novas, [["p-cats", ""], ["p-cats-cons", "consumiveis"]], "1.122.8: a Nova categoria nas duas listas")
     # 1.123.0 (o dono: "Campo para pesquisar categorias"): a lista fechada abre procurando; a que não tem nenhuma some
     await pg.fill("#busca-cats", "jardim")

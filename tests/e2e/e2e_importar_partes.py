@@ -77,7 +77,7 @@ async def body(r, p):
 
     async def confirm_replace():
         await pg.wait_for_selector('dialog[aria-label="Trocar o inventário atual?"]', timeout=20000)
-        return " ".join((await pg.text_content('dialog[aria-label="Trocar o inventário atual?"] .dlg-b')).split())
+        return " ".join((await pg.inner_text('dialog[aria-label="Trocar o inventário atual?"] .dlg-b')).split())
 
     # -- as 3 partes de uma vez, escolhidas fora de ordem
     delay["s"] = 0.5
@@ -143,7 +143,7 @@ async def body(r, p):
     await pg.click(f"{IMPORT_DLG} [data-x]")
     ask = pg.locator('dialog[aria-label="Cancelar a importação?"]')
     await ask.wait_for(timeout=4000)
-    r.eq(" ".join((await ask.locator(".dlg-b").text_content()).split()), "O envio para no ponto em que está e nada muda no inventário.", "Cancelar no meio pergunta antes")
+    r.eq(" ".join((await ask.locator(".dlg-b").inner_text()).split()), "O envio para no ponto em que está e nada muda no inventário.", "Cancelar no meio pergunta antes")
     r.eq([(await ask.locator('[data-r="0"]').text_content()).strip(), (await ask.locator('[data-r="1"]').text_content()).strip()], ["Continuar", "Cancelar importação"], "Continuar ou Cancelar importação")
     await r.shot(pg, "cancelar-pergunta")
     await ask.locator('[data-r="0"]').click()
@@ -163,7 +163,7 @@ async def body(r, p):
     await pg.wait_for_function("(e => e && e.textContent.startsWith('Arquivo 2 de 2: enviando'))(document.querySelector('[data-st]'))", timeout=20000)
     await pg.click(f"{IMPORT_DLG} [data-x]")
     await ask.wait_for(timeout=4000)
-    r.eq(" ".join((await ask.locator(".dlg-b").text_content()).split()), "O envio para no ponto em que está. Os arquivos que já terminaram continuam importados.",
+    r.eq(" ".join((await ask.locator(".dlg-b").inner_text()).split()), "O envio para no ponto em que está. Os arquivos que já terminaram continuam importados.",
          "em partes: avisa que o que já terminou fica")
     await ask.locator('[data-r="1"]').click()
     await pg.locator(".toast", has_text="Importação interrompida").wait_for(timeout=10000)

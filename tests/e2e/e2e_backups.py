@@ -79,8 +79,9 @@ async def body(r, p):
     await pg.wait_for_timeout(300)
     # 1.44: os botões de Dados no padrão da família (o do GerencIA): na largura do cartão no celular, da mesma altura
     acoes = await pg.evaluate("[...document.querySelectorAll('#mp .sec-acao:not(.dois) > .btn, #p-export .oa > .btn')].map(b => { const r = b.getBoundingClientRect(), c = b.closest('section').getBoundingClientRect(); return [Math.round(r.height), Math.round(r.width), Math.round(c.width - r.width), innerWidth]; })")
-    r.check(len(acoes) >= 6 and all(h == 50 and (w == 250 if tela >= 1000 else sobra <= 60) for h, w, sobra, tela in acoes),
-            f"Dados: 250 px no computador (na largura do cartão no celular), todos com 50 px de altura ({acoes[:2]})")
+    # o PADROES.md: os botões de ação com 280 px no computador
+    r.check(len(acoes) >= 6 and all(h == 50 and (w == 280 if tela >= 1000 else sobra <= 60) for h, w, sobra, tela in acoes),
+            f"Dados: 280 px no computador (na largura do cartão no celular), todos com 50 px de altura ({acoes[:2]})")
     # 1.45.1: o Restaurar ao lado do texto, como no ResolvIA (antes ficava embaixo, com 280 px): do tamanho do texto, com
     # 50 px de altura, alinhado pela direita com o Criar backup, no computador e no celular; o nome comprido cortado com …
     MEDE = """() => { const m = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width), Math.round(r.height), Math.round(r.top)]; };
@@ -113,7 +114,7 @@ async def body(r, p):
     await pg.click(btn)
     ask = pg.locator('dialog[aria-label="Restaurar este backup?"]')
     await ask.wait_for(timeout=4000)
-    r.eq(" ".join((await ask.locator(".dlg-b").text_content()).split()), f"O inventário atual vira o de {old_name}. Antes, o app guarda uma cópia do atual.",
+    r.eq(" ".join((await ask.locator(".dlg-b").inner_text()).split()), f"O inventário atual vira o de {old_name}. Antes, o app guarda uma cópia do atual.",
          "Restaurar pergunta antes, com o nome do backup")
     await r.shot(pg, "restaurar-pergunta")
     await ask.locator('[data-r="0"]').click()
@@ -127,7 +128,13 @@ async def body(r, p):
     d = r.data()
     r.check(len(d["items"]) == len(old["items"]) and r.item_named("Item do backup antigo") is not None, f"Restaurar: o inventário é o do backup antigo ({len(d['items'])} itens)")
     n_photos = len({f for i in old["items"] for f in i["photos"]} | {f["file"] for x in old["rooms"] for f in x["photos"]})
-    r.eq((await pg.text_content(".page-sub")).replace("\xa0", " "), f"{len(old['items'])} itens e {n_photos} fotos no inventário", "a tela já mostra o restaurado")
+    # 1.122.0: sem a linha embaixo do título; o Início diz quantos itens (o Procurar entre N itens), sem carregar de novo
+    await pg.evaluate("location.hash = '#/'")
+    q = pg.locator('[data-input="home-q"]')
+    await q.wait_for()
+    r.eq(await q.get_attribute("aria-label"), f"Procurar entre {len(old['items'])} itens", f"a tela já mostra o restaurado ({n_photos} fotos)")
+    await pg.go_back()
+    await pg.wait_for_selector('[data-act="backups"]')
     await pg.wait_for_timeout(400)
     await ver(pg)
     await pg.wait_for_function("(e => e && e.title.startsWith('antes-de-restaurar-'))(document.querySelector('dialog[aria-label=\"Backups\"] .bk-lista li:nth-child(1) .ot span'))", timeout=8000)

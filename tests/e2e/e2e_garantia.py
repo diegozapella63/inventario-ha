@@ -28,9 +28,13 @@ async def body(r, p):
     em = date.today() + timedelta(days=20)
     await gar.locator("[data-gar-outra]").click()
     cal = gar.locator("[data-gar-cal]")
-    r.check(await cal.is_visible() and await cal.locator(".tcal-d.hoje").count() == 1, "1.135.0: Outra data abre o mês, com hoje marcado")
+    await cal.locator(".tcal-g").wait_for()
+    # a Outra data abre no mês da data que o campo já tem (aqui, a do Em 1 ano), com ela marcada, como a dos outros apps
+    r.check(await cal.locator(f'.tcal-d.on[data-day="{um_ano.isoformat()}"]').count() == 1, "1.135.0: Outra data abre no mês da data escolhida, com ela marcada")
     await cal.locator("[data-cal-meses]").click()
     r.eq(await cal.locator(".tcal-mes").count(), 12, "1.135.0: o nome do mês mostra os meses do ano")
+    for _ in range(um_ano.year - em.year):  # a seta de cima volta um ano
+        await cal.locator('[data-cal="-12"]').click()
     await cal.locator(f'[data-mes="{em.strftime("%Y-%m")}"]').click()
     await cal.locator(f'[data-day="{em.isoformat()}"]').click()
     r.check(await cal.is_hidden() and (await gar.locator("[data-gar-l]").inner_text()).strip() == em.strftime("%d/%m/%Y"), "o dia escolhido no botão, o mês fecha")

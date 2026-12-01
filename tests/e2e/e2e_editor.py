@@ -1,7 +1,7 @@
 """Cadastro de item, campo a campo: nome obrigatório, valor ("1.234,50", "R$ 2.000", inválido), quantidade ("2", "1 par", "~3")
 e o valor por unidade, detalhes longos, observação, categoria (Outros quando não escolhe, e a criada em Opções), cômodo
 (o último usado) e Esc/Cancelar com e sem alteração."""
-from e2e_lib import OVERFLOW, main
+from e2e_lib import OVERFLOW, adicionar, main
 
 # o corpo da janela não rola para o lado (uma palavra comprida, como um endereço, quebra a linha)
 NO_SIDE_SCROLL = "[...document.querySelectorAll('dialog[open] .dlg-b')].every(b => b.scrollWidth <= b.clientWidth + 1)"
@@ -11,9 +11,9 @@ def txt(s):
     return (s or "").replace("\xa0", " ").strip()
 
 
-async def open_new(r, pg, where="#/", opener='.top-actions [data-act="item-new"]'):
+async def open_new(r, pg, where="#/"):
     await r.open(pg, where, ".tag, .rhead, .more-tabs")
-    await pg.click(opener)
+    await adicionar(pg)  # 1.138.0: o Adicionar item do alto no computador; no celular, o + da barra
     await pg.wait_for_selector("#f-name")
     if not await pg.evaluate("matchMedia('(pointer: coarse)').matches"):  # no computador, o cursor vai sozinho para o nome: espera, para não digitar antes
         await pg.wait_for_function("document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)
@@ -38,8 +38,9 @@ async def body(r, p):
             "Novo item: quantidade 1, valor e categoria vazios")
     r.eq(await pg.input_value("#f-room"), "sala", "sem cômodo usado antes, vem o primeiro da casa")
     await pg.wait_for_function("document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)
-    r.check(await pg.is_visible('[data-ed="again"]') and txt(await pg.text_content('[data-ed="save"]')) == "Salvar item",
-            "no computador, o cursor já está no nome; botões Salvar item e Salvar e adicionar outro")
+    # 1.129.0 (o dono: "Tira esse salvar e adicionar outro"): só o Salvar item
+    r.check(await pg.locator('[data-ed="again"]').count() == 0 and txt(await pg.text_content('[data-ed="save"]')) == "Salvar item",
+            "no computador, o cursor já está no nome; só o botão Salvar item (1.129.0)")
 
     # -- nome obrigatório
     await pg.click('[data-ed="save"]')
@@ -118,7 +119,7 @@ async def body(r, p):
             "editar: Editar item, valor 1.234,50, Salvar alterações e sem Salvar e adicionar outro")
     await pg.keyboard.press("Escape")
     await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
-    r.check(await pg.locator('[data-r="1"]').count() == 0 and await pg.locator("dialog.sheet[open]").count() == 1, "editar sem mudar nada: Esc fecha sem perguntar e volta para a ficha")
+    r.check(await pg.locator('[data-r="descartar"]').count() == 0 and await pg.locator("dialog.sheet[open]").count() == 1, "editar sem mudar nada: Esc fecha sem perguntar e volta para a ficha")
     await pg.keyboard.press("Escape")
     await pg.wait_for_timeout(400)
 
@@ -173,7 +174,7 @@ async def body(r, p):
     await pg.fill("#cn-name", "Ferramentas")
     await pg.click("dialog [data-ok]")
     await pg.locator(".toast", has_text="Ferramentas criada").wait_for(timeout=5000)
-    await open_new(r, pg, "#/c/lavanderia", '.top-actions [data-act="item-new"]')
+    await open_new(r, pg, "#/c/lavanderia")
     opts = await pg.evaluate("[...document.querySelectorAll('#f-cat option')].map(o => o.textContent)")
     r.check(opts[-2:] == ["Ferramentas", "Outros"], f"a categoria nova aparece no cadastro, antes de Outros ({opts[-3:]})")
     await pg.fill("#f-name", "Serra tico-tico")
@@ -195,34 +196,35 @@ async def body(r, p):
     # -- Esc e Cancelar sem alteração: fecham direto
     await pg.keyboard.press("Escape")
     await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
-    r.eq(await pg.locator('[data-r="1"]').count(), 0, "sem alteração: Esc fecha sem perguntar")
+    r.eq(await pg.locator('[data-r="descartar"]').count(), 0, "sem alteração: Esc fecha sem perguntar")
     await open_new(r, pg)
-    await pg.click('.dlg-f [data-ed="cancel"]')
+    await pg.click('.dlg-h [data-ed="cancel"]')  # 1.129.0: o item novo só com o Salvar embaixo; o X fecha
     await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
-    r.check(True, "sem alteração: Cancelar fecha sem perguntar")
+    r.check(True, "sem alteração: o X fecha sem perguntar")
 
     # -- com alteração: pergunta
     await open_new(r, pg)
     await pg.fill("#f-name", "Rascunho de teste")
+    # 1.121.0 (o PADROES.md, «Mudanças sem salvar»): a pergunta «Salvar as mudanças?», com Descartar e Salvar; tocar fora
+    # dela continua editando
     await pg.keyboard.press("Escape")
-    await pg.wait_for_selector('[data-r="1"]', timeout=4000)
-    r.eq(txt(await pg.text_content("dialog[open]:last-of-type h2")), "Descartar o que foi preenchido?", "com alteração: Esc pergunta antes de descartar")
+    await pg.wait_for_selector('[data-r="descartar"]', timeout=4000)
+    r.eq(txt(await pg.text_content("dialog[open]:last-of-type h2")), "Salvar as mudanças?", "com alteração: Esc pergunta antes de fechar")
     await r.shot(pg, "descartar")
-    await pg.click('[data-r="0"]')
-    await pg.wait_for_timeout(300)
-    r.eq(await pg.input_value("#f-name"), "Rascunho de teste", "Continuar editando mantém o que foi digitado")
+    await pg.mouse.click(5, 5)
+    await pg.wait_for_selector('[data-r="descartar"]', state="detached", timeout=4000)
+    r.eq(await pg.input_value("#f-name"), "Rascunho de teste", "tocar fora da pergunta continua editando, com o que foi digitado")
     await pg.click('.dlg-h [data-ed="cancel"]')
-    await pg.wait_for_selector('[data-r="1"]', timeout=4000)
-    await pg.click('[data-r="1"]')
+    await pg.click('[data-r="descartar"]')
     await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
     r.check(r.item_named("Rascunho de teste") is None, "o X também pergunta, e Descartar fecha sem gravar")
     # mudar só a categoria já conta como alteração
     await open_new(r, pg)
     await pg.select_option("#f-cat", "livros")
-    await pg.click('.dlg-f [data-ed="cancel"]')
-    await pg.wait_for_selector('[data-r="1"]', timeout=4000)
+    await pg.click('.dlg-h [data-ed="cancel"]')  # 1.129.0: o item novo só com o Salvar embaixo; o X fecha
+    await pg.wait_for_selector('[data-r="descartar"]', timeout=4000)
     r.check(True, "mudar só a categoria também pergunta antes de fechar")
-    await pg.click('[data-r="1"]')
+    await pg.click('[data-r="descartar"]')
     await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
     # editar com alteração e descartar: nada muda no servidor
     await r.open(pg, "#/i/sal-001", "dialog.sheet h1")
@@ -230,8 +232,7 @@ async def body(r, p):
     await pg.wait_for_selector("#f-name")
     await pg.fill("#f-value", "9.999")
     await pg.keyboard.press("Escape")
-    await pg.wait_for_selector('[data-r="1"]', timeout=4000)
-    await pg.click('[data-r="1"]')
+    await pg.click('[data-r="descartar"]')
     await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
     r.check(next(i for i in r.data()["items"] if i["id"] == "sal-001")["value"] == 1800 and await pg.locator("dialog.sheet[open]").count() == 1,
             "editar, mudar o valor e descartar: o valor gravado não muda e a ficha continua aberta")
@@ -239,7 +240,7 @@ async def body(r, p):
 
     # -- celular: tudo cabe, com os avisos
     ctx, pg = await r.page(b, "estreito", "dark", accent="verde")
-    await open_new(r, pg, "#/c/sala", '.top-actions [data-act="item-new"]')
+    await open_new(r, pg, "#/c/sala")
     await pg.fill("#f-value", "abc")
     await pg.click('[data-ed="save"]')
     await pg.wait_for_timeout(300)

@@ -70,21 +70,22 @@ async def body(r, p):
     dialogs = [
         ("ficha", "#/i/sal-002", None, "dialog.sheet h1", "Almofadas decorativas"),
         ("foto grande", "#/i/sal-002", "dialog.sheet .gal-main", "dialog.viewer", "Foto"),
-        ("cadastro", "#/c/garagem", '.top-actions [data-act="item-new"]', "#f-name", "Novo item"),
+        # 1.138.0: no celular, o Adicionar item e o Catalogar do cômodo são o + da barra (o .top-actions é do computador)
+        ("cadastro", "#/c/garagem", (".tabbar .plus", '[data-go="item"]'), "#f-name", "Novo item"),
         ("fotos do cômodo", None, '[data-ed="roomphotos"]', "dialog .pick", "Fotos do cômodo"),
         ("mover", "#/i/sal-002", 'dialog.sheet [data-act="item-move"]', "#mv-room", "Mover item"),
         ("excluir", "#/i/sal-002", 'dialog.sheet [data-act="item-delete"]', '[data-r="1"]', "Apagar este item?"),
         ("adicionar", "#/", ".tabbar .plus", "[data-go]", "Adicionar"),
-        ("catalogar", "#/c/quarto", '.top-actions [data-act="catalog"]', '[data-ct="upload"]', "Catalogar itens com IA"),
+        ("catalogar", "#/c/quarto", (".tabbar .plus", '[data-go="catalog"]'), '[data-ct="upload"]', "Catalogar itens com IA"),
         ("editar cômodo", "#/c/sala", '.rhead-actions [data-act="room-edit"]', "#re-name", "Editar cômodo"),
-        ("nova categoria", "#/categorias", '[data-act="cat-new"]', "#cn-name", "Nova categoria"),
+        ("nova categoria", "#/categorias", ".tabbar .plus", "#cn-name", "Nova categoria"),  # 1.122.1: o + cria
         ("versões", "#/config/dados", '[data-act="versions"]', "dialog .dlg-b", "Versões anteriores"),
     ]
     for name, h, opener, wait, label in dialogs:
         if h:
             await r.open(pg, h, ".tag, .sbar, .rooms, .more-tabs, .rhead, #p-cats, dialog[open]")
-        if opener:
-            await pg.locator(opener).first.click()
+        for o in (opener if isinstance(opener, tuple) else (opener,) if opener else ()):
+            await pg.locator(o).first.click()
         await pg.wait_for_selector(wait, timeout=8000)
         await pg.wait_for_timeout(300)
         names = await pg.evaluate(DIALOG_NAMES)
@@ -117,8 +118,8 @@ async def body(r, p):
     sw = await pg.evaluate("""[...document.querySelectorAll('input[type=checkbox][data-input$=-on]')].map(i => [i.dataset.input, i.getAttribute('role'),
       (document.getElementById(i.getAttribute('aria-labelledby')) || {}).textContent, i.checked])""")
     r.eq(sw, [["news-on", "switch", "Usar novidades", True], ["itens-on", "switch", "Usar itens da casa", True], ["bens-on", "switch", "Usar bens", True],
-              ["cons-on", "switch", "Usar consumíveis", False], ["zones-on", "switch", "Usar zonas", False]],
-         "Usar novidades, os três tipos (itens da casa, bens, consumíveis) e Usar zonas são chaves (role=switch) com nome; consumíveis e zonas desligados")
+              ["cons-on", "switch", "Usar consumíveis", False], ["zones-on", "switch", "Usar zonas", False], ["gar-on", "switch", "Controlar garantia", True]],
+         "Usar novidades, os três tipos (itens da casa, bens, consumíveis), Usar zonas e Controlar garantia (1.113.0) são chaves (role=switch) com nome; consumíveis e zonas desligados")
     await pg.click('label.switch:has([data-input="zones-on"])')
     await pg.locator(".toast", has_text="Zonas ligadas").wait_for(timeout=5000)
     r.check(await pg.get_by_role("switch", name="Usar zonas").is_checked(), "ligada, o leitor de tela ouve que está ligada")
@@ -132,8 +133,9 @@ async def body(r, p):
     r.check(look[0] == "group" and look[1].count("true") == 1 and look[2] == "radiogroup" and look[3] == "Cor do app",
             f"Aparência: o tema é um grupo de botões marcáveis e a cor, um grupo de opções com nome ({look})")
     await r.open(pg, "#/i/sal-001", "dialog.sheet h1")
-    r.check(await pg.get_by_role("button", name="Ampliar foto").count() == 1 and await pg.get_by_role("button", name="Fechar").count() == 1,
-            "ficha: a foto se chama Ampliar foto e o X, Fechar")
+    # exact: o Fechar tudo das janelas (1.131.0) também tem «Fechar» no nome
+    nomes = [await pg.get_by_role("button", name="Ampliar foto").count(), await pg.get_by_role("button", name="Fechar", exact=True).count()]
+    r.check(nomes == [1, 1], f"ficha: a foto se chama Ampliar foto e o X, Fechar ({nomes})")
     await r.shot(pg, "ficha-pc")
     await ctx.close()
     await b.close()

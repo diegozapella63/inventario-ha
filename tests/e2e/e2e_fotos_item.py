@@ -4,6 +4,7 @@ import asyncio
 import os
 import shutil
 
+import e2e_lib
 from e2e_lib import TMP, helpers, main
 
 PHOTOS = sorted(os.listdir(os.path.join(helpers.FIXTURE, "photos")))
@@ -64,7 +65,7 @@ async def body(r, p):
 
     # -- enviar várias de uma vez; capa; remover
     await r.open(pg, "#/c/garagem", ".rhead")
-    await pg.click('.top-actions [data-act="item-new"]')
+    await e2e_lib.adicionar(pg)
     await pg.wait_for_selector("#f-name")
     r.eq(await pg.locator('[data-ed="roomphotos"]').count(), 0, "cômodo sem fotos: sem o botão Fotos do cômodo")
     async with pg.expect_file_chooser() as fc:
@@ -117,7 +118,7 @@ async def body(r, p):
 
     # -- o que não é imagem
     await r.open(pg, "#/c/garagem", ".rhead")
-    await pg.click('.top-actions [data-act="item-new"]')
+    await e2e_lib.adicionar(pg)
     await pg.wait_for_selector("#f-name")
     await pg.evaluate(DROP, ["form[data-ed-form]", [["manual.pdf", "application/pdf", None, "%PDF-1.4"]]])
     await pg.wait_for_timeout(400)
@@ -174,7 +175,7 @@ async def body(r, p):
     # -- celular: fotos do cômodo e Tirar foto
     ctx, pg = await r.page(b, "cel", "dark", accent="coral")
     await r.open(pg, "#/c/sala", ".rhead")
-    await pg.click('.top-actions [data-act="item-new"]')
+    await e2e_lib.adicionar(pg)
     await pg.wait_for_selector('[data-ed="roomphotos"]')
     await pg.click('[data-ed="roomphotos"]')
     await pg.wait_for_selector("dialog .pick")

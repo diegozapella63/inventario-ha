@@ -5,6 +5,7 @@ import json
 import os
 import time
 
+import e2e_lib
 from e2e_lib import OVERFLOW, FakeHA, helpers, main
 
 AI_ITEM = {"name": "Cafeteira Oster Primalatte", "details": "Cafeteira espresso inox com vaporizador de leite.", "cat": "cozinha",
@@ -30,7 +31,7 @@ async def body(r, p):
 
     async def new_item(room="cozinha"):
         await r.open(pg, f"#/c/{room}", ".rhead")
-        await pg.click('.top-actions [data-act="item-new"]')
+        await e2e_lib.adicionar(pg)
         await pg.wait_for_selector("#f-name")
 
     async def upload(path):
@@ -120,7 +121,7 @@ async def body(r, p):
         await pg.click('[data-ed="rmphoto"][data-i="0"]')
     r.eq(" ".join((await pg.text_content(".phs .ph-dica")).split()), "Com uma foto, a IA preenche os campos.", "tirar as fotos: volta o aviso")
     await pg.click('[data-ed="cancel"]')
-    await pg.click('[data-r="1"]')
+    await pg.click('[data-r="descartar"]')  # 1.121.0: «Salvar as mudanças?» › Descartar
     await ctx.close()
 
     # -- editar um item que já tem foto: o botão já aparece

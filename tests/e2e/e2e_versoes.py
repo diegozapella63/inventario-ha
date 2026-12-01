@@ -37,7 +37,7 @@ async def body(r, p):
 
     # -- nenhuma ainda
     r.eq(await versions(), [], "app novo: nenhuma versão na lista")
-    r.eq((await pg.text_content(f"{DLG} .dlg-b")).strip(), "Ainda não há versões anteriores.", "e diz que ainda não há")
+    r.eq((await pg.inner_text(f"{DLG} .dlg-b")).strip(), "Ainda não há versões anteriores.", "e diz que ainda não há")
     await r.shot(pg, "nenhuma")
     await pg.click(f"{DLG} [data-x]")
     await pg.wait_for_selector(DLG, state="detached", timeout=4000)
@@ -80,14 +80,18 @@ async def body(r, p):
     rev = r.data()["rev"]
     await pg.click(f'{DLG} [data-ver="2"]')
     await pg.locator(ASK).wait_for(timeout=4000)
-    txt = " ".join((await pg.text_content(f"{ASK} .dlg-b")).split())
+    txt = " ".join((await pg.inner_text(f"{ASK} .dlg-b")).split())
     r.eq(txt, f"O inventário volta a ser o de {dates[1]}, com 25 itens em 6 cômodos. Antes, o app guarda uma cópia do atual.", "Restaurar pergunta antes, com a data e os números")
     await r.shot(pg, "restaurar-pergunta")
     await pg.click(f'{ASK} [data-r="0"]')
     await pg.wait_for_timeout(300)
     r.check(r.data()["rev"] == rev and await pg.locator(DLG).count() == 1, "Cancelar: nada muda e a lista continua aberta")
     r.check(await restore(2, 25), "Restaurar a de antes de importar: volta aos 25 itens, e a lista fecha")
-    r.eq((await pg.text_content(".page-sub")).split(" e ")[0], "25 itens", "a tela já mostra a versão restaurada")
+    # 1.122.0: sem a linha embaixo do título; o Início diz quantos itens (o Procurar entre N itens), sem carregar de novo
+    await pg.evaluate("location.hash = '#/'")
+    q = pg.locator('[data-input="home-q"]')
+    await q.wait_for()
+    r.eq(await q.get_attribute("aria-label"), "Procurar entre 25 itens", "a tela já mostra a versão restaurada")
     rows = await versions()
     r.eq([x[1] for x in rows], ["40 itens · antes de restaurar", "38 itens · automática", "30 itens · antes de restaurar"],
          "guardou o de antes (40 itens) e ficaram só as 3 mais recentes")

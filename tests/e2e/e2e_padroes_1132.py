@@ -28,6 +28,7 @@ async def body(r, p):
     # -- o Adicionar do Buscar com o cômodo e a categoria dos filtros
     await r.open(pg, "#/buscar?room=quarto&cat=moveis", ".ssum")
     await pg.click(".tabbar .tab-add")
+    await pg.wait_for_selector('[data-go="item"], #f-name')  # o menu do + ou já o item: espera um dos dois antes de olhar
     item = pg.locator('[data-go="item"]')
     if await item.count():
         await item.click()
@@ -38,6 +39,7 @@ async def body(r, p):
     # sem filtro, como sempre (o último cômodo usado, sem categoria)
     await r.open(pg, "#/buscar", ".sbar")
     await pg.click(".tabbar .tab-add")
+    await pg.wait_for_selector('[data-go="item"], #f-name')  # o menu do + ou já o item: espera um dos dois antes de olhar
     item = pg.locator('[data-go="item"]')
     if await item.count():
         await item.click()

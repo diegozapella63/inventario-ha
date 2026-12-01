@@ -1,5 +1,6 @@
 """Zonas do começo ao fim: ligar em Opções, itens separados por zona com subtotal, o campo Zona com sugestões do cômodo,
 a última zona lembrada, a ficha, Mover com zona, o relatório com a coluna Zona e desligar sem apagar nada."""
+import e2e_lib
 from e2e_lib import OVERFLOW, main
 
 ZONES = """[...document.querySelectorAll('#view .zone')].map(s => [s.querySelector('.zone-h h3').textContent,
@@ -19,7 +20,7 @@ async def switch(pg, on):
 
 async def new_in(r, pg, room):
     await r.open(pg, f"#/c/{room}", ".rhead")
-    await pg.click('.top-actions [data-act="item-new"]')
+    await e2e_lib.adicionar(pg)
     await pg.wait_for_selector("#f-name")
 
 
@@ -77,7 +78,7 @@ async def body(r, p):
     zone_after = await pg.input_value("#f-zone")
     r.eq(zone_after, "", "e a zona lembrada da sala não vai junto para a Cozinha")
     await pg.click('[data-ed="cancel"]')
-    await pg.click('[data-r="1"]')
+    await pg.click('[data-r="descartar"]')  # 1.121.0: «Salvar as mudanças?» › Descartar
     await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
     await new_in(r, pg, "cozinha")
     r.eq(await pg.input_value("#f-zone"), "", "na Cozinha (sem zona usada ainda), a zona começa vazia")
@@ -150,7 +151,7 @@ async def body(r, p):
     await pg.locator(".toast", has_text="Movido para Varanda").wait_for(timeout=4000)
     r.eq(next(i for i in r.data()["items"] if i["id"] == "sal-001")["zone"], "", "desligadas: mudar de cômodo deixa a zona antiga para trás")
     await r.open(pg, "#/c/sala", ".rhead")
-    await pg.click('.top-actions [data-act="item-new"]')
+    await e2e_lib.adicionar(pg)
     await pg.wait_for_selector("#f-name")
     await pg.fill("#f-name", "Porta-retrato")
     await pg.click('[data-ed="save"]')

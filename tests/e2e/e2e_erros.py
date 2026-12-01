@@ -6,6 +6,7 @@ import os
 import socket
 import urllib.parse
 
+import e2e_lib
 from e2e_lib import AppServer, OVERFLOW, helpers, main
 
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -101,7 +102,7 @@ async def body(r, p):
     # -- gravação que falha: o que foi digitado fica
     ctx, pg = await r.page(b, "pc", "light", accent="verde")
     await r.open(pg, "#/c/lavanderia", ".rhead")
-    await pg.click('.top-actions [data-act="item-new"]')
+    await e2e_lib.adicionar(pg)
     await pg.wait_for_function("document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)  # o cursor vai sozinho para o nome
     await pg.fill("#f-name", "Varal de chão")
     await pg.fill("#f-details", "Dobrável, de alumínio")
@@ -115,8 +116,8 @@ async def body(r, p):
     await pg.wait_for_selector('[data-slot="formerr"]:not([hidden])', timeout=5000)
     r.eq(txt(await pg.text_content('[data-slot="formerr"]')), "Erro 500 no servidor.", "erro 500 ao salvar: o aviso aparece no cadastro")
     r.check(await pg.evaluate(FIELDS) == typed and await pg.locator("#f-name").count() == 1, "o cadastro continua aberto, com tudo o que foi digitado")
-    r.check(txt(await pg.text_content('[data-ed="save"]')) == "Salvar item" and await pg.is_enabled('[data-ed="save"]') and await pg.is_enabled('[data-ed="again"]'),
-            "os botões de salvar voltam a funcionar (não ficam em Salvando)")
+    r.check(txt(await pg.text_content('[data-ed="save"]')) == "Salvar item" and await pg.is_enabled('[data-ed="save"]'),
+            "o Salvar item volta a funcionar (não fica em Salvando)")
     await pg.wait_for_timeout(800)
     seen = await pg.evaluate("""(() => { const e = document.querySelector('[data-slot=formerr]').getBoundingClientRect(),
       b = document.querySelector('dialog[open] .dlg-b').getBoundingClientRect(); return e.top >= b.top - 1 && e.bottom <= b.bottom + 1; })()""")
@@ -151,7 +152,7 @@ async def body(r, p):
     await pg.wait_for_function("document.querySelector('[data-slot=formerr]').textContent.includes('não existe mais')", timeout=5000)
     r.check(await pg.input_value("#f-name") == "Varal de chão grande", "item excluído em outro aparelho: avisa que não existe mais, sem apagar o que foi digitado")
     await pg.click('[data-ed="cancel"] >> nth=0')
-    await pg.click('[data-r="1"]')
+    await pg.click('[data-r="descartar"]')  # 1.121.0: «Salvar as mudanças?» › Descartar
     await pg.wait_for_timeout(500)
 
     # mover, excluir, cômodo, categoria e foto com erro
@@ -178,7 +179,7 @@ async def body(r, p):
     await r.open(pg, "#/comodos", ".ilist.rooms")
     h = fail_with(500, method="POST")
     await pg.route("**/api/rooms", h)
-    await pg.click('#view [data-act="room-new"]')
+    await pg.click('.top-actions [data-act="room-new"]')  # 1.122.1: sem o Novo cômodo no fim; no computador, o do alto (1.138.1)
     await pg.fill("#rn-name", "Garagem")
     await pg.click("dialog [data-ok]")
     await pg.wait_for_selector("dialog [data-err]:not([hidden])", timeout=5000)
@@ -199,7 +200,7 @@ async def body(r, p):
     await pg.unroute("**/api/cats", h)
     await pg.click("dialog [data-x] >> nth=0")
     await r.open(pg, "#/c/garagem", ".rhead")
-    await pg.click('.top-actions [data-act="item-new"]')
+    await e2e_lib.adicionar(pg)
     await pg.wait_for_selector("#f-name")
     h = fail_with(500)
     await pg.route("**/api/photos", h)
@@ -223,13 +224,13 @@ async def body(r, p):
     await pg.unroute("**/api/data")
     await r.open(pg, "#/c/sala", ".rhead")
     await pg.route("**/api/items", fail_with(delay=1.5, method="POST"))
-    await pg.click('.top-actions [data-act="item-new"]')
+    await e2e_lib.adicionar(pg)
     await pg.wait_for_selector("#f-name")
     await pg.fill("#f-name", "Abajur de leitura")
     await pg.click('[data-ed="save"]')
     await pg.wait_for_timeout(300)
     r.check(txt(await pg.text_content('[data-ed="save"]')) == "Salvando" and await pg.locator('[data-ed="save"] .spin').count() == 1
-            and await pg.is_disabled('[data-ed="save"]') and await pg.is_disabled('[data-ed="again"]'), "salvando devagar: Salvando com o círculo, e os botões desligados")
+            and await pg.is_disabled('[data-ed="save"]'), "salvando devagar: Salvando com o círculo, e o botão desligado")
     await pg.evaluate("document.querySelector('[data-ed=save]').click(); document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true}))")
     await pg.wait_for_selector("#f-name", state="detached", timeout=8000)
     await pg.wait_for_timeout(500)
@@ -241,7 +242,7 @@ async def body(r, p):
     await pg.route("**/api/history", fail_with(delay=2.0))
     await pg.click('[data-act="versions"]')
     await pg.wait_for_selector('[data-slot="versions"]')
-    r.eq(txt(await pg.text_content('[data-slot="versions"]')), "Carregando…", "versões devagar: Carregando…")
+    r.eq(txt(await pg.inner_text('[data-slot="versions"]')), "Carregando…", "versões devagar: Carregando…")  # o que está à vista (o Abrir tudo fica escondido)
     await r.shot(pg, "carregando-versoes")
     await pg.wait_for_selector('[data-slot="versions"] .opts, [data-slot="versions"] p:not(:has-text("Carregando"))', timeout=8000)
     await ctx.close()

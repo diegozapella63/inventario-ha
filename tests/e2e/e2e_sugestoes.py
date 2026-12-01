@@ -6,6 +6,7 @@ ou escolher fecha. No computador, as setas e o Enter. Vale no Editar item, no Mo
 lido, embaixo da linha dele). Claro e escuro, 384 e 320 px, nada passando da largura."""
 import os
 
+import e2e_lib
 from e2e_lib import OVERFLOW, helpers, main
 
 HEX = "(h) => { h = h.trim().replace('#', ''); return `rgb(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)})`; }"
@@ -133,7 +134,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "cel", "dark", accent="azul")
     await r.open(pg, "#/c/quarto", ".rhead")
     antes = {i["id"] for i in r.data()["items"]}
-    await pg.click('.top-actions [data-act="catalog"]')
+    await e2e_lib.adicionar(pg, "catalog")
     await pg.wait_for_selector('[data-ct="upload"]')
     r.eq(await pg.get_attribute("#c-zone", "data-sug"), "c-zones", "Catalogar: a zona da foto tem as sugestões do app")
     await tap(pg, "#c-zone")

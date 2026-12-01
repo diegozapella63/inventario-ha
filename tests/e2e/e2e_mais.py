@@ -72,7 +72,7 @@ async def body(r, p):
     r.eq(tabs, ["Integrações", "Dados", "Aparência", "Opções"], "as quatro abas na ordem da família, sem Novidades")
     r.eq(await pg.get_attribute(".more-tabs [aria-selected=true]", "id"), "mt-integracoes", "Configurações abre em Integrações")
     r.eq(await pg.locator('#view a[href="#/relatorio"]').count(), 0, "o Relatório fica no menu, não em Dados")
-    r.eq((await pg.text_content(".page-sub")).replace("\xa0", " "), "38 itens e 9 fotos no inventário", "resumo no alto")
+    r.eq(await pg.locator(".page-sub").count(), 0, "1.122.0: sem a linha embaixo do título")
     r.eq(await pg.locator("#view .foot").count(), 0, "1.122.4: nada embaixo das Configurações")
     for k in ("dados", "aparencia", "opcoes", "integracoes"):
         await tab(pg, k)
@@ -154,7 +154,13 @@ async def body(r, p):
     await pg.click('[data-r="1"]')
     await pg.locator(".toast", has_text="Backup restaurado").wait_for(timeout=15000)
     r.check(r.item_named("Item depois do backup") is None and len(r.data()["items"]) == 38, "Restaurar volta ao backup")
-    r.eq(await pg.text_content(".page-sub"), "38 itens e 9 fotos no inventário", "a tela já mostra o restaurado")
+    # 1.122.0: sem a linha embaixo do título; o Início diz quantos itens (o Procurar entre N itens), sem carregar de novo
+    await pg.evaluate("location.hash = '#/'")
+    q = pg.locator('[data-input="home-q"]')
+    await q.wait_for()
+    r.eq(await q.get_attribute("aria-label"), "Procurar entre 38 itens", "a tela já mostra o restaurado")
+    await pg.go_back()
+    await pg.wait_for_selector('[data-act="versions"]')
 
     # versões anteriores
     await pg.click('[data-act="versions"]')
@@ -202,7 +208,7 @@ async def body(r, p):
     await pg.wait_for_selector('[data-r="1"]')
     dlg = pg.locator("dialog[open]:last-of-type")
     r.eq((await dlg.locator("h2").text_content()).strip(), "Apagar tudo?", "pergunta antes")
-    body = " ".join((await dlg.locator(".dlg-b").text_content()).split())
+    body = " ".join((await dlg.locator(".dlg-b").inner_text()).split())
     r.check(body.startswith(f"Saem 6 cômodos, {n0 - 3} itens e 3 bens.") or body.startswith(f"Saem 6 cômodos e {n0} itens."), f"com o que sai ({body})")
     r.eq((await dlg.locator('[data-r="1"]').text_content()).strip(), "Apagar tudo", "o botão diz o que faz")
     await r.shot(pg, "apagar-tudo")

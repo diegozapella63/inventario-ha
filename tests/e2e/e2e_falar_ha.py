@@ -134,7 +134,8 @@ async def body(r, p):
     r.eq(await voice_error(), "Não ouvi nada. Toque no microfone e fale.", "Pronto logo depois de abrir: Não ouvi nada")
     r.eq(len(stt_posts(ha)), n_stt, "e o áudio curto nem vai para o Home Assistant")
     await r.shot(pg, "nao-ouvi")
-    await pg.click('.dlg-f [data-ct="cancel"]')
+    # o PADROES.md: a janela do Falar só com o Pronto embaixo; o X fecha
+    await pg.click('.dlg-h [data-ct="cancel"]')
 
     # -- a IA responde fora do formato: Ver resposta da IA e Tentar de novo (sem falar de novo)
     answer["fala"] = "Ok! Anotei o sofá e a televisão."

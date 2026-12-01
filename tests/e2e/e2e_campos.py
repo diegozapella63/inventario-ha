@@ -54,10 +54,16 @@ async def body(r, p):
     r.check(len(ws) == 2 and ws[0] == ws[1], f"sem foto: Adicionar foto e Buscar na internet do mesmo tamanho ({ws})")
     await r.shot(pg, "sem-foto")
     # Mais › Categorias e Novidades: os botões na largura do cartão; o Limpar no fim
+    # 1.122.1: só com as categorias da casa, o + da barra cria a categoria e a lista fica sem o Nova categoria no fim
     await r.open(pg, "#/categorias", "#p-cats")
-    nova = await pg.evaluate(LARG, '[data-act="cat-new"]')
+    r.eq(await pg.locator('#view [data-act="cat-new"]').count(), 0, "1.122.1: uma lista só, sem o Nova categoria no fim (o + cria)")
+    r.eq(await pg.get_attribute(".tabbar .tab-add", "aria-label"), "Nova categoria", "o + da barra diz Nova categoria")
+    # 1.122.8: com os consumíveis, as duas listas, e o Nova categoria no fim de cada uma, na largura do cartão
+    r.api("PUT", "api/settings", {"consumiveis": True})
+    await r.open(pg, "#/categorias", "#p-cats")
+    nova = await pg.evaluate(LARG, '#view [data-act="cat-new"]')
     linha = await pg.evaluate(LARG, '#p-cats .catrow[data-act="cat-open"]')
-    r.check(nova and linha and abs(nova[0] - linha[0]) <= 2, f"1.121.0: Nova categoria é o botão com contorno no fim da lista, na largura do cartão ({nova}, {linha[:1]})")
+    r.check(len(nova) == 2 and linha and all(abs(n - linha[0]) <= 2 for n in nova), f"1.121.0: Nova categoria no fim de cada lista, na largura do cartão ({nova}, {linha[:1]})")
     await r.open(pg, "#/novidades", "#p-news")
     ids = await pg.evaluate("[...document.querySelectorAll('#view section.panel')].map(s => s.id)")
     r.eq(ids[-1], "p-news-clear", "Limpar novidades no fim da tela")
@@ -70,8 +76,8 @@ async def body(r, p):
     # no computador, como antes: 280 px
     ctx, pg = await r.page(b, "pc", "light")
     await r.open(pg, "#/categorias", "#p-cats")
-    nova, linha = await pg.evaluate(LARG, '[data-act="cat-new"]'), await pg.evaluate(LARG, '#p-cats .catrow[data-act="cat-open"]')
-    r.check(nova and linha and abs(nova[0] - linha[0]) <= 2, f"no computador, também na largura do cartão ({nova}, {linha[:1]})")
+    nova, linha = await pg.evaluate(LARG, '#view [data-act="cat-new"]'), await pg.evaluate(LARG, '#p-cats .catrow[data-act="cat-open"]')
+    r.check(len(nova) == 2 and linha and all(abs(n - linha[0]) <= 2 for n in nova), f"no computador, também na largura do cartão ({nova}, {linha[:1]})")
     await ctx.close()
     await b.close()
 

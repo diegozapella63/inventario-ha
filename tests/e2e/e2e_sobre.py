@@ -51,8 +51,9 @@ async def body(r, p):
         r.eq(await last.locator(".sec-ic use").get_attribute("href"), "#i-info", f"{tag} com o ícone de informação, no quadradinho das outras linhas")
         hs = await pg.evaluate("[...document.querySelectorAll('.menu-row')].map(a => Math.round(a.getBoundingClientRect().height))")
         r.check(hs[-1] >= 64, f"{tag} a linha do Sobre é grande como as outras ({hs})")
-        # 1.116.1 (o PADROES.md): o Mais é um cartão, com a linha fina entre as linhas e nenhuma no fim
-        cx = await pg.evaluate("""(() => { const u = getComputedStyle(document.querySelector('.menu-list')), rs = [...document.querySelectorAll('.menu-row')].map((r) => getComputedStyle(r));
+        # 1.116.1 (o PADROES.md): o Mais é um cartão, com a linha fina entre as linhas e nenhuma no fim; no computador, as
+        # linhas que a barra lateral já tem (.na-lateral) não aparecem: conta só as que estão à vista
+        cx = await pg.evaluate("""(() => { const u = getComputedStyle(document.querySelector('.menu-list')), rs = [...document.querySelectorAll('.menu-row')].filter((r) => r.getClientRects().length).map((r) => getComputedStyle(r));
           return [u.borderTopWidth, parseFloat(u.borderRadius) > 0, rs[0].borderTopWidth, rs[1].borderTopWidth, rs.at(-1).borderBottomWidth]; })()""")
         r.eq(cx, ["1px", True, "0px", "1px", "0px"], f"{tag} o Mais num cartão")
 

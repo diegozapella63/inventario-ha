@@ -83,7 +83,8 @@ async def body(r, p):
     r.eq(txt(await pg.text_content("dialog.modal .dlg-h h2")), "Novo bem", "o + de baixo, em Bens, adiciona um bem")
     await pg.click('dialog.modal .dlg-h [data-ed="cancel"]')
     await pg.wait_for_timeout(300)
-    r.eq(txt(await pg.text_content(".page-sub")), "3 bens, R$ 513.000", "quantos bens e o total, no alto")
+    # 1.122.0: sem a linha embaixo do título; cada grupo diz quantos bens e o total dele
+    r.eq(await pg.locator(".mscreen.bens .irow").count(), 3, "os 3 bens, nos grupos")
     r.check("Outros" in txt(await pg.text_content(".bens .zone:last-child .irow .z")), "em Outros, cada um diz a categoria")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "lista", full_page=True)
@@ -105,7 +106,9 @@ async def body(r, p):
     # -- Cômodos: sem Bens, com o total da casa
     await r.open(pg, "#/comodos", ".rooms")
     r.check("Bens" not in txt(await pg.text_content("#view .rooms")), "a aba Cômodos não tem Bens")
-    r.check(f"{n_house} itens" in txt(await pg.text_content(".page-sub")), "e conta só os itens da casa")
+    # 1.122.0: sem a linha embaixo do título; cada cômodo diz quantos itens tem
+    rc = await pg.evaluate("[...document.querySelectorAll('#view .rooms .rc')].map(e => parseInt(e.textContent, 10) || 0)")
+    r.eq(sum(rc), n_house, "e conta só os itens da casa")
 
     # -- a ficha de um bem
     await r.open(pg, f"#/i/{apto['id']}", "dialog.sheet h1")
@@ -132,7 +135,8 @@ async def body(r, p):
     cats = await pg.evaluate("[...document.querySelectorAll('[data-input=\"search-cat\"] option')].map(o => o.textContent)")
     r.check("Imóveis" not in cats and "Veículos" not in cats and "Outros" in cats, f"Itens da casa: as categorias da casa, sem as dos bens ({cats})")
     grid = await pg.evaluate("[...document.querySelectorAll('.sfilters select')].map(s => { const b = s.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; })")
-    r.check(len({x[2] for x in grid}) == 1 and len({x[0] for x in grid}) == 2 and len({x[1] for x in grid}) == 2, f"no celular, quatro seleções iguais em duas linhas ({grid})")
+    # 1.120.5: no celular (até 430 px), uma por linha: «Todos os cômodos» não cabe em meia largura (nada cortado)
+    r.check(len({x[2] for x in grid}) == 1 and len({x[0] for x in grid}) == 1 and len({x[1] for x in grid}) == 4, f"no celular, quatro seleções iguais, uma por linha ({grid})")
     await pg.evaluate("document.fonts.ready.then(() => 1)")  # medir com a fonte do app, não com a de reserva
     cut = await pg.evaluate(CUT)
     r.eq(cut, [], "nenhum texto das seleções cortado")

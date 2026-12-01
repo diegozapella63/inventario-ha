@@ -162,17 +162,20 @@ async def body(r, p):
     await pg.click("dialog.chat [data-x]")
     await pg.wait_for_timeout(300)
 
-    # da ficha do item: sobre o item
+    # 1.138.0 (o dono: "tirar a opção de conversa lá de cima"): a ficha do item não tem mais o Conversar; de um cômodo, o
+    # Conversar do alto leva o cômodo
     await r.open(pg, "#/i/sal-007", "dialog.sheet h1")
-    await pg.click('dialog.sheet [data-act="chat"]')
+    r.eq(await pg.locator('dialog.sheet [data-act="chat"]').count(), 0, "1.138.0: a ficha do item sem o Conversar")
+    await r.open(pg, "#/c/sala", ".rhead")
+    await pg.click(".chat-top")
     await pg.wait_for_selector("dialog.chat .chat-ideas")
-    r.eq((await pg.text_content(".chat-ctx")).strip(), "Sobre Smart TV 55 polegadas", "da ficha, a conversa é sobre o item")
+    r.eq((await pg.text_content(".chat-ctx")).strip(), "Sobre Sala de estar", "de um cômodo, a conversa é sobre ele")
     r.eq(await pg.evaluate("[...document.querySelectorAll('dialog.chat .chat-ideas .chip')].map(c => c.textContent)"), novas, "editadas, valem em todas as telas")
     await pg.fill("dialog.chat textarea", "vale pôr no seguro?")
     await pg.click('dialog.chat button[type="submit"]')
     await pg.wait_for_selector("dialog.chat .msg.ai:not(.typing)", timeout=15000)
-    r.check("Item na tela: SAL-007 Smart TV 55 polegadas" in asked[-1], "a IA recebe o item")
-    await r.shot(pg, "item")
+    r.check("Cômodo na tela: SAL Sala de estar" in asked[-1], "a IA recebe o cômodo")
+    await r.shot(pg, "comodo")
 
     # erro e Tentar de novo
     ha.ai_error = (429, "RESOURCE_EXHAUSTED: quota")
@@ -236,14 +239,15 @@ async def body(r, p):
     r.check(True, "ditar: o que foi falado vira a pergunta")
     await ctx.close()
 
-    # computador: no meio da tela
+    # computador: 1.122.0 (o dono: "o botão de conversar deve abrir na lateral e não em tela nova"), na lateral direita, da
+    # altura da tela
     ctx, pg = await r.page(b, "pc", "light")
     await r.open(pg, "#/buscar?q=geladeira", ".sbar")
     await pg.click(".chat-top")
     await pg.wait_for_selector("dialog.chat .chat-ideas")
     await pg.wait_for_timeout(300)  # a janela entra deslizando
     g = await pg.evaluate("(() => { const d = document.querySelector('dialog.chat').getBoundingClientRect(); return [Math.round(d.left + d.right), innerWidth, Math.round(d.width), Math.round(d.height), innerHeight]; })()")
-    r.check(abs(g[0] - g[1]) <= 2 and g[2] <= 561 and g[3] < g[4] * 0.9, f"1.60.0: no computador, no meio da tela, como nos outros apps ({g})")
+    r.check(abs((g[0] + g[2]) / 2 - g[1]) <= 2 and g[2] <= 561 and abs(g[3] - g[4]) <= 2, f"1.122.0: no computador, na lateral direita, da altura da tela ({g})")
     r.eq((await pg.text_content(".chat-ctx")).strip(), "Sobre a busca “geladeira”", "da busca, a conversa é sobre a busca")
     try:
         await pg.wait_for_function("document.activeElement && document.activeElement.matches('dialog.chat textarea')", timeout=2000)

@@ -2,6 +2,7 @@
 Mover (que ainda não oferece), e os avisos empilhados: no máximo três, cada Desfazer volta o seu item, e o aviso com uma janela aberta."""
 import time
 
+import e2e_lib
 from e2e_lib import main
 
 KEEP = ("id", "seq", "room", "zone", "name", "details", "cat", "qty", "value", "photos", "createdAt")
@@ -135,7 +136,7 @@ async def body(r, p):
     # -- Preencher com IA no cadastro (celular)
     ctx, pg = await r.page(b, "cel", "dark", accent="rosa")
     await r.open(pg, "#/c/escritorio", ".rhead")
-    await pg.click('.top-actions [data-act="item-new"]')
+    await e2e_lib.adicionar(pg)
     await pg.wait_for_selector('[data-ed="roomphotos"]')
     await pg.click('[data-ed="roomphotos"]')
     await pg.locator("dialog .pick label").first.click()
