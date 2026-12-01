@@ -76,6 +76,7 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_relatorio` | o padrão dos relatórios dos apps: o cabeçalho (o app, o título, a contagem e quando), os números, os gráficos da tela Gráficos (as partes somam 100%), os cômodos na ordem da casa, as fotos liga/desliga (e o menu Mais só diz "com fotos" com elas ligadas), Baixar PDF (o arquivo do servidor, com as fotos ou sem, na cor do app; não abre a impressão), Mostrar fotos e Baixar PDF do mesmo tamanho, a marca da CorrerIA Code no fim, zonas e a impressão do navegador |
 | `e2e_navegacao` | abas, arrastar para o lado, Voltar, endereços que não existem, atualização vinda de outro aparelho |
 | `e2e_teclado` | N, /, Esc, Ctrl+Enter, setas, Tab preso na janela, foco de volta, Enter nos formulários |
+| `e2e_teclas` | o `teclas.js` no computador: da busca aos resultados com as setas (Home, End, para cima volta ao campo, o Tab e o Shift+Tab saem da lista, o Enter abre), o F2 abre o Adicionar (com uma janela aberta, nada), as setas para cima e para baixo nas escolhas do Cômodo (a linha de baixo, na mesma coluna; nas pontas, o campo de antes ou o seguinte), o F4 toca no Salvar e a dica «Salvar item (F4)» |
 | `e2e_teclado_fora` | o teclado do celular: com o foco num campo de texto, a página em volta do app volta para o começo |
 | `e2e_economia` | Compras no EconomIA na ficha do consumível (um EconomIA de mentira): as linhas, Pôr na lista e Repor |
 | `e2e_acessibilidade` | nomes dos botões de ícone, aria-current, janelas com nome, imagens com alt, abas e chaves |
