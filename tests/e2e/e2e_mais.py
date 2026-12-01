@@ -123,7 +123,7 @@ async def body(r, p):
     await r.open(pg, "#/config/dados", ".more-tabs")
     got = {}
     for kind in ("csv", "json", "zip"):
-        async with pg.expect_download() as dl:
+        async with pg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
             await pg.click(f'[data-act="export"][data-kind="{kind}"]')
         d = await dl.value
         path = os.path.join(TMP, f"export.{kind}")

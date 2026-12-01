@@ -109,6 +109,7 @@ class Run:
         ctx = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2 if mobile else 1, is_mobile=mobile, has_touch=mobile,
                                   color_scheme=scheme, reduced_motion=motion, user_agent=ua, permissions=perms or [],
                                   extra_http_headers={**({"X-Remote-User-Display-Name": user} if user else {}), **({"X-Remote-User-Id": user_id} if user_id else {})})
+        ctx.set_default_timeout(8000)  # um clique ou uma leitura que não acha o que procura desiste em 8 s, não nos 30 s do Playwright
         if accent:  # uma cor fixa, sem a Cor do dia; None: fica a do dia ou a que a pessoa escolher na tela
             # a cor vale para a casa toda (gravada no servidor, 1.42.0); o aparelho guarda a cópia que pinta antes de carregar.
             # As cores de antes da paleta da família viram a mais próxima.
@@ -166,7 +167,7 @@ class Run:
         if pg.url.startswith(self.base):  # só o # mudaria: recarrega para ler o que a API gravou
             await pg.goto("about:blank")
         await pg.goto(self.base + hash_)
-        await pg.wait_for_selector(wait, timeout=15000)
+        await pg.wait_for_selector(wait, timeout=15000)  # abrir o app: a tela e os dados do servidor; no GitHub, com três scripts de cada vez, pode passar dos 8 s
         await pg.wait_for_timeout(250)
 
     async def arrastar(self, pg, alca, ate, acima=True):

@@ -19,9 +19,14 @@ jobs:
       - run: tests/run.sh
 
   visual:
-    name: Visuais (Playwright)
+    name: Visuais (Playwright), parte ${{ matrix.parte }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # os scripts em 3 máquinas ao mesmo tempo: cada uma roda um a cada 3 (E2E_PARTE e E2E_PARTES no tests/e2e/run.sh)
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,10 +37,12 @@ jobs:
         env:
           E2E_TMP: ${{ runner.temp }}/e2e
           E2E_JOBS: "3"
+          E2E_PARTE: ${{ matrix.parte }}
+          E2E_PARTES: ${{ strategy.job-total }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: capturas-e-saidas
+          name: capturas-e-saidas-${{ matrix.parte }}
           path: ${{ runner.temp }}/e2e
           retention-days: 7
 

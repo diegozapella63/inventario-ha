@@ -64,7 +64,7 @@ async def body(r, p):
     r.check(href.startswith("api/relatorio.pdf?fotos=1&cor=%23") and "tinta=%23" in href, f"Baixar PDF: com fotos, na cor do app ({href})")
     bb = [await pg.locator(sel).bounding_box() for sel in (".rep-fotos", '[data-act="rep-pdf"]')]
     r.check(abs(bb[0]["width"] - bb[1]["width"]) < 1.5 and abs(bb[0]["height"] - bb[1]["height"]) < 1.5 and abs(bb[0]["y"] - bb[1]["y"]) < 1.5, f"Mostrar fotos e Baixar PDF lado a lado, do mesmo tamanho ({bb})")
-    async with pg.expect_download() as dl:
+    async with pg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
         await pdfa.click()
     d1 = await dl.value
     with open(await d1.path(), "rb") as f:
@@ -95,7 +95,7 @@ async def body(r, p):
       document.addEventListener('click', (e) => { if (e.target.download) window.__top = [e.target.href, e.target.download, e.target.target]; }, true); }""", r.base)
     fr = fpg.frame_locator("#ha")
     await fr.locator('[data-act="rep-pdf"]').wait_for(timeout=15000)
-    async with fpg.expect_download() as dl:
+    async with fpg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
         await fr.locator('[data-act="rep-pdf"]').click()
     d2 = await dl.value
     top = await fpg.evaluate("window.__top")

@@ -17,6 +17,11 @@ JOBS="${E2E_JOBS:-1}"
 mkdir -p "$E2E_TMP/shots" "$E2E_TMP/logs"
 
 if [ $# -gt 0 ]; then names=("${@%.py}"); else names=($(cd "$HERE" && ls e2e_*.py | grep -v '_lib.py$' | sed 's/\.py$//' | sort)); fi
+# E2E_PARTE=k e E2E_PARTES=n (a matrix do GitHub, uma máquina por parte): só um script a cada n, a partir do k-ésimo
+if [ -n "${E2E_PARTES:-}" ]; then
+  parte=(); for i in "${!names[@]}"; do [ $((i % E2E_PARTES + 1)) -eq "${E2E_PARTE:-1}" ] && parte+=("${names[$i]}"); done
+  names=("${parte[@]}")
+fi
 
 one() {
   local t="$1" f="$HERE/$1.py" log="$E2E_TMP/logs/$1.txt"

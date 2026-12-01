@@ -10,6 +10,8 @@ Três camadas, todas rodando a cada push no GitHub (aba Actions, workflow **Test
 
 `tests/run.sh` roda as duas primeiras (só Python 3.12 ou mais novo, sem instalar nada; uns 2 minutos). Os visuais precisam de `pip install playwright && python -m playwright install chromium`; `E2E_JOBS=4 tests/e2e/run.sh` roda quatro de cada vez (uns 10 minutos). As capturas ficam em `$E2E_TMP/shots` e a saída de cada teste em `$E2E_TMP/logs`; no GitHub, no artefato **capturas-e-saidas** de cada execução.
 
+Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_default_timeout(8000)` do contexto, no `page()` do `e2e/e2e_lib.py`; o padrão do Playwright é 30 s); as esperas com `timeout=` próprio ficam como estão, e um download espera até 30 s. No GitHub, os visuais rodam em 3 máquinas ao mesmo tempo, cada uma com o `E2E_JOBS=3`: `E2E_PARTE=k E2E_PARTES=n tests/e2e/run.sh` roda um script a cada n, a partir do k-ésimo.
+
 ## Cobertura
 
 `tools/cobertura.py` roda as três camadas e mostra quanto do `server.py` (por camada e no total), dos outros arquivos do servidor (`ferramentas.py`, `relatorio.py`, `pdf.py`) e do `app.js` (pelos visuais) os testes executam (cada arquivo fica acima de 95% das linhas); `--sem-visuais` pula os visuais. Só biblioteca padrão: o servidor é medido com `sys.monitoring` (`cobertura/sitecustomize.py`, Python 3.12+) e a tela com a contagem do próprio Chromium (`E2E_COV` em `e2e/e2e_lib.py`). As linhas que nenhum teste roda ficam em `faltam-server.txt` e `faltam-app.txt`, na pasta que ele mostra no fim.
