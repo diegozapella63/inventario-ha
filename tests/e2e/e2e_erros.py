@@ -101,7 +101,7 @@ async def body(r, p):
     # -- gravação que falha: o que foi digitado fica
     ctx, pg = await r.page(b, "pc", "light", accent="verde")
     await r.open(pg, "#/c/lavanderia", ".rhead")
-    await pg.click('.rhead-actions [data-act="item-new"]')
+    await pg.click('.top-actions [data-act="item-new"]')
     await pg.wait_for_function("document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)  # o cursor vai sozinho para o nome
     await pg.fill("#f-name", "Varal de chão")
     await pg.fill("#f-details", "Dobrável, de alumínio")
@@ -199,7 +199,7 @@ async def body(r, p):
     await pg.unroute("**/api/cats", h)
     await pg.click("dialog [data-x] >> nth=0")
     await r.open(pg, "#/c/garagem", ".rhead")
-    await pg.click('.rhead-actions [data-act="item-new"]')
+    await pg.click('.top-actions [data-act="item-new"]')
     await pg.wait_for_selector("#f-name")
     h = fail_with(500)
     await pg.route("**/api/photos", h)
@@ -223,7 +223,7 @@ async def body(r, p):
     await pg.unroute("**/api/data")
     await r.open(pg, "#/c/sala", ".rhead")
     await pg.route("**/api/items", fail_with(delay=1.5, method="POST"))
-    await pg.click('.rhead-actions [data-act="item-new"]')
+    await pg.click('.top-actions [data-act="item-new"]')
     await pg.wait_for_selector("#f-name")
     await pg.fill("#f-name", "Abajur de leitura")
     await pg.click('[data-ed="save"]')

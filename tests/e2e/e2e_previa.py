@@ -65,7 +65,7 @@ async def body(r, p):
     await pg.click('[data-r="1"]')
     await pg.goto(r.base + "#/c/quarto")
     await pg.wait_for_selector(".rhead")
-    await pg.click('.rhead-actions [data-act="catalog"]')
+    await pg.click('.top-actions [data-act="catalog"]')
     await pg.wait_for_selector('[data-ct="roomphoto"]')
     await pg.click('[data-ct="roomphoto"]')
     picker = pg.locator("dialog", has=pg.locator(".pick"))

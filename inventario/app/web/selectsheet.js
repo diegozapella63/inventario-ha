@@ -41,13 +41,15 @@ dialog.ss-wrap::backdrop{background:transparent}
 .ss-ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ss-head b{flex:1;font-size:17px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .ss-x{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--ss-mut);display:grid;place-items:center;cursor:pointer;flex:none}
-.ss-x:hover{background:var(--ss-soft2)}
+.ss-x:focus-visible{outline:2px solid var(--ss-a);outline-offset:2px}
 .ss-x svg,.ss-opt svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .ss-list{overflow-y:auto;overscroll-behavior:contain;padding:0 10px 12px}
 .ss-group{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ss-mut);padding:12px 12px 4px}
 .ss-opt{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:10px 12px;border:0;border-radius:14px;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1.3;text-align:left;cursor:pointer}
 .ss-opt span{flex:1;min-width:0;overflow-wrap:anywhere}
-.ss-opt:hover,.ss-opt:focus-visible{background:var(--ss-soft2);outline:none}
+.ss-opt:focus-visible{outline:none}
+html[data-foco="teclado"] .ss-opt:focus-visible{background:var(--ss-soft2)}
+html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
 .ss-opt.on{background:var(--ss-soft);font-weight:600}
 .ss-opt.on svg{color:var(--ss-a)}
 .ss-opt:not(.on) svg{visibility:hidden}

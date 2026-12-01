@@ -173,7 +173,7 @@ async def body(r, p):
     await pg.fill("#cn-name", "Ferramentas")
     await pg.click("dialog [data-ok]")
     await pg.locator(".toast", has_text="Ferramentas criada").wait_for(timeout=5000)
-    await open_new(r, pg, "#/c/lavanderia", '.rhead-actions [data-act="item-new"]')
+    await open_new(r, pg, "#/c/lavanderia", '.top-actions [data-act="item-new"]')
     opts = await pg.evaluate("[...document.querySelectorAll('#f-cat option')].map(o => o.textContent)")
     r.check(opts[-2:] == ["Ferramentas", "Outros"], f"a categoria nova aparece no cadastro, antes de Outros ({opts[-3:]})")
     await pg.fill("#f-name", "Serra tico-tico")
@@ -239,7 +239,7 @@ async def body(r, p):
 
     # -- celular: tudo cabe, com os avisos
     ctx, pg = await r.page(b, "estreito", "dark", accent="verde")
-    await open_new(r, pg, "#/c/sala", '.rhead-actions [data-act="item-new"]')
+    await open_new(r, pg, "#/c/sala", '.top-actions [data-act="item-new"]')
     await pg.fill("#f-value", "abc")
     await pg.click('[data-ed="save"]')
     await pg.wait_for_timeout(300)

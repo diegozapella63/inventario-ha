@@ -135,7 +135,7 @@ async def body(r, p):
     # -- Preencher com IA no cadastro (celular)
     ctx, pg = await r.page(b, "cel", "dark", accent="rosa")
     await r.open(pg, "#/c/escritorio", ".rhead")
-    await pg.click('.rhead-actions [data-act="item-new"]')
+    await pg.click('.top-actions [data-act="item-new"]')
     await pg.wait_for_selector('[data-ed="roomphotos"]')
     await pg.click('[data-ed="roomphotos"]')
     await pg.locator("dialog .pick label").first.click()

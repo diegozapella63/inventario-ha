@@ -38,9 +38,7 @@ class Tela1137(unittest.TestCase):
     def test_so_procurar_dentro_de_toda_busca(self):
         buscas = re.findall(r'<input[^>]*type="search"[^>]*>', self.js)
         self.assertGreaterEqual(len(buscas), 9)
-        for b in buscas:
-            if 'id="wq"' in b:  # a busca de foto na internet: o nome do item, com o botão Buscar
-                continue
+        for b in buscas:  # 1.138.0: também a busca de foto na internet (#wq)
             with self.subTest(busca=b[:90]):
                 self.assertIn('placeholder="Procurar"', b)
                 self.assertRegex(b, r'aria-label="(Procurar[^"]*|\$\{esc\(ph\)\}|\$\{ph\}|\$\{zonesOn\(\) \? "Procurar[^"]*" : "Procurar[^"]*"\})"')

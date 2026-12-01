@@ -8,9 +8,9 @@ SIZES.setdefault("tablet-deitado", (1100, 820, True))  # só neste teste; o e2e_
 PAGES = ["#/", "#/buscar", "#/comodos", "#/c/sala", "#/relatorio", "#/mais", "#/graficos", "#/pesquisas", "#/categorias", "#/config", "#/config/dados", "#/config/aparencia", "#/config/opcoes", "#/sobre"]
 # (nome, endereço, como abrir, o que aparece, tipo da janela)
 DIALOGS = [
-    ("item-novo", "#/c/escritorio", '.rhead-actions [data-act="item-new"]', "#f-name", "modal"),
+    ("item-novo", "#/c/escritorio", '.top-actions [data-act="item-new"]', "#f-name", "modal"),
     ("ficha", "#/i/sal-001", None, "dialog.sheet h1", "sheet"),
-    ("catalogar", "#/c/quarto", '.rhead-actions [data-act="catalog"]', '[data-ct="upload"]', "wide"),
+    ("catalogar", "#/c/quarto", '.top-actions [data-act="catalog"]', '[data-ct="upload"]', "wide"),
     ("falar", "#/", ".mic-top", ".voice", "wide"),
     ("versoes", "#/config/dados", '[data-act="versions"]', "dialog .dlg-b", "narrow"),
     ("mover", "#/i/sal-002", 'dialog.sheet [data-act="item-move"]', "#mv-room", "narrow"),
@@ -21,7 +21,7 @@ DIALOGS = [
 PAGE_CHECK = """(mode) => {
   const bad = [], vis = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0, box = (e) => e.getBoundingClientRect();
   if (innerWidth > screen.width + 1 || document.documentElement.scrollWidth > innerWidth + 1) bad.push('rolagem para o lado');
-  const top = [...document.querySelectorAll(location.hash.startsWith('#/c/') ? '.rhead-actions .btn' : '.top-actions .btn')];
+  const top = [...document.querySelectorAll('.top-actions .btn')];
   if (top.length < 2 || !top.every(vis)) bad.push('botões do alto escondidos (' + top.length + ')');
   if (new Set(top.map(b => Math.round(box(b).height))).size > 1 || new Set(top.map(b => Math.round(box(b).top))).size > 1) bad.push('botões do alto desalinhados');
   for (const b of top) {

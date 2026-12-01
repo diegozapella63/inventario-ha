@@ -153,7 +153,7 @@ async def body(r, p):
                 bad = await pg.evaluate(CLOSED)
                 r.check(not bad, f"[{size} {scheme}] {h}: as caixas fechadas iguais aos campos" + (f": {bad[:3]}" if bad else ""))
             for h, opener, wait in (("#/i/sal-002", 'dialog.sheet [data-act="item-move"]', "#mv-room"),
-                                    ("#/c/quarto", '.rhead-actions [data-act="catalog"]', "#c-room")):
+                                    ("#/c/quarto", '.top-actions [data-act="catalog"]', "#c-room")):
                 await r.open(pg, h, "dialog.sheet h1, .rhead")
                 await pg.click(opener)
                 await pg.wait_for_selector(wait)

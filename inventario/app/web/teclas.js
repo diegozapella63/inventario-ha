@@ -26,7 +26,12 @@
    - Atalhos (o dono: "se eu apertar f2 ele abrir o adicionar, f4 ele clica no salvar"): o F2 toca no Adicionar do app (a
      opção adicionar: o seletor do botão, ou uma função), com nenhuma janela aberta; o F4 toca no botão verde da janela de
      cima (o Salvar, o Adicionar: a opção principal, conferida pela cor verde) e, sem janela, no botão verde do cartão onde
-     está o foco. Passando o mouse, os dois botões dizem a tecla («Salvar (F4)»). */
+     está o foco. Passando o mouse, os dois botões dizem a tecla («Salvar (F4)»).
+   - O contorno do foco só com o teclado (o dono: "percebi que o foco em vários campos fica muito estranho"): o jeito da
+     última mexida fica no data-foco do <html> e do host do app (no Shadow DOM): «teclado» com o Tab e as teclas que andam
+     (as setas, o Home, o End, o PageUp e o PageDown fora de um campo de texto), «ponteiro» com o mouse e o dedo. O CSS
+     de cada app só desenha o contorno com data-foco="teclado": o foco que o app põe de volta depois de desenhar a tela
+     (o mesmo botão, a linha) não mostra o contorno depois de um clique ou de um toque. */
 (function () {
   if (typeof window === "undefined" || window.tecladoComputador) return;
   const FOCAVEIS = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]';
@@ -58,9 +63,24 @@
   };
   // uma caixa de seleção do selectsheet.js aberta cuida das teclas dela
   const selecaoAberta = () => !!document.querySelector(".ss-wrap");
+  // um campo onde as setas andam no texto (não mudam o jeito de mexer)
+  const escrevendo = (el) => !!el && !!el.matches && el.matches('textarea, [contenteditable]:not([contenteditable="false"]), input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="range"]):not([type="color"]):not([type="file"])');
 
   window.tecladoComputador = function (op) {
     const o = Object.assign({ raiz: () => document, janelas: "", grupos: ".chip-row, .seg, [role=radiogroup], [role=group]", adicionar: "", principal: PRINCIPAL, resultados: "[data-resultados]" }, op || {});
+    // o jeito da última mexida (o contorno do foco só com o teclado): no <html> e no host do app
+    const marcarFoco = (modo) => {
+      const r = o.raiz();
+      for (const el of [document.documentElement, r && r.host]) if (el && el.getAttribute("data-foco") !== modo) el.setAttribute("data-foco", modo);
+    };
+    window.addEventListener("pointerdown", () => marcarFoco("ponteiro"), true);
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key === "Tab" || (/^(Arrow|Page)|^(Home|End)$/.test(e.key) && !escrevendo(ativo()))) marcarFoco("teclado");
+      },
+      true,
+    );
     // a busca e a lista de resultados dela: a primeira lista marcada que vem depois do campo, na mesma janela (ou na tela)
     const ehBusca = (el) => !!el && !!el.matches && el.matches('input[type="search"], input[data-busca], [data-busca] input');
     const casaDe = (el) => (o.janelas && el.closest && el.closest(o.janelas)) || o.raiz();
@@ -210,6 +230,7 @@
           tirarDoTab();
           e.preventDefault();
           e.stopPropagation();
+          marcarFoco("teclado"); // do campo de busca à lista: agora é o teclado que anda
           L[0].focus();
           return;
         }

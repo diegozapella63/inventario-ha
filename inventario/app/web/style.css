@@ -34,7 +34,7 @@
   --danger: #b3261e;
   --danger-soft: #fdecea;
   --ok: #1f6b45;
-  --focus: #1d2125;
+  --focus: var(--a-text);
   --scrim: rgba(18, 21, 24, 0.5);
   --shadow: 0 28px 70px -18px rgba(18, 21, 24, 0.35), 0 2px 6px rgba(18, 21, 24, 0.08);
   --toast-bg: #1d2125;
@@ -147,7 +147,7 @@ a.site { color: var(--accent); font-weight: 600; } /* 1.81.1: um site citado num
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus { outline: none; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 ::selection { background: var(--tag); color: var(--tag-ink); }
 [hidden] { display: none !important; }
 /* O X no fim de toda busca (o dono: "Cadê o x no final das buscas… quando eu começo a digitar?"; o PADROES.md): o do próprio
@@ -277,7 +277,6 @@ button.side-room:hover { color: var(--ink); }
 .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 /* PADROES.md (o dono: "os botões de adicionar/salvar devem ficar com outra cor, verde talvez… um verde padrão que não tenha nas cores dos temas"): a ação principal em verde, as escolhas na cor do app */
 .btn.primary { background: var(--acao, #1e8e3e); border-color: transparent; color: #fff; font-weight: 600; }
-.btn.primary:hover { background: color-mix(in srgb, var(--acao, #1e8e3e) 88%, #000); }
 /* PADROES.md (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser cor laranja que não temos em
    nossos temas"): o Nova <coisa> e o Adicionar <coisa> das telas em laranja, #d9480f, fora da paleta */
 button.btn.nova { background: var(--nova, #d9480f); border-color: transparent; color: #fff; font-weight: 600; }
@@ -321,7 +320,6 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
   background: var(--surface); color: var(--ink); font: 400 16px/1.4 var(--font); appearance: none; -webkit-appearance: none;
 }
 .input::placeholder, .textarea::placeholder { color: var(--faint); }
-.input:hover, .select:hover, .textarea:hover { border-color: var(--muted); }
 .input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
 .input[aria-invalid="true"] { border-color: var(--danger); }
 /* 1.137.0 (o PADROES.md, «Campo obrigatório»; o dono: "campos obrigatórios deve ter talvez uma borda diferente"): o campo
@@ -345,7 +343,7 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
 .frow2 + .sug-box { margin-top: 0; }
 .sug-op { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: 400 16px/1.3 var(--font); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .sug-op:first-child { border-top: 0; }
-.sug-op:hover, .sug-op.on { background: var(--tag-soft); }
+.sug-op.on { background: var(--tag-soft); }
 .money { position: relative; }
 .money .input { padding-left: 40px; font-family: var(--font-c); font-size: 19px; font-weight: 600; }
 .money::before { content: "R$"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font: 500 16px/1 var(--font-c); pointer-events: none; }
@@ -379,7 +377,6 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
   border: 0; border-radius: 50%; background: var(--tag-soft); color: var(--tag-text); cursor: pointer;
 }
 .mic-top .ic, .chat-top .ic { width: 22px; height: 22px; }
-.mic-top:hover, .chat-top:hover { filter: brightness(1.04); }
 .mic-top:active, .chat-top:active { transform: scale(0.94); }
 .mic-top:focus-visible, .chat-top:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (min-width: 700px) { .mic-top, .chat-top { margin: 0; } }
@@ -503,7 +500,6 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
 .uso-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .uso-bar i { display: block; width: 100%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--bar-muted); transition: background 0.15s; }
 .uso-bar[aria-pressed="true"] i { background: var(--tag-text); }
-.uso-bar:hover i { filter: brightness(1.12); }
 .uso-bar:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12.5px; color: var(--muted); text-align: center; }
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
@@ -718,10 +714,8 @@ mark { background: var(--tag-soft); color: inherit; border-radius: 2px; padding:
   .rph-add .muted { grid-column: 1 / -1; }
 }
 .rhead-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-.rhead-actions .lbl-short { display: none; }
-/* 1.122.2: sem o computador, o Adicionar item e o Catalogar são o + da barra; fica o Editar cômodo, na largura do cartão */
+/* 1.138.0: o Adicionar item e o Catalogar ficam no alto da tela (no celular, o + da barra); aqui fica o Editar cômodo, na largura do cartão no celular */
 @media (max-width: 999px) {
-  .rhead-actions .so-pc { display: none; }
   .rhead-actions [data-act="room-edit"] { flex: 1; justify-content: center; }
 }
 @media (max-width: 560px) { .rhead-val { text-align: left; width: 100%; display: flex; align-items: baseline; gap: 12px; } .rhead-val .small { margin: 0; } .rhead h1 { margin-top: 8px; } .rhead-top { gap: 10px; } }
@@ -733,7 +727,6 @@ mark { background: var(--tag-soft); color: inherit; border-radius: 2px; padding:
   overflow: hidden; background: var(--line); scroll-snap-align: start;
 }
 .strip .ph img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.25s; }
-.strip .ph:hover img { transform: scale(1.04); }
 .strip .ph .cnt {
   position: absolute; left: 6px; bottom: 6px; padding: 3px 7px; border-radius: 5px; background: rgba(18, 21, 24, 0.78);
   color: #fff; font: 600 12px/1 var(--font); letter-spacing: 0.01em;
@@ -975,6 +968,12 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 /* buscar foto na internet */
 .wq { display: flex; gap: 8px; }
 .wq .input { flex: 1; }
+/* 1.138.0 (o PADROES.md, «Toda busca igual»): a lupa dentro, à esquerda, e «Procurar» no campo */
+.wq-campo { position: relative; flex: 1; min-width: 0; display: flex; }
+.wq-campo > .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.wq-campo > .input { width: 100%; padding-left: 42px; }
+/* 1.138.0: o Catalogar itens com IA do alto na cor do app, como o Conversar e o Falar (o fundo clarinho, o texto na cor) */
+.top-actions .btn.tema { background: var(--tag-soft); border-color: transparent; color: var(--tag-text); font-weight: 600; }
 .wbusy { display: flex; align-items: center; gap: 14px; padding: 26px 4px 14px; color: var(--muted); }
 .wbusy p { margin: 0; display: grid; gap: 2px; font-size: 14px; }
 .wbusy b { color: var(--ink); font-size: 16px; font-weight: 600; }
@@ -1219,7 +1218,6 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .viewer .vside h3 { margin: 0; font: 600 18px/1.2 var(--font-c); }
 .viewer .vlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .viewer .vlist a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 8px 6px; border-radius: 6px; text-decoration: none; color: #e1e5e8; }
-.viewer .vlist a:hover { background: rgba(255, 255, 255, 0.06); }
 .viewer .vlist .v { font: 600 16px/1.2 var(--font-c); color: #fff; }
 .viewer .vacts { display: grid; gap: 8px; }
 .viewer .vacts .btn { justify-content: flex-start; }
@@ -1251,7 +1249,6 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
   flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 6px;
   border: 0; border-radius: 10px; background: none; color: var(--muted); font: 500 15px/1 var(--font); white-space: nowrap;
 }
-.more-tabs button:hover { color: var(--ink); }
 .more-tabs button[aria-selected="true"] { background: var(--seg-on); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
 .more-tabs .ic { width: 17px; height: 17px; }
 @media (max-width: 600px) { .more-tabs .ic { display: none; } }
@@ -1303,17 +1300,17 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .hb-v span { color: var(--muted); font-size: 13px; min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 .hb-bar { grid-column: 1 / -1; height: 8px; }
 .hb-bar i { display: block; height: 100%; min-width: 3px; background: var(--tag); border-radius: 0 4px 4px 0; }
-.hbar:hover .hb-bar i, .hbar:focus-visible .hb-bar i { background: var(--tag-hover); }
+html[data-foco="teclado"] .hbar:focus-visible .hb-bar i { background: var(--tag-hover); }
 .hbar[data-accent] .hb-bar i { background: var(--a); }
-.hbar[data-accent]:hover .hb-bar i, .hbar[data-accent]:focus-visible .hb-bar i { background: var(--a-hover); }
+html[data-foco="teclado"] .hbar[data-accent]:focus-visible .hb-bar i { background: var(--a-hover); }
 .hb-t > .cat-dot { align-self: center; }
 .bands { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; margin-top: 6px; border-bottom: 1px solid var(--line); }
 .band { position: relative; display: grid; justify-items: center; align-content: end; gap: 4px; min-width: 0; height: 196px; padding: 0 2px 8px; border: 0; background: none; color: inherit; font: inherit; cursor: default; border-radius: 6px; }
-.band:hover, .band:focus-visible { background: var(--surface-2); }
+html[data-foco="teclado"] .band:focus-visible { background: var(--surface-2); }
 .bd-n { font: 600 16px/1 var(--font-c); margin-bottom: 6px; }
 .bd-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 100%; height: 140px; }
 .bd-bar i { display: block; width: 24px; max-width: 70%; background: var(--tag); border-radius: 4px 4px 0 0; }
-.band:hover .bd-bar i, .band:focus-visible .bd-bar i { background: var(--tag-hover); }
+html[data-foco="teclado"] .band:focus-visible .bd-bar i { background: var(--tag-hover); }
 .bd-l { font-size: 12.5px; line-height: 1.2; text-align: center; color: var(--ink-2); white-space: nowrap; }
 .bd-v { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bands-cap { margin: 10px 0 0; font-size: 13px; }
@@ -1357,7 +1354,6 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
   .menu-list > li:not(.na-lateral) > .menu-row { border-top: 0; }
   .menu-list > li:not(.na-lateral) ~ li:not(.na-lateral) > .menu-row { border-top: 1px solid var(--line); }
 }
-.menu-row:hover { background: var(--surface-2); }
 .menu-row .mb { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .menu-row b { font-size: 17px; font-weight: 600; }
 .menu-row .mb span { color: var(--muted); font-size: 14px; line-height: 1.35; }
@@ -1383,7 +1379,6 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .about-why p { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.55; max-width: 64ch; }
 .about-apps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .ab-row { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px 4px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
-.ab-row:hover { background: var(--surface-2); }
 .ab-row .mb { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .ab-row b { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font: 600 21px/1.15 var(--font-c); letter-spacing: 0.005em; }
 .ab-wm { white-space: nowrap; }
@@ -1436,7 +1431,6 @@ summary .ot-ic { margin-right: 2px; } /* os recolhidos também: a seta e o ícon
 @media (min-width: 520px) { .swatches { grid-template-columns: repeat(6, minmax(0, 76px)); } }
 .opts + .swatches { margin-top: 10px; } /* abaixo da Cor do dia */
 .sw { --sw-bg: var(--surface); /* 1.60.1: a cor do cartão (sem o fundo em cada uma) */ position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 2px 7px; border-radius: 10px; background: var(--sw-bg); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-@media (hover: hover) { .sw:hover { --sw-bg: var(--surface-2); } }
 .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .sw svg { width: 48px; height: 36px; overflow: visible; }
 .sw .sw-fill { fill: var(--a); fill-rule: evenodd; stroke: var(--sw-edge, var(--a-edge)); stroke-width: 1; }
@@ -1461,7 +1455,6 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 .toast.err { box-shadow: inset 3px 0 0 #ff8a80, var(--shadow); }
 .toast .tmsg { flex: 1; }
 .toast button { border: 0; background: none; color: var(--tag); font-weight: 600; padding: 8px 10px; border-radius: 6px; }
-.toast button:hover { background: rgba(255, 255, 255, 0.08); }
 @keyframes toastin { from { transform: translateY(12px); opacity: 0; } }
 
 /* ---------- relatório: o padrão dos relatórios dos apps (cabeçalho com a faixa na cor do app; no fim, a marca da CorrerIA Code) */
@@ -1733,7 +1726,6 @@ textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh;
 .tipos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 28px; }
 .tipos.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 a.tipo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: start; min-width: 0; padding: 14px 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none; }
-a.tipo:hover { border-color: var(--line-2); }
 a.tipo:active { background: var(--surface-2); }
 a.tipo .sec-ic { width: 34px; height: 34px; border-radius: 10px; margin-bottom: 8px; }
 a.tipo b { font: 600 14px/1.25 var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1759,7 +1751,6 @@ a.tipo .tv { font: 600 15px/1.2 var(--font-c); margin-top: 6px; white-space: now
 .catrow { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line);
   background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .catrow:last-child { border-bottom: 0; }
-@media (hover: hover) { .catrow:hover { background: var(--surface-2); } }
 .catrow .mb { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .catrow b { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .catrow .mb span { color: var(--muted); font-size: 14px; }
@@ -1853,3 +1844,15 @@ dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px 
 .busca-linha > .busca-rapida { flex: 1; min-width: 0; margin: 0; }
 .busca-linha > .dobrar-tudo { flex: none; }
 .busca-linha input { text-overflow: ellipsis; }
+
+/* 1.138.0 (o PADROES.md, «O contorno do foco só com o teclado»; o dono: "percebi que o foco em vários campos fica muito
+   estranho"): o contorno só com o teclado (o data-foco="teclado" que o teclas.js põe no <html>), na cor do app, 2 px, com
+   os cantos do próprio elemento; nas linhas de uma lista, por dentro. Com o mouse e o dedo, e no foco que o app põe de
+   volta depois de desenhar a tela (o restoreFocus), nada: o campo de texto fica só com a borda dele. */
+.irow:focus-visible, .rrow:focus-visible, .menu-row:focus-visible, .catrow:focus-visible, .ab-row:focus-visible, .zone-h:focus-visible,
+.nav a:focus-visible, .side-room:focus-visible, .viewer .vlist a:focus-visible, .hbar:focus-visible, .band:focus-visible { outline-offset: -2px; }
+html:not([data-foco="teclado"]) :focus-visible,
+html:not([data-foco="teclado"]) .switch input:focus-visible + .track,
+html:not([data-foco="teclado"]) .chip:has(input:focus-visible),
+html:not([data-foco="teclado"]) .sw:has(input:focus-visible),
+html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { outline: none !important; }

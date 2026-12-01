@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.138.0
+
+- No computador, o contorno do foco aparece só quando você anda pelo teclado (o Tab e as setas): na cor do app, com os cantos do botão, e por dentro nas linhas das listas. Um clique ou um toque não deixa mais o contorno em volta do que você tocou.
+- Passar o mouse não pinta mais nada: as linhas do Mais, as categorias, os botões, os campos e os cartões ficam como estão (só a barra lateral continua com o fundo claro).
+- No alto da tela, o **Catalogar itens com IA** ficou na cor do app, como o Conversar e o Falar.
+- Num cômodo, o **Adicionar item** e o **Catalogar itens com IA** ficam no alto da tela, como nas outras telas (e já usam o cômodo); embaixo do nome fica só o **Editar cômodo**. O **Agrupar por** vem logo embaixo do **Procurar**, antes das fotos do cômodo, e o **Fechar tudo** e o **Abrir tudo** dos grupos ficam à direita do **Procurar**.
+- No **Agora**, o **Fechar tudo** e o **Abrir tudo** dos cartões (Cômodos, Bens, Consumíveis, Últimos cadastros).
+- A janela de um item não tem mais o botão de conversa no alto.
+- No **Catalogar itens com IA**, a **Zona** fica embaixo do **Cômodo** e fecha num toque no título, como os outros campos.
+- A busca de foto na internet diz só **Procurar**, com a lupa dentro.
 ## 1.137.0
 
 - Toda busca tem o mesmo jeito: o fundo cinza dos campos de busca, a lupa dentro e o X no fim. Dentro dela está escrito só **Procurar** (no Agora, no Buscar, num cômodo, na barra lateral, nas Configurações, nas listas, nas Pesquisas da IA e nas janelas).

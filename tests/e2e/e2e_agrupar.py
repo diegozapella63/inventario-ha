@@ -95,10 +95,10 @@ async def body(r, p):
     await z0.locator(".zone-h").click()
     r.check(not await z0.locator(".ilist").is_visible() and await z0.locator(".zone-h").get_attribute("aria-expanded") == "false", "um grupo do cômodo fecha pelo nome")
     await z0.locator(".zone-h").click()
-    await pg.click('#zones .agrupar-seg [data-v=""]')
+    await pg.click('#view .agrupar-seg [data-v=""]')
     await pg.wait_for_timeout(200)
     r.eq((await pg.locator("#zones .zone-h").count(), await pg.locator("#zones .irow").count()), (0, n_itens), "Nenhum: a lista de sempre, com os mesmos itens")
-    await pg.click('#zones .agrupar-seg [data-v="cat"]')
+    await pg.click('#view .agrupar-seg [data-v="cat"]')
     await pg.wait_for_timeout(200)
     # os grupos dos Bens também fecham pelo título
     await r.open(pg, "#/bens", ".zone")

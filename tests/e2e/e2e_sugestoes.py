@@ -133,7 +133,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "cel", "dark", accent="azul")
     await r.open(pg, "#/c/quarto", ".rhead")
     antes = {i["id"] for i in r.data()["items"]}
-    await pg.click('.rhead-actions [data-act="catalog"]')
+    await pg.click('.top-actions [data-act="catalog"]')
     await pg.wait_for_selector('[data-ct="upload"]')
     r.eq(await pg.get_attribute("#c-zone", "data-sug"), "c-zones", "Catalogar: a zona da foto tem as sugestões do app")
     await tap(pg, "#c-zone")

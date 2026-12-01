@@ -30,7 +30,7 @@ async def body(r, p):
 
     async def new_item(room="cozinha"):
         await r.open(pg, f"#/c/{room}", ".rhead")
-        await pg.click('.rhead-actions [data-act="item-new"]')
+        await pg.click('.top-actions [data-act="item-new"]')
         await pg.wait_for_selector("#f-name")
 
     async def upload(path):

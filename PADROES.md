@@ -105,7 +105,7 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   coisa aberta é posta no toque que a abriu, nunca depois de um Voltar: o Chrome pula a entrada posta sem um toque, e o
   Voltar seguinte sairia do app (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"). Uma janela
   aberta de dentro de outra volta para ela no Voltar, no X e no Cancelar. O ‹ Mais e arrastar para a direita voltam ao
-  menu. Uma página do servidor (o Relatório) volta para a tela de onde saiu.
+  menu. O Relatório é uma tela do app como as outras: o Voltar volta para a tela de onde saiu.
 - **Nada abre o teclado sozinho** (o dono: "tira de todos os apps essa merda de recurso de abrir automático o
   teclado"): no celular, o teclado só abre quando a pessoa toca no campo. Abrir uma aba, uma janela, a Conversa ou um
   formulário não põe o foco num campo; o foco que o app põe só vale se a pessoa já estava escrevendo (o `tecladoCalmo`
@@ -127,6 +127,13 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   abrir o adicionar, f4 ele clica no salvar"): o **F2** é o Adicionar do meio (o + da barra); o **F4** toca no botão
   verde da janela aberta (o Salvar, o Adicionar) ou, sem janela, no do cartão onde está o foco. Passando o mouse, o
   botão diz a tecla («Salvar (F4)»).
+- **O contorno do foco só com o teclado** (o dono: "percebi que o foco em vários campos fica muito estranho"): o
+  `:focus-visible` desenha o contorno só quando a pessoa anda pelo teclado; nunca no clique do mouse nem no toque, também
+  quando o app põe o foco de volta depois de desenhar a tela (o mesmo botão, a linha). O `teclas.js` marca o jeito da
+  última mexida no `data-foco` do `<html>` e do host do app: «teclado» com o Tab e as setas, «ponteiro» com o mouse e o
+  dedo; o CSS só desenha com `data-foco="teclado"`. O contorno tem 2 px, na cor do app, com os cantos do próprio elemento
+  (o `border-radius` dele); nas linhas de uma lista, por dentro (`outline-offset: -2px`), para não passar da borda do
+  cartão. O campo de texto com o foco continua com a borda na cor do app.
 - Os links `/app/<slug>/<caminho>` (dos avisos e das rondas do CorrerIA) chegam pelo painel do Home Assistant
   (`home-assistant/properties`) e abrem a tela do caminho, também com o app já aberto.
 - **Aba nova pela barra lateral** (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página, mas
@@ -208,8 +215,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   paleta). O + da barra de baixo fica na cor do app; numa janela, o botão que grava (o Salvar, o Adicionar do pé) é o
   verde.
 - **Passar o mouse não pinta nada** (o dono: "a borda dos botões quando passa com o mouse está estranha, bem em cima dos
-  ícones… pode tirar"): nos botões e nas linhas, nem borda, nem contorno, nem fundo ao passar o mouse; o cursor de mão
-  basta. Fica só o fundo claro das linhas da barra lateral.
+  ícones… pode tirar"; "olha a borda quando passo com mouse… não definimos como padrão? revisar todos os apps"): nos
+  botões, nas linhas, nos campos, nos cartões, nas caixas de seleção e nos dias do calendário, nem borda, nem contorno,
+  nem fundo, nem sombra, nem outra cor ao passar o mouse; o cursor de mão basta, e o sublinhado de um link fica. Fica só
+  o fundo claro das linhas da barra lateral. Um teste em cada app confere no CSS que nenhum `:hover` pinta.
 - **Rolagem fina** (o dono: "esses scrolls dos apps são muito feios, não tem como melhorar?"): no computador, toda rolagem
   é fina, sem as setas, a barra na cor do texto bem clara e o fundo transparente, no claro e no escuro; no celular, a do
   aparelho. O que rola sem barra de propósito (as abas, a Tela cheia) continua sem ela.
@@ -380,6 +389,11 @@ clara, curta e útil do texto de interface e o guia da Wikipédia dos sinais de 
 nome com o IA na cor · o que é o app, o título, a contagem e quando; sem o nome da casa), os números, os gráficos e, no
 fim, a marca da CorrerIA Code como no Sobre (no PDF, no pé de cada página, com o número). O app do Home Assistant no
 Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
+- **O relatório é uma tela do app** (o dono: "pq o relatório do inventaria trás e deixa o menu lateral e quando eu faço
+  isso no do memoria e no do resolvia ele faz totalmente diferente?"; à escolha: "Igual ao InventarIA"; o modelo é o
+  `#/relatorio` do InventarIA): a rota dele, com a barra lateral do computador e o alto de toda tela (o ‹ Mais), o
+  **Baixar PDF** em cima e o relatório embaixo, sem sair do app nem recarregar a página; o Voltar volta para a tela de
+  onde saiu, como em qualquer tela.
 
 ## IA
 

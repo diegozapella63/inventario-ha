@@ -108,7 +108,7 @@ async def body(r, p):
     await pg.wait_for_function(f"document.querySelectorAll('#view .irow').length === {before + 1}", timeout=5000)
     r.check(True, "voltar para o app traz o que outro aparelho cadastrou")
     # com o editor aberto, não atrapalha: atualiza depois de fechar
-    await pg.click('.rhead-actions [data-act="item-new"]')
+    await pg.click('.top-actions [data-act="item-new"]')
     await pg.wait_for_selector("#f-name")
     await pg.fill("#f-name", "Digitando")
     r.api("POST", "api/items", {"name": "Vaso grande", "room": "varanda", "value": 90})

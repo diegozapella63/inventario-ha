@@ -29,7 +29,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "cel", "dark")
     # cadastro com foto, valor e quantidade
     await r.open(pg, "#/c/escritorio", ".rhead")
-    await pg.click('.rhead-actions [data-act="item-new"]')
+    await pg.click('.top-actions [data-act="item-new"]')
     await pg.wait_for_selector("#f-name")
     r.eq(await pg.input_value("#f-room"), "escritorio", "dentro do cômodo, o item novo vai para ele")
     # 1.61.2: cada título de campo com o ícone; Fotos fecha pelo título e abre de novo
@@ -89,7 +89,7 @@ async def body(r, p):
     r.check("Item adicionado" in toast, f"aviso com Ver ({toast.strip()})")
 
     # salvar e adicionar outro
-    await pg.click('.rhead-actions [data-act="item-new"]')
+    await pg.click('.top-actions [data-act="item-new"]')
     await pg.wait_for_selector("#f-name")
     await pg.fill("#f-name", "Grampeador")
     await pg.click('[data-ed="again"]')

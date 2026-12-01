@@ -126,7 +126,7 @@ async def body(r, p):
     r.eq(await pg.evaluate("document.activeElement.dataset.act + ':' + document.activeElement.dataset.i"), "viewer-room:0", "Esc fecha a foto e o foco volta para ela na fileira")
 
     # -- cadastro: Tab não sai, Ctrl+Enter no texto dos detalhes, foco de volta
-    await pg.focus('.rhead-actions [data-act="item-new"]')
+    await pg.focus('.top-actions [data-act="item-new"]')
     await pg.keyboard.press("Enter")
     await pg.wait_for_selector("#f-name")
     (o1, i1), (o2, i2) = await walk_tab(pg, 30), await walk_tab(pg, 30, back=True)

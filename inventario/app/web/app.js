@@ -1018,9 +1018,12 @@ function recusar(campo, win = window) {
         <p class="eyebrow"><span class="brand-word">${APP_ICON}Inventar<span>IA</span></span>${first ? `<span class="hello"><span class="sep"> · </span>Olá, ${esc(first)}</span>` : ""}</p>
         ${aiOn() ? `<button type="button" class="chat-top" data-act="chat" aria-label="Conversar com a IA" title="Conversar">${ic("chat")}<span class="top-lbl">Conversar</span></button>` : ""}
         ${voiceReady() && itensOn() ? `<button type="button" class="mic-top" data-act="voice" aria-label="Falar: adicionar itens falando" title="Falar">${ic("mic")}<span class="top-lbl">Falar</span></button>` : ""}
-        ${r.name !== "room" ? `<div class="top-actions">
-          ${aiOn() && itensOn() ? `<button type="button" class="btn wide" data-act="catalog">${ic("scan")}Catalogar itens com IA</button>` : ""}
-          <button type="button" class="btn nova wide" data-act="item-new">${ic("plus")}Adicionar item</button></div>` : ""}
+        ${/* 1.138.0 (o dono, com o print da Sacada: "adicionar e catalogar sempre deve ficar no topo, aqui nesta tela está aqui
+          embaixo"): também no cômodo, onde os dois já abrem com ele (o data-room); e o Catalogar na cor do app, como o
+          Conversar e o Falar (o .tema: o fundo clarinho, o texto na cor) */ ""}
+        <div class="top-actions">
+          ${aiOn() && itensOn() ? `<button type="button" class="btn wide tema" data-act="catalog"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}>${ic("scan")}Catalogar itens com IA</button>` : ""}
+          <button type="button" class="btn nova wide" data-act="item-new"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}>${ic("plus")}Adicionar item</button></div>
       </div>
       ${up ? `<a class="uplink" href="${up[0]}">${ic("back", "sm")}${up[1]}</a>` : ""}
       ${title ? `<h1 class="page-title">${PAGE_IC[r.name] ? `<span class="sec-ic" aria-hidden="true">${ic(PAGE_IC[r.name])}</span>` : ""}${esc(title)}</h1>` : ""}
@@ -1324,6 +1327,9 @@ function recusar(campo, win = window) {
       </div>
     </section>
     ${tiles}
+    ${/* 1.138.0 (o dono: "opção para abrir e retrair tudo aqui"): o Abrir tudo e o Fechar tudo dos cartões que fecham (o
+      foldSecs), sem busca: no fim da linha fina, à direita; já com um cartão, como no Agora dos outros apps */ ""}
+    <div class="dobrar-linha home-dobrar"><button type="button" class="dobrar-tudo" data-cabecas="section.sec[id] > .sec-h h2" data-escopo="#view" data-min="1" hidden></button></div>
     ${itensOn() ? `<section class="sec" id="home-comodos">
       <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
       <ul class="rows">${D.rooms.map((r) => roomRow(r, maxRoom)).join("")}</ul>
@@ -1361,14 +1367,17 @@ function recusar(campo, win = window) {
         <div class="rhead-val"><div class="big">${moneyR(total)}</div><div class="small">${pctFmt(pct(total, D.houseTotal))} ${D.bensItems.length ? "da casa" : "do patrimônio"}</div></div>
       </div>
       <div class="rhead-actions">
-        <!-- 1.122.2 (o dono: "Sim", tirar o Adicionar item do alto do cômodo): no celular, o + da barra faz os dois; ficam só no computador, sem a barra -->
-        <button type="button" class="btn nova so-pc" data-act="item-new" data-room="${esc(id)}" aria-label="Adicionar item">${ic("plus")}<span>Adicionar<span class="lbl-x"> item</span></span></button>
-        ${aiOn() ? `<button type="button" class="btn so-pc" data-act="catalog" data-room="${esc(id)}" aria-label="Catalogar itens com IA">${ic("scan")}<span class="lbl">Catalogar itens com IA</span><span class="lbl-short">Catalogar</span></button>` : ""}
+        <!-- 1.138.0: o Adicionar item e o Catalogar ficam só no alto da tela (o .top-actions); aqui, o Editar cômodo -->
         <button type="button" class="btn" data-act="room-edit" data-room="${esc(id)}" aria-label="Editar cômodo">${ic("edit")}<span class="lbl">Editar cômodo</span></button>
       </div>
     </section>
-    ${list.length > 6 ? `<div class="filterbar"><label class="search">${ic("search")}<span class="sr">Procurar neste cômodo</span>
-      <input class="input" type="search" data-input="room-filter" data-room="${esc(id)}" placeholder="Procurar" aria-label="Procurar neste cômodo" value="${esc(roomFilter[id] || "")}" autocomplete="off"></label></div>` : ""}
+    ${/* 1.138.0 (o dono: "agrupar por coloca abaixo do filtrar neste comodo"; "criar opção abrir e fechar tudo nesta tela"):
+      a busca, com o Abrir tudo e o Fechar tudo dos grupos à direita (sem a busca, no fim da linha fina), e logo embaixo o
+      Agrupar por (o «O alto das listas» do PADROES.md); as fotos do cômodo vêm depois */ ""}
+    ${list.length > 6 ? `<div class="filterbar busca-linha"><label class="search">${ic("search")}<span class="sr">Procurar neste cômodo</span>
+      <input class="input" type="search" data-input="room-filter" data-room="${esc(id)}" placeholder="Procurar" aria-label="Procurar neste cômodo" value="${esc(roomFilter[id] || "")}" autocomplete="off"></label>${dobrarGrupos("#zones")}</div>`
+      : list.length ? `<div class="dobrar-linha">${dobrarGrupos("#zones")}</div>` : ""}
+    ${list.length ? agruparHtml("comodo-agrupar", comodoOpcoes(), comodoComo(), "comodo-agrupar") : ""}
     <div class="strip" role="list" aria-label="Fotos do cômodo">
       ${photos.map((p, i) => {
         const n = (D.photoItems.get(p.file) || []).length;
@@ -1391,10 +1400,10 @@ function recusar(campo, win = window) {
     if (!list.length) return `<div class="empty"><h2>Nada com “${esc(roomFilter[id])}”</h2></div>`;
     // 1.109.0 (o dono: "cadê a opção de agrupar?", no cômodo): Agrupar por Zona (com as zonas ligadas), Categoria ou Nenhum;
     // cada grupo com o ícone, o nome, quantos e o valor, que fecha pelo nome (o aparelho lembra)
-    const ops = comodoOpcoes(), como = comodoComo();
-    const barra = all.length ? agruparHtml("comodo-agrupar", ops, como, "comodo-agrupar") : ""; // 1.127.0 (o dono: "O agrupar por deve sempre aparecer, mesmo quando só tem 1 item")
+    // 1.138.0: o Agrupar por saiu daqui para logo embaixo da busca (viewRoom), antes das fotos do cômodo
+    const como = comodoComo();
     const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { toks, mode: "room" })).join("")}</ul>`;
-    if (!como) return `${barra}<section class="zone">${linhas(list)}</section>`;
+    if (!como) return `<section class="zone">${linhas(list)}</section>`;
     const groups = new Map();
     for (const it of list) {
       const k = como === "zona" ? it.zone || "Sem zona" : CAT[it.cat] ? it.cat : "outros";
@@ -1404,7 +1413,7 @@ function recusar(campo, win = window) {
     const ordered = como === "zona"
       ? [...groups.entries()].sort((a, b) => Math.min(...a[1].map((i) => i.seq || 0)) - Math.min(...b[1].map((i) => i.seq || 0)))
       : CATS.map(([k]) => k).filter((k) => groups.has(k)).map((k) => [k, groups.get(k)]);
-    return barra + ordered.map(([k, its]) => grupoHtml("comodo-fechados", `${id}:${como}:${k}`, como === "zona" ? k : CAT[k] || "Outros", como === "zona" ? "pin" : "grid",
+    return ordered.map(([k, its]) => grupoHtml("comodo-fechados", `${id}:${como}:${k}`, como === "zona" ? k : CAT[k] || "Outros", como === "zona" ? "pin" : "grid",
       `${plural(its.length, "item", "itens")}<b>${moneyR(its.reduce((s, i) => s + vl(i), 0))}</b>`, linhas(its), "", como === "zona" ? "" : corCat(k))).join("");
   }
   const comodoOpcoes = () => [...(zonesOn() ? [["zona", "Zona", "pin"]] : []), ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]];
@@ -4136,8 +4145,8 @@ function recusar(campo, win = window) {
       const entry = openDialog({
         cls: "modal", label: "Buscar foto na internet",
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("search", `Buscar foto na internet`)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-          <div class="dlg-b"><form class="wq" data-wq><label class="sr" for="wq">O que buscar</label>
-            <input id="wq" class="input" type="search" name="q" value="${esc(name)}" maxlength="200" autocomplete="off" enterkeyhint="search">
+          <div class="dlg-b"><form class="wq" data-wq><label class="wq-campo">${ic("search", "sm")}
+            <input id="wq" class="input" type="search" name="q" value="${esc(name)}" maxlength="200" autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="Procurar foto na internet"></label>
             <button type="submit" class="btn" data-go>${ic("search")}<span class="lbl">Buscar</span></button></form>
             <div data-slot="web" aria-live="polite"></div></div>
           <div class="dlg-f"><span class="grow"></span><button type="button" class="btn ghost" data-x>${ic("close")}Cancelar</button>
@@ -4859,7 +4868,7 @@ function recusar(campo, win = window) {
     const lbl = (icon, text) => `${ic(icon)}<span class="lbl">${text}</span>`;
     return `<div class="dlg">
       <div class="dlg-h"><span class="mt">${esc(tagOf(it))}</span><h2 class="sr">${esc(it.name)}</h2><span style="flex:1"></span>
-        ${aiOn() ? `<button type="button" class="btn ghost icon" data-act="chat" aria-label="Conversar sobre este item" title="Conversar">${ic("chat")}</button>` : ""}
+        ${/* 1.138.0 (o dono: "tirar a opção de conversa lá de cima"): sem o Conversar no alto da janela do item */ ""}
         <button type="button" class="btn ghost icon" data-act="sheet-close" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
       <div class="dlg-b">
         <div data-slot="gallery">${(it.photos || []).length ? galleryHtml(it, 0)
@@ -5876,11 +5885,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
                 <button type="button" class="add" style="aspect-ratio:4/3" data-ct="upload">${ic(COARSE ? "image" : "upload", "lg")}Escolher fotos</button>
                 ${hasRoomPhotos ? `<button type="button" class="add" style="aspect-ratio:4/3" data-ct="roomphoto">${ic("images", "lg")}Foto do cômodo</button>` : ""}`}
               </div>${COARSE ? "" : `<p class="help" style="margin:0">Também dá para arrastar ou colar (Ctrl+V).</p>`}`}
-          <div class="${zonesUse ? "row2" : ""}">
-            ${roomField(C.room, ["", "A IA escolhe"])}
-            ${zonesUse ? `<div class="field"><label for="c-zone">Zona (opcional)</label><input id="c-zone" class="input" data-ct-in="zone" data-sug="c-zones" value="${esc(C.zone)}" placeholder="Deixe vazio para a IA sugerir" autocomplete="off">
-              <datalist id="c-zones">${zonesOf(C.room).map((z) => `<option value="${esc(z)}">`).join("")}</datalist></div>` : ""}
-          </div>
+          ${/* 1.138.0 (o dono: a Zona embaixo do Cômodo, "e claro, deve ter opção de retrair"): um campo embaixo do outro; a Zona,
+            filho do .form, fecha pelo título como os outros (o iconesCampos) */ ""}
+          ${roomField(C.room, ["", "A IA escolhe"])}
+          ${zonesUse ? `<div class="field"><label for="c-zone">Zona (opcional)</label><input id="c-zone" class="input" data-ct-in="zone" data-sug="c-zones" value="${esc(C.zone)}" placeholder="Deixe vazio para a IA sugerir" autocomplete="off">
+            <datalist id="c-zones">${zonesOf(C.room).map((z) => `<option value="${esc(z)}">`).join("")}</datalist></div>` : ""}
           <div class="field"><label for="c-hint">Dica para a IA (opcional)</label><textarea id="c-hint" class="input grow" rows="1" data-ct-in="hint" maxlength="300" placeholder="Ex.: são taças de cristal; o vaso é de cerâmica" autocomplete="off">${esc(C.hint)}</textarea></div>
         </div>`;
         foot.innerHTML = `<span class="grow"></span><button type="button" class="btn ghost" data-ct="cancel">${ic("close")}Cancelar</button>

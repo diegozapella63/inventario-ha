@@ -9,11 +9,11 @@ PAGES = ["#/", "#/buscar", "#/buscar?q=mesa", "#/comodos", "#/c/sala", "#/c/vara
 DIALOGS = [
     ("ficha", "#/i/sal-001", None, "dialog.sheet h1"),
     ("adicionar", "#/", ".tabbar .plus", "[data-go]"),
-    ("item-novo", "#/c/escritorio", '.rhead-actions [data-act="item-new"]', "#f-name"),
+    ("item-novo", "#/c/escritorio", '.top-actions [data-act="item-new"]', "#f-name"),
     ("bem-novo", "#/bens", '.mscreen [data-act="item-new"]', "#f-name"),
     ("consumivel-novo", "#/consumiveis", ".tabbar .plus:visible, .top-actions [data-act='item-new']:visible", "#f-name"),
     ("editar-item", "#/i/esc-001", 'dialog.sheet [data-act="item-edit"].primary', "#f-name"),
-    ("catalogar", "#/c/quarto", '.rhead-actions [data-act="catalog"]', '[data-ct="upload"]'),
+    ("catalogar", "#/c/quarto", '.top-actions [data-act="catalog"]', '[data-ct="upload"]'),
     ("falar", "#/", ".mic-top", ".voice"),
     ("novo-comodo", "#/comodos", '#view [data-act="room-new"]', "#rn-name"),
     ("editar-comodo", "#/c/sala", '.rhead-actions [data-act="room-edit"]', "#re-name"),

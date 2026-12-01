@@ -19,7 +19,7 @@ async def switch(pg, on):
 
 async def new_in(r, pg, room):
     await r.open(pg, f"#/c/{room}", ".rhead")
-    await pg.click('.rhead-actions [data-act="item-new"]')
+    await pg.click('.top-actions [data-act="item-new"]')
     await pg.wait_for_selector("#f-name")
 
 
@@ -150,7 +150,7 @@ async def body(r, p):
     await pg.locator(".toast", has_text="Movido para Varanda").wait_for(timeout=4000)
     r.eq(next(i for i in r.data()["items"] if i["id"] == "sal-001")["zone"], "", "desligadas: mudar de cômodo deixa a zona antiga para trás")
     await r.open(pg, "#/c/sala", ".rhead")
-    await pg.click('.rhead-actions [data-act="item-new"]')
+    await pg.click('.top-actions [data-act="item-new"]')
     await pg.wait_for_selector("#f-name")
     await pg.fill("#f-name", "Porta-retrato")
     await pg.click('[data-ed="save"]')

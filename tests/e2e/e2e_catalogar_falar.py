@@ -18,7 +18,7 @@ async def body(r, p):
     await r.open(pg, "#/c/escritorio", ".rhead")
     room_photos = len(next(x for x in r.data()["rooms"] if x["id"] == "escritorio")["photos"])
     n_items = len(r.data()["items"])
-    await pg.click('.rhead-actions [data-act="catalog"]')
+    await pg.click('.top-actions [data-act="catalog"]')
     await pg.wait_for_selector('[data-ct="upload"]')
     r.check(await pg.is_disabled('[data-ct="read"]'), "Digitalizar com IA desligado até escolher a foto")
     r.eq(await pg.input_value("#c-room"), "escritorio", "o cômodo de onde abriu já vem escolhido")
@@ -79,7 +79,7 @@ async def body(r, p):
     r.check("#/c/escritorio" in pg.url, "Ver leva ao cômodo")
 
     # foto do cômodo: não guarda de novo
-    await pg.click('.rhead-actions [data-act="catalog"]')
+    await pg.click('.top-actions [data-act="catalog"]')
     await pg.wait_for_selector('[data-ct="roomphoto"]')
     await pg.click('[data-ct="roomphoto"]')
     await pg.wait_for_selector(".pick label")
@@ -97,7 +97,7 @@ async def body(r, p):
     # -- Catalogar, celular estreito: o aviso de pouca certeza quebra dentro da borda
     ctx, pg = await r.page(b, "estreito", "dark", accent="coral")
     await r.open(pg, "#/c/quarto", ".rhead")
-    await pg.click('.rhead-actions [data-act="catalog"]')
+    await pg.click('.top-actions [data-act="catalog"]')
     await pg.wait_for_selector('[data-ct="upload"]')
     async with pg.expect_file_chooser() as fc:
         await pg.click('[data-ct="upload"]')

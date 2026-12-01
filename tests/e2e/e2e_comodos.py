@@ -97,7 +97,7 @@ async def body(r, p):
     # página do cômodo: filtro, ordem pelos códigos, fotos
     await r.open(pg, "#/c/sala", ".rhead")
     # 1.109.0: o cômodo agrupa por Categoria de início; em Nenhum, a lista de sempre, na ordem dos códigos
-    await pg.click('#zones .agrupar-seg [data-v=""]')
+    await pg.click('#view .agrupar-seg [data-v=""]')
     await pg.wait_for_timeout(250)
     tags = await pg.evaluate("[...document.querySelectorAll('#view .irow .mt')].map(e => e.textContent.trim())")
     r.check(tags == sorted(tags), f"Nenhum: itens na ordem dos códigos ({tags[:4]})")
@@ -125,7 +125,7 @@ async def body(r, p):
     # zonas ligadas: itens separados por zona, com subtotal
     r.api("PUT", "api/settings", {"zones": True})
     await r.open(pg, "#/c/sala", ".rhead")
-    await pg.click('#zones .agrupar-seg [data-v="zona"]')
+    await pg.click('#view .agrupar-seg [data-v="zona"]')
     await pg.wait_for_timeout(250)
     zonas = await pg.evaluate("[...document.querySelectorAll('#view .zone-h h3')].map(e => e.textContent.trim())")
     r.check(len(zonas) >= 3 and "Sofá" in zonas, f"zonas ligadas: itens separados por zona ({zonas})")

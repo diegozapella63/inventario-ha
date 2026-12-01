@@ -44,7 +44,7 @@ async def body(r, p):
     # -- Catalogar: cada falha mostra o motivo, e Tentar de novo lê de novo
     ctx, pg = await r.page(b, "cel", "dark", accent="coral")
     await r.open(pg, "#/c/sala", ".rhead")
-    await pg.click('.rhead-actions [data-act="catalog"]')
+    await pg.click('.top-actions [data-act="catalog"]')
     await pg.wait_for_selector('[data-ct="roomphoto"]')
     await pick_room_photo(pg)
     n_items = len(r.data()["items"])
@@ -108,7 +108,7 @@ async def body(r, p):
     # -- Preencher com IA, no cadastro
     ctx, pg = await r.page(b, "cel", "light", accent="verde")
     await r.open(pg, "#/c/escritorio", ".rhead")
-    await pg.click('.rhead-actions [data-act="item-new"]')
+    await pg.click('.top-actions [data-act="item-new"]')
     await pg.wait_for_selector("#f-name")
     await pg.click('[data-ed="roomphotos"]')
     picker = pg.locator("dialog", has=pg.locator(".pick"))
@@ -199,7 +199,7 @@ async def body(r, p):
     ha.stop()
     ctx, pg = await r.page(b, "cel", "light")
     await r.open(pg, "#/c/quarto", ".rhead")
-    await pg.click('.rhead-actions [data-act="catalog"]')
+    await pg.click('.top-actions [data-act="catalog"]')
     t = pg.locator(".toast.err", has_text="O Home Assistant não respondeu")
     await t.wait_for(timeout=10000)
     r.check(True, "Home Assistant fora do ar: Catalogar diz em português que não teve resposta")
