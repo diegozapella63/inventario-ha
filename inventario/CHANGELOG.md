@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.138.1
+
+- No computador, o **Adicionar** do alto sabe onde está, como o **+** do celular: em **Categorias** cria uma categoria (**Nova categoria**), em **Cômodos** um cômodo e em **Vendas** põe um item à venda. Antes, em Categorias não havia como criar uma categoria com o mouse.
+- Um link dos **Consumíveis** (o de uma ronda do CorrerIA) com os consumíveis desligados deixa a tela onde estava. Antes, abria o **Mais**.
+
 ## 1.138.0
 
 - No computador, o contorno do foco aparece só quando você anda pelo teclado (o Tab e as setas): na cor do app, com os cantos do botão, e por dentro nas linhas das listas. Um clique ou um toque não deixa mais o contorno em volta do que você tocou.

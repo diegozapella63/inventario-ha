@@ -1011,6 +1011,11 @@ function recusar(campo, win = window) {
     const first = (S.user || "").trim().split(/\s+/)[0];
     const up = r.name === "room" ? ["#/comodos", "Cômodos"] : inMore(r.name) && r.name !== "menu" ? ["#/mais", "Mais"] : null;
     const title = r.name === "room" || r.name === "report" ? "" : viewTitle(r);
+    // 1.138.1 (o PADROES.md: "o Adicionar do alto no computador" sabe onde está, como o + da barra): em Categorias, uma
+    // categoria; em Cômodos, um cômodo; em Vendas, pôr à venda. No computador não há o + da barra, e desde a 1.122.1 a lista
+    // da casa não tem o Nova categoria no fim: sem isto, não havia como criar uma categoria com o mouse
+    const topAdd = r.name === "cats" ? ["cat-new", "Nova categoria", itensOn() || bensOn() ? "" : "consumiveis"]
+      : r.name === "rooms" && itensOn() ? ["room-new", "Novo cômodo", ""] : r.name === "vendas" ? ["venda-escolher", "Pôr à venda", ""] : null;
     // 1.122.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): sem a linha
     // embaixo do título
     el.innerHTML = `
@@ -1023,7 +1028,8 @@ function recusar(campo, win = window) {
           Conversar e o Falar (o .tema: o fundo clarinho, o texto na cor) */ ""}
         <div class="top-actions">
           ${aiOn() && itensOn() ? `<button type="button" class="btn wide tema" data-act="catalog"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}>${ic("scan")}Catalogar itens com IA</button>` : ""}
-          <button type="button" class="btn nova wide" data-act="item-new"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}>${ic("plus")}Adicionar item</button></div>
+          ${topAdd ? `<button type="button" class="btn nova wide" data-act="${topAdd[0]}"${topAdd[2] ? ` data-kind="${topAdd[2]}"` : ""}>${ic("plus")}${topAdd[1]}</button>`
+            : `<button type="button" class="btn nova wide" data-act="item-new"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}>${ic("plus")}Adicionar item</button>`}</div>
       </div>
       ${up ? `<a class="uplink" href="${up[0]}">${ic("back", "sm")}${up[1]}</a>` : ""}
       ${title ? `<h1 class="page-title">${PAGE_IC[r.name] ? `<span class="sec-ic" aria-hidden="true">${ic(PAGE_IC[r.name])}</span>` : ""}${esc(title)}</h1>` : ""}
@@ -7053,7 +7059,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   function haOpen(p, vez = 0) {
     if (!S.loaded) { if (vez < 50) setTimeout(() => haOpen(p, vez + 1), 300); return; }
     const m = /^\/comodo\/(.+)$/.exec(p);
-    if (p === "/consumiveis" && consOn()) nav("#/consumiveis");
+    // 1.138.1: com os consumíveis desligados, o link deles fica onde estava (desde a 1.128.0 caía na rota geral e abria o Mais)
+    if (p === "/consumiveis") { if (consOn()) nav("#/consumiveis"); }
     else if (m) {
       let alvo = m[1];
       try { alvo = decodeURIComponent(alvo); } catch { /* fica como veio */ }
