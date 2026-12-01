@@ -5,7 +5,7 @@ import json
 import os
 import time
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest import mock
 
 from _boot import UnitBase, helpers, server as S
@@ -243,10 +243,13 @@ class Resumo(UnitBase):
         self.assertEqual(S.usage_summary()["week"]["calls"], 3)
 
     def test_mes_so_do_mes_de_hoje(self):
+        # outro dia do mesmo mês, sempre diferente de hoje (no dia 1º, o dia 28, que todo mês tem), e o último dia do mês
+        # passado: no dia 1º as duas chaves não viram uma só
         hoje = dia()
-        grava_uso({"2020-01-15": {"calls": 9}, hoje: {"calls": 2}, f"{hoje[:7]}-01": {"calls": 1}})
-        esperado = 2 if hoje.endswith("-01") else 3
-        self.assertEqual(S.usage_summary()["month"]["calls"], esperado)
+        outro = f"{hoje[:7]}-28" if hoje.endswith("-01") else f"{hoje[:7]}-01"
+        mes_passado = (datetime.strptime(hoje[:7] + "-01", "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+        grava_uso({"2020-01-15": {"calls": 9}, mes_passado: {"calls": 7}, hoje: {"calls": 2}, outro: {"calls": 1}})
+        self.assertEqual(S.usage_summary()["month"]["calls"], 3)
 
     def test_dias_sem_chamadas_aparecem_com_zero(self):
         grava_uso({dia(): {"calls": 4, "errors": 1, "quota": 1}})
