@@ -89,6 +89,23 @@
   const ORDERS = [["rel", "Mais relevantes"], ["val", "Maior valor"], ["valasc", "Menor valor"], ["az", "Nome, de A a Z"], ["new", "Mais recentes"], ["code", "Código"]];
   const PREVIEW = !!window.INV_PREVIEW;
   const COARSE = window.matchMedia("(pointer: coarse)").matches;
+/* 1.137.0 (o PADROES.md, «Campo obrigatório»; o dono: "o foco deve ir para o campo obrigatório quando rodado em desktop, no
+   celular nunca ir para o campo automático, pois isso iria disparar o teclado do celular"): o campo que o Salvar recusou
+   ganha a borda vermelha (aria-invalid, que sai assim que a pessoa escreve); no computador, o foco nele, já à vista; no
+   celular, nunca o foco (abriria o teclado): só a rolagem até ele, quando está fora da tela. Devolve "foco", "rolou" ou "". */
+function recusar(campo, win = window) {
+  if (!campo) return "";
+  campo.setAttribute("aria-invalid", "true");
+  campo.addEventListener("input", () => campo.removeAttribute("aria-invalid"), { once: true });
+  if (win.matchMedia && win.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    campo.focus({ preventScroll: true });
+    campo.scrollIntoView({ block: "center" });
+    return "foco";
+  }
+  const r = campo.getBoundingClientRect();
+  if (r.top < 0 || r.bottom > (win.innerHeight || 0)) { campo.scrollIntoView({ block: "center" }); return "rolou"; }
+  return "";
+}
   // Dentro do app do Home Assistant no Android (WebView), o botão de câmera abre a galeria
   // e a seleção de vários arquivos pode não voltar para a página: lá usamos um arquivo por vez.
   const UA = navigator.userAgent || "";
@@ -1296,7 +1313,7 @@
       </div>
       <div class="hero-side">
       <form class="homesearch" data-form="homesearch" role="search">
-        ${ic("search")}<input class="input" type="search" name="q" data-input="home-q" placeholder="Buscar entre ${esc(plural(n, "item", "itens"))}" aria-label="Buscar itens" autocomplete="off" enterkeyhint="search"><kbd>/</kbd>
+        ${ic("search")}<input class="input" type="search" name="q" data-input="home-q" placeholder="Procurar" aria-label="Procurar entre ${esc(plural(n, "item", "itens"))}" autocomplete="off" enterkeyhint="search"><kbd>/</kbd>
       </form>
       <dl class="facts">
         ${top ? `<div><dt>${secIc("gem")}Mais valioso</dt><dd><a href="#/i/${encodeURIComponent(top.id)}">${esc(top.name)}</a></dd><dd class="fv">${money(vl(top))}</dd></div>` : ""}
@@ -1350,8 +1367,8 @@
         <button type="button" class="btn" data-act="room-edit" data-room="${esc(id)}" aria-label="Editar cômodo">${ic("edit")}<span class="lbl">Editar cômodo</span></button>
       </div>
     </section>
-    ${list.length > 6 ? `<div class="filterbar"><label class="search">${ic("search")}<span class="sr">Filtrar itens deste cômodo</span>
-      <input class="input" type="search" data-input="room-filter" data-room="${esc(id)}" placeholder="Filtrar neste cômodo" value="${esc(roomFilter[id] || "")}" autocomplete="off"></label></div>` : ""}
+    ${list.length > 6 ? `<div class="filterbar"><label class="search">${ic("search")}<span class="sr">Procurar neste cômodo</span>
+      <input class="input" type="search" data-input="room-filter" data-room="${esc(id)}" placeholder="Procurar" aria-label="Procurar neste cômodo" value="${esc(roomFilter[id] || "")}" autocomplete="off"></label></div>` : ""}
     <div class="strip" role="list" aria-label="Fotos do cômodo">
       ${photos.map((p, i) => {
         const n = (D.photoItems.get(p.file) || []).length;
@@ -1479,8 +1496,8 @@
     const onde = (it) => [(D.roomById.get(it.room) || {}).name || "", +it.value ? money(it.value) : ""].filter(Boolean).join(" · ");
     const entry = openDialog({
       cls: "modal", label: "Pôr à venda",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", "Pôr à venda")}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b"><div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" data-vq autocomplete="off" enterkeyhint="search" placeholder="Procurar item" aria-label="Procurar item">
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", "Pôr à venda")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b"><div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" data-vq autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="Procurar item">
           <button type="button" class="busca-x" data-vq-x aria-label="Limpar a busca" hidden>${ic("close", "sm")}</button></div>
           <p class="muted busca-nada" data-vq-nada hidden>Nenhum item com esse nome.</p>
           <ul class="nlist venda-esc" data-resultados>${its.map((it) => `<li data-t="${esc(dobra(`${it.name} ${onde(it)}`))}"><button type="button" class="nrow" data-vid="${esc(it.id)}"><span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(onde(it))}</span></span>${ic("chev", "sm")}</button></li>`).join("")}</ul></div></div>`,
@@ -1525,7 +1542,7 @@
             <div class="vp-outro"><input id="vp-pct" class="input" name="pct" inputmode="text" placeholder="Outro: -15 ou 15" autocomplete="off" aria-label="Outro percentual"><span aria-hidden="true">%</span></div></div>` : "";
     const entry = openDialog({
       cls: "modal narrow", label: titulo,
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", titulo)}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", titulo)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-vp><div class="form">
           ${pctCampo}
           ${um ? `<div class="field"><label for="vp-preco">Preço pedido</label><div class="money"><input id="vp-preco" class="input" name="preco" inputmode="decimal" value="${esc(moneyInput(s.price))}" placeholder="Opcional" autocomplete="off"></div></div>`
@@ -1605,10 +1622,10 @@
     const hojeIso = diaMais(0), ontemIso = diaMais(-1);
     const entry = openDialog({
       cls: "modal narrow", label: "Vendido",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("check", "Vendido")}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("check", "Vendido")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-vd><div class="form">
           <p class="help">${esc(it.name)} sai do inventário e fica em Vendas › Vendidos.</p>
-          <div class="field"><label for="vd-valor">Valor da venda</label><div class="money"><input id="vd-valor" class="input" name="valor" inputmode="decimal" value="${esc(moneyInput((it.sale || {}).price))}" autocomplete="off"></div></div>
+          <div class="field"><label for="vd-valor">Valor da venda</label><div class="money"><input id="vd-valor" class="input" name="valor" aria-required="true" inputmode="decimal" value="${esc(moneyInput((it.sale || {}).price))}" autocomplete="off"></div></div>
           <div class="field"><span class="lbl" id="vd-dia-l">Quando</span><div class="chips grid" role="radiogroup" aria-labelledby="vd-dia-l">${chip("vd-dia", hojeIso, "Hoje", true, "sun")}${chip("vd-dia", ontemIso, "Ontem", false, "history")}${chip("vd-dia", "outra", "Outra data", false, "calendar")}</div>
             <div data-vd-cal hidden></div></div>
           ${S.gerenciaRecebe ? `<div class="field" data-f="receber"><span class="lbl" id="vd-rec-l">Lançar o recebimento no GerencIA?</span>
@@ -1628,7 +1645,7 @@
     let busy = false;
     const go = async () => {
       if (busy) return;
-      const erro = (m, campo) => { err.hidden = false; err.textContent = m; if (campo) campo.focus(); };
+      const erro = (m, campo) => { err.hidden = false; err.textContent = m; if (campo) recusar(campo); };
       if (!form.valor.value.trim()) return erro("Coloque o valor da venda.", form.valor);
       const dia = val("vd-dia") === "outra" ? cal.valor : val("vd-dia");
       if (!dia) { cal.abrir(); return erro("Escolha a data."); }
@@ -1790,7 +1807,7 @@
     <section class="sbar">
       <div class="busca-linha">
       <form class="q" data-form="search" role="search">${ic("search")}
-        <input class="input" type="search" name="q" data-input="search-q" value="${esc(q.q || "")}" placeholder="${zonesOn() ? "Nome, marca, detalhe ou zona" : "Nome, marca ou detalhe"}" aria-label="Buscar itens" autocomplete="off" enterkeyhint="search">
+        <input class="input" type="search" name="q" data-input="search-q" value="${esc(q.q || "")}" placeholder="Procurar" aria-label="${zonesOn() ? "Procurar por nome, marca, detalhe ou zona" : "Procurar por nome, marca ou detalhe"}" autocomplete="off" enterkeyhint="search">
         <button type="button" class="btn ghost icon sm clear" data-act="search-clear" aria-label="Limpar busca"${q.q ? "" : " hidden"}>${ic("close", "sm")}</button>
       </form>
       </div>
@@ -1939,7 +1956,7 @@
     };
     const entry = openDialog({
       cls: "modal narrow", label: `Alterar ${n}`,
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bk><div class="form">
           <div class="field" data-f="room"><span class="lbl" id="bk-l-room">Cômodo</span>
             <div class="chips" role="radiogroup" aria-labelledby="bk-l-room">${chip("bk-room", KEEP, "Manter", true)}${D.rooms.map((r) => chip("bk-room", r.id, esc(r.name))).join("")}</div>
@@ -2008,7 +2025,7 @@
     const chip = (name, value, label, on = false) => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${label}</label>`;
     const entry = openDialog({
       cls: "modal narrow", label: `Alterar ${n}`,
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bk><div class="form">
           <div class="field" data-f="cat"><span class="lbl" id="bk-l-cat">Categoria</span>
             <div class="chips" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true)}${CCATS.map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v))).join("")}</div></div>
@@ -2419,7 +2436,7 @@
   /** 1.130.0 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo */
   function campoBusca(k, ph, vazio, lado = "") {
     const v = BUSCA[k] || "";
-    const campo = `<div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" id="busca-${k}" data-input="busca-${k}" data-busca="${k}" autocomplete="off" enterkeyhint="search" placeholder="${esc(ph)}" aria-label="${esc(ph)}" value="${esc(v)}">
+    const campo = `<div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" id="busca-${k}" data-input="busca-${k}" data-busca="${k}" autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="${esc(ph)}" value="${esc(v)}">
       <button type="button" class="busca-x" data-act="busca-limpar" data-k="${k}" aria-label="Limpar a busca"${v ? "" : " hidden"}>${ic("close", "sm")}</button></div>`;
     return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
       <p class="muted busca-nada" data-busca-nada="${k}" hidden>${esc(vazio)}</p>`;
@@ -2675,14 +2692,14 @@
   // uma linha por equipamento: o mesmo em vários cômodos (ou no plural) fica junto, com o nome mais curto
   // 1.73.0: Buscar também em Equipamentos e Eletrônicos (com mais de 6), como nos Apps do celular: pelo nome, pelo
   // código ou pelo cômodo, sem acento; um deixado de fora que bate abre a lista dele
-  const NEWS_BUSCA = { "news-list": ["Buscar equipamento", "Nenhum equipamento com"], "rec-list": ["Buscar eletrônico", "Nenhum eletrônico com"], "par-list": ["Buscar consumível", "Nenhum consumível com"] };
+  const NEWS_BUSCA = { "news-list": ["Procurar equipamento", "Nenhum equipamento com"], "rec-list": ["Procurar eletrônico", "Nenhum eletrônico com"], "par-list": ["Procurar consumível", "Nenhum consumível com"] };
   const newsBusca = { "news-list": "", "rec-list": "", "par-list": "" };
   const buscaDe = (items) => esc(items.map((x) => `${x.name} ${tagOf(x)} ${D.roomById.get(x.room)?.name || ""}`).join(" "));
   function buscaHtml(slot, n) {
     if (n <= 6) return "";
     const ph = NEWS_BUSCA[slot][0];
     return `<div class="filterbar apps-busca"><label class="search">${ic("search")}<span class="sr">${ph}</span>
-        <input class="input" type="search" data-input="news-busca" data-busca-de="${slot}" placeholder="${ph}" value="${esc(newsBusca[slot])}" autocomplete="off" enterkeyhint="search"></label></div>
+        <input class="input" type="search" data-input="news-busca" data-busca-de="${slot}" placeholder="Procurar" aria-label="${ph}" value="${esc(newsBusca[slot])}" autocomplete="off" enterkeyhint="search"></label></div>
       <p class="muted news-nada" hidden></p>`;
   }
   function filtraBusca(slot) {
@@ -2781,8 +2798,8 @@
       sl.innerHTML = `<p class="muted">${A.sensores ? APPS_NENHUM : APPS_SEM_SENSOR}</p>`;
       return;
     }
-    const busca = chosen.length > 6 ? `<div class="filterbar apps-busca"><label class="search">${ic("search")}<span class="sr">Buscar app</span>
-        <input class="input" type="search" data-input="news-apps-busca" placeholder="Buscar app" value="${esc(newsAppsBusca)}" autocomplete="off" enterkeyhint="search"></label></div>
+    const busca = chosen.length > 6 ? `<div class="filterbar apps-busca"><label class="search">${ic("search")}<span class="sr">Procurar app</span>
+        <input class="input" type="search" data-input="news-apps-busca" placeholder="Procurar" aria-label="Procurar app" value="${esc(newsAppsBusca)}" autocomplete="off" enterkeyhint="search"></label></div>
         <p class="muted news-apps-nada"${newsAppsBusca.trim() && !chosen.some((a) => appBate(a, newsAppsBusca)) ? "" : " hidden"}>Nenhum app com “${esc(newsAppsBusca.trim())}”.</p>` : "";
     const ativo = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.input === "news-apps-busca";
     sl.innerHTML = `${busca}${chosen.length ? `<ul class="nlist">${chosen.map(appRow).join("")}</ul>` : ""}
@@ -2879,7 +2896,7 @@
     if (!gs.length) { toast("Nenhum item em Eletrônicos."); return; }
     const entry = openDialog({
       cls: "modal", label: "Escolher eletrônicos",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher eletrônicos")}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher eletrônicos")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("sliders")}Sem recursos</button></div>
           <ul class="nlist par-esc">${gs.map(({ it, r, open }) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(open.id)}"${r ? "" : " checked"} data-tem="${r ? 1 : ""}">
             <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(r ? `${plural(r.n, "recurso", "recursos")} · ${whenShort(r.at)}` : "Ainda não buscado")}</span></span></label></li>`).join("")}</ul></div>
@@ -2902,7 +2919,7 @@
     let job = null, timer = null, gen = 0;
     const entry = openDialog({
       cls: "modal", label: "Recursos",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("sliders", "Recursos")}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("sliders", "Recursos")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div data-slot="rec" aria-live="polite"></div></div>
         <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Ver de novo</button>
           <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
@@ -3021,7 +3038,7 @@
     if (!its.length) { toast("Nenhum consumível ainda."); return; }
     const entry = openDialog({
       cls: "modal", label: "Escolher consumíveis",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher consumíveis")}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher consumíveis")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("star")}Sem parecer</button></div>
           <ul class="nlist par-esc">${its.map((it) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(it.id)}"${res[it.id] ? "" : " checked"}>
             <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(res[it.id] ? `${res[it.id].nota ? `Nota ${notaTxt(res[it.id].nota)} · ` : ""}Avaliado ${whenShort(res[it.id].at)}` : "Ainda não avaliado")}</span></span></label></li>`).join("")}</ul></div>
@@ -3044,7 +3061,7 @@
     let job = null, timer = null, gen = 0;
     const entry = openDialog({
       cls: "modal", label: "Parecer da IA",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("star", "Parecer da IA")}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("star", "Parecer da IA")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div data-slot="par" aria-live="polite"></div></div>
         <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Avaliar de novo</button>
           <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
@@ -3416,14 +3433,14 @@
         <label class="switch"><input type="checkbox" role="switch" data-input="app-considerar" data-pkg="${esc(a.pacote)}" aria-labelledby="${id}"${on(a) ? " checked" : ""}><span class="track" aria-hidden="true"></span></label>
         <div class="app-det-b"><button type="button" class="btn" data-act="app-open" data-id="${esc(a.pacote)}" aria-label="Ver novidades de ${esc(a.nome)}">${ic("spark", "sm")}Ver novidades</button>
           <button type="button" class="btn icon" data-act="app-rename" data-id="${esc(a.pacote)}" aria-label="Renomear ${esc(a.nome)}" title="Renomear">${ic("edit")}</button>
-          <button type="button" class="btn icon" data-act="app-del" data-id="${esc(a.pacote)}" aria-label="Apagar ${esc(a.nome)}" title="Apagar">${ic("trash")}</button></div></li>`;
+          <button type="button" class="btn icon" data-act="app-del" data-id="${esc(a.pacote)}" tabindex="-1" aria-label="Apagar ${esc(a.nome)}" title="Apagar">${ic("trash")}</button></div></li>`;
     };
     const ativos = L.filter(on), inativos = L.filter((a) => !on(a));
     const busca = appsDetBusca.trim(), bate = (a) => appBate(a, busca);
     return `<details class="news-out apps-det"${appsDetAberto ? " open" : ""}><summary>${ic("chev", "sm")}${oti("phone")}Apps detectados (${int(L.length)})</summary>
       ${(A.celulares || []).length ? `<p class="help">Com o sensor: ${esc(joinE(A.celulares))}.</p>` : ""}${encontrarBtn()}
-      ${L.length > 6 ? `<div class="filterbar apps-busca"><label class="search">${ic("search")}<span class="sr">Buscar app</span>
-        <input class="input" type="search" data-input="apps-busca" placeholder="Buscar app" value="${esc(appsDetBusca)}" autocomplete="off" enterkeyhint="search"></label></div>
+      ${L.length > 6 ? `<div class="filterbar apps-busca"><label class="search">${ic("search")}<span class="sr">Procurar app</span>
+        <input class="input" type="search" data-input="apps-busca" placeholder="Procurar" aria-label="Procurar app" value="${esc(appsDetBusca)}" autocomplete="off" enterkeyhint="search"></label></div>
         <p class="muted apps-nada"${appsDetBusca.trim() && !L.some((a) => appBate(a, appsDetBusca)) ? "" : " hidden"}>Nenhum app com “${esc(appsDetBusca.trim())}”.</p>` : ""}
       ${ativos.length ? `<ul class="app-det-l">${ativos.map(row).join("")}</ul>` : ""}
       ${inativos.length ? `<details class="news-out apps-inativos"${appsInatAberto || (busca && inativos.some(bate)) ? " open" : ""}${busca && !inativos.some(bate) ? " hidden" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Inativos (${int(inativos.length)})</summary>
@@ -3433,7 +3450,7 @@
   function openAppName(a) {
     const entry = openDialog({
       cls: "modal narrow", label: "Renomear app",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", "Renomear app")}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", "Renomear app")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-an><div class="form">
           <div class="field"><label for="an-name">Nome</label><textarea id="an-name" class="input grow" rows="1" name="nome" maxlength="60" placeholder="${esc(a.nome)}" autocomplete="off">${esc(a.nome)}</textarea></div>
           <div class="formerr" data-err hidden></div>
@@ -3472,7 +3489,7 @@
     const F = { fotos: [], texto: "", step: "entrada", lidos: [], erro: "", lendo: false };
     const entry = openDialog({
       cls: "modal", label: "Encontrar apps com IA",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", `Encontrar apps com IA`)}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", `Encontrar apps com IA`)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b" data-slot="af"></div><div class="dlg-f" data-slot="af-f"></div></div>`,
     });
     const dlg = entry.dlg, body = $('[data-slot="af"]', dlg), foot = $('[data-slot="af-f"]', dlg);
@@ -3686,9 +3703,9 @@
     const cor0 = id ? corCat(id) : corLivre(cons);
     const entry = openDialog({
       cls: "modal narrow", label: id ? "Categoria" : "Nova categoria",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", id ? "Categoria" : "Nova categoria")}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", id ? "Categoria" : "Nova categoria")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-cn><div class="form">
-          <div class="field"><label for="cn-name">Nome</label><textarea id="cn-name" class="input grow" rows="1" name="name" maxlength="60" placeholder="${cons ? "Ex.: Piscina" : "Ex.: Ferramentas"}" autocomplete="off"${fixa ? " disabled" : ""}>${esc(old)}</textarea>
+          <div class="field"><label for="cn-name">Nome</label><textarea id="cn-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60" placeholder="${cons ? "Ex.: Piscina" : "Ex.: Ferramentas"}" autocomplete="off"${fixa ? " disabled" : ""}>${esc(old)}</textarea>
             ${fixa ? `<p class="help">As novidades e os recursos usam esta categoria: o nome não muda.</p>` : ""}</div>
           <div class="field"><span class="lbl" id="cn-cor-l">Cor</span><div class="swatches cn-cores" role="radiogroup" aria-labelledby="cn-cor-l">${ACCENTS.map(([k, v]) => `<label class="sw" data-accent="${k}"><input type="radio" name="cor" value="${k}"${k === cor0 ? " checked" : ""}>${SWATCH}<span>${v}</span></label>`).join("")}</div></div>
           <div class="formerr" data-err hidden></div>
@@ -3699,7 +3716,7 @@
     if (!fixa) setTimeout(() => { form.name.focus(); if (!id) form.name.select(); }, 50);
     const go = async () => {
       const name = form.name.value.trim(), cor = (form.querySelector("input[name=cor]:checked") || {}).value || cor0;
-      if (!name) { err.hidden = false; err.textContent = "Dê um nome à categoria."; form.name.focus(); return; }
+      if (!name) { err.hidden = false; err.textContent = "Dê um nome à categoria."; recusar(form.name); return; }
       if (id && name === old && cor === cor0) { requestClose(entry, { force: true }); return; }
       try {
         const corpo = fixa ? { cor } : { name, cor };
@@ -3758,7 +3775,7 @@
       <div class="sec-acao"><button class="btn nova" data-act="mem-add">${ic("plus")}Adicionar na memória</button></div>
       ${lista.length > 1 ? campoBusca("mem", "Procurar na memória", "Nenhuma frase com isso.") : ""}
       ${lista.length ? `<ul class="opts mem-lista">${lista.map((x) => `<li><div class="ot"><b>${esc(x.texto)}</b><span>${esc([shortDateTime(x.em), x.app, x.quem].filter(Boolean).join(" · "))}</span></div>
-        <div class="oa"><button class="btn icon" data-act="mem-del" data-mid="${esc(x.id)}" aria-label="Apagar">${ic("trash")}</button></div></li>`).join("")}</ul>` : ""}`;
+        <div class="oa"><button class="btn icon" data-act="mem-del" data-mid="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic("trash")}</button></div></li>`).join("")}</ul>` : ""}`;
     aplicarBuscas();
   }
   async function memoriaAcao(corpo, ok) {
@@ -3863,7 +3880,7 @@
     if (st.reason === "error") { toast(aiReasonText(st), { error: true }); return false; } // a IA está configurada, o Home Assistant só não respondeu
     const entry = openDialog({
       cls: "modal narrow", label: "Leitura por IA",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("scan", `Leitura por IA`)}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("scan", `Leitura por IA`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p style="margin-top:0"><span class="status ${st.reason === "no_vision" ? "warn" : "bad"}"><i></i>${esc(aiReasonText(st))}</span></p>
         <p>Configure no Home Assistant:</p>${AI_STEPS}</div>
         <div class="dlg-f"><a class="btn" href="#/config/integracoes" data-x>${ic("gear")}Abrir Integrações</a><button class="btn primary" data-x>${ic("check")}Entendi</button></div></div>`,
@@ -4032,7 +4049,7 @@
       let chosen = [];
       const entry = openDialog({
         cls: "modal wide", label: "Fotos do cômodo",
-        html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("images", `Fotos de ${esc(r?.name || "cômodo")}`)}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+        html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("images", `Fotos de ${esc(r?.name || "cômodo")}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
           <div class="dlg-b">${photos.length ? `<div class="pick">${photos.map((p, k) => `<label><input type="checkbox" value="${esc(p.file)}" aria-label="${esc(p.label || `Foto ${k + 1}`)}"><img src="${esc(src(p.file))}" alt="" loading="lazy">${p.label ? `<span>${esc(p.label)}</span>` : ""}</label>`).join("")}</div>`
             : `<p class="muted" style="margin:0">Este cômodo ainda não tem outras fotos.</p>`}</div>
           <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok disabled>${ic("check")}Usar fotos</button></div></div>`,
@@ -4118,7 +4135,7 @@
       let job = null, timer = null, chosen = null, results = [], got = null, gen = 0, product = null;
       const entry = openDialog({
         cls: "modal", label: "Buscar foto na internet",
-        html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("search", `Buscar foto na internet`)}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+        html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("search", `Buscar foto na internet`)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
           <div class="dlg-b"><form class="wq" data-wq><label class="sr" for="wq">O que buscar</label>
             <input id="wq" class="input" type="search" name="q" value="${esc(name)}" maxlength="200" autocomplete="off" enterkeyhint="search">
             <button type="submit" class="btn" data-go>${ic("search")}<span class="lbl">Buscar</span></button></form>
@@ -4458,7 +4475,7 @@
     let job = null, timer = null, gen = 0;
     const entry = openDialog({
       cls: "modal", label: "Novidades",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", `Novidades`)}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", `Novidades`)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div data-slot="news" aria-live="polite"></div></div>
         <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Buscar de novo</button>
           <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
@@ -4513,7 +4530,7 @@
     let job = null, timer = null, gen = 0, a = a0;
     const entry = openDialog({
       cls: "modal", label: "Novidades",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", `Novidades`)}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", `Novidades`)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(a.nome)}</p><div data-slot="news" aria-live="polite"></div></div>
         <div class="dlg-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Buscar de novo</button><span class="grow"></span>
           <button type="button" class="btn" data-fora hidden>${ic("archive")}Deixar de fora</button><button type="button" class="btn primary" data-dentro hidden>${ic("plus")}Acompanhar</button></div></div>`,
@@ -4767,10 +4784,10 @@
   function openTarefaNova(it) {
     const entry = openDialog({
       cls: "modal narrow", label: "Nova tarefa no ResolvIA",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", `Nova tarefa`)}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", `Nova tarefa`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-tn><div class="form">
           <p class="muted" style="margin:0">${esc(it.name)}</p>
-          <div class="field"><label for="tn-nome">${oti("edit")}Tarefa</label><textarea id="tn-nome" class="input grow" rows="1" name="tarefa" maxlength="255" placeholder="Ex.: Trocar o filtro" autocomplete="off"></textarea></div>
+          <div class="field"><label for="tn-nome">${oti("edit")}Tarefa</label><textarea id="tn-nome" class="input grow" rows="1" name="tarefa" aria-required="true" maxlength="255" placeholder="Ex.: Trocar o filtro" autocomplete="off"></textarea></div>
           <div class="field dobravel"><span class="lbl" id="tn-l-lista">${oti("checks")}Lista</span>
             <div class="chips grid" role="radiogroup" aria-labelledby="tn-l-lista" data-slot="tn-listas"><p class="muted">Carregando…</p></div></div>
           <div class="field dobravel" data-tn-prazo hidden><span class="lbl" id="tn-l-prazo">${oti("calendar")}Prazo</span>
@@ -4804,7 +4821,7 @@
     setTimeout(() => form.tarefa.focus(), 50);
     const go = async () => {
       const tarefa = form.tarefa.value.trim();
-      if (!tarefa) { err.hidden = false; err.textContent = "Dê um nome à tarefa."; form.tarefa.focus(); return; }
+      if (!tarefa) { err.hidden = false; err.textContent = "Dê um nome à tarefa."; recusar(form.tarefa); return; }
       if (ok.disabled) return;
       const pv = (form.querySelector('input[name="prazo"]:checked') || {}).value || "";
       const lista = escolhida(), l = listas.find((x) => x.id === lista);
@@ -4843,7 +4860,7 @@
     return `<div class="dlg">
       <div class="dlg-h"><span class="mt">${esc(tagOf(it))}</span><h2 class="sr">${esc(it.name)}</h2><span style="flex:1"></span>
         ${aiOn() ? `<button type="button" class="btn ghost icon" data-act="chat" aria-label="Conversar sobre este item" title="Conversar">${ic("chat")}</button>` : ""}
-        <button type="button" class="btn ghost icon" data-act="sheet-close" aria-label="Fechar">${ic("close")}</button></div>
+        <button type="button" class="btn ghost icon" data-act="sheet-close" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
       <div class="dlg-b">
         <div data-slot="gallery">${(it.photos || []).length ? galleryHtml(it, 0)
           : `<div class="gal"><div class="gal-none">${ic("image", "lg")}<span>Sem foto</span><div class="gal-acts">
@@ -4923,7 +4940,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const zonesFor = (rid) => zonesOf(rid).map((z) => `<option value="${esc(z)}">`).join("");
     const entry = openDialog({
       cls: "modal narrow", label: "Mover item",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("move", `Mover item`)}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("move", `Mover item`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-mv><div class="form">
           <p class="muted" style="margin:0">${esc(it.name)}</p>
           <div class="field"><label for="mv-room">Para o cômodo</label><select id="mv-room" class="select" name="room">${roomOptions(it.room)}</select>
@@ -5018,13 +5035,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const entry = openDialog({
       cls: "modal", label: title,
       html: `<div class="dlg">
-        <div class="dlg-h"><h2>${dlgT(bem ? "gem" : cons ? "drop" : "package", `${title}`)}</h2><button type="button" class="btn ghost icon" data-ed="cancel" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-h"><h2>${dlgT(bem ? "gem" : cons ? "drop" : "package", `${title}`)}</h2><button type="button" class="btn ghost icon" data-ed="cancel" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b drop" data-ed-form novalidate autocomplete="off">
           <div class="form">
             <div class="field"><span class="lbl">Fotos</span><div class="phs" data-slot="photos"></div>
               ${COARSE ? "" : `<p class="help">Também dá para arrastar ou colar (Ctrl+V).</p>`}</div>
             ${aiOn() ? `<div class="aibox" data-slot="ai"></div>` : ""}
-            <div class="field"><label for="f-name">Nome</label><textarea id="f-name" class="input grow" rows="1" name="name" maxlength="200" placeholder="${bem ? "Ex.: Apartamento na praia" : cons ? "Ex.: Pasta térmica" : "Ex.: Cafeteira Nespresso Inissia"}" enterkeyhint="next">${esc(F.name)}</textarea>
+            <div class="field"><label for="f-name">Nome</label><textarea id="f-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="200" placeholder="${bem ? "Ex.: Apartamento na praia" : cons ? "Ex.: Pasta térmica" : "Ex.: Cafeteira Nespresso Inissia"}" enterkeyhint="next">${esc(F.name)}</textarea>
               <p class="err" data-err="name" hidden></p></div>
             <div class="field"><label for="f-details">${cons ? "O que é e para que serve" : "Detalhes"}</label><textarea id="f-details" class="textarea" name="details" rows="3" maxlength="4000" placeholder="${bem ? "Endereço, modelo, ano e estado" : cons ? "Ex.: Pasta para o processador, ao trocar o cooler" : "Marca, modelo, cor, tamanho e estado"}">${esc(F.details)}</textarea></div>
             ${bem ? `<div class="field"><span class="lbl" id="f-tipo-l">Tipo</span><div class="seg tipo" role="group" aria-labelledby="f-tipo-l" data-slot="tipo">${tipoBtns()}</div></div>`
@@ -5258,7 +5275,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
       const gar = cons || !garOn() ? "" : garIso(F.warranty);
       if (gar === null) { fieldErr("warranty", "Uma data, como 31/12/2027."); form.warranty.focus(); return; }
-      if (bad) { (name ? form.value : form.name).focus(); return; }
+      if (bad) { recusar(name ? form.value : form.name); return; }
       // sem zonas, a zona escondida só fica se o item continuar no mesmo cômodo
       const zone = cons ? "" : zonesOn() ? F.zone.trim() : item && F.room === item.room ? item.zone || "" : "";
       const body = { name, details: F.details.trim(), room: F.room, zone, cat: F.cat || "outros", qty: F.qty.trim() || "1", value, photos: F.photos, photoSrc: F.photoSrc, flag: F.flag.trim(), source: F.source };
@@ -5588,7 +5605,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       cls: "modal chat", label: "Conversar",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("chat", `Conversar`)}</h2>
           <button type="button" class="btn ghost sm" data-new${CHAT.msgs.length ? "" : " hidden"}>${ic("plus", "sm")}Nova conversa</button>
-          <button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+          <button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b chat-b" data-slot="msgs" aria-live="polite"></div>
         <form class="chat-f" data-chat>
           ${chatAbout(sc) ? `<p class="chat-ctx">Sobre ${esc(chatAbout(sc))}</p>` : ""}
@@ -5805,7 +5822,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const title = voice ? "Falar" : "Catalogar itens com IA";
     const entry = openDialog({
       cls: "modal wide", label: title,
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(voice ? "mic" : "scan", `${title}`)}</h2><button type="button" class="btn ghost icon" data-ct="cancel" aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(voice ? "mic" : "scan", `${title}`)}</h2><button type="button" class="btn ghost icon" data-ct="cancel" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b drop" data-slot="body"></div><div class="dlg-f" data-slot="foot"></div></div>`,
       over: () => !!rec, // ouvindo, o Voltar só para o microfone (ovSync)
       backOver: () => { stopRec(); C.rec = "off"; render(); },
@@ -6091,7 +6108,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       wrap.innerHTML = `
         <div class="vtop"><span class="cap">${esc(p.label || (room ? room.name : "Foto"))}</span>${photos.length > 1 ? `<span class="pos">${i + 1} de ${photos.length}</span>` : ""}
           ${PREVIEW ? "" : `<a class="btn icon" href="${esc(src(p.file, "photos"))}" target="_blank" rel="noopener" aria-label="Abrir em tamanho original">${ic("download")}</a>`}
-          <button type="button" class="btn icon" data-v="close" aria-label="Fechar">${ic("close")}</button></div>
+          <button type="button" class="btn icon" data-v="close" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="vimg"><img src="${esc(src(p.file, "photos"))}" alt="${esc(p.label || "")}" draggable="false">
           ${photos.length > 1 ? `<button type="button" class="btn icon vnav prev" data-v="prev" aria-label="Foto anterior">${ic("back")}</button><button type="button" class="btn icon vnav next" data-v="next" aria-label="Próxima foto">${ic("chev")}</button>` : ""}</div>
         <div class="vside">
@@ -6167,9 +6184,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   function openRoomNew() {
     const entry = openDialog({
       cls: "modal narrow", label: "Novo cômodo",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("rooms", `Novo cômodo`)}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("rooms", `Novo cômodo`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-rn><div class="form">
-          <div class="field"><label for="rn-name">Nome</label><textarea id="rn-name" class="input grow" rows="1" name="name" maxlength="60" placeholder="Ex.: Garagem" autocomplete="off"></textarea></div>
+          <div class="field"><label for="rn-name">Nome</label><textarea id="rn-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60" placeholder="Ex.: Garagem" autocomplete="off"></textarea></div>
           <div class="field"><label for="rn-code">Código</label><input id="rn-code" class="input" name="code" maxlength="4" style="text-transform:uppercase;max-width:140px" autocomplete="off">
             <p class="help">De 1 a 4 letras. Vira o começo do código dos itens, como GAR-001.</p></div>
           <div class="formerr" data-err hidden></div>
@@ -6185,7 +6202,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const go = async () => {
       const name = form.name.value.trim();
       const err = $("[data-err]", entry.dlg);
-      if (!name) { err.hidden = false; err.textContent = "Dê um nome ao cômodo."; form.name.focus(); return; }
+      if (!name) { err.hidden = false; err.textContent = "Dê um nome ao cômodo."; recusar(form.name); return; }
       try {
         const res = await API.post("api/rooms", { name, code: form.code.value.trim() || suggestCode(name) });
         setRev(res.rev); S.rooms = res.rooms; derive();
@@ -6203,10 +6220,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const count = (D.byRoom.get(id) || []).length;
     const entry = openDialog({
       cls: "modal", label: "Editar cômodo",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("rooms", `Editar cômodo`)}</h2><button class="btn ghost icon" data-re="cancel" aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("rooms", `Editar cômodo`)}</h2><button class="btn ghost icon" data-re="cancel" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b drop" data-re-form><div class="form">
           <div class="row2" style="grid-template-columns:1fr 120px">
-            <div class="field"><label for="re-name">Nome</label><textarea id="re-name" class="input grow" rows="1" name="name" maxlength="60">${esc(R.name)}</textarea></div>
+            <div class="field"><label for="re-name">Nome</label><textarea id="re-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60">${esc(R.name)}</textarea></div>
             <div class="field"><label for="re-code">Código</label><input id="re-code" class="input" name="code" maxlength="4" value="${esc(R.code)}" style="text-transform:uppercase"></div>
           </div>
           <div class="field"><span class="lbl">Fotos do cômodo</span><div data-slot="rphotos"></div></div>
@@ -6224,7 +6241,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <textarea class="input grow" rows="1" data-re-label="${i}" placeholder="Legenda" aria-label="Legenda da foto" data-size="legenda">${esc(p.label || "")}</textarea>
           <button type="button" class="btn sm${R.cover === i ? " primary" : ""}" data-re="cover" data-i="${i}" aria-pressed="${R.cover === i}">${ic("image", "sm")}${R.cover === i ? "Capa" : "Usar como capa"}</button>
           ${R.photos.length > 1 ? alca("foto", p.label || `foto ${i + 1}`) : `<span class="grip-vazio"></span>`}
-          <button type="button" class="btn sm icon" data-re="rm" data-i="${i}" aria-label="Apagar foto">${ic("trash", "sm")}</button></li>`).join("")}</ul>
+          <button type="button" class="btn sm icon" data-re="rm" data-i="${i}" tabindex="-1" aria-label="Apagar foto">${ic("trash", "sm")}</button></li>`).join("")}</ul>
         <div class="rph-add" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
           ${R.uploading ? `<span class="muted"><span class="spin sm"></span> Enviando ${R.uploading} foto(s)…</span>` : ""}
           ${CAMERA ? `<button type="button" class="btn sm" data-re="camera">${ic("camera", "sm")}Tirar foto</button>` : ""}
@@ -6250,7 +6267,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     });
     const save = async () => {
       const err = $("[data-err]", dlg);
-      if (!R.name.trim()) { err.hidden = false; err.textContent = "Dê um nome ao cômodo."; return; }
+      if (!R.name.trim()) { err.hidden = false; err.textContent = "Dê um nome ao cômodo."; recusar($("#re-name", dlg)); return; }
       if (R.uploading) { toast("Espere as fotos terminarem de enviar."); return; }
       try {
         const res = await API.put(`api/rooms/${encodeURIComponent(id)}`, { name: R.name.trim(), code: R.code.trim().toUpperCase(), photos: R.photos, cover: R.cover });
@@ -6298,7 +6315,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   // sobe até quem grava. Pelo ponteiro (o dedo e o mouse), como o `_dragStart` do ResolvIA; com o foco na alça, as setas para
   // cima e para baixo andam uma posição (`teclado: true`).
   function alca(grupo, nome) {
-    return `<button type="button" class="btn ghost icon sm grip" data-arrasta="${grupo}" aria-label="Arrastar ${esc(nome)}" title="Arrastar para mudar a ordem">${ic("grip", "sm")}</button>`;
+    return `<button type="button" class="btn ghost icon sm grip" data-arrasta="${grupo}" tabindex="-1" aria-label="Arrastar ${esc(nome)}" title="Arrastar para mudar a ordem">${ic("grip", "sm")}</button>`;
   }
   const moverEm = (arr, de, para) => { const [x] = arr.splice(de, 1); arr.splice(para, 0, x); return arr; };
   const linhasDe = (linha, g) => [...linha.parentElement.children].filter((x) => x.hasAttribute("data-ordem") && x.querySelector(`.grip[data-arrasta="${g}"]`));
@@ -6428,7 +6445,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (opts.length === 1) { openEditor({ room: { item: rid, bem: bensId(), cons: consId() }[opts[0][0]], cat: opts[0][0] === "item" ? cat : "" }); return; } // uma opção só: direto nela, sem um menu de uma linha
     const entry = openDialog({
       cls: "modal narrow", label: "Adicionar",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("plus", `Adicionar`)}</h2><button class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("plus", `Adicionar`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b" style="padding:8px 12px 16px"><ul class="opts" style="border-top:0">
           ${opts.map(([go, icon, title, sub], i) => `<li style="padding:0;border:0"><button class="rrow nocode" data-go="${go}" style="grid-template-columns:auto 1fr;padding:14px 8px${i === opts.length - 1 ? ";border-bottom:0" : ""}">${ic(icon, "lg")}<span class="rn">${title}<small style="display:block;margin:2px 0 0">${sub}</small></span></button></li>`).join("")}
         </ul></div></div>`,
@@ -6476,7 +6493,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   async function openBackups() {
     const entry = openDialog({
       cls: "modal narrow", label: "Backups",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("archive", "Backups")}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("archive", "Backups")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b" data-slot="bks"><p class="muted" style="margin:0">Carregando…</p></div></div>`,
     });
     const slot = $('[data-slot="bks"]', entry.dlg);
@@ -6499,7 +6516,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   async function openVersions() {
     const entry = openDialog({
       cls: "modal narrow", label: "Versões anteriores",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("archive-restore", `Versões anteriores`)}</h2><button type="button" class="btn ghost icon" data-x aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("archive-restore", `Versões anteriores`)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b" data-slot="versions"><p class="muted" style="margin:0">Carregando…</p></div></div>`,
     });
     const slot = $('[data-slot="versions"]', entry.dlg);

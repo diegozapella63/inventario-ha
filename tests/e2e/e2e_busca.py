@@ -97,11 +97,15 @@ async def body(r, p):
 
     # -- zonas: desligadas, a zona não entra na busca; ligadas, entra e aparece na linha
     await query(pg, "bancada")
-    r.check(await pg.locator("#view .empty").count() == 1 and "Nome, marca ou detalhe" == await pg.get_attribute('[data-input="search-q"]', "placeholder"),
+    r.check(await pg.locator("#view .empty").count() == 1 and "Procurar por nome, marca ou detalhe" == await pg.get_attribute('[data-input="search-q"]', "aria-label"),
             "zonas desligadas: Bancada (só zona) não acha nada")
     r.api("PUT", "api/settings", {"zones": True})
     await r.open(pg, "#/buscar?q=bancada", ".ssum")
-    r.eq(await pg.get_attribute('[data-input="search-q"]', "placeholder"), "Nome, marca, detalhe ou zona", "zonas ligadas: a busca diz que acha pela zona")
+    r.eq(await pg.get_attribute('[data-input="search-q"]', "aria-label"), "Procurar por nome, marca, detalhe ou zona", "zonas ligadas: a busca diz que acha pela zona")
+    # 1.137.0 (o PADROES.md, «Toda busca igual»): dentro, só «Procurar», e o fundo cinza dos campos de busca
+    r.eq(await pg.get_attribute('[data-input="search-q"]', "placeholder"), "Procurar", "1.137.0: só Procurar dentro")
+    fundo = await pg.evaluate("[getComputedStyle(document.querySelector('[data-input=\"search-q\"]')).backgroundColor, getComputedStyle(document.querySelector('.panel, .card, .sec') || document.body).backgroundColor]")
+    r.check(fundo[0] != "rgb(255, 255, 255)", f"1.137.0: a busca no cinza dos campos ({fundo})")
     r.eq(sorted(await pg.evaluate(NAMES)), ["Cafeteira espresso", "Chaleira elétrica de inox", "Fruteira de madeira"], "zonas ligadas: Bancada acha os itens da bancada")
     z = await pg.evaluate("[...document.querySelectorAll('#view .irow .z')].map(e => [e.textContent, e.querySelector('mark') && e.querySelector('mark').textContent])")
     r.check(z and all(x == ["Cozinha, Bancada", "Bancada"] for x in z), f"a linha mostra cômodo e zona, com a zona destacada ({z[:1]})")

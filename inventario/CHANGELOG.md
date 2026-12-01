@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.137.0
+
+- Toda busca tem o mesmo jeito: o fundo cinza dos campos de busca, a lupa dentro e o X no fim. Dentro dela está escrito só **Procurar** (no Agora, no Buscar, num cômodo, na barra lateral, nas Configurações, nas listas, nas Pesquisas da IA e nas janelas).
+- O que não pode ficar vazio tem a borda na cor do app: o nome de um item, de um cômodo, de uma categoria e de uma tarefa, e o valor de uma venda. Salvar sem ele deixa a borda vermelha até você escrever; no computador, o cursor vai para ele, e no celular o teclado não abre mais sozinho.
+- No computador, o Tab não para mais no **Abrir tudo** e no **Fechar tudo**, no X das janelas (o Esc fecha), na alça de arrastar nem na lixeira de uma linha (os apps detectados, a Memória da IA e as fotos de um cômodo).
+
 ## 1.136.1
 
 - No computador, a barra de rolagem ficou fina e discreta, sem as setas, na cor do tema.

@@ -79,7 +79,7 @@ async def body(r, p):
     await r.open(pg, "#/pesquisas/recursos", "#p-news-rec")
     await pg.wait_for_selector(busca, timeout=8000)
     r.check(await pg.locator("#p-news-rec .nlist > li").count() == 7 and await pg.locator(busca).is_visible(), "com mais de 6, a busca")
-    r.eq(await pg.get_attribute(busca, "placeholder"), "Buscar eletrônico", "o nome da busca")
+    r.eq((await pg.get_attribute(busca, "placeholder"), await pg.get_attribute(busca, "aria-label")), ("Procurar", "Procurar eletrônico"), "o nome da busca (1.137.0: só Procurar dentro)")
     await pg.fill(busca, "smart tv")
     r.eq(await pg.evaluate("[...document.querySelectorAll('#p-news-rec .nlist > li:not([hidden]) .nb b')].map(b => b.textContent)"), [tv[0]], "pelo nome")
     sala = await pg.evaluate("[...document.querySelectorAll('#p-news-rec .nlist > li')].filter(li => /Sala/.test(li.dataset.busca)).length")

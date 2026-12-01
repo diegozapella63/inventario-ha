@@ -65,7 +65,7 @@ async def body(r, p):
     busca = '[data-busca-de="news-list"]'
     total = await pg.locator("#p-news-list .nlist > li").count()
     r.check(total > 6 and await pg.locator(busca).is_visible(), f"com mais de 6, a busca ({total})")
-    r.eq(await pg.get_attribute(busca, "placeholder"), "Buscar equipamento", "o nome da busca")
+    r.eq((await pg.get_attribute(busca, "placeholder"), await pg.get_attribute(busca, "aria-label")), ("Procurar", "Procurar equipamento"), "o nome da busca (1.137.0: só Procurar dentro)")
     await pg.fill(busca, "lampada")
     vis = await pg.evaluate("[...document.querySelectorAll('#p-news-list .nlist > li:not([hidden]) .nb b')].map(b => b.textContent)")
     r.eq(vis, ["Lâmpada inteligente Wi-Fi LX10"], "pelo nome, sem acento")

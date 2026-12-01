@@ -117,7 +117,10 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   Enter ou o Espaço escolhe: para o lado, a opção do lado; para cima e para baixo, a da linha de cima ou de baixo, na
   mesma coluna (o dono: "tecla para cima e para baixo deveria de fato subir e descer a linha"), e sem linha ali, o campo
   de antes ou o seguinte; os títulos que fecham e abrem (seções, campos, grupos, Filtros, Agrupar por) ficam fora do
-  Tab; numa busca com a lista de resultados embaixo (o dono: "quando eu escrevo tipo balança e aperto para seta para
+  Tab; também ficam fora o **Abrir tudo** e o **Fechar tudo** (o dono: "o tab nunca deve focar nestes caras, em todos os
+  apps"), o X que fecha a janela (o dono: "e nem no X em todos apps, já que o ESC vai esse papel"), a alça de arrastar e
+  a lixeira sozinha de uma linha (o dono: "nunca deve focar nesses botões de arrastar e soltar e esses de excluir nunca
+  focar"): `tabindex="-1"` neles; o mouse e o dedo continuam iguais, e o Esc fecha a janela; numa busca com a lista de resultados embaixo (o dono: "quando eu escrevo tipo balança e aperto para seta para
   baixo, deveria navegar entre os itens, o tab não pode navegar dentro deles e sim somente ir para a próxima"), a seta para
   baixo vai do campo ao primeiro resultado, as setas andam entre eles (para cima no primeiro, volta ao campo) e o Tab pula
   a lista (o app marca a lista com `data-resultados`); depois de a tela ser desenhada de novo, o foco volta para o mesmo botão. Atalhos (o dono: "se eu apertar f2 ele
@@ -229,6 +232,13 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   abaixo de um campo e é dele (um aviso, os botões dele) fecha junto. O título de cada campo da janela é igual em todos os
   apps (o dono: "padronizar a fonte"): 14 px, peso 500, na cor secundária, com o ícone de 18 px na cor do app; as
   escolhas em botões também em 14 px.
+- **Campo obrigatório** (o dono: "campos obrigatórios deve ter talvez uma borda diferente, isso vale para todos os apps";
+  "o foco deve ir para o campo obrigatório quando rodado em desktop, no celular nunca ir para o campo automático, pois isso
+  iria disparar o teclado do celular"): o campo que o Salvar recusa vazio (o nome, o título, o item, a descrição, o valor)
+  tem `aria-required="true"` e a borda na cor do app, misturada com a cor de sempre da borda, com a mesma espessura. Salvar
+  com ele vazio: o aviso de sempre e a borda vermelha, o vermelho do Apagar (`aria-invalid="true"`, que sai assim que a
+  pessoa escreve); no computador (`(hover: hover) and (pointer: fine)`), o foco vai para ele, já à vista; no celular,
+  nunca o foco (abriria o teclado): só a borda vermelha e, se ele está fora da tela, a rolagem até ele.
 - **Mudanças sem salvar** (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo descartar
   sem salvar ou salvar as alterações"): numa janela com **Salvar**, mudou algo e tocou no X, no Cancelar, fora da janela ou
   no Voltar: a pergunta «Salvar as mudanças?», com **Descartar** (vermelho) e **Salvar**. Tocar fora da pergunta continua
@@ -311,6 +321,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   também com o teclado fechado, e some com o campo vazio; um toque limpa o campo e a lista volta inteira. Onde o app não
   desenha um X próprio, é o do próprio campo (`input type="search"`), pintado igual em todos os apps: o X cinza, com 36 px
   de toque.
+- **Toda busca igual** (o dono: "falta de padrão dos buscar, coloca nos padrões que o buscar deve ser aquele com fundo
+  mais cinza, isso vale para todos os apps"; "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"): todo
+  campo de busca, de qualquer tela, da barra lateral e das janelas, tem o visual do **Procurar** das Configurações: o
+  fundo cinza dos campos do app, a borda e os cantos deles, a lupa dentro à esquerda e o X no fim. Dentro do campo, só
+  «Procurar»; o nome para o leitor de tela (`aria-label`) pode dizer o quê («Procurar nos blocos»).
 - **Abrir tudo e Fechar tudo** (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO,
   no resolvia isso vale para dentro das listas, vale para o agora, o buscar"; nos Gráficos também; no CorrerIA, "quadros,
   rondas, gráficos, editar rondas, editar quadros"): na cor do app, sem caixa, com o ícone: **Fechar tudo** com algum

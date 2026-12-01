@@ -200,7 +200,8 @@ kbd { font: 500 12px/1 var(--font); color: var(--muted); border: 1px solid var(-
 .side-h span { font-size: 13px; color: var(--muted); }
 .side-rooms { display: grid; gap: 1px; }
 /* 1.136.0: o Procurar dos cômodos da barra lateral, como o do ResolvIA e do CorrerIA */
-.side-busca { display: flex; align-items: center; gap: 8px; margin: 0 4px 8px; padding: 0 10px; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: var(--surface); }
+.side-busca { display: flex; align-items: center; gap: 8px; margin: 0 4px 8px; padding: 0 10px; min-height: 40px; border: 1px solid var(--line-2); border-radius: var(--r); color: var(--muted); background: var(--surface-2); }
+.side-busca:focus-within { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
 .side-busca input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); outline: none; }
 .side-room[hidden], .side-vazio[hidden] { display: none !important; }
 .side-vazio { margin: 4px 10px 8px; font-size: 13px; color: var(--muted); }
@@ -323,6 +324,16 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
 .input:hover, .select:hover, .textarea:hover { border-color: var(--muted); }
 .input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
 .input[aria-invalid="true"] { border-color: var(--danger); }
+/* 1.137.0 (o PADROES.md, «Campo obrigatório»; o dono: "campos obrigatórios deve ter talvez uma borda diferente"): o campo
+   que o Salvar recusa vazio tem a borda na cor do app, misturada com a de sempre, com a mesma espessura; recusado
+   (aria-invalid), a borda vermelha, a do Apagar, até a pessoa escrever (com o foco, o contorno também vermelho) */
+.input[aria-required="true"] { border-color: color-mix(in srgb, var(--tag-edge) 55%, var(--line-2)); }
+.input[aria-required="true"][aria-invalid="true"] { border-color: var(--danger); }
+.input[aria-invalid="true"]:focus-visible { outline-color: var(--danger); }
+/* 1.137.0 (o PADROES.md, «Toda busca igual»; o dono: "o buscar deve ser aquele com fundo mais cinza, isso vale para todos
+   os apps"): todo campo de busca (o Procurar das Configurações, a busca do Agora, a do Buscar, a de um cômodo, as das
+   listas e das janelas) com o fundo cinza, a borda e os cantos dos campos e a lupa dentro, à esquerda */
+.input[type="search"] { background: var(--surface-2); border-radius: var(--r); }
 .textarea { height: auto; min-height: 92px; padding: 10px 12px; resize: vertical; line-height: 1.45; }
 .select {
   padding-right: 36px; cursor: pointer;
@@ -590,7 +601,7 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
 .hero-side { display: grid; gap: 20px; min-width: 0; }
 .homesearch { position: relative; margin: 0; }
 .homesearch .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-.homesearch .input { height: 50px; padding-left: 44px; font-size: 17px; border-radius: 10px; }
+.homesearch .input { height: 50px; padding-left: 44px; font-size: 17px; border-radius: var(--r); }
 .homesearch kbd { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
 @media (pointer: coarse) { .homesearch kbd { display: none; } }
 
@@ -806,7 +817,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .sbar .busca-linha > .q { flex: 1; min-width: 0; margin: 0; }
 .sbar .q { position: relative; }
 .sbar .q .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-.sbar .q .input { height: 52px; padding-left: 46px; padding-right: 44px; font-size: 18px; border-radius: 10px; }
+.sbar .q .input { height: 52px; padding-left: 46px; padding-right: 44px; font-size: 18px; border-radius: var(--r); }
 .sbar .q .clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
 /* 1.80.0: Buscar › Filtros: o título dos filtros (como nos outros apps), que fecha e abre num toque */
 .filtros-h { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 500; font-size: 15px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }

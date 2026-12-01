@@ -190,7 +190,7 @@ dialog.ss-wrap::backdrop{background:transparent}
     sheet.setAttribute("role", "dialog");
     sheet.setAttribute("aria-modal", "true");
     if (title) sheet.setAttribute("aria-label", title);
-    sheet.innerHTML = `<div class="ss-grab"></div><div class="ss-head"><span class="ss-ic" aria-hidden="true">${iconOf(sel)}</span><b></b><button type="button" class="ss-x" aria-label="Fechar">${ICON_X}</button></div><div class="ss-list" role="listbox"></div>`;
+    sheet.innerHTML = `<div class="ss-grab"></div><div class="ss-head"><span class="ss-ic" aria-hidden="true">${iconOf(sel)}</span><b></b><button type="button" class="ss-x" tabindex="-1" aria-label="Fechar">${ICON_X}</button></div><div class="ss-list" role="listbox"></div>`;
     sheet.querySelector(".ss-head b").textContent = title;
     const list = sheet.querySelector(".ss-list");
     let selectedBtn = null;

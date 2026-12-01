@@ -27,7 +27,8 @@
    data-sem-dobrar fica como está.
    O arquivo põe o ícone e o nome: com algum aberto, «Fechar tudo»; com todos fechados, «Abrir tudo». Com menos de dois
    títulos à vista, o botão fica escondido (data-min="1": com um já aparece, como nos grupos de uma lista). O toque toca em cada título que precisa mudar, e o app fecha, abre e guarda no
-   aparelho como faria com o toque da pessoa. */
+   aparelho como faria com o toque da pessoa. O Tab não para nele (o dono: "o tab nunca deve focar nestes caras, em todos
+   os apps"): o arquivo põe tabindex="-1" em todo botão; o mouse e o dedo continuam iguais. */
 (function () {
   if (typeof window === "undefined" || window.dobrarTudo) return;
   const SVG = (d) => `<svg class="dt-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -60,6 +61,7 @@
         const b = document.createElement("button");
         b.type = "button";
         b.className = "dobrar-tudo";
+        b.tabIndex = -1;
         b.hidden = true;
         b.setAttribute("data-cabecas", r.cabecas);
         b.setAttribute("data-escopo", "^" + r.janela);
@@ -79,6 +81,7 @@
       const nome = fechar ? "Fechar tudo" : "Abrir tudo";
       const esconder = hs.length < (Number(b.getAttribute("data-min")) || 2);
       if (b.hidden !== esconder) b.hidden = esconder;
+      if (b.getAttribute("tabindex") !== "-1") b.setAttribute("tabindex", "-1");
       if (b.getAttribute("data-estado") !== (fechar ? "fechar" : "abrir")) {
         b.setAttribute("data-estado", fechar ? "fechar" : "abrir");
         b.innerHTML = `${fechar ? FECHAR : ABRIR}<span class="dt-l">${nome}</span>`;
