@@ -36,7 +36,9 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
 
 1. `git pull --rebase` antes de começar: outras sessões também publicam.
 2. Servidor só com o que já vem: biblioteca padrão do Python ou módulos do Node (o Lit fica em `frontend/vendor`).
-3. Teste para toda mudança e todo erro corrigido (o teste que pegaria o erro); a cobertura fica acima de 95% das linhas.
+3. Teste para toda mudança e todo erro corrigido (o teste que pegaria o erro). **A cobertura mínima é 95% em tudo** (o
+   dono: "o minimo para tudo deve ser 95%"): das linhas, dos caminhos e das funções, no servidor e na tela, em cada app;
+   o GitHub reprova abaixo disso. Onde a ferramenta do app só mede as linhas (os apps em Python), as linhas.
 4. Versão num lugar só, o `config.yaml` (no GerencIA, o `tools/versao.py` escreve os três lugares). Correção = patch
    (1.2.3 → 1.2.4); novidade = minor (1.2.x → 1.3.0).
 5. `CHANGELOG.md`: começa com `# Mudanças`; a seção nova no topo, em português, do ponto de vista de quem usa.
