@@ -2,11 +2,11 @@
 Python da família; quem junta e imprime é o tools/cobertura_tela.py de cada app.
 
 Com COBERTURA_TELA=<pasta> no ambiente, ligar() faz cada página que os testes abrem (Browser.new_page e
-BrowserContext.new_page) ligar a cobertura precisa do V8 pelo CDP (Profiler.startPreciseCoverage com callCount e
-detailed). Ao fechar a página (ou o contexto, o navegador, o Playwright) e antes de ela trocar de documento (goto,
-reload, go_back, go_forward, set_content: o V8 não guarda a conta do script de antes), a cobertura de cada script dela
-vai para <pasta>/<pid>-<n>.json, e o código de cada script, uma vez só, para <pasta>/fontes/<hash>.js. Sem a variável,
-nada muda.
+BrowserContext.new_page, na API síncrona e na assíncrona do Playwright) ligar a cobertura precisa do V8 pelo CDP
+(Profiler.startPreciseCoverage com callCount e detailed). Ao fechar a página (ou o contexto, o navegador, o Playwright)
+e antes de ela trocar de documento (goto, reload, go_back, go_forward, set_content: o V8 não guarda a conta do script
+de antes), a cobertura de cada script dela vai para <pasta>/<pid>-<n>.json, e o código de cada script, uma vez só,
+para <pasta>/fontes/<hash>.js. Sem a variável, nada muda.
 
 juntar() junta as páginas de todos os testes e conta, em cada arquivo da tela, como o c8 e o node --test contam:
 - funções: as do V8 (menos o próprio script); coberta se alguma página a chamou;
@@ -21,10 +21,15 @@ import re
 import threading
 
 _PASTA = None
-_ABERTAS = {}  # id(página) -> [página, sessão CDP, {scriptId: script}]
+_ABERTAS = {}  # id(página) -> [página, sessão CDP, {scriptId: script}] (a API síncrona)
+_ABERTAS_A = {}  # o mesmo, na API assíncrona
 _TRAVA = threading.Lock()
 _N = [0]
 _FONTES = set()  # os hashes já gravados em fontes/
+_LIGAR = ("Debugger.enable", None), ("Debugger.setSkipAllPauses", {"skip": True}), ("Profiler.enable", None), \
+    ("Profiler.startPreciseCoverage", {"callCount": True, "detailed": True})
+# ir para outro endereço (e recarregar) troca o documento: o V8 não guarda a conta do script de antes, que é colhida já
+_TROCAM = ("goto", "reload", "go_back", "go_forward", "set_content")
 
 
 def ligar(pasta=None):
@@ -36,6 +41,11 @@ def ligar(pasta=None):
     _PASTA = os.path.abspath(pasta)
     os.makedirs(os.path.join(_PASTA, "fontes"), exist_ok=True)
     _FONTES.update(f[:-3] for f in os.listdir(os.path.join(_PASTA, "fontes")))
+    _ligar_sync()
+    _ligar_async()
+
+
+def _ligar_sync():
     from playwright.sync_api import Browser, BrowserContext, Page, Playwright
 
     def nova(orig):
@@ -58,8 +68,35 @@ def ligar(pasta=None):
     BrowserContext.close = antes(BrowserContext.close, lambda ctx: list(ctx.pages))
     Browser.close = antes(Browser.close, lambda nav: [pg for ctx in nav.contexts for pg in ctx.pages])
     Playwright.stop = antes(Playwright.stop, lambda _pw: [par[0] for par in list(_ABERTAS.values())])
-    # ir para outro endereço (e recarregar) troca o documento: o V8 não guarda a conta do script de antes, que é colhida já
-    for m in ("goto", "reload", "go_back", "go_forward", "set_content"):
+    for m in _TROCAM:
+        setattr(Page, m, antes(getattr(Page, m), lambda pg: [pg], fechar=False))
+
+
+def _ligar_async():
+    """O mesmo na API assíncrona do Playwright (os testes de tela do InventarIA e do EconomIA)."""
+    from playwright.async_api import Browser, BrowserContext, Page, Playwright
+
+    def nova(orig):
+        async def nova_pagina(self, *a, **kw):
+            pg = await orig(self, *a, **kw)
+            await _comecar_a(pg)
+            return pg
+        return nova_pagina
+
+    def antes(orig, paginas, fechar=True):
+        async def colher_antes(self, *a, **kw):
+            for pg in paginas(self):
+                await _guardar_a(pg, fechar)
+            return await orig(self, *a, **kw)
+        return colher_antes
+
+    Browser.new_page = nova(Browser.new_page)
+    BrowserContext.new_page = nova(BrowserContext.new_page)
+    Page.close = antes(Page.close, lambda pg: [pg])
+    BrowserContext.close = antes(BrowserContext.close, lambda ctx: list(ctx.pages))
+    Browser.close = antes(Browser.close, lambda nav: [pg for ctx in nav.contexts for pg in ctx.pages])
+    Playwright.stop = antes(Playwright.stop, lambda _pw: [par[0] for par in list(_ABERTAS_A.values())])
+    for m in _TROCAM:
         setattr(Page, m, antes(getattr(Page, m), lambda pg: [pg], fechar=False))
 
 
@@ -68,12 +105,22 @@ def _comecar(pg):
         cdp = pg.context.new_cdp_session(pg)
         scripts = {}
         cdp.on("Debugger.scriptParsed", lambda e: scripts.__setitem__(e["scriptId"], e))
-        cdp.send("Debugger.enable")
-        cdp.send("Debugger.setSkipAllPauses", {"skip": True})
-        cdp.send("Profiler.enable")
-        cdp.send("Profiler.startPreciseCoverage", {"callCount": True, "detailed": True})
+        for metodo, params in _LIGAR:
+            cdp.send(metodo, params)
         _ABERTAS[id(pg)] = [pg, cdp, scripts]
     except Exception:  # noqa: BLE001 (um navegador sem o CDP, como o Firefox: fica sem a medida)
+        pass
+
+
+async def _comecar_a(pg):
+    try:
+        cdp = await pg.context.new_cdp_session(pg)
+        scripts = {}
+        cdp.on("Debugger.scriptParsed", lambda e: scripts.__setitem__(e["scriptId"], e))
+        for metodo, params in _LIGAR:
+            await cdp.send(metodo, params)
+        _ABERTAS_A[id(pg)] = [pg, cdp, scripts]
+    except Exception:  # noqa: BLE001
         pass
 
 
@@ -87,23 +134,61 @@ def _guardar(pg, fechar=True):
         cobertura = cdp.send("Profiler.takePreciseCoverage")["result"]
     except Exception:  # noqa: BLE001
         return
+    fontes = {}
+    for sid in _faltam(cobertura, scripts):
+        try:
+            fontes[sid] = cdp.send("Debugger.getScriptSource", {"scriptId": sid})["scriptSource"]
+        except Exception:  # noqa: BLE001
+            pass
+    _escrever(cobertura, scripts, fontes)
+
+
+async def _guardar_a(pg, fechar=True):
+    par = _ABERTAS_A.pop(id(pg), None) if fechar else _ABERTAS_A.get(id(pg))
+    if not par or pg.is_closed():
+        return
+    _, cdp, scripts = par
+    try:
+        cobertura = (await cdp.send("Profiler.takePreciseCoverage"))["result"]
+    except Exception:  # noqa: BLE001
+        return
+    fontes = {}
+    for sid in _faltam(cobertura, scripts):
+        try:
+            fontes[sid] = (await cdp.send("Debugger.getScriptSource", {"scriptId": sid}))["scriptSource"]
+        except Exception:  # noqa: BLE001
+            pass
+    _escrever(cobertura, scripts, fontes)
+
+
+def _da_tela(s, scripts):
+    """(endereço, hash) de um script da página que conta (os de um endereço http); senão None."""
+    info = scripts.get(s["scriptId"]) or {}
+    url = s.get("url") or info.get("url") or ""
+    return (url, info["hash"]) if url.startswith("http") and info.get("hash") else None
+
+
+def _faltam(cobertura, scripts):
+    """Os scripts cujo código ainda não está em fontes/."""
+    return [s["scriptId"] for s in cobertura if (x := _da_tela(s, scripts)) and x[1] not in _FONTES]
+
+
+def _escrever(cobertura, scripts, fontes):
     saida = []
     for s in cobertura:
-        info = scripts.get(s["scriptId"]) or {}
-        url = s.get("url") or info.get("url") or ""
-        if not url.startswith("http") or not info.get("hash"):
+        x = _da_tela(s, scripts)
+        if not x:
             continue
-        h = info["hash"]
+        url, h = x
         if h not in _FONTES:
-            try:
-                fonte = cdp.send("Debugger.getScriptSource", {"scriptId": s["scriptId"]})["scriptSource"]
-            except Exception:  # noqa: BLE001
+            if s["scriptId"] not in fontes:
                 continue
             caminho = os.path.join(_PASTA, "fontes", h + ".js")
             with open(caminho + ".tmp", "w", encoding="utf-8", newline="", errors="surrogatepass") as f:
-                f.write(fonte)
+                f.write(fontes[s["scriptId"]])
             os.replace(caminho + ".tmp", caminho)
             _FONTES.add(h)
+        info = scripts.get(s["scriptId"]) or {}
         saida.append({"url": url, "fonte": h, "linha0": info.get("startLine", 0), "coluna0": info.get("startColumn", 0),
                       **_resumir(s["functions"])})
     if not saida:
