@@ -8,7 +8,6 @@ from e2e_lib import main
 FOCO = """(() => { const a = document.activeElement; if (!a) return null;
   if (a.closest('#results')) return 'res:' + (a.querySelector('b, .nm, .iname') || a).textContent.trim();
   return a.dataset.input || a.id || a.dataset.v || a.tagName; })()"""
-POS = "(() => { const r = document.activeElement.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; })()"
 
 
 async def body(r, p):
@@ -68,15 +67,29 @@ async def body(r, p):
     # -- as setas para cima e para baixo nas escolhas do Cômodo
     pk = pg.locator("#f-room-g button")
     n = await pk.count()
-    await pk.first.focus()
-    x0, y0 = await pg.evaluate(POS)
     # qual opção tem o foco (a posição muda se a janela rola um pouco ao descer)
     QUAL = "[...document.querySelectorAll('#f-room-g button')].indexOf(document.activeElement)"
+    # no GitHub a janela ainda se desenhava de novo logo depois de abrir e o foco caía fora (o índice -1): põe de novo
+    for _ in range(20):
+        await pk.first.focus()
+        await pg.wait_for_timeout(150)
+        if await pg.evaluate(QUAL) >= 0:
+            break
     i0 = await pg.evaluate(QUAL)
+    r.check(i0 >= 0, f"o foco numa opção do Cômodo ({i0})")
+    # a esperada: na primeira linha abaixo, a de centro mais perto (os botões têm larguras diferentes, e com as letras
+    # do GitHub a mais perto pode ficar a mais de 40 px; a conta é feita antes, com a tela parada)
+    ESPERADA = """(() => { const L = [...document.querySelectorAll('#f-room-g button')];
+      const m = (b) => { const q = b.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2, q.height]; };
+      const [cx, cy, h] = m(document.activeElement);
+      const abaixo = L.map((b, i) => [i, ...m(b)]).filter((v) => v[2] > cy + h / 2);
+      if (!abaixo.length) return -1;
+      const y = Math.min(...abaixo.map((v) => v[2]));
+      return abaixo.filter((v) => Math.abs(v[2] - y) < h / 2).sort((u, v) => Math.abs(u[1] - cx) - Math.abs(v[1] - cx))[0][0]; })()"""
+    esperada = await pg.evaluate(ESPERADA)
     await pg.keyboard.press("ArrowDown")
-    x1, y1 = await pg.evaluate(POS)
-    dentro = await pg.evaluate("!!document.activeElement.closest('#f-room-g')")
-    r.check(dentro and y1 > y0 and abs(x1 - x0) < 40, f"no Cômodo, a seta para baixo vai à opção da linha de baixo, na mesma coluna ({n} opções)")
+    i1 = await pg.evaluate(QUAL)
+    r.check(esperada >= 0 and i1 == esperada, f"no Cômodo, a seta para baixo vai à opção da linha de baixo, na mesma coluna ({n} opções; {i0} → {i1}, esperada {esperada})")
     await pg.keyboard.press("ArrowUp")
     r.eq(await pg.evaluate(QUAL), i0, "a seta para cima volta à de cima")
     await pg.keyboard.press("ArrowUp")
