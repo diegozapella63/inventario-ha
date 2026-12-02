@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.140.3
+
+- Correção: no **Pôr à venda**, o Enter no **Preço pedido** (ou no Outro percentual) salva, como nas outras janelas.
+
 ## 1.140.2
 
 - Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.

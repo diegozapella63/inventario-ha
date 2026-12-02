@@ -1661,6 +1661,9 @@ function recusar(campo, win = window) {
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
+    // 1.140.3 (o PADROES.md: "O Enter salva quando o campo é de uma linha só"): o formulário tem dois campos de texto e o botão
+    // fora dele, então o navegador não envia sozinho; o Enter num campo de uma linha (o Preço pedido, o Outro percentual) salva
+    form.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target.matches("input:not([type=radio]):not([type=checkbox])")) { e.preventDefault(); go(); } });
     guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
     entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
   }
