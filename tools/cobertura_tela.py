@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Cobertura da tela do InventarIA (inventario/app/web/*.js): linhas, caminhos e funções, pelos testes que desenham a
 tela no Chromium (os visuais, tests/e2e/e2e_*.py, pelo tests/e2e/run.sh). A medida é a do tests/cobertura_tela.py (o V8
-pelo CDP, igual em todos os apps em Python da família); aqui os testes usam o Playwright assíncrono, e quem liga a medida
-em cada página é o tests/e2e/e2e_lib.py (com COBERTURA_TELA=<pasta> no ambiente).
+pelo CDP, igual em todos os apps em Python da família): com COBERTURA_TELA=<pasta> no ambiente, o tests/e2e/e2e_lib.py
+importa o tests/cobertura_tela.py, que liga a medida em cada página (aqui, pela API assíncrona do Playwright).
 
     python3 tools/cobertura_tela.py                   roda os testes visuais e mostra a tabela
     python3 tools/cobertura_tela.py e2e_itens e2e_mais    só esses
