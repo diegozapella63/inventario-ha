@@ -59,7 +59,7 @@ async def main():
         await pg.route("**/api/ai/identify", fake_ai)
         await pg.goto(BASE + "#/c/escritorio")
         await pg.wait_for_selector(".rhead")
-        await pg.click('.rhead-actions [data-act="catalog"]')
+        await pg.click('.top-actions [data-act="catalog"]')  # 1.138.0: o Catalogar fica no alto, no .top-actions
         await pg.wait_for_selector('[data-ct="roomphoto"]')
         await pg.click('[data-ct="roomphoto"]')
         await pg.wait_for_selector(".pick label")
