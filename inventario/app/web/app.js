@@ -1829,6 +1829,9 @@ function recusar(campo, win = window) {
     // como o Prazo da Nova tarefa (o calHtml); escolhido o dia, ele fica no botão e o mês fecha. Até amanhã, como o servidor
     const cal = calendario($("[data-vd-cal]", dlg), { ate: diaMais(1), aoEscolher: (d) => { $("[data-outra-l]", dlg).textContent = dataCurta(d); err.hidden = true; } });
     dlg.addEventListener("change", (e) => { if (e.target.name === "vd-dia") { if (e.target.value === "outra") cal.abrir(); else cal.fechar(); } err.hidden = true; });
+    // o aviso sai enquanto a pessoa escreve o valor: no celular, sair do campo (o change) no toque numa data encolhia a janela
+    // (presa embaixo) e o toque caía fora da data
+    form.valor.addEventListener("input", () => { err.hidden = true; });
     $("[data-outra]", dlg).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && !cal.aberto && cal.valor) cal.abrir(); });
     setTimeout(() => form.valor.focus(), 50);
     let busy = false;

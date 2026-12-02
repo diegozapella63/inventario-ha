@@ -135,7 +135,7 @@ SAFE_CAT = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")
 SAFE_FILE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(?:jpe?g|png|webp)")
 SAFE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,80}")
 BACKUP_NAME = re.compile(r"[^/\\\x00-\x1f.][^/\\\x00-\x1f]{0,150}\.zip", re.I)  # "inventario (1).zip", "- Cópia.zip"; sem barra nem ponto no começo
-HISTORY_NAME = re.compile(r"inventario-\d{8}-\d{6}\.json")
+HISTORY_NAME = re.compile(r"inventario-(\d{8}-\d{6})(?:-(\d{1,3}))?\.json")  # -2, -3...: outra cópia no mesmo segundo
 HISTORY_REASONS = "motivos.json"  # dentro de history/: por que cada cópia foi feita (antes de importar, antes de restaurar)
 
 log = logging.getLogger("inventario")
@@ -149,6 +149,12 @@ class ApiError(Exception):
 
 def now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def history_order(name: str):
+    """A ordem das versões: a data e a hora do nome e, no mesmo segundo, o número (sem número, a primeira)."""
+    m = HISTORY_NAME.fullmatch(name)
+    return m.group(1), int(m.group(2) or 1)
 
 
 def stamp() -> str:
@@ -599,7 +605,10 @@ class Store:
             return
         if force and now - self.last_snapshot < 5 and os.path.getmtime(DATA_FILE) <= self.last_snapshot:
             return  # a cópia de agora há pouco já tem tudo (ex.: o backup de segurança logo antes de importar)
-        name = f"inventario-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+        base = f"inventario-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+        name, n = f"{base}.json", 2
+        while os.path.exists(os.path.join(HISTORY_DIR, name)):  # outra cópia no mesmo segundo: não passa por cima dela
+            name, n = f"{base}-{n}.json", n + 1
         tmp = os.path.join(HISTORY_DIR, f".{name}.tmp")
         shutil.copyfile(DATA_FILE, tmp)  # copia e só depois dá o nome: desligar no meio não deixa uma versão cortada
         os.replace(tmp, os.path.join(HISTORY_DIR, name))
@@ -629,7 +638,7 @@ class Store:
             return []
         reasons = (read_json_ok(os.path.join(HISTORY_DIR, HISTORY_REASONS), {}) or {}) if details else {}
         out = []
-        for n in sorted(names, reverse=True):
+        for n in sorted(names, key=history_order, reverse=True):
             p = os.path.join(HISTORY_DIR, n)
             info = {"name": n, "size": os.path.getsize(p), "date": datetime.fromtimestamp(os.path.getmtime(p)).astimezone().isoformat(timespec="seconds")}
             if details:  # só as 3 últimas existem: dá para abrir cada uma e contar

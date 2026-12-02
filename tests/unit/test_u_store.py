@@ -249,6 +249,20 @@ class Versoes(UnitBase):
         self.store.snapshot_if_due(force=True, reason="restore")
         self.assertEqual(len(copias()), 2)
 
+    def test_duas_copias_no_mesmo_segundo_ficam_as_duas(self):
+        # a segunda cópia do mesmo segundo ganha o -2 e não passa por cima da primeira (antes, a de antes de restaurar sumia)
+        relogio(self, time.time() - 30)
+        self.store.snapshot_if_due(force=True, reason="import")
+        self.store.create_room({"name": "Depois da cópia"})
+        self.store.snapshot_if_due(force=True, reason="restore")
+        self.assertEqual(len(copias()), 2, copias())
+        lista = self.store.history_list()
+        self.assertEqual([(v["reason"], v["rooms"]) for v in lista], [("restore", 7), ("import", 6)], "as duas, a mais nova primeiro")
+        self.assertTrue(lista[0]["name"].endswith("-2.json"), lista[0]["name"])
+        self.store.create_room({"name": "Mais um"})
+        self.store.snapshot_if_due(force=True, reason="erase")
+        self.assertEqual([v["name"][-7:] for v in self.store.history_list()][:2], ["-3.json", "-2.json"], "a terceira ganha o -3")
+
     def test_guarda_so_history_keep_e_apaga_as_mais_antigas(self):
         r = relogio(self)
         feitas = []

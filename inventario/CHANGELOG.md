@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.140.1
+
+- **Versões anteriores**: duas cópias no mesmo segundo (antes de restaurar e logo antes de começar do zero, por exemplo) ficam as duas. Antes, a segunda passava por cima da primeira, e a versão de antes sumia.
+- **Vendido**, no celular: depois do aviso «Coloque o valor da venda», escrever o valor e tocar em **Outra data** abre o mês na hora. Antes, esse primeiro toque se perdia.
+
 ## 1.140.0
 
 - Nos **Consumíveis**, o **−** e o **+** em volta da duração de cada um: cada toque tira ou põe um dia, e o **Dura até** anda junto. O app grava logo depois do último toque, com o **Desfazer**. No celular estreito, o **⋯** da linha abre o − e o + numa janela.
