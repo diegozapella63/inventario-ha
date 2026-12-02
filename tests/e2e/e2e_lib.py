@@ -38,6 +38,32 @@ SIZES = {  # nome: (largura, altura, celular?)
 }
 
 
+# 1.140.2: no celular, o tecladoCalmo só deixa o app pôr o foco num campo depois do toque nele (nada abre o teclado
+# sozinho); o fill dos testes punha o foco sem tocar, e o texto se perdia. Antes do fill, o toque no campo, como a pessoa faz.
+from playwright.async_api import Locator as _Locator, Page as _Page  # noqa: E402
+
+_loc_fill, _pg_fill = _Locator.fill, _Page.fill
+
+
+async def _loc_fill_toque(self, valor, **kw):
+    try:
+        await self.dispatch_event("pointerdown", {"pointerType": "touch"}, timeout=kw.get("timeout"))
+    except Exception:
+        pass  # o campo que não está na tela: o fill de sempre diz por quê
+    return await _loc_fill(self, valor, **kw)
+
+
+async def _pg_fill_toque(self, seletor, valor, **kw):
+    try:
+        await self.dispatch_event(seletor, "pointerdown", {"pointerType": "touch"}, timeout=kw.get("timeout"))
+    except Exception:
+        pass
+    return await _pg_fill(self, seletor, valor, **kw)
+
+
+_Locator.fill, _Page.fill = _loc_fill_toque, _pg_fill_toque
+
+
 class Run:
     """Um teste visual: conferências, capturas e o app no ar."""
 
