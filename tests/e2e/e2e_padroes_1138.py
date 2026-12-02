@@ -83,7 +83,7 @@ async def body(r, p):
     await r.open(pg, "#/c/sala", ".rhead")
     o = await pg.evaluate(ORDEM)
     r.check(-1 not in o and o == sorted(o), f"a busca, o Agrupar por, as fotos e os grupos, nesta ordem ({o})")
-    r.eq(await pg.locator(".rhead-actions .btn").count(), 1, "embaixo do nome, só o Editar cômodo")
+    r.eq(await pg.locator(".rhead .btn").count(), 0, "embaixo do nome, nenhum botão (o Editar cômodo é o lápis da lista de Cômodos)")
     r.eq([await pg.get_attribute('.top-actions [data-act="item-new"]', "data-room"), await pg.get_attribute('.top-actions [data-act="catalog"]', "data-room")], ["sala", "sala"], "no alto, o Adicionar item e o Catalogar com o cômodo")
     dt = pg.locator("#view .dobrar-tudo")
     if await pg.locator("#view section.zone > .zone-h").count():

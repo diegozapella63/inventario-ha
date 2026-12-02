@@ -1,4 +1,4 @@
-"""Cômodos: a lista, Organizar (ordem), Novo cômodo com código sugerido, a página do cômodo, editar, excluir e as zonas."""
+"""Cômodos: a lista, a ordem pela alça, Novo cômodo com código sugerido, a página do cômodo, editar, excluir e as zonas."""
 import os
 
 from e2e_lib import OVERFLOW, helpers, main
@@ -36,10 +36,7 @@ async def body(r, p):
     r.eq(await pg.get_attribute(".tabbar .tab-add", "aria-label"), "Adicionar", "no Agora, o Adicionar")
     await r.open(pg, "#/comodos", ".ilist.rooms")
 
-    # organizar
-    await pg.click('[data-act="rooms-organize"]')
-    await pg.wait_for_selector(".rooms-hint")
-    # 1.132.0: arrastar e soltar pela alça, no lugar das setas
+    # a ordem: a alça de cada linha (sem o Organizar); 1.132.0: arrastar e soltar, no lugar das setas
     await r.arrastar(pg, '.ilist.rooms li[data-id="sala"] .grip', '.ilist.rooms li[data-id="cozinha"]', acima=False)
     await pg.wait_for_timeout(500)
     r.eq([x["id"] for x in r.data()["rooms"]][:2], ["cozinha", "sala"], "arrastar muda a ordem e grava")
@@ -47,7 +44,6 @@ async def body(r, p):
     await r.arrastar(pg, '.ilist.rooms li[data-id="sala"] .grip', '.ilist.rooms li[data-id="cozinha"]')
     await pg.wait_for_timeout(500)
     r.eq(r.data()["rooms"][0]["id"], "sala", "e volta")
-    await pg.click('[data-act="rooms-organize"]')
 
     # novo cômodo
     await pg.click(".tabbar .tab-add")
@@ -61,8 +57,9 @@ async def body(r, p):
     r.check(await pg.locator("#view .empty").count() == 1, "cômodo vazio convida a adicionar")
     await r.shot(pg, "novo-vazio")
 
-    # editar: nome, código, foto; e excluir vazio
-    await pg.click('.rhead-actions [data-act="room-edit"]')
+    # editar (o lápis da linha, em Cômodos): nome, código, foto; e excluir vazio
+    await r.open(pg, "#/comodos", ".ilist.rooms")
+    await pg.click('[data-act="room-edit"][data-room="area-de-servico"]')
     await pg.wait_for_selector("#re-name")
     await pg.fill("#re-name", "Área")
     await pg.fill("#re-code", "AS")
@@ -74,8 +71,10 @@ async def body(r, p):
     await pg.wait_for_timeout(800)
     room = next(x for x in r.data()["rooms"] if x["id"] == "area-de-servico")
     r.eq((room["name"], room["code"], len(room["photos"])), ("Área", "AS", 1), "editar grava nome, código e foto")
+    await r.open(pg, "#/c/area-de-servico", ".rhead")
     r.check(await pg.locator(".strip .ph img").count() >= 1, "a foto aparece no cômodo")
-    await pg.click('.rhead-actions [data-act="room-edit"]')
+    await r.open(pg, "#/comodos", ".ilist.rooms")
+    await pg.click('[data-act="room-edit"][data-room="area-de-servico"]')
     await pg.wait_for_selector("#re-name")
     await pg.click('[data-re="delete"]')
     await pg.wait_for_selector('[data-r="1"]')
@@ -84,8 +83,8 @@ async def body(r, p):
     r.check(not any(x["id"] == "area-de-servico" for x in r.data()["rooms"]), "excluir um cômodo vazio")
 
     # cômodo com itens: não exclui
-    await r.open(pg, "#/c/varanda", ".rhead")
-    await pg.click('.rhead-actions [data-act="room-edit"]')
+    await r.open(pg, "#/comodos", ".ilist.rooms")
+    await pg.click('[data-act="room-edit"][data-room="varanda"]')
     await pg.wait_for_selector("#re-name")
     await pg.click('[data-re="delete"]')
     t = pg.locator(".toast", has_text="Mova ou apague")
@@ -102,10 +101,8 @@ async def body(r, p):
     tags = await pg.evaluate("[...document.querySelectorAll('#view .irow .mt')].map(e => e.textContent.trim())")
     r.check(tags == sorted(tags), f"Nenhum: itens na ordem dos códigos ({tags[:4]})")
     r.check(await pg.locator(".strip .ph").count() >= 3, "fotos do cômodo no alto")
-    # 1.126.0 (o dono: "Cadê as bordas do botão editar cômodo?"; "coloca o buscar dali lá em cima"): o Editar cômodo com
-    # contorno e o Filtrar logo embaixo do cabeçalho, antes das fotos
-    ed = await pg.evaluate("getComputedStyle(document.querySelector('.rhead-actions [data-act=\"room-edit\"]')).borderTopColor")
-    r.check(ed not in ("rgba(0, 0, 0, 0)", "transparent"), f"1.126.0: o Editar cômodo com contorno ({ed})")
+    # o Filtrar logo embaixo do cabeçalho, antes das fotos (1.126.0); o Editar cômodo saiu do alto (o lápis fica na lista)
+    r.eq(await pg.locator('.rhead [data-act="room-edit"], .rhead-actions').count(), 0, "o cômodo sem o Editar cômodo no alto")
     r.check(await pg.evaluate("(f => !!f && f.previousElementSibling.classList.contains('rhead'))(document.querySelector('#view .filterbar'))"), "1.126.0: o Filtrar logo embaixo do cabeçalho")
     await pg.fill('[data-input="room-filter"]', "tv")
     await pg.wait_for_timeout(300)

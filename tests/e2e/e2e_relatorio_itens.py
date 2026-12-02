@@ -1,0 +1,147 @@
+"""O relatório e os Gráficos, dois pedidos do dono:
+
+- **Mostrar itens** (com o print da tabela de um cômodo: "criar opção lá em cima para mostrar os equipamentos, marcado por
+  padrão"): no alto do relatório, junto do Mostrar fotos e do Baixar PDF, ligado de início; desligado, o relatório fica com
+  o cabeçalho, os números e os gráficos, sem as tabelas dos cômodos, na tela e no PDF (o Baixar PDF leva itens=0), e o
+  Mostrar fotos some. O aparelho lembra; o Mais diz o que o relatório tem. Os três botões do mesmo tamanho: lado a lado no
+  computador, com 280 px; no celular, as duas chaves numa linha e o Baixar PDF embaixo, na largura toda.
+- **O mosaico** (com o print dos gráficos no computador: "os bens cabiam abaixo ali no lado esquerdo, pq ele foi para o
+  final?"): os cartões em duas colunas, cada um na coluna mais curta, na ordem, logo embaixo do anterior da coluna, sem o
+  vão; no fim, as duas colunas terminam juntas. No relatório e nos Gráficos; fechar um cartão refaz o mosaico; no celular,
+  uma coluna. A casa de teste, com um bem inventado."""
+import re
+import zlib
+
+from e2e_lib import OVERFLOW, main
+
+# cada cartão do mosaico: a coluna (o x), o alto e o fim
+CARTOES = """(sel) => [...document.querySelectorAll(sel)].map((c) => { const r = c.getBoundingClientRect();
+  return { id: c.id, x: Math.round(r.left), top: r.top + scrollY, bottom: r.bottom + scrollY, fechada: c.classList.contains('fechada') }; })"""
+
+
+def textos(raw):
+    out = []
+    for m in re.finditer(rb"stream\n(.*?)\nendstream", raw, re.S):
+        try:
+            out.append(zlib.decompress(m.group(1)).decode("latin-1"))
+        except zlib.error:
+            pass
+    return "\n".join(out)
+
+
+def confere_mosaico(r, cs, vao, onde):
+    """Cada cartão, do terceiro em diante, entra na coluna que estava mais curta, logo embaixo do último dela (com o vão);
+    no fim, as duas colunas terminam na mesma linha."""
+    xs = sorted({c["x"] for c in cs})
+    r.eq(len(xs), 2, f"{onde}: duas colunas")
+    fundo = {x: None for x in xs}
+    for k, c in enumerate(cs):
+        if k >= 2:
+            curta = min(xs, key=lambda x: (fundo[x], x))
+            r.check(c["x"] == curta, f"{onde}: {c['id']} na coluna mais curta ({c['x']} e {curta}; {fundo})")
+            r.check(abs(c["top"] - fundo[c["x"]] - vao) <= 2.5, f"{onde}: {c['id']} logo embaixo do anterior da coluna, {vao} px ({c['top'] - fundo[c['x']]:.1f})")
+        fundo[c["x"]] = c["bottom"]
+    r.check(abs(fundo[xs[0]] - fundo[xs[1]]) <= 2.5, f"{onde}: as duas colunas terminam juntas ({fundo})")
+
+
+async def body(r, p):
+    r.start(search=False)
+    area = r.api("POST", "api/rooms", {"kind": "bens"})["room"]
+    r.api("POST", "api/items", {"room": area["id"], "name": "Terreno na serra", "cat": "imoveis", "value": 90000})
+    r.api("POST", "api/items", {"room": area["id"], "name": "Carro de passeio", "cat": "veiculos", "value": 40000})
+    b = await r.browser(p)
+    ctx, pg = await r.page(b, "pc", "light")
+    await r.open(pg, "#/relatorio", ".report")
+
+    # -- Mostrar itens: ligado de início, ao lado do Mostrar fotos e do Baixar PDF, do mesmo tamanho
+    r.check(await pg.is_checked('[data-input="rep-items"]'), "Mostrar itens ligado de início")
+    r.eq(" ".join((await pg.inner_text(".rep-tools")).split()), "Mostrar itens Mostrar fotos Baixar PDF", "no alto: Mostrar itens, Mostrar fotos e Baixar PDF")
+    bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
+    r.check(all(abs(x["width"] - 280) <= 1.5 and abs(x["height"] - bb[0]["height"]) <= 1 and abs(x["y"] - bb[0]["y"]) <= 1 for x in bb),
+            f"computador: os três lado a lado, com 280 px ({[(round(x['x']), round(x['width'])) for x in bb]})")
+    r.eq(await pg.locator(".rep-room").count(), 7, "as tabelas dos 6 cômodos e a dos bens")
+
+    # -- o mosaico dos gráficos: os Bens embaixo das Faixas, à esquerda, sem esperar o fim dos Mais valiosos
+    cs = await pg.evaluate(CARTOES, ".rep-graf > .rep-g")
+    r.eq([c["id"] for c in cs], ["rg-rooms", "rg-cats", "rg-bands", "rg-top", "rg-bens"], "os gráficos na ordem de sempre")
+    confere_mosaico(r, cs, 8, "relatório")
+    g = {c["id"]: c for c in cs}
+    r.check(g["rg-bens"]["x"] == g["rg-bands"]["x"] and g["rg-bens"]["top"] < g["rg-top"]["bottom"],
+            f"os Bens logo embaixo das Faixas, antes do fim dos Mais valiosos ({g['rg-bens']['top']:.0f} e {g['rg-top']['bottom']:.0f})")
+    await r.shot(pg, "relatorio-mosaico", full_page=True)
+
+    # -- desligado: sem as tabelas e sem o Mostrar fotos; os números e os gráficos ficam
+    await pg.uncheck('[data-input="rep-items"]')
+    await pg.wait_for_selector(".rep-room", state="detached")
+    r.eq(await pg.locator(".rep-fotos").count(), 0, "sem os itens, o Mostrar fotos some")
+    r.eq(await pg.locator(".rep-g").count(), 5, "os gráficos ficam")
+    r.eq(await pg.locator(".rtotal > div").count(), 4, "os números ficam")
+    r.eq(await pg.evaluate("document.querySelector('.report').lastElementChild.className"), "marca", "a marca da CorrerIA Code no fim")
+    bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", '[data-act="rep-pdf"]')]
+    r.check(all(abs(x["width"] - 280) <= 1.5 for x in bb) and abs(bb[0]["y"] - bb[1]["y"]) <= 1, "Mostrar itens e Baixar PDF lado a lado, com 280 px")
+    href = await pg.get_attribute('[data-act="rep-pdf"]', "href")
+    r.check("itens=0" in href and "fotos=0" in href, f"o Baixar PDF leva a escolha ({href})")
+    async with pg.expect_download(timeout=30000) as dl:
+        await pg.click('[data-act="rep-pdf"]')
+    with open(await (await dl.value).path(), "rb") as f:
+        raw = f.read()
+    t = textos(raw)
+    r.check(raw.startswith(b"%PDF-") and "(Itens mais valiosos) Tj" in t and "(SAL-001) Tj" not in t and "(Subtotal) Tj" not in t,
+            "o PDF sem as tabelas dos cômodos, com os gráficos")
+    r.eq(int(re.search(rb"/Count (\d+)", raw).group(1)), 1, "o PDF numa página só")
+    await r.shot(pg, "relatorio-sem-itens", full_page=True)
+    await pg.reload()
+    await pg.wait_for_selector(".report")
+    r.check(not await pg.is_checked('[data-input="rep-items"]') and await pg.locator(".rep-room").count() == 0, "o aparelho lembra")
+    await r.open(pg, "#/mais", ".menu-list")
+    r.eq(await pg.evaluate("document.querySelector('.menu-row[href=\"#/relatorio\"] .mb > span').textContent"), "Os números e os gráficos. Baixa em PDF.",
+         "o Mais diz o que o relatório tem")
+    await r.open(pg, "#/relatorio", ".report")
+    await pg.check('[data-input="rep-items"]')
+    await pg.wait_for_selector(".rep-room")
+    r.check(await pg.is_checked('[data-input="rep-photos"]') and await pg.locator(".rep-room td.t img").count() > 0, "ligado de novo: as tabelas, com as fotos")
+    r.check("itens=0" not in await pg.get_attribute('[data-act="rep-pdf"]', "href"), "o PDF com as tabelas de novo")
+
+    # -- os Gráficos: o mesmo mosaico (os Cômodos, as Categorias, os Bens, as Faixas e os Mais valiosos)
+    await r.open(pg, "#/graficos", ".kpis")
+    cs = await pg.evaluate(CARTOES, ".chart-pair > section.panel")
+    r.eq([c["id"] for c in cs], ["g-rooms", "g-cats", "g-bens", "g-bands", "g-top"], "os cartões na ordem de sempre")
+    confere_mosaico(r, cs, 18, "Gráficos")
+    r.eq(await pg.locator("#g-time").count(), 1, "o mês a mês continua embaixo")
+    tempo = (await pg.evaluate(CARTOES, "#g-time"))[0]
+    largura = await pg.evaluate("document.querySelector('#g-time').getBoundingClientRect().width")
+    r.check(largura > 900 and tempo["top"] + 1 >= max(c["bottom"] for c in cs), f"o mês a mês na largura toda, depois dos cartões ({largura:.0f})")
+    await r.shot(pg, "graficos-mosaico", full_page=True)
+    # fechar um cartão refaz o mosaico: os de baixo sobem
+    await pg.click("#g-rooms > h2")
+    await pg.wait_for_timeout(300)
+    cs = await pg.evaluate(CARTOES, ".chart-pair > section.panel")
+    fechado = next(c for c in cs if c["id"] == "g-rooms")
+    r.check(fechado["fechada"] and fechado["bottom"] - fechado["top"] < 90, "o cartão fechado fica só com o título")
+    abaixo = [c for c in cs if c["x"] == fechado["x"] and c["top"] > fechado["top"]]
+    r.check(abaixo and abs(abaixo[0]["top"] - fechado["bottom"] - 18) <= 2.5, "o de baixo sobe para junto do fechado")
+    await pg.click("#g-rooms > h2")
+    await ctx.close()
+
+    # -- celular: uma coluna, na ordem; as chaves lado a lado e o Baixar PDF embaixo, na largura toda
+    for tam in ("cel", "estreito"):
+        ctx, pg = await r.page(b, tam, "dark")
+        await r.open(pg, "#/relatorio", ".report")
+        cs = await pg.evaluate(CARTOES, ".rep-graf > .rep-g")
+        r.check(len({c["x"] for c in cs}) == 1 and [c["top"] for c in cs] == sorted(c["top"] for c in cs), f"{tam}: os gráficos numa coluna, na ordem")
+        bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
+        r.check(abs(bb[0]["y"] - bb[1]["y"]) <= 1 and abs(bb[0]["width"] - bb[1]["width"]) <= 1 and bb[2]["y"] > bb[0]["y"] + 10
+                and abs(bb[2]["width"] - (bb[1]["x"] + bb[1]["width"] - bb[0]["x"])) <= 1.5, f"{tam}: as chaves lado a lado e o Baixar PDF embaixo, na largura toda")
+        cortado = await pg.evaluate("() => [...document.querySelectorAll('.rep-tools .btn > span')].filter(s => s.scrollWidth > s.clientWidth + 1).map(s => s.textContent)")
+        r.check(not cortado, f"{tam}: nenhum nome cortado {cortado}")
+        r.check(await pg.evaluate(OVERFLOW), f"{tam}: sem rolagem para o lado")
+        await r.shot(pg, f"relatorio-{tam}")
+        await r.open(pg, "#/graficos", ".kpis")
+        cs = await pg.evaluate(CARTOES, ".chart-pair > section.panel")
+        r.check(len({c["x"] for c in cs}) == 1, f"{tam}: os Gráficos numa coluna")
+        await ctx.close()
+    await b.close()
+
+
+if __name__ == "__main__":
+    main("e2e_relatorio_itens", body)

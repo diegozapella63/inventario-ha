@@ -18,7 +18,7 @@ DIALOGS = [
     ("falar", "#/", ".mic-top", ".voice"),
     # 1.122.1: o Novo cômodo é o + da barra (no computador, o Adicionar do alto, 1.138.1)
     ("novo-comodo", "#/comodos", ".tabbar .plus:visible, .top-actions [data-act='room-new']:visible", "#rn-name"),
-    ("editar-comodo", "#/c/sala", '.rhead-actions [data-act="room-edit"]', "#re-name"),
+    ("editar-comodo", "#/comodos", '[data-act="room-edit"][data-room="sala"]', "#re-name"),
     ("mover", "#/i/sal-002", 'dialog.sheet [data-act="item-move"]', "#mv-room"),
     ("versoes", "#/config/dados", '[data-act="versions"]', "dialog .dlg-b"),
     ("categoria", "#/categorias", ".tabbar .plus:visible, .top-actions [data-act='cat-new']:visible", "#cn-name"),  # 1.122.1: o + cria

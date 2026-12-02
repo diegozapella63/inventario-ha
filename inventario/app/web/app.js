@@ -46,8 +46,10 @@
     return d ? `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}` : "";
   };
   // 1.102.0 (o dono: "agrupar por vencimento, onde mostra o que está vencendo essa semana, esse mês, mês que vem"): o grupo
-  // do Dura até, pelo dia de hoje (a semana vai até o domingo)
-  const VENCE = [["acabou", "Já acabou"], ["semana", "Esta semana"], ["mes", "Este mês"], ["proximo", "Mês que vem"], ["depois", "Depois"], ["sem", "Sem duração"]];
+  // do Dura até, pelo dia de hoje (a semana vai até o domingo). 1.139.0 (o dono: "ao agrupar por data ter a opção Essa Semana e
+  // Semana que vem"): a Semana que vem (de segunda a domingo) antes do Este mês, que fica com o resto do mês; o vence_grupo
+  // do ferramentas.py faz a mesma conta
+  const VENCE = [["acabou", "Já acabou"], ["semana", "Esta semana"], ["semana-vem", "Semana que vem"], ["mes", "Este mês"], ["proximo", "Mês que vem"], ["depois", "Depois"], ["sem", "Sem duração"]];
   function venceGrupo(it, hoje = new Date()) {
     const d = durData(it);
     if (!d) return "sem";
@@ -55,6 +57,7 @@
     if (d < h) return "acabou";
     const domingo = new Date(h.getFullYear(), h.getMonth(), h.getDate() + ((7 - h.getDay()) % 7));
     if (d <= domingo) return "semana";
+    if (d <= new Date(domingo.getFullYear(), domingo.getMonth(), domingo.getDate() + 7)) return "semana-vem";
     if (d.getFullYear() === h.getFullYear() && d.getMonth() === h.getMonth()) return "mes";
     const prox = new Date(h.getFullYear(), h.getMonth() + 1, 1);
     if (d.getFullYear() === prox.getFullYear() && d.getMonth() === prox.getMonth()) return "proximo";
@@ -1095,6 +1098,7 @@ function recusar(campo, win = window) {
     LS.set("fechadas", [...shut]);
     sec.classList.toggle("fechada", closed);
     h.setAttribute("aria-expanded", String(!closed));
+    if (sec.parentElement && sec.parentElement.classList.contains("mosaico")) mosaicoDepois(); // a altura dele mudou
   }
   document.addEventListener("click", (e) => {
     const h = e.target.closest && e.target.closest("section.panel.dobra > h2");
@@ -1128,7 +1132,7 @@ function recusar(campo, win = window) {
     const focus = navigated ? null : captureFocus();
     const y = window.scrollY;
     let html;
-    if (navigated) { roomsOrganize = false; for (const k of Object.keys(BUSCA)) delete BUSCA[k]; } // a busca é da tela de onde se saiu
+    if (navigated) { for (const k of Object.keys(BUSCA)) delete BUSCA[k]; } // a busca é da tela de onde se saiu
     try {
       if (base.name !== SEL_TELA) SEL = null; // 1.125.0: a seleção é da tela onde começou (o Buscar ou os Consumíveis)
       switch (base.name) {
@@ -1210,6 +1214,7 @@ function recusar(campo, win = window) {
     if (base.name === "data") loadDataPanels();
     if (base.name === "news") loadPesq();
     if (base.name === "charts") drawArea();
+    if (base.name === "charts" || base.name === "report") mosaico();
     if (navigated && slideFrom) { // a tela nova entra pelo lado para onde o dedo foi
       const dir = slideFrom;
       slideFrom = 0;
@@ -1372,10 +1377,8 @@ function recusar(campo, win = window) {
         </div>
         <div class="rhead-val"><div class="big">${moneyR(total)}</div><div class="small">${pctFmt(pct(total, D.houseTotal))} ${D.bensItems.length ? "da casa" : "do patrimônio"}</div></div>
       </div>
-      <div class="rhead-actions">
-        <!-- 1.138.0: o Adicionar item e o Catalogar ficam só no alto da tela (o .top-actions); aqui, o Editar cômodo -->
-        <button type="button" class="btn" data-act="room-edit" data-room="${esc(id)}" aria-label="Editar cômodo">${ic("edit")}<span class="lbl">Editar cômodo</span></button>
-      </div>
+      ${"" /* 1.139.0 (o dono, com o print do alto do cômodo: "e daí tira o editar cômodo daqui"): o Editar cômodo é o lápis da
+        linha do cômodo em Mais › Cômodos (a aba Cômodos no celular; a barra lateral no computador) */}
     </section>
     ${/* 1.138.0 (o dono: "agrupar por coloca abaixo do filtrar neste comodo"; "criar opção abrir e fechar tudo nesta tela"):
       a busca, com o Abrir tudo e o Fechar tudo dos grupos à direita (sem a busca, no fim da linha fina), e logo embaixo o
@@ -1434,11 +1437,24 @@ function recusar(campo, win = window) {
     }
     const groups = BENS_GROUPS.map(([k, name]) => [name, D.bensItems.filter((it) => bensGroup(it) === k).sort((a, b) => vl(b) - vl(a))])
       .filter(([, its]) => its.length);
+    // 1.139.0 (o dono, com o print do grupo Imóveis: "opção para selecionar vários e alterar as informações, deixar alterar o tipo a
+    // garantia"): a linha da contagem (quantos e a soma), com o Fechar tudo e o Selecionar, como nos Consumíveis; marcados, o
+    // Alterar muda o Tipo e a Garantia até (o selEditBens)
+    const sel = SEL && SEL_TELA === "bens" ? SEL : null;
+    if (sel) { const ok = new Set(D.bensItems.map((i) => i.id)); for (const id of [...sel]) if (!ok.has(id)) sel.delete(id); }
+    const n = sel ? sel.size : 0;
+    const topo = sel
+      ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
+        <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
+        <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === D.bensItems.length ? "Nenhum" : "Todos"}</button></div>`
+      : `<div class="ssum"><span class="ssum-n">${plural(D.bensItems.length, "bem", "bens")} · <b>${moneyR(D.bensTotal)}</b></span>${dobrarGrupos(".mscreen.bens")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     return `<div class="mscreen bens">
-      ${campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.", dobrarGrupos(".mscreen.bens"))}
+      ${campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.")}
+      ${topo}
       ${groups.map(([name, its]) => grupoHtml("bens-fechados", name, name, { "Imóveis": "home", "Veículos": "car" }[name] || "gem",
         `${plural(its.length, "bem", "bens")}<b>${moneyR(its.reduce((t, i) => t + vl(i), 0))}</b>`,
-        `<ul class="ilist">${its.map((it) => itemRow(it, { mode: name === "Outros" ? "bens" : "room" })).join("")}</ul>`)).join("")}
+        `<ul class="ilist">${its.map((it) => itemRow(it, { mode: name === "Outros" ? "bens" : "room", ...(sel ? { pick: sel.has(it.id) } : {}) })).join("")}</ul>`)).join("")}
+      ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "bem", "bens")}` : "Alterar"}</button></div>` : ""}
     </div>`;
   }
   // 1.108.0, o padrão da família (o dono: "deixa tudo bem bonito nesse padrão"; o modelo é o dos Consumíveis): o Agrupar por
@@ -1929,7 +1945,7 @@ function recusar(campo, win = window) {
   // ResolvIA. A seleção vale só para o que está na lista (mudou o filtro, sai o que sumiu); o Voltar do celular sai.
   let SEL = null, SEL_TELA = "";
   function selRender() {
-    if (base.name === "cons") { renderView(false); return; } // 1.125.0: o Selecionar dos Consumíveis
+    if (base.name === "cons" || base.name === "bens") { renderView(false); return; } // 1.125.0: o Selecionar dos Consumíveis; 1.139.0: e dos Bens
     const el = $("#results");
     if (el && base.name === "search") el.innerHTML = resultsHtml(base.q);
   }
@@ -1942,12 +1958,12 @@ function recusar(campo, win = window) {
   // segurar o dedo num item do Buscar começa o Selecionar com ele marcado, como no ResolvIA (no celular, segurar é o
   // contextmenu; o menu do link não abre)
   document.addEventListener("contextmenu", (e) => {
-    if (base.name !== "search" && base.name !== "cons") return;
-    const row = e.target.closest && e.target.closest("#results .irow, #view .mscreen.cons .irow");
+    if (base.name !== "search" && base.name !== "cons" && base.name !== "bens") return;
+    const row = e.target.closest && e.target.closest("#results .irow, #view .mscreen.cons .irow, #view .mscreen.bens .irow");
     if (!row) return;
     const id = row.dataset.id || decodeURIComponent((row.getAttribute("href") || "").split("/").pop());
     const it = D.itemById.get(id);
-    if (!it || (isArea(it.room) && !isCons(it.room))) return;
+    if (!it || (isArea(it.room) && !isCons(it.room) && base.name !== "bens")) return; // os bens, só na tela deles
     e.preventDefault();
     try { navigator.vibrate && navigator.vibrate(12); } catch { /* sem vibração */ }
     if (!SEL) selStart(id); // já selecionando, o toque marca e desmarca
@@ -1963,6 +1979,7 @@ function recusar(campo, win = window) {
   function selEdit() {
     const todos = [...SEL].map((id) => D.itemById.get(id)).filter(Boolean);
     if (todos.length && todos.every((i) => isCons(i.room))) return selEditCons(todos); // 1.89.0
+    if (todos.length && todos.every((i) => isBens(i.room))) return selEditBens(todos); // 1.139.0
     const its = todos.filter((i) => i && !isArea(i.room));
     if (!its.length) return;
     const n = plural(its.length, "item", "itens"), zOn = zonesOn();
@@ -2035,6 +2052,64 @@ function recusar(campo, win = window) {
     dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
   }
 
+  // 1.139.0: Alterar N bens: o Tipo (Imóvel, Veículo, Outro: a categoria, como no cadastro do bem; um Outro continua com a
+  // categoria dele) e, com a Garantia ligada, a Garantia até (Sem garantia, Em 1 ano, Em 2 anos, a partir de hoje, ou a Outra
+  // data, que abre o mês, como no cadastro); cada campo começa em Manter, com o Desfazer
+  function selEditBens(its) {
+    const n = plural(its.length, "bem", "bens"), gar = garOn();
+    const chip = (name, value, label, on = false) => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${label}</label>`;
+    const TIPOS = [["imoveis", "Imóvel", "home"], ["veiculos", "Veículo", "car"], ["outro", "Outro", "gem"]];
+    const entry = openDialog({
+      cls: "modal narrow", label: `Alterar ${n}`,
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <form class="dlg-b" data-bk><div class="form">
+          <div class="field" data-f="tipo"><span class="lbl" id="bk-l-tipo">Tipo</span>
+            <div class="chips grid" role="radiogroup" aria-labelledby="bk-l-tipo">${chip("bk-tipo", KEEP, "Manter", true)}${TIPOS.map(([k, t, i]) => chip("bk-tipo", k, `${ic(i, "sm")}<span>${t}</span>`)).join("")}</div></div>
+          ${gar ? `<div class="field" data-f="gar"><span class="lbl" id="bk-l-gar">Garantia até</span>
+            <div class="chips grid" role="radiogroup" aria-labelledby="bk-l-gar">${chip("bk-gar", KEEP, "Manter", true)}${GARANTIAS.map(([v, t, i]) => chip("bk-gar", v, `${ic(i, "sm")}<span${v === "outra" ? " data-gar-l" : ""}>${t}</span>`)).join("")}</div>
+            <div data-gar-cal hidden></div></div>` : ""}
+        </div></form>
+        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
+    });
+    const dlg = entry.dlg;
+    const val = (name) => { const r = $(`input[name="${name}"]:checked`, dlg); return r ? r.value : KEEP; };
+    let outra = ""; // a Outra data escolhida no mês (AAAA-MM-DD)
+    const garVal = () => { const g = val("bk-gar"); return g === KEEP ? KEEP : g === "outra" ? outra : g ? emMeses(+g) : ""; };
+    const sync = () => { $("[data-ok]", dlg).disabled = (val("bk-tipo") === KEEP && val("bk-gar") === KEEP) || (val("bk-gar") === "outra" && !outra); };
+    const cal = gar ? calendario($("[data-gar-cal]", dlg), { aoEscolher: (d) => { outra = d; $("[data-gar-l]", dlg).textContent = garBr(d); sync(); } }) : null;
+    dlg.addEventListener("change", (e) => {
+      if (e.target.name === "bk-gar" && cal) { if (e.target.value === "outra") cal.abrir(); else cal.fechar(); }
+      sync();
+    });
+    let busy = false;
+    const go = async () => {
+      if (busy || $("[data-ok]", dlg).disabled) return;
+      busy = true;
+      try {
+        const tipo = val("bk-tipo"), g = garVal(), todo = [];
+        for (const i of its) {
+          const c = {};
+          if (tipo !== KEEP) { const novo = tipo === "outro" ? (bensGroup(i) ? "outros" : i.cat) : tipo; if (novo !== i.cat) c.cat = novo; }
+          if (g !== KEEP && g !== (i.warranty || "")) c.warranty = g;
+          if (Object.keys(c).length) todo.push({ id: i.id, ...c });
+        }
+        if (!todo.length) { requestClose(entry, { force: true }); toast("Nada mudou."); return; }
+        const before = todo.map((t) => { const i = D.itemById.get(t.id); return { id: i.id, ...("cat" in t ? { cat: i.cat } : {}), ...("warranty" in t ? { warranty: i.warranty || "" } : {}) }; });
+        const res = await API.post("api/items/bulk", { items: todo });
+        if (SEL) SEL = new Set();
+        setRev(res.rev); res.items.forEach(upsertItem); derive(); requestClose(entry, { force: true }); refreshAll();
+        toast(plural(res.items.length, "bem alterado", "bens alterados"), { action: "Desfazer", onAction: async () => {
+          try { const back = await API.post("api/items/bulk", { items: before }); setRev(back.rev); back.items.forEach(upsertItem); derive(); refreshAll(); }
+          catch (er) { fail(er); }
+        } });
+      } catch (e) { fail(e); }
+      finally { busy = false; }
+    };
+    $("[data-bk]", dlg).addEventListener("submit", (e) => { e.preventDefault(); go(); });
+    guardaCampos(entry); // «Salvar as mudanças?»
+    dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
+  }
+
   // 1.89.0: Alterar N consumíveis: a categoria (as dos consumíveis) e, com Consumíveis por cômodo ligado, o cômodo onde são
   // usados; cada campo começa em Manter, com o Desfazer, como nos itens da casa
   function selEditCons(its) {
@@ -2102,16 +2177,21 @@ function recusar(campo, win = window) {
   // app do Home Assistant no Android não imprime a página).
   const RAIO = "M13 2L3 14L12 14L11 22L21 10L12 10Z";
   const MARCA = `<footer class="marca"><span class="raio" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${RAIO}"/></svg></span><span><b class="nome">Correr<i>IA</i> Code</b><small>desenvolvimento de softwares</small></span></footer>`;
-  function reportPdfHref(withPhotos) {
+  function reportPdfHref(withPhotos, withItems = true) {
     const cs = getComputedStyle(document.documentElement);
     const hex = (v) => (/^#[0-9a-f]{6}$/i.test((v || "").trim()) ? v.trim() : "");
     const q = new URLSearchParams({ fotos: withPhotos ? "1" : "0" });
+    if (!withItems) q.set("itens", "0"); // 1.139.0: o Mostrar itens desligado, o PDF sem as tabelas dos cômodos
     if (hex(cs.getPropertyValue("--a"))) q.set("cor", hex(cs.getPropertyValue("--a")));
     if (hex(cs.getPropertyValue("--a-text"))) q.set("tinta", hex(cs.getPropertyValue("--a-text")));
     return `api/relatorio.pdf?${q}`;
   }
+  // 1.139.0 (o dono, com o print da tabela de um cômodo: "criar opção lá em cima para mostrar os equipamentos, marcado por
+  // padrão"): o Mostrar itens (o aparelho lembra; de início, ligado); desligado, o relatório fica com o cabeçalho, os números
+  // e os gráficos, sem as tabelas de cada cômodo, na tela e no PDF, e o Mostrar fotos (só das tabelas) some
+  const repItens = () => LS.get("reportItems", true);
   function viewReport() {
-    const withPhotos = LS.get("reportPhotos", true);
+    const withItems = repItens(), withPhotos = withItems && LS.get("reportPhotos", true);
     const nb = D.bensItems.length > 0; // os bens (fora de casa) vêm numa seção à parte, com o total deles
     const now = new Date();
     const p2 = (n) => String(n).padStart(2, "0");
@@ -2133,9 +2213,10 @@ function recusar(campo, win = window) {
       nb && graf("bens", "home", "Bens", hbars(c.bens.slice(0, 10).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: { imoveis: "Imóvel", veiculos: "Veículo" }[i.cat] || CAT[i.cat] || "Outro", v: vl(i), share: pctTxt(vl(i), D.bensTotal) })))),
     ].filter(Boolean) : [];
     return `
-    <div class="rep-tools no-print">
-      <label class="btn rep-fotos"><input type="checkbox" role="switch" data-input="rep-photos"${withPhotos ? " checked" : ""}>${ic("image", "sm")}<span>Mostrar fotos</span></label>
-      <a class="btn primary" data-act="rep-pdf" href="${esc(reportPdfHref(withPhotos))}" download="inventario-${day}.pdf">${ic("download")}Baixar PDF</a>
+    <div class="rep-tools no-print" style="--n:${withItems ? 3 : 2}">
+      <label class="btn rep-itens"><input type="checkbox" role="switch" data-input="rep-items"${withItems ? " checked" : ""}>${ic("package", "sm")}<span>Mostrar itens</span></label>
+      ${withItems ? `<label class="btn rep-fotos"><input type="checkbox" role="switch" data-input="rep-photos"${withPhotos ? " checked" : ""}>${ic("image", "sm")}<span>Mostrar fotos</span></label>` : ""}
+      <a class="btn primary" data-act="rep-pdf" href="${esc(reportPdfHref(withPhotos, withItems))}" download="inventario-${day}.pdf">${ic("download")}Baixar PDF</a>
     </div>
     <article class="report">
       <header class="rcab">${APP_ICON}<div><div class="rapp"><span class="wm">Inventar<b>IA</b></span> · inventário da casa</div>
@@ -2146,8 +2227,8 @@ function recusar(campo, win = window) {
         <div><span>Cômodos</span><b>${int(D.rooms.length)}</b></div>
         ${nb ? `<div><span>Bens</span><b>${moneyR(D.bensTotal)}</b></div>` : ""}
       </div>
-      ${charts.length ? `<div class="rep-graf">${charts.join("")}</div>` : ""}
-      ${[...D.rooms, ...(nb ? [D.bens] : [])].filter((r) => (D.byRoom.get(r.id) || []).length).map((r) => {
+      ${charts.length ? `<div class="rep-graf mosaico">${charts.join("")}</div>` : ""}
+      ${[...D.rooms, ...(nb ? [D.bens] : [])].filter((r) => withItems && (D.byRoom.get(r.id) || []).length).map((r) => {
         const its = D.byRoom.get(r.id) || [];
         const bens = r === D.bens, zc = zonesOn() && !bens;
         return `<section class="rep-room${bens ? " rep-bens" : ""}"><h2><span class="mt">${esc(r.code)}</span>${esc(r.name)}</h2>
@@ -2163,8 +2244,10 @@ function recusar(campo, win = window) {
     </article>`;
   }
 
-  // -- cômodos (aba própria): lista para abrir cada cômodo; em "Organizar", setas e edição
-  let roomsOrganize = false;
+  // -- cômodos (aba própria): lista para abrir cada cômodo. 1.139.0 (o dono, com o print de Mais › Cômodos: "campo de busca aqui";
+  // "elimina o organizar e deixa o campo padrão de arrasta e solta da organização e o botão de Editar o cômodo"): o Procurar
+  // no alto (o campoBusca, pelo nome e pelo código) e, em cada linha, o link do cômodo, o lápis (Editar cômodo) e a alça
+  // (arrastar e soltar grava a ordem); procurando, a alça some (o .buscando do aplicarBuscas)
   function roomThumb(r) {
     const ps = r.photos || [];
     const p = ps.length ? ps[Math.min(Math.max(r.cover || 0, 0), ps.length - 1)] : null;
@@ -2175,28 +2258,19 @@ function recusar(campo, win = window) {
       return `<div class="empty">${emptyMark()}<h2>Nenhum cômodo ainda</h2>
         <div class="acts"><button type="button" class="btn nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div></div>`;
     }
-    const org = roomsOrganize, last = D.rooms.length - 1;
+    const last = D.rooms.length - 1;
     const rows = D.rooms.map((r, i) => {
       const n = (D.byRoom.get(r.id) || []).length, nph = (r.photos || []).length;
       const id = esc(r.id), name = esc(r.name);
-      const body = `<span class="ib"><span class="nm">${name}</span><span class="meta"><span class="mt soft">${esc(r.code)}</span>${org ? "" : `<span class="rc">${plural(n, "item", "itens")}, ${plural(nph, "foto", "fotos")}</span>`}</span></span>`;
-      if (!org) {
-        return `<li><a class="irow croom" href="#/c/${encodeURIComponent(r.id)}" data-room-row="${id}">${roomThumb(r)}${body}
-          <span class="iv"><span class="val">${moneyR(D.roomTotals.get(r.id) || 0)}</span></span></a></li>`;
-      }
-      // 1.132.0: a alça no lugar do Subir e do Descer (arrastar e soltar, `alca`/`arrastar`)
-      return `<li data-ordem="${i}" data-id="${id}"><div class="irow croom org" data-room-row="${id}">${roomThumb(r)}${body}<span class="ra">
-        <button type="button" class="btn sm icon" data-act="room-edit" data-room="${id}" aria-label="Editar ${name}">${ic("edit", "sm")}</button>
-        ${last > 0 ? alca("comodo", r.name) : ""}</span></div></li>`;
+      const body = `<span class="ib"><span class="nm">${name}</span><span class="meta"><span class="mt soft">${esc(r.code)}</span><span class="rc">${plural(n, "item", "itens")}, ${plural(nph, "foto", "fotos")}</span></span></span>`;
+      // 1.132.0: a alça (arrastar e soltar, `alca`/`arrastar`); o toque no resto da linha abre o cômodo
+      return `<li data-ordem="${i}" data-id="${id}" data-busca="${esc(`${r.name} ${r.code}`)}"><div class="irow croom" data-room-row="${id}">
+        <a class="croom-a" href="#/c/${encodeURIComponent(r.id)}">${roomThumb(r)}${body}<span class="iv"><span class="val">${moneyR(D.roomTotals.get(r.id) || 0)}</span></span></a>
+        <span class="ra"><button type="button" class="btn sm icon" data-act="room-edit" data-room="${id}" aria-label="Editar cômodo" title="Editar cômodo">${ic("edit", "sm")}</button>${last > 0 ? alca("comodo", r.name) : ""}</span></div></li>`;
     }).join("");
     return `
-    <div class="rooms-bar">
-      <button type="button" class="btn${org ? " dark" : ""}" data-act="rooms-organize">${ic(org ? "check" : "sort")}${org ? "Concluir" : "Organizar"}</button>
-    </div>
-    ${org ? `<p class="rooms-hint">A ordem vale também para o relatório.</p>` : ""}
-    <ul class="ilist rooms">${rows}</ul>
-    ${/* 1.122.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): o Novo cômodo só sem nenhum cômodo */ ""}
-    ${org || D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn nova room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}`;
+    <div class="rooms-busca">${campoBusca("comodos", "Procurar cômodo", "Nenhum cômodo com esse nome.")}</div>
+    <ul class="ilist rooms">${rows}</ul>`;
   }
 
   // -- dados e ajustes
@@ -2216,7 +2290,7 @@ function recusar(campo, win = window) {
       ["#/graficos", "bars", "Gráficos", "Cômodos, categorias e itens que mais valem."],
       pesqOn() && ["#/pesquisas", "spark", "Pesquisas da IA", pesqDesc()],
       ["#/categorias", "grid", "Categorias", "O nome e a cor de cada uma."],
-      ["#/relatorio", "report", "Relatório do inventário", `Por cômodo, com ${LS.get("reportPhotos", true) ? "fotos e " : ""}gráficos. Baixa em PDF.`], // sem Mostrar fotos, não promete fotos
+      ["#/relatorio", "report", "Relatório do inventário", repItens() ? `Por cômodo, com ${LS.get("reportPhotos", true) ? "fotos e " : ""}gráficos. Baixa em PDF.` : "Os números e os gráficos. Baixa em PDF."], // sem Mostrar fotos, não promete fotos; sem Mostrar itens, nem os cômodos
       ["#/config", "gear", "Configurações", "Integrações, dados e backup, aparência e opções."],
       ["#/sobre", "info", "Sobre", "CorrerIA Code, os apps e o GitHub."],
     ].filter(Boolean);
@@ -2357,7 +2431,7 @@ function recusar(campo, win = window) {
       ${stat("Com foto", pctTxt(c.photos, c.items.length), `${int(c.photos)} de ${int(c.items.length)}`)}
     </div>
     <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>
-    <div class="chart-pair">
+    <div class="chart-pair mosaico">
     <section class="panel" id="g-rooms">
       <h2>${secIc("rooms")}Cômodos</h2>
       ${c.rooms.length > 1 ? lead(c.half === 1 ? `${esc(c.rooms[0].r.name)} tem ${pctTxt(c.rooms[0].v, T)} ${of}.` : `${int(c.half)} cômodos somam metade ${of}.`) : ""}
@@ -2368,14 +2442,12 @@ function recusar(campo, win = window) {
       ${c.cats.length > 1 ? lead(`${esc(c.cats[0].name)} vale ${pctTxt(c.cats[0].v, T)} do total.`) : ""}
       ${hbars(catRows)}
     </section>
-    </div>
     ${nb ? `<section class="panel" id="g-bens">
       <h2>${secIc("home")}Bens</h2>
       ${lead(c.groups.length > 1 ? `${esc(c.groups[0].name)} são ${pctTxt(c.groups[0].v, D.bensTotal)} dos bens.` : `${plural(nb, "bem", "bens")} fora de casa, ${moneyR(D.bensTotal)}.`)}
       ${hbars(bensRows)}
     </section>` : ""}
     ${consChart()}
-    <div class="chart-pair">
     <section class="panel" id="g-bands">
       <h2>${secIc("bars")}Faixas de valor</h2>
       ${c.items.length >= 10 ? lead(`Os 10 itens mais caros somam ${pctTxt(c.top10, T)} ${of}.`) : ""}
@@ -2444,6 +2516,47 @@ function recusar(campo, win = window) {
   }
   let areaTimer = null;
   window.addEventListener("resize", () => { clearTimeout(areaTimer); areaTimer = setTimeout(() => { if (base.name === "charts") drawArea(); }, 150); });
+  /* 1.139.0 (o dono, com o print do relatório no computador: "os bens cabiam abaixo ali no lado esquerdo, pq ele foi para o
+     final?"): os cartões em duas colunas (os gráficos do relatório e os da tela Gráficos, o .mosaico) são um mosaico, como o
+     mosaico() dos Gráficos do CorrerIA 1.79.0. As linhas da grade têm 2 px e cada cartão ocupa as linhas da altura dele (com
+     o vão, --mos-vao, na margem de baixo), então o seguinte entra na coluna mais curta, logo embaixo do que acabou, na ordem
+     de leitura. No fim, o último de cada coluna estica até o fim do mais comprido (as bordas de baixo alinhadas); o fechado
+     não estica. Só com as duas colunas: no celular, uma, como sempre. */
+  const MOSAICO_LINHA = 2;
+  function mosaico() {
+    for (const g of $$("#view .mosaico")) {
+      const cards = [...g.children];
+      cards.forEach((c) => c.style.removeProperty("--mos"));
+      g.classList.remove("mos-on");
+      if (getComputedStyle(g).gridTemplateColumns.split(" ").length < 2) continue;
+      g.classList.add("mos-on", "medindo"); // as alturas sem esticar
+      const vao = parseFloat(getComputedStyle(g).getPropertyValue("--mos-vao")) || 0;
+      const span = cards.map((c) => Math.max(1, Math.ceil((c.getBoundingClientRect().height + vao) / MOSAICO_LINHA)));
+      g.classList.remove("medindo");
+      cards.forEach((c, i) => c.style.setProperty("--mos", span[i]));
+      const ult = new Map(); // o último de cada coluna
+      cards.forEach((c, i) => {
+        const r = c.getBoundingClientRect(), x = Math.round(r.left);
+        if (!ult.has(x) || r.bottom > ult.get(x).b) ult.set(x, { i, b: r.bottom });
+      });
+      const max = Math.max(...[...ult.values()].map((u) => u.b));
+      ult.forEach(({ i, b }) => {
+        const n = Math.round((max - b) / MOSAICO_LINHA);
+        if (n > 0 && !cards[i].classList.contains("fechada")) cards[i].style.setProperty("--mos", span[i] + n);
+      });
+    }
+  }
+  let mosaicoAgendado = false;
+  function mosaicoDepois() {
+    if (mosaicoAgendado) return;
+    mosaicoAgendado = true;
+    requestAnimationFrame(() => { mosaicoAgendado = false; mosaico(); });
+  }
+  window.addEventListener("resize", mosaicoDepois);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(mosaicoDepois);
+  // o que muda dentro de um cartão (o título de um que fecha) acaba de mudar no fim da transição (com o «reduzir movimento» do
+  // aparelho, o CSS dá uma a tudo): o mosaico mede de novo
+  document.addEventListener("transitionend", (e) => { if (e.target.closest && e.target.closest("#view .mosaico")) mosaicoDepois(); });
   /* 1.121.0 (o PADROES.md, «Busca rápida»; o dono: "busca rápida de uma config, vale para todos os apps"; "busca rápida de
      memórias cadastradas"; "deixar o buscar igual os outros apps, direto num campo em cima"): o campo fica sempre no alto da
      lista e filtra enquanto se escreve, sem acento nem maiúscula; o X limpa. BUSCA: o que está escrito em cada busca. */
@@ -2484,6 +2597,16 @@ function recusar(campo, win = window) {
       }
       // 1.123.0 (o dono: "Campo buscar nos 3"): Bens, Consumíveis e Vendas, as linhas dos itens; procurando, o grupo fechado
       // abre, o que não tem nenhum some e os Vendidos abrem com o que casa (o campo vazio volta como estava)
+      // 1.139.0: Mais › Cômodos, pelo nome e pelo código; procurando, a alça some (arrastar com a lista filtrada confunde)
+      if (k === "comodos") {
+        let algum = false;
+        for (const li of $$("#view .ilist.rooms > li")) { const v = !q || dobra(li.dataset.busca || "").includes(q); li.hidden = !v; if (v) algum = true; }
+        const ul = $("#view .ilist.rooms");
+        if (ul) ul.classList.toggle("buscando", !!q);
+        const nada = $('#view [data-busca-nada="comodos"]');
+        if (nada) nada.hidden = !q || algum;
+        continue;
+      }
       if (k === "bens" || k === "cons" || k === "vendas") {
         let algum = false;
         for (const li of $$("#view .mscreen .ilist > li, #view .mscreen .vend-l > li")) { const v = !q || dobra(li.textContent).includes(q); li.hidden = !v; if (v) algum = true; }
@@ -6751,7 +6874,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         if (tudo) renderView(false); else { const i = $(`#busca-${k}`); if (i) i.value = ""; aplicarBuscas(); }
         break;
       }
-      case "rooms-organize": roomsOrganize = !roomsOrganize; renderView(false); $('#view [data-act="rooms-organize"]')?.focus({ preventScroll: true }); break;
       case "room-photo-add": {
         const rid = b.dataset.room;
         pickFiles(async (files) => {
@@ -6825,8 +6947,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "compra-fazer": compraFazer(b); break;
       case "sel-change": if (SEL && SEL.size) selEdit(); break;
       case "sel-venda": if (SEL && SEL.size) openVendaPor([...SEL].map((id) => D.itemById.get(id)).filter((i) => i && !isCons(i.room))); break; // 1.129.0
-      case "sel-all": if (SEL && base.name === "cons") { // 1.125.0: nos Consumíveis, os que aparecem (com a busca, os que casam), ou nenhum
-        const ids = [...new Set($$("#view .mscreen.cons .zone:not([hidden]) .ilist > li:not([hidden]) [data-id]").map((x) => x.dataset.id))];
+      case "sel-all": if (SEL && (base.name === "cons" || base.name === "bens")) { // 1.125.0: nos Consumíveis (1.139.0: e nos Bens), os que aparecem (com a busca, os que casam), ou nenhum
+        const ids = [...new Set($$(`#view .mscreen.${base.name} .zone:not([hidden]) .ilist > li:not([hidden]) [data-id]`).map((x) => x.dataset.id))];
         SEL = new Set(ids.length && ids.every((id) => SEL.has(id)) ? [] : ids); selRender();
       } else if (SEL) { // todos os da lista (os que já apareceram e os que vêm com Mostrar mais), ou nenhum
         const pd = searchItems(base.q).list.filter((i) => !isArea(i.room) || isCons(i.room)); // 1.89.0: de um lado só (a casa ou os consumíveis)
@@ -6925,6 +7047,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     else if (k === "search-cat") updateSearch({ cat: t.value });
     else if (k === "search-ord") updateSearch({ ord: t.value });
     else if (k === "rep-photos") { LS.set("reportPhotos", t.checked); renderView(false); }
+    else if (k === "rep-items") { LS.set("reportItems", t.checked); renderView(false); }
     else if (k === "accent" && t.checked) setAccent(t.value);
     else if (k === "accent-daily") setAccentDaily(t.checked);
     else if (k === "ai-entity") {
@@ -7122,7 +7245,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   if (typeof window.INV_TEST === "function") {
     window.INV_TEST({ esc, norm, numTxt, money, moneyR, plural, pct, pctFmt, ago, parseMoney, moneyInput, qtyClean, qtyNum, qtyLabel, qtyShort,
       splitSpoken, wordsToNumbers, newsDate, moneyK, pctTxt, chatHtml, webFills, siteOf, suggestCode, hl, applyCats, cats: () => CATS,
-      colorOfDay, nearestAccent, dayAccents: () => DAY_ACCENTS, accents: () => ACCENTS.map(([k]) => k) });
+      colorOfDay, nearestAccent, dayAccents: () => DAY_ACCENTS, accents: () => ACCENTS.map(([k]) => k), venceGrupo, vence: () => VENCE });
   }
   // 1.122.0 (o dono: "fui tentando usar tab… a seta para o lado não mexe", no computador): as setas nas escolhas e o Tab com
   // uma parada por campo, na janela aberta (o teclas.js, o mesmo em todos os apps)

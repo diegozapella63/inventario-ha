@@ -162,8 +162,8 @@ async def body(r, p):
     await r.open(pg, "#/", ".tag")
     r.check(await pg.evaluate(PASTE, [jpg("sala-1.jpg")]) is False and await pg.locator("dialog[open]").count() == 0,
             "colar uma imagem no Início não abre nada")
-    await r.open(pg, "#/c/garagem", ".rhead")
-    await pg.click('.rhead-actions [data-act="room-edit"]')
+    await r.open(pg, "#/comodos", ".ilist.rooms")
+    await pg.click('[data-act="room-edit"][data-room="garagem"]')
     await pg.wait_for_selector("#re-name")
     await pg.evaluate(PASTE, [jpg("lavanderia-1.jpg")])
     await pg.wait_for_function("document.querySelectorAll('[data-slot=rphotos] .rph img').length === 1", timeout=10000)

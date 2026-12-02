@@ -1,6 +1,6 @@
-"""Organizar cômodos: a alça de cada cômodo (1.132.0, arrastar e soltar no lugar das setas), soltar grava a ordem, as setas
-do teclado na alça andam uma posição (as seguidas entram na fila) e o foco fica na alça, Concluir, e a mesma ordem no Início,
-na barra lateral, no relatório, na busca, no cadastro e em outro aparelho."""
+"""A ordem dos cômodos: a alça de cada cômodo, sempre na lista (sem o Organizar; 1.132.0, arrastar e soltar no lugar das
+setas), soltar grava a ordem, as setas do teclado na alça andam uma posição (as seguidas entram na fila) e o foco fica na
+alça, e a mesma ordem no Início, na barra lateral, no relatório, na busca, no cadastro e em outro aparelho."""
 from e2e_lib import main
 
 ROWS = "[...document.querySelectorAll('.ilist.rooms [data-room-row]')].map(e => e.dataset.roomRow)"
@@ -26,13 +26,9 @@ async def body(r, p):
     b = await r.browser(p)
     ctx, pg = await r.page(b, "cel", "dark", accent="laranja")
     await r.open(pg, "#/comodos", ".ilist.rooms")
-    r.eq(await pg.locator(".ilist.rooms a.croom").count(), 6, "fora do Organizar, cada cômodo é um link")
-    await pg.click('[data-act="rooms-organize"]')
-    await pg.wait_for_selector(".rooms-hint")
-    r.check((await pg.text_content('[data-act="rooms-organize"]')).strip() == "Concluir" and await pg.locator(".ilist.rooms a.croom").count() == 0,
-            "Organizar: o botão vira Concluir e as linhas deixam de ser links")
-    r.eq((await pg.text_content(".rooms-hint")).strip(), "A ordem vale também para o relatório.", "explica onde a ordem vale")
-    r.eq(await pg.locator(".ilist.rooms .grip").count(), 6, "cada cômodo com a alça")
+    r.eq(await pg.locator(".ilist.rooms a.croom-a").count(), 6, "cada cômodo é um link")
+    r.eq(await pg.locator('[data-act="rooms-organize"]').count(), 0, "sem o Organizar")
+    r.eq(await pg.locator(".ilist.rooms .grip").count(), 6, "cada cômodo com a alça, sempre à vista")
     r.eq(await pg.locator('[data-act="room-up"], [data-act="room-down"]').count(), 0, "sem as setas de subir e descer")
     r.eq(await pg.get_attribute(GRIP.format("quarto"), "aria-label"), "Arrastar Quarto", "a alça diz com qual cômodo")
     await r.shot(pg, "organizar")
@@ -59,19 +55,12 @@ async def body(r, p):
     r.eq(await pg.input_value("#re-name"), "Quarto", "o lápis abre Editar cômodo")
     await pg.click('[data-re="cancel"]')
     await pg.wait_for_selector("#re-name", state="detached")
-    await pg.click('[data-act="rooms-organize"]')
-    await pg.wait_for_selector(".rooms-hint", state="detached")
     names = await pg.evaluate("[...document.querySelectorAll('.ilist.rooms .croom .nm')].map(e => e.textContent)")
-    r.eq(names, [NAMES[k] for k in want], "Concluir: a lista volta a ser de links, na ordem nova")
-    # sair e voltar: não fica no Organizar
-    await pg.click('[data-act="rooms-organize"]')
+    r.eq(names, [NAMES[k] for k in want], "a lista na ordem nova")
     await pg.click('.tabbar [data-tab="home"]')
     await pg.wait_for_selector(".tag")
     home = await pg.evaluate("[...document.querySelector('.sec .rows').querySelectorAll('.rrow .rn')].map(e => e.firstChild.textContent.trim())")
     r.eq(home, [NAMES[k] for k in want], "Início: os cômodos na ordem nova")
-    await pg.click('.tabbar [data-tab="rooms"]')
-    await pg.wait_for_selector(".ilist.rooms")
-    r.eq(await pg.locator(".rooms-hint").count(), 0, "sair de Cômodos no meio do Organizar e voltar: lista normal")
 
     # -- vale para o relatório, a busca e o cadastro
     await r.open(pg, "#/relatorio", ".report")
@@ -96,7 +85,6 @@ async def body(r, p):
     # e quando o outro aparelho muda a ordem, este atualiza ao voltar para o app
     await r.open(pg, "#/comodos", ".ilist.rooms")
     await r.open(pc, "#/comodos", ".ilist.rooms")
-    await pc.click('[data-act="rooms-organize"]')
     await r.arrastar(pc, GRIP.format("sala"), LINHA.format("varanda"))
     want = ["cozinha", "quarto", "escritorio", "sala", "varanda", "lavanderia"]
     r.check(await wait_order(r, pc, want), "no computador, a Sala arrastada para antes da Varanda")

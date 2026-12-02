@@ -43,9 +43,11 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_editor` | cada campo do cadastro: avisos, quantidades, valores, valor por unidade, detalhes longos, categoria nova, Cancelar |
 | `e2e_fotos_item` | várias fotos, limite de 12, capa, tirar, colar, arrastar, arquivo que não é imagem, fotos do cômodo no cadastro |
 | `e2e_ficha` | galeria, foto grande e setas, link do cômodo, foto da internet com o site, sem foto, celular e computador |
-| `e2e_comodos` | lista, Organizar, novo, editar (nome, código, foto), excluir, zonas, barra lateral |
+| `e2e_comodos` | lista, a ordem pela alça, novo, editar pelo lápis da lista (nome, código, foto), excluir, zonas, barra lateral |
 | `e2e_fotos_comodo` | fotos do cômodo: adicionar, legenda, capa, subir, tirar; os itens de cada foto no visualizador |
-| `e2e_organizar` | setas nas pontas, ordem gravada, Início, barra lateral, relatório e outro aparelho |
+| `e2e_organizar` | a alça sempre na lista (sem o Organizar), ordem gravada, as setas na alça, Início, barra lateral, relatório e outro aparelho |
+| `e2e_comodos_lista` | Mais › Cômodos: o Procurar (nome e código; a alça some), o lápis abre o Editar cômodo sem sair da lista, a linha abre o cômodo (sem o Editar cômodo no alto), arrastar grava a ordem, 320 px e computador |
+| `e2e_bens_selecionar` | Bens › Selecionar: a linha da contagem, o Alterar com o Tipo e a Garantia até (Em 1 ano, Outra data no mês do app, Sem garantia), o Desfazer, o Todos, segurar o dedo, sem a Garantia ligada só o Tipo |
 | `e2e_zonas` | zonas ligadas do começo ao fim: sugestões, a última zona do cômodo, subtotais, relatório, desligar |
 | `e2e_desfazer` | Desfazer em excluir, mover, foto e dados da internet; avisos empilhados e com janela aberta |
 | `e2e_catalogar_falar` | Catalogar itens com IA de ponta a ponta (sem cômodo, a IA escolhe o da foto); Falar com microfone de mentira (cada item no seu cômodo; sem cômodo, nada é gravado); Adicionar nos cômodos sem Adicionar bem; IA desligada: sem Falar e Adicionar direto no item; microfone bloqueado |
@@ -74,6 +76,7 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_ajustes` | Integrações com o Home Assistant de mentira (IA, Falar, uso, sensor, Usar IA), Aparência (o tema no aparelho; a cor do app para a casa toda, gravada no servidor; as 12 cores da família; a Cor do dia: ligada de início, a cor de cada dia, a virada da meia-noite, escolher uma cor desliga; a primeira vez adota a cor do aparelho, e uma cor antiga vira a mais próxima; o index.html pinta antes do app.js), Opções (zonas), Categorias (tela própria) |
 | `e2e_uso_ia` | painel Uso da IA: dias, barras, tipos, últimas chamadas, links do provedor |
 | `e2e_relatorio` | o padrão dos relatórios dos apps: o cabeçalho (o app, o título, a contagem e quando), os números, os gráficos da tela Gráficos (as partes somam 100%), os cômodos na ordem da casa, as fotos liga/desliga (e o menu Mais só diz "com fotos" com elas ligadas), Baixar PDF (o arquivo do servidor, com as fotos ou sem, na cor do app; não abre a impressão), Mostrar fotos e Baixar PDF do mesmo tamanho, a marca da CorrerIA Code no fim, zonas e a impressão do navegador |
+| `e2e_relatorio_itens` | o relatório e os Gráficos no computador: o Mostrar itens (ligado de início; desligado, sem as tabelas dos cômodos e sem o Mostrar fotos, na tela e no PDF, e o aparelho lembra), os três botões com 280 px e, no celular, as chaves lado a lado e o Baixar PDF embaixo; o mosaico (cada cartão na coluna mais curta, logo embaixo do anterior; as duas colunas terminam juntas; fechar um cartão refaz), no celular uma coluna |
 | `e2e_navegacao` | abas, arrastar para o lado, Voltar, endereços que não existem, atualização vinda de outro aparelho |
 | `e2e_teclado` | N, /, Esc, Ctrl+Enter, setas, Tab preso na janela, foco de volta, Enter nos formulários |
 | `e2e_teclas` | o `teclas.js` no computador: da busca aos resultados com as setas (Home, End, para cima volta ao campo, o Tab e o Shift+Tab saem da lista, o Enter abre), o F2 abre o Adicionar (com uma janela aberta, nada), as setas para cima e para baixo nas escolhas do Cômodo (a linha de baixo, na mesma coluna; nas pontas, o campo de antes ou o seguinte), o F4 toca no Salvar e a dica «Salvar item (F4)» |

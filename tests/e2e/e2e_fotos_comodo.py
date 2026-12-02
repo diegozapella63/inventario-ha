@@ -124,8 +124,8 @@ async def body(r, p):
     r.api("PUT", "api/rooms/escritorio", {"photos": [{"file": files[0], "label": "Estante do escritório"}, {"file": files[1], "label": "Cadeira nova"},
                                                        {"file": files[2], "label": ""}], "cover": 0})
     ctx, pg = await r.page(b, "pc", "light", accent="verde")
-    await r.open(pg, "#/c/escritorio", ".rhead")
-    await pg.click('.rhead-actions [data-act="room-edit"]')
+    await r.open(pg, "#/comodos", ".ilist.rooms")
+    await pg.click('[data-act="room-edit"][data-room="escritorio"]')
     await pg.wait_for_selector(".rph .grip")
     r.eq([await pg.locator(".rph .grip").count(), await pg.locator('[data-re="up"]').count()], [3, 0], "cada foto com a alça, sem o Subir")
     widths = await pg.evaluate("[...document.querySelectorAll('[data-re-label]')].map(i => Math.round(i.getBoundingClientRect().width))")
@@ -141,6 +141,7 @@ async def body(r, p):
     rm = room(r)
     r.eq([[x["file"], x["label"]] for x in rm["photos"]] + [rm["cover"]], [[files[2], "Janela"], [files[0], "Estante do escritório"], 1],
          "Salvar grava a ordem, a legenda, a foto tirada e a capa")
+    await r.open(pg, "#/c/escritorio", ".rhead")  # o lápis fica na lista de Cômodos: a faixa é a do cômodo
     r.eq(await pg.evaluate(STRIP), [["Janela", ""], ["Estante do escritório", ""]], "a faixa fica na ordem nova")
     await viewer(0)
     v = await pg.evaluate(f"['.vimg', '.vside'].map(s => Math.round(document.querySelector('{V} ' + s).getBoundingClientRect().left))")

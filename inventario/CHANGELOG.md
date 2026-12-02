@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.139.0
+
+- **Relatório**: no alto, o **Mostrar itens**, ligado de início. Desligado, o relatório (e o PDF) fica com os números e os gráficos, sem a tabela de cada cômodo. O aparelho lembra.
+- No computador, os gráficos do relatório e da tela **Gráficos** se encaixam: cada um entra na coluna mais curta, logo embaixo do anterior, sem o espaço vazio (os **Bens** cabem embaixo das **Faixas de valor**). No PDF também, e nenhum gráfico fica cortado entre duas páginas.
+- **Consumíveis › Agrupar por › Vencimento**: o grupo **Semana que vem** (de segunda a domingo), depois do **Esta semana**. O **Este mês** fica com o resto do mês.
+- O CorrerIA busca os consumíveis de um grupo do Vencimento (esta semana, semana que vem, este mês…) e diz o grupo de cada um.
+- **Bens › Selecionar**: marque vários bens e toque em **Alterar** para mudar o **Tipo** (Imóvel, Veículo ou Outro) e a **Garantia até** de uma vez, com o **Desfazer**. Segurar o dedo num bem também começa. A linha de cima diz quantos bens há e quanto somam. O CorrerIA faz o mesmo.
+- **Cômodos**: o **Procurar** no alto acha o cômodo pelo nome ou pelo código. O **Organizar** saiu: cada cômodo tem o lápis (**Editar cômodo**) e a alça, que você segura e arrasta para mudar a ordem. Procurando, a alça some.
+- Dentro de um cômodo, o **Editar cômodo** saiu do alto: ele é o lápis da linha do cômodo, em **Cômodos**.
+
 ## 1.138.2
 
 - No **Pôr à venda**, o **Preço pedido** já vem com o valor do item (o mesmo do «O valor do item»). Dá para trocar ou apagar: sem preço, o item continua à venda. Um item sem valor começa com o campo vazio, como antes.

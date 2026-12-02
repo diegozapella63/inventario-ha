@@ -1,30 +1,22 @@
 """1.102.0 (o dono: "agrupar por vencimento, onde mostra o que está vencendo essa semana, esse mês, mês que vem"): em
-Consumíveis, Agrupar por Vencimento põe cada consumível no grupo do Dura até (Esta semana, até o domingo; Este mês; Mês que
-vem; Depois; Sem duração), o que acaba primeiro no alto. Sem os Consumíveis por cômodo, o Agrupar por mostra Categoria e
-Vencimento. Consumíveis inventados."""
-from datetime import date, timedelta
+Consumíveis, Agrupar por Vencimento põe cada consumível no grupo do Dura até, o que acaba primeiro no alto. A Semana que
+vem (o dono: "ao agrupar por data ter a opção Essa Semana e Semana que vem"): Já acabou; Esta semana (até o domingo, com o
+de hoje); Semana que vem (de segunda a domingo); Este mês (o resto do mês); Mês que vem; Depois; Sem duração; cada grupo só
+com algum consumível. Sem os Consumíveis por cômodo, o Agrupar por mostra Categoria e Vencimento. O dia fixo no navegador
+(uma quarta-feira, 11/11/2026) e os consumíveis inventados, com a duração contada de 1º/11."""
+import datetime
 
 from e2e_lib import OVERFLOW, main
+
+HOOK = "window.INV_TEST = (f) => { window.__f = f; };"
+HOJE = datetime.datetime(2026, 11, 11, 10, 0)  # quarta: a semana vai até o domingo, 15; a que vem, de 16 a 22
+ITENS = [("Pilhas velhas", 5, "Já acabou"), ("Detergente", 10, "Esta semana"), ("Esponja", 14, "Esta semana"),
+         ("Sabão em pó", 15, "Semana que vem"), ("Filtro de café", 21, "Semana que vem"), ("Amaciante", 22, "Este mês"),
+         ("Pasta térmica", 45, "Mês que vem"), ("Fita isolante", 120, "Depois"), ("Lâmpada reserva", 0, "Sem duração")]
 
 
 def txt(s):
     return " ".join((s or "").replace("\xa0", " ").split())
-
-
-def grupo(dias, hoje=None):
-    """A mesma regra do venceGrupo do app.js."""
-    if not dias:
-        return "Sem duração"
-    hoje = hoje or date.today()
-    d = hoje + timedelta(days=dias)
-    if d <= hoje + timedelta(days=(6 - hoje.weekday()) % 7):
-        return "Esta semana"
-    if (d.year, d.month) == (hoje.year, hoje.month):
-        return "Este mês"
-    prox = date(hoje.year + (hoje.month == 12), hoje.month % 12 + 1, 1)
-    if (d.year, d.month) == (prox.year, prox.month):
-        return "Mês que vem"
-    return "Depois"
 
 
 async def body(r, p):
@@ -32,29 +24,45 @@ async def body(r, p):
     r.app.request("PUT", "api/settings", {"consumiveis": True})
     st, _, area = r.app.request("POST", "api/rooms", {"kind": "consumiveis"})
     area = area["room"]
-    itens = [("Pilhas AA", 400), ("Detergente", 1), ("Sabão em pó", 20), ("Filtro de café", 45), ("Fita isolante", 0)]
-    for nome, dias in itens:
-        r.app.request("POST", "api/items", {"room": area["id"], "name": nome, **({"dur": dias} if dias else {})})
+    for nome, dias, _g in ITENS:  # a duração contada de 1º/11 (o durAt), pelo Desfazer (_restore), que guarda a data
+        r.app.request("POST", "api/items", {"room": area["id"], "name": nome, "_restore": True, **({"dur": dias, "durAt": "2026-11-01T08:00:00"} if dias else {})})
     b = await r.browser(p)
-    ctx, pg = await r.page(b, "cel", "dark")
+    ctx, pg = await r.page(b, "pc", "light", init=HOOK)
+    await ctx.clock.set_fixed_time(HOJE)
     await r.open(pg, "#/consumiveis", ".irow")
     r.eq([txt(t) for t in await pg.locator(".agrupar .seg button").all_inner_texts()], ["Categoria", "Vencimento"], "sem os Consumíveis por cômodo: Categoria e Vencimento")
     await pg.click('.agrupar [data-v="vence"]')
     await pg.wait_for_selector('.zone[data-zk^="v:"]')
-    ordem = ["Já acabou", "Esta semana", "Este mês", "Mês que vem", "Depois", "Sem duração"]
-    esperado = {}
-    for nome, dias in itens:
-        esperado.setdefault(grupo(dias), []).append((dias or 99999, nome))
-    grupos = [g for g in ordem if g in esperado]
-    r.eq([txt(t) for t in await pg.locator(".zone .zone-h h3").all_inner_texts()], grupos, "os grupos do vencimento, na ordem")
+    grupos = []
+    for _n, _d, g in ITENS:
+        if g not in grupos:
+            grupos.append(g)
+    r.eq([txt(t) for t in await pg.locator(".zone .zone-h h3").all_inner_texts()], grupos, "os grupos do vencimento, na ordem: a Semana que vem antes do Este mês")
     for g in grupos:
-        nomes = [txt(t) for t in await pg.locator(".zone", has=pg.locator("h3", has_text=g)).locator(".irow .nm, .irow b").first.locator("xpath=ancestor::ul").locator(".irow").all_inner_texts()]
-        r.check(all(any(n in x for x in nomes) for _, n in esperado[g]), f"{g}: {[n for _, n in esperado[g]]} ({nomes})")
-        primeiro = sorted(esperado[g])[0][1]
-        r.check(primeiro in nomes[0], f"{g}: o que acaba primeiro no alto ({primeiro})")
+        nomes = [txt(t) for t in await pg.locator(".zone", has=pg.locator(".zone-h h3", has_text=g)).first.locator(".irow .nm").all_inner_texts()]
+        r.eq(nomes, [n for n, _d, gg in ITENS if gg == g], f"{g}: os dele, o que acaba primeiro no alto")
+    await r.shot(pg, "vencimento-pc", full_page=True)
+    # as datas de cada grupo, pela regra do app (o venceGrupo), em dias que mudam a conta: o domingo, a segunda e a virada do
+    # ano (a duração contada de 1º/11: 60 dias é 31/12, 63 é 03/01, 64 é 04/01)
+    casos = [("2026-11-15", 14, "semana"), ("2026-11-15", 15, "semana-vem"), ("2026-11-15", 21, "semana-vem"), ("2026-11-15", 22, "mes"),
+             ("2026-11-09", 14, "semana"), ("2026-11-09", 15, "semana-vem"), ("2026-11-09", 22, "mes"),
+             ("2026-12-28", 60, "semana"), ("2026-12-28", 63, "semana"), ("2026-12-28", 64, "semana-vem"), ("2026-12-28", 70, "semana-vem"),
+             ("2026-12-28", 71, "proximo"), ("2026-12-28", 92, "depois"), ("2026-11-11", 9, "acabou"), ("2026-11-11", 10, "semana")]
+    got = await pg.evaluate("""(cs) => cs.map(([hoje, dias]) => { const [y, m, d] = hoje.split('-').map(Number);
+      return __f.venceGrupo({ dur: dias, durAt: '2026-11-01T08:00:00' }, new Date(y, m - 1, d)); })""",
+                            [[h, d] for h, d, _g in casos])
+    r.eq(got, [g for _h, _d, g in casos], "o grupo de cada data, contado de domingo, de segunda e na virada do ano")
+    r.eq(await pg.evaluate("__f.vence().map(([k]) => k)"), ["acabou", "semana", "semana-vem", "mes", "proximo", "depois", "sem"], "os grupos, na ordem")
     await pg.reload()
     await pg.wait_for_selector('.zone[data-zk^="v:"]')
     r.eq(await pg.get_attribute('.agrupar [data-v="vence"]', "aria-pressed"), "true", "o aparelho lembra o agrupamento")
+    await ctx.close()
+    ctx, pg = await r.page(b, "cel", "dark")
+    await ctx.clock.set_fixed_time(HOJE)
+    await r.open(pg, "#/consumiveis", ".irow")
+    await pg.click('.agrupar [data-v="vence"]')
+    await pg.wait_for_selector('.zone[data-zk^="v:"]')
+    r.eq([txt(t) for t in await pg.locator(".zone .zone-h h3").all_inner_texts()], grupos, "no celular, os mesmos grupos")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "vencimento", full_page=True)
     await ctx.close()

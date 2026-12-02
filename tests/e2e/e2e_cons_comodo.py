@@ -176,8 +176,8 @@ async def body(r, p):
 
     # -- as fotos do cômodo no celular: os três botões na mesma linha, com a mesma altura, e o texto dentro do botão
     sala = next(x for x in r.data()["rooms"] if (x.get("photos") or []) and not x.get("kind"))
-    await r.open(pg, f"#/c/{sala['id']}", ".rhead")
-    await pg.click('.rhead [data-act="room-edit"], [data-act="room-edit"]')
+    await r.open(pg, "#/comodos", ".ilist.rooms")
+    await pg.click(f'[data-act="room-edit"][data-room="{sala["id"]}"]')
     await pg.wait_for_selector(".rph", timeout=5000)
     # 1.132.0 (o PADROES.md, «Mudar a ordem é arrastar e soltar»): a alça (.grip) no lugar do Subir
     cx = await pg.evaluate("""[...document.querySelectorAll('.rph')].map(li => ['[data-re="cover"]', '.grip', '[data-re="rm"]'].map(k => { const b = li.querySelector(k), q = b.getBoundingClientRect();

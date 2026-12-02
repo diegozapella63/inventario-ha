@@ -59,8 +59,9 @@ async def body(r, p):
     # -- nomes que o navegador calcula para os botões só de ícone
     await r.open(pg, "#/buscar?q=mesa", ".sbar")
     r.eq(await pg.get_by_role("button", name="Limpar busca", exact=True).count(), 1, "o X da busca se chama Limpar busca")
+    await r.open(pg, "#/comodos", ".ilist.rooms")
+    r.check(await pg.get_by_role("button", name="Editar cômodo", exact=True).first.is_visible(), "o lápis de cada cômodo (só o ícone) se chama Editar cômodo")
     await r.open(pg, "#/c/sala", ".rhead")
-    r.check(await pg.get_by_role("button", name="Editar cômodo", exact=True).is_visible(), "no celular, o lápis (só o ícone) se chama Editar cômodo")
     r.check(await pg.get_by_role("list", name="Fotos do cômodo").count() == 1 and await pg.get_by_role("listitem", name="Rack com a TV").count() == 1,
             "a fileira de fotos é uma lista com nome, e cada foto diz o que mostra")
     photo_buttons = await pg.get_by_role("button", name="Rack com a TV").count()
@@ -77,7 +78,7 @@ async def body(r, p):
         ("excluir", "#/i/sal-002", 'dialog.sheet [data-act="item-delete"]', '[data-r="1"]', "Apagar este item?"),
         ("adicionar", "#/", ".tabbar .plus", "[data-go]", "Adicionar"),
         ("catalogar", "#/c/quarto", (".tabbar .plus", '[data-go="catalog"]'), '[data-ct="upload"]', "Catalogar itens com IA"),
-        ("editar cômodo", "#/c/sala", '.rhead-actions [data-act="room-edit"]', "#re-name", "Editar cômodo"),
+        ("editar cômodo", "#/comodos", '[data-act="room-edit"][data-room="sala"]', "#re-name", "Editar cômodo"),
         ("nova categoria", "#/categorias", ".tabbar .plus", "#cn-name", "Nova categoria"),  # 1.122.1: o + cria
         ("versões", "#/config/dados", '[data-act="versions"]', "dialog .dlg-b", "Versões anteriores"),
     ]
