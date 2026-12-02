@@ -992,7 +992,7 @@ class Store:
 
     def update_items(self, changes, user) -> list[dict]:
         """Vários itens de uma vez (Buscar › Selecionar: o cômodo, a categoria ou a zona, e o Desfazer): [{id, room?, seq?,
-        zone?, cat?, usedIn? (só num consumível)}], cada um com o que muda. Tudo ou nada, gravado uma vez. Em outro cômodo, o item ganha o próximo
+        zone?, cat?, usedIn? (só num consumível), sale?, warranty? (a Garantia até de vários bens; "" tira)}], cada um com o que muda. Tudo ou nada, gravado uma vez. Em outro cômodo, o item ganha o próximo
         número de lá (ou o seq pedido, no Desfazer, se estiver livre), como no Mover."""
         if not isinstance(changes, list) or not changes:
             raise ApiError(400, "Escolha os itens.")
@@ -1028,6 +1028,8 @@ class Store:
                     new["usedIn"] = self.home_rooms(quer)
                 if "sale" in ch and not self.is_cons(new.get("room", it["room"])):  # 1.115.0: pôr ou tirar da venda
                     new["sale"] = clean_sale(ch["sale"], it.get("sale"))
+                if "warranty" in ch and not self.is_cons(new.get("room", it["room"])) and self.settings.get("garantia") is not False:  # o Alterar dos Bens: a Garantia até ("" tira); desligada, a data gravada fica
+                    new["warranty"] = clean_warranty(ch["warranty"])
                 plan.append((it, new, ch.get("seq")))
             t, out = now_iso(), []
             for it, new, want in plan:
@@ -1049,6 +1051,11 @@ class Store:
                         it["sale"] = new["sale"]
                     else:
                         it.pop("sale", None)
+                if "warranty" in new:
+                    if new["warranty"]:
+                        it["warranty"] = new["warranty"]
+                    else:
+                        it.pop("warranty", None)
                 if self.is_cons(it["room"]):
                     it.pop("sale", None)
                 # 1.82.0: mudou de lado (casa ou consumíveis): a categoria do outro lado não vale; vai para Outros
