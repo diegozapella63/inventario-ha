@@ -4,6 +4,8 @@
   tools/cobertura.py                 roda unitários, integração e visuais e mostra a cobertura
   tools/cobertura.py --sem-visuais   só unitários e integração (sem o app.js)
   tools/cobertura.py --pasta DIR     só mostra o relatório do que já está gravado em DIR
+  --minimo 95                        falha (código 1) se algum arquivo do servidor ficar abaixo de 95% das linhas
+  --resumo ARQ                       também escreve a tabela do servidor em Markdown no ARQ (no GitHub: $GITHUB_STEP_SUMMARY)
 
 Servidor (server.py): linhas com comandos executadas por camada e no total (sys.monitoring, tests/cobertura/sitecustomize.py).
 Tela (app.js): o Chromium conta o que rodou nos testes visuais (E2E_COV em tests/e2e/e2e_lib.py); a conta é por linha
@@ -181,7 +183,8 @@ def ranges(nums):
     return out
 
 
-def report(folder: str):
+def report(folder: str, resumo: str = "") -> float:
+    """Imprime a cobertura e devolve a menor porcentagem de linhas entre os arquivos do servidor (server.py e os outros)."""
     stm = py_statements(SERVER)
     total = set(stm)
     print(f"Servidor (server.py): {len(total)} linhas com comandos")
@@ -194,6 +197,7 @@ def report(folder: str):
         all_hits |= h
         print(f"  {label:<12} {pct(len(h), len(total))}  ({len(h)})")
     print(f"  {'tudo junto':<12} {pct(len(all_hits), len(total))}  ({len(all_hits)}; faltam {len(total - all_hits)})")
+    tabela = [("server.py", len(total), len(all_hits))]
     fns = py_functions(SERVER)
     never = [(ln, n) for n, ln, inner in fns if inner & total and not (inner & all_hits)]
     print(f"  funções       {pct(len(fns) - len(never), len(fns))}  ({len(fns) - len(never)} de {len(fns)} rodaram)")
@@ -217,6 +221,7 @@ def report(folder: str):
             falta = sorted(stm2 - h2)
             nome = os.path.basename(path)
             print(f"  {nome:<15}{pct(len(h2), len(stm2))}  ({len(stm2)} linhas; faltam {len(falta)})")
+            tabela.append((nome, len(stm2), len(h2)))
             f.write(f"\n{nome}: linhas sem teste: {', '.join(ranges(falta)) or 'nenhuma'}\n")
     js = js_report(folder)
     if js:
@@ -228,6 +233,11 @@ def report(folder: str):
             f.write("Funções com nome que nenhum teste visual chama:\n" + "".join(f"  {ln}: {n}\n" for ln, n in js["funcoes_faltam"]))
             f.write("\nLinhas sem teste: " + ", ".join(ranges(js["faltam"])) + "\n")
     print(f"O que falta: {folder}/faltam-server.txt" + (f" e faltam-app.txt" if js else ""))
+    if resumo:
+        with open(resumo, "a", encoding="utf-8") as f:
+            f.write("### Cobertura de linhas do servidor\n\n| arquivo | linhas |\n|---|---:|\n")
+            f.write("".join(f"| {n} | {h}/{t} ({100 * h / t if t else 100:.1f}%) |\n" for n, t, h in tabela) + "\n")
+    return min((100 * h / t if t else 100.0) for _, t, h in tabela)
 
 
 def run(folder: str, visuais: bool):
@@ -247,12 +257,21 @@ def run(folder: str, visuais: bool):
     return code
 
 
+def depois(args, nome, padrao=""):
+    return args[args.index(nome) + 1] if nome in args else padrao
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
+    minimo, resumo = float(depois(args, "--minimo", "0")), depois(args, "--resumo")
+    code = 0
     if "--pasta" in args:
-        report(args[args.index("--pasta") + 1])
-        sys.exit(0)
-    folder = tempfile.mkdtemp(prefix="cobertura-")
-    code = run(folder, "--sem-visuais" not in args)
-    report(folder)
+        folder = depois(args, "--pasta")
+    else:
+        folder = tempfile.mkdtemp(prefix="cobertura-")
+        code = run(folder, "--sem-visuais" not in args)
+    menor = report(folder, resumo)
+    if menor < minimo:
+        print(f"Cobertura do servidor {menor:.1f}% abaixo do mínimo de {minimo:g}% (o arquivo mais baixo).")
+        code = 1
     sys.exit(code)

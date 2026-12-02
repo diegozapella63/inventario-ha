@@ -10,13 +10,16 @@ jobs:
   unit:
     name: Unitários e integração
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: tests/run.sh
+      # roda os unitários e os de integração (tests/run.sh) medindo as linhas de cada arquivo do servidor; falha com um
+      # teste que falha ou com um arquivo abaixo de 95% (PADROES.md, «Toda mudança», item 3)
+      - name: Testes e cobertura de linhas do servidor (mínimo 95%)
+        run: python tools/cobertura.py --sem-visuais --minimo 95 --resumo "$GITHUB_STEP_SUMMARY"
 
   visual:
     name: Visuais (Playwright), parte ${{ matrix.parte }}
