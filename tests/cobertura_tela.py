@@ -3,8 +3,10 @@ Python da família; quem junta e imprime é o tools/cobertura_tela.py de cada ap
 
 Com COBERTURA_TELA=<pasta> no ambiente, ligar() faz cada página que os testes abrem (Browser.new_page e
 BrowserContext.new_page) ligar a cobertura precisa do V8 pelo CDP (Profiler.startPreciseCoverage com callCount e
-detailed). Ao fechar a página (ou o contexto, o navegador, o Playwright), a cobertura de cada script dela vai para
-<pasta>/<pid>-<n>.json, e o código de cada script, uma vez só, para <pasta>/fontes/<hash>.js. Sem a variável, nada muda.
+detailed). Ao fechar a página (ou o contexto, o navegador, o Playwright) e antes de ela trocar de documento (goto,
+reload, go_back, go_forward, set_content: o V8 não guarda a conta do script de antes), a cobertura de cada script dela
+vai para <pasta>/<pid>-<n>.json, e o código de cada script, uma vez só, para <pasta>/fontes/<hash>.js. Sem a variável,
+nada muda.
 
 juntar() junta as páginas de todos os testes e conta, em cada arquivo da tela, como o c8 e o node --test contam:
 - funções: as do V8 (menos o próprio script); coberta se alguma página a chamou;
@@ -43,12 +45,12 @@ def ligar(pasta=None):
             return pg
         return nova_pagina
 
-    def antes(orig, paginas):
-        def fechar(self, *a, **kw):
+    def antes(orig, paginas, fechar=True):
+        def colher_antes(self, *a, **kw):
             for pg in paginas(self):
-                _guardar(pg)
+                _guardar(pg, fechar)
             return orig(self, *a, **kw)
-        return fechar
+        return colher_antes
 
     Browser.new_page = nova(Browser.new_page)
     BrowserContext.new_page = nova(BrowserContext.new_page)
@@ -56,6 +58,9 @@ def ligar(pasta=None):
     BrowserContext.close = antes(BrowserContext.close, lambda ctx: list(ctx.pages))
     Browser.close = antes(Browser.close, lambda nav: [pg for ctx in nav.contexts for pg in ctx.pages])
     Playwright.stop = antes(Playwright.stop, lambda _pw: [par[0] for par in list(_ABERTAS.values())])
+    # ir para outro endereço (e recarregar) troca o documento: o V8 não guarda a conta do script de antes, que é colhida já
+    for m in ("goto", "reload", "go_back", "go_forward", "set_content"):
+        setattr(Page, m, antes(getattr(Page, m), lambda pg: [pg], fechar=False))
 
 
 def _comecar(pg):
@@ -72,8 +77,9 @@ def _comecar(pg):
         pass
 
 
-def _guardar(pg):
-    par = _ABERTAS.pop(id(pg), None)
+def _guardar(pg, fechar=True):
+    """Colhe a cobertura da página até agora (e, fechando, esquece a página). A conta do V8 recomeça a cada colheita."""
+    par = _ABERTAS.pop(id(pg), None) if fechar else _ABERTAS.get(id(pg))
     if not par or pg.is_closed():
         return
     _, cdp, scripts = par
@@ -100,6 +106,8 @@ def _guardar(pg):
             _FONTES.add(h)
         saida.append({"url": url, "fonte": h, "linha0": info.get("startLine", 0), "coluna0": info.get("startColumn", 0),
                       **_resumir(s["functions"])})
+    if not saida:
+        return
     with _TRAVA:
         _N[0] += 1
         n = _N[0]
@@ -202,6 +210,23 @@ def juntar(pasta, alvos):
                         for a, b, fn, chamada in s["funcoes"]:
                             p["funcoes"][(a, b)] = (fn, chamada or p["funcoes"].get((a, b), ("", 0))[1])
                         break
+    # o arquivo mudou no meio (alguém mexendo na tela enquanto os testes rodavam): vale só a versão que está no disco
+    for nome, _, caminho in alvos:
+        try:
+            with open(caminho, encoding="utf-8", newline="") as f:
+                disco = f.read()
+        except (OSError, TypeError):
+            continue
+        meus = [k for k in pedacos if k[0] == nome]
+        iguais = []
+        for k in meus:
+            with open(os.path.join(pasta, "fontes", k[1] + ".js"), encoding="utf-8", newline="", errors="surrogatepass") as f:
+                if f.read() in disco:
+                    iguais.append(k)
+        if iguais and len(iguais) < len(meus):
+            for k in meus:
+                if k not in iguais:
+                    del pedacos[k]
     res = {}
     for nome, _, _ in alvos:
         r = res[nome] = {"linhas": [0, 0], "caminhos": [0, 0], "funcoes": [0, 0], "faltam_linhas": set(),
