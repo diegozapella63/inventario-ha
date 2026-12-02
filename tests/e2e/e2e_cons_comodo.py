@@ -127,7 +127,8 @@ async def body(r, p):
     await pg.click('.selbar [data-act="sel-change"]')
     await pg.wait_for_selector("dialog.modal [data-bk]")
     r.eq(txt(await pg.text_content("dialog.modal h2")), "Alterar 2 consumíveis", "a janela")
-    r.eq([txt(t) for t in await pg.locator("dialog.modal .field > .lbl").all_text_contents()], ["Categoria", "Cômodo onde é usado"], "a categoria e o cômodo onde é usado")
+    r.eq([txt(t) for t in await pg.locator("dialog.modal .field > .lbl").all_text_contents()], ["Categoria", "Cômodo onde é usado", "Duração estimada"],
+         "a categoria, o cômodo onde é usado e (1.140.0) a duração estimada")
     r.check(await pg.locator('dialog.modal input[name="bk-cat"][value="c-limpeza"]').count() == 1 and await pg.locator('dialog.modal input[name="bk-cat"][value="moveis"]').count() == 0,
             "as categorias dos consumíveis, não as da casa")
     r.check(await pg.is_disabled("dialog.modal [data-ok]"), "tudo em Manter: o Aplicar desligado")

@@ -37,7 +37,8 @@ class Tela1136(unittest.TestCase):
     def test_abrir_tudo_na_linha_da_contagem(self):
         self.assertIn('</span>${dobrarGrupos("#results")}${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">', self.js)
         self.assertIn('</span>${dobrarGrupos(".mscreen.cons")}<button type="button" class="sel-go" data-act="sel-start">', self.js)
-        self.assertIn('</span>${como ? dobrarGrupos(".mscreen.vendas") : ""}</div>', self.js)
+        # 1.140.0: em Vendas, o Selecionar também, à direita do Fechar tudo
+        self.assertIn('</span>${como ? dobrarGrupos(".mscreen.vendas") : ""}<button type="button" class="sel-go" data-act="sel-start">', self.js)
         for tela in ('campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.")',
                      'campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.")'):
             self.assertIn(tela, self.js)

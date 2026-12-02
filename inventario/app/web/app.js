@@ -1225,7 +1225,10 @@ function recusar(campo, win = window) {
   }
 
   // -- linhas reutilizáveis
-  function itemRow(it, { toks = [], mode = "global", pick = null } = {}) {
+  // a duração de um consumível e o Dura até, à direita da linha (vazio sem duração)
+  const durIv = (it) => (durNum(it.dur) ? `<span class="iv cons"><span class="val">${esc(durText(it.dur))}</span>${durAte(it) ? `<span class="qty ate${durFim(it) ? " fim" : ""}">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span>` : ""}</span>` : "");
+  const ateCurto = (it) => (durAte(it).slice(6) === String(new Date().getFullYear()) ? durAte(it).slice(0, 5) : durAte(it)); // sem o ano, neste ano
+  function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false } = {}) {
     const ph = it.photos && it.photos[0];
     const room = D.roomById.get(it.room);
     let where;
@@ -1237,16 +1240,29 @@ function recusar(campo, win = window) {
     else where = hl([room?.name, zonesOn() ? it.zone : ""].filter(Boolean).join(", "), toks);
     const qty = qtyClean(it.qty);
     const thumb = ph ? `<img class="thumb" src="${esc(src(ph))}" alt="" loading="lazy" decoding="async" width="56" height="56">` : `<span class="thumb">${ic("tag")}</span>`;
-    const inner = `${pick === null ? thumb : `<span class="tw">${thumb}<span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span>`}
+    const head = `${pick === null ? thumb : `<span class="tw">${thumb}<span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span>`}
       <span class="ib"><span class="nm">${hl(it.name, toks)}</span>
-        <span class="meta"><span class="mt soft">${esc(tagOf(it))}</span>${it.sale && mode !== "venda" ? `<span class="venda-tag">À venda</span>` : ""}${where ? `<span class="z">${where}</span>` : ""}</span></span>
-      ${isCons(it.room) // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
-    ? (durNum(it.dur) ? `<span class="iv cons"><span class="val">${esc(durText(it.dur))}</span>${durAte(it) ? `<span class="qty ate${durFim(it) ? " fim" : ""}">${durFim(it) ? "acabou em" : "até"} ${esc(durAte(it).slice(6) === String(new Date().getFullYear()) ? durAte(it).slice(0, 5) : durAte(it))}</span>` : ""}</span>` : "")
-    : mode === "venda" // 1.115.0: em Vendas, o preço pedido (sem ele, o valor gravado)
-      ? `<span class="iv"><span class="val">${money((it.sale || {}).price || vl(it))}</span><span class="qty">${(it.sale || {}).price ? "pedido" : "valor"}</span></span>`
-      : `<span class="iv"><span class="val">${money(vl(it))}</span>${qty !== "1" ? `<span class="qty">${esc(qtyShort(it.qty))}</span>` : ""}</span>`}`;
-    if (pick !== null) return `<li><button type="button" class="irow selr" data-act="sel-toggle" data-id="${esc(it.id)}" aria-pressed="${pick === true}"${pick === "off" ? " disabled" : ""}>${inner}</button></li>`;
-    return `<li><a class="irow" href="#/i/${encodeURIComponent(it.id)}">${inner}</a></li>`;
+        <span class="meta"><span class="mt soft">${esc(tagOf(it))}</span>${it.sale && mode !== "venda" ? `<span class="venda-tag">À venda</span>` : ""}${where ? `<span class="z">${where}</span>` : ""}</span></span>`;
+    const cons = isCons(it.room);
+    const iv = cons ? durIv(it) // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
+      : mode === "venda" // 1.115.0: em Vendas, o preço pedido (sem ele, o valor gravado)
+        ? `<span class="iv"><span class="val">${money((it.sale || {}).price || vl(it))}</span><span class="qty">${(it.sale || {}).price ? "pedido" : "valor"}</span></span>`
+        : `<span class="iv"><span class="val">${money(vl(it))}</span>${qty !== "1" ? `<span class="qty">${esc(qtyShort(it.qty))}</span>` : ""}</span>`;
+    if (pick !== null) return `<li><button type="button" class="irow selr" data-act="sel-toggle" data-id="${esc(it.id)}" aria-pressed="${pick === true}"${pick === "off" ? " disabled" : ""}>${head}${iv}</button></li>`;
+    const href = `#/i/${encodeURIComponent(it.id)}`;
+    if (!acoes) return `<li><a class="irow" href="${href}">${head}${iv}</a></li>`;
+    // os botões da linha, fora do link (o toque no nome continua abrindo a ficha): num consumível com duração, o − e o + de um
+    // dia; num item da casa ou num bem, o Pôr à venda e, à venda, o Vendido, o Alterar venda e o Tirar da venda (no
+    // celular, os três num menu: o ⋯ da linha)
+    const bt = (act, icone, txt, cls = "") => `<button type="button" class="ia-b${cls}" data-act="${act}" data-id="${esc(it.id)}" aria-label="${txt}" title="${txt}">${ic(icone)}<span class="ia-t">${txt}</span></button>`;
+    if (cons) {
+      if (!durNum(it.dur)) return `<li><a class="irow" href="${href}">${head}</a></li>`;
+      return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${iv}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}</div></li>`;
+    }
+    const acts = it.sale
+      ? `${bt("linha-venda", "more", "Venda", " ia-menu so-ic")}${bt("venda-vendido", "check", "Vendido", " ia-lg")}${bt("venda-por", "edit", "Alterar venda", " ia-lg")}${bt("venda-tirar", "close", "Tirar da venda", " ia-lg")}`
+      : bt("venda-por", "tag", "Pôr à venda", " ia-venda");
+    return `<li class="ia-li"><a class="irow" href="${href}">${head}${iv}</a><div class="iacts">${acts}</div></li>`;
   }
   function roomRow(r, max) {
     const v = D.roomTotals.get(r.id) || 0;
@@ -1411,7 +1427,7 @@ function recusar(campo, win = window) {
     // cada grupo com o ícone, o nome, quantos e o valor, que fecha pelo nome (o aparelho lembra)
     // 1.138.0: o Agrupar por saiu daqui para logo embaixo da busca (viewRoom), antes das fotos do cômodo
     const como = comodoComo();
-    const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { toks, mode: "room" })).join("")}</ul>`;
+    const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { toks, mode: "room", acoes: true })).join("")}</ul>`;
     if (!como) return `<section class="zone">${linhas(list)}</section>`;
     const groups = new Map();
     for (const it of list) {
@@ -1453,7 +1469,7 @@ function recusar(campo, win = window) {
       ${topo}
       ${groups.map(([name, its]) => grupoHtml("bens-fechados", name, name, { "Imóveis": "home", "Veículos": "car" }[name] || "gem",
         `${plural(its.length, "bem", "bens")}<b>${moneyR(its.reduce((t, i) => t + vl(i), 0))}</b>`,
-        `<ul class="ilist">${its.map((it) => itemRow(it, { mode: name === "Outros" ? "bens" : "room", ...(sel ? { pick: sel.has(it.id) } : {}) })).join("")}</ul>`)).join("")}
+        `<ul class="ilist">${its.map((it) => itemRow(it, { mode: name === "Outros" ? "bens" : "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`)).join("")}
       ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "bem", "bens")}` : "Alterar"}</button></div>` : ""}
     </div>`;
   }
@@ -1502,7 +1518,13 @@ function recusar(campo, win = window) {
     const chave = (it) => como === "cat" ? (isArea(it.room) ? "Bens" : CAT[it.cat] || "Outros") : como === "comodo" ? (D.roomById.get(it.room) || {}).name || "Outros" : "";
     const nomes = [...new Set(its.map(chave))].sort((a, b) => a.localeCompare(b, "pt-BR"));
     const pedido = its.reduce((t, i) => t + (+(i.sale || {}).price || 0), 0);
-    const lista = (ls) => `<ul class="ilist">${ls.map((it) => itemRow(it, { mode: "venda" })).join("")}</ul>`;
+    // 1.140.0 (o dono, com o print de Vendas: "criar recurso de selecionar vários e permitir alterar o percentual do preço que
+    // quero vender - igual do cadastro"): o Selecionar da família, como nos Consumíveis: na linha da contagem (o Fechar tudo à
+    // esquerda dele) ou segurando o dedo numa linha; em cima o X, quantos e o Todos; embaixo o Alterar (o selEditVenda)
+    const sel = SEL && SEL_TELA === "vendas" ? SEL : null;
+    if (sel) { const ok = new Set(its.map((i) => i.id)); for (const id of [...sel]) if (!ok.has(id)) sel.delete(id); }
+    const ns = sel ? sel.size : 0;
+    const lista = (ls) => `<ul class="ilist">${ls.map((it) => itemRow(it, { mode: "venda", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`;
     const linhaV = (v) => `<li class="vend" data-vid="${esc(v.id)}"><div class="vend-t"><b>${esc(v.name)}</b>
         <span>${esc(money(v.soldValue || 0))} · ${esc(dataCurta(v.soldAt))}${v.soldRoom ? ` · ${esc(v.soldRoom)}` : ""}${v.soldReceived ? " · no GerencIA" : ""}</span></div>
       <div class="vend-b"><button type="button" class="btn sm" data-act="vendido-desfazer" data-id="${esc(v.id)}">${ic("history", "sm")}Desfazer</button>
@@ -1511,8 +1533,12 @@ function recusar(campo, win = window) {
     return `<div class="mscreen vendas">
       ${campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.")}
       ${its.length ? `${agruparHtml("vendas-agrupar", [["comodo", "Cômodo", "rooms"], ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]], como, "vendas-agrupar")}
-        <div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span>${como ? dobrarGrupos(".mscreen.vendas") : ""}</div>
-        ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : lista(its)}`
+        ${sel ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
+          <span class="sel-n">${ns ? plural(ns, "selecionado", "selecionados") : "Selecionar"}</span>
+          <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${ns && ns === its.length ? "Nenhum" : "Todos"}</button></div>`
+        : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span>${como ? dobrarGrupos(".mscreen.vendas") : ""}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
+        ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : lista(its)}
+        ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${ns ? "" : " disabled"}>${ic("edit")}${ns ? `Alterar ${plural(ns, "item", "itens")}` : "Alterar"}</button></div>` : ""}`
         : `<p class="muted vendas-nada">Nada à venda agora.</p>`}
       ${vendidos.length ? `<details class="news-out vendidos"${document.querySelector(".vendidos[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Vendidos (${int(vendidos.length)})</summary>
         <p class="vend-soma">${esc(money(vendidos.reduce((t, v) => t + (+v.soldValue || 0), 0)))} no total</p><ul class="vend-l">${vendidos.map(linhaV).join("")}</ul></details>` : ""}
@@ -1637,6 +1663,136 @@ function recusar(campo, win = window) {
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
     guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
     entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
+  }
+  // o ⋯ da linha de um item à venda, no celular: o Vendido, o Alterar venda e o Tirar da venda, as janelas de sempre
+  function openLinhaVenda(it) {
+    const ops = [["venda-vendido", "check", "Vendido", "O valor e o dia da venda"], ["venda-por", "edit", "Alterar venda", "O preço pedido e a observação"],
+      ["venda-tirar", "close", "Tirar da venda", "Continua no inventário"]];
+    const entry = openDialog({
+      cls: "modal narrow", label: it.name,
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", esc(it.name))}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b linha-menu"><ul class="opts">${ops.map(([go, icone, txt, sub]) => `<li><button type="button" class="rrow nocode" data-go="${go}">${ic(icone, "lg")}<span class="rn">${txt}<small>${sub}</small></span></button></li>`).join("")}</ul></div></div>`,
+    });
+    entry.dlg.addEventListener("click", (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      const b = e.target.closest("[data-go]");
+      if (!b) return;
+      const go = b.dataset.go;
+      finalizeThen(entry, () => { const now = D.itemById.get(it.id); if (!now) return; if (go === "venda-vendido") openVendido(now); else if (go === "venda-por") openVendaPor(now); else tirarDaVenda(now); });
+    });
+  }
+  // no celular estreito, o ⋯ da linha de um consumível: o − e o + numa janela (a linha não desce para uma segunda)
+  function openLinhaDur(id) {
+    const it0 = D.itemById.get(id);
+    if (!it0) return;
+    const passo = (go, txt, icone) => `<button type="button" class="ia-b so-ic" data-dur="${go}" aria-label="${txt}" title="${txt}">${ic(icone)}</button>`;
+    const pinta = () => { const it = D.itemById.get(id); const box = $("[data-slot=dur]", entry.dlg); if (it && box) box.innerHTML = `${passo("-1", "Um dia a menos", "minus")}${durIv(it)}${passo("1", "Um dia a mais", "plus")}`; };
+    const entry = openDialog({
+      cls: "modal narrow", label: it0.name,
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("drop", esc(it0.name))}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b linha-dur"><p class="help">Duração estimada</p><div class="iacts durs grande" data-slot="dur"></div></div></div>`,
+    });
+    pinta();
+    entry.dlg.addEventListener("click", (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      const b = e.target.closest("[data-dur]"), it = D.itemById.get(id);
+      if (b && it) { durPasso(it, +b.dataset.dur); pinta(); }
+    });
+  }
+  // o − e o + da linha de um consumível: um dia a menos ou a mais na duração (o Dura até anda junto); a linha muda na hora e
+  // o app grava um pouco depois do último toque, uma vez só, com o Desfazer
+  const durToques = new Map();
+  function durPasso(it, n) {
+    const t = durToques.get(it.id) || { soma: 0, antes: { id: it.id, dur: durNum(it.dur), durAt: it.durAt || "" }, timer: 0 };
+    const novo = Math.min(3650, Math.max(1, durNum(it.dur) + n));
+    if (novo === durNum(it.dur)) return;
+    t.soma += novo - durNum(it.dur);
+    it.dur = novo;
+    clearTimeout(t.timer);
+    durToques.set(it.id, t);
+    refreshAll();
+    t.timer = setTimeout(async () => {
+      durToques.delete(it.id);
+      if (!t.soma) return;
+      try {
+        const res = await API.post("api/items/bulk", { items: [{ id: it.id, durMais: t.soma }] });
+        setRev(res.rev); res.items.forEach(upsertItem); derive(); refreshAll();
+        const x = res.items[0];
+        toast(`${x.name}: ${durText(x.dur)}, até ${ateCurto(x)}`, { action: "Desfazer", onAction: async () => {
+          try { const back = await API.post("api/items/bulk", { items: [t.antes] }); setRev(back.rev); back.items.forEach(upsertItem); derive(); refreshAll(); }
+          catch (er) { fail(er); }
+        } });
+      } catch (e) { fail(e); try { await loadData(); refreshAll(); } catch { /* fora do ar: o aviso já diz */ } } // a linha volta ao que está gravado
+    }, 900);
+  }
+  // 1.140.0: Vendas › Selecionar › Alterar N itens: o Percentual sobre o valor (os PCTS e o Outro, como no Pôr à venda),
+  // começando em Manter; o preço pedido de cada um sai do valor dele (o vl: o de hoje com o Valor de hoje ligado). Sem a
+  // Observação (o dono: "observação nao deve entrar na alteração em lote"); por último, antes do Aplicar, **Como vão ficar**
+  // (o preço de cada um), que fecha pelo título (o dono: "deve ficar por ultimo antes de salvar, em uma parte que pode ser
+  // retraida/expandida"); o Desfazer volta o preço de antes
+  function selEditVenda(its) {
+    const n = plural(its.length, "item", "itens");
+    const base = new Map(its.map((i) => [i.id, Math.round((vl(i) || 0) * 100) / 100]));
+    const semValor = its.filter((i) => !(base.get(i.id) > 0)).length;
+    if (semValor === its.length) { toast(its.length === 1 ? "O item não tem valor para calcular o preço." : "Nenhum deles tem valor para calcular o preço."); return; }
+    const chip = (name, value, label, on = false) => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${label}</label>`;
+    const entry = openDialog({
+      cls: "modal narrow", label: `Alterar ${n}`,
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <form class="dlg-b" data-bv><div class="form">
+          <div class="field" data-f="pct"><span class="lbl" id="bv-l-pct">Percentual sobre o valor</span>
+            <p class="help">O preço pedido de cada um sai do valor dele.${semValor ? ` ${semValor === 1 ? "Um sem valor fica com o preço de antes." : `${int(semValor)} sem valor ficam com o preço de antes.`}` : ""}</p>
+            <div class="chips vp-pcts" role="radiogroup" aria-labelledby="bv-l-pct">${chip("bv-pct", KEEP, "Manter", true)}${PCTS.map((p) => chip("bv-pct", p, pctRotulo(p))).join("")}</div>
+            <div class="vp-outro"><input id="bv-pct-n" class="input" inputmode="text" placeholder="Outro: -15 ou 15" autocomplete="off" aria-label="Outro percentual"><span aria-hidden="true">%</span></div></div>
+          <div class="field dobravel" data-f="previa"><span class="lbl" id="bv-l-previa">${oti("tag")}Como vão ficar</span><ul class="vp-lista" data-vp-lista aria-labelledby="bv-l-previa"></ul></div>
+        </div></form>
+        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
+    });
+    const dlg = entry.dlg, outro = $("#bv-pct-n", dlg), ul = $("[data-vp-lista]", dlg), previa = $('[data-f="previa"]', dlg);
+    const val = (name) => { const r = $(`input[name="${name}"]:checked`, dlg); return r ? r.value : KEEP; };
+    // o percentual: o atalho marcado ou o número escrito (escrever desmarca os atalhos; apagar volta ao Manter)
+    const pct = () => (val("bv-pct") !== KEEP ? +val("bv-pct") : outro && outro.value.trim() ? pctDe(outro.value) : KEEP);
+    const preco = (i, p) => (typeof p === "number" && base.get(i.id) > 0 ? comPct(base.get(i.id), p) : +(i.sale || {}).price || 0);
+    const sync = () => {
+      const p = pct();
+      if (p === null) outro.setAttribute("aria-invalid", "true"); else outro.removeAttribute("aria-invalid");
+      ul.innerHTML = its.map((i) => `<li><span class="vp-n">${esc(i.name)}</span><span class="vp-v">${preco(i, p) ? esc(money(preco(i, p))) : "Sem preço"}</span></li>`).join("");
+      // fechado, ao lado do título: quantos e a soma dos preços pedidos
+      previa.dataset.vazio = `${plural(its.length, "item", "itens")} · ${money(its.reduce((t, i) => t + preco(i, p), 0))}`;
+      valoresCampos(dlg);
+      $("[data-ok]", dlg).disabled = p === null || p === KEEP;
+    };
+    dlg.addEventListener("change", (e) => { if (e.target.name === "bv-pct") outro.value = ""; sync(); });
+    dlg.addEventListener("input", (e) => {
+      if (e.target === outro) {
+        $$('input[name="bv-pct"]', dlg).forEach((r) => (r.checked = false));
+        if (!outro.value.trim()) $('input[name="bv-pct"]', dlg).checked = true; // vazio: Manter
+      }
+      sync();
+    });
+    sync();
+    let busy = false;
+    const go = async () => {
+      if (busy || $("[data-ok]", dlg).disabled) return;
+      busy = true;
+      try {
+        const p = pct();
+        const todo = its.filter((i) => base.get(i.id) > 0).map((i) => ({ id: i.id, sale: { price: comPct(base.get(i.id), p) } }));
+        // o Desfazer: o preço de antes ("" tira; a observação fica como está)
+        const antes = todo.map((x) => ({ id: x.id, sale: { price: ((D.itemById.get(x.id) || {}).sale || {}).price || "" } }));
+        const res = await API.post("api/items/bulk", { items: todo });
+        if (SEL) SEL = new Set(); // feita a mudança, os itens ficam desmarcados (como no Alterar)
+        setRev(res.rev); res.items.forEach(upsertItem); derive(); requestClose(entry, { force: true }); refreshAll();
+        toast(plural(res.items.length, "item alterado", "itens alterados"), { action: "Desfazer", onAction: async () => {
+          try { const back = await API.post("api/items/bulk", { items: antes }); setRev(back.rev); back.items.forEach(upsertItem); derive(); refreshAll(); }
+          catch (er) { fail(er); }
+        } });
+      } catch (e) { fail(e); }
+      finally { busy = false; }
+    };
+    $("[data-bv]", dlg).addEventListener("submit", (e) => { e.preventDefault(); go(); });
+    guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
+    dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
   }
   async function tirarDaVenda(it) {
     const antes = it.sale;
@@ -1765,7 +1921,7 @@ function recusar(campo, win = window) {
       ${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar")}
       ${topo}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
-        `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room", ...(sel ? { pick: sel.has(it.id) } : {}) })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : "")).join("")}
+        `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : "")).join("")}
       ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "consumível", "consumíveis")}` : "Alterar"}</button></div>` : ""}
     </div>`;
   }
@@ -1945,7 +2101,7 @@ function recusar(campo, win = window) {
   // ResolvIA. A seleção vale só para o que está na lista (mudou o filtro, sai o que sumiu); o Voltar do celular sai.
   let SEL = null, SEL_TELA = "";
   function selRender() {
-    if (base.name === "cons" || base.name === "bens") { renderView(false); return; } // 1.125.0: o Selecionar dos Consumíveis; 1.139.0: e dos Bens
+    if (base.name === "cons" || base.name === "bens" || base.name === "vendas") { renderView(false); return; } // 1.125.0: o Selecionar dos Consumíveis; 1.139.0: e dos Bens; 1.140.0: e de Vendas
     const el = $("#results");
     if (el && base.name === "search") el.innerHTML = resultsHtml(base.q);
   }
@@ -1958,12 +2114,12 @@ function recusar(campo, win = window) {
   // segurar o dedo num item do Buscar começa o Selecionar com ele marcado, como no ResolvIA (no celular, segurar é o
   // contextmenu; o menu do link não abre)
   document.addEventListener("contextmenu", (e) => {
-    if (base.name !== "search" && base.name !== "cons" && base.name !== "bens") return;
-    const row = e.target.closest && e.target.closest("#results .irow, #view .mscreen.cons .irow, #view .mscreen.bens .irow");
+    if (base.name !== "search" && base.name !== "cons" && base.name !== "bens" && base.name !== "vendas") return;
+    const row = e.target.closest && e.target.closest("#results .irow, #view .mscreen.cons .irow, #view .mscreen.bens .irow, #view .mscreen.vendas .irow");
     if (!row) return;
     const id = row.dataset.id || decodeURIComponent((row.getAttribute("href") || "").split("/").pop());
     const it = D.itemById.get(id);
-    if (!it || (isArea(it.room) && !isCons(it.room) && base.name !== "bens")) return; // os bens, só na tela deles
+    if (!it || (isArea(it.room) && !isCons(it.room) && base.name !== "bens" && base.name !== "vendas")) return; // os bens, só na tela deles (1.140.0: e em Vendas, os à venda)
     e.preventDefault();
     try { navigator.vibrate && navigator.vibrate(12); } catch { /* sem vibração */ }
     if (!SEL) selStart(id); // já selecionando, o toque marca e desmarca
@@ -1978,6 +2134,7 @@ function recusar(campo, win = window) {
   const KEEP = "__manter__", OTHER = "__outra__";
   function selEdit() {
     const todos = [...SEL].map((id) => D.itemById.get(id)).filter(Boolean);
+    if (SEL_TELA === "vendas") return todos.length ? selEditVenda(todos) : undefined; // 1.140.0
     if (todos.length && todos.every((i) => isCons(i.room))) return selEditCons(todos); // 1.89.0
     if (todos.length && todos.every((i) => isBens(i.room))) return selEditBens(todos); // 1.139.0
     const its = todos.filter((i) => i && !isArea(i.room));
@@ -1993,15 +2150,15 @@ function recusar(campo, win = window) {
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bk><div class="form">
           <div class="field" data-f="room"><span class="lbl" id="bk-l-room">Cômodo</span>
-            <div class="chips" role="radiogroup" aria-labelledby="bk-l-room">${chip("bk-room", KEEP, "Manter", true)}${D.rooms.map((r) => chip("bk-room", r.id, esc(r.name))).join("")}</div>
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-room">${chip("bk-room", KEEP, "Manter", true)}${D.rooms.map((r) => chip("bk-room", r.id, esc(r.name))).join("")}</div>
             <p class="help" id="bk-help" hidden>Em outro cômodo, o item ganha um código novo${zOn ? " e fica sem zona, se não escolher uma" : ""}.</p></div>
           <div class="field" data-f="cat"><span class="lbl" id="bk-l-cat">Categoria</span>
-            <div class="chips" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true)}${catsCasa(...its.map((i) => i.cat)).map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v))).join("")}</div></div>
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true)}${catsCasa(...its.map((i) => i.cat)).map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v))).join("")}</div></div>
           ${zOn ? `<div class="field" data-f="zone"><span class="lbl" id="bk-l-zone">Zona</span>
-            <div class="chips" id="bk-zones" role="radiogroup" aria-labelledby="bk-l-zone">${zoneChips("")}</div>
+            <div class="chips colunas" id="bk-zones" role="radiogroup" aria-labelledby="bk-l-zone">${zoneChips("")}</div>
             <input id="bk-zone-new" class="input" placeholder="Nome da zona" maxlength="120" autocomplete="off" aria-label="Nome da zona" hidden></div>` : ""}
           <div class="field" data-f="venda"><span class="lbl" id="bk-l-venda">À venda</span>
-            <div class="chips" role="radiogroup" aria-labelledby="bk-l-venda">${chip("bk-venda", KEEP, "Manter", true)}${chip("bk-venda", "sim", "Sim")}${chip("bk-venda", "nao", "Não")}</div></div>
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-venda">${chip("bk-venda", KEEP, "Manter", true)}${chip("bk-venda", "sim", "Sim")}${chip("bk-venda", "nao", "Não")}</div></div>
         </div></form>
         <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
     });
@@ -2112,37 +2269,67 @@ function recusar(campo, win = window) {
 
   // 1.89.0: Alterar N consumíveis: a categoria (as dos consumíveis) e, com Consumíveis por cômodo ligado, o cômodo onde são
   // usados; cada campo começa em Manter, com o Desfazer, como nos itens da casa
+  // 1.140.0 (o dono: "na alteração em lote, poder estender ou diminuir a duração estimada"): a Duração estimada, dias a mais
+  // ou a menos na de cada um (o durMais do POST api/items/bulk: o Dura até anda junto), pelos atalhos ou pelo número escrito
+  const DIAS_LOTE = [-30, -15, -7, 7, 15, 30];
+  const diasDe = (t) => {
+    const m = /^\s*([+\-−–]?)\s*(\d{1,4})\s*$/.exec(String(t || ""));
+    const n = m ? +m[2] * (m[1] && m[1] !== "+" ? -1 : 1) : 0;
+    return n && n >= -3650 && n <= 3650 ? n : null;
+  };
+  const diasRotulo = (n) => `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
   function selEditCons(its) {
     const n = plural(its.length, "consumível", "consumíveis"), porComodo = consComodoOn();
+    const semDur = its.filter((i) => !durNum(i.dur)).length;
     const chip = (name, value, label, on = false) => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${label}</label>`;
     const entry = openDialog({
       cls: "modal narrow", label: `Alterar ${n}`,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bk><div class="form">
           <div class="field" data-f="cat"><span class="lbl" id="bk-l-cat">Categoria</span>
-            <div class="chips" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true)}${CCATS.map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v))).join("")}</div></div>
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true)}${CCATS.map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v))).join("")}</div></div>
           ${porComodo ? `<div class="field" data-f="usado"><span class="lbl" id="bk-l-usado">Cômodo onde é usado</span>
-            <div class="chips" role="radiogroup" aria-labelledby="bk-l-usado">${chip("bk-usado", KEEP, "Manter", true)}${chip("bk-usado", "", "Nenhum")}${D.rooms.map((r) => chip("bk-usado", r.id, esc(r.name))).join("")}</div></div>` : ""}
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-usado">${chip("bk-usado", KEEP, "Manter", true)}${chip("bk-usado", "", "Nenhum")}${D.rooms.map((r) => chip("bk-usado", r.id, esc(r.name))).join("")}</div></div>` : ""}
+          ${semDur < its.length ? `<div class="field" data-f="dur"><span class="lbl" id="bk-l-dur">Duração estimada</span>
+            <p class="help">Dias a mais ou a menos na de cada um; o Dura até anda junto.${semDur ? ` ${semDur === 1 ? "Um sem duração fica como está." : `${int(semDur)} sem duração ficam como estão.`}` : ""}</p>
+            <div class="chips passos" role="radiogroup" aria-labelledby="bk-l-dur">${chip("bk-dur", KEEP, "Manter", true)}${DIAS_LOTE.map((d) => chip("bk-dur", d, diasRotulo(d))).join("")}</div>
+            <div class="vp-outro"><input id="bk-dur-n" class="input" name="dur" inputmode="text" placeholder="Outro: -10 ou 10" autocomplete="off" aria-label="Outro número de dias"><span aria-hidden="true">dias</span></div></div>` : ""}
         </div></form>
         <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
     });
-    const dlg = entry.dlg;
+    const dlg = entry.dlg, outro = $("#bk-dur-n", dlg);
     const val = (name) => { const r = $(`input[name="${name}"]:checked`, dlg); return r ? r.value : KEEP; };
-    dlg.addEventListener("change", () => { $("[data-ok]", dlg).disabled = val("bk-cat") === KEEP && val("bk-usado") === KEEP; });
+    // os dias: o atalho marcado ou o número escrito (escrever desmarca os atalhos; apagar volta ao Manter)
+    const dias = () => (val("bk-dur") !== KEEP ? +val("bk-dur") : outro && outro.value.trim() ? diasDe(outro.value) : KEEP);
+    const sync = () => {
+      const d = dias();
+      if (outro) { if (d === null) outro.setAttribute("aria-invalid", "true"); else outro.removeAttribute("aria-invalid"); }
+      $("[data-ok]", dlg).disabled = d === null || (val("bk-cat") === KEEP && val("bk-usado") === KEEP && d === KEEP);
+    };
+    dlg.addEventListener("change", (e) => { if (e.target.name === "bk-dur" && outro) outro.value = ""; sync(); });
+    if (outro) {
+      outro.addEventListener("input", () => {
+        $$('input[name="bk-dur"]', dlg).forEach((r) => (r.checked = false));
+        if (!outro.value.trim()) $('input[name="bk-dur"]', dlg).checked = true; // vazio: Manter
+        sync();
+      });
+    }
     let busy = false;
     const go = async () => {
       if (busy || $("[data-ok]", dlg).disabled) return;
       busy = true;
       try {
-        const cat = val("bk-cat"), usado = val("bk-usado"), todo = [];
+        const cat = val("bk-cat"), usado = val("bk-usado"), d = dias(), todo = [];
         for (const i of its) {
           const c = {};
           if (cat !== KEEP && cat !== i.cat) c.cat = cat;
           if (usado !== KEEP && usadoIds(i).join("|") !== usado) c.usedIn = usado ? [usado] : [];
+          if (d !== KEEP && durNum(i.dur) && Math.min(3650, Math.max(1, durNum(i.dur) + d)) !== durNum(i.dur)) c.durMais = d;
           if (Object.keys(c).length) todo.push({ id: i.id, ...c });
         }
         if (!todo.length) { requestClose(entry, { force: true }); toast("Nada mudou."); return; }
-        const before = todo.map((t) => { const i = D.itemById.get(t.id); return { id: i.id, cat: i.cat, usedIn: usadoIds(i) }; });
+        // o Desfazer volta a duração e o dia de onde ela conta ("" num de antes: conta do cadastro)
+        const before = todo.map((t) => { const i = D.itemById.get(t.id); return { id: i.id, cat: i.cat, usedIn: usadoIds(i), ...("durMais" in t ? { dur: durNum(i.dur), durAt: i.durAt || "" } : {}) }; });
         const res = await API.post("api/items/bulk", { items: todo });
         if (SEL) SEL = new Set();
         setRev(res.rev); res.items.forEach(upsertItem); derive(); requestClose(entry, { force: true }); refreshAll();
@@ -6905,6 +7092,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "venda-escolher": openVendaEscolher(); break; // 1.123.0
       case "venda-tirar": if (item) tirarDaVenda(item); break;
       case "venda-vendido": if (item) openVendido(item); break;
+      case "linha-venda": if (item) openLinhaVenda(item); break;
+      case "linha-dur": if (item) openLinhaDur(item.id); break;
+      case "dur-mais": case "dur-menos": if (item) durPasso(item, act === "dur-mais" ? 1 : -1); break;
       case "vendido-desfazer": desfazerVenda(b.dataset.id); break;
       case "vendido-receber": receberVenda(b.dataset.id); break;
       case "vendido-apagar": apagarVendido(b.dataset.id); break;
@@ -6947,7 +7137,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "compra-fazer": compraFazer(b); break;
       case "sel-change": if (SEL && SEL.size) selEdit(); break;
       case "sel-venda": if (SEL && SEL.size) openVendaPor([...SEL].map((id) => D.itemById.get(id)).filter((i) => i && !isCons(i.room))); break; // 1.129.0
-      case "sel-all": if (SEL && (base.name === "cons" || base.name === "bens")) { // 1.125.0: nos Consumíveis (1.139.0: e nos Bens), os que aparecem (com a busca, os que casam), ou nenhum
+      case "sel-all": if (SEL && base.name === "vendas") { // 1.140.0
+        const ids = [...new Set($$("#view .mscreen.vendas .ilist > li:not([hidden]) [data-id]").filter((x) => !x.closest(".zone[hidden]")).map((x) => x.dataset.id))];
+        SEL = new Set(ids.length && ids.every((id) => SEL.has(id)) ? [] : ids); selRender();
+      } else if (SEL && (base.name === "cons" || base.name === "bens")) { // 1.125.0: nos Consumíveis (1.139.0: e nos Bens), os que aparecem (com a busca, os que casam), ou nenhum
         const ids = [...new Set($$(`#view .mscreen.${base.name} .zone:not([hidden]) .ilist > li:not([hidden]) [data-id]`).map((x) => x.dataset.id))];
         SEL = new Set(ids.length && ids.every((id) => SEL.has(id)) ? [] : ids); selRender();
       } else if (SEL) { // todos os da lista (os que já apareceram e os que vêm com Mostrar mais), ou nenhum

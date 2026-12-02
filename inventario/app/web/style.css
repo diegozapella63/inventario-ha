@@ -840,7 +840,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .ssum.sel .btn { margin: -8px 0; }
 .ssum.sel .btn.icon { margin-left: -8px; }
 .ssum.sel .btn:last-child { margin-right: -6px; }
-#results .irow, .mscreen.cons .irow, .mscreen.bens .irow { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } /* segurar o dedo começa o Selecionar */
+#results .irow, .mscreen.cons .irow, .mscreen.bens .irow, .mscreen.vendas .irow { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } /* segurar o dedo começa o Selecionar */
 button.irow { width: 100%; font: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
 .irow.selr[aria-pressed="true"] { background: var(--tag-soft); }
 .irow.selr:disabled { opacity: 0.45; cursor: default; }
@@ -855,6 +855,16 @@ button.irow { width: 100%; font: inherit; text-align: left; background: none; bo
 /* 1.129.0: Buscar › Selecionar com o Pôr à venda ao lado do Alterar; na janela, o Outro percentual e os preços de cada item */
 .selbar.dois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .vp-outro { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+/* 1.140.0 (o dono, com o Alterar de Vendas: "os botões devem ter mesmos tamanhos e estarem armonicos, ali nos percentuais";
+   "categorias também tem que ficar com tamanhos padrões, igual feito nos outros pontos dos apps"): nas janelas Alterar e no
+   Pôr à venda, as escolhas numa grade, do mesmo tamanho e com os cantos do Cadastro (o .pick-grid): os nomes (o cômodo, a
+   categoria, a zona, o À venda) em duas colunas; os percentuais e os dias em três, os que diminuem em cima e os que
+   aumentam embaixo; o Manter na largura toda, antes deles */
+.chips.colunas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chips.vp-pcts, .chips.passos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.chips.colunas > .chip, .chips.vp-pcts > .chip, .chips.passos > .chip { justify-content: center; text-align: center; min-width: 0; padding: 6px 10px;
+  line-height: 1.2; border-radius: 14px; overflow-wrap: anywhere; }
+.chips:is(.colunas, .vp-pcts, .passos) > .chip:has(> input[value="__manter__"]) { grid-column: 1 / -1; }
 .vp-outro .input { flex: 1 1 auto; min-width: 0; }
 .vp-outro > span { color: var(--muted); font-weight: 600; }
 .vp-lista { list-style: none; margin: 0; padding: 4px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 92%, var(--ink)); }
@@ -1872,3 +1882,63 @@ html:not([data-foco="teclado"]) .switch input:focus-visible + .track,
 html:not([data-foco="teclado"]) .chip:has(input:focus-visible),
 html:not([data-foco="teclado"]) .sw:has(input:focus-visible),
 html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { outline: none !important; }
+/* 1.140.0 (o dono: "botões ali do lado para estender a duração em + ou menos dias direto por aqui"; "botão para pôr a venda
+   direto aqui na linha"; "na própria linha botão para vendido e tirar da venda. e também botão para alterar venda"): os
+   botões da linha ficam fora do link (o toque no nome abre a ficha), à direita; a linha fina passa para o <li> */
+.ilist > li.ia-li { display: flex; align-items: center; column-gap: 8px; border-bottom: 1px solid var(--line); padding-right: 6px; }
+.ilist > li.ia-li > .irow { flex: 1 1 150px; min-width: 0; border-bottom: 0; }
+.sec > .ilist > li.ia-li:last-child { border-bottom: 0; }
+.iacts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex: none; margin: 6px 0 6px auto; }
+.ia-b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; min-width: 40px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+  white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.ia-b .ic { width: 18px; height: 18px; flex: none; }
+.ia-b.so-ic { width: 40px; padding: 0; }
+.ia-b.so-ic .ia-t { display: none; }
+/* o − e o + em volta da duração e do Dura até (a mesma largura em todas as linhas: os botões ficam alinhados); no celular
+   estreito (menos de 380 px), no lugar deles, o ⋯ (a janela com o − e o +) */
+.iacts.durs { gap: 4px; }
+.iacts.durs .ia-b { color: var(--tag-text); border-color: color-mix(in srgb, var(--tag) 45%, var(--line-2)); }
+.iacts .iv { display: grid; gap: 4px; justify-items: center; text-align: center; min-width: 86px; }
+.iacts .iv .val { font: 600 19px/1 var(--font-c); white-space: nowrap; }
+.iacts .iv .qty { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.iacts .iv .ate.fim { color: var(--danger, #e5484d); font-weight: 600; }
+.ia-b.ia-dmenu { display: none; }
+@media (max-width: 379px) {
+  .iacts.durs > [data-act="dur-menos"], .iacts.durs > [data-act="dur-mais"] { display: none; }
+  .ia-b.ia-dmenu { display: inline-flex; }
+  .ia-li .iacts .iv { min-width: 76px; }
+}
+/* a janela do ⋯ de um consumível: o − e o + grandes, em volta da duração */
+.linha-dur { padding: 6px 18px 22px; }
+.linha-dur .help { margin: 0 0 12px; text-align: center; }
+.iacts.durs.grande { justify-content: center; gap: 18px; margin: 0; }
+.iacts.durs.grande .ia-b { width: 56px; height: 56px; }
+.iacts.durs.grande .ia-b .ic { width: 24px; height: 24px; }
+.iacts.durs.grande .iv { min-width: 120px; }
+.iacts.durs.grande .iv .val { font-size: 28px; }
+.iacts.durs.grande .iv .qty { font-size: 15px; }
+/* no celular, o Pôr à venda só com o ícone e o Vendido, o Alterar venda e o Tirar da venda no ⋯ (a janela da linha);
+   a partir de 1000 px, os botões com o nome, e numa lista com algum à venda, todos na largura dos três (os valores alinham) */
+.ia-b.ia-lg { display: none; }
+.ia-b.ia-venda .ia-t { display: none; }
+.ia-b.ia-venda { width: 40px; padding: 0; }
+@media (max-width: 360px) {
+  .ia-li .irow { grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 10px; padding-left: 4px; }
+  .ia-li .thumb { width: 40px; height: 40px; }
+  .ia-b.so-ic, .ia-b.ia-venda { width: 36px; min-width: 36px; height: 36px; }
+}
+@media (min-width: 1000px) {
+  .ia-b.ia-menu { display: none; }
+  .ia-b.ia-lg { display: inline-flex; }
+  .ia-b.ia-venda { width: auto; padding: 0 12px; }
+  .ia-b.ia-venda .ia-t { display: inline; }
+  #view:has(.ia-lg) .ilist > li.ia-li > .iacts { min-width: 400px; }
+}
+/* a janela do ⋯: uma linha por ação, com o ícone e uma frase */
+.linha-menu { padding: 8px 12px 16px; }
+.linha-menu .opts { border-top: 0; }
+.linha-menu .opts > li { padding: 0; border: 0; }
+.linha-menu .rrow { grid-template-columns: auto 1fr; padding: 14px 8px; }
+.linha-menu .rrow .rn small { display: block; margin: 2px 0 0; }
+.linha-menu .opts > li:last-child .rrow { border-bottom: 0; }

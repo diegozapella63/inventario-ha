@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.140.0
+
+- Nos **Consumíveis**, o **−** e o **+** em volta da duração de cada um: cada toque tira ou põe um dia, e o **Dura até** anda junto. O app grava logo depois do último toque, com o **Desfazer**. No celular estreito, o **⋯** da linha abre o − e o + numa janela.
+- Num **cômodo** e em **Bens**, o **Pôr à venda** na própria linha do item, com a janela de sempre.
+- Num item à venda (no cômodo, em Bens e em **Vendas**), o **Vendido**, o **Alterar venda** e o **Tirar da venda** na linha. No celular, ficam no **⋯** da linha.
+- Em **Vendas**, o **Selecionar** (ou segure o dedo numa linha): marque vários e toque em **Alterar** para mudar o preço pedido de todos pelo **Percentual sobre o valor**, como no Pôr à venda. **Como vão ficar**, no fim da janela, mostra o preço de cada um.
+- Em **Consumíveis › Selecionar › Alterar**, a **Duração estimada**: some ou tire dias da duração de cada um (−30, −15, −7, +7, +15, +30 ou o número que você escrever). O Dura até anda junto, e um consumível sem duração fica como está.
+- Nas janelas **Alterar** e no **Pôr à venda**, as escolhas ficam numa grade, todas do mesmo tamanho: o **Manter** na largura toda e, embaixo, a categoria, o cômodo e a zona em duas colunas, e os percentuais e os dias em três.
+- O CorrerIA também estende ou diminui a duração de vários consumíveis de uma vez.
+
 ## 1.139.0
 
 - **Relatório**: no alto, o **Mostrar itens**, ligado de início. Desligado, o relatório (e o PDF) fica com os números e os gráficos, sem a tabela de cada cômodo. O aparelho lembra.

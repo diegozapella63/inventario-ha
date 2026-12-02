@@ -128,7 +128,7 @@ async def body(r, p):
 
     # -- a tela: por categoria, com a quantidade em destaque; o valor, só de quem tem
     await r.open(pg, "#/consumiveis", ".mscreen.cons")
-    grupos = await pg.evaluate("[...document.querySelectorAll('.mscreen.cons .zone')].map(z => [z.querySelector('h3').textContent.trim(), z.querySelector('.zs').textContent.trim(), [...z.querySelectorAll('.irow')].map(r => [r.querySelector('.nm').textContent, (r.querySelector('.iv .val') || {textContent: ''}).textContent, ((r.querySelector('.iv .qty') || {}).textContent || '').replace(/\u00a0/g, ' ')])])")
+    grupos = await pg.evaluate("[...document.querySelectorAll('.mscreen.cons .zone')].map(z => [z.querySelector('h3').textContent.trim(), z.querySelector('.zs').textContent.trim(), [...z.querySelectorAll('.ilist > li')].map(r => [r.querySelector('.nm').textContent, (r.querySelector('.iv .val') || {textContent: ''}).textContent, ((r.querySelector('.iv .qty') || {}).textContent || '').replace(/\u00a0/g, ' ')])])")
     r.eq([(g[0], g[1]) for g in grupos], [("Higiene e cuidados", "1 consumível"), ("Manutenção e reparos", "2 consumíveis")], "os grupos são as categorias dos consumíveis, com a contagem")
     # 1.123.0 (o dono: "Campo buscar nos 3"): a busca no alto; o grupo sem nenhum some
     await pg.fill("#busca-cons", "pilhas")
@@ -168,7 +168,7 @@ async def body(r, p):
     await pg.locator(".mscreen.cons .irow", has_text="Filtro de água").click()
     await pg.wait_for_selector("dialog.sheet h1")
     # 1.87.0: a lista mostra até quando dura (o que já passou da data, em vermelho, como acabou)
-    linha = txt(await pg.locator(".mscreen.cons .irow", has_text="Filtro de água").locator(".iv").inner_text())
+    linha = txt(await pg.locator(".mscreen.cons .ilist > li", has_text="Filtro de água").locator(".iv").inner_text())  # 1.140.0: a duração fica entre o − e o +, fora do link
     r.check(linha.startswith("2 anos") and "até " in linha, f"a linha diz até quando dura ({linha})")
     r.eq(txt(await pg.text_content("dialog.sheet .ival .big")), "2 anos", "a ficha diz 2 anos")
     import datetime

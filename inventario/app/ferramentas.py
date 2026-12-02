@@ -209,11 +209,15 @@ FERRAMENTAS = [
                      ["ids", "comodo"])},
     # 1.112.0 (o dono, às ferramentas que faltavam para o CorrerIA: "pode seguir neles"): o Alterar do Buscar › Selecionar
     {"nome": "alterar_itens", "titulo": "Alterar vários itens", "grava": True,
-     "descricao": "Muda de uma vez a categoria de vários itens (ou, em consumíveis, também os cômodos onde são usados; em bens, o tipo e a "
-                  "garantia), como o Alterar do Buscar › Selecionar e dos Bens › Selecionar: todos do mesmo lado (só itens da casa, só "
-                  "consumíveis ou só bens). Para levar a outro cômodo, use inventario_mover_itens.",
+     "descricao": "Muda de uma vez a categoria de vários itens (ou, em consumíveis, também os cômodos onde são usados e a duração "
+                  "estimada; em bens, o tipo e a garantia), como o Alterar do Buscar › Selecionar e dos Bens › Selecionar: todos do "
+                  "mesmo lado (só itens da casa, só consumíveis ou só bens). Para levar a outro cômodo, use inventario_mover_itens.",
      "entrada": _obj({"ids": {"type": "array", "minItems": 1, "maxItems": MAX_LISTA, "items": _ID}, "categoria": _CATEGORIA,
                       "usado_em": {"type": "string", "description": "Só em consumíveis: os cômodos onde são usados (vários com ponto e vírgula); vazio tira."},
+                      # 1.140.0 (o dono: "na alteração em lote, poder estender ou diminuir a duração estimada")
+                      "mais_dias": {"type": "integer", "minimum": -3650, "maximum": 3650,
+                                    "description": "Só em consumíveis: soma dias à duração estimada de cada um, a partir da duração dele (7 estende uma "
+                                                   "semana; -7 diminui). O Dura até anda junto. Fica entre 1 e 3650 dias; os sem duração ficam como estão."},
                       "tipo": {"type": "string", "enum": ["imovel", "veiculo", "outro"], "description": "Só em bens: o tipo (Imóvel, Veículo ou Outro)."},
                       "garantia": {"type": "string", "description": "Só em bens, com a garantia ligada: a Garantia até, AAAA-MM-DD; vazio tira."}},
                      ["ids"])},
@@ -1349,13 +1353,15 @@ def _alterar_itens(srv, a, quem) -> str:
     v = a.get("ids")
     if not isinstance(v, list) or not v:
         raise ErroFerramenta("ids: uma lista com os ids ou os códigos dos itens.")
-    if a.get("categoria") in (None, "") and "usado_em" not in a and a.get("tipo") in (None, "") and "garantia" not in a:
-        raise ErroFerramenta("Diga o que muda: categoria ou usado_em (nos bens, tipo ou garantia).")
+    if a.get("categoria") in (None, "") and "usado_em" not in a and "mais_dias" not in a and a.get("tipo") in (None, "") and "garantia" not in a:
+        raise ErroFerramenta("Diga o que muda: categoria, usado_em ou mais_dias (nos bens, tipo ou garantia).")
     its = list({i["id"]: i for i in (_achar_item(srv, x) for x in v)}.values())
     rooms = {r["id"]: r for r in srv.STORE.data["rooms"]}
     bens = [i for i in its if (rooms.get(i.get("room")) or {}).get("kind") == "bens"]
     if bens and len(bens) < len(its):
         raise ErroFerramenta("Uma seleção é de um lado só: mande só bens, só itens da casa ou só consumíveis.")
+    if bens and "mais_dias" in a:
+        raise ErroFerramenta("mais_dias é só dos consumíveis.")
     if bens:
         return _alterar_bens(srv, its, a, quem)
     if a.get("tipo") not in (None, "") or "garantia" in a:
@@ -1371,10 +1377,23 @@ def _alterar_itens(srv, a, quem) -> str:
         if not cons:
             raise ErroFerramenta("usado_em é só dos consumíveis.")
         muda["usedIn"] = _usado_em(srv, a["usado_em"])
+    sem_dur = []
+    if "mais_dias" in a:
+        if not cons:
+            raise ErroFerramenta("mais_dias é só dos consumíveis.")
+        n = a["mais_dias"]
+        if isinstance(n, str) and re.fullmatch(r"\s*[+-]?\d{1,4}\s*", n):
+            n = int(n)
+        if isinstance(n, bool) or not isinstance(n, (int, float)) or int(n) != n or not n or not -3650 <= n <= 3650:
+            raise ErroFerramenta("mais_dias: um número inteiro de dias, como 7 para estender ou -7 para diminuir (de -3650 a 3650, sem o zero).")
+        muda["durMais"] = int(n)
+        sem_dur = [i.get("name") for i in its if not srv.clean_dur(i.get("dur"))]
     srv.STORE.update_items([dict(muda, id=i["id"]) for i in its], quem)
     o_que = " e ".join(([f"categoria {(srv.STORE.cons_cat_map() if cons else srv.STORE.cat_map()).get(muda['cat'], muda['cat'])}"] if "cat" in muda else [])
-                       + ([("usados em " + ", ".join(rooms[r]["name"] for r in muda["usedIn"])) if muda["usedIn"] else "sem cômodo de uso"] if "usedIn" in muda else []))
-    return f"{len(its)} {'item alterado' if len(its) == 1 else 'itens alterados'} ({o_que})."
+                       + ([("usados em " + ", ".join(rooms[r]["name"] for r in muda["usedIn"])) if muda["usedIn"] else "sem cômodo de uso"] if "usedIn" in muda else [])
+                       + ([f"duração {muda['durMais']:+d} {'dia' if abs(muda['durMais']) == 1 else 'dias'}"] if "durMais" in muda else []))
+    fim = f" Sem duração, ficaram como estavam: {', '.join(sem_dur)}." if sem_dur else ""
+    return f"{len(its)} {'item alterado' if len(its) == 1 else 'itens alterados'} ({o_que}).{fim}"
 
 
 TIPOS_BEM = {"imovel": ("imoveis", "Imóvel"), "veiculo": ("veiculos", "Veículo"), "outro": ("outros", "Outro")}

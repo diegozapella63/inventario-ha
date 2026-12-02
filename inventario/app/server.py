@@ -992,7 +992,8 @@ class Store:
 
     def update_items(self, changes, user) -> list[dict]:
         """Vários itens de uma vez (Buscar › Selecionar: o cômodo, a categoria ou a zona, e o Desfazer): [{id, room?, seq?,
-        zone?, cat?, usedIn? (só num consumível), sale?, warranty? (a Garantia até de vários bens; "" tira)}], cada um com o que muda. Tudo ou nada, gravado uma vez. Em outro cômodo, o item ganha o próximo
+        zone?, cat?, usedIn? (só num consumível), sale?, warranty? (a Garantia até de vários bens; "" tira), durMais?, dur?, durAt? (os
+        três, só num consumível: o _dur_lote)}], cada um com o que muda. Tudo ou nada, gravado uma vez. Em outro cômodo, o item ganha o próximo
         número de lá (ou o seq pedido, no Desfazer, se estiver livre), como no Mover."""
         if not isinstance(changes, list) or not changes:
             raise ApiError(400, "Escolha os itens.")
@@ -1030,6 +1031,8 @@ class Store:
                     new["sale"] = clean_sale(ch["sale"], it.get("sale"))
                 if "warranty" in ch and not self.is_cons(new.get("room", it["room"])) and self.settings.get("garantia") is not False:  # o Alterar dos Bens: a Garantia até ("" tira); desligada, a data gravada fica
                     new["warranty"] = clean_warranty(ch["warranty"])
+                if self.is_cons(new.get("room", it["room"])):
+                    self._dur_lote(it, ch, new)
                 plan.append((it, new, ch.get("seq")))
             t, out = now_iso(), []
             for it, new, want in plan:
@@ -1038,9 +1041,14 @@ class Store:
                     seq = want if isinstance(want, int) and not isinstance(want, bool) and want > 0 and want not in used else self.next_seq(new["room"])
                     self._retire_seq(it)
                     it["room"], it["seq"] = new["room"], seq
-                for k in ("cat", "zone"):
+                for k in ("cat", "zone", "dur"):
                     if k in new:
                         it[k] = new[k]
+                if "durAt" in new:
+                    if new["durAt"]:
+                        it["durAt"] = new["durAt"]
+                    else:
+                        it.pop("durAt", None)  # o Desfazer de um consumível de antes: o Dura até volta a contar do cadastro
                 if "usedIn" in new:
                     if new["usedIn"]:
                         it["usedIn"] = new["usedIn"]
@@ -1071,6 +1079,31 @@ class Store:
                 out.append(it)
             self.save()
             return out
+
+    def _dur_lote(self, it, ch, new):
+        """A duração de um consumível no update_items (o dono: "na alteração em lote, poder estender ou diminuir a duração
+        estimada"). `durMais` soma ou tira dias da duração de cada um, de 1 a 3650, e o Dura até anda junto (o durAt fica);
+        sem duração, fica como está. `dur` grava a duração e, com `durAt` (o Desfazer), o dia de onde ela conta ("" volta ao
+        do cadastro); sem `durAt`, a duração que mudou conta de hoje, como no update_item."""
+        if "durMais" in ch:
+            n = ch["durMais"]
+            if isinstance(n, bool) or not isinstance(n, (int, float)) or n != int(n) or not -3650 <= n <= 3650:
+                raise ApiError(400, "durMais: um número inteiro de dias, de -3650 a 3650.")
+            atual = clean_dur(it.get("dur"))
+            if atual and n:
+                new["dur"] = min(3650, max(1, atual + int(n)))
+        elif "dur" in ch:
+            new["dur"] = clean_dur(ch["dur"])
+            if "durAt" in ch:
+                quando = ch["durAt"]
+                if quando in ("", None):
+                    new["durAt"] = ""
+                elif isinstance(quando, str) and re.match(r"\d{4}-\d{2}-\d{2}", quando):
+                    new["durAt"] = quando[:40]
+                else:
+                    raise ApiError(400, "durAt: a data de onde a duração conta, como 2026-11-28.")
+            elif new["dur"] != clean_dur(it.get("dur")):
+                new["durAt"] = now_iso()
 
     # -- 1.115.0: vender. O item vendido sai dos itens (do inventário, do patrimônio e dos outros apps) e fica nos Vendidos,
     # inteiro, com o valor e o dia da venda; o Desfazer o traz de volta.
