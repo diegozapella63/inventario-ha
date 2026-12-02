@@ -209,11 +209,13 @@ FERRAMENTAS = [
                      ["ids", "comodo"])},
     # 1.112.0 (o dono, às ferramentas que faltavam para o CorrerIA: "pode seguir neles"): o Alterar do Buscar › Selecionar
     {"nome": "alterar_itens", "titulo": "Alterar vários itens", "grava": True,
-     "descricao": "Muda de uma vez a categoria de vários itens (ou, em consumíveis, também os cômodos onde são usados), como o Alterar "
-                  "do Buscar › Selecionar: todos do mesmo lado (só itens da casa ou só consumíveis; os bens não). Para levar a outro "
-                  "cômodo, use inventario_mover_itens.",
+     "descricao": "Muda de uma vez a categoria de vários itens (ou, em consumíveis, também os cômodos onde são usados; em bens, o tipo e a "
+                  "garantia), como o Alterar do Buscar › Selecionar e dos Bens › Selecionar: todos do mesmo lado (só itens da casa, só "
+                  "consumíveis ou só bens). Para levar a outro cômodo, use inventario_mover_itens.",
      "entrada": _obj({"ids": {"type": "array", "minItems": 1, "maxItems": MAX_LISTA, "items": _ID}, "categoria": _CATEGORIA,
-                      "usado_em": {"type": "string", "description": "Só em consumíveis: os cômodos onde são usados (vários com ponto e vírgula); vazio tira."}},
+                      "usado_em": {"type": "string", "description": "Só em consumíveis: os cômodos onde são usados (vários com ponto e vírgula); vazio tira."},
+                      "tipo": {"type": "string", "enum": ["imovel", "veiculo", "outro"], "description": "Só em bens: o tipo (Imóvel, Veículo ou Outro)."},
+                      "garantia": {"type": "string", "description": "Só em bens, com a garantia ligada: a Garantia até, AAAA-MM-DD; vazio tira."}},
                      ["ids"])},
     {"nome": "conferir_novidades", "titulo": "Conferir novidades agora", "grava": True,
      "descricao": "Confere agora, na internet, com a IA do InventarIA, as novidades dos equipamentos (atualização, modelo novo, recall, fim "
@@ -1347,13 +1349,17 @@ def _alterar_itens(srv, a, quem) -> str:
     v = a.get("ids")
     if not isinstance(v, list) or not v:
         raise ErroFerramenta("ids: uma lista com os ids ou os códigos dos itens.")
-    if a.get("categoria") in (None, "") and "usado_em" not in a:
-        raise ErroFerramenta("Diga o que muda: categoria ou usado_em.")
+    if a.get("categoria") in (None, "") and "usado_em" not in a and a.get("tipo") in (None, "") and "garantia" not in a:
+        raise ErroFerramenta("Diga o que muda: categoria ou usado_em (nos bens, tipo ou garantia).")
     its = list({i["id"]: i for i in (_achar_item(srv, x) for x in v)}.values())
     rooms = {r["id"]: r for r in srv.STORE.data["rooms"]}
-    bens = [i.get("name") for i in its if (rooms.get(i.get("room")) or {}).get("kind") == "bens"]
+    bens = [i for i in its if (rooms.get(i.get("room")) or {}).get("kind") == "bens"]
+    if bens and len(bens) < len(its):
+        raise ErroFerramenta("Uma seleção é de um lado só: mande só bens, só itens da casa ou só consumíveis.")
     if bens:
-        raise ErroFerramenta(f"Os bens não mudam em lote: {', '.join(bens)}. Use inventario_editar_item em cada um.")
+        return _alterar_bens(srv, its, a, quem)
+    if a.get("tipo") not in (None, "") or "garantia" in a:
+        raise ErroFerramenta("tipo e garantia mudam só nos bens (Bens › Selecionar).")
     lados = {_eh_cons(srv, i) for i in its}
     if len(lados) > 1:
         raise ErroFerramenta("Uma seleção é de um lado só: mande só itens da casa ou só consumíveis.")
@@ -1369,6 +1375,37 @@ def _alterar_itens(srv, a, quem) -> str:
     o_que = " e ".join(([f"categoria {(srv.STORE.cons_cat_map() if cons else srv.STORE.cat_map()).get(muda['cat'], muda['cat'])}"] if "cat" in muda else [])
                        + ([("usados em " + ", ".join(rooms[r]["name"] for r in muda["usedIn"])) if muda["usedIn"] else "sem cômodo de uso"] if "usedIn" in muda else []))
     return f"{len(its)} {'item alterado' if len(its) == 1 else 'itens alterados'} ({o_que})."
+
+
+TIPOS_BEM = {"imovel": ("imoveis", "Imóvel"), "veiculo": ("veiculos", "Veículo"), "outro": ("outros", "Outro")}
+
+
+def _alterar_bens(srv, its, a, quem) -> str:
+    """O Alterar dos Bens › Selecionar (o dono: "opção para selecionar vários e alterar as informações, deixar alterar o tipo a
+    garantia"): o tipo (a categoria do bem; Outro mantém a categoria de um bem que já é Outro) e a Garantia até, pelo update_items."""
+    if a.get("categoria") not in (None, "") or "usado_em" in a:
+        raise ErroFerramenta("Nos bens muda o tipo (imovel, veiculo ou outro) e a garantia; a categoria de um bem é o tipo.")
+    tipo = a.get("tipo")
+    if tipo not in (None, "") and tipo not in TIPOS_BEM:
+        raise ErroFerramenta("tipo: imovel, veiculo ou outro.")
+    gar = _garantia(srv, a["garantia"]) if "garantia" in a else None
+    muda = []
+    for i in its:
+        ch = {}
+        if tipo:
+            cat = TIPOS_BEM[tipo][0]
+            if tipo == "outro" and i.get("cat") not in ("imoveis", "veiculos"):
+                cat = i.get("cat")
+            if cat != i.get("cat"):
+                ch["cat"] = cat
+        if gar is not None and gar != (i.get("warranty") or ""):
+            ch["warranty"] = gar
+        if ch:
+            muda.append(dict(ch, id=i["id"]))
+    if muda:
+        srv.STORE.update_items(muda, quem)
+    o_que = " e ".join(([f"tipo {TIPOS_BEM[tipo][1]}"] if tipo else []) + ([f"garantia até {gar[8:]}/{gar[5:7]}/{gar[:4]}" if gar else "sem garantia"] if gar is not None else []))
+    return f"{len(its)} {'bem alterado' if len(its) == 1 else 'bens alterados'} ({o_que})."
 
 
 def _conferir_novidades(srv, a) -> str:
