@@ -222,6 +222,37 @@ class Ferramentas(Base):
         cons = self.store.create_items([{"room": area["id"], "name": "Creme de exemplo"}], "Ana")[0]
         self.erro("por_a_venda", {"ids": [cons["id"]]}, "consumível")
 
+    def test_por_a_venda_sem_o_preco_vai_pelo_valor(self):
+        # 1.138.2 (o dono, no Pôr à venda: "sugerir o valor atual do item"): como a janela da tela
+        tv = self.store.update_item(self.it["id"], {"value": 412.37}, "Ana")
+        r = self.chamar("por_a_venda", {"ids": [tv["id"]], "observacao": "Com a nota"})
+        self.assertIn("pedindo R$ 412,37", r, "a resposta diz o preço")
+        self.assertEqual((self.store.item(tv["id"])["sale"]["price"], self.store.item(tv["id"])["sale"]["note"]), (412.37, "Com a nota"))
+        # já à venda, com outro preço: mudar só a observação não troca o preço pelo valor
+        self.chamar("por_a_venda", {"ids": [tv["id"]], "preco": 300})
+        self.chamar("por_a_venda", {"ids": [tv["id"]], "observacao": "Sem a caixa"})
+        self.assertEqual((self.store.item(tv["id"])["sale"]["price"], self.store.item(tv["id"])["sale"]["note"]), (300, "Sem a caixa"))
+        # o preço 0 pedido de propósito: sem preço
+        self.chamar("por_a_venda", {"ids": [tv["id"]], "tirar": True})
+        self.chamar("por_a_venda", {"ids": [tv["id"]], "preco": 0})
+        self.assertNotIn("price", self.store.item(tv["id"])["sale"])
+        # sem valor: sem preço, como hoje
+        sem = self.store.update_item(next(i for i in self.store.data["items"] if not self.store.is_cons(i["room"]) and i["id"] != tv["id"])["id"], {"value": 0}, "Ana")
+        self.assertNotIn("pedindo", self.chamar("por_a_venda", {"ids": [sem["id"]]}))
+        self.assertNotIn("price", self.store.item(sem["id"])["sale"])
+
+    def test_por_a_venda_sem_o_preco_com_o_valor_de_hoje(self):
+        # com o Valor de hoje ligado (a depreciação do GerencIA), o valor de hoje, o mesmo da janela
+        tv = self.store.update_item(self.it["id"], {"value": 1000}, "Ana")
+        tv["valueAt"] = "2025-11-04"  # o valor informado há um ano
+        S._ger.update(mtime=None, taxas=None)
+        self.gerencia(depreciacao={tv["cat"]: 20})
+        self.store.settings["deprec"] = True
+        hoje = F._v(S, tv, F._taxas(S))
+        self.assertTrue(780 < hoje < 820, f"um ano com 20% ao ano ({hoje})")
+        self.assertIn(f"pedindo R$ {hoje:.2f}".replace(".", ","), self.chamar("por_a_venda", {"ids": [tv["id"]]}))
+        self.assertEqual(self.store.item(tv["id"])["sale"]["price"], hoje)
+
     def test_marcar_vendido_e_desfazer(self):
         self.gerencia()
         self.erro("marcar_vendido", {"id": "nao-existe", "valor": 10}, "")

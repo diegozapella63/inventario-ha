@@ -280,4 +280,4 @@ Num bem do tipo **Veículo**, o editor tem o campo **Tabela FIPE**: escreva o c�
 
 **Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.
 
-**Pôr à venda com percentual**: na janela Pôr à venda, o Percentual sobre o valor (−30% a +30%, ou outro) calcula o preço pedido a partir do valor do item. Em Buscar › Selecionar, o **Pôr à venda** põe vários itens de uma vez, cada um com o preço pelo seu valor.
+**Pôr à venda com percentual**: na janela Pôr à venda, o **Preço pedido** já vem com o valor do item (o de hoje, com o Valor de hoje ligado); você pode trocar ou apagar (sem preço, continua à venda). O Percentual sobre o valor (−30% a +30%, ou outro) calcula o preço pedido a partir do valor do item. Em Buscar › Selecionar, o **Pôr à venda** põe vários itens de uma vez, cada um com o preço pelo seu valor.

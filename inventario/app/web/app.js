@@ -1560,7 +1560,9 @@ function recusar(campo, win = window) {
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", titulo)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-vp><div class="form">
           ${pctCampo}
-          ${um ? `<div class="field"><label for="vp-preco">Preço pedido</label><div class="money"><input id="vp-preco" class="input" name="preco" inputmode="decimal" value="${esc(moneyInput(s.price))}" placeholder="Opcional" autocomplete="off"></div></div>`
+          ${"" /* 1.138.2 (o dono, no Pôr à venda: "sugerir o valor atual do item"): o preço pedido começa no valor (a base do
+                  percentual, o de hoje com o Valor de hoje ligado); À venda (editar) mostra o gravado; sem valor, vazio */}
+          ${um ? `<div class="field"><label for="vp-preco">Preço pedido</label><div class="money"><input id="vp-preco" class="input" name="preco" inputmode="decimal" value="${esc(moneyInput(editar ? s.price : base.get(it.id)))}" placeholder="Opcional" autocomplete="off"></div></div>`
             : `<ul class="vp-lista" data-vp-lista></ul>`}
           <div class="field"><label for="vp-nota">Observação</label><textarea id="vp-nota" class="input grow" rows="1" name="nota" maxlength="200" placeholder="Opcional" autocomplete="off">${esc(s.note || "")}</textarea></div>
           <div class="formerr" data-err hidden></div>

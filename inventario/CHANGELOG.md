@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.138.2
+
+- No **Pôr à venda**, o **Preço pedido** já vem com o valor do item (o mesmo do «O valor do item»). Dá para trocar ou apagar: sem preço, o item continua à venda. Um item sem valor começa com o campo vazio, como antes.
+- O CorrerIA faz o mesmo: pôr um item à venda sem dizer o preço pede o valor dele.
+
 ## 1.138.1
 
 - No computador, o **Adicionar** do alto sabe onde está, como o **+** do celular: em **Categorias** cria uma categoria (**Nova categoria**), em **Cômodos** um cômodo e em **Vendas** põe um item à venda. Antes, em Categorias não havia como criar uma categoria com o mouse.

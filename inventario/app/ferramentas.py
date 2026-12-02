@@ -283,7 +283,8 @@ FERRAMENTAS = [
      "descricao": "Marca itens da casa ou bens como À venda (com o preco pedido, opcional, e uma observacao), ou tira da venda "
                   "(tirar true). Vários de uma vez pelos ids; o preço só com um item. Com percentual (-20 é 20% abaixo, 20 é "
                   "20% acima), o preço de cada item sai do valor dele (o de hoje, com o Valor de hoje ligado), também com "
-                  "vários. Um consumível não vai à venda.",
+                  "vários. Um item só, sem preco nem percentual, vai pelo valor dele (como a tela sugere); um que já está à "
+                  "venda fica com o preço que tem. Um consumível não vai à venda.",
      "entrada": _obj({"ids": {"type": "array", "minItems": 1, "maxItems": 200, "items": _ID}, "preco": {"type": "number", "minimum": 0},
                       "percentual": {"type": "number", "minimum": -99, "maximum": 500},
                       "observacao": {"type": "string"}, "tirar": {"type": "boolean"}}, ["ids"])},
@@ -1488,6 +1489,11 @@ def _por_a_venda(srv, a, quem) -> str:
         linhas = [f"{n.get('name')}: " + (f"R$ {_num((n.get('sale') or {}).get('price')):.2f}".replace(".", ",") if (n.get("sale") or {}).get("price") else "sem preço (sem valor)") for n in novos]
         return f"À venda ({'+' if float(pct) > 0 else ''}{_num(pct):g}% sobre o valor): " + "; ".join(linhas) + "."
     if len(its) == 1:
+        # 1.138.2 (o dono, no Pôr à venda: "sugerir o valor atual do item"): sem o preço, o que ainda não está à venda vai pelo
+        # valor dele (o de hoje, com o Valor de hoje ligado), como a janela da tela sugere; o que já está fica com o preço dele
+        v = _v(srv, its[0], _taxas(srv)) if "price" not in venda and not its[0].get("sale") else 0
+        if v > 0:
+            venda["price"] = v
         novo = srv.STORE.update_item(its[0]["id"], {"sale": venda or True}, quem)
         preco = (novo.get("sale") or {}).get("price")
         return f"À venda: {_frase(srv, novo)}" + (f", pedindo R$ {_num(preco):.2f}".replace(".", ",") if preco else "") + "."
