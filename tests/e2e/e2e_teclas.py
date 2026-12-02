@@ -70,12 +70,15 @@ async def body(r, p):
     n = await pk.count()
     await pk.first.focus()
     x0, y0 = await pg.evaluate(POS)
+    # qual opção tem o foco (a posição muda se a janela rola um pouco ao descer)
+    QUAL = "[...document.querySelectorAll('#f-room-g button')].indexOf(document.activeElement)"
+    i0 = await pg.evaluate(QUAL)
     await pg.keyboard.press("ArrowDown")
     x1, y1 = await pg.evaluate(POS)
     dentro = await pg.evaluate("!!document.activeElement.closest('#f-room-g')")
     r.check(dentro and y1 > y0 and abs(x1 - x0) < 40, f"no Cômodo, a seta para baixo vai à opção da linha de baixo, na mesma coluna ({n} opções)")
     await pg.keyboard.press("ArrowUp")
-    r.eq(await pg.evaluate(POS), [x0, y0], "a seta para cima volta à de cima")
+    r.eq(await pg.evaluate(QUAL), i0, "a seta para cima volta à de cima")
     await pg.keyboard.press("ArrowUp")
     r.check(not await pg.evaluate("!!document.activeElement.closest('#f-room-g')") and await pg.evaluate("!!document.activeElement.closest('dialog[open]')"),
             "na primeira linha, a seta para cima vai ao campo de antes, sem sair da janela")
