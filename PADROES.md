@@ -439,6 +439,11 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   `/api/integracao/ferramentas` (`GET` a lista, com `grava`, `apaga` e `anexo`; `POST {nome, argumentos, pessoa, cliente}`
   → `{texto}`; 400 `{erro}` que diz o que vale; desligado, 401). As ferramentas usam as mesmas regras e funções da tela.
   O último uso aparece no cartão CorrerIA do app.
+  **Adicionar pelo CorrerIA** (o dono: "não queria escrever as telas do zero no correria para inserir, ele deveria abrir
+  a tela do próprio app"): o arquivo leva também `tela` (o endereço da tela no navegador) e `novos` (o que dá para criar,
+  só o que está ligado); em `?novo=<tipo>&janela=1`, o app abre só a janela de cadastro daquele tipo, sem entradas no
+  histórico, avisa `pronto`, `salvo` e `fechou` à página em volta e obedece ao `fechar`; em `/novo/<tipo>`, abre normal
+  com essa janela aberta.
 - **Pessoas, não aparelhos**: os avisos vão para as pessoas (`person.*`); os celulares de cada uma são os do app Home
   Assistant entre os rastreadores dela. Nada de escolher um celular nem mostrar nome de aparelho. O título começa pelo
   nome do app, uma vez só («ResolvIA · 📅 Vence hoje»), o ícone pequeno é o do app (`notification_icon`) e o canal e o
