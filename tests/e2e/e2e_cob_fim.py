@@ -49,4 +49,22 @@ async def body(r, p):
         return res"""), ["O item já está em Sala de estar."], "o Mover sem mudar nada")
 
 
+    # -- os dados da internet num item sem nome, a foto sem tipo e sem tamanho, o toggle fora de um elemento, as
+    # Configurações procurando em todas as abas e o horário do aviso que não foi gravado
+    r.eq(await js("""const res = [];
+        res.push(JSON.stringify(T.webFills({}, { name: 'Abajur Exemplo' }, true, true)), JSON.stringify(T.webFills({}, { name: 'Abajur Exemplo' }, true, false)));
+        const c = document.createElement('canvas'); c.width = 0; c.height = 0;
+        try { await T.toJpeg(c, 100, 0.8); res.push('ok'); } catch (e) { res.push('erro'); }
+        try { await T.uploadPhoto(new File(['x'], 'foto-sem-tipo')); res.push('enviou'); } catch (e) { res.push(e.message.length > 0); }
+        document.dispatchEvent(new Event('toggle'));
+        location.hash = '#/config'; await dorme(400); T.BUSCA.config = 'zona'; T.renderView(false); await dorme(500);
+        res.push(!!document.querySelector('#view .config-tudo')); delete T.BUSCA.config;
+        const st = { news: T.S.settings.news, hora: T.S.settings.news_hora, every: T.S.settings.news_every };
+        T.S.settings.news = true; T.S.settings.news_every = 7; delete T.S.settings.news_hora; location.hash = '#/config/opcoes'; await dorme(400); T.renderView(false); await dorme(400);
+        res.push(document.querySelector('#view').textContent.includes('10:00'));
+        T.S.settings.news = st.news; T.S.settings.news_every = st.every; if (st.hora) T.S.settings.news_hora = st.hora;
+        location.hash = '#/'; await dorme(300);
+        return res"""), ['{"name":"Abajur Exemplo"}', '{"name":"Abajur Exemplo"}', "erro", True, True, True], "os dados da internet num item sem nome, a foto sem tipo, as Configurações em todas as abas e o horário padrão")
+
+
 main("e2e_cob_fim", body)
