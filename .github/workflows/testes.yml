@@ -85,4 +85,6 @@ jobs:
         with:
           repository: diegozapella63/OdisseIA
           path: odisseia
-      - run: python3 inventario-ha/tools/iguais.py --exigir
+      # o dono, à pergunta se este job devia reprovar ou só avisar: "pode ajustar" (entre o push de um app e o dos
+      # outros, uma cópia diferente deixava o GitHub vermelho sem erro no app): só o aviso, com o que difere
+      - run: python3 inventario-ha/tools/iguais.py --exigir || echo "::warning title=Arquivos iguais::Algum arquivo igual difere dos outros apps (veja acima). Normal entre o push de um app e o dos outros; se continuar, copie o arquivo para os outros."
