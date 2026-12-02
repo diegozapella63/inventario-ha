@@ -1,5 +1,16 @@
 /* InventarIA: interface do app de inventário da casa para o Home Assistant.
    JavaScript puro, sem dependências nem etapa de build. Fala com o servidor em api/... (URLs relativas, por causa do Ingress). */
+// 1.141.0 (o dono, no CorrerIA: "não queria escrever as telas do zero no correria para inserir, ele deveria abrir a tela do
+// próprio app"): com ?novo=<tipo>&janela=1 (o Adicionar do CorrerIA, num quadro da mesma origem), só a janela de cadastro
+// (abrirJanelaNovo). O Voltar é do CorrerIA: nada entra no histórico, da janela nem das caixas de seleção, e o back daqui
+// manda um popstate de mentira, que fecha a caixa de seleção (o selectsheet.js) sem sair da página.
+const JANELA = new URLSearchParams(location.search).get("janela") === "1";
+if (JANELA) {
+  const h = window.history;
+  h.pushState = h.replaceState = h.go = h.forward = () => {};
+  h.back = () => { setTimeout(() => window.dispatchEvent(new PopStateEvent("popstate", { state: null })), 0); };
+  document.documentElement.dataset.janela = "1";
+}
 (() => {
   "use strict";
 
@@ -683,6 +694,7 @@ function recusar(campo, win = window) {
   }
   let ignorePops = 0;
   window.addEventListener("popstate", () => {
+    if (JANELA) return; // 1.141.0: o popstate de mentira é só da caixa de seleção
     if (ignorePops > 0) { ignorePops--; return; }
     const top = stack[stack.length - 1];
     // 1.130.0 (o dono: "O voltar deve fechar a tela"): com a pergunta de salvar aberta (ela não tem entrada), o Voltar fecha a
@@ -705,7 +717,17 @@ function recusar(campo, win = window) {
       return;
     }
     // a janela com guard: o Voltar volta para a entrada dela (history.forward(), sem entrada nova) e pergunta
-    if (top.guard) { ignorePops++; history.forward(); requestClose(top); return; }
+    // 1.141.0: o requestClose espera o forward chegar: antes, sem mudança, a janela fechava ainda na entrada de baixo, o forward
+    // chegava depois e a entrada da janela ficava sobrando (o Voltar seguinte não fazia nada)
+    if (top.guard) {
+      ignorePops++;
+      let feito = false;
+      const depois = () => { if (feito) return; feito = true; window.removeEventListener("popstate", depois); requestClose(top); };
+      window.addEventListener("popstate", depois);
+      history.forward();
+      setTimeout(depois, 400); // sem o popstate do forward, segue assim mesmo
+      return;
+    }
     finalize(top);
   });
   const topEntry = () => stack[stack.length - 1];
@@ -7382,6 +7404,16 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   // Antes de os dados chegarem, espera por eles (até 15 s).
   function haOpen(p, vez = 0) {
     if (!S.loaded) { if (vez < 50) setTimeout(() => haOpen(p, vez + 1), 300); return; }
+    const nv = /^\/novo\/([a-z_]+)$/.exec(p);
+    // 1.141.0: o Adicionar do CorrerIA sem o endereço da janela: a tela do tipo atrás e a janela aberta, com a entrada de sempre
+    if (nv) {
+      const n = novoDe(nv[1]);
+      if (!n) return;
+      // a janela abre depois que a tela de trás mudou (o onRoute do hashchange), para a entrada dela ficar por cima
+      if (location.hash === n[0]) n[2]();
+      else { window.addEventListener("hashchange", () => setTimeout(n[2], 0), { once: true }); nav(n[0]); }
+      return;
+    }
     const m = /^\/comodo\/(.+)$/.exec(p);
     // 1.138.1: com os consumíveis desligados, o link deles fica onde estava (desde a 1.128.0 caía na rota geral e abria o Mais)
     if (p === "/consumiveis") { if (consOn()) nav("#/consumiveis"); }
@@ -7395,7 +7427,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     else if (/^\/(c\/[^/]+|[a-z]+(\/[a-z]+)?)$/.test(p)) nav(`#${p}`);
   }
   if (window.INV_TESTE === true) window.__haOpen = haOpen; // só nos testes
-  if (window.parent !== window && !PREVIEW) {
+  if (window.parent !== window && !PREVIEW && !JANELA) { // 1.141.0: na janela do CorrerIA, o caminho é dele
     let haPath = null;
     window.addEventListener("message", (e) => {
       if (e.source !== window.parent || !e.data || e.data.type !== "home-assistant/properties") return;
@@ -7437,9 +7469,58 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       view.innerHTML = `<div class="empty">${emptyMark()}<h2>Não deu para abrir o inventário</h2><p>${esc(e.message)}</p><div class="acts"><button class="btn primary" data-act="retry">${ic("refresh")}Tentar de novo</button></div></div>`;
       return;
     }
+    if (JANELA) { abrirJanelaNovo(); return; } // 1.141.0: só a janela de cadastro, sem a tela atrás
     onRoute();
     loadVoice();
   }
+
+  // 1.141.0: o Adicionar pelo CorrerIA (o contrato no AGENTS.md do CorrerIA). NOVOS_JANELA: cada tipo do correria.json
+  // (NOVOS no server.py), com a tela que fica atrás no /novo/<tipo> e o que abre; um tipo desligado não abre.
+  const NOVOS_JANELA = {
+    item: ["#/", itensOn, () => openEditor()],
+    bem: ["#/bens", bensOn, () => openEditor({ room: bensId() })],
+    consumivel: ["#/consumiveis", consOn, () => openEditor({ room: consId() })],
+    comodo: ["#/comodos", itensOn, () => openRoomNew()],
+  };
+  const novoDe = (t) => (Object.prototype.hasOwnProperty.call(NOVOS_JANELA, t) && NOVOS_JANELA[t][1]() ? NOVOS_JANELA[t] : null);
+  const JAN = { tipo: JANELA ? new URLSearchParams(location.search).get("novo") || "" : "", aberta: false };
+  function avisarFora(msg) {
+    if (window.parent === window) return;
+    try { window.parent.postMessage(msg, location.origin); } catch { /* outra origem em volta */ }
+  }
+  function abrirJanelaNovo() {
+    const t = JAN.tipo, n = novoDe(t);
+    if (!n) { avisarFora({ novo: "fechou", tipo: t, erro: "tipo" }); return; }
+    const antes = new Set([...S.items.map((i) => "i" + i.id), ...S.rooms.map((r) => "r" + r.id)]);
+    n[2]();
+    const entry = stack[stack.length - 1];
+    if (!entry) { avisarFora({ novo: "fechou", tipo: t }); return; }
+    entry.dlg.classList.add("janela-pagina");
+    JAN.aberta = true;
+    const fechou = entry.onClose;
+    // fechada (salva ou não): o que apareceu de novo nos itens ou nos cômodos é o salvo, com o nome
+    entry.onClose = () => {
+      if (fechou) fechou();
+      setTimeout(() => {
+        if (!JAN.aberta) return;
+        JAN.aberta = false;
+        const it = S.items.find((i) => !antes.has("i" + i.id)), r = S.rooms.find((x) => !antes.has("r" + x.id));
+        const novo = t === "comodo" ? r : it;
+        avisarFora(novo ? { novo: "salvo", tipo: t, ...(novo.name ? { nome: String(novo.name) } : {}) } : { novo: "fechou", tipo: t });
+      }, 0);
+    };
+    requestAnimationFrame(() => avisarFora({ novo: "pronto", tipo: t }));
+  }
+  // a ordem da página em volta (só dela e da mesma origem): a caixa de seleção aberta fecha; com a pergunta «Salvar as
+  // mudanças?» aberta, fecha sem salvar; senão fecha a janela de cima, como o X (com a pergunta se mudou algo)
+  if (JANELA) window.addEventListener("message", (e) => {
+    if (e.source !== window.parent || e.origin !== location.origin || !e.data || e.data.novo !== "fechar") return;
+    if (window.__selectSheet && window.__selectSheet.isOpen()) { history.back(); return; }
+    const top = stack[stack.length - 1];
+    if (!top) { if (JAN.aberta) { JAN.aberta = false; avisarFora({ novo: "fechou", tipo: JAN.tipo }); } return; }
+    if (top.pergunta) top.responder("descartar");
+    else requestClose(top);
+  });
   // os testes da tela (tests/e2e) pedem as funções puras para conferir as contas e as regras
   if (typeof window.INV_TEST === "function") {
     window.INV_TEST({ esc, norm, numTxt, money, moneyR, plural, pct, pctFmt, ago, parseMoney, moneyInput, qtyClean, qtyNum, qtyLabel, qtyShort,

@@ -1942,3 +1942,12 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 .linha-menu .rrow { grid-template-columns: auto 1fr; padding: 14px 8px; }
 .linha-menu .rrow .rn small { display: block; margin: 2px 0 0; }
 .linha-menu .opts > li:last-child .rrow { border-bottom: 0; }
+
+/* 1.141.0: o Adicionar pelo CorrerIA (?novo=<tipo>&janela=1, o html[data-janela]): só a janela de cadastro, na página toda,
+   com o fundo do cartão; a barra lateral, o alto, a barra de baixo e a tela atrás ficam de fora (a moldura é do CorrerIA) */
+html[data-janela] body { background: var(--surface); }
+html[data-janela] #side, html[data-janela] #topbar, html[data-janela] #tabbar, html[data-janela] #view,
+html[data-janela] body::before { display: none !important; }
+html[data-janela] dialog.janela-pagina { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0;
+  border-radius: 0; box-shadow: none; }
+html[data-janela] dialog::backdrop { background: transparent; }

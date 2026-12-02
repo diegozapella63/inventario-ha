@@ -529,7 +529,8 @@ class ConexaoCorreria(UnitBase):
         with mock.patch.object(c, "endereco", return_value=("http://inventaria-teste:8099", "172.30.33.5")):
             c.publicar(True)
         info = self.ler(c)
-        self.assertEqual(set(info), {"app", "nome", "assunto", "url", "ip_url", "chave", "versao", "ferramentas", "gravado_em"})
+        # 1.139.0: os novos (o Adicionar pelo CorrerIA); o tela só depois de a tela ser aberta pelo Home Assistant
+        self.assertEqual(set(info), {"app", "nome", "assunto", "url", "ip_url", "chave", "versao", "ferramentas", "gravado_em", "novos"})
         self.assertEqual((info["app"], info["nome"], info["ferramentas"], info["versao"]), ("inventario", "InventarIA", "/api/integracao/ferramentas", S.VERSION))
         self.assertRegex(info["app"], r"^[a-z0-9]+$")
         self.assertEqual((info["url"], info["ip_url"], info["chave"]), ("http://inventaria-teste:8099", f"http://172.30.33.5:{S.PORT}", c.chave()))

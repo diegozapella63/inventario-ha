@@ -286,3 +286,7 @@ Num bem do tipo **Veículo**, o editor tem o campo **Tabela FIPE**: escreva o c�
 **Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.
 
 **Pôr à venda com percentual**: na janela Pôr à venda, o **Preço pedido** já vem com o valor do item (o de hoje, com o Valor de hoje ligado); você pode trocar ou apagar (sem preço, continua à venda). O Percentual sobre o valor (−30% a +30%, ou outro) calcula o preço pedido a partir do valor do item. Em Buscar › Selecionar, o **Pôr à venda** põe vários itens de uma vez, cada um com o preço pelo seu valor.
+
+## Adicionar pelo CorrerIA
+
+Com a opção **CorrerIA** ligada (Mais › Configurações › Integrações), o **Adicionar** do CorrerIA mostra o que dá para criar aqui: **Item**, **Bem**, **Consumível** e **Cômodo** (só os que estão ligados). A janela que abre é a do próprio InventarIA, a mesma do +, por cima do CorrerIA. Para o CorrerIA saber o endereço dela, abra o InventarIA uma vez depois de atualizar; antes disso, ele leva você ao InventarIA com a janela aberta.

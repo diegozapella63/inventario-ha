@@ -5968,6 +5968,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(401, "Chave inválida.")
             elif not DEV and self.client_address[0] not in ALLOWED_IPS:
                 raise ApiError(403, "Abra o InventarIA pelo Home Assistant.")
+            else:  # 1.139.0: a tela pelo ingress diz o endereço dela no navegador (o tela do correria.json)
+                CORRERIA.nota_tela(self.headers.get("X-Ingress-Path"))
             query = parse_qs(url.query)
             for m, rx, fn in ROUTES:
                 if m == method:
@@ -6440,7 +6442,7 @@ def aplicar_ajustes(body) -> dict:
         STORE.save_settings()
     if "voice_stt" in upd:
         _voice_cache["at"] = 0.0
-    if "correria" in upd:  # grava ou apaga share/inventario/correria.json na hora
+    if upd.keys() & {"correria", "itens", "bens", "consumiveis"}:  # grava ou apaga share/inventario/correria.json na hora (1.139.0: os novos)
         correria_publicar()
     if "ha_sensors" in upd or "ai" in upd or "news" in upd or "bens" in upd or "itens" in upd:  # cria ou tira os sensores na hora
         threading.Thread(target=publish_sensors if sensors_enabled() and ai_enabled() else remove_sensors, daemon=True).start()
@@ -6665,6 +6667,11 @@ class Conexao:
         self.campos = campos if campos is not None else {"app": "inventario", "nome": "InventarIA"}
         self._chave = None
         self.ultimo = None
+        self._trava = threading.Lock()  # 1.139.0: a tela, o laço de 15 minutos e as Configurações gravam ao mesmo tempo
+
+    def extras(self) -> dict:
+        """Os campos que mudam com o app (o correria.json: tela e novos)."""
+        return {}
 
     def chave(self) -> str:
         if self._chave:
@@ -6699,13 +6706,14 @@ class Conexao:
                     os.remove(self.arq_share)
                 return
             url, ip = self.endereco()
-            corpo = {**self.campos, "versao": VERSION, "url": url, "ip_url": f"http://{ip}:{PORT}" if ip else None,
+            corpo = {**self.campos, **self.extras(), "versao": VERSION, "url": url, "ip_url": f"http://{ip}:{PORT}" if ip else None,
                      # no integracao.json, a hora com o fuso (igual nos outros apps); no correria.json, como no contrato dele
                      "chave": self.chave(), "gravado_em": (datetime.now().astimezone() if self.arq_share.endswith("integracao.json") else datetime.now()).isoformat(timespec="seconds")}
             os.makedirs(SHARE_DIR, exist_ok=True)
             tmp = self.arq_share + ".tmp"
-            write_private(tmp, json.dumps(corpo, ensure_ascii=False, indent=1))
-            os.replace(tmp, self.arq_share)
+            with self._trava:
+                write_private(tmp, json.dumps(corpo, ensure_ascii=False, indent=1))
+                os.replace(tmp, self.arq_share)
         except OSError as e:
             log.warning("Conexão com outros apps: não consegui gravar %s (%s)", self.arq_share, e)
 
@@ -6729,9 +6737,58 @@ CONEXAO = Conexao()
 CORRERIA_ASSUNTO = "inventário da casa: cômodos, itens com valor, categorias e os bens (casa, terreno, carro)"
 
 
+# 1.139.0 (o Adicionar pelo CorrerIA; o dono: "inserir do resolvia um item, do inventario um consumível, um bem… ele deveria
+# abrir a tela do próprio app"): o correria.json também diz `tela`, o endereço desta tela no navegador, dentro do Home
+# Assistant (o X-Ingress-Path que o ingress manda a cada pedido; guardado em /data/tela.txt), e `novos`, o que o + daqui
+# cria, na ordem do menu e só o que está ligado. O CorrerIA abre <tela>/?novo=<tipo>&janela=1 num quadro (o app.js).
+INGRESS_PATH = re.compile(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}")
+NOVOS = (("item", "Item", "package", itens_enabled), ("bem", "Bem", "car", bens_enabled),
+         ("consumivel", "Consumível", "droplet", consumiveis_enabled), ("comodo", "Cômodo", "door-open", itens_enabled))
+
+
+def correria_novos() -> list:
+    return [{"tipo": t, "nome": n, "ic": i} for t, n, i, ligado in NOVOS if ligado()]
+
+
+class ConexaoCorrerIA(Conexao):
+    def __init__(self):
+        super().__init__("correria", {"app": "inventario", "nome": "InventarIA", "assunto": CORRERIA_ASSUNTO,
+                                      "ferramentas": "/api/integracao/ferramentas"})
+        self.arq_tela = os.path.join(DATA_DIR, "tela.txt")
+        self._tela = None
+
+    def tela(self) -> str:
+        """/api/hassio_ingress/<token>, ou "" sem saber ainda (o app não foi aberto desde que instalou)."""
+        if self._tela is None:
+            try:
+                with open(self.arq_tela, encoding="utf-8") as f:
+                    t = f.read().strip()
+            except OSError:
+                t = ""
+            self._tela = t if INGRESS_PATH.fullmatch(t) else ""
+        return self._tela
+
+    def nota_tela(self, cabecalho) -> None:
+        """Um pedido da tela pelo ingress: o endereço novo fica guardado e vai para o correria.json."""
+        p = str(cabecalho or "").rstrip("/")
+        if p == self.tela() or not INGRESS_PATH.fullmatch(p):
+            return
+        with self._trava:
+            if p == self._tela:  # outro pedido da mesma tela chegou antes
+                return
+            self._tela = p
+            try:
+                write_private(self.arq_tela, p)
+            except OSError as e:  # só depois de reiniciar ele falta, até a tela ser aberta de novo
+                log.warning("Não consegui guardar o endereço da tela (%s)", e)
+        correria_publicar()
+
+    def extras(self) -> dict:
+        return {**({"tela": self.tela()} if self.tela() else {}), "novos": correria_novos()}
+
+
 def correria_conexao() -> Conexao:
-    return Conexao("correria", {"app": "inventario", "nome": "InventarIA", "assunto": CORRERIA_ASSUNTO,
-                                "ferramentas": "/api/integracao/ferramentas"})
+    return ConexaoCorrerIA()
 
 
 CORRERIA = correria_conexao()

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.141.0
+
+- **Adicionar pelo CorrerIA**: o Adicionar do CorrerIA abre a janela de cadastro do InventarIA por cima dele: **Item**, **Bem**, **Consumível** e **Cômodo**, só os que estão ligados aqui. Salvou, a janela fecha e o CorrerIA avisa. Precisa da opção **CorrerIA** ligada e de o InventarIA ter sido aberto uma vez depois de atualizar.
+- Correção: o Voltar numa janela sem mudanças fecha a janela, e o Voltar seguinte volta para a tela de antes. Antes, era preciso tocar duas vezes.
+
 ## 1.140.3
 
 - Correção: no **Pôr à venda**, o Enter no **Preço pedido** (ou no Outro percentual) salva, como nas outras janelas.
