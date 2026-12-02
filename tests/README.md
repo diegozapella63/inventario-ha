@@ -38,6 +38,7 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 |---|---|
 | `e2e_funcoes` | as contas puras da tela (valores, quantidades, Falar sem IA, dados da internet, categorias, datas das novidades, a Cor do dia da família e a cor mais próxima de uma cor antiga) |
 | `e2e_inicio_busca` | Início em 4 tamanhos, busca sem acento, filtros, ordem, endereço da busca |
+| `e2e_busca_tipos` | com mais de um tipo: o link de uma categoria escolhe o tipo dela (da casa, dos consumíveis, Veículos dos bens), o Filtros fechado diz o tipo e a categoria, uma ordem desconhecida fica a do maior valor |
 | `e2e_busca` | zonas na busca, mais resultados, limpar, Voltar, ordem por relevância, filtros pelo endereço |
 | `e2e_itens` | ficha, cadastro com foto, salvar e adicionar outro, editar, mover, duplicar, excluir e desfazer, conflito, rascunho, atalhos |
 | `e2e_editor` | cada campo do cadastro: avisos, quantidades, valores, valor por unidade, detalhes longos, categoria nova, Cancelar |
@@ -50,6 +51,7 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_bens_selecionar` | Bens › Selecionar: a linha da contagem, o Alterar com o Tipo e a Garantia até (Em 1 ano, Outra data no mês do app, Sem garantia), o Desfazer, o Todos, segurar o dedo, sem a Garantia ligada só o Tipo |
 | `e2e_zonas` | zonas ligadas do começo ao fim: sugestões, a última zona do cômodo, subtotais, relatório, desligar |
 | `e2e_desfazer` | Desfazer em excluir, mover, foto e dados da internet; avisos empilhados e com janela aberta |
+| `e2e_salvar_pergunta` | «Salvar as mudanças?»: o Salvar grava e fecha (Editar item pelo Esc, Pôr à venda pelo X), o Voltar de novo fecha sem salvar, sem mudança fecha direto, o Enter no Valor da venda grava |
 | `e2e_catalogar_falar` | Catalogar itens com IA de ponta a ponta (sem cômodo, a IA escolhe o da foto); Falar com microfone de mentira (cada item no seu cômodo; sem cômodo, nada é gravado); Adicionar nos cômodos sem Adicionar bem; IA desligada: sem Falar e Adicionar direto no item; microfone bloqueado |
 | `e2e_preencher_ia` | Preencher com IA no cadastro: o que preenche, o que fica, sem foto, IA desligada |
 | `e2e_ia_falhas` | a IA falhando (cota, fora do formato, erro, nada) no Catalogar, no Preencher e na busca; Home Assistant fora do ar |
