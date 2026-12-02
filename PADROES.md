@@ -66,10 +66,12 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   barra lateral da família no lugar da de baixo e as janelas no meio. Tema claro e escuro.
 - **Tela grande** (1000 px ou mais; o dono, com o computador): cada seção continua um cartão; a barra lateral tem também
   as telas mais usadas do Mais (os Gráficos e o Relatório; no CorrerIA, as Rondas: a escolha da ronda); os cartões que se
-  repetem numa tela (os do Agora, os gráficos, as rondas) ficam em duas colunas, na ordem de sempre, e os dois de uma
-  linha com a altura do maior (o dono: "sempre respeitando quem é maior para deixar mais harmonioso"), com os botões
-  ancorados embaixo, alinhados entre os dois (o dono: "para que entre as linhas os botões fiquem alinhados"); um fechado
-  fica só com o título. Os itens de uma lista em duas colunas têm a linha fina em pé entre as colunas (o dono: "Faltou uma
+  repetem numa tela (os do Agora, os gráficos, as rondas) ficam em duas colunas, na ordem de sempre, em mosaico (o dono:
+  "veja o espaço vazio do lado do energia agora… inteligente para saber como montar"; "os bens cabiam abaixo ali no lado
+  esquerdo, pq ele foi para o final?"): cada cartão entra na coluna mais curta, sem buraco embaixo de um cartão baixo, e no
+  fim o último de cada coluna estica até o mais comprido (o dono: "sempre respeitando quem é maior para deixar mais
+  harmonioso"), com os botões ancorados embaixo (o dono: "para que entre as linhas os botões fiquem alinhados"); um
+  fechado fica só com o título. Os itens de uma lista em duas colunas têm a linha fina em pé entre as colunas (o dono: "Faltou uma
   linha divisora entre as colunas").
 - **O alto das telas** (o dono: "os botões de chat e falar… deve ter a mesma característica"): à esquerda, o ícone do app,
   o nome com o IA na cor (21 px, condensado) e «· OLÁ, NOME» (12 px, em maiúsculas, cinza); à direita, o **Conversar**
