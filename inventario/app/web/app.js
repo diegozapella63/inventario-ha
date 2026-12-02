@@ -7497,7 +7497,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (!pode() && !tocou(t)) { t.blur(); return; }
       escrevendo = t;
     }, true);
-    win.addEventListener("focusout", (e) => { if (texto(alvo(e))) { escrevendo = null; saiu = Date.now(); } }, true);
+    // só a saída do campo em que a pessoa escrevia abre o prazo de 1 s: o foco que o navegador pôs e saiu (acima) não abre
+    win.addEventListener("focusout", (e) => { const t = alvo(e); if (texto(t)) { if (t === escrevendo) saiu = Date.now(); escrevendo = null; } }, true);
     const focar = P.focus;
     P.focus = function () {
       if (texto(this) && !pode() && !tocou(this)) return;

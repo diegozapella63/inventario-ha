@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.140.2
+
+- Correção: no celular, o teclado não abre mais sozinho logo depois que uma janela abre. Havia um instante em que o app ainda conseguia pôr o cursor num campo sem você tocar nele.
+
 ## 1.140.1
 
 - **Versões anteriores**: duas cópias no mesmo segundo (antes de restaurar e logo antes de começar do zero, por exemplo) ficam as duas. Antes, a segunda passava por cima da primeira, e a versão de antes sumia.
