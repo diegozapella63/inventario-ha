@@ -203,6 +203,37 @@ class Run:
     async def adicionar(self, pg, go="item"):
         await adicionar(pg, go)
 
+    async def por_dentro(self, pg, hash_="#/", wait="body"):
+        """Abre o app com o window.INV_T: qualquer função ou variável de dentro do app.js pelo nome (INV_T.D, INV_T.openEditor(...),
+        INV_T.PREVIEW_X = ...), como o GERENCIA_TESTE do GerencIA, sem mexer no app.js: o depurador do Chromium para na linha do
+        boot(), e o Proxy é criado ali dentro (o eval enxerga o escopo do app). Só nos testes."""
+        with open(os.path.join(TESTS, "..", "inventario", "app", "web", "app.js"), encoding="utf-8") as f:
+            linha = next(i for i, l in enumerate(f) if l.strip() == "if (!PREVIEW || window.INV_BACKEND) boot();")
+        cdp = await pg.context.new_cdp_session(pg)
+        parou = asyncio.Event()
+        quadro = {}
+
+        def pausa(ev):
+            quadro["id"] = ev["callFrames"][0]["callFrameId"]
+            parou.set()
+        cdp.on("Debugger.paused", pausa)
+        await cdp.send("Debugger.enable")
+        bp = await cdp.send("Debugger.setBreakpointByUrl", {"urlRegex": r"/app\.js(\?.*)?$", "lineNumber": linha})
+        if pg.url.startswith(self.base):
+            await pg.goto("about:blank")
+        ida = asyncio.ensure_future(pg.goto(self.base + hash_))
+        await asyncio.wait_for(parou.wait(), 15)
+        res = await cdp.send("Debugger.evaluateOnCallFrame", {"callFrameId": quadro["id"], "expression": INV_T})
+        if res.get("exceptionDetails"):
+            raise RuntimeError(f"INV_T: {res['exceptionDetails']}")
+        await cdp.send("Debugger.removeBreakpoint", {"breakpointId": bp["breakpointId"]})
+        await cdp.send("Debugger.resume")
+        await ida
+        await cdp.send("Debugger.disable")
+        await cdp.detach()
+        await pg.wait_for_selector(wait, timeout=15000)
+        await pg.wait_for_timeout(250)
+
     async def arrastar(self, pg, alca, ate, acima=True):
         """1.132.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): segura a alça (o .grip) e solta na borda de cima (ou de
         baixo) da linha `ate`, pelo mouse (o ponteiro, como o dedo)."""
@@ -266,6 +297,14 @@ def main(name: str, body):
                         await pg.screenshot(path=run.shot_path(f"parou-{i}"))
                     except Exception:  # noqa: BLE001
                         pass
+            finally:
+                # fechar cada página colhe a cobertura da tela (COBERTURA_TELA) do que veio depois do último goto: os
+                # testes pelo Run.por_dentro abrem a página uma vez só, e sem isto o que eles faziam não contava
+                for pg in [x for x in run.pages if not x.is_closed()]:
+                    try:
+                        await pg.close()
+                    except Exception:  # noqa: BLE001
+                        pass
 
     try:
         asyncio.run(go())
@@ -274,6 +313,41 @@ def main(name: str, body):
 
 
 # -- trechos de JavaScript usados por vários testes
+# o window.INV_T do Run.por_dentro: avaliado no escopo do app.js (parado no boot()); o get e o set pelo eval de lá
+INV_T = """window.INV_T = new Proxy({}, {
+  get: (_, k) => { if (typeof k !== 'string' || !/^[A-Za-z_$][\\w$]*$/.test(k) || k === 'then') return undefined;
+    try { return eval(k); } catch (e) { return undefined; } },
+  set: (_, k, v) => { if (/^[A-Za-z_$][\\w$]*$/.test(k)) eval(k + ' = v'); return true; },
+}), true"""
 # nada mais largo que a tela: no celular, o Chrome encolhe a página inteira quando algo passa da largura (innerWidth cresce)
 OVERFLOW = "innerWidth <= screen.width + 1 && document.documentElement.scrollWidth <= innerWidth + 1"
 TEXTS = "(sel) => [...document.querySelectorAll(sel)].map(e => e.textContent.trim().replace(/\\s+/g, ' '))"
+
+# a API trocada por dentro (depois do por_dentro): window.F(método, caminho, resposta) responde no lugar do servidor; o
+# resto vai ao servidor de teste. {__erro: 'texto'} é um erro do servidor; uma função responde na hora (pode esperar)
+INV_FAKE = """() => {
+  const T = window.INV_T, orig = T.API.req;
+  window.__F = []; window.__H = [];
+  window.F = (m, re, out) => { window.__F.unshift([m, new RegExp(re), out]); };
+  window.Fseq = (m, re, outs) => { const l = [...outs]; window.F(m, re, () => (l.length > 1 ? l.shift() : l[0])); };
+  window.Flimpa = () => { window.__F = []; window.__H = []; };
+  window.Fviu = (s) => window.__H.some((h) => h.includes(s));
+  T.API.req = async (m, p, b) => {
+    window.__H.push(m + ' ' + p);
+    for (const [mm, re, out] of window.__F) if (mm === m && re.test(p)) {
+      const v = typeof out === 'function' ? await out(b, p) : out;
+      if (v && v.__erro) throw Object.assign(new Error(v.__erro), { status: 500 });
+      return v == null ? v : JSON.parse(JSON.stringify(v));
+    }
+    return orig(m, p, b);
+  };
+  window.dorme = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  window.resp = async (r, ms = 80) => { await window.dorme(ms); const b = [...document.querySelectorAll('dialog[open] [data-r="' + r + '"]')].pop(); if (b) b.click(); await window.dorme(40); };
+  window.topo = () => [...document.querySelectorAll('dialog[open]')].pop();
+  window.clica = async (sel, ms = 60) => { const d = window.topo(); const b = d && d.querySelector(sel); if (b) b.click(); await window.dorme(ms); return !!b; };
+  window.slot = (s) => (document.querySelector('#view [data-slot="' + s + '"]') || {}).textContent || '';
+  window.todas = () => { T.PESQ_TODAS = true; T.renderView(false); };
+  window.ultimo = () => { const t = [...document.querySelectorAll('#toasts .toast')].pop(); return t ? t.querySelector('.tmsg').textContent : ''; };
+  window.acao = async (ms = 150) => { const t = [...document.querySelectorAll('#toasts .toast')].pop(); const b = t && t.querySelector('button'); if (b) b.click(); await window.dorme(ms); return !!b; };
+  return true;
+}"""

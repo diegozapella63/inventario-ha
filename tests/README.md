@@ -16,7 +16,7 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 
 `tools/cobertura.py` roda as três camadas e mostra quanto do `server.py` (por camada e no total), dos outros arquivos do servidor (`ferramentas.py`, `relatorio.py`, `pdf.py`) e do `app.js` (pelos visuais) os testes executam (cada arquivo fica acima de 95% das linhas); `--sem-visuais` pula os visuais. Só biblioteca padrão: o servidor é medido com `sys.monitoring` (`cobertura/sitecustomize.py`, Python 3.12+) e a tela com a contagem do próprio Chromium (`E2E_COV` em `e2e/e2e_lib.py`). As linhas que nenhum teste roda ficam em `faltam-server.txt` e `faltam-app.txt`, na pasta que ele mostra no fim. Com `--minimo 95`, falha se algum arquivo do servidor ficar abaixo de 95% das linhas; o GitHub roda `tools/cobertura.py --sem-visuais --minimo 95` no job **Unitários e integração** (os unitários e os de integração já passam de 95% em cada arquivo).
 
-`tools/cobertura_tela.py` mede a tela inteira (o `app.js` e os outros `.js` de `inventario/app/web`) pelos visuais, em linhas, caminhos e funções, como nos outros apps da família: roda o `tests/e2e/run.sh` (todos, ou os nomes que receber) com `COBERTURA_TELA=<pasta>`, e o `e2e_lib.py` importa o `tests/cobertura_tela.py` (igual nos apps em Python), que liga em cada página a contagem do V8. `--linhas` e `--funcoes` mostram o que falta; `--juntar PASTA` só junta o que já foi medido; `--minimo 95` falha abaixo de 95%.
+`tools/cobertura_tela.py` mede a tela inteira (o `app.js` e os outros `.js` de `inventario/app/web`) pelos visuais, em linhas, caminhos e funções, como nos outros apps da família: roda o `tests/e2e/run.sh` (todos, ou os nomes que receber) com `COBERTURA_TELA=<pasta>`, e o `e2e_lib.py` importa o `tests/cobertura_tela.py` (igual nos apps em Python), que liga em cada página a contagem do V8 (colhida antes de cada `goto` e ao fechar: o `main()` do `e2e_lib.py` fecha cada página no fim, senão o que veio depois do último `goto` não contava). `--linhas` e `--funcoes` mostram o que falta; `--juntar PASTA` só junta o que já foi medido; `--minimo 95` falha abaixo de 95%.
 
 ## A casa de teste
 
@@ -96,6 +96,16 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_computador` | layout do computador em 1280 e 1920: barra lateral, botões do alto, janelas |
 | `e2e_telas` | todas as telas e janelas em todos os tamanhos e temas: nada passa da largura, janelas cabem, botões não se sobrepõem nem cortam |
 | `e2e_previa` | a prévia montada por `tools/build_preview.py` |
+| `e2e_por_dentro` | o `Run.por_dentro` (o `window.INV_T`: as funções e as variáveis de dentro do `app.js`, só nos testes) e o `INV_FAKE` (a API trocada por dentro) |
+| `e2e_cob_base`, `e2e_cob_moldura` | a cobertura da tela: o que quase nunca acontece nas funções de base, nas rotas, nos endereços, no alto das telas, nas janelas e nas sugestões |
+| `e2e_cob_pesq`, `e2e_cob_vendas`, `e2e_cob_busca`, `e2e_cob_config` | a cobertura das Pesquisas da IA, das Vendas, do Buscar e das Configurações: os erros, as respostas velhas, os Desfazer que falham |
+| `e2e_cob_ficha`, `e2e_cob_editor` | a cobertura da ficha (a câmera, as fotos da internet, os Recursos, as Novidades, a FIPE, as Compras, as Tarefas) e do editor (mover, o consumível e o bem novos, a leitura da IA, o conflito) |
+| `e2e_cob_conversa`, `e2e_cob_catalogar` | a cobertura da Conversa (as perguntas prontas, os arquivos, o microfone, o Falar) e do Catalogar (a leitura velha, a revisão, o Adicionar, o Falar sem microfone e sem a IA) |
+| `e2e_cob_iguais` | a cobertura dos arquivos iguais em todos os apps (`abanova.js`, `textareas.js`, `hatema.js`, `dobrartudo.js`, `selectsheet.js`, `teclas.js`): o app dentro de um painel de mentira e janelas novas onde cada um carrega do zero |
+| `e2e_cob_comodos` | a cobertura da foto do cômodo (as setas, deslizar, a capa, a legenda, tirar do cômodo), do Novo e do Editar cômodo, do Adicionar de cada tela, dos backups, das versões e do Apagar tudo |
+| `e2e_cob_soltos` | a cobertura dos toques, das chaves e das teclas que a tela trata num lugar só: o botão de um item que sumiu, a seleção que acabou, cada chave das Opções ligada e desligada, o servidor que não grava, as abas, o `/` e o N |
+| `e2e_cob_importar` | a cobertura do Importar (o arquivo que não é backup, a conexão que oscila, cancelar e continuar, só fotos, trocar; o envio de mentira), da Nova tarefa no ResolvIA, do mês da Outra data, dos links do painel e das telas com dados que quase nunca aparecem |
+| `e2e_cob_restos`, `e2e_cob_fim`, `e2e_cob_janelas` | a cobertura do resto: a casa sem cômodos, as áreas vazias, o Uso da IA quase vazio, a Tabela FIPE com erro, o movimento reduzido, o Falar sem número, a Conversa com a ficha aberta, as janelas sem histórico ou fechadas pelo navegador, o foco que não volta, apagar uma categoria com itens |
 
 ## Ao mudar o app
 
