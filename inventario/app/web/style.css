@@ -845,12 +845,14 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 @media (max-width: 384px) { .sfilters .select { font-size: 14px; padding-left: 8px; padding-right: 22px; background-position: right 4px center; background-size: 16px; } }
 @media (max-width: 430px) { .sfilters, .sfilters.n4, .sfilters.n2 { grid-template-columns: 1fr; } .sfilters.n3 .ord { grid-column: auto; } } /* no celular, uma por linha: «Todos os cômodos» não cabe em meia largura (nada cortado) */
 .ssum { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0 8px; padding: 0 2px; color: var(--muted); font-size: 15px; }
-/* 1.109.0 (PADROES.md): a contagem (e a soma) à esquerda, o Selecionar à direita, na cor do app */
+/* 1.109.0 (PADROES.md): a contagem (e a soma) e o Selecionar na cor do app; 1.144.0 (o dono: "padronizar tudo na esquerda,
+   em todos os apps"): o Selecionar na ponta esquerda, o Abrir tudo logo depois dele e a contagem à direita */
+.ssum:not(.sel) > .ssum-n { margin-left: auto; text-align: right; }
 .ssum .ssum-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ssum .sel-go { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; margin: -8px 0; padding: 0 2px; border: 0; background: none; color: var(--tag-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ssum b { color: var(--ink); font: 600 19px/1 var(--font-c); }
-/* 1.136.0 (o dono: "o fechar tudo e abrir tudo deve ficar do lado do selecionar"): na linha da contagem, colado à esquerda do Selecionar */
-.ssum > .dobrar-tudo { flex: none; margin: -8px 4px -8px auto; }
+/* 1.136.0 (o dono: "o fechar tudo e abrir tudo deve ficar do lado do selecionar"): na linha da contagem; 1.144.0: colado à direita do Selecionar */
+.ssum > .dobrar-tudo { flex: none; margin: -8px 0 -8px -4px; }
 /* Buscar › Selecionar: marcar vários e mudar o cômodo, a categoria ou a zona de uma vez */
 .ssum.sel { align-items: center; }
 .ssum.sel { gap: 8px; }

@@ -35,15 +35,19 @@ class Tela1136(unittest.TestCase):
         self.assertIn(".side-room[hidden], .side-vazio[hidden] { display: none !important; }", self.css)
 
     def test_abrir_tudo_na_linha_da_contagem(self):
-        self.assertIn('</span>${dobrarGrupos("#results")}${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">', self.js)
-        self.assertIn('</span>${dobrarGrupos(".mscreen.cons")}<button type="button" class="sel-go" data-act="sel-start">', self.js)
-        # 1.140.0: em Vendas, o Selecionar também, à direita do Fechar tudo
-        self.assertIn('</span>${como ? dobrarGrupos(".mscreen.vendas") : ""}<button type="button" class="sel-go" data-act="sel-start">', self.js)
+        # 1.144.0 (o dono: "padronizar tudo na esquerda, em todos os apps"): o Selecionar na ponta esquerda, o Abrir tudo
+        # logo depois dele e a contagem à direita
+        self.assertIn('Selecionar</button>` : ""}${dobrarGrupos("#results")}<span class="ssum-n">', self.js)
+        self.assertIn('Selecionar</button>${dobrarGrupos(".mscreen.cons")}<span class="ssum-n">', self.js)
+        # 1.140.0: em Vendas, o Selecionar também
+        self.assertIn('Selecionar</button>${como ? dobrarGrupos(".mscreen.vendas") : ""}<span class="ssum-n">', self.js)
+        self.assertNotIn('</span>${dobrarGrupos(', self.js)
         for tela in ('campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.")',
                      'campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.")'):
             self.assertIn(tela, self.js)
         self.assertNotIn('${dobrarGrupos("#results") /*', self.js)
-        self.assertIn(".ssum > .dobrar-tudo { flex: none; margin: -8px 4px -8px auto; }", self.css)
+        self.assertIn(".ssum > .dobrar-tudo { flex: none; margin: -8px 0 -8px -4px; }", self.css)
+        self.assertIn(".ssum:not(.sel) > .ssum-n { margin-left: auto; text-align: right; }", self.css)
 
 
 if __name__ == "__main__":

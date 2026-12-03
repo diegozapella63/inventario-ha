@@ -27,10 +27,10 @@ async def body(r, p):
     await ctx.clock.set_fixed_time(HOJE)
     await r.open(pg, "#/bens", ".irow")
 
-    # -- a linha da contagem: quantos e a soma, o Fechar tudo e o Selecionar à direita
+    # -- a linha da contagem (1.144.0): o Selecionar à esquerda, o Fechar tudo logo depois, quantos e a soma à direita
     r.eq(txt(await pg.inner_text(".mscreen.bens .ssum .ssum-n")), "4 bens · R$ 439.000", "a contagem e a soma dos bens")
     caixas = await pg.evaluate("""() => ['.ssum .dobrar-tudo', '.ssum .sel-go'].map(s => { const q = document.querySelector('.mscreen.bens ' + s).getBoundingClientRect(); return [q.left, q.top + q.height / 2]; })""")
-    r.check(caixas[0][0] < caixas[1][0] and abs(caixas[0][1] - caixas[1][1]) < 3, f"o Fechar tudo logo antes do Selecionar, na mesma linha ({caixas})")
+    r.check(caixas[0][0] > caixas[1][0] and abs(caixas[0][1] - caixas[1][1]) < 3, f"o Fechar tudo logo depois do Selecionar, na mesma linha ({caixas})")
     r.eq(await pg.locator(".mscreen.bens .busca-linha .dobrar-tudo").count(), 0, "o Fechar tudo saiu da linha da busca")
 
     # -- Selecionar: o X, quantos e o Todos; o Alterar embaixo

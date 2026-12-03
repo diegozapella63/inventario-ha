@@ -25,7 +25,7 @@ async def body(r, p):
     r.eq(txt(await pg.inner_text("#zones .ssum .ssum-n")), "3 itens · R$ 600", "a contagem e a soma do cômodo")
     r.eq(await pg.locator(".busca-linha .dobrar-tudo, .dobrar-linha .dobrar-tudo").count(), 0, "o Fechar tudo saiu da linha da busca")
     caixas = await pg.evaluate("""() => ['#zones .ssum .dobrar-tudo', '#zones .ssum .sel-go'].map(s => { const q = document.querySelector(s); if (!q) return null; const c = q.getBoundingClientRect(); return [c.left, c.top + c.height / 2]; })""")
-    r.check(caixas[1] is not None and (caixas[0] is None or (caixas[0][0] < caixas[1][0] and abs(caixas[0][1] - caixas[1][1]) < 3)), f"o Fechar tudo logo antes do Selecionar ({caixas})")
+    r.check(caixas[1] is not None and (caixas[0] is None or (caixas[0][0] > caixas[1][0] and abs(caixas[0][1] - caixas[1][1]) < 3)), f"o Fechar tudo logo depois do Selecionar ({caixas})")
 
     # -- Selecionar: o X, quantos e o Todos; embaixo o Pôr à venda e o Alterar
     await pg.click('#zones [data-act="sel-start"]')

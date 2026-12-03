@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.144.0
+
+- O **Selecionar** fica à esquerda da linha da contagem, com o **Fechar tudo** logo depois; a contagem e a soma vão para a direita. É o mesmo lugar em todos os apps: no Buscar, nos cômodos, nos Bens, nos Consumíveis e nas Vendas.
+
 ## 1.143.0
 
 - Tocar no ícone ou no nome do app, no alto ou na barra lateral, leva ao **Agora**.

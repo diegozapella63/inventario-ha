@@ -1459,7 +1459,7 @@ function recusar(campo, win = window) {
       ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && list.length && list.every((i) => sel.has(i.id)) ? "Nenhum" : "Todos"}</button></div>`
-      : `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")} · <b>${moneyR(list.reduce((t, i) => t + vl(i), 0))}</b></span>${dobrarGrupos("#zones")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
+      : `<div class="ssum"><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>${dobrarGrupos("#zones")}<span class="ssum-n">${plural(list.length, "item", "itens")} · <b>${moneyR(list.reduce((t, i) => t + vl(i), 0))}</b></span></div>`;
     const pe = sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-venda"${n ? "" : " disabled"}>${ic("tag")}Pôr à venda</button><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "item", "itens")}` : "Alterar"}</button></div>` : "";
     const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { toks, mode: "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`;
     if (!como) return `${topo}<section class="zone">${linhas(list)}</section>${pe}`;
@@ -1497,7 +1497,7 @@ function recusar(campo, win = window) {
       ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === D.bensItems.length ? "Nenhum" : "Todos"}</button></div>`
-      : `<div class="ssum"><span class="ssum-n">${plural(D.bensItems.length, "bem", "bens")} · <b>${moneyR(D.bensTotal)}</b></span>${dobrarGrupos(".mscreen.bens")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
+      : `<div class="ssum"><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>${dobrarGrupos(".mscreen.bens")}<span class="ssum-n">${plural(D.bensItems.length, "bem", "bens")} · <b>${moneyR(D.bensTotal)}</b></span></div>`;
     return `<div class="mscreen bens">
       ${campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.")}
       ${topo}
@@ -1570,7 +1570,7 @@ function recusar(campo, win = window) {
         ${sel ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
           <span class="sel-n">${ns ? plural(ns, "selecionado", "selecionados") : "Selecionar"}</span>
           <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${ns && ns === its.length ? "Nenhum" : "Todos"}</button></div>`
-        : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span>${como ? dobrarGrupos(".mscreen.vendas") : ""}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
+        : `<div class="ssum"><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>${como ? dobrarGrupos(".mscreen.vendas") : ""}<span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span></div>`}
         ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : lista(its)}
         ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${ns ? "" : " disabled"}>${ic("edit")}${ns ? `Alterar ${plural(ns, "item", "itens")}` : "Alterar"}</button></div>` : ""}`
         : `<p class="muted vendas-nada">Nada à venda agora.</p>`}
@@ -1955,7 +1955,7 @@ function recusar(campo, win = window) {
       ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === D.consItems.length ? "Nenhum" : "Todos"}</button></div>`
-      : `<div class="ssum"><span class="ssum-n">${plural(D.consItems.length, "consumível", "consumíveis")}</span>${dobrarGrupos(".mscreen.cons")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
+      : `<div class="ssum"><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>${dobrarGrupos(".mscreen.cons")}<span class="ssum-n">${plural(D.consItems.length, "consumível", "consumíveis")}</span></div>`;
     return `<div class="mscreen cons">
       ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.")}
       ${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar")}
@@ -2126,7 +2126,7 @@ function recusar(campo, win = window) {
     if (!SEL) {
       // 1.109.0 (o dono: "o padrão é na direita"): a contagem e a soma à esquerda, o Selecionar à direita, como nos outros apps
       // 1.136.0 (o dono: "o fechar tudo e abrir tudo deve ficar do lado do selecionar"): o dos grupos, na linha da contagem
-      return `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")}${soCons ? "" : ` · <b>${moneyR(sum)}</b>`}</span>${dobrarGrupos("#results")}${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>` : ""}</div>
+      return `<div class="ssum">${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>` : ""}${dobrarGrupos("#results")}<span class="ssum-n">${plural(list.length, "item", "itens")}${soCons ? "" : ` · <b>${moneyR(sum)}</b>`}</span></div>
       ${lista((it) => itemRow(it, { toks }))}${more}`;
     }
     const n = SEL.size, all = n > 0 && n === podem.filter((i) => isCons(i.room) === lado).length;
