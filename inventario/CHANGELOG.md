@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.147.0
+
+- No computador, as telas usam a largura toda da janela, como no CorrerIA: os lados não sobram mais vazios. As janelas continuam do tamanho delas.
+
 ## 1.146.0
 
 - No computador, os botões do alto (Conversar, Falar, Catalogar itens com IA…) ficam à direita do título e se ajustam à largura da janela e ao zoom: sem lugar, passam para a linha de baixo e ficam só com o ícone. Um título comprido quebra a linha em vez de ficar embaixo dos botões.

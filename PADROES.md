@@ -75,6 +75,10 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   e a lista dela vai em duas colunas (o dono: "se a unica coisa disponivel é os remédios de hoje, coloca em 2 colunas
   dai"). Os itens de uma lista em duas colunas têm a linha fina em pé entre as colunas (o dono: "Faltou uma linha
   divisora entre as colunas").
+- **A largura toda** (o dono, com o notebook: "quero que a tela inteira se adeque a tela do notebook, igual o correria
+  faz"; "os outros ficam presos e sobram os lados"): no computador, as telas usam a largura da janela, sem um limite
+  no meio que deixa sobrar os lados; o que cresce são as colunas (os cartões em mosaico, as listas em duas colunas). As
+  janelas e a Conversa continuam com a largura delas.
 - **O alto das telas** (o dono: "os botões de chat e falar… deve ter a mesma característica"): à esquerda, o ícone do app,
   o nome com o IA na cor (21 px, condensado) e «· OLÁ, NOME» (12 px, em maiúsculas, cinza); à direita, o **Conversar**
   (o balão redondo, `message-circle`) e o **Falar** (o microfone): círculos de 44 px, o fundo na cor do app clarinha, o

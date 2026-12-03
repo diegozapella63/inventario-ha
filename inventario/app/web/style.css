@@ -220,6 +220,8 @@ button.side-room:hover { color: var(--ink); }
 }
 @media (min-width: 700px) { .topbar { padding-top: 24px; padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); } }
 @media (min-width: 1000px) { .topbar { padding-top: 28px; padding-left: 40px; padding-right: 40px; } }
+/* 1.147.0 (o dono: "quero que a tela inteira se adeque a tela do notebook, igual o correria faz"; "os outros ficam presos e sobram os lados"): no computador, a tela e o alto na largura toda, como a Conversa do CorrerIA */
+@media (min-width: 1000px) { .view, .topbar { max-width: none; } }
 .mh-row { display: flex; align-items: center; gap: 12px; min-height: 26px; }
 .mh-row > .top-acts { display: contents; }
 .eyebrow {
