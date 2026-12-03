@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.146.0
+
+- No computador, os botões do alto (Conversar, Falar, Catalogar itens com IA…) ficam à direita do título e se ajustam à largura da janela e ao zoom: sem lugar, passam para a linha de baixo e ficam só com o ícone. Um título comprido quebra a linha em vez de ficar embaixo dos botões.
+
 ## 1.145.0
 
 - O **Selecionar** volta para a direita da linha da contagem, como era, com o **Fechar tudo** logo à esquerda dele; a contagem e a soma ficam à esquerda. No Selecionar, a marca de cada item continua no canto esquerdo da foto.

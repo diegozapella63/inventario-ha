@@ -221,6 +221,7 @@ button.side-room:hover { color: var(--ink); }
 @media (min-width: 700px) { .topbar { padding-top: 24px; padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); } }
 @media (min-width: 1000px) { .topbar { padding-top: 28px; padding-left: 40px; padding-right: 40px; } }
 .mh-row { display: flex; align-items: center; gap: 12px; min-height: 26px; }
+.mh-row > .top-acts { display: contents; }
 .eyebrow {
   flex: 1; min-width: 0; margin: 0; font-size: 12px; font-weight: 600; line-height: 1.2; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -242,6 +243,21 @@ a.brand-word { text-decoration: none; -webkit-tap-highlight-color: transparent; 
 .page-sub { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
 .top-actions { display: none; gap: 8px; align-items: center; }
 @media (min-width: 700px) { .top-actions { display: flex; } }
+/* 1.146.0 (o dono: "deixar o cabeçalho dos outros apps igual do correria, onde ele se adequa ao tamanho da tela, do zoom"):
+   no computador, o alto é uma grade: à esquerda a saudação, o ‹ e o título; à direita os botões, que quebram a linha e,
+   sem espaço (a janela estreita, o zoom), ficam só com o ícone. A coluna da direita tem o mínimo dos botões só com o
+   ícone, e o título longo quebra em vez de ficar embaixo deles. */
+@media (min-width: 1000px) {
+  .topbar { display: grid; grid-template-columns: minmax(0, max-content) minmax(300px, 1fr); column-gap: 20px; align-items: start; }
+  .topbar > .mh-row { display: contents; }
+  .topbar .eyebrow, .topbar > .uplink, .topbar > .page-title, .topbar > .page-sub { grid-column: 1; }
+  .topbar .eyebrow { align-self: center; min-height: 26px; display: flex; align-items: center; }
+  .topbar .mh-row > .top-acts {
+    grid-column: 2; grid-row: 1 / span 3; display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: flex-start;
+    align-items: center; gap: 8px; min-width: 0; container-type: inline-size;
+  }
+  .topbar .top-acts > .top-actions { display: contents; }
+}
 
 /* barra de abas (celular): 5 abas com o Adicionar no meio, como nos outros apps */
 .tabbar {
@@ -394,8 +410,14 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
    Conversar e o Falar com o nome */
 .top-lbl { display: none; }
 @media (min-width: 1000px) {
-  .mh-row > .mic-top, .mh-row > .chat-top { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 44px; padding: 0 16px 0 12px; border-radius: 10px; font: 600 14px/1 var(--font, inherit); }
-  .mh-row > .mic-top .top-lbl, .mh-row > .chat-top .top-lbl { display: inline; }
+  .mh-row .top-acts > .mic-top, .mh-row .top-acts > .chat-top { display: inline-flex; align-items: center; gap: 8px; width: auto; height: 44px; padding: 0 16px 0 12px; border-radius: 10px; font: 600 14px/1 var(--font, inherit); }
+  .mh-row .top-acts > .mic-top .top-lbl, .mh-row .top-acts > .chat-top .top-lbl { display: inline; }
+}
+/* 1.146.0: sem espaço na coluna dos botões, o Conversar, o Falar e o Catalogar ficam só com o ícone; o Adicionar fica com o nome */
+@container (max-width: 420px) {
+  .mh-row .top-acts > .mic-top, .mh-row .top-acts > .chat-top { width: 44px; padding: 0; border-radius: 50%; justify-content: center; }
+  .mh-row .top-acts > .mic-top .top-lbl, .mh-row .top-acts > .chat-top .top-lbl, .mh-row .top-acts .cat-lbl { display: none; }
+  .mh-row .top-acts .btn.tema { width: 50px; padding: 0; justify-content: center; }
 }
 /* Conversar: a janela da conversa (à direita no computador, a tela toda no celular) */
 /* 1.60.0: a Conversar como nos outros apps: uma janela que sobe de baixo (no computador, no meio), sem ocupar a tela toda */

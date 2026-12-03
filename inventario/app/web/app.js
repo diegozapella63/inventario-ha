@@ -1046,15 +1046,17 @@ function recusar(campo, win = window) {
     el.innerHTML = `
       <div class="mh-row">
         <p class="eyebrow"><a class="brand-word" href="#/" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${APP_ICON}Inventar<span>IA</span></a>${first ? `<span class="hello"><span class="sep"> · </span>Olá, ${esc(first)}</span>` : ""}</p>
+        <div class="top-acts">
         ${aiOn() ? `<button type="button" class="chat-top" data-act="chat" aria-label="Conversar com a IA" title="Conversar">${ic("chat")}<span class="top-lbl">Conversar</span></button>` : ""}
         ${voiceReady() && itensOn() ? `<button type="button" class="mic-top" data-act="voice" aria-label="Falar: adicionar itens falando" title="Falar">${ic("mic")}<span class="top-lbl">Falar</span></button>` : ""}
         ${/* 1.138.0 (o dono, com o print da Sacada: "adicionar e catalogar sempre deve ficar no topo, aqui nesta tela está aqui
           embaixo"): também no cômodo, onde os dois já abrem com ele (o data-room); e o Catalogar na cor do app, como o
           Conversar e o Falar (o .tema: o fundo clarinho, o texto na cor) */ ""}
         <div class="top-actions">
-          ${aiOn() && itensOn() ? `<button type="button" class="btn wide tema" data-act="catalog"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}>${ic("scan")}Catalogar itens com IA</button>` : ""}
+          ${aiOn() && itensOn() ? `<button type="button" class="btn wide tema" data-act="catalog"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""} aria-label="Catalogar itens com IA" title="Catalogar itens com IA">${ic("scan")}<span class="cat-lbl">Catalogar itens com IA</span></button>` : ""}
           ${topAdd ? `<button type="button" class="btn nova wide" data-act="${topAdd[0]}"${topAdd[2] ? ` data-kind="${topAdd[2]}"` : ""}>${ic("plus")}${topAdd[1]}</button>`
             : `<button type="button" class="btn nova wide" data-act="item-new"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}>${ic("plus")}Adicionar item</button>`}</div>
+        </div>
       </div>
       ${up ? `<a class="uplink" href="${up[0]}">${ic("back", "sm")}${up[1]}</a>` : ""}
       ${title ? `<h1 class="page-title">${PAGE_IC[r.name] ? `<span class="sec-ic" aria-hidden="true">${ic(PAGE_IC[r.name])}</span>` : ""}${esc(title)}</h1>` : ""}
