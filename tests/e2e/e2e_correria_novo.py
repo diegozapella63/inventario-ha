@@ -96,6 +96,26 @@ async def body(r, p):
     r.check(True, "o X fecha e diz fechou")
     r.eq(await pg.evaluate("history.length"), hist, "nenhuma entrada no histórico em nenhuma das janelas")
 
+    # -- 1.142.0, o item à venda (o dono: "opção para adicionar item a venda"): a escolha do item e depois o preço, as duas na
+    # página toda; o salvo só no fim, com o nome do item que foi à venda
+    q = await abrir("venda")
+    r.eq((await q.text_content("dialog[open] .dlg-h h2")).strip(), "Pôr à venda", "a escolha do item (o Pôr à venda de Mais › Vendas)")
+    nome = (await q.locator("dialog[open] .venda-esc [data-vid] b").first.text_content()).strip()
+    await q.locator("dialog[open] .venda-esc [data-vid]").first.click()
+    await q.wait_for_selector("dialog[open] [data-vp]")
+    r.eq(await q.evaluate("[...document.querySelectorAll('dialog[open]')].map((d) => d.classList.contains('janela-pagina'))"), [True], "o preço, também na página toda")
+    r.check(not any(m["novo"] in ("salvo", "fechou") for m in await msgs()), "trocar de janela não avisa nada")
+    await q.click("dialog[open] [data-ok]")
+    await pg.wait_for_function("msgs.some((m) => m.novo === 'salvo' || m.novo === 'fechou')")
+    await pg.wait_for_timeout(300)
+    r.eq([m for m in await msgs() if m["novo"] != "pronto"], [{"origem": origem, "novo": "salvo", "tipo": "venda", "nome": nome}], "salvo, com o nome do item à venda")
+    r.check(bool((r.item_named(nome) or {}).get("sale")), "à venda de verdade")
+    q = await abrir("venda")
+    await pg.evaluate("ordem({novo: 'fechar'})")
+    await pg.wait_for_function("msgs.some((m) => m.novo === 'fechou')")
+    r.eq([m for m in await msgs() if m["novo"] != "pronto"], [{"origem": origem, "novo": "fechou", "tipo": "venda"}], "fechar na escolha do item: fechou")
+    r.eq(await pg.evaluate("history.length"), hist, "nenhuma entrada no histórico no Pôr à venda")
+
     # -- o cômodo, e os tipos que o app não tem ou que estão desligados
     q = await abrir("comodo")
     r.eq((await q.text_content("dialog[open] .dlg-h h2")).strip(), "Novo cômodo", "Novo cômodo")

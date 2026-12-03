@@ -1156,7 +1156,7 @@ function recusar(campo, win = window) {
     let html;
     if (navigated) { for (const k of Object.keys(BUSCA)) delete BUSCA[k]; } // a busca é da tela de onde se saiu
     try {
-      if (base.name !== SEL_TELA) SEL = null; // 1.125.0: a seleção é da tela onde começou (o Buscar ou os Consumíveis)
+      if (base.name !== SEL_TELA || (base.name === "room" && base.id !== SEL_ROOM)) SEL = null; // 1.125.0: a seleção é da tela onde começou (o Buscar ou os Consumíveis)
       switch (base.name) {
         case "room": html = viewRoom(base.id); break;
         case "search": html = viewSearch(base.q); break;
@@ -1422,8 +1422,8 @@ function recusar(campo, win = window) {
       a busca, com o Abrir tudo e o Fechar tudo dos grupos à direita (sem a busca, no fim da linha fina), e logo embaixo o
       Agrupar por (o «O alto das listas» do PADROES.md); as fotos do cômodo vêm depois */ ""}
     ${list.length > 6 ? `<div class="filterbar busca-linha"><label class="search">${ic("search")}<span class="sr">Procurar neste cômodo</span>
-      <input class="input" type="search" data-input="room-filter" data-room="${esc(id)}" placeholder="Procurar" aria-label="Procurar neste cômodo" value="${esc(roomFilter[id] || "")}" autocomplete="off"></label>${dobrarGrupos("#zones")}</div>`
-      : list.length ? `<div class="dobrar-linha">${dobrarGrupos("#zones")}</div>` : ""}
+      <input class="input" type="search" data-input="room-filter" data-room="${esc(id)}" placeholder="Procurar" aria-label="Procurar neste cômodo" value="${esc(roomFilter[id] || "")}" autocomplete="off"></label></div>`
+      : ""}
     ${list.length ? agruparHtml("comodo-agrupar", comodoOpcoes(), comodoComo(), "comodo-agrupar") : ""}
     <div class="strip" role="list" aria-label="Fotos do cômodo">
       ${photos.map((p, i) => {
@@ -1449,8 +1449,20 @@ function recusar(campo, win = window) {
     // cada grupo com o ícone, o nome, quantos e o valor, que fecha pelo nome (o aparelho lembra)
     // 1.138.0: o Agrupar por saiu daqui para logo embaixo da busca (viewRoom), antes das fotos do cômodo
     const como = comodoComo();
-    const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { toks, mode: "room", acoes: true })).join("")}</ul>`;
-    if (!como) return `<section class="zone">${linhas(list)}</section>`;
+    // 1.142.0 (o dono: "dentro dos itens da parte de cômodos poder selecionar vários e alterar, abrir a mesma de alteração em
+    // lote do Buscar"): a linha da contagem (quantos e a soma, o Fechar tudo e o Selecionar, como nos Consumíveis); marcados,
+    // o Pôr à venda e o Alterar do Buscar (o selEdit)
+    const sel = SEL && SEL_TELA === "room" && SEL_ROOM === id ? SEL : null;
+    if (sel) { const ok = new Set(all.map((i) => i.id)); for (const k of [...sel]) if (!ok.has(k)) sel.delete(k); }
+    const n = sel ? sel.size : 0;
+    const topo = sel
+      ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
+        <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
+        <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && list.length && list.every((i) => sel.has(i.id)) ? "Nenhum" : "Todos"}</button></div>`
+      : `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")} · <b>${moneyR(list.reduce((t, i) => t + vl(i), 0))}</b></span>${dobrarGrupos("#zones")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
+    const pe = sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-venda"${n ? "" : " disabled"}>${ic("tag")}Pôr à venda</button><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "item", "itens")}` : "Alterar"}</button></div>` : "";
+    const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { toks, mode: "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`;
+    if (!como) return `${topo}<section class="zone">${linhas(list)}</section>${pe}`;
     const groups = new Map();
     for (const it of list) {
       const k = como === "zona" ? it.zone || "Sem zona" : CAT[it.cat] ? it.cat : "outros";
@@ -1460,8 +1472,8 @@ function recusar(campo, win = window) {
     const ordered = como === "zona"
       ? [...groups.entries()].sort((a, b) => Math.min(...a[1].map((i) => i.seq || 0)) - Math.min(...b[1].map((i) => i.seq || 0)))
       : CATS.map(([k]) => k).filter((k) => groups.has(k)).map((k) => [k, groups.get(k)]);
-    return ordered.map(([k, its]) => grupoHtml("comodo-fechados", `${id}:${como}:${k}`, como === "zona" ? k : CAT[k] || "Outros", como === "zona" ? "pin" : "grid",
-      `${plural(its.length, "item", "itens")}<b>${moneyR(its.reduce((s, i) => s + vl(i), 0))}</b>`, linhas(its), "", como === "zona" ? "" : corCat(k))).join("");
+    return topo + ordered.map(([k, its]) => grupoHtml("comodo-fechados", `${id}:${como}:${k}`, como === "zona" ? k : CAT[k] || "Outros", como === "zona" ? "pin" : "grid",
+      `${plural(its.length, "item", "itens")}<b>${moneyR(its.reduce((s, i) => s + vl(i), 0))}</b>`, linhas(its), "", como === "zona" ? "" : corCat(k))).join("") + pe;
   }
   const comodoOpcoes = () => [...(zonesOn() ? [["zona", "Zona", "pin"]] : []), ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]];
   const comodoComo = () => { const k = LS.get("comodo-agrupar", null); const ops = comodoOpcoes(); return ops.some(([o]) => o === k) ? k : ops[0][0]; };
@@ -2127,8 +2139,9 @@ function recusar(campo, win = window) {
   }
   // Buscar › Selecionar: marcar vários itens e alterar de uma vez o cômodo, a categoria e a zona (com Desfazer), como no
   // ResolvIA. A seleção vale só para o que está na lista (mudou o filtro, sai o que sumiu); o Voltar do celular sai.
-  let SEL = null, SEL_TELA = "";
+  let SEL = null, SEL_TELA = "", SEL_ROOM = ""; // SEL_ROOM: o cômodo da seleção (1.142.0)
   function selRender() {
+    if (base.name === "room") { const z = $("#zones"); if (z) z.innerHTML = zonesHtml(base.id); return; } // 1.142.0
     if (base.name === "cons" || base.name === "bens" || base.name === "vendas") { renderView(false); return; } // 1.125.0: o Selecionar dos Consumíveis; 1.139.0: e dos Bens; 1.140.0: e de Vendas
     const el = $("#results");
     if (el && base.name === "search") el.innerHTML = resultsHtml(base.q);
@@ -2136,14 +2149,15 @@ function recusar(campo, win = window) {
   function selStart(first = null) {
     SEL = new Set(first ? [first] : []);
     SEL_TELA = base.name;
+    SEL_ROOM = base.name === "room" ? base.id : "";
     try { history.pushState({ ...(history.state || {}), invSel: 1 }, ""); } catch { /* sem histórico */ }
     selRender();
   }
   // segurar o dedo num item do Buscar começa o Selecionar com ele marcado, como no ResolvIA (no celular, segurar é o
   // contextmenu; o menu do link não abre)
   document.addEventListener("contextmenu", (e) => {
-    if (base.name !== "search" && base.name !== "cons" && base.name !== "bens" && base.name !== "vendas") return;
-    const row = e.target.closest && e.target.closest("#results .irow, #view .mscreen.cons .irow, #view .mscreen.bens .irow, #view .mscreen.vendas .irow");
+    if (base.name !== "search" && base.name !== "cons" && base.name !== "bens" && base.name !== "vendas" && base.name !== "room") return;
+    const row = e.target.closest && e.target.closest("#results .irow, #view .mscreen.cons .irow, #view .mscreen.bens .irow, #view .mscreen.vendas .irow, #zones .irow");
     if (!row) return;
     const id = row.dataset.id || decodeURIComponent((row.getAttribute("href") || "").split("/").pop());
     const it = D.itemById.get(id);
@@ -5393,9 +5407,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         <div class="dlg-h"><h2>${dlgT(bem ? "gem" : cons ? "drop" : "package", `${title}`)}</h2><button type="button" class="btn ghost icon" data-ed="cancel" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b drop" data-ed-form novalidate autocomplete="off">
           <div class="form">
-            <div class="field"><span class="lbl">Fotos</span><div class="phs" data-slot="photos"></div>
-              ${COARSE ? "" : `<p class="help">Também dá para arrastar ou colar (Ctrl+V).</p>`}</div>
-            ${aiOn() ? `<div class="aibox" data-slot="ai"></div>` : ""}
+            <div class="field"><span class="lbl">${aiOn() ? "Fotos e IA" : "Fotos"}</span><div class="phs" data-slot="photos"></div>
+              ${COARSE ? "" : `<p class="help">Também dá para arrastar ou colar (Ctrl+V).</p>`}
+              ${aiOn() ? `<div class="aibox" data-slot="ai"></div>` : ""}</div>
             <div class="field"><label for="f-name">Nome</label><textarea id="f-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="200" placeholder="${bem ? "Ex.: Apartamento na praia" : cons ? "Ex.: Pasta térmica" : "Ex.: Cafeteira Nespresso Inissia"}" enterkeyhint="next">${esc(F.name)}</textarea>
               <p class="err" data-err="name" hidden></p></div>
             <div class="field"><label for="f-details">${cons ? "O que é e para que serve" : "Detalhes"}</label><textarea id="f-details" class="textarea" name="details" rows="3" maxlength="4000" placeholder="${bem ? "Endereço, modelo, ano e estado" : cons ? "Ex.: Pasta para o processador, ao trocar o cooler" : "Marca, modelo, cor, tamanho e estado"}">${esc(F.details)}</textarea></div>
@@ -7165,7 +7179,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "compra-fazer": compraFazer(b); break;
       case "sel-change": if (SEL && SEL.size) selEdit(); break;
       case "sel-venda": if (SEL && SEL.size) openVendaPor([...SEL].map((id) => D.itemById.get(id)).filter((i) => i && !isCons(i.room))); break; // 1.129.0
-      case "sel-all": if (SEL && base.name === "vendas") { // 1.140.0
+      case "sel-all": if (SEL && base.name === "room") { // 1.142.0: os do cômodo que aparecem (com a busca, os que casam), ou nenhum
+        const ids = [...new Set($$("#zones .ilist > li [data-id]").map((x) => x.dataset.id))];
+        SEL = new Set(ids.length && ids.every((id) => SEL.has(id)) ? [] : ids); selRender();
+      } else if (SEL && base.name === "vendas") { // 1.140.0
         const ids = [...new Set($$("#view .mscreen.vendas .ilist > li:not([hidden]) [data-id]").filter((x) => !x.closest(".zone[hidden]")).map((x) => x.dataset.id))];
         SEL = new Set(ids.length && ids.every((id) => SEL.has(id)) ? [] : ids); selRender();
       } else if (SEL && (base.name === "cons" || base.name === "bens")) { // 1.125.0: nos Consumíveis (1.139.0: e nos Bens), os que aparecem (com a busca, os que casam), ou nenhum
@@ -7481,6 +7498,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     bem: ["#/bens", bensOn, () => openEditor({ room: bensId() })],
     consumivel: ["#/consumiveis", consOn, () => openEditor({ room: consId() })],
     comodo: ["#/comodos", itensOn, () => openRoomNew()],
+    // 1.142.0 (o dono: "no correria no adicionar da parte de inventario, opção para adicionar item a venda"): o Pôr à venda de
+    // Mais › Vendas (a escolha do item, depois o preço)
+    venda: ["#/vendas", () => itensOn() || bensOn(), () => openVendaEscolher()],
   };
   const novoDe = (t) => (Object.prototype.hasOwnProperty.call(NOVOS_JANELA, t) && NOVOS_JANELA[t][1]() ? NOVOS_JANELA[t] : null);
   const JAN = { tipo: JANELA ? new URLSearchParams(location.search).get("novo") || "" : "", aberta: false };
@@ -7492,23 +7512,30 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const t = JAN.tipo, n = novoDe(t);
     if (!n) { avisarFora({ novo: "fechou", tipo: t, erro: "tipo" }); return; }
     const antes = new Set([...S.items.map((i) => "i" + i.id), ...S.rooms.map((r) => "r" + r.id)]);
+    const aVenda = new Set(S.items.filter((i) => i.sale).map((i) => i.id));
     n[2]();
-    const entry = stack[stack.length - 1];
-    if (!entry) { avisarFora({ novo: "fechou", tipo: t }); return; }
-    entry.dlg.classList.add("janela-pagina");
+    if (!stack.length) { avisarFora({ novo: "fechou", tipo: t }); return; }
     JAN.aberta = true;
-    const fechou = entry.onClose;
-    // fechada (salva ou não): o que apareceu de novo nos itens ou nos cômodos é o salvo, com o nome
-    entry.onClose = () => {
-      if (fechou) fechou();
-      setTimeout(() => {
-        if (!JAN.aberta) return;
-        JAN.aberta = false;
-        const it = S.items.find((i) => !antes.has("i" + i.id)), r = S.rooms.find((x) => !antes.has("r" + x.id));
-        const novo = t === "comodo" ? r : it;
-        avisarFora(novo ? { novo: "salvo", tipo: t, ...(novo.name ? { nome: String(novo.name) } : {}) } : { novo: "fechou", tipo: t });
-      }, 0);
+    const acompanhar = (entry) => {
+      entry.dlg.classList.add("janela-pagina");
+      entry.janelaNovo = true;
+      const fechou = entry.onClose;
+      // fechada (salva ou não): o que apareceu de novo nos itens ou nos cômodos é o salvo, com o nome (1.142.0: na venda, o
+      // item que passou a estar à venda); uma janela que abriu outra no lugar (a escolha do item e depois o preço) segue nela
+      entry.onClose = () => {
+        if (fechou) fechou();
+        setTimeout(() => {
+          if (!JAN.aberta) return;
+          const top = stack[stack.length - 1];
+          if (top && !top.janelaNovo) { acompanhar(top); return; }
+          JAN.aberta = false;
+          const it = t === "venda" ? S.items.find((i) => i.sale && !aVenda.has(i.id)) : S.items.find((i) => !antes.has("i" + i.id));
+          const novo = t === "comodo" ? S.rooms.find((x) => !antes.has("r" + x.id)) : it;
+          avisarFora(novo ? { novo: "salvo", tipo: t, ...(novo.name ? { nome: String(novo.name) } : {}) } : { novo: "fechou", tipo: t });
+        }, 0);
+      };
     };
+    acompanhar(stack[stack.length - 1]);
     requestAnimationFrame(() => avisarFora({ novo: "pronto", tipo: t }));
   }
   // a ordem da página em volta (só dela e da mesma origem): a caixa de seleção aberta fecha; com a pergunta «Salvar as

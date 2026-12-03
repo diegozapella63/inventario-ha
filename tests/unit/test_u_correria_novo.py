@@ -17,24 +17,27 @@ class Novos(UnitBase):
     def tipos(self):
         return [n["tipo"] for n in S.correria_novos()]
 
-    def test_de_inicio_item_bem_e_comodo(self):
+    def test_de_inicio_item_bem_comodo_e_venda(self):
         # de início: itens da casa e bens ligados, consumíveis desligados
         self.assertEqual(S.correria_novos(), [
             {"tipo": "item", "nome": "Item", "ic": "package"},
             {"tipo": "bem", "nome": "Bem", "ic": "car"},
             {"tipo": "comodo", "nome": "Cômodo", "ic": "door-open"},
+            {"tipo": "venda", "nome": "Item à venda", "ic": "tag"},  # 1.142.0: o Pôr à venda
         ])
 
     def test_consumivel_so_com_os_consumiveis_ligados_na_ordem_do_menu(self):
         self.store.settings["consumiveis"] = True
-        self.assertEqual(self.tipos(), ["item", "bem", "consumivel", "comodo"], "como no menu do +: item, bem, consumível; o cômodo no fim")
+        self.assertEqual(self.tipos(), ["item", "bem", "consumivel", "comodo", "venda"], "como no menu do +: item, bem, consumível; o cômodo no fim")
         self.assertEqual(S.correria_novos()[2], {"tipo": "consumivel", "nome": "Consumível", "ic": "droplet"})
 
     def test_opcao_desligada_some(self):
         self.store.settings.update(consumiveis=True, bens=False)
-        self.assertEqual(self.tipos(), ["item", "consumivel", "comodo"], "sem os bens, sem Bem")
+        self.assertEqual(self.tipos(), ["item", "consumivel", "comodo", "venda"], "sem os bens, sem Bem")
         self.store.settings.update(itens=False, bens=True)
-        self.assertEqual(self.tipos(), ["bem", "consumivel"], "sem os itens da casa, sem Item e sem Cômodo")
+        self.assertEqual(self.tipos(), ["bem", "consumivel", "venda"], "sem os itens da casa, sem Item e sem Cômodo")
+        self.store.settings.update(itens=False, bens=False)
+        self.assertEqual(self.tipos(), ["consumivel"], "1.142.0: só os consumíveis, sem o item à venda (um consumível não vai à venda)")
 
     def test_formato_do_contrato(self):
         self.store.settings["consumiveis"] = True
@@ -144,11 +147,11 @@ class Configuracoes(UnitBase):
 
     def test_ligar_os_consumiveis_regrava(self):
         S.correria_publicar()
-        self.assertEqual(self.novos(), ["item", "bem", "comodo"])
+        self.assertEqual(self.novos(), ["item", "bem", "comodo", "venda"])
         S.aplicar_ajustes({"consumiveis": True})
-        self.assertEqual(self.novos(), ["item", "bem", "consumivel", "comodo"])
+        self.assertEqual(self.novos(), ["item", "bem", "consumivel", "comodo", "venda"])
         S.aplicar_ajustes({"bens": False})
-        self.assertEqual(self.novos(), ["item", "consumivel", "comodo"])
+        self.assertEqual(self.novos(), ["item", "consumivel", "comodo", "venda"])
 
     def test_outra_opcao_nao_regrava(self):
         S.correria_publicar()

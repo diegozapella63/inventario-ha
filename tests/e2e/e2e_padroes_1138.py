@@ -18,7 +18,7 @@ COR_APP = "getComputedStyle(document.documentElement).getPropertyValue('--a-text
 PINTA = """(sel) => { const e = document.querySelector(sel); if (!e) return null; const s = getComputedStyle(e);
   return [s.backgroundColor, s.borderTopColor, s.outlineStyle, s.boxShadow, s.filter, s.color].join(' | '); }"""
 ORDEM = """(() => { const v = document.querySelector('#view'); const at = (sel) => { const e = v.querySelector(sel); return e ? [...v.querySelectorAll('*')].indexOf(e) : -1; };
-  return [at('[data-input="room-filter"], .dobrar-linha > .dobrar-tudo'), at('.alto-lista .agrupar'), at('.strip'), at('#zones')]; })()"""
+  return [at('[data-input="room-filter"]'), at('.alto-lista .agrupar'), at('.strip'), at('#zones')]; })()"""
 
 
 def rgb(hexa):
@@ -82,7 +82,10 @@ async def body(r, p):
     # -- o cômodo: a busca e o Abrir tudo, o Agrupar por, as fotos e os grupos
     await r.open(pg, "#/c/sala", ".rhead")
     o = await pg.evaluate(ORDEM)
+    # 1.142.0: o Abrir tudo e o Fechar tudo foram para a linha da contagem, ao lado do Selecionar; a busca só com mais de 6
+    o = [x for x in o[:1] if x != -1] + o[1:]
     r.check(-1 not in o and o == sorted(o), f"a busca, o Agrupar por, as fotos e os grupos, nesta ordem ({o})")
+    r.eq(await pg.locator("#zones .ssum .dobrar-tudo + .sel-go").count(), 1, "o Fechar tudo logo antes do Selecionar")
     r.eq(await pg.locator(".rhead .btn").count(), 0, "embaixo do nome, nenhum botão (o Editar cômodo é o lápis da lista de Cômodos)")
     r.eq([await pg.get_attribute('.top-actions [data-act="item-new"]', "data-room"), await pg.get_attribute('.top-actions [data-act="catalog"]', "data-room")], ["sala", "sala"], "no alto, o Adicionar item e o Catalogar com o cômodo")
     dt = pg.locator("#view .dobrar-tudo")

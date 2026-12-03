@@ -42,10 +42,10 @@ class TelaPeloIngress(ServerCase):
         self.assertEqual(self.info()["tela"], TELA, "o CorrerIA chama pela rede dos apps, não pela tela")
 
     def test_novos_seguem_as_opcoes(self):
-        self.assertEqual([n["tipo"] for n in self.info()["novos"]], ["item", "bem", "comodo"])
+        self.assertEqual([n["tipo"] for n in self.info()["novos"]], ["item", "bem", "comodo", "venda"])
         self.app.ok("PUT", "api/settings", {"consumiveis": True})
         self.assertEqual(self.info()["novos"], [{"tipo": "item", "nome": "Item", "ic": "package"}, {"tipo": "bem", "nome": "Bem", "ic": "car"},
-                                                {"tipo": "consumivel", "nome": "Consumível", "ic": "droplet"}, {"tipo": "comodo", "nome": "Cômodo", "ic": "door-open"}])
+                                                {"tipo": "consumivel", "nome": "Consumível", "ic": "droplet"}, {"tipo": "comodo", "nome": "Cômodo", "ic": "door-open"}, {"tipo": "venda", "nome": "Item à venda", "ic": "tag"}])
         self.app.ok("PUT", "api/settings", {"bens": False, "itens": False})
         self.assertEqual([n["tipo"] for n in self.info()["novos"]], ["consumivel"], "sem os itens da casa e sem os bens, só o Consumível")
         self.app.ok("PUT", "api/settings", {"bens": True, "itens": True})

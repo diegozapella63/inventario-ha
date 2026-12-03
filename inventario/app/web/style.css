@@ -320,7 +320,11 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
   background: var(--surface); color: var(--ink); font: 400 16px/1.4 var(--font); appearance: none; -webkit-appearance: none;
 }
 .input::placeholder, .textarea::placeholder { color: var(--faint); }
-.input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
+/* 1.142.0 (o dono: "quando clico em procurar e ele foca no campo, ele perde a borda"): com o foco, a borda fica na cor do
+   app (o PADROES.md: «O campo de texto com o foco continua com a borda na cor do app»); antes ela ficava transparente e,
+   no clique, o contorno (só do teclado) também saía */
+.input:focus, .select:focus, .textarea:focus { border-color: var(--focus); }
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .input[aria-invalid="true"] { border-color: var(--danger); }
 /* 1.137.0 (o PADROES.md, «Campo obrigatório»; o dono: "campos obrigatórios deve ter talvez uma borda diferente"): o campo
    que o Salvar recusa vazio tem a borda na cor do app, misturada com a de sempre, com a mesma espessura; recusado
@@ -757,6 +761,14 @@ button.zone-h h3 { flex: 1; }
 button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s; transform: rotate(90deg); }
 .dobra-z.fechada > .zone-h .seta { transform: none; }
 .dobra-z.fechada > .ilist { display: none; }
+/* 1.142.0 (o dono, com o print dos Consumíveis: "colocar borda que tá sem"; "nos consumíveis, nos bens, cômodos, itens dos
+   cômodos"; o PADROES.md: «Cada grupo é um cartão, com o título dentro»): cada grupo (.zone) é um cartão, como as seções do
+   Agora (.sec); a linha fina entre as entradas, sem a do fim; fechado, só o título */
+.zone { margin-top: 14px; padding: 8px 14px 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+.zone > .zone-h { padding: 4px 0 8px; }
+.zone.fechada > .zone-h { padding-bottom: 4px; }
+.zone > .ilist > li:last-child > .irow, .zone > .ilist > li:last-child { border-bottom: 0; }
+.zone .irow { padding-left: 0; padding-right: 0; }
 /* 1.91.1: a escolha dos cômodos como nos outros apps: duas colunas, Nenhum e Todos em cima */
 .pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 /* 1.97.0: o Cômodo e a Categoria do item são botões na tela; a caixa de seleção que guarda o valor fica fora da vista */

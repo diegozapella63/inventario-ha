@@ -62,6 +62,14 @@ async def body(r, p):
     await upload(fotos[0])
     r.eq((await pg.text_content('[data-ed="ai"]')).strip(), "Digitalizar com IA", "com foto: Digitalizar com IA")
     r.check(await pg.locator("[data-ed-hint]").count() == 1, "e a dica para a IA")
+    # 1.142.0 (o dono: "essa informação da IA deve ficar dentro da sessão fotos, pode até chamar de Fotos e IA"): o quadro da
+    # IA dentro do campo das fotos, que se chama Fotos e IA e fecha junto
+    fotos_ia = pg.locator("dialog .field.dobravel > .lbl", has_text="Fotos e IA")
+    r.eq(await fotos_ia.count(), 1, "o campo se chama Fotos e IA")
+    r.check(await pg.evaluate("!!document.querySelector('dialog .field.dobravel .aibox [data-ed-hint]')"), "o quadro da IA dentro do campo")
+    await fotos_ia.click(); await pg.wait_for_timeout(150)
+    r.check(not await pg.locator(".aibox").is_visible() and await fotos_ia.get_attribute("data-val") == "1 foto", "fechado, o quadro some junto e o título diz 1 foto")
+    await fotos_ia.click(); await pg.wait_for_timeout(150)
     await pg.fill("[data-ed-hint]", "é uma cafeteira Oster")
     await pg.press("[data-ed-hint]", "Enter")
     await pg.wait_for_selector(".aibox .spin", timeout=4000)
@@ -156,6 +164,7 @@ async def body(r, p):
     await new_item()
     await upload(fotos[0])
     r.eq(await pg.locator(".aibox, [data-ed='ai'], [data-ed-hint]").count(), 0, "IA desligada: com foto, nada de Preencher com IA")
+    r.eq((await pg.locator("dialog .field.dobravel > .lbl", has_text="Fotos").first.text_content()).strip(), "Fotos", "IA desligada: o campo se chama só Fotos")
     await r.shot(pg, "ia-desligada")
     st, _, out = r.app.post("api/ai/identify", {"file": photo0, "mode": "single"})
     r.eq((st, out.get("error")), (409, "A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."), "e o servidor recusa a leitura")

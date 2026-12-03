@@ -99,9 +99,9 @@ class Tela1138(unittest.TestCase):
         busca, agrupar, fotos = sala.index('data-input="room-filter"'), sala.index('agruparHtml("comodo-agrupar"'), sala.index('<div class="strip"')
         self.assertLess(busca, agrupar)
         self.assertLess(agrupar, fotos)
-        self.assertIn('</label>${dobrarGrupos("#zones")}</div>`', sala)  # o Abrir tudo à direita da busca
-        self.assertIn('`<div class="dobrar-linha">${dobrarGrupos("#zones")}</div>`', sala)  # sem a busca, na linha fina
+        self.assertNotIn('dobrarGrupos("#zones")', sala)  # 1.142.0: foi para a linha da contagem, com o Selecionar
         zonas = self.js[self.js.index("function zonesHtml(id)"):self.js.index("const comodoOpcoes")]
+        self.assertIn('${dobrarGrupos("#zones")}<button type="button" class="sel-go" data-act="sel-start">', zonas)
         self.assertNotIn("agruparHtml(", zonas)
 
     def test_a_janela_do_item_sem_o_conversar(self):

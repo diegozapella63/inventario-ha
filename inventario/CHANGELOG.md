@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.142.0
+
+- **Selecionar dentro do cômodo**: antes dos itens, quantos são e quanto somam, o **Fechar tudo** e o **Selecionar**. Marque vários (ou segure o dedo num item) e toque em **Alterar**, a mesma janela do Buscar (cômodo, categoria, zona, à venda), ou em **Pôr à venda**.
+- **Item à venda pelo CorrerIA**: o Adicionar do CorrerIA ganhou **Item à venda**, que abre o Pôr à venda daqui (a escolha do item e depois o preço).
+- Na janela do item, o **Digitalizar com IA** fica dentro do campo das fotos, que com a IA ligada se chama **Fotos e IA** e fecha junto.
+- Os grupos dos Consumíveis, dos Bens, das Vendas, do Buscar e dos itens de um cômodo são cartões, com a borda.
+- Correção: o campo com o foco (o Procurar das Pesquisas da IA, por exemplo) perdia a borda ao ser clicado. Agora a borda fica na cor do app.
+
 ## 1.141.0
 
 - **Adicionar pelo CorrerIA**: o Adicionar do CorrerIA abre a janela de cadastro do InventarIA por cima dele: **Item**, **Bem**, **Consumível** e **Cômodo**, só os que estão ligados aqui. Salvou, a janela fecha e o CorrerIA avisa. Precisa da opção **CorrerIA** ligada e de o InventarIA ter sido aberto uma vez depois de atualizar.
