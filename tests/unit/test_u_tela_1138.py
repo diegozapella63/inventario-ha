@@ -101,7 +101,7 @@ class Tela1138(unittest.TestCase):
         self.assertLess(agrupar, fotos)
         self.assertNotIn('dobrarGrupos("#zones")', sala)  # 1.142.0: foi para a linha da contagem, com o Selecionar
         zonas = self.js[self.js.index("function zonesHtml(id)"):self.js.index("const comodoOpcoes")]
-        self.assertIn('Selecionar</button>${dobrarGrupos("#zones")}<span class="ssum-n">', zonas)  # 1.144.0: o Selecionar à esquerda
+        self.assertIn('${dobrarGrupos("#zones")}<button type="button" class="sel-go" data-act="sel-start">', zonas)
         self.assertNotIn("agruparHtml(", zonas)
 
     def test_a_janela_do_item_sem_o_conversar(self):

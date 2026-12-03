@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.145.0
+
+- O **Selecionar** volta para a direita da linha da contagem, como era, com o **Fechar tudo** logo à esquerda dele; a contagem e a soma ficam à esquerda. No Selecionar, a marca de cada item continua no canto esquerdo da foto.
+
 ## 1.144.0
 
 - O **Selecionar** fica à esquerda da linha da contagem, com o **Fechar tudo** logo depois; a contagem e a soma vão para a direita. É o mesmo lugar em todos os apps: no Buscar, nos cômodos, nos Bens, nos Consumíveis e nas Vendas.

@@ -293,6 +293,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Selecionar** (o modelo é o do OdisseIA): na linha do resumo da lista; segurar o dedo numa linha também começa; uma
   seleção é de um tipo só; em cima, o X, quantos e o Todos; embaixo, o **Alterar** (cada campo começa em Manter) e, onde
   o app apaga, o **Apagar**, com o Desfazer depois; a seleção ocupa uma entrada no histórico e acaba ao sair da tela.
+  A marca de cada linha (a que se marca no Selecionar) fica sempre na ponta esquerda da linha, antes do ícone e do nome,
+  em todas as listas de todos os apps (o dono: "o check de seleção de cada linha fique em um lugar só na esquerda").
 - **Categorias com cor** (o modelo é o do OdisseIA; o dono: "as categorias sempre com cores"): toda categoria, em todo
   app, tem a sua cor, e ela aparece onde a categoria aparece: na escolha (o pontinho na cor), na etiqueta da linha, no
   grupo do Agrupar por e nos gráficos. A lista com o ícone na cor de cada uma; a janela com o Nome e a Cor, da paleta de
@@ -325,10 +327,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   largura do cartão. O modelo é a **Nova lista** do ResolvIA (o dono: "gostei do padrão do ResolvIA, considera ele como o
   padrão"): um botão cheio em laranja (veja **Nova e Adicionar em laranja**), dentro do cartão da lista; nunca uma linha
   da lista.
-- A linha da contagem, logo antes da lista (o dono: "hora uma tela mostra o botão de selecionar na esquerda, hora na
-  direita… padronizar tudo na esquerda, em todos os apps"): na ponta esquerda o **Selecionar**, na cor do app, com o
-  ícone, e logo depois dele o **Abrir tudo** ou **Fechar tudo**; à direita a contagem (e a soma, onde há valor), em 15 px,
-  cinza.
+- A linha da contagem, logo antes da lista: à esquerda a contagem (e a soma, onde há valor), em 15 px, cinza; à direita o
+  **Selecionar**, na cor do app, com o ícone.
 - Cada grupo é um cartão, com o título dentro (o dono: "deve estar tudo dentro de um card para não ficar solto assim,
   igual o app resolvia"): o ícone num quadrado de 36 px (na cor da lista ou da categoria; senão, na do app), o nome em 20 px
   condensado, quantos (14 px, cinza) e a seta, à direita; fecha num toque no nome. O toque não pinta faixa nenhuma (no
@@ -358,7 +358,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   rondas, gráficos, editar rondas, editar quadros"): na cor do app, sem caixa, com o ícone: **Fechar tudo** com algum
   cartão ou grupo aberto, **Abrir tudo** com todos fechados; com menos de dois, não aparece (nos grupos de uma lista e
   nos cartões do Agora, já com um; o dono: "opção de abrir e fechar tudo aqui também"). Onde fica: numa lista com a linha
-  da contagem, nela, logo à direita do **Selecionar** (o dono: "o fechar tudo e abrir tudo deve ficar do lado do
+  da contagem, nela, logo à esquerda do **Selecionar** (o dono: "o fechar tudo e abrir tudo deve ficar do lado do
   selecionar"; "na mesma linha do selecionar ali, igual os outros apps"); sem ela, na linha da busca, à direita do campo
   (o dono: "Deixa o abrir e o fechar ao lado da busca"; a busca das Configurações diz só «Procurar», para caber); sem
   busca, no fim de uma linha fina, à direita, nunca solto (o dono: "não deixa ele avulso, coloca uma linha e na direita

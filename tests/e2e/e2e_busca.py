@@ -164,9 +164,9 @@ async def body(r, p):
     r.eq(await pg.locator('[data-act="more-results"]').count(), 0, "sem o Mostrar mais")
     await query(pg, "pote")
     r.check(await rows(pg) == 130, "uma busca: todos os que batem")
-    # 1.144.0 (o dono: "padronizar tudo na esquerda, em todos os apps"): o Selecionar à esquerda, a contagem e a soma à direita
-    pos = await pg.evaluate("(() => { const c = document.querySelector('.ssum').getBoundingClientRect(), n = document.querySelector('.ssum .ssum-n').getBoundingClientRect(), s = document.querySelector('.ssum .sel-go').getBoundingClientRect(); return [Math.round(s.left - c.left), Math.round(c.right - n.right)]; })()")
-    r.check(pos[0] <= 12 and pos[1] <= 4, f"o Selecionar à esquerda e a contagem à direita ({pos})")
+    # a contagem e a soma à esquerda, o Selecionar à direita (PADROES.md)
+    pos = await pg.evaluate("(() => { const c = document.querySelector('.ssum').getBoundingClientRect(), n = document.querySelector('.ssum .ssum-n').getBoundingClientRect(), s = document.querySelector('.ssum .sel-go').getBoundingClientRect(); return [Math.round(n.left - c.left), Math.round(c.right - s.right)]; })()")
+    r.check(pos[0] <= 4 and pos[1] <= 4, f"a contagem à esquerda e o Selecionar à direita ({pos})")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "mostrar-mais")
     await ctx.close()

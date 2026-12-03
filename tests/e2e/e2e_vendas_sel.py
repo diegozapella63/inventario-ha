@@ -35,7 +35,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "cel", "light")
     await r.open(pg, "#/vendas", ".mscreen.vendas .ssum")
     ordem = await pg.evaluate("[...document.querySelector('.mscreen.vendas .ssum').children].map(e => e.classList.contains('dobrar-tudo') ? 'dobrar-tudo' : e.dataset.act || '')")
-    r.eq(ordem[:2], ["sel-start", "dobrar-tudo"], "o Selecionar no começo da linha da contagem, com o Fechar tudo logo depois (1.144.0)")
+    r.eq(ordem[-2:], ["dobrar-tudo", "sel-start"], "o Selecionar no fim da linha da contagem, com o Fechar tudo à esquerda")
     # segurar o dedo numa linha (um bem à venda) começa o Selecionar com ela marcada
     await pg.locator(f'.mscreen.vendas a.irow[href="#/i/{carro}"]').click(button="right")
     await pg.wait_for_selector(".mscreen.vendas .selbar")

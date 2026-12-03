@@ -39,8 +39,7 @@ class Tela1134(unittest.TestCase):
         # os Bens, os Consumíveis e as Vendas, na linha da contagem, antes do Selecionar (test_u_tela_1136; os Bens com o
         # Selecionar, e2e_bens_selecionar)
         self.assertIn('data-cabecas="section.zone > .zone-h" data-escopo="${escopo}" data-min="1" hidden', self.js)
-        # 1.144.0 (o dono: "padronizar tudo na esquerda, em todos os apps"): logo depois do Selecionar, a contagem à direita
-        self.assertIn('Selecionar</button>${dobrarGrupos(".mscreen.bens")}<span class="ssum-n">', self.js)
+        self.assertIn('${dobrarGrupos(".mscreen.bens")}<button type="button" class="sel-go" data-act="sel-start">', self.js)
 
     def test_o_agrupar_por_na_largura_toda(self):
         self.assertIn(".seg.agrupar-seg { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); width: 100%; }", self.css)
