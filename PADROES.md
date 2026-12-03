@@ -325,8 +325,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   largura do cartão. O modelo é a **Nova lista** do ResolvIA (o dono: "gostei do padrão do ResolvIA, considera ele como o
   padrão"): um botão cheio em laranja (veja **Nova e Adicionar em laranja**), dentro do cartão da lista; nunca uma linha
   da lista.
-- A linha da contagem, logo antes da lista: à esquerda a contagem (e a soma, onde há valor), em 15 px, cinza; à direita o
-  **Selecionar**, na cor do app, com o ícone.
+- A linha da contagem, logo antes da lista (o dono: "hora uma tela mostra o botão de selecionar na esquerda, hora na
+  direita… padronizar tudo na esquerda, em todos os apps"): na ponta esquerda o **Selecionar**, na cor do app, com o
+  ícone, e logo depois dele o **Abrir tudo** ou **Fechar tudo**; à direita a contagem (e a soma, onde há valor), em 15 px,
+  cinza.
 - Cada grupo é um cartão, com o título dentro (o dono: "deve estar tudo dentro de um card para não ficar solto assim,
   igual o app resolvia"): o ícone num quadrado de 36 px (na cor da lista ou da categoria; senão, na do app), o nome em 20 px
   condensado, quantos (14 px, cinza) e a seta, à direita; fecha num toque no nome. O toque não pinta faixa nenhuma (no
@@ -356,7 +358,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   rondas, gráficos, editar rondas, editar quadros"): na cor do app, sem caixa, com o ícone: **Fechar tudo** com algum
   cartão ou grupo aberto, **Abrir tudo** com todos fechados; com menos de dois, não aparece (nos grupos de uma lista e
   nos cartões do Agora, já com um; o dono: "opção de abrir e fechar tudo aqui também"). Onde fica: numa lista com a linha
-  da contagem, nela, logo à esquerda do **Selecionar** (o dono: "o fechar tudo e abrir tudo deve ficar do lado do
+  da contagem, nela, logo à direita do **Selecionar** (o dono: "o fechar tudo e abrir tudo deve ficar do lado do
   selecionar"; "na mesma linha do selecionar ali, igual os outros apps"); sem ela, na linha da busca, à direita do campo
   (o dono: "Deixa o abrir e o fechar ao lado da busca"; a busca das Configurações diz só «Procurar», para caber); sem
   busca, no fim de uma linha fina, à direita, nunca solto (o dono: "não deixa ele avulso, coloca uma linha e na direita
