@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.143.0
+
+- Tocar no ícone ou no nome do app, no alto ou na barra lateral, leva ao **Agora**.
+- As escolhas em botões (o Tema, o Agrupar por, o Tipo de um bem) têm a borda, como as outras escolhas; a marcada fica cheia na cor do app.
+- As grades de escolhas vão até a borda do campo.
+
 ## 1.142.0
 
 - **Selecionar dentro do cômodo**: antes dos itens, quantos são e quanto somam, o **Fechar tudo** e o **Selecionar**. Marque vários (ou segure o dedo num item) e toque em **Alterar**, a mesma janela do Buscar (cômodo, categoria, zona, à venda), ou em **Pôr à venda**.

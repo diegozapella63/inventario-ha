@@ -227,6 +227,9 @@ button.side-room:hover { color: var(--ink); }
 }
 .brand-word { font: 600 21px/1 var(--font-c); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .brand-word span { color: var(--tag-text); }
+/* 1.143.0 (o dono: "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"): o ícone e o nome do alto
+   são o link do Agora, como o da barra lateral */
+a.brand-word { text-decoration: none; -webkit-tap-highlight-color: transparent; }
 @media (min-width: 1000px) { .eyebrow .brand-word, .eyebrow .sep { display: none; } }
 .uplink {
   display: inline-flex; align-items: center; gap: 4px; margin: 12px 0 0 -6px; padding: 6px 10px 6px 4px; border-radius: var(--r-sm);
@@ -353,14 +356,17 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
 .money::before { content: "R$"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font: 500 16px/1 var(--font-c); pointer-events: none; }
 .check { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 15px; }
 .check input { width: 20px; height: 20px; accent-color: var(--ink); margin: 0; flex: none; }
-.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); }
-.seg button { border: 0; background: none; height: 34px; padding: 0 14px; border-radius: 7px; font-weight: 500; color: var(--muted); }
-.seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+/* 1.143.0 (o PADROES.md, «Escolhas em botões»; o dono: "colocar os botões no modelo padrão… esse jeito sem borda não fica
+   bom"; "Em todo lugar"): a barra de escolhas é feita de botões com a borda, do mesmo tamanho, lado a lado; a marcada cheia
+   na cor do app. Nunca a barra cinza com a escolhida em branco. */
+.seg { display: inline-flex; gap: 8px; }
+.seg button { border: 1px solid var(--line-2); background: var(--surface); height: 34px; padding: 0 14px; border-radius: 12px; font-weight: 500; color: var(--ink-2); }
+.seg button[aria-pressed="true"] { background: var(--tag); border-color: var(--tag); color: var(--tag-ink); font-weight: 600; }
 /* tema: três botões iguais com o ícone em cima, como as cores logo abaixo; cabe em qualquer celular */
 .seg.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100%, 440px); }
 .seg.themes button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: auto; min-height: 66px; padding: 10px 4px 9px; }
 .seg.themes button .ic { width: 22px; height: 22px; }
-.seg.themes button[aria-pressed="true"] .ic { color: var(--tag-text); }
+.seg.themes button[aria-pressed="true"] .ic { color: inherit; }
 
 /* chave liga/desliga (Usar IA, Usar zonas) */
 .switch { position: relative; display: block; width: 50px; height: 30px; flex: none; }
@@ -805,7 +811,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .seg.agrupar-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; min-height: 40px; padding: 0 6px; min-width: 0; font-size: 14.5px; cursor: pointer; }
 .seg.agrupar-seg button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seg.agrupar-seg button[aria-pressed="true"] { font-weight: 600; }
-.seg.agrupar-seg button[aria-pressed="true"] .ic { color: var(--tag-text); }
+.seg.agrupar-seg button[aria-pressed="true"] .ic { color: inherit; }
 @media (max-width: 380px) { .seg.agrupar-seg button .ic { display: none; } }
 .chip[aria-pressed="true"] { background: var(--tag-soft); border-color: var(--tag-edge); color: var(--ink); font-weight: 600; }
 .zone-h .zs { color: var(--muted); font-size: 14px; white-space: nowrap; }
@@ -1010,7 +1016,7 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .chip:has(input:checked) { background: var(--tag-soft); border-color: var(--tag-edge); color: var(--ink); font-weight: 600; }
 .chip:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* escolhas lado a lado, do mesmo tamanho (como no ResolvIA): as listas e o prazo do Nova tarefa */
-.chips.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr)); }
+.chips.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr)); }
 .chips.grid .chip { justify-content: center; text-align: center; min-width: 0; padding: 6px 10px; line-height: 1.2; border-radius: 14px; overflow-wrap: anywhere; }
 .chips.grid > .muted { margin: 0; }
 /* a lista do ResolvIA: a bolinha na cor de lá; escolhida, o fundo na cor dela */
@@ -1704,7 +1710,7 @@ textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh;
 .seg.tipo button { justify-content: center; text-align: center; }
 /* 1.108.1 (o dono: "a parte do tipo tá bugado a seleção"): os quadros do Agora (a.tipo) davam a borda, o padding e os cantos
    deles ao Tipo do bem; e o botão marcado ocupa a altura da barra, como nos outros */
-.seg.tipo button { min-height: calc(var(--altura) - 8px); }
+.seg.tipo button { min-height: var(--altura); }
 .seg.themes button .ic { width: 18px; height: 18px; flex: none; }
 @media (max-width: 380px) { .seg.themes button .ic { display: none; } }
 .found .input, .found .select { height: 38px; }

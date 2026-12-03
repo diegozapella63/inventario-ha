@@ -999,7 +999,7 @@ function recusar(campo, win = window) {
     // 1.128.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): cada link leva o
     // data-caminho do abanova.js (a rota sem o #), que abre a tela no painel do Home Assistant numa aba nova
     el.innerHTML = `
-      <a class="brand" href="#/">${BRAND}<span class="brand-name">InventarIA</span></a>
+      <a class="brand" href="#/" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${BRAND}<span class="brand-name">InventarIA</span></a>
       <nav class="nav" aria-label="Seções">
         <a href="#/"${cr("home")}>${ic("clock")}Agora</a>
         <a href="#/buscar"${cr("search")}>${ic("search")}Buscar<kbd>/</kbd></a>
@@ -1045,7 +1045,7 @@ function recusar(campo, win = window) {
     // embaixo do título
     el.innerHTML = `
       <div class="mh-row">
-        <p class="eyebrow"><span class="brand-word">${APP_ICON}Inventar<span>IA</span></span>${first ? `<span class="hello"><span class="sep"> · </span>Olá, ${esc(first)}</span>` : ""}</p>
+        <p class="eyebrow"><a class="brand-word" href="#/" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${APP_ICON}Inventar<span>IA</span></a>${first ? `<span class="hello"><span class="sep"> · </span>Olá, ${esc(first)}</span>` : ""}</p>
         ${aiOn() ? `<button type="button" class="chat-top" data-act="chat" aria-label="Conversar com a IA" title="Conversar">${ic("chat")}<span class="top-lbl">Conversar</span></button>` : ""}
         ${voiceReady() && itensOn() ? `<button type="button" class="mic-top" data-act="voice" aria-label="Falar: adicionar itens falando" title="Falar">${ic("mic")}<span class="top-lbl">Falar</span></button>` : ""}
         ${/* 1.138.0 (o dono, com o print da Sacada: "adicionar e catalogar sempre deve ficar no topo, aqui nesta tela está aqui

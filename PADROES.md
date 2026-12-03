@@ -71,15 +71,20 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   esquerdo, pq ele foi para o final?"): cada cartão entra na coluna mais curta, sem buraco embaixo de um cartão baixo, e no
   fim o último de cada coluna estica até o mais comprido (o dono: "sempre respeitando quem é maior para deixar mais
   harmonioso"), com os botões ancorados embaixo (o dono: "para que entre as linhas os botões fiquem alinhados"); um
-  fechado fica só com o título. Os itens de uma lista em duas colunas têm a linha fina em pé entre as colunas (o dono: "Faltou uma
-  linha divisora entre as colunas").
+  fechado fica só com o título. Quando só uma coluna tem cartões (nas férias, só os remédios), ela usa a largura toda,
+  e a lista dela vai em duas colunas (o dono: "se a unica coisa disponivel é os remédios de hoje, coloca em 2 colunas
+  dai"). Os itens de uma lista em duas colunas têm a linha fina em pé entre as colunas (o dono: "Faltou uma linha
+  divisora entre as colunas").
 - **O alto das telas** (o dono: "os botões de chat e falar… deve ter a mesma característica"): à esquerda, o ícone do app,
   o nome com o IA na cor (21 px, condensado) e «· OLÁ, NOME» (12 px, em maiúsculas, cinza); à direita, o **Conversar**
   (o balão redondo, `message-circle`) e o **Falar** (o microfone): círculos de 44 px, o fundo na cor do app clarinha, o
   ícone de 22 px na cor do app, 8 px entre os dois; o Conversar só com o Usar IA ligado e o Falar só com uma fala para
   texto. O Falar abre o «adicionar falando» do app (o nome: «Falar: adicionar … falando»), não a Conversa. Embaixo, o
-  título da tela (34 px, condensado, peso 700) com o ícone num quadrado. No computador, os dois vão com as ações da tela,
-  à direita, com o nome ao lado do ícone (o dono: "em tela grande os botões lá de cima com labels e não só o ícone"), e o
+  título da tela (34 px, condensado, peso 700) com o ícone num quadrado. O ícone e o nome do app (no alto e na barra
+  lateral) são um botão que leva à tela inicial (o Agora; no CorrerIA, a Conversa ou, sem a IA, os Gráficos; o dono:
+  "quando eu clicar no ícone (vale para todos apps) ir para a janela inicial"). No computador, os dois vão com as ações
+  da tela, à direita, com o nome ao lado do ícone (o dono: "em tela grande os botões lá de cima com labels e não só o
+  ícone"), e o
   **Adicionar** vai junto, depois deles, à direita (o dono: "No resolvia em tela grande o adicionar fica no lado direito e
   no memória no lado esquerdo, deixa do lado direito também"); a barra lateral fica só com as telas. O
   CorrerIA, que abre na Conversa, tem o mesmo alto, com os botões dele no lugar dos dois. Embaixo do título, nenhuma linha
@@ -265,6 +270,13 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   grava a ordem nova. Vale no dedo e no mouse (pelo ponteiro). Nunca botões de subir, descer ou levar para o alto. O
   modelo é o dos itens de uma lista do ResolvIA (o `_dragStart`).
 - Escolhas curtas (categoria, cômodo, quem, onde, a cor) são botões direto na tela, não uma caixa de seleção.
+- **Escolhas em botões** (o dono, com o print do O placar fecha: "colocar os botões no modelo padrão, isso tem que estar no
+  nosso padroes.md, esse jeito sem borda não fica bom"; à pergunta, "Em todo lugar"): toda escolha em botões (as dos
+  campos, o Tema, o Agrupar por, uma barra de duas ou três opções) é feita de botões com a borda, do mesmo tamanho, lado
+  a lado; a marcada fica cheia na cor do app. Nunca a barra cinza com a escolhida em branco. A grade estica até a borda do
+  campo, sem vão no fim da linha (o dono: "deveriam ter as larguras padrões dos outros apps para ocupar a largura da
+  tela"). As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
+  participa… não fica com os botões na largura grande da tela?").
 - Texto livre que pode ficar longo (o que foi, títulos, descrições, nomes) é uma caixa de texto que mostra tudo: cresce com
   o texto (`field-sizing: content`, até 40vh), sem rolagem dentro dela, e aumenta puxando o canto, com o tamanho guardado
   no aparelho (`textareas.js`). O Enter salva quando o campo é de uma linha só. O `data-size="off"` é só para o campo que
