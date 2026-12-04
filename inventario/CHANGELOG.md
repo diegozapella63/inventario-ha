@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.147.1
+
+- No computador, os botões do alto (Conversar, Falar, Catalogar itens com IA, Adicionar item) têm todos a mesma altura e o nome com a mesma letra. Sem lugar para o nome, o botão redondo fica do mesmo tamanho.
+- No computador, o **Sobre** usa a largura toda, como as outras telas.
+
 ## 1.147.0
 
 - No computador, as telas usam a largura toda da janela, como no CorrerIA: os lados não sobram mais vazios. As janelas continuam do tamanho delas.

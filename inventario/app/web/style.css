@@ -421,6 +421,13 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
   .mh-row .top-acts > .mic-top .top-lbl, .mh-row .top-acts > .chat-top .top-lbl, .mh-row .top-acts .cat-lbl { display: none; }
   .mh-row .top-acts .btn.tema { width: 50px; padding: 0; justify-content: center; }
 }
+/* 1.147.1 (o dono, com o print do alto: "os botoes tem tamanhos diferentes (altura diferente)"): no computador, o Conversar
+   e o Falar com os 50 px do Catalogar e do Adicionar, também redondos sem o nome, e o nome de todos com a mesma letra (o
+   font com o var(--font, inherit) não valia: o inherit não cabe no font, e o nome ficava com 16 px) */
+@media (min-width: 1000px) {
+  .mh-row .top-acts > .mic-top, .mh-row .top-acts > .chat-top { height: 50px; min-width: 50px; font-size: 14px; font-weight: 600; line-height: 1; }
+  .mh-row .top-acts .btn { font-size: 14px; font-weight: 600; }
+}
 /* Conversar: a janela da conversa (à direita no computador, a tela toda no celular) */
 /* 1.60.0: a Conversar como nos outros apps: uma janela que sobe de baixo (no computador, no meio), sem ocupar a tela toda */
 dialog.modal.chat { width: min(560px, calc(100vw - 32px)); height: min(78dvh, 680px); }
@@ -1415,6 +1422,9 @@ html[data-foco="teclado"] .band:focus-visible .bd-bar i { background: var(--tag-
 .menu-row > .ic { color: var(--muted); flex: none; }
 /* Mais > Sobre: a mesma página dos outros apps da família, no jeito daqui (o cartão do alto, seções com o quadradinho, linhas com divisórias) */
 .about { max-width: 760px; }
+/* 1.147.1 (o dono, com o print do Sobre no computador: "deve ocupar a tela inteira, em todos os apps"): no computador, o
+   Sobre na largura toda, como as outras telas */
+@media (min-width: 1000px) { .about { max-width: none; } }
 .about-hero {
   position: relative; overflow: hidden; margin-top: 22px; padding: 30px 20px 26px; text-align: center;
   border: 1px solid var(--line); border-radius: var(--r-lg);

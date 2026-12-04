@@ -90,7 +90,10 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   da tela, à direita, com o nome ao lado do ícone (o dono: "em tela grande os botões lá de cima com labels e não só o
   ícone"), e o
   **Adicionar** vai junto, depois deles, à direita (o dono: "No resolvia em tela grande o adicionar fica no lado direito e
-  no memória no lado esquerdo, deixa do lado direito também"); a barra lateral fica só com as telas. O
+  no memória no lado esquerdo, deixa do lado direito também"); a barra lateral fica só com as telas. No
+  computador, todos os botões do alto têm a mesma altura, 50 px, como os outros botões, e o nome com a mesma letra (14 px,
+  peso 600); sem lugar para o nome, o botão fica redondo, também com 50 px (o dono: "os botoes tem tamanhos diferentes
+  (altura diferente)"). O
   CorrerIA, que abre na Conversa, tem o mesmo alto, com os botões dele no lugar dos dois. Embaixo do título, nenhuma linha
   de status («47 pendentes em 3 listas», «Ao vivo»; o dono: "pode eliminar para sempre essa linha… ocupa espaço
   desnecessário, em todos os apps"): só o aviso de que a conexão caiu ou de um erro, enquanto ele vale.
