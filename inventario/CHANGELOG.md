@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.151.0
+
+- **Bens** ganhou o **Agrupar por**: Tipo (Imóveis, Veículos, Outros), Garantia (acabou, acaba em breve, na garantia, sem garantia) e Nenhum.
+- Na janela do item, o quadro da IA ficou com o mesmo vão das fotos acima dele.
+
 ## 1.150.6
 
 - Na janela do item, o vão depois de **Valores** ficou igual ao dos outros campos (sobrava uma linha vazia embaixo do Valor total).

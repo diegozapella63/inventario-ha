@@ -291,6 +291,10 @@ function recusar(campo, win = window) {
   const BENS_NEW = "@bens"; // a área ainda não existe: é criada ao gravar o primeiro bem
   const BENS_GROUPS = [["imoveis", "Imóveis"], ["veiculos", "Veículos"], ["", "Outros"]];
   const bensGroup = (it) => (it.cat === "imoveis" || it.cat === "veiculos" ? it.cat : "");
+  // 1.151.0 (o dono, nos Bens: "Opção de agrupar por tipo e garantia"): pela garantia, a que acabou, a que acaba em até 60
+  // dias, «Acaba em breve» (a conta do garTxt da ficha), a que vale e os sem garantia
+  const BENS_GAR = [["acabou", "Garantia acabou"], ["breve", "Acaba em breve"], ["valendo", "Na garantia"], ["sem", "Sem garantia"]];
+  const bensGar = (it) => { const n = garDias(it); return n == null ? "sem" : n < 0 ? "acabou" : n <= 60 ? "breve" : "valendo"; };
   const bensOn = () => S.settings.bens !== false; // Mais > Configurações > Opções > Usar bens (desligar não apaga)
   // 1.78.0: o inventário guarda três tipos, cada um com a sua chave (Opções; pelo menos um ligado; desligar não apaga):
   // os itens da casa (os cômodos e o que há neles), os bens (fora de casa) e os consumíveis (o que se gasta e se compra de
@@ -1494,8 +1498,16 @@ function recusar(campo, win = window) {
       return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nenhum bem ainda</h2>
         <p>Casa, apartamento, terreno, carro, moto: o que tem valor e fica fora de casa.</p><div class="acts">${add}</div></div></div>`;
     }
-    const groups = BENS_GROUPS.map(([k, name]) => [name, D.bensItems.filter((it) => bensGroup(it) === k).sort((a, b) => vl(b) - vl(a))])
-      .filter(([, its]) => its.length);
+    // 1.151.0: o Agrupar por, com o Tipo (de início), a Garantia (com a garantia ligada) e o Nenhum por último
+    const opcoes = [["tipo", "Tipo", "gem"], ...(garOn() ? [["garantia", "Garantia", "calendar"]] : []), ["", "Nenhum", "sort"]];
+    const pedido = LS.get("bens-agrupar", "tipo"), como = opcoes.some(([k]) => k === pedido) ? pedido : "tipo";
+    const porValor = (a, b) => vl(b) - vl(a);
+    const porGar = (a, b) => String(a.warranty || "9").localeCompare(String(b.warranty || "9")) || porValor(a, b);
+    const groups = como === "garantia"
+      ? BENS_GAR.map(([k, name]) => [name, D.bensItems.filter((it) => bensGar(it) === k).sort(k === "sem" ? porValor : porGar), k === "acabou" ? "acabou" : ""])
+      : BENS_GROUPS.map(([k, name]) => [name, D.bensItems.filter((it) => bensGroup(it) === k).sort(porValor)]);
+    const cheios = groups.filter(([, its]) => its.length);
+    const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { mode: it.cat === "imoveis" || it.cat === "veiculos" ? "room" : "bens", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`;
     // 1.139.0 (o dono, com o print do grupo Imóveis: "opção para selecionar vários e alterar as informações, deixar alterar o tipo a
     // garantia"): a linha da contagem (quantos e a soma), com o Fechar tudo e o Selecionar, como nos Consumíveis; marcados, o
     // Alterar muda o Tipo e a Garantia até (o selEditBens)
@@ -1509,10 +1521,11 @@ function recusar(campo, win = window) {
       : `<div class="ssum"><span class="ssum-n">${plural(D.bensItems.length, "bem", "bens")} · <b>${moneyR(D.bensTotal)}</b></span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     return `<div class="mscreen bens">
       ${campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.", dobrarGrupos(".mscreen.bens"))}
+      ${agruparHtml("bens-agrupar", opcoes, como, "bens-agrupar")}
       ${topo}
-      ${groups.map(([name, its]) => grupoHtml("bens-fechados", name, name, { "Imóveis": "home", "Veículos": "car" }[name] || "gem",
-        `${plural(its.length, "bem", "bens")}<b>${moneyR(its.reduce((t, i) => t + vl(i), 0))}</b>`,
-        `<ul class="ilist">${its.map((it) => itemRow(it, { mode: name === "Outros" ? "bens" : "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`)).join("")}
+      ${como ? cheios.map(([name, its, cls]) => grupoHtml("bens-fechados", name, name, como === "garantia" ? "calendar" : { "Imóveis": "home", "Veículos": "car" }[name] || "gem",
+        `${plural(its.length, "bem", "bens")}<b>${moneyR(its.reduce((t, i) => t + vl(i), 0))}</b>`, linhas(its), cls || "")).join("")
+        : linhas([...D.bensItems].sort(porValor))}
       ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "bem", "bens")}` : "Alterar"}</button></div>` : ""}
     </div>`;
   }
@@ -7151,6 +7164,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "vendido-receber": receberVenda(b.dataset.id); break;
       case "vendido-apagar": apagarVendido(b.dataset.id); break;
       case "vendas-agrupar": LS.set("vendas-agrupar", b.dataset.v); renderView(false); break;
+      case "bens-agrupar": LS.set("bens-agrupar", b.dataset.v); renderView(false); break;
       case "item-dup": if (item) openEditor({ dup: item }); break;
       case "tarefa-nova": if (item) openTarefaNova(item); break;
       case "copy-field": copyField(b.dataset.target); break;

@@ -1221,6 +1221,9 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .drop { border-radius: var(--r-lg); transition: outline-color 0.15s; outline: 2px dashed transparent; outline-offset: 6px; }
 .drop.over { outline-color: var(--ink-2); }
 .aibox { display: grid; gap: 10px; padding: 14px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
+/* 1.150.7 (o dono, com o print do Editar item: "Espaçamentos"): da grade das fotos para o quadro da IA, o mesmo vão de
+   entre as fotos (10 px; era 6) */
+.field > .phs + .aibox { margin-top: 4px; }
 .aibox .aih { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .aibox .aih p { margin: 0; flex: 1; min-width: 180px; font-size: 14px; color: var(--muted); }
 .aibox .aih p b { color: var(--ink); font-weight: 600; }
