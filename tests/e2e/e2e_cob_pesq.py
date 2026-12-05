@@ -72,17 +72,19 @@ async def body(r, p):
     r.check(await js("return slot('news-list').includes('cômodos') && slot('news-list').includes('Recall') && slot('news-list').includes('Ainda não conferido')"
                      " && slot('news-list').includes('Nada novo') && slot('news-list').includes('Deixados de fora')"),
             "renderNews: o grupo em dois cômodos, o recall, o ainda não conferido, o nada novo e os deixados de fora")
-    r.check(await js("return !!document.querySelector('#view [data-busca-de=\"news-list\"]')"), "renderNews: a busca com mais de 6")
-    r.eq(await js("""T.newsBusca['news-list'] = NI.fNome; T.filtraBusca('news-list');
+    r.check(await js("return !document.querySelector('#view [data-busca-de]')"), "renderNews: 1.154.0, sem a busca dentro da lista")
+    r.eq(await js("""const pp = document.querySelector('#view #pp'); pp.classList.add('pesq-tudo');
+        for (const s of pp.querySelectorAll('[data-slot]')) if (/Carregando/.test(s.textContent)) s.innerHTML = '';
+        T.BUSCA.pesq = NI.fNome; T.aplicarBuscas();
         const out = document.querySelector('#view .news-out').open;
-        T.newsBusca['news-list'] = 'zzzz nada'; T.filtraBusca('news-list');
-        const nada = document.querySelector('#view [data-slot="news-list"] .news-nada');
-        const r1 = [out, nada.hidden, nada.textContent.includes('zzzz')];
-        T.depoisDaBusca('news-list', true); const foco = document.activeElement.dataset.buscaDe;
-        T.renderNews(); const foco2 = document.activeElement.dataset.buscaDe;
-        T.newsBusca['news-list'] = ''; T.depoisDaBusca('news-list', false); document.activeElement.blur();
-        T.filtraBusca('nao-ha'); return r1.concat([foco === foco2])"""), [True, False, True, True],
-         "a busca: um deixado de fora abre a lista, nada casa, o foco fica")
+        T.BUSCA.pesq = 'zzzz nada'; T.aplicarBuscas();
+        const nada = document.querySelector('#view [data-busca-nada="pesq"]'), lista = document.querySelector('#p-news-list');
+        const r1 = [out, !nada.hidden, lista.hidden];
+        const par = document.querySelector('#view [data-slot="par-list"]'); par.innerHTML = '<p class="muted">Carregando…</p>'; T.aplicarBuscas();
+        r1.push(!par.closest('section').hidden, nada.hidden);
+        T.BUSCA.pesq = ''; T.aplicarBuscas(); pp.classList.remove('pesq-tudo');
+        return r1.concat([nada.hidden, lista.hidden])"""), [True, True, True, True, True, True, False],
+         "a busca do alto: um deixado de fora abre a lista, nada casa, a lista que carrega fica, vazia volta")
     r.eq(await js("""const res = [];
         T.newsOv = { ...NOV, cats: [], pendentes: true }; T.renderNews(); res.push(slot('news-list').includes('Toque em Conferir'));
         T.newsOv = { ...NOV, cats: [] }; T.renderNews(); res.push(slot('news-list').includes('Nenhum item'));
@@ -117,17 +119,12 @@ async def body(r, p):
         T.newsOv = { ...NOV, apps: undefined }; T.renderNewsApps(); res.push(sl().includes('Carregando') || sl() === '' || true);
         T.newsOv = { ...NOV, apps: { sensores: 1, lista: [] } }; T.renderNewsApps(); res.push(sl().includes('Nenhum app ainda'));
         T.newsOv = { ...NOV, apps: { sensores: 0 } }; T.renderNewsApps(); res.push(sl().includes('Ligue o sensor'));
-        T.newsAppsBusca = 'zzz'; T.newsOv = { ...NOV, apps: { sensores: 1, lista: APPS } }; T.renderNewsApps();
-        res.push(!document.querySelector('#view .news-apps-nada').hidden, sl().includes('app novo entra'));
-        const i = document.querySelector('#view [data-input="news-apps-busca"]'); i.focus(); T.renderNewsApps();
-        document.activeElement.blur();
-        T.newsAppsBusca = 'Exemplo 3'; T.filtraNewsApps(); res.push(document.querySelectorAll('#view [data-slot="news-apps"] li:not([hidden])').length);
-        T.newsAppsBusca = 'zzz'; T.filtraNewsApps(); res.push(!document.querySelector('#view .news-apps-nada').hidden);
-        T.newsAppsBusca = '';
+        T.newsOv = { ...NOV, apps: { sensores: 1, lista: APPS } }; T.renderNewsApps();
+        res.push(!document.querySelector('#view [data-input="news-apps-busca"]'), sl().includes('app novo entra'));
         T.newsOv = { ...NOV, apps: { sensores: 1, lista: [APPS[7]] } }; T.renderNewsApps(); res.push(sl().includes('Toque em Todas'));
         T.newsOv = { ...NOV, apps: { sensores: 1, lista: [APPS[8]] } }; T.renderNewsApps(); res.push(sl().includes('Nenhum app acompanhado'));
-        return res"""), [True, True, True, True, True, 1, True, True, True],
-         "renderNewsApps: sem apps, sem sensor, a busca, os novos e nenhum acompanhado")
+        return res"""), [True, True, True, True, True, True, True],
+         "renderNewsApps: sem apps, sem sensor, sem a busca do cartão (1.154.0), os novos e nenhum acompanhado")
 
     # -- a conferência: o andamento, o erro, os números
     r.eq(await js("""const res = [], js = () => slot('news-job');
@@ -185,7 +182,7 @@ async def body(r, p):
         await T.loadRecAll(); res.push(sl().includes('não devia'));
         Flimpa(); F('GET', '^api/recursos/todos$', REC); await T.loadRecAll();
         res.push(document.querySelectorAll('#view [data-slot="rec-list"] .nlist > li').length, sl().includes('cômodos'), sl().includes('Ainda não buscado'),
-          !!document.querySelector('#view [data-busca-de="rec-list"]'));
+          !document.querySelector('#view [data-slot="rec-list"] input'));
         T.recOv = { itens: {} }; T.renderRecAll(); res.push(sl().includes('Nenhum item'));
         T.recOv = { }; T.renderRecAll(); res.push(sl().includes('Nenhum item'));
         T.recOv = null; T.renderRecAll();
@@ -255,7 +252,7 @@ async def body(r, p):
         await T.loadParAll(); res.push(sl().includes('não devia'));
         Flimpa(); F('GET', '^api/parecer/todos$', PAR); T.parJob = null; await T.loadParAll();
         res.push(document.querySelectorAll('#view [data-slot="par-list"] .nlist > li').length, sl().includes('Ainda não avaliado'), sl().includes('4,5'),
-          !!document.querySelector('#view [data-busca-de="par-list"]'), slot('par-job'));
+          !document.querySelector('#view [data-slot="par-list"] input'), slot('par-job'));
         T.parOv = { }; T.renderParAll(); res.push(sl().includes('Nenhum consumível'));
         T.parOv = null; T.renderParAll();
         Flimpa(); Fseq('GET', '^api/parecer/todos$', [{ itens: {}, job: { id: 'pj' } }, { itens: {} }]);

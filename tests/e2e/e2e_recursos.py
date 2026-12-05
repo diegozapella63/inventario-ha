@@ -72,22 +72,22 @@ async def body(r, p):
     r.check(len(rows) > 1 and all(x[1].endswith("Ainda não buscado") and x[2] == [] for x in rows[1:]), f"os outros ainda não buscados, embaixo ({rows[1:3]})")
     r.eq(await pg.locator('#p-news-rec .btn').count(), 0, "sem botão na lista: a busca fica em Buscar recursos")
     await r.shot(pg, "eletronicos")
-    # 1.73.0: Buscar eletrônico (com mais de 6), como o Buscar app: pelo nome, pelo código ou pelo cômodo, sem acento
-    busca = '[data-busca-de="rec-list"]'
-    r.eq((len(rows), await pg.locator(busca).count()), (6, 0), "com 6 ou menos, sem a busca")
+    # 1.154.0: a busca do cartão saiu; o Procurar do alto das Pesquisas da IA acha os eletrônicos
+    busca = "#busca-pesq"
     r.api("POST", "api/items", {"room": "sala", "name": "Caixa de som Bluetooth", "cat": "eletronicos", "value": 120})
     await r.open(pg, "#/pesquisas/recursos", "#p-news-rec")
-    await pg.wait_for_selector(busca, timeout=8000)
-    r.check(await pg.locator("#p-news-rec .nlist > li").count() == 7 and await pg.locator(busca).is_visible(), "com mais de 6, a busca")
-    r.eq((await pg.get_attribute(busca, "placeholder"), await pg.get_attribute(busca, "aria-label")), ("Procurar", "Procurar eletrônico"), "o nome da busca (1.137.0: só Procurar dentro)")
+    await pg.wait_for_selector("#p-news-rec .nlist .nrow", timeout=8000)
+    r.eq(await pg.locator("#p-news-rec [data-busca-de]").count(), 0, "sem a busca dentro do cartão")
     await pg.fill(busca, "smart tv")
+    await pg.wait_for_selector("#pp.pesq-tudo #p-news-rec .nlist", timeout=8000)
     r.eq(await pg.evaluate("[...document.querySelectorAll('#p-news-rec .nlist > li:not([hidden]) .nb b')].map(b => b.textContent)"), [tv[0]], "pelo nome")
     sala = await pg.evaluate("[...document.querySelectorAll('#p-news-rec .nlist > li')].filter(li => /Sala/.test(li.dataset.busca)).length")
     await pg.fill(busca, "sala")
     r.eq(await pg.locator("#p-news-rec .nlist > li:not([hidden])").count(), sala, "pelo cômodo")
     await pg.fill(busca, "zzz")
-    r.check("Nenhum eletrônico com" in await pg.text_content("#p-news-rec .news-nada"), "nada: o aviso")
+    r.check(await pg.locator('[data-busca-nada="pesq"]').is_visible(), "nada: o aviso")
     await pg.fill(busca, "")
+    await pg.wait_for_selector("#p-rec", timeout=8000)
     # Buscar recursos › Buscar os que faltam (1.68.0, Só eletrônicos): os recursos dos que ainda não têm; o Conferido das novidades fica
     corpos = []
     pg.on("request", lambda q: corpos.append(q.post_data) if q.url.endswith("/api/news/all") else None)

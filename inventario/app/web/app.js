@@ -2880,7 +2880,25 @@ function recusar(campo, win = window) {
         if (nada) nada.hidden = !q || algum;
         continue;
       }
-      const alvos = k === "config" ? $$("#mp > section.panel, #mp > .more-panel > section.panel") : k === "pesq" ? $$("#pp > section.panel") : k === "mem" ? $$('#view [data-slot="memoria-ia"] .mem-lista > li') : [];
+      // 1.154.0: as Pesquisas da IA, as linhas das listas de todas as abas; a lista sem nenhuma some, a que ainda carrega
+      // fica, e os Deixados de fora abrem com o que casa
+      if (k === "pesq") {
+        let algum = false;
+        for (const sec of $$("#view #pp.pesq-tudo > section.panel")) {
+          const lis = $$(".nlist > li[data-busca]", sec);
+          let n = 0;
+          for (const li of lis) { const v = !q || dobra(li.dataset.busca || "").includes(q); li.hidden = !v; n += v ? 1 : 0; }
+          const out = $(".news-out", sec);
+          if (out && q && $$(".nlist > li[data-busca]:not([hidden])", out).length) out.open = true;
+          const carregando = !lis.length && /Carregando/.test(sec.textContent);
+          sec.hidden = !!q && !n && !carregando;
+          if (n || carregando) algum = true;
+        }
+        const nada = $('#view [data-busca-nada="pesq"]');
+        if (nada) nada.hidden = !q || algum;
+        continue;
+      }
+      const alvos = k === "config" ? $$("#mp > section.panel, #mp > .more-panel > section.panel") : k === "mem" ? $$('#view [data-slot="memoria-ia"] .mem-lista > li') : [];
       let algum = false;
       for (const a of alvos) {
         const v = !q || dobra(a.textContent).includes(q);
@@ -2948,9 +2966,17 @@ function recusar(campo, win = window) {
     // o Procurar no alto, com o Abrir tudo ao lado; com algo escrito, os cartões de todas as abas, sem as abas (como nas
     // Configurações)
     const dobrar = `<button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#pp"${T.length > 1 ? " data-todas" : ""} hidden></button>`;
-    const todas = PESQ_TODAS || temBusca("pesq");
-    const corpo = todas ? T.map(([k]) => bodies[k]()).join("") : bodies[tab]();
-    return `<div class="mscreen pesq">${campoBusca("pesq", "Procurar nas pesquisas", "Nenhuma pesquisa com isso.", dobrar)}${temBusca("pesq") ? "" : bar}<div class="more-panel" id="pp"${temBusca("pesq") ? "" : ` role="tabpanel"${T.length > 1 ? ` aria-labelledby="pt-${tab}"` : ""}`} aria-label="${temBusca("pesq") ? "Pesquisas da IA" : label}">${corpo}</div></div>`;
+    const busca = campoBusca("pesq", "Procurar nas pesquisas", "Nenhuma pesquisa com isso.", dobrar);
+    // 1.154.0 (o dono: "ele não está buscando todas as abas… só trás da aba focada"): procurando, só as listas de todas as
+    // abas (pesqListas: sem os cartões de conferir e de limpar), e o aplicarBuscas deixa em cada uma só as linhas que casam
+    if (temBusca("pesq")) return `<div class="mscreen pesq">${busca}<div class="more-panel pesq-tudo" id="pp" aria-label="Pesquisas da IA">${pesqListas(T)}</div></div>`;
+    const corpo = PESQ_TODAS ? T.map(([k]) => bodies[k]()).join("") : bodies[tab]();
+    return `<div class="mscreen pesq">${busca}${bar}<div class="more-panel" id="pp" role="tabpanel"${T.length > 1 ? ` aria-labelledby="pt-${tab}"` : ""} aria-label="${label}">${corpo}</div></div>`;
+  }
+  // 1.154.0: as listas de cada aba (as de Novidades: Equipamentos e Apps do celular), que a busca do alto mostra juntas
+  function pesqListas(T) {
+    const ks = T.map(([k]) => k);
+    return `${ks.includes("novidades") ? pesqNovListas() : ""}${ks.includes("recursos") ? pesqRecLista() : ""}${ks.includes("pareceres") ? pesqParLista() : ""}`;
   }
   function loadPesq() {
     // 1.150.3: procurando, as três (os cartões de todas as abas estão na tela); a busca passa de novo no que chegou
@@ -2973,7 +2999,7 @@ function recusar(campo, win = window) {
     loadPesq();
   }
   // Novidades: o que foi achado (Equipamentos, Apps do celular), depois Conferir novidades e, por último, Limpar (1.61.2)
-  function pesqNovidades() {
+  function pesqNovListas() {
     return `
     <section class="panel" id="p-news-list">
       <h2>${secIc("tag")}Equipamentos</h2>
@@ -2982,7 +3008,10 @@ function recusar(campo, win = window) {
     ${appsOn() ? `<section class="panel" id="p-news-apps">
       <h2>${secIc("phone")}Apps do celular</h2>
       <div data-slot="news-apps"><p class="muted">Carregando…</p></div>
-    </section>` : ""}
+    </section>` : ""}`;
+  }
+  function pesqNovidades() {
+    return `${pesqNovListas()}
     <section class="panel" id="p-news">
       <h2>${secIc("spark")}Conferir novidades</h2>
       <p class="lead">Atualizações, lançamentos, modelo novo, recalls e fim de suporte dos eletrônicos${appsOn() ? " e dos apps do celular" : ""}.</p>
@@ -3000,12 +3029,13 @@ function recusar(campo, win = window) {
     </section>`;
   }
   // Recursos: os eletrônicos (Novidades › Eletrônicos até a 1.106) e Buscar recursos (antes, Conferir novidades › Só eletrônicos)
-  function pesqRecursos() {
-    return `
+  const pesqRecLista = () => `
     <section class="panel" id="p-news-rec">
       <h2>${secIc("sliders")}Eletrônicos</h2>
       <div data-slot="rec-list"><p class="muted">Carregando…</p></div>
-    </section>
+    </section>`;
+  function pesqRecursos() {
+    return `${pesqRecLista()}
     <section class="panel" id="p-rec">
       <h2>${secIc("spark")}Buscar recursos</h2>
       <p class="lead">Funções, modos e conexões de cada eletrônico, pela página do fabricante.</p>
@@ -3036,12 +3066,13 @@ function recusar(campo, win = window) {
     toast(rec ? "Recursos limpos." : "Pareceres limpos.");
   }
   // Pareceres: os consumíveis, com a nota de cada um, e Avaliar consumíveis (os sem parecer, ou os escolhidos)
-  function pesqPareceres() {
-    return `
+  const pesqParLista = () => `
     <section class="panel" id="p-par-list">
       <h2>${secIc("drop")}Consumíveis</h2>
       <div data-slot="par-list"><p class="muted">Carregando…</p></div>
-    </section>
+    </section>`;
+  function pesqPareceres() {
+    return `${pesqParLista()}
     <section class="panel" id="p-par">
       <h2>${secIc("star")}Avaliar consumíveis</h2>
       <p class="lead">Nota, pontos fortes e fracos, dicas e outras opções, pelas avaliações na internet.</p>
@@ -3092,35 +3123,9 @@ function recusar(campo, win = window) {
   // uma linha por equipamento: o mesmo em vários cômodos (ou no plural) fica junto, com o nome mais curto
   // 1.73.0: Buscar também em Equipamentos e Eletrônicos (com mais de 6), como nos Apps do celular: pelo nome, pelo
   // código ou pelo cômodo, sem acento; um deixado de fora que bate abre a lista dele
-  const NEWS_BUSCA = { "news-list": ["Procurar equipamento", "Nenhum equipamento com"], "rec-list": ["Procurar eletrônico", "Nenhum eletrônico com"], "par-list": ["Procurar consumível", "Nenhum consumível com"] };
-  const newsBusca = { "news-list": "", "rec-list": "", "par-list": "" };
+  // 1.154.0 (o dono: "ele não está buscando todas as abas"): a busca de cada lista (com mais de 6) saiu;
+  // o campoBusca("pesq") do alto filtra as listas de todas as abas, pelo data-busca de cada linha (o aplicarBuscas)
   const buscaDe = (items) => esc(items.map((x) => `${x.name} ${tagOf(x)} ${D.roomById.get(x.room)?.name || ""}`).join(" "));
-  function buscaHtml(slot, n) {
-    if (n <= 6) return "";
-    const ph = NEWS_BUSCA[slot][0];
-    return `<div class="filterbar apps-busca"><label class="search">${ic("search")}<span class="sr">${ph}</span>
-        <input class="input" type="search" data-input="news-busca" data-busca-de="${slot}" placeholder="Procurar" aria-label="${ph}" value="${esc(newsBusca[slot])}" autocomplete="off" enterkeyhint="search"></label></div>
-      <p class="muted news-nada" hidden></p>`;
-  }
-  function filtraBusca(slot) {
-    const box = $(`#view [data-slot="${slot}"]`);
-    if (!box) return;
-    const q = newsBusca[slot].trim();
-    let n = 0;
-    for (const li of $$(".nlist > li[data-busca]", box)) { const ok = !q || norm(li.dataset.busca || "").includes(norm(q)); li.hidden = !ok; n += ok ? 1 : 0; }
-    const out = $(".news-out", box);
-    if (out && q && $$(".nlist > li[data-busca]:not([hidden])", out).length) out.open = true;
-    const nada = $(".news-nada", box);
-    if (nada) { nada.hidden = !q || n > 0; nada.textContent = `${NEWS_BUSCA[slot][1]} “${q}”.`; }
-  }
-  // depois de desenhar de novo (a lista se atualiza sozinha), a busca continua valendo e o teclado não fecha
-  function depoisDaBusca(slot, ativo) {
-    filtraBusca(slot);
-    if (!ativo) return;
-    const i = $(`#view [data-busca-de="${slot}"]`);
-    if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
-  }
-  const buscando = (slot) => !!(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.buscaDe === slot);
   function newsRow(g) {
     const { it, r, items, open } = g;
     const rooms = [...new Set(items.map((x) => x.room))];
@@ -3159,31 +3164,20 @@ function recusar(campo, win = window) {
     renderNewsApps();
     // os deixados de fora no fim, recolhidos (o padrão dos apps para o que fica de fora): abertos, ficam abertos
     // enquanto a tela está aberta (conferir um por um não fecha a lista); ao voltar à tela, recolhidos de novo
-    const wasOpen = !!$(".news-out[open]", ls), ativo = buscando("news-list");
-    ls.innerHTML = `${buscaHtml("news-list", chosen.length + out.length)}${chosen.length ? `<ul class="nlist">${chosen.map(newsRow).join("")}</ul>`
+    const wasOpen = !!$(".news-out[open]", ls);
+    ls.innerHTML = `${chosen.length ? `<ul class="nlist">${chosen.map(newsRow).join("")}</ul>`
         : `<p class="muted">${ov.pendentes ? "Toque em Conferir novidades: a IA escolhe os equipamentos." : "Nenhum item em Eletrônicos."}</p>`}
       ${out.length ? `<details class="news-out"${wasOpen ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Deixados de fora pela IA (${int(out.length)})</summary><ul class="nlist">${out.map(newsRow).join("")}</ul></details>` : ""}`;
-    depoisDaBusca("news-list", ativo);
+    aplicarBuscas();
     if (!newsJob) renderNewsJob(null);
   }
   // Apps do celular (1.56.0): os que a IA (ou a pessoa) escolheu e os já conferidos, com de quem é o celular; os novos
   // entram na próxima conferência; embaixo, recolhidos, os deixados de fora (pela IA ou pela pessoa)
   const APPS_SEM_SENSOR = "Ligue o sensor Último app usado no app Home Assistant de cada celular: Configurações › Aplicativo complementar › Gerenciar sensores.";
   const APPS_NENHUM = "Nenhum app ainda: abra no celular os apps que quer acompanhar.";
-  // 1.71.0: Buscar app também na lista das Novidades (com mais de 6), pelo nome ou pelo pacote, sem acento
-  let newsAppsBusca = "";
-  function filtraNewsApps() {
-    const box = $('#view [data-slot="news-apps"]');
-    if (!box) return;
-    const q = newsAppsBusca.trim();
-    let n = 0;
-    for (const li of $$(".nlist > li[data-busca]", box)) { const ok = !q || norm(li.dataset.busca || "").includes(norm(q)); li.hidden = !ok; n += ok ? 1 : 0; }
-    const nada = $(".news-apps-nada", box);
-    if (nada) { nada.hidden = !q || n > 0; nada.textContent = `Nenhum app com “${q}”.`; }
-  }
   function appRow(a) {
     const r = a.res;
-    return `<li data-busca="${esc(`${a.nome} ${a.pacote}`)}"${appBate(a, newsAppsBusca) ? "" : " hidden"}><button type="button" class="nrow${newsNew(r) ? " tem-nova" : ""}" data-act="app-open" data-id="${esc(a.pacote)}">
+    return `<li data-busca="${esc(`${a.nome} ${a.pacote}`)}"><button type="button" class="nrow${newsNew(r) ? " tem-nova" : ""}" data-act="app-open" data-id="${esc(a.pacote)}">
         <span class="nb"><b>${esc(a.nome)}</b><span class="nm">${esc([joinE(a.pessoas || []), newsSt(r)].filter(Boolean).join(" · "))}</span></span>
         ${newsPill(r)}${ic("chev", "sm")}</button></li>`;
   }
@@ -3198,14 +3192,10 @@ function recusar(campo, win = window) {
       sl.innerHTML = `<p class="muted">${A.sensores ? APPS_NENHUM : APPS_SEM_SENSOR}</p>`;
       return;
     }
-    const busca = chosen.length > 6 ? `<div class="filterbar apps-busca"><label class="search">${ic("search")}<span class="sr">Procurar app</span>
-        <input class="input" type="search" data-input="news-apps-busca" placeholder="Procurar" aria-label="Procurar app" value="${esc(newsAppsBusca)}" autocomplete="off" enterkeyhint="search"></label></div>
-        <p class="muted news-apps-nada"${newsAppsBusca.trim() && !chosen.some((a) => appBate(a, newsAppsBusca)) ? "" : " hidden"}>Nenhum app com “${esc(newsAppsBusca.trim())}”.</p>` : "";
-    const ativo = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.input === "news-apps-busca";
-    sl.innerHTML = `${busca}${chosen.length ? `<ul class="nlist">${chosen.map(appRow).join("")}</ul>` : ""}
+    sl.innerHTML = `${chosen.length ? `<ul class="nlist">${chosen.map(appRow).join("")}</ul>` : ""}
       ${novos ? `<p class="muted">${chosen.length ? `${plural(novos, "app novo entra", "apps novos entram")} na próxima conferência.` : "Toque em Todas as novidades ou Só apps: a IA escolhe os apps."}</p>` : ""}
       ${!chosen.length && !novos ? `<p class="muted">Nenhum app acompanhado. Ligue os apps em Configurações › Opções › Apps detectados.</p>` : ""}`;
-    if (ativo) { const i = $('[data-input="news-apps-busca"]', sl); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+    aplicarBuscas();
   }
   function renderNewsJob(st) {
     const js = $('#view [data-slot="news-job"]');
@@ -3278,8 +3268,7 @@ function recusar(campo, win = window) {
     const sl = $('#view [data-slot="rec-list"]');
     if (!sl || !recOv) return;
     const gs = recGroups().sort((a, b) => Number(!a.r) - Number(!b.r) || a.it.name.localeCompare(b.it.name, "pt-BR"));
-    const ativo = buscando("rec-list");
-    sl.innerHTML = gs.length ? `${buscaHtml("rec-list", gs.length)}<ul class="nlist">${gs.map(({ r, items, it, open }) => {
+    sl.innerHTML = gs.length ? `<ul class="nlist">${gs.map(({ r, items, it, open }) => {
       const rooms = [...new Set(items.map((x) => x.room))];
       const where = rooms.length > 1 ? plural(rooms.length, "cômodo", "cômodos") : (D.roomById.get(rooms[0])?.name || "");
       const st = r ? `${plural(r.n, "recurso", "recursos")} · ${whenShort(r.at)}` : "Ainda não buscado";
@@ -3287,7 +3276,7 @@ function recusar(campo, win = window) {
         <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(where)} · ${esc(st)}</span></span>
         ${r ? `<span class="pill">${int(r.n)}</span>` : ""}${ic("chev", "sm")}</button></li>`;
     }).join("")}</ul>` : `<p class="muted">Nenhum item em Eletrônicos.</p>`;
-    depoisDaBusca("rec-list", ativo);
+    aplicarBuscas();
   }
   // 1.110.0 (o dono, em Recursos: "igual do Pareceres, ter aquele Escolher quais"): os eletrônicos (um por equipamento, como
   // na lista) com uma caixa de marcar; vêm marcados os que ainda não têm os recursos; os marcados são buscados de novo
@@ -3375,14 +3364,13 @@ function recusar(campo, win = window) {
     if (!sl || !parOv) return;
     const res = parOv.itens || {};
     const its = D.consItems.filter((it) => it.id in res).sort((a, b) => Number(!res[a.id]) - Number(!res[b.id]) || a.name.localeCompare(b.name, "pt-BR"));
-    const ativo = buscando("par-list");
-    sl.innerHTML = its.length ? `${buscaHtml("par-list", its.length)}<ul class="nlist">${its.map((it) => {
+    sl.innerHTML = its.length ? `<ul class="nlist">${its.map((it) => {
       const r = res[it.id];
       return `<li data-busca="${esc(`${it.name} ${CCAT[it.cat] || ""} ${usadoEm(it).map((x) => x.name).join(" ")}`)}"><button type="button" class="nrow" data-act="par-open" data-id="${esc(it.id)}">
         <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(CCAT[it.cat] || "Outros")} · ${esc(r ? `Avaliado ${whenShort(r.at)}` : "Ainda não avaliado")}</span></span>
         ${r && r.nota ? `<span class="pill par-pill" aria-label="Nota ${notaTxt(r.nota)}">${ic("star", "sm")}${notaTxt(r.nota)}</span>` : ""}${ic("chev", "sm")}</button></li>`;
     }).join("")}</ul>` : `<p class="muted">Nenhum consumível ainda.</p>`;
-    depoisDaBusca("par-list", ativo);
+    aplicarBuscas();
   }
   function renderParJob(st) {
     const js = $('#view [data-slot="par-job"]');
@@ -7371,8 +7359,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (k === "search-q") { onSearchInput(t.value); const c = $('#view [data-act="search-clear"]'); if (c) c.hidden = !t.value; }
     else if (k === "room-filter") onRoomFilter(t.dataset.room, t.value);
     else if (k === "apps-busca") { appsDetBusca = t.value; filtraAppsDet(); }
-    else if (k === "news-apps-busca") { newsAppsBusca = t.value; filtraNewsApps(); }
-    else if (k === "news-busca") { newsBusca[t.dataset.buscaDe] = t.value; filtraBusca(t.dataset.buscaDe); }
     else if (k === "home-q" && t.value.trim()) {
       focusSearch = true;
       nav(hashOf({ name: "search", q: { q: t.value } }));

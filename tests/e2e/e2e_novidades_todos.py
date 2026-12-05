@@ -61,22 +61,37 @@ async def body(r, p):
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "depois", full_page=True)
 
-    # 1.73.0: Buscar equipamento (com mais de 6), como o Buscar app: pelo nome, pelo código ou pelo cômodo, sem acento
-    busca = '[data-busca-de="news-list"]'
-    total = await pg.locator("#p-news-list .nlist > li").count()
-    r.check(total > 6 and await pg.locator(busca).is_visible(), f"com mais de 6, a busca ({total})")
-    r.eq((await pg.get_attribute(busca, "placeholder"), await pg.get_attribute(busca, "aria-label")), ("Procurar", "Procurar equipamento"), "o nome da busca (1.137.0: só Procurar dentro)")
+    # 1.154.0 (o dono: "ele não está buscando todas as abas"): o Procurar no alto da tela, acima das
+    # abas, procura nas listas de todas as abas (pelo nome, pelo código ou pelo cômodo, sem acento); a busca do cartão saiu
+    busca = "#busca-pesq"
+    r.eq(await pg.locator("#p-news-list [data-busca-de]").count(), 0, "sem a busca dentro do cartão Equipamentos")
+    r.check(await pg.evaluate("(() => { const b = document.querySelector('#busca-pesq'), t = document.querySelector('#view .tabs-wrap');"
+                              " return !!b && !!t && b.getBoundingClientRect().bottom <= t.getBoundingClientRect().top; })()"), "o Procurar no alto, acima das abas")
+    r.eq((await pg.get_attribute(busca, "placeholder"), await pg.get_attribute(busca, "aria-label")), ("Procurar", "Procurar nas pesquisas"), "o nome da busca")
+    r.eq(await pg.evaluate("document.querySelector('#busca-pesq').closest('.busca-linha').querySelector('.dobrar-tudo') !== null"), True,
+         "o Abrir tudo e o Fechar tudo ao lado da busca")
     await pg.fill(busca, "lampada")
+    await pg.wait_for_selector("#pp.pesq-tudo #p-news-list .nlist", timeout=8000)
+    await pg.wait_for_selector("#pp.pesq-tudo #p-news-rec .nlist", timeout=8000)
+    r.eq(await pg.locator("#view .tabs-wrap").count(), 0, "procurando: sem as abas")
+    r.eq(await pg.evaluate("[...document.querySelectorAll('#pp > section.panel')].map(s => s.id).filter(i => i === 'p-news-list' || i === 'p-news-rec')"),
+         ["p-news-list", "p-news-rec"], "as listas das Novidades e dos Recursos juntas")
     vis = await pg.evaluate("[...document.querySelectorAll('#p-news-list .nlist > li:not([hidden]) .nb b')].map(b => b.textContent)")
-    r.eq(vis, ["Lâmpada inteligente Wi-Fi LX10"], "pelo nome, sem acento")
+    r.eq(vis, ["Lâmpada inteligente Wi-Fi LX10"], "nas Novidades, pelo nome, sem acento")
+    rec = await pg.evaluate("[...document.querySelectorAll('#p-news-rec .nlist > li:not([hidden]) .nb b')].map(b => b.textContent)")
+    r.eq(rec, ["Lâmpada inteligente Wi-Fi LX10"], "e nos Recursos também")
     await pg.fill(busca, "radio")
     r.check(await pg.locator(".news-out").evaluate("d => d.open") and await pg.locator(".news-out .nlist > li:not([hidden])").count() == 1,
             "um deixado de fora que bate abre a lista dele")
     await pg.fill(busca, "zzz")
-    r.check(await pg.locator("#p-news-list .news-nada").is_visible() and "Nenhum equipamento com" in await pg.text_content("#p-news-list .news-nada"), "nada: o aviso")
-    await r.shot(pg, "busca-equipamento")
+    r.check(await pg.locator('[data-busca-nada="pesq"]').is_visible() and await pg.locator("#pp > section.panel:not([hidden])").count() == 0,
+            "nada: o aviso, e as listas somem")
+    await r.shot(pg, "busca-pesquisas")
     await pg.fill(busca, "")
-    r.eq(await pg.locator("#p-news-list .nlist > li[hidden]").count(), 0, "vazio: todos de novo")
+    await pg.wait_for_selector("#view .tabs-wrap", timeout=8000)
+    await pg.wait_for_selector("#p-news-list .nlist", timeout=8000)
+    r.eq(await pg.locator("#p-news-list .nlist > li[hidden]").count(), 0, "vazio: as abas e todos de novo")
+    await pg.locator(".news-out").evaluate("d => d.open = true")
     await pg.evaluate("document.querySelector('.news-out').open = false")
 
     # abrir um da lista: o que já foi conferido, sem chamar a IA

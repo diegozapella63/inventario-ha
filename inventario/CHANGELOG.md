@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.154.0
+
+- **Mais › Pesquisas da IA**: o **Procurar** do alto procura nas listas de todas as abas, não só na aberta, e mostra só o que casa (o equipamento, o eletrônico, o consumível ou o app), não o cartão inteiro. As buscas de dentro de cada lista saíram.
+
 ## 1.153.0
 
 - **Anotações no MemorIA**: com o MemorIA 1.86.0 e **Usar equipamentos** ligado lá, ligue aqui **Mais › Configurações › Integrações › MemorIA › Anotações na ficha**. A ficha de cada item da casa mostra os blocos do MemorIA ligados a ele, com o título e o começo da última folha; um toque abre o bloco no MemorIA.

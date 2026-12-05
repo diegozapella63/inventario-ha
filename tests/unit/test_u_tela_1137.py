@@ -37,7 +37,7 @@ class Tela1137(unittest.TestCase):
 
     def test_so_procurar_dentro_de_toda_busca(self):
         buscas = re.findall(r'<input[^>]*type="search"[^>]*>', self.js)
-        self.assertGreaterEqual(len(buscas), 9)
+        self.assertGreaterEqual(len(buscas), 8)  # 1.154.0: saíram as duas das listas das Pesquisas da IA
         for b in buscas:  # 1.138.0: também a busca de foto na internet (#wq)
             with self.subTest(busca=b[:90]):
                 self.assertIn('placeholder="Procurar"', b)
@@ -45,7 +45,7 @@ class Tela1137(unittest.TestCase):
         self.assertNotRegex(self.js, r'placeholder="(Buscar|Filtrar|Nome, marca)')
         self.assertIn('aria-label="Procurar entre ${esc(plural(n, "item", "itens"))}"', self.js)
         self.assertIn('aria-label="Procurar neste cômodo"', self.js)
-        self.assertIn('"news-list": ["Procurar equipamento"', self.js)
+        self.assertIn('campoBusca("pesq", "Procurar nas pesquisas"', self.js)  # 1.154.0: uma só, no alto
 
     def test_o_fundo_cinza_das_buscas(self):
         self.assertIn('.input[type="search"] { background: var(--surface-2); border-radius: var(--r); }', self.css)

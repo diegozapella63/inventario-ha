@@ -24,8 +24,9 @@ class Tela1134(unittest.TestCase):
     def test_pesquisas_da_ia_com_o_abrir_tudo(self):
         # 1.136.0 (o dono: "o fechar tudo deve estar acima da parte de novidades e recursos e deve fechar e abrir tudo de
         # todas as abas"): acima das abas, com o data-todas, e o PESQ_TODAS desenha os cartões de todas as abas
-        self.assertIn('data-escopo="#pp"${T.length > 1 ? " data-todas" : ""} hidden></button></div>`', self.js)
-        self.assertIn('return `<div class="mscreen pesq">${dobrar}${bar}<div class="more-panel" id="pp"', self.js)
+        # 1.150.3: ao lado do Procurar do alto, acima das abas (o test_u_tela_1154)
+        self.assertIn('data-escopo="#pp"${T.length > 1 ? " data-todas" : ""} hidden></button>`;', self.js)
+        self.assertIn('return `<div class="mscreen pesq">${busca}${bar}<div class="more-panel" id="pp"', self.js)
         self.assertIn("const corpo = PESQ_TODAS ? T.map(([k]) => bodies[k]()).join(\"\") : bodies[tab]();", self.js)
         self.assertIn('else if (base.name === "news") { PESQ_TODAS = !!e.detail.liga; renderView(false); }', self.js)
 
