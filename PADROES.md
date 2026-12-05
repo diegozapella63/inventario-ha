@@ -361,7 +361,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   Android, `-webkit-tap-highlight-color: transparent`).
 - A lista inteira de uma vez: nada de **Mostrar mais**. A exceção é a lista que vem de uma página da internet (as listas
   do TMDB no OdisseIA): ela é paginada, e o **Mostrar mais** traz a página seguinte (o dono: "quando é página da internet,
-  é paginado").
+  é paginado"). Outra exceção é a escolha do **Equipamento** numa janela (o dono: "Não mostrar todos os equipamentos,
+  deixar uns 10 e o resto com 'ver mais'… Vale para todos os apps"): ela mostra os 10 primeiros e o **Ver mais (N)**
+  traz o resto; a busca começa de novo nos 10.
 - **Busca rápida** (o dono: "botões de busca rápida… vale para todos os apps"; "deixar o buscar igual os outros apps, direto
   num campo em cima"): uma lista longa sem o Buscar do app (as listas, as rondas, as etapas, as conversas, as frases da
   Memória da IA) e as **Configurações** têm o campo de busca no alto da lista, sempre à vista, com a lupa dentro. Na
