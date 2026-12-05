@@ -48,7 +48,9 @@ class Dados(ServerCase):
                                          "news": True, "news_every": 0, "news_notify": "", "bens": True, "itens": True, "consumiveis": False, "cons_comodo": False, "correria": False,
                                          "news_hora": "10:00", "news_aviso": False, "news_para": [], "news_apps": False, "accent": None, "accent_daily": None, "deprec": False,
                                          # 1.124.0: a Garantia até tem a sua chave; sem ela gravada (a casa de teste já usava), ligada
-                                         "garantia": True})
+                                         "garantia": True,
+                                         # 1.153.0: as Anotações no MemorIA, desligadas de início
+                                         "memoria": False})
         self.assertIsNone(d["correria_uso"], "CorrerIA desligado: sem o último uso")
         self.assertIsNone(d["gerencia"], "sem o GerencIA: sem a depreciação")
         self.assertIsNone(d["atalho"], "fora do Home Assistant: sem o caminho do Atalho no celular")

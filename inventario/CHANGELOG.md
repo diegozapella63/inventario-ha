@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.156.0
+
+- **Tarefas no ResolvIA**, na ficha do item: o ✓ ao lado de cada tarefa conclui a tarefa ali mesmo. Tocar no nome abre a janela da tarefa no próprio ResolvIA (2.140.0 ou mais novo), para mudar o que quiser.
+- **Anotações no MemorIA**: a última folha de cada bloco aparece inteira, como uma folha de caderno, com as pautas e a margem na cor do bloco. Uma folha longa mostra o começo e o **Ler tudo** abre o resto (MemorIA 1.88.0 ou mais novo).
+- **Gráficos**: os números do alto ficam no cartão **Resumo**, que fecha como os outros. O **Fechar tudo** fica logo abaixo do título.
+- Pelo CorrerIA: concluir uma tarefa de um item.
+
 ## 1.155.0
 
 - Aba nova **Itens**: a busca só com os itens da casa, com os filtros de cômodo e categoria, sem o filtro do tipo. Ela fica no lugar de **Cômodos**, que vai para o **Mais**. No computador, a barra lateral tem Itens, Bens e Consumíveis.

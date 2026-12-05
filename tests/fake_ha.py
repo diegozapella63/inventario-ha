@@ -219,6 +219,13 @@ class FakeHA:
                         t["due"] = body["due_date"]
                     fake.todo_items.setdefault(body.get("entity_id"), []).append(t)
                     return self._send(200, [])
+                if path == "/core/api/services/todo/update_item":  # 1.156.0: o Concluir da ficha (pelo uid ou pelo nome)
+                    for t in fake.todo_items.get(body.get("entity_id"), []):
+                        if body.get("item") in (t.get("uid"), t.get("summary")):
+                            if body.get("status"):
+                                t["status"] = body["status"]
+                            return self._send(200, [])
+                    return self._send(400, {"message": "Unable to find to-do list item"})
                 if path == "/core/api/services/todo/get_items":
                     eid, quer = body.get("entity_id"), body.get("status") or ["needs_action", "completed"]
                     return self._send(200, {"changed_states": [], "service_response": {eid: {"items": [t for t in fake.todo_items.get(eid, []) if t["status"] in quer]}}})

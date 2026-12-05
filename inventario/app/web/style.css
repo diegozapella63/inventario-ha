@@ -1208,9 +1208,17 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .itasks > [data-slot] > .muted { margin: 8px 0 0; }
 .inews > .muted { margin: 8px 0 0; } /* Recursos e Novidades ainda não procurados: o que vem ali */
 .tlist { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
-.tlist li { display: grid; gap: 2px; padding: 10px 2px; border-bottom: 1px solid var(--line); min-width: 0; }
+.tlist li { display: flex; align-items: center; gap: 10px; padding: 6px 2px; border-bottom: 1px solid var(--line); min-width: 0; }
 .tlist b { font-weight: 600; overflow-wrap: anywhere; }
-.tlist span { color: var(--muted); font-size: 14px; }
+.tlist .ttx { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.tlist .ttx > span { color: var(--muted); font-size: 14px; }
+/* 1.156.0: o ✓ que conclui (o círculo, como o do ResolvIA) e o nome que abre a janela da tarefa no ResolvIA */
+.tlist .tchk { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 2px solid var(--line-2); background: none; color: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tlist .tchk .ic { width: 18px; height: 18px; stroke-width: 2.6; }
+.tlist .tchk:active { background: var(--tag); border-color: var(--tag); color: var(--tag-ink); }
+.tlist .tabre { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+.tlist button.tabre { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tlist .tabre > .ic { flex: none; color: var(--muted); }
 .news-of { margin: 0 0 4px; font-weight: 600; }
 .news { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
 .news li { display: grid; gap: 4px; padding: 14px 2px; border-bottom: 1px solid var(--line); min-width: 0; }
@@ -2060,7 +2068,10 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .alto-lista + .ssum, .busca-linha + .ssum, .busca-rapida + .ssum { margin-top: -10px; }
 .dobrar-linha { margin: 0 0 8px; }
 .more-anchor + .dobrar-linha { margin-top: 4px; }
-.kpis + .dobrar-linha { margin-top: 8px; }
+/* 1.156.0: os números do alto no cartão #g-kpis, logo abaixo do Abrir tudo */
+.mscreen > .dobrar-linha + #g-kpis { margin-top: 0; }
+#g-kpis > .kpis { margin-top: 4px; }
+.mscreen > .dobrar-linha:has(> .dobrar-tudo[hidden]) + #g-kpis { margin-top: 14px; }
 .dobrar-linha + .chart-pair { margin-top: -10px; }
 .dobrar-linha + .tabs-wrap { margin-top: 0; }
 .mscreen > .dobrar-linha { margin-bottom: 8px; }
@@ -2104,7 +2115,19 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .alist .atx { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .alist .atx b { font-weight: 600; overflow-wrap: anywhere; }
 .alist .atx > span { color: var(--muted); font-size: 14px; }
-.alist .atx > .atr { color: var(--ink); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* 1.156.0: a última folha do bloco como uma folha de caderno: as pautas a cada 28 px, a margem na cor do bloco, o título
+   e o texto com as linhas; a longa mostra 9 linhas e o Ler tudo abre o resto */
+.alist li.anota { padding-bottom: 12px; }
+.folha { --pauta: 28px; position: relative; margin: 2px 0 0; padding: 6px 14px 6px 46px; border: 1px solid var(--line); border-radius: 12px;
+  background: linear-gradient(to bottom, transparent calc(var(--pauta) - 1px), color-mix(in srgb, var(--a) 26%, transparent) 0) 0 6px / 100% var(--pauta) repeat-y, var(--surface-2);
+  line-height: var(--pauta); overflow-wrap: anywhere; }
+.folha::before { content: ""; position: absolute; top: 0; bottom: 0; left: 34px; width: 2px; background: color-mix(in srgb, var(--a) 70%, transparent); }
+.folha-t { display: block; font-weight: 700; font-size: 16px; }
+.folha-x { margin: 0; font-size: 15px; white-space: pre-wrap; color: var(--ink); }
+.folha.longa:not(.toda) .folha-x { max-height: calc(var(--pauta) * 8); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+.folha-toda { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 2px; padding: 0 2px; border: 0; background: none; color: var(--tag-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.folha-toda .ic { transition: transform .15s; }
+.folha-toda[aria-expanded="true"] .ic { transform: rotate(90deg); }
 
 /* 1.155.0: o ‹ Mais de uma tela que a barra lateral abre (os tipos e o Relatório) só no celular */
 @media (min-width: 1000px) { .topbar > .uplink.na-lateral { display: none; } }

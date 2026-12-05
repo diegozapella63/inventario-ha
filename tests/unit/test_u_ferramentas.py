@@ -827,3 +827,25 @@ class Novas1113(Base):
             self.erro("tarefas_do_item", {"id": sab["id"]}, "consumível não tem tarefas")
         self.assertTrue(F.POR_NOME["criar_tarefa_do_item"]["grava"])
         self.assertFalse(F.POR_NOME["tarefas_do_item"]["grava"])
+
+    def test_1_156_concluir_tarefa_do_item(self):
+        # o ✓ das Tarefas no ResolvIA da ficha: pelo nome (exato, depois o pedaço) e, com duas iguais, pela lista
+        it = self.casa()
+        ts = [{"lista": "todo.casa", "nome_lista": "Casa", "tarefa": "Trocar o filtro", "prazo": "", "uid": "a"},
+              {"lista": "todo.casa", "nome_lista": "Casa", "tarefa": "Limpar", "prazo": ""},
+              {"lista": "todo.mercado", "nome_lista": "Mercado", "tarefa": "Limpar", "prazo": ""}]
+        feitas = []
+
+        def concluir(body, user=None):
+            feitas.append((body, user))
+            t = next(x for x in ts if x["lista"] == body["lista"] and x["tarefa"] == body["tarefa"])
+            return {"ok": True, "tarefa": t["tarefa"], "nome_lista": t["nome_lista"]}
+        with mock.patch.object(S, "resolvia_on", lambda: True), mock.patch.object(S, "resolvia_tarefas", lambda iid: ts), \
+                mock.patch.object(S, "resolvia_concluir", concluir):
+            self.assertEqual(self.chamar("concluir_tarefa_do_item", {"id": it["id"], "tarefa": "filtro"}), f"Tarefa concluída em Casa: Trocar o filtro ({it['name']}).")
+            self.assertEqual(feitas[-1][0], {"item": it["id"], "lista": "todo.casa", "uid": "a", "tarefa": "Trocar o filtro"})
+            self.erro("concluir_tarefa_do_item", {"id": it["id"], "tarefa": "limpar"}, "Diga a lista. As tarefas abertas do item: Trocar o filtro (Casa); Limpar (Casa); Limpar (Mercado).")
+            self.chamar("concluir_tarefa_do_item", {"id": it["id"], "tarefa": "Limpar", "lista": "mercado"})
+            self.assertEqual(feitas[-1][0], {"item": it["id"], "lista": "todo.mercado", "uid": "", "tarefa": "Limpar"})
+            self.erro("concluir_tarefa_do_item", {"id": it["id"], "tarefa": "Varrer"}, "Tarefa não encontrada")
+        self.assertTrue(F.POR_NOME["concluir_tarefa_do_item"]["grava"])

@@ -99,9 +99,10 @@ class Tela1138(unittest.TestCase):
         busca, agrupar, fotos = sala.index('data-input="room-filter"'), sala.index('agruparHtml("comodo-agrupar"'), sala.index('<div class="strip"')
         self.assertLess(busca, agrupar)
         self.assertLess(agrupar, fotos)
-        self.assertNotIn('dobrarGrupos("#zones")', sala)  # 1.142.0: foi para a linha da contagem, com o Selecionar
+        # 1.148.0: o Abrir tudo ao lado do Procurar do cômodo; sem a busca (6 itens ou menos), na linha da contagem
+        self.assertIn('autocomplete="off"></label>${dobrarGrupos("#zones")}</div>', sala)
         zonas = self.js[self.js.index("function zonesHtml(id)"):self.js.index("const comodoOpcoes")]
-        self.assertIn('${dobrarGrupos("#zones")}<button type="button" class="sel-go" data-act="sel-start">', zonas)
+        self.assertIn('${all.length > 6 ? "" : dobrarGrupos("#zones")}<button type="button" class="sel-go" data-act="sel-start">', zonas)
         self.assertNotIn("agruparHtml(", zonas)
 
     def test_a_janela_do_item_sem_o_conversar(self):
@@ -122,9 +123,10 @@ class Tela1138(unittest.TestCase):
         self.assertIn('<label class="wq-campo">${ic("search", "sm")}', self.js)
 
     def test_no_agora_o_abrir_tudo_dos_cartoes(self):
-        self.assertIn('<div class="dobrar-linha home-dobrar"><button type="button" class="dobrar-tudo" data-cabecas="section.sec[id] > .sec-h h2" data-escopo="#view" data-min="1" hidden></button></div>', self.js)
-        home = self.js[self.js.index('<div class="dobrar-linha home-dobrar">'):]
-        self.assertLess(home.index("home-dobrar"), home.index('id="home-comodos"'))
+        # 1.148.0: ao lado do Procurar do Agora, na .busca-linha.home-busca
+        home = self.js[self.js.index('<div class="busca-linha home-busca">'):]
+        self.assertIn('<button type="button" class="dobrar-tudo" data-cabecas="section.sec[id] > .sec-h h2" data-escopo="#view" data-min="1" hidden></button>', home[:900])
+        self.assertLess(home.index("dobrar-tudo"), home.index('id="home-comodos"'))
 
 
 if __name__ == "__main__":

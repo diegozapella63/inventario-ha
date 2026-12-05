@@ -101,8 +101,8 @@ class TarefasNoResolvia(UnitBase):
         self.resolvia(tarefas={"todo.casa": {"trocar o filtro": iid, "limpar a coifa": [iid, "outro"], "revisao": iid, "outra coisa": "outro"},
                                "todo.mercado": {"pilhas": "outro"}, "sensor.x": {"a": iid}})
         self.assertEqual(S.resolvia_tarefas(iid), [
-            {"lista": "todo.casa", "nome_lista": "Casa", "tarefa": "Trocar o Filtro", "prazo": "2026-11-20"},
-            {"lista": "todo.casa", "nome_lista": "Casa", "tarefa": "Limpar a coifa", "prazo": ""}],
+            {"lista": "todo.casa", "nome_lista": "Casa", "tarefa": "Trocar o Filtro", "prazo": "2026-11-20", "uid": "a"},
+            {"lista": "todo.casa", "nome_lista": "Casa", "tarefa": "Limpar a coifa", "prazo": "", "uid": "b"}],
             "as abertas ligadas ao item, as com prazo primeiro; a concluída e as de outro item ficam fora")
         self.assertEqual(len(self.ha.calls("POST", "/core/api/services/todo/get_items")), 1, "só pergunta à lista que tem tarefa do item")
         # com as listas do ResolvIA: o nome de lá (uma lista desmarcada lá fica com o do Home Assistant)
@@ -127,7 +127,7 @@ class TarefasNoResolvia(UnitBase):
         self.ha.todo_items = {"todo.casa": [{"summary": "Limpar filtros", "uid": k, "status": "needs_action"} for k in "abc"]
                               + [{"summary": "limpar  Filtros", "uid": "d", "status": "needs_action", "due": "2026-11-20"}]}
         self.resolvia(tarefas={"todo.casa": {"limpar filtros": [iid, "outro", "mais_um"]}})
-        self.assertEqual(S.resolvia_tarefas(iid), [{"lista": "todo.casa", "nome_lista": "Casa", "tarefa": "Limpar filtros", "prazo": "2026-11-20", "iguais": 4}])
+        self.assertEqual(S.resolvia_tarefas(iid), [{"lista": "todo.casa", "nome_lista": "Casa", "tarefa": "Limpar filtros", "prazo": "2026-11-20", "uid": "a", "iguais": 4}])
 
     def test_1_48_1_nova_com_o_nome_de_uma_aberta_liga_a_ela(self):
         # já há "Limpar filtros" aberta na lista, ligada a outros equipamentos: não cria outra igual; este item entra
@@ -149,3 +149,22 @@ class TarefasNoResolvia(UnitBase):
     def test_o_nome_como_o_resolvia_guarda(self):
         self.assertEqual(S.task_key("  Trocar   o FILTRO da Cozinha  "), "trocar o filtro da cozinha")
         self.assertEqual(S.task_key("Revisão do ar-condicionado"), "revisao do ar-condicionado")
+
+    def test_1_156_concluir(self):
+        # o ✓ da ficha: marca a tarefa aberta como concluída no Home Assistant, pelo uid; sem ele, pelo nome
+        iid = self.it["id"]
+        self.assertApiError(409, S.resolvia_concluir, {"item": iid, "lista": "todo.casa", "uid": "a"}, msg_part="Usar equipamentos")
+        self.ha.todo_items = {"todo.casa": [{"summary": "Trocar o filtro", "uid": "a", "status": "needs_action"},
+                                            {"summary": "Limpar a coifa", "uid": "b", "status": "needs_action"}],
+                              "todo.mercado": [{"summary": "Pilhas", "status": "needs_action"}]}
+        self.resolvia(tarefas={"todo.casa": {"trocar o filtro": iid, "limpar a coifa": "outro"}, "todo.mercado": {"pilhas": iid}})
+        self.assertApiError(404, S.resolvia_concluir, {"item": iid, "lista": "todo.casa", "uid": "b"}, msg_part="não está mais aberta")
+        self.assertApiError(404, S.resolvia_concluir, {"item": iid, "lista": "todo.mercado", "uid": "a"}, msg_part="não está mais aberta")
+        r = S.resolvia_concluir({"item": iid, "lista": "todo.casa", "uid": "a", "tarefa": "outro nome"}, "Ana")
+        self.assertEqual(r, {"ok": True, "tarefa": "Trocar o filtro", "nome_lista": "Casa"})
+        self.assertEqual(self.ha.calls("POST", "/core/api/services/todo/update_item")[-1]["body"], {"entity_id": "todo.casa", "item": "a", "status": "completed"})
+        self.assertEqual(self.ha.todo_items["todo.casa"][0]["status"], "completed")
+        S.resolvia_concluir({"item": iid, "lista": "todo.mercado", "tarefa": "Pilhas"})
+        self.assertEqual(self.ha.calls("POST", "/core/api/services/todo/update_item")[-1]["body"]["item"], "Pilhas", "sem o uid, pelo nome")
+        self.assertEqual(S.resolvia_tarefas(iid), [], "nenhuma aberta")
+        self.assertApiError(404, S.resolvia_concluir, {"item": iid, "lista": "todo.casa", "uid": "a"})

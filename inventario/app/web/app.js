@@ -2718,14 +2718,18 @@ function recusar(campo, win = window) {
     const catRows = c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, cor: corCat(x.k), name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) }));
     const topRows = c.items.slice(0, 10).filter((i) => vl(i) > 0).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: D.roomById.get(i.room)?.name || "", v: vl(i), share: pctTxt(vl(i), T) }));
     const lead = (t) => `<p class="lead">${t}</p>`;
+    // 1.156.0 (o dono: os números do alto num cartão que fecha, com o Abrir tudo logo abaixo do título da tela)
     return `<div class="mscreen charts">
-    <div class="kpis">
+    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>
+    <section class="panel" id="g-kpis">
+      <h2>${secIc("gauge")}Resumo</h2>
+      <div class="kpis">
       ${stat("Patrimônio", moneyR(D.total), nb ? `${moneyR(D.bensTotal)} em bens` : "")}
       ${stat("Itens", int(c.items.length), plural(D.rooms.length, "cômodo", "cômodos"))}
       ${stat("Valor médio", moneyR(c.valued.length ? T / c.valued.length : 0), "por item com valor")}
       ${stat("Com foto", pctTxt(c.photos, c.items.length), `${int(c.photos)} de ${int(c.items.length)}`)}
-    </div>
-    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>
+      </div>
+    </section>
     <div class="chart-pair mosaico">
     <section class="panel" id="g-rooms">
       <h2>${secIc("rooms")}Cômodos</h2>
@@ -5094,7 +5098,23 @@ function recusar(campo, win = window) {
     if (!st) return `<p class="muted">Carregando…</p>`;
     if (st.erro) return `<p class="muted">${esc(st.erro)}</p>`;
     if (!st.lista.length) return `<p class="muted">Nenhuma tarefa aberta.</p>`;
-    return `<ul class="tlist">${st.lista.map((t) => `<li><b>${esc(t.tarefa)}</b><span>${esc(t.nome_lista)}${t.prazo ? ` · ${esc(prazoCurto(t.prazo))}` : ""}${t.iguais > 1 ? ` · ${int(t.iguais)} iguais na lista` : ""}</span></li>`).join("")}</ul>`;
+    // 1.156.0 (o dono: "eu poder clicar ali na tarefa e abrir as alterações dela. e também poder ao lado da tarefa marcar
+    // como concluida"): o ✓ à esquerda conclui; o toque no nome abre a janela da tarefa no próprio ResolvIA
+    const abre = !!S.resolviaTela;
+    return `<ul class="tlist">${st.lista.map((t, k) => `<li class="trow"><button type="button" class="tchk" data-act="tarefa-concluir" data-id="${esc(it.id)}" data-k="${k}" aria-label="Concluir: ${esc(t.tarefa)}" title="Concluir">${ic("check")}</button><${abre ? `button type="button" class="tabre" data-act="tarefa-abrir" data-id="${esc(it.id)}" data-k="${k}"` : `div class="tabre"`}><span class="ttx"><b>${esc(t.tarefa)}</b><span>${esc(t.nome_lista)}${t.prazo ? ` · ${esc(prazoCurto(t.prazo))}` : ""}${t.iguais > 1 ? ` · ${int(t.iguais)} iguais na lista` : ""}</span></span>${abre ? `${ic("chev")}</button>` : "</div>"}</li>`).join("")}</ul>`;
+  }
+  /** 1.156.0: o ✓ de uma tarefa: some na hora, o servidor marca no Home Assistant e a lista vem de novo. */
+  async function concluirTarefa(it, k) {
+    const st = TAREFAS.id === it.id ? TAREFAS.st : null;
+    const t = st && st.lista ? st.lista[k] : null;
+    if (!t) return;
+    st.lista = st.lista.filter((x) => x !== t);
+    paintTarefas(it);
+    try {
+      await API.post("api/resolvia/concluir", { item: it.id, lista: t.lista, uid: t.uid || "", tarefa: t.tarefa });
+      toast(`Tarefa concluída: ${t.tarefa}`);
+    } catch (e) { toast(e.message); }
+    loadTarefas(it, true);
   }
   function paintTarefas(it) {
     const el = sheet && sheet.itemId === it.id ? $('[data-slot="tarefas-lista"]', sheet.dlg) : null;
@@ -5117,12 +5137,28 @@ function recusar(campo, win = window) {
     if (!st) return `<p class="muted">Carregando…</p>`;
     if (st.erro) return `<p class="muted">${esc(st.erro)}</p>`;
     if (!st.lista.length) return `<p class="muted">Nenhum bloco ligado a este item. No MemorIA, escolha o equipamento no Ajustes do bloco.</p>`;
-    return `<ul class="alist">${st.lista.map((a) => `<li><button type="button" class="arow" data-act="anotacao-abrir" data-bloco="${esc(a.bloco_id)}">
+    // 1.156.0 (o dono: "mostrar no padrão de caderno aqui bonitinho para poder efetuar a leitura"): embaixo do bloco, a
+    // última folha como uma folha de caderno (as pautas, a margem na cor do bloco, o título e o texto com as linhas); uma
+    // folha longa mostra o começo e o Ler tudo (folha-toda) abre o resto
+    return `<ul class="alist">${st.lista.map((a, k) => {
+      const texto = a.texto || a.trecho || "";
+      const longa = texto.length > 420 || texto.split("\n").length > 9;
+      return `<li class="anota"${a.cor ? ` data-accent="${esc(a.cor)}"` : ""}><button type="button" class="arow" data-act="anotacao-abrir" data-bloco="${esc(a.bloco_id)}">
         <span class="zone-ic"${a.cor ? ` data-accent="${esc(a.cor)}"` : ""}>${ic("book")}</span>
         <span class="atx"><b>${esc(a.bloco)}${a.arquivado ? ` <span class="muted">· arquivado</span>` : ""}</b>
-          <span>${esc([a.titulo, !a.folhas ? "Sem folhas" : a.folhas > 1 ? `${int(a.folhas)} folhas` : "", a.atualizada ? dataCurta(a.atualizada) : ""].filter(Boolean).join(" · "))}</span>
-          ${a.trecho ? `<span class="atr">${esc(a.trecho)}</span>` : ""}</span>
-        ${S.memoriaPainel ? ic("chev") : ""}</button></li>`).join("")}</ul>`;
+          <span>${esc([!a.folhas ? "Sem folhas" : a.folhas > 1 ? `${int(a.folhas)} folhas` : "1 folha", a.atualizada ? dataCurta(a.atualizada) : ""].filter(Boolean).join(" · "))}</span></span>
+        ${S.memoriaPainel ? ic("chev") : ""}</button>
+        ${a.titulo || texto ? `<div class="folha${longa ? " longa" : ""}" id="folha-${k}">${a.titulo ? `<b class="folha-t">${esc(a.titulo)}</b>` : ""}${texto ? `<p class="folha-x">${esc(texto)}</p>` : ""}</div>
+        ${longa ? `<button type="button" class="link folha-toda" data-act="folha-toda" aria-expanded="false" aria-controls="folha-${k}">${ic("chev")}<span>Ler tudo</span></button>` : ""}` : ""}</li>`;
+    }).join("")}</ul>`;
+  }
+  /** O Ler tudo de uma folha longa: abre e fecha o resto do texto. */
+  function folhaToda(b) {
+    const f = b.closest(".anota") && $(".folha", b.closest(".anota"));
+    if (!f) return;
+    const toda = f.classList.toggle("toda");
+    b.setAttribute("aria-expanded", toda ? "true" : "false");
+    $("span", b).textContent = toda ? "Ler menos" : "Ler tudo";
   }
   function paintAnotacoes(it) {
     const el = sheet && sheet.itemId === it.id ? $('[data-slot="anotacoes-lista"]', sheet.dlg) : null;
@@ -5260,19 +5296,26 @@ function recusar(campo, win = window) {
      (o contrato do Adicionar pelo CorrerIA, ResolvIA 2.139.0, que já abre com este item escolhido). Ela avisa pronto, salvo
      e fechou; o X dela, o Voltar, o Esc e o toque fora daqui mandam o fechar (com uma mudança, ela pergunta se salva). Sem
      a tela, ou sem o pronto em 10 s, a janela daqui (openTarefaNova). */
-  function openNovoResolvia(it) {
-    const url = `${S.resolviaTela}/?novo=item&janela=1&equipamento=${encodeURIComponent(it.id)}`;
+  /* 1.156.0: com a tarefa (t), a janela dela no ResolvIA 2.140.0: <tela>/?novo=item&janela=1&editar=<uid ou nome>&lista=<todo.x>;
+     o salvo vem depois de mudar, resolver ou apagar, e a lista daqui vem de novo. */
+  function openNovoResolvia(it, t = null) {
+    const url = t ? `${S.resolviaTela}/?novo=item&janela=1&editar=${encodeURIComponent(t.uid || t.tarefa)}&lista=${encodeURIComponent(t.lista)}`
+      : `${S.resolviaTela}/?novo=item&janela=1&equipamento=${encodeURIComponent(it.id)}`;
+    const rotulo = t ? "Tarefa no ResolvIA" : "Nova tarefa no ResolvIA";
     const est = { pronto: false, fim: false };
     let entry = null;
     const fim = (salvo, nome) => {
       if (est.fim) return;
       est.fim = true;
       requestClose(entry, { force: true });
-      if (salvo) { toast(nome ? `Tarefa criada no ResolvIA: ${nome}` : "Tarefa criada no ResolvIA"); loadTarefas(it, true); }
+      if (salvo) {
+        toast(t ? `Tarefa salva no ResolvIA: ${nome || t.tarefa}` : nome ? `Tarefa criada no ResolvIA: ${nome}` : "Tarefa criada no ResolvIA");
+        loadTarefas(it, true);
+      }
     };
     entry = openDialog({
-      cls: "modal rv-quadro", label: "Nova tarefa no ResolvIA",
-      html: `<div class="rv-espera" aria-hidden="true">${ic("hourglass")}<span>Abrindo o ResolvIA…</span></div><iframe title="Nova tarefa no ResolvIA" src="${esc(url)}"></iframe>`,
+      cls: "modal rv-quadro", label: rotulo,
+      html: `<div class="rv-espera" aria-hidden="true">${ic("hourglass")}<span>Abrindo o ResolvIA…</span></div><iframe title="${rotulo}" src="${esc(url)}"></iframe>`,
       // fechar por aqui é pedir à janela do ResolvIA (ela fecha e avisa); antes do pronto, fecha direto
       guard: () => { if (!est.pronto || est.fim) return true; quadro.contentWindow.postMessage({ novo: "fechar" }, location.origin); return false; },
       onClose: () => { est.fim = true; window.removeEventListener("message", ouvir); clearTimeout(tempo); },
@@ -5285,7 +5328,11 @@ function recusar(campo, win = window) {
       else if (e.data.novo === "fechou") fim(false);
     };
     window.addEventListener("message", ouvir);
-    const tempo = setTimeout(() => { if (!est.pronto && !est.fim) { fim(false); openTarefaNova(it); } }, 10000);
+    const tempo = setTimeout(() => {
+      if (est.pronto || est.fim) return;
+      fim(false);
+      if (t) toast("O ResolvIA não abriu. Tente de novo."); else openTarefaNova(it);
+    }, 10000);
   }
   function openTarefaNova(it) {
     const entry = openDialog({
@@ -7276,7 +7323,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "bens-agrupar": LS.set("bens-agrupar", b.dataset.v); renderView(false); break;
       case "item-dup": if (item) openEditor({ dup: item }); break;
       case "anotacao-abrir": abrirAnotacao(b.dataset.bloco); break;
+      case "folha-toda": folhaToda(b); break;
       case "tarefa-nova": if (item) { if (S.resolviaTela) openNovoResolvia(item); else openTarefaNova(item); } break;
+      case "tarefa-concluir": if (item) concluirTarefa(item, +b.dataset.k); break;
+      case "tarefa-abrir": { const t = item && TAREFAS.id === item.id && TAREFAS.st && TAREFAS.st.lista ? TAREFAS.st.lista[+b.dataset.k] : null; if (t && S.resolviaTela) openNovoResolvia(item, t); break; }
       case "copy-field": copyField(b.dataset.target); break;
       case "item-move": if (item) moveItem(item); break;
       case "item-delete": if (item) deleteItem(item); break;

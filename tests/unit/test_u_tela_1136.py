@@ -35,12 +35,12 @@ class Tela1136(unittest.TestCase):
         self.assertIn(".side-room[hidden], .side-vazio[hidden] { display: none !important; }", self.css)
 
     def test_abrir_tudo_na_linha_da_contagem(self):
-        self.assertIn('</span>${dobrarGrupos("#results")}${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">', self.js)
-        self.assertIn('</span>${dobrarGrupos(".mscreen.cons")}<button type="button" class="sel-go" data-act="sel-start">', self.js)
-        # 1.140.0: em Vendas, o Selecionar também, à direita do Fechar tudo
-        self.assertIn('</span>${como ? dobrarGrupos(".mscreen.vendas") : ""}<button type="button" class="sel-go" data-act="sel-start">', self.js)
-        for tela in ('campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.")',
-                     'campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.")'):
+        # 1.148.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"):
+        # saiu da linha da contagem e foi para a linha da busca
+        self.assertRegex(self.js, r'</form>\s+\$\{dobrarGrupos\("#results"\)\}\s+</div>')
+        self.assertIn('<span class="ssum-n">${plural(list.length, "item", "itens")}${soCons ? "" : ` · <b>${moneyR(sum)}</b>`}</span>${pickable.length ? `<button type="button" class="sel-go"', self.js)
+        for tela in ('campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.", dobrarGrupos(".mscreen.cons"))',
+                     'campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.", dobrarGrupos(".mscreen.vendas"))'):
             self.assertIn(tela, self.js)
         self.assertNotIn('${dobrarGrupos("#results") /*', self.js)
         self.assertIn(".ssum > .dobrar-tudo { flex: none; margin: -8px 4px -8px auto; }", self.css)

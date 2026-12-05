@@ -1994,6 +1994,9 @@ def resolvia_tarefas(item_id: str) -> list:
                     x["prazo"] = prazo
                 continue
             vistas[k] = {"lista": eid, "nome_lista": nomes.get(eid, eid), "tarefa": str(t.get("summary") or ""), "prazo": prazo}
+            uid = str(t.get("uid") or "")
+            if uid:  # 1.156.0: o ResolvIA abre a janela da tarefa por ele, e o Concluir a marca por ele
+                vistas[k]["uid"] = uid
             out.append(vistas[k])
     return sorted(out, key=lambda x: (not x["prazo"], x["prazo"], fold(x["tarefa"])))
 
@@ -2050,6 +2053,22 @@ def resolvia_nova(body: dict, user=None) -> dict:
         ligada = False
     log.info("tarefa no ResolvIA: %s em %s (%s)%s%s", tarefa, lista["id"], it["id"], " (já existia)" if existe else "", f" por {user}" if user else "")
     return {"ok": True, "tarefa": tarefa, "lista": lista["id"], "nome_lista": lista["nome"], "ligada": ligada, "ja_existia": bool(existe)}
+
+
+def resolvia_concluir(body: dict, user=None) -> dict:
+    """1.156.0 (o dono: "e também poder ao lado da tarefa marcar como concluida"): marca como concluída uma das tarefas
+    abertas ligadas ao item (todo.update_item, status completed), pelo uid ou, sem ele, pelo nome. Só uma tarefa que o
+    resolvia_tarefas mostra: a lista e a tarefa vêm dele. A repetição e os pontos são do ResolvIA, que vê a mudança."""
+    if not resolvia_on():
+        raise ApiError(409, "Ligue Usar equipamentos no ResolvIA para ver as tarefas daqui.")
+    item = str(body.get("item") or "")
+    lista, uid, nome = str(body.get("lista") or ""), str(body.get("uid") or ""), str(body.get("tarefa") or "")
+    t = next((x for x in resolvia_tarefas(item) if x["lista"] == lista and ((uid and x.get("uid") == uid) or (not uid and x["tarefa"] == nome))), None)
+    if not t:
+        raise ApiError(404, "Essa tarefa não está mais aberta.")
+    ha_request("POST", "/services/todo/update_item", {"entity_id": lista, "item": t.get("uid") or t["tarefa"], "status": "completed"})
+    log.info("tarefa concluída no ResolvIA: %s em %s (%s)%s", t["tarefa"], lista, item, f" por {user}" if user else "")
+    return {"ok": True, "tarefa": t["tarefa"], "nome_lista": t["nome_lista"]}
 
 
 # ---------------------------------------------------------------------------
@@ -2211,6 +2230,8 @@ def memoria_anotacoes(out: dict) -> list:
                       "cor": a.get("cor") if a.get("cor") in MEMORIA_CORES else "",
                       "folhas": n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else 0,
                       "titulo": txt(a.get("titulo"), 120), "trecho": txt(a.get("trecho"), 160),
+                      # 1.156.0 (o MemorIA 1.88.0): o texto da folha, com as linhas, para ler aqui como num caderno
+                      "texto": "\n".join(" ".join(l.split()) for l in str(a.get("texto") or "").replace("\r", "").split("\n"))[:4000].strip(),
                       "atualizada": a.get("atualizada")[:10] if isinstance(a.get("atualizada"), str) and re.match(r"\d{4}-\d{2}-\d{2}", a.get("atualizada")) else "",
                       "arquivado": a.get("arquivado") is True})
     return lista
@@ -2238,6 +2259,10 @@ def r_resolvia_tarefas(h, query):
 
 def r_resolvia_nova(h, query):
     h.send_json(resolvia_nova(h.read_body() or {}, h.user()))
+
+
+def r_resolvia_concluir(h, query):
+    h.send_json(resolvia_concluir(h.read_body() or {}, h.user()))
 
 
 def bens_enabled() -> bool:
@@ -7011,6 +7036,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/resolvia/listas", r_resolvia_listas),
     ("GET", r"/api/resolvia/tarefas", r_resolvia_tarefas),
     ("POST", r"/api/resolvia/tarefa", r_resolvia_nova),
+    ("POST", r"/api/resolvia/concluir", r_resolvia_concluir),
     ("GET", r"/api/rev", r_rev),
     ("GET", r"/api/health", r_health),
     ("GET", r"/api/integracao/comodos", r_integracao_comodos),

@@ -235,6 +235,13 @@ FERRAMENTAS = [
      "entrada": _obj({"id": _ITEM, "tarefa": {"type": "string", "description": "O nome da tarefa."},
                       "lista": {"type": "string", "description": "O nome ou o id (todo.…) da lista do ResolvIA; com uma lista só, não precisa."},
                       "prazo": {"type": "string", "description": "AAAA-MM-DD (opcional; só numa lista com prazo)."}}, ["id", "tarefa"])},
+    # 1.156.0 (o dono: "e também poder ao lado da tarefa marcar como concluida"): o Concluir das Tarefas no ResolvIA da ficha
+    {"nome": "concluir_tarefa_do_item", "titulo": "Concluir tarefa do item", "grava": True,
+     "descricao": "Marca como concluída uma tarefa aberta no ResolvIA ligada a um item (como o ✓ das Tarefas da ficha). As tarefas "
+                  "estão em inventario_tarefas_do_item. A repetição e os pontos seguem as regras do ResolvIA.",
+     "entrada": _obj({"id": _ITEM, "tarefa": {"type": "string", "description": "O nome da tarefa (sem acento nem maiúscula também vale)."},
+                      "lista": {"type": "string", "description": "O nome ou o id (todo.…) da lista, quando há tarefas com esse nome em mais de uma."}},
+                     ["id", "tarefa"])},
     {"nome": "apagar_item", "titulo": "Apagar item", "grava": True, "apaga": True,
      "descricao": "Tira um item do inventário. Devolve os dados dele, para cadastrar de novo se foi engano (as fotos não voltam).",
      "entrada": _obj({"id": _ID}, ["id"])},
@@ -771,6 +778,23 @@ def _criar_tarefa_do_item(srv, a, quem) -> str:
     return (f"{'A tarefa já existia' if r['ja_existia'] else 'Tarefa criada'} em {r['nome_lista']}: {r['tarefa']}"
             + (f", para {srv.dia_br(a['prazo'])}" if a.get("prazo") and not r["ja_existia"] else "") + f", ligada a {it.get('name')}."
             + ("" if r["ligada"] else " A tarefa está na lista, mas não ficou ligada ao item (o Home Assistant não respondeu)."))
+
+
+def _concluir_tarefa_do_item(srv, a, quem) -> str:
+    """1.156.0: o ✓ das Tarefas no ResolvIA da ficha (resolvia_concluir), achando a tarefa pelo nome (e a lista)."""
+    it = _item_das_tarefas(srv, a)
+    ts = srv.resolvia_tarefas(it["id"])
+    n, v = srv.fold(" ".join(str(a.get("tarefa") or "").split())), " ".join(str(a.get("lista") or "").split())
+    achadas = [t for t in ts if srv.fold(t["tarefa"]) == n] or [t for t in ts if n and n in srv.fold(t["tarefa"])]
+    if v:
+        lv = srv.fold(v)
+        achadas = [t for t in achadas if t["lista"] == v or srv.fold(t["nome_lista"]) == lv]
+    if len(achadas) != 1:
+        abertas = "; ".join(f"{t['tarefa']} ({t['nome_lista']})" for t in ts) or "nenhuma"
+        raise ErroFerramenta(("Diga a lista" if achadas else "Tarefa não encontrada") + ". As tarefas abertas do item: " + abertas + ".")
+    t = achadas[0]
+    r = srv.resolvia_concluir({"item": it["id"], "lista": t["lista"], "uid": t.get("uid") or "", "tarefa": t["tarefa"]}, quem)
+    return f"Tarefa concluída em {r['nome_lista']}: {r['tarefa']} ({it.get('name')})."
 
 
 GARANTIA_OFF = "A garantia está desligada. Para usar, ligue Controlar garantia em Mais › Configurações › Opções (ou mudar_opcoes com garantia)."
@@ -1965,8 +1989,10 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None) -> str:
             return _fipe(srv, a)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
-    if nome in ("tarefas_do_item", "criar_tarefa_do_item"):  # 1.113.0: falam com o Home Assistant, fora da trava do Store
+    if nome in ("tarefas_do_item", "criar_tarefa_do_item", "concluir_tarefa_do_item"):  # 1.113.0: falam com o Home Assistant, fora da trava do Store
         try:
+            if nome == "concluir_tarefa_do_item":
+                return _concluir_tarefa_do_item(srv, a, quem)
             return _tarefas_do_item(srv, a) if nome == "tarefas_do_item" else _criar_tarefa_do_item(srv, a, quem)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
