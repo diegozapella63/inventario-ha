@@ -212,7 +212,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Opção desligada some de tudo** (o dono: "se eu nem controlo prazos não pode aparecer as opções de prazo no buscar,
   agrupar"): o que depende de uma opção desligada (Controlar prazos, Usar cômodos, Usar bens…) some também dos filtros,
   do Agrupar por, dos grupos, das etiquetas, dos campos das janelas, do Alterar e dos relatórios; ligada de novo, volta.
-- Abas que não cabem na largura: a ponta de onde há mais some aos poucos, com uma seta.
+- **Abas** (as das Configurações e as de outras telas; o dono: "Padronizar em todos os apps da tela de config o padrão ali
+  do correria"): uma barra só, como no CorrerIA: o fundo cinza, a borda fina e os cantos arredondados; as abas sem borda e
+  a escolhida um tom acima, com a letra mais forte, sem a cor do app. Abas não são escolhas em botões. As que não cabem na
+  largura: a ponta de onde há mais some aos poucos, com uma seta.
 - **Inativos no fim, recolhidos**: o que está inativo, cancelado, arquivado ou ignorado de propósito fica numa seção no
   fim da lista, fechada, com o nome e a contagem (**Arquivados (3)**); abre num toque.
 
@@ -280,7 +283,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Escolhas em botões** (o dono, com o print do O placar fecha: "colocar os botões no modelo padrão, isso tem que estar no
   nosso padroes.md, esse jeito sem borda não fica bom"; à pergunta, "Em todo lugar"): toda escolha em botões (as dos
   campos, o Tema, o Agrupar por, uma barra de duas ou três opções) é feita de botões com a borda, do mesmo tamanho, lado
-  a lado; a marcada fica cheia na cor do app. Nunca a barra cinza com a escolhida em branco. A grade estica até a borda do
+  a lado; a marcada fica cheia na cor do app. Nunca a barra cinza com a escolhida em branco (essa é só das **Abas**). A grade estica até a borda do
   campo, sem vão no fim da linha (o dono: "deveriam ter as larguras padrões dos outros apps para ocupar a largura da
   tela"). As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
   participa… não fica com os botões na largura grande da tela?").
