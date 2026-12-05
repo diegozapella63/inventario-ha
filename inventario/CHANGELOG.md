@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.151.2
+
+- Na janela **Vendido** (e nas outras com um texto no alto), o texto fica com o mesmo vão dos campos.
+- Nas escolhas com ícone (Hoje, Ontem, Lançar, a Garantia até), o ícone não fica mais colado no nome.
+
 ## 1.151.1
 
 - A ficha do item não mostra mais o **Cadastrado** e o **Alterado**.

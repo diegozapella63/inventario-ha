@@ -1016,6 +1016,8 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
 /* editor */
 .form { display: grid; gap: 18px; }
+/* 1.151.2 (o dono, com o print do Vendido: "Espaçamentos"): o parágrafo solto num formulário fica só com o vão da grade (18 px) */
+.form > p { margin: 0; }
 .form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .form .row3 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (min-width: 560px) { .form .row3 { grid-template-columns: 110px 1fr; } }
@@ -1065,7 +1067,7 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 /* a lista do ResolvIA: a bolinha na cor de lá; escolhida, o fundo na cor dela */
 .lchip { gap: 8px; }
 .tn-app { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 14px; }
-.chip[data-outra] { gap: 6px; }
+.chip[data-outra], .chip:has(> .ic) { gap: 6px; } /* 1.151.2: o ícone de toda escolha com o vão do Outra data (o Hoje, o Lançar, a Garantia) */
 /* Outra data: o mês, no visual do app */
 .tcal { margin-top: 10px; padding: 8px 8px 10px; border: 1px solid var(--line-2); border-radius: 16px; background: var(--surface); }
 .tcal-h { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
