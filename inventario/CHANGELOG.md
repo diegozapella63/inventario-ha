@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.149.1
+
+- Em Mais, as linhas das Vendas e das Categorias dizem para que serve cada tela, como as outras linhas.
+
 ## 1.149.0
 
 - Os espaços entre as partes de cada tela ficaram iguais: 18 px entre um bloco e outro (o título, a busca, o cartão dos Filtros e do Agrupar por, as abas, os cartões e os grupos), no celular e no computador.

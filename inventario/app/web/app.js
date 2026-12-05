@@ -2525,10 +2525,10 @@ function recusar(campo, win = window) {
       itensOn() && mainTab() !== "rooms" && ["#/comodos", "rooms", "Cômodos", "Os cômodos e o que há neles."], // 1.126.0
       bensOn() && mainTab() !== "bens" && ["#/bens", "home", "Bens", "Casa, terreno, carro: o que fica fora de casa."],
       consOn() && mainTab() !== "cons" && ["#/consumiveis", "drop", "Consumíveis", "Pasta térmica, creme, pilhas: o que se gasta."],
-      ["#/vendas", "tag", "Vendas", aVenda().length ? `${plural(aVenda().length, "item à venda", "itens à venda")}.` : "O que está à venda e o que já foi vendido."],
+      ["#/vendas", "tag", "Vendas", "O que está à venda e o que já foi vendido."], // 1.149.1: a linha diz o que é a tela, não quantos
       ["#/graficos", "bars", "Gráficos", "Cômodos, categorias e itens que mais valem."],
       pesqOn() && ["#/pesquisas", "spark", "Pesquisas da IA", pesqDesc()],
-      ["#/categorias", "grid", "Categorias", "O nome e a cor de cada uma."],
+      ["#/categorias", "grid", "Categorias", "Para agrupar os itens, cada uma com a sua cor."],
       ["#/relatorio", "report", "Relatório do inventário", repItens() ? `Por cômodo, com ${LS.get("reportPhotos", true) ? "fotos e " : ""}gráficos. Baixa em PDF.` : "Os números e os gráficos. Baixa em PDF."], // sem Mostrar fotos, não promete fotos; sem Mostrar itens, nem os cômodos
       ["#/config", "gear", "Configurações", "Integrações, dados e backup, aparência e opções."],
       ["#/sobre", "info", "Sobre", "CorrerIA Code, os apps e o GitHub."],
