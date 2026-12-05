@@ -293,7 +293,7 @@ FERRAMENTAS = [
     # pessoa mandou na conversa vira um item. `anexo` diz ao CorrerIA que esta ferramenta recebe o arquivo (ele manda em
     # `anexo`, fora dos argumentos). Sem o nome, a IA daqui lê a foto, como o Digitalizar com IA da tela.
     {"nome": "cadastrar_por_foto", "titulo": "Cadastrar pela foto", "grava": True, "anexo": ["image/jpeg"],
-     "descricao": "Cadastra UM item a partir da foto que a pessoa mandou na conversa: a foto fica no item e, se você não "
+     "descricao": "Cadastra UM item a partir da foto que a pessoa mandou na conversa: a foto (ou as fotos, até 6) fica no item e, se você não "
                   "souber o nome, não mande nome: a IA do InventarIA lê a foto (o nome, o que é, a categoria). Use sempre "
                   "que a pessoa manda uma foto e pede para cadastrar, adicionar ou pôr no inventário ou nos consumíveis. "
                   "Num consumível, comodo \"Consumíveis\" com duracao_dias (6 meses = 180) e, se for de um cômodo, usado_em.",
@@ -303,7 +303,7 @@ FERRAMENTAS = [
     # 1.93.0 (o dono: "todos os apps que tenham as funções de PDF ou imagem ou foto funcionem no correria/rondas"): as outras
     # duas funções de foto da tela: a foto num item que já existe e o Digitalizar com IA de várias coisas numa foto só
     {"nome": "anexar_foto", "titulo": "Pôr a foto no item", "grava": True, "anexo": ["image/jpeg"],
-     "descricao": "Guarda num item que já existe a foto que a pessoa acabou de mandar na conversa (a nota, o estado, a "
+     "descricao": "Guarda num item que já existe as fotos que a pessoa acabou de mandar na conversa (a nota, o estado, a "
                   "etiqueta). Ache o item antes, com inventario_buscar_itens. Só serve logo depois de a pessoa mandar a foto.",
      "entrada": _obj({"id": {"type": "string", "description": "O id ou o código do item (SAL-003)."},
                       "comodo": {"type": "string", "description": "Sem o id: a foto vai para as fotos deste cômodo (1.116.0)."}})},
@@ -1975,12 +1975,14 @@ def conferir_argumentos(nome, argumentos) -> dict:
     return argumentos
 
 
-def _por_foto(srv, a, quem, anexo) -> str:
+def _por_foto(srv, a, quem, anexo, anexos=None) -> str:
     """A foto da conversa vira um item: guarda a foto, lê com a IA daqui se faltar o nome (fora da trava do Store: a
-    leitura demora) e cadastra pelas regras do cadastrar_itens, com a foto no item."""
+    leitura demora) e cadastra pelas regras do cadastrar_itens, com a foto no item. 1.158.0: todas as fotos da mensagem
+    ficam no item (a IA lê a primeira)."""
     cons = a.get("duracao_dias") not in (None, 0) or a.get("usado_em") not in (None, "") or srv.fold(str(a.get("comodo") or "")) in ("consumiveis", "consumivel")
     item = {k: a[k] for k in ("nome", "valor", "categoria", "duracao_dias", "usado_em", "detalhes", "zona") if a.get(k) not in (None, "")}
-    arquivo = _foto_do_anexo(srv, anexo)
+    arquivos = _fotos_dos_anexos(srv, anexo, anexos, MAX_FOTOS_ITEM)
+    arquivo = arquivos[0]
     if not item.get("nome"):
         if not srv.ai_enabled():
             raise ErroFerramenta("A foto chegou, mas a IA do InventarIA está desligada e não dá para ler o que é. Pergunte o nome do item e chame de novo com nome.")
@@ -1995,7 +1997,7 @@ def _por_foto(srv, a, quem, anexo) -> str:
         if lidos[0].get("cat"):
             item.setdefault("categoria", lidos[0]["cat"])
     with srv.STORE.lock:
-        return _cadastrar(srv, {"comodo": a.get("comodo"), "itens": [item]}, quem, fotos=[arquivo])
+        return _cadastrar(srv, {"comodo": a.get("comodo"), "itens": [item]}, quem, fotos=arquivos)
 
 
 def _foto_do_anexo(srv, anexo) -> str:
@@ -2007,9 +2009,21 @@ def _foto_do_anexo(srv, anexo) -> str:
     return srv.save_photo({"full": b64})["file"]
 
 
-def _anexar_foto(srv, a, quem, anexo) -> str:
+# 1.158.0 (o dono, no CorrerIA: "mandei imagens mas não salvou as imagens"): todas as fotos da mensagem, até o que cabe
+MAX_FOTOS_ITEM = 12
+
+
+def _fotos_dos_anexos(srv, anexo, anexos, cabem) -> list:
+    """As fotos que vieram do CorrerIA (anexos, todas; ou só o anexo), guardadas: os nomes dos arquivos, até `cabem`."""
+    lista = [x for x in (anexos if isinstance(anexos, list) and anexos else [anexo]) if isinstance(x, dict)][:6]
+    if not lista:
+        return [_foto_do_anexo(srv, None)]
+    return [_foto_do_anexo(srv, x) for x in lista[:max(1, cabem)]]
+
+
+def _anexar_foto(srv, a, quem, anexo, anexos=None) -> str:
     """1.93.0: a foto da conversa num item que já existe (como o Adicionar foto da ficha); 1.116.0: ou num cômodo (comodo,
-    sem o id), como o Adicionar foto do Editar cômodo."""
+    sem o id), como o Adicionar foto do Editar cômodo. 1.158.0: todas as fotos da mensagem."""
     if not str(a.get("id") or "").strip():
         if not str(a.get("comodo") or "").strip():
             raise ErroFerramenta("Diga o item (id) ou o cômodo (comodo).")
@@ -2017,16 +2031,25 @@ def _anexar_foto(srv, a, quem, anexo) -> str:
             room = _achar_comodo(srv, a.get("comodo"))
             if isinstance(room, str) or _area(room):
                 raise ErroFerramenta("A foto vai para um cômodo da casa, não para uma área do app.")
-            arquivo = _foto_do_anexo(srv, anexo)
-            room = srv.STORE.add_room_photo(room["id"], {"file": arquivo})
+            arquivos = _fotos_dos_anexos(srv, anexo, anexos, 6)
+            for arquivo in arquivos:
+                room = srv.STORE.add_room_photo(room["id"], {"file": arquivo})
             n = len(room.get("photos") or [])
-            return f"Foto guardada no cômodo {room.get('name')}: agora {'tem 1 foto' if n == 1 else f'tem {n} fotos'}."
+            return (f"{'Foto guardada' if len(arquivos) == 1 else f'{len(arquivos)} fotos guardadas'} no cômodo {room.get('name')}: "
+                    f"agora {'tem 1 foto' if n == 1 else f'tem {n} fotos'}.")
     with srv.STORE.lock:
         it = _achar_item(srv, a.get("id"))
-        arquivo = _foto_do_anexo(srv, anexo)
-        fotos = list(it.get("photos") or []) + [arquivo]
+        antes = list(it.get("photos") or [])
+        if len(antes) >= MAX_FOTOS_ITEM:
+            raise ErroFerramenta(f"{it.get('name')} já tem {MAX_FOTOS_ITEM} fotos, o máximo. Tire uma pela tela do InventarIA antes.")
+        vieram = len([x for x in (anexos if isinstance(anexos, list) and anexos else [anexo]) if isinstance(x, dict)][:6])
+        arquivos = _fotos_dos_anexos(srv, anexo, anexos, MAX_FOTOS_ITEM - len(antes))
+        fotos = antes + arquivos
         srv.STORE.update_item(it["id"], {"photos": fotos}, quem)
-        return f"Foto guardada em {it.get('name')} ({srv.STORE.tag(it)}): agora {'tem 1 foto' if len(fotos) == 1 else f'tem {len(fotos)} fotos'}."
+        sobra = vieram - len(arquivos)
+        return (f"{'Foto guardada' if len(arquivos) == 1 else f'{len(arquivos)} fotos guardadas'} em {it.get('name')} ({srv.STORE.tag(it)}): "
+                f"agora {'tem 1 foto' if len(fotos) == 1 else f'tem {len(fotos)} fotos'}."
+                + (f" {sobra} não {'coube' if sobra == 1 else 'couberam'} (até {MAX_FOTOS_ITEM} por item)." if sobra > 0 else ""))
 
 
 def _ler_arquivo(srv, a, anexo) -> str:
@@ -2082,7 +2105,7 @@ def _ler_arquivo(srv, a, anexo) -> str:
             + "\nNada foi cadastrado. Mostre à pessoa e cadastre com inventario_cadastrar_itens os que ela quiser (o valor é ela quem diz).")
 
 
-def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None) -> str:
+def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=None) -> str:
     """Roda a ferramenta (as de gravar mudam o inventário pelo Store, que grava, sobe a rev e faz a versão automática)."""
     a = conferir_argumentos(nome, argumentos)
     quem = _quem(pessoa, cliente)
@@ -2125,7 +2148,9 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None) -> str:
         try:
             if nome == "substituir_por_foto":
                 return _substituir_por_foto(srv, a, quem, anexo)
-            return _por_foto(srv, a, quem, anexo) if nome == "cadastrar_por_foto" else _anexar_foto(srv, a, quem, anexo) if nome == "anexar_foto" else _ler_arquivo(srv, a, anexo)
+            if nome == "cadastrar_por_foto":
+                return _por_foto(srv, a, quem, anexo, anexos)
+            return _anexar_foto(srv, a, quem, anexo, anexos) if nome == "anexar_foto" else _ler_arquivo(srv, a, anexo)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
     try:

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.158.0
+
+- **Várias fotos pelo CorrerIA**: «põe a foto no item» e «cadastra pela foto» guardam todas as fotos que você mandou de uma vez, não só a última (até 12 por item). Se não couberem todas, o app diz quantas ficaram de fora.
+
 ## 1.157.2
 
 - No celular, os quadros do Resumo do Agora (Itens da casa, Bens, Consumíveis) não cortam mais o nome: quando não cabe, ele vai a duas linhas.

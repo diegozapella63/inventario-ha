@@ -252,7 +252,7 @@ Restaurar, importar e Começar do zero não passam pelo CorrerIA. O item cadastr
 
 **Guardar a foto num item** e **ler várias coisas de uma foto** (1.93.0, com o CorrerIA 1.24.0): mande a foto e peça para guardar num item que já existe, ou para dizer o que há nela (você escolhe o que cadastrar).
 
-**Cadastrar pela foto** (1.92.0, com o CorrerIA 1.23.0): mande a foto de um item ou de um consumível na conversa do CorrerIA e peça para cadastrar. A IA do InventarIA lê a foto (o nome, o que é, a categoria) e a foto fica no item; com a IA desligada aqui, diga o nome junto.
+**Cadastrar pela foto** (1.92.0, com o CorrerIA 1.23.0): mande a foto de um item ou de um consumível na conversa do CorrerIA e peça para cadastrar. A IA do InventarIA lê a foto (o nome, o que é, a categoria) e a foto fica no item; com a IA desligada aqui, diga o nome junto. Desde a 1.158.0 (com o CorrerIA 1.99.0), mandando várias fotos de uma vez, todas ficam no item (até 12); a IA lê a primeira.
 
 ## Memória da IA
 
