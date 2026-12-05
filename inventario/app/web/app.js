@@ -2602,7 +2602,7 @@ function recusar(campo, win = window) {
     </div>
     <article class="report">
       <header class="rcab">${APP_ICON}<div><div class="rapp"><span class="wm">Inventar<b>IA</b></span> · inventário da casa</div>
-        <h1>Relatório do inventário</h1><p class="rmeta">${plural(D.houseCount, "item", "itens")} em ${plural(D.rooms.length, "cômodo", "cômodos")}${deprecOn() ? " · valor de hoje" : ""} · ${when}</p></div></header>
+        <h2 class="rtit">Relatório do inventário</h2><p class="rmeta">${plural(D.houseCount, "item", "itens")} em ${plural(D.rooms.length, "cômodo", "cômodos")}${deprecOn() ? " · valor de hoje" : ""} · ${when}</p></div></header>
       <div class="rtotal">
         <div><span>${nb ? "Na casa" : "Patrimônio"}</span><b>${moneyR(D.houseTotal)}</b></div>
         <div><span>Itens</span><b>${int(D.houseCount)}</b></div>

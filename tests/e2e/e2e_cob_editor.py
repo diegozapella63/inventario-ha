@@ -45,7 +45,7 @@ async def body(r, p):
         t = H({ ...base, room: T.D.bens.id, cat: 'veiculos', fipe: '005340-6' }); res.push(t.includes('Tabela FIPE'));
         t = H({ ...base, room: it('a').room, cat: 'nao', warranty: '2020-01-01', source: 'xx', createdAt: '2026-01-01T10:00:00', updatedAt: '2026-01-02T10:00:00', photos: ['a.jpg'] });
         res.push(t.includes('acabou'), t.includes('Cadastro manual'), t.includes('Alterado'));
-        return res"""), [True, False, True, True, True, True, True, True], "a ficha: o cômodo que não há, a categoria que não há, a garantia que acabou")
+        return res"""), [True, False, True, True, True, True, True, False], "a ficha: o cômodo que não há, a categoria que não há, a garantia que acabou")
 
     # -- o Mover: sem zonas e sem mudar, a zona, o erro, o Desfazer, outro cômodo
     r.eq(await js("""const res = [];

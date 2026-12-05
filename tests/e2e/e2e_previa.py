@@ -62,7 +62,7 @@ async def body(r, p):
     r.eq(await pg.evaluate("[...document.querySelectorAll('.found [data-rf=room]')].map(s => s.value)"), ["cozinha", "cozinha", ""],
          "a IA de exemplo põe cada item no seu cômodo")
     await r.shot(pg, "falar")
-    await pg.click('.dlg-f [data-ct="cancel"]')
+    await pg.click('.dlg-h [data-ct="cancel"]')
     await pg.click('[data-r="1"]')
     await pg.goto(r.base + "#/c/quarto")
     await pg.wait_for_selector(".rhead")
@@ -117,8 +117,8 @@ async def body(r, p):
     # Mais é um menu; Configurações: as abas abrem; exportar explica que é prévia
     await pg.goto(r.base + "#/mais")
     await pg.wait_for_selector(".menu-list")
-    r.eq(await pg.evaluate("[...document.querySelectorAll('.menu-row b')].map(b => b.textContent)"), ["Bens", "Vendas", "Gráficos", "Pesquisas da IA", "Categorias", "Relatório do inventário", "Configurações", "Sobre"],
-         "Mais: o menu")
+    r.eq(await pg.evaluate("[...document.querySelectorAll('.menu-row b')].map(b => b.textContent)"), ["Cômodos", "Bens", "Vendas", "Gráficos", "Pesquisas da IA", "Categorias", "Relatório do inventário", "Configurações", "Sobre"],
+         "Mais: o menu (1.155.0: a aba é Itens, e os Cômodos ficam no Mais)")
     await pg.click('.menu-row[href="#/config"]')
     await pg.wait_for_selector(".more-tabs")
     for k in ("integracoes", "aparencia", "opcoes", "dados"):

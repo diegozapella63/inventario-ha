@@ -29,9 +29,10 @@ async def body(r, p):
 
     # -- a linha da contagem: quantos e a soma, o Fechar tudo e o Selecionar à direita
     r.eq(txt(await pg.inner_text(".mscreen.bens .ssum .ssum-n")), "4 bens · R$ 439.000", "a contagem e a soma dos bens")
-    caixas = await pg.evaluate("""() => ['.ssum .dobrar-tudo', '.ssum .sel-go'].map(s => { const q = document.querySelector('.mscreen.bens ' + s).getBoundingClientRect(); return [q.left, q.top + q.height / 2]; })""")
-    r.check(caixas[0][0] < caixas[1][0] and abs(caixas[0][1] - caixas[1][1]) < 3, f"o Fechar tudo logo antes do Selecionar, na mesma linha ({caixas})")
-    r.eq(await pg.locator(".mscreen.bens .busca-linha .dobrar-tudo").count(), 0, "o Fechar tudo saiu da linha da busca")
+    # 1.148.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar")
+    r.eq(await pg.locator(".mscreen.bens .busca-linha .dobrar-tudo").count(), 1, "o Fechar tudo na linha da busca")
+    r.eq(await pg.locator(".mscreen.bens .ssum .dobrar-tudo").count(), 0, "e não na linha da contagem")
+    r.eq(await pg.locator(".mscreen.bens .ssum .sel-go").count(), 1, "o Selecionar na linha da contagem")
 
     # -- Selecionar: o X, quantos e o Todos; o Alterar embaixo
     await pg.click('.mscreen.bens [data-act="sel-start"]')

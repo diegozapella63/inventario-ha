@@ -1578,7 +1578,7 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 .rcab .rapp { font: 600 13.5px/1.2 var(--font); color: var(--muted); }
 .rcab .wm { font: 700 19px/1 var(--font-c); color: var(--ink); letter-spacing: 0.01em; }
 .rcab .wm b { color: var(--tag-text); }
-.report h1 { margin: 4px 0; font: 700 30px/1.05 var(--font-c); }
+.report .rtit { margin: 4px 0; font: 700 30px/1.05 var(--font-c); }
 .report .rmeta { margin: 0; color: var(--muted); font-size: 13.5px; }
 .rep-graf { display: grid; gap: 8px 48px; margin-top: 18px; --mos-vao: 8px; }
 @media (min-width: 900px) { .rep-graf { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
@@ -2056,6 +2056,9 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .home-resumo > .facts > div:last-child { border-bottom: 0; }
 .home-resumo > .tipos { margin: 4px 0 14px; }
 @media (min-width: 700px) { .home-resumo > .tipos { gap: 10px; } .home-resumo a.tipo { padding: 14px 12px; } .home-resumo a.tipo b { font-size: 14px; } .home-resumo a.tipo .tn { font-size: 30px; } }
+/* 1.157.2: no celular, dentro do Resumo (1.148.0) os quadros ficam mais estreitos; o nome vai a duas linhas em vez de cortar
+   («Itens da casa» cortava no GitHub, com a fonte de lá), e os números ficam alinhados */
+@media (max-width: 480px) { .home-resumo a.tipo b { white-space: normal; min-height: 2.5em; overflow-wrap: anywhere; } }
 
 /* 1.149.0 (o PADROES.md, «Espaçamentos»; o dono: "espaçamentos devem ter um padrão"): entre dois blocos de uma tela, 18 px
    (do título para o primeiro bloco, a busca, o cartão do Filtros e do Agrupar por, as abas, cada cartão); a linha sem

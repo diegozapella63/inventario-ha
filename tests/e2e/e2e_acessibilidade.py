@@ -46,7 +46,7 @@ async def body(r, p):
     r.check(tag.startswith("Patrimônio: R$") and "38 itens" in tag, f"a etiqueta do total é lida como uma frase ({tag})")
 
     # -- telas: nada sem nome, um h1 por tela, a aba certa marcada
-    screens = [("#/", "home"), ("#/buscar?q=mesa", "search"), ("#/comodos", "rooms"), ("#/c/sala", "rooms"), ("#/relatorio", "data"),
+    screens = [("#/", "home"), ("#/buscar?q=mesa", "search"), ("#/comodos", "data"), ("#/c/sala", "data"), ("#/relatorio", "data"),
                ("#/mais", "data"), ("#/graficos", "data"), ("#/novidades", "data"), ("#/categorias", "data"), ("#/config", "data"), ("#/config/integracoes", "data"), ("#/config/aparencia", "data"), ("#/config/opcoes", "data"), ("#/sobre", "data")]
     for h, tab in screens:
         await r.open(pg, h)

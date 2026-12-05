@@ -203,7 +203,7 @@ async def body(r, p):
     await pg.select_option("#f-room", "lavanderia")
     await pg.click('[data-ed="roomphotos"]')
     await pg.wait_for_selector("dialog .pick")
-    await pg.click('dialog[open]:last-of-type .dlg-f [data-x]')
+    await pg.click('dialog[open]:last-of-type .dlg-h [data-x]')  # 1.150.5: sem o Cancelar, o X
     await pg.wait_for_selector("dialog .pick", state="detached")
     r.eq(len(await pg.evaluate(SRCS)), 3, "Cancelar nas fotos do cômodo não muda nada")
     async with pg.expect_file_chooser() as fc:

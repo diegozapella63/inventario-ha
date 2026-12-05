@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.157.2
+
+- No celular, os quadros do Resumo do Agora (Itens da casa, Bens, Consumíveis) não cortam mais o nome: quando não cabe, ele vai a duas linhas.
+- O Relatório tem um título principal só, para quem usa leitor de tela.
+
 ## 1.157.1
 
 - O botão verde das janelas que criam diz **Adicionar**: o item, o bem e o consumível novos (também o duplicado), a **Nova categoria**, o **Novo cômodo** e a **Nova tarefa** no ResolvIA. Numa coisa que já existe, **Salvar** (antes, «Salvar alterações»).

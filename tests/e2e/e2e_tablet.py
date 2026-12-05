@@ -23,12 +23,16 @@ PAGE_CHECK = """(mode) => {
   if (innerWidth > screen.width + 1 || document.documentElement.scrollWidth > innerWidth + 1) bad.push('rolagem para o lado');
   const top = [...document.querySelectorAll('.top-actions .btn')];
   if (top.length < 2 || !top.every(vis)) bad.push('botões do alto escondidos (' + top.length + ')');
-  if (new Set(top.map(b => Math.round(box(b).height))).size > 1 || new Set(top.map(b => Math.round(box(b).top))).size > 1) bad.push('botões do alto desalinhados');
+  // 1.146.0: a caixa do alto quebra a linha quando falta lugar; numa linha, todos alinhados e da mesma altura
+  if (new Set(top.map(b => Math.round(box(b).height))).size > 1) bad.push('botões do alto desalinhados');
+  const linha = (a, b) => Math.abs(box(a).top - box(b).top) < 2;
   for (const b of top) {
     if (b.scrollWidth > b.clientWidth + 2) bad.push('texto cortado: ' + b.textContent.trim());
     if (box(b).right > innerWidth + 1) bad.push('botão do alto fora da tela');
   }
-  for (let i = 1; i < top.length; i++) if (box(top[i]).left < box(top[i - 1]).right - 1) bad.push('botões do alto um sobre o outro');
+  for (let i = 1; i < top.length; i++) {
+    if (linha(top[i], top[i - 1]) ? box(top[i]).left < box(top[i - 1]).right - 1 : box(top[i]).top < box(top[i - 1]).bottom - 1) bad.push('botões do alto um sobre o outro');
+  }
   const tab = document.querySelector('.tabbar'), side = document.querySelector('.side');
   if (mode === 'em pé') {
     if (!vis(tab) || Math.abs(box(tab).bottom - innerHeight) > 1 || tab.querySelectorAll('a, button').length !== 5) bad.push('barra de abas fora do lugar');

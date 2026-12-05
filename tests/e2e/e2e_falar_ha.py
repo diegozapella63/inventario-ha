@@ -88,7 +88,7 @@ async def body(r, p):
     await pg.wait_for_selector(".found li", timeout=15000)
     post = stt_posts(ha)[-1]
     r.eq([post["path"], post["body"]["speech"].rsplit("language=", 1)[1]], [STT + "stt.faster_whisper", "pt"], "o áudio vai para a escolhida, no idioma que ela aceita (pt)")
-    await pg.click('.dlg-f [data-ct="cancel"]')
+    await pg.click('.dlg-h [data-ct="cancel"]')
     await pg.click('[data-r="1"]')
 
     # -- a escolhida saiu do Home Assistant: volta para a do assistente
@@ -101,7 +101,7 @@ async def body(r, p):
     await speak()
     await pg.wait_for_selector(".found li", timeout=15000)
     r.eq(stt_posts(ha)[-1]["path"], STT + "stt.home_assistant_cloud", "e transcreve com a do assistente")
-    await pg.click('.dlg-f [data-ct="cancel"]')
+    await pg.click('.dlg-h [data-ct="cancel"]')
     await pg.click('[data-r="1"]')
     ha.states.append({"entity_id": "stt.faster_whisper", "state": "unknown", "attributes": {"friendly_name": "faster-whisper"}})
     r.api("PUT", "api/settings", {"voice_stt": ""})
@@ -125,7 +125,7 @@ async def body(r, p):
     await speak(start=False)
     await pg.wait_for_selector(".found li", timeout=15000)
     r.check(True, "falar de novo, com a fala para texto de volta, dá certo")
-    await pg.click('.dlg-f [data-ct="cancel"]')
+    await pg.click('.dlg-h [data-ct="cancel"]')
     await pg.click('[data-r="1"]')
 
     # -- áudio curto: nem manda
@@ -151,7 +151,7 @@ async def body(r, p):
     await pg.click('dialog .dlg-f [data-ct="read"]')
     await pg.wait_for_selector(".found li", timeout=15000)
     r.eq(len(stt_posts(ha)), n_stt, "Tentar de novo lê o mesmo texto, sem gravar de novo")
-    await pg.click('.dlg-f [data-ct="cancel"]')
+    await pg.click('.dlg-h [data-ct="cancel"]')
     await pg.click('[data-r="1"]')
     add, lead = await falar_says(pg)
     r.eq(add, "Diga o que tem e quanto vale; a IA separa os itens", "com uma IA pronta, Falar os itens diz que a IA separa")

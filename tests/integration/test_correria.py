@@ -88,7 +88,7 @@ class Correria(ServerCase):
         self.assertTrue(esperar_arquivo(app2.path("share", "correria.json")))
         st, _, out = app2.get("api/integracao/ferramentas", headers=self.h(app2))
         self.assertEqual(st, 200)
-        self.assertEqual(len(out["ferramentas"]), 41)
+        self.assertEqual(len(out["ferramentas"]), 44)
 
     # -- a lista
     def test_lista_no_formato_do_contrato(self):

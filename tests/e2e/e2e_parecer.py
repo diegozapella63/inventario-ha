@@ -67,7 +67,7 @@ async def body(r, p):
     r.eq(corpos, ["{}"], "Os sem parecer: o servidor escolhe os que faltam")
     r.check(all(x[2] == "4" for x in await pg.evaluate(ROWS)), "todos com a nota")
     # 1.108.1 (o dono: "Botão de cancelar e fechar não funciona"): o Cancelar e o X fecham a janela
-    for fecha in ("dialog.modal .dlg-f [data-x]", "dialog.modal .dlg-h [data-x]"):
+    for fecha in ("dialog.modal .dlg-h [data-x]",):  # 1.150.5: o pé sem o Cancelar
         await pg.click('[data-act="par-escolher"]')
         await pg.wait_for_selector("dialog.modal .par-esc .fcheck")
         await pg.click(fecha)

@@ -43,7 +43,7 @@ async def body(r, p):
         nav = await pg.evaluate("[...document.querySelectorAll('.side .nav a')].map(a => a.textContent.trim())")
         r.check(m["side"]["l"] == 0 and m["side"]["w"] == 272 and m["side"]["h"] == m["vh"] and not m["tabbar"] and not m["brandWord"],
                 f"{tag} barra lateral de 272 px na altura toda, sem a barra de abas embaixo nem o nome no alto")
-        r.eq(nav, ["Agora", "Buscar/", "Cômodos", "Bens", "Relatório", "Mais"], f"{tag} as seções na barra lateral, com o atalho / do Buscar")
+        r.eq(nav, ["Agora", "Buscar/", "Itens", "Bens", "Relatório", "Mais"], f"{tag} as seções na barra lateral, com o atalho / do Buscar (1.155.0: Itens no lugar de Cômodos)")
         rooms = await pg.evaluate("[...document.querySelectorAll('.side a.side-room')].map(a => [...a.children].map(c => c.textContent.trim()))")
         r.eq(rooms, want_rooms, f"{tag} os cômodos na ordem da casa, com o código e o valor")
         r.check(await pg.text_content(".side-h span") == "6" and (await pg.text_content(".side-foot")).strip() == f"Versão {d['version']}", f"{tag} quantos cômodos e a versão no pé")
@@ -57,10 +57,10 @@ async def body(r, p):
         # -- Início em duas colunas, com largura máxima
         hero = await pg.evaluate("[document.querySelector('.hero .tagwrap'), document.querySelector('.hero .hero-side')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top)]; })")
         r.check(hero[1][0] > hero[0][1] and abs(hero[0][2] - hero[1][2]) < 80, f"{tag} etiqueta e busca lado a lado ({hero})")
-        secs = await pg.evaluate("[...document.querySelectorAll('#view .sec')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; })")
+        secs = await pg.evaluate("[...document.querySelectorAll('#view .sec:not(.home-resumo)')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; })")
         r.check(len(secs) == 2 and all(s == secs[0] for s in secs), f"{tag} Cômodos e Cadastrados recentemente na largura toda ({secs})")
         if w == 1920:
-            r.check(m["view"]["w"] == 1040 and near(m["view"]["l"] - m["main"]["l"], m["main"]["r"] - m["view"]["r"]), f"{tag} conteúdo com 1040 px, no meio da área ({m['view']})")
+            r.check(m["view"]["w"] > 1500 and m["view"]["l"] == m["main"]["l"] and near(m["view"]["r"], m["main"]["r"]), f"{tag} 1.147.0: o conteúdo na largura toda, sem sobrar os lados ({m['view']}, {m['main']})")
         else:
             r.check(m["view"]["l"] == m["main"]["l"] == 272 and near(m["view"]["r"], m["main"]["r"]), f"{tag} conteúdo ocupa a área ao lado da barra ({m['view']})")
         r.check(not m["scrollX"], f"{tag} sem rolagem para o lado")

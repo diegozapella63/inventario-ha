@@ -89,6 +89,7 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_teclas` | o `teclas.js` no computador: da busca aos resultados com as setas (Home, End, para cima volta ao campo, o Tab e o Shift+Tab saem da lista, o Enter abre), o F2 abre o Adicionar (com uma janela aberta, nada), as setas para cima e para baixo nas escolhas do Cômodo (a linha de baixo, na mesma coluna; nas pontas, o campo de antes ou o seguinte), o F4 toca no Salvar e a dica «Salvar item (F4)» |
 | `e2e_teclado_fora` | o teclado do celular: com o foco num campo de texto, a página em volta do app volta para o começo |
 | `e2e_economia` | Compras no EconomIA na ficha do consumível (um EconomIA de mentira): as linhas, Pôr na lista e Repor |
+| `e2e_memoria_anotacoes` | Anotações no MemorIA na ficha do item (um MemorIA de mentira): o cartão em Integrações desligado de início, os blocos ligados, a folha no papel do bloco e o item sem bloco |
 | `e2e_acessibilidade` | nomes dos botões de ícone, aria-current, janelas com nome, imagens com alt, abas e chaves |
 | `e2e_erros` | servidor fora do ar ao abrir, erro ao gravar sem perder o digitado, resposta lenta |
 | `e2e_boasvindas` | primeiro uso: criar o primeiro cômodo e importar backup |

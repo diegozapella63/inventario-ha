@@ -84,7 +84,7 @@ async def body(r, p):
         T.S.settings = st; await T.loadData(); return res"""), ["bens", "cons", "news", "rooms", "menu", "menu", "menu"], "parseHash das áreas e das Pesquisas (sem a IA, o menu)")
     r.eq(await js("return ['room', 'home', 'search', 'rooms', 'report', 'menu', 'bens', 'cons', 'vendas', 'charts', 'news', 'cats', 'data', 'about', 'zzz']"
                   ".map((name) => T.viewTitle({ name, id: 'nada' }))"),
-         ["Cômodo", "Agora", "Buscar", "Cômodos", "Relatório", "Mais", "Bens", "Consumíveis", "Vendas", "Gráficos", "Pesquisas da IA", "Categorias",
+         ["Cômodo", "Agora", "Buscar", "Cômodos", "Relatório do inventário", "Mais", "Bens", "Consumíveis", "Vendas", "Gráficos", "Pesquisas da IA", "Categorias",
           "Configurações", "Sobre", "InventarIA"], "viewTitle de cada tela")
 
     # o Procurar da barra lateral
@@ -139,7 +139,7 @@ async def body(r, p):
           T.itemRow(v1, { mode: 'venda' }), T.itemRow(v2, { mode: 'venda', acoes: true }), T.itemRow(c3, { acoes: true }), T.itemRow(c2, { mode: 'room' }),
           T.itemRow(v2, { acoes: true }), T.itemRow(v1, { pick: 'off' }), T.roomRow({ id: 'nada', code: 'X', name: 'Vazio' }, 0)];
         T.S.settings = st; await T.loadData();
-        return [/acabou em/.test(html[0]), /Outros/.test(html[1]), /Outros/.test(html[2]), /Pouco uso/.test(html[3]) && /pedido/.test(html[3]),
+        return [/acabou em/.test(html[0]), /Outros/.test(html[1]), /Outros/.test(html[2]), /Pouco uso/.test(html[3]) && /preço de venda/.test(html[3]),
           /valor/.test(html[4]) && /Vendido/.test(html[4]), !/iacts/.test(html[5]), /até/.test(html[6]) || /iv cons/.test(html[6]),
           /3 un/.test(html[7]), /disabled/.test(html[8]), /width:0%/.test(html[9])]"""),
          [True] * 10, "itemRow em cada jeito e roomRow sem total")

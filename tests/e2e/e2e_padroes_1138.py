@@ -69,8 +69,8 @@ async def body(r, p):
     r.eq(cat, [True, True, "rgba(0, 0, 0, 0)"], "o Catalogar com o fundo e o texto do Conversar, sem contorno")
 
     # -- o Agora: o Abrir tudo e o Fechar tudo dos cartões
-    dt = pg.locator(".home-dobrar .dobrar-tudo")
-    r.check(await dt.is_visible(), "no Agora, o Fechar tudo dos cartões")
+    dt = pg.locator(".home-busca .dobrar-tudo")  # 1.148.0: ao lado do Procurar
+    r.check(await dt.is_visible(), "no Agora, o Fechar tudo dos cartões, ao lado do Procurar")
     r.eq((await dt.inner_text()).strip(), "Fechar tudo", "com algum aberto, Fechar tudo")
     await dt.click()
     await pg.wait_for_timeout(200)
@@ -85,7 +85,11 @@ async def body(r, p):
     # 1.142.0: o Abrir tudo e o Fechar tudo foram para a linha da contagem, ao lado do Selecionar; a busca só com mais de 6
     o = [x for x in o[:1] if x != -1] + o[1:]
     r.check(-1 not in o and o == sorted(o), f"a busca, o Agrupar por, as fotos e os grupos, nesta ordem ({o})")
-    r.eq(await pg.locator("#zones .ssum .dobrar-tudo + .sel-go").count(), 1, "o Fechar tudo logo antes do Selecionar")
+    # 1.148.0: com a busca (mais de 6 itens), o Fechar tudo ao lado dela; sem ela, logo antes do Selecionar
+    if await pg.locator('[data-input="room-filter"]').count():
+        r.eq(await pg.locator(".filterbar.busca-linha .dobrar-tudo").count(), 1, "o Fechar tudo ao lado do Procurar")
+    else:
+        r.eq(await pg.locator("#zones .ssum .dobrar-tudo + .sel-go").count(), 1, "o Fechar tudo logo antes do Selecionar")
     r.eq(await pg.locator(".rhead .btn").count(), 0, "embaixo do nome, nenhum botão (o Editar cômodo é o lápis da lista de Cômodos)")
     r.eq([await pg.get_attribute('.top-actions [data-act="item-new"]', "data-room"), await pg.get_attribute('.top-actions [data-act="catalog"]', "data-room")], ["sala", "sala"], "no alto, o Adicionar item e o Catalogar com o cômodo")
     dt = pg.locator("#view .dobrar-tudo")

@@ -93,9 +93,9 @@ async def body(r, p):
 
     # Mais › Vendas: agrupado por cômodo, com a soma pedida
     await r.open(pg, "#/vendas", ".mscreen.vendas .ssum")
-    r.eq(" ".join((await pg.text_content(".vendas .ssum-n")).split()), "2 itens à venda · R$ 1.500 pedidos", "a contagem e a soma pedida")
+    r.eq(" ".join((await pg.text_content(".vendas .ssum-n")).split()), "2 itens à venda · R$ 1.500", "a contagem e a soma pedida")
     r.eq(await pg.evaluate("[...document.querySelectorAll('.vendas .zone h3')].map(h => h.textContent.trim())"), ["Sala de estar"], "de início, agrupado por cômodo")
-    r.check("pedido" in await pg.inner_text(".vendas .ilist"), "a linha diz o preço pedido")
+    r.check("preço de venda" in await pg.inner_text(".vendas .ilist"), "a linha diz o preço de venda (1.150.4)")
     await pg.click('.vendas [data-act="vendas-agrupar"][data-v=""]')
     await pg.wait_for_function("document.querySelectorAll('.vendas .zone').length === 0")
     r.eq(await pg.locator(".vendas .ilist .irow").count(), 2, "sem agrupar, a lista inteira")

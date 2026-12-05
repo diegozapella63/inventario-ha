@@ -111,7 +111,7 @@ async def body(r, p):
     await pg.click(f'{linha(um)} [data-act="linha-venda"]')
     await pg.wait_for_selector("dialog[open] .linha-menu")
     r.eq([txt(x) for x in await pg.locator("dialog[open] .linha-menu .rn").all_inner_texts()],
-         ["Vendido O valor e o dia da venda", "Alterar venda O preço pedido e a observação", "Tirar da venda Continua no inventário"], "C: as três ações, cada uma com uma frase")
+         ["Vendido O valor e o dia da venda", "Alterar venda O preço de venda e a observação", "Tirar da venda Continua no inventário"], "C: as três ações, cada uma com uma frase")
     await r.shot(pg, "C-vendas-menu-384")
     await pg.click('dialog[open] [data-go="venda-por"]')
     await pg.wait_for_selector("dialog.modal [data-vp] #vp-preco")

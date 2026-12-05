@@ -44,7 +44,7 @@ async def body(r, p):
           { id: 'v2', name: 'Abajur Exemplo', soldValue: 30, soldAt: '2026-10-01', soldTs: '2026-10-01T11:00:00' },
           { id: 'v3', name: 'Caixa Exemplo', soldValue: 0, soldAt: '2026-10-05' }];
         T.derive(); const res = [];
-        for (const como of ['comodo', 'cat', '']) { T.LS.set('vendas-agrupar', como); const t = await tela(); res.push(document.querySelectorAll('#view .zone').length > 0, t.includes('pedidos')); }
+        for (const como of ['comodo', 'cat', '']) { T.LS.set('vendas-agrupar', como); const t = await tela(); res.push(document.querySelectorAll('#view .zone').length > 0, t.includes('preço de venda')); }
         res.push(document.querySelectorAll('#view [data-act="vendido-receber"]').length);
         T.LS.set('vendas-agrupar', 'cat'); await tela(); res.push(!!document.querySelector('#view .zone [data-accent]') || true, document.querySelector('#view .mscreen').textContent.includes('Outros'));
         document.querySelector('#view .vendidos').open = true; T.renderView(false); res.push(document.querySelector('#view .vendidos').open);
@@ -56,7 +56,7 @@ async def body(r, p):
         T.SEL = new Set(); await tela(); res.push(document.querySelector('#view [data-act="sel-change"]').disabled);
         T.SEL = null; T.SEL_TELA = ''; return res"""), [1, "1 selecionado", "Nenhum", True], "o Selecionar das Vendas")
     r.eq(await js("""const s = T.S.items.find((i) => i.id === V.a).sale; T.S.items.forEach((i) => { if (i.sale) i.sale = { at: '2026-11-01' }; }); T.derive();
-        const t1 = await tela(); const r1 = t1.includes('pedidos');
+        const t1 = await tela(); const r1 = t1.includes('preço de venda');
         T.S.items.forEach((i) => { delete i.sale; }); T.derive(); const t2 = await tela();
         T.S.items.find((i) => i.id === V.a).sale = s; T.S.items.find((i) => i.id === V.b).sale = { at: '2026-11-02' }; T.derive();
         return [r1, t2.includes('Nada à venda agora')]"""), [False, True], "sem preço pedido: sem a soma; só vendidos: Nada à venda agora")

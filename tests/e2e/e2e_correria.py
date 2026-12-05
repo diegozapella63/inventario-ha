@@ -94,7 +94,8 @@ async def body(r, p):
     await pg.wait_for_selector("dialog.sheet h1")
     props = dict(await pg.evaluate("[...document.querySelectorAll('dialog.sheet .props dt')].map(dt => [dt.textContent.trim(), dt.nextElementSibling.textContent.replace(/\\s+/g, ' ').trim()])"))
     r.eq(props.get("Origem"), "Pelo CorrerIA", "a ficha diz de onde veio")
-    r.check(props.get("Cadastrado", "").endswith("por Ana"), f"e quem cadastrou: a pessoa que conectou ({props.get('Cadastrado')})")
+    r.check("Cadastrado" not in props, f"1.151.1: sem a linha Cadastrado ({list(props)})")
+    r.eq(r.item_named("Rede de descanso").get("createdBy"), "Ana", "quem cadastrou fica guardado: a pessoa que conectou")
     await r.shot(pg, "ficha-pelo-correria")
     await ctx.close()
 

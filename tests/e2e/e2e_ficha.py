@@ -130,7 +130,7 @@ async def body(r, p):
     await r.open(pg, "#/i/sal-002", "dialog.sheet h1")
     r.eq(txt(await pg.text_content("dialog.sheet .ival .unit")), "2 unidades, R$ 45 cada", "quantidade 2: o valor de cada uma")
     props = await pg.evaluate("[...document.querySelectorAll('dialog.sheet .props dt')].map(d => d.textContent)")
-    r.check("Origem" in props and "Cadastrado" in props and "Alterado" not in props, f"nunca alterado: sem a linha Alterado ({props})")
+    r.check("Origem" in props and "Cadastrado" not in props and "Alterado" not in props, f"1.151.1: a ficha sem o Cadastrado e o Alterado ({props})")
     await ctx.close()
 
     # -- computador: painel do lado, botões com o nome
@@ -143,7 +143,7 @@ async def body(r, p):
     r.eq(labels, ["Apagar", "Mover", "Duplicar", "Editar"], "computador: os botões com o nome")
     r.check(await pg.locator(".side, #view").first.is_visible(), "a página continua atrás da ficha")
     props = await pg.evaluate("Object.fromEntries([...document.querySelectorAll('dialog.sheet .props dt')].map(d => [d.textContent, d.nextElementSibling.textContent.trim()]))")
-    r.check(props.get("Cadastrado", "").endswith("por Davi"), f"quem cadastrou aparece ({props.get('Cadastrado')})")
+    r.check("Cadastrado" not in props and "Alterado" not in props, f"1.151.1: no computador também sem o Cadastrado e o Alterado ({list(props)})")
     await r.shot(pg, "pc")
     await pg.click('dialog.sheet [data-act="sheet-close"]')
     await pg.wait_for_selector("dialog.sheet", state="detached", timeout=4000)

@@ -91,7 +91,7 @@ async def body(r, p):
     await pg.click('[data-ct="read"]')
     await pg.wait_for_selector(".found li", timeout=15000)
     r.eq(await pg.locator('[data-ct-in="keep"]').count(), 0, "foto que já é do cômodo: sem Guardar esta foto")
-    await pg.click('.dlg-f [data-ct="cancel"]')
+    await pg.click('.dlg-h [data-ct="cancel"]')
     await pg.click('[data-r="1"]')
     await ctx.close()
 
