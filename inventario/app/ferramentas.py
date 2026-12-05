@@ -1611,34 +1611,40 @@ def _substituir(srv, a, quem) -> str:
     return _substituiu(srv, srv.STORE.substitute(old["id"], corpo, quem))
 
 
-def _substituir_por_foto(srv, a, quem, anexo) -> str:
-    """A foto da conversa no consumível que entra; sem o nome, a IA daqui lê a foto (fora da trava do Store)."""
+def _substituir_por_foto(srv, a, quem, anexo, anexos=None) -> str:
+    """A foto da conversa no consumível que entra; sem o nome, a IA daqui lê a foto (fora da trava do Store). 1.160.1: todas
+    as fotos da mensagem são do que entra (a IA lê a primeira)."""
     with srv.STORE.lock:
         old = _antigo(srv, a.get("antigo"))
         if old.get("archived"):
             raise ErroFerramenta(f"{old.get('name')} já está nos arquivados.")
     dur = _duracao(srv, a["duracao_dias"]) if a.get("duracao_dias") not in (None, 0) else 0
-    arquivo = _foto_do_anexo(srv, anexo)
+    arquivos = _fotos_dos_anexos(srv, anexo, anexos, 6)
     nome, detalhes, cat = " ".join(str(a.get("nome") or "").split()), "", ""
     if not nome:
+        def erro(msg):
+            _sem_arquivos(srv, arquivos)
+            return ErroFerramenta(msg)
         if not srv.ai_enabled():
-            raise ErroFerramenta("A foto chegou, mas a IA do InventarIA está desligada e não dá para ler o que é. Pergunte o nome do produto e chame de novo com nome.")
+            raise erro("A foto chegou, mas a IA do InventarIA está desligada e não dá para ler o que é. Pergunte o nome do produto e chame de novo com nome.")
         try:
-            lidos = srv.ai_identify({"file": arquivo, "mode": "single", "consumivel": True}).get("items") or []
+            lidos = srv.ai_identify({"file": arquivos[0], "mode": "single", "consumivel": True}).get("items") or []
         except srv.ApiError as e:
-            raise ErroFerramenta(f"Não consegui ler a foto ({e.msg}) Pergunte o nome do produto e chame de novo com nome.") from None
+            raise erro(f"Não consegui ler a foto ({e.msg}) Pergunte o nome do produto e chame de novo com nome.") from None
         if not lidos:
-            raise ErroFerramenta("Não reconheci o produto na foto. Pergunte o nome e chame de novo com nome.")
+            raise erro("Não reconheci o produto na foto. Pergunte o nome e chame de novo com nome.")
         nome, detalhes, cat = lidos[0]["name"], lidos[0].get("details") or "", lidos[0].get("cat") or ""
     with srv.STORE.lock:
         achado = _cons_por(srv, nome)
         corpo = {"dur": dur} if dur else {}
         if achado:
             corpo["id"] = achado["id"]
-            if not achado.get("photos"):  # o que já existia fica com a foto só se não tinha nenhuma
-                srv.STORE.update_item(achado["id"], {"photos": [arquivo]}, quem)
+            if not achado.get("photos"):  # o que já existia fica com as fotos só se não tinha nenhuma
+                srv.STORE.update_item(achado["id"], {"photos": arquivos}, quem)
+            else:
+                _sem_arquivos(srv, arquivos)
         else:
-            corpo.update({"name": nome, "details": detalhes, "photos": [arquivo], "source": "ia"})
+            corpo.update({"name": nome, "details": detalhes, "photos": arquivos, "source": "ia"})
             if cat:
                 corpo["cat"] = cat
         return _substituiu(srv, srv.STORE.substitute(old["id"], corpo, quem))
@@ -2321,7 +2327,7 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
     if nome in ("cadastrar_por_foto", "anexar_foto", "ler_arquivo", "substituir_por_foto"):  # as que recebem a foto (a leitura por IA fica fora da trava do Store)
         try:
             if nome == "substituir_por_foto":
-                return _substituir_por_foto(srv, a, quem, anexo)
+                return _substituir_por_foto(srv, a, quem, anexo, anexos)
             if nome == "cadastrar_por_foto":
                 return _por_foto(srv, a, quem, anexo, anexos)
             return _anexar_foto(srv, a, quem, anexo, anexos) if nome == "anexar_foto" else _ler_arquivo(srv, a, anexo, anexos)

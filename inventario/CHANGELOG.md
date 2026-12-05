@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.160.1
+
+- Substituir um consumível pela foto, pelo CorrerIA, guarda todas as fotos que você mandou, não só uma.
+
 ## 1.160.0
 
 - Pelo CorrerIA, várias fotos de coisas diferentes viram itens diferentes, cada um com a sua foto e o seu valor. Antes, as fotos iam todas para o primeiro item.

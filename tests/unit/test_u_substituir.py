@@ -4,6 +4,7 @@ consumíveis"). O Store (archive_item, substitute), o que fica de fora (visible_
 apps), o parecer que fica guardado e as ferramentas do CorrerIA (substituir_consumivel, substituir_por_foto,
 arquivar_consumivel, buscar_itens com arquivados, ver_item, pareceres)."""
 import base64
+import os
 import json
 from unittest import mock
 
@@ -155,6 +156,24 @@ class Ferramentas(Base):
         self.assertIn("voltou dos arquivados", txt)
         self.assertEqual(len(self.store.item(self.sab["id"])["photos"]), 1)
         self.erro("substituir_por_foto", {"antigo": beto["id"], "nome": "X"}, "já está nos arquivados", FOTO)
+
+    def test_1_160_1_pela_foto_com_varias_fotos(self):
+        """1.160.1: todas as fotos da mensagem vão para o que entra (a IA lê a primeira); o que já existia com foto fica com as dele."""
+        fotos = [{"tipo": "image/jpeg", "nome": f"f{k}.jpg", "b64": "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8" + bytes([k]) * 200).decode()}
+                 for k in (1, 2, 3)]
+        lido = {"items": [{"name": "Sabonete Beto", "details": "", "cat": "c-higiene"}]}
+        with mock.patch.object(S, "ai_enabled", return_value=True), mock.patch.object(S, "ai_identify", return_value=lido) as ia:
+            F.chamar(S, "substituir_por_foto", {"antigo": self.sab["id"]}, ANA, "CorrerIA", anexo=fotos[-1], anexos=fotos)
+        beto = next(i for i in self.store.data["items"] if i["name"] == "Sabonete Beto")
+        self.assertEqual(ia.call_count, 1)
+        self.assertEqual(ia.call_args.args[0]["file"], beto["photos"][0], "a IA lê a primeira")
+        self.assertEqual(len(beto["photos"]), 3)
+        antes = set(os.listdir(S.PHOTOS_DIR))
+        F.chamar(S, "substituir_por_foto", {"antigo": self.pilha["id"], "nome": "Sabonete Beto"}, ANA, "CorrerIA", anexo=fotos[-1], anexos=fotos)
+        self.assertEqual(set(os.listdir(S.PHOTOS_DIR)), antes, "já tinha as fotos dele: as novas não ficam")
+        with mock.patch.object(S, "ai_enabled", return_value=False), self.assertRaises(F.ErroFerramenta):
+            F.chamar(S, "substituir_por_foto", {"antigo": beto["id"]}, ANA, "CorrerIA", anexo=fotos[-1], anexos=fotos)
+        self.assertEqual(set(os.listdir(S.PHOTOS_DIR)), antes, "sem ler, as fotos saem")
 
     def test_pela_foto_sem_a_ia_ou_sem_ler(self):
         with mock.patch.object(S, "ai_enabled", return_value=False):
