@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.150.4
+
+- Em **Vendas**, o resumo diz a soma com os centavos («1 item à venda · R$ 19,74»), sem o «pedidos».
+- O preço que você pede por um item se chama **Preço de venda** (era «preço pedido»): na linha, na janela Pôr à venda e no Alterar.
+
 ## 1.150.3
 
 - Nas janelas da categoria, do item e do cômodo, o **Apagar** é só a lixeira, à esquerda, e o **Salvar** ocupa o resto da largura, como nos outros apps.

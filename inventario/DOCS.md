@@ -270,9 +270,9 @@ Quando sai uma versão nova, o Home Assistant mostra **Atualizar** na página do
 
 ## Vendas
 
-Na ficha de um item da casa ou de um bem, o bloco **Venda** tem **Pôr à venda** (com o **Preço pedido** e uma **Observação**, os dois opcionais) e **Vendido**. Um item à venda ganha a etiqueta **À venda** nas listas e aparece em **Mais › Vendas**, que mostra quantos são e a soma dos preços pedidos, agrupados por cômodo ou por categoria. Para vários de uma vez: **Buscar › Selecionar › Alterar › À venda**. Na própria tela de Vendas, o **+** da barra de baixo (ou o **Pôr à venda** com a lista vazia) abre os itens da casa e os bens que não estão à venda, com um campo para procurar; tocar num abre o preço pedido e a observação.
+Na ficha de um item da casa ou de um bem, o bloco **Venda** tem **Pôr à venda** (com o **Preço de venda** e uma **Observação**, os dois opcionais) e **Vendido**. Um item à venda ganha a etiqueta **À venda** nas listas e aparece em **Mais › Vendas**, que mostra quantos são e a soma dos preços de venda, agrupados por cômodo ou por categoria. Para vários de uma vez: **Buscar › Selecionar › Alterar › À venda**. Na própria tela de Vendas, o **+** da barra de baixo (ou o **Pôr à venda** com a lista vazia) abre os itens da casa e os bens que não estão à venda, com um campo para procurar; tocar num abre o preço de venda e a observação.
 
-Na linha de um item (num cômodo, em Bens e em Vendas) também: **Pôr à venda** e, num item à venda, **Vendido**, **Alterar venda** e **Tirar da venda**, com as mesmas janelas; no celular, essas três ficam no **⋯** da linha. Em Vendas, o **Selecionar** (ou segurar o dedo numa linha) marca vários; o **Alterar** muda o preço pedido de todos pelo **Percentual sobre o valor** (o de cada um sai do valor dele), e **Como vão ficar**, no fim, mostra o preço de cada um antes de aplicar.
+Na linha de um item (num cômodo, em Bens e em Vendas) também: **Pôr à venda** e, num item à venda, **Vendido**, **Alterar venda** e **Tirar da venda**, com as mesmas janelas; no celular, essas três ficam no **⋯** da linha. Em Vendas, o **Selecionar** (ou segurar o dedo numa linha) marca vários; o **Alterar** muda o preço de venda de todos pelo **Percentual sobre o valor** (o de cada um sai do valor dele), e **Como vão ficar**, no fim, mostra o preço de cada um antes de aplicar.
 
 **Vendido** pede o valor e o dia da venda. O item sai do inventário (e do patrimônio, do relatório e do que os outros apps veem) e vai para **Vendidos**, no fim da tela Vendas, recolhidos. Ali, **Desfazer** traz o item de volta ao cômodo (com outro número, se o dele já foi usado) e **Apagar** tira da lista de vez.
 
@@ -286,7 +286,7 @@ Num bem do tipo **Veículo**, o editor tem o campo **Tabela FIPE**: escreva o c�
 
 **Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.
 
-**Pôr à venda com percentual**: na janela Pôr à venda, o **Preço pedido** já vem com o valor do item (o de hoje, com o Valor de hoje ligado); você pode trocar ou apagar (sem preço, continua à venda). O Percentual sobre o valor (−30% a +30%, ou outro) calcula o preço pedido a partir do valor do item. Em Buscar › Selecionar, o **Pôr à venda** põe vários itens de uma vez, cada um com o preço pelo seu valor.
+**Pôr à venda com percentual**: na janela Pôr à venda, o **Preço de venda** já vem com o valor do item (o de hoje, com o Valor de hoje ligado); você pode trocar ou apagar (sem preço, continua à venda). O Percentual sobre o valor (−30% a +30%, ou outro) calcula o preço de venda a partir do valor do item. Em Buscar › Selecionar, o **Pôr à venda** põe vários itens de uma vez, cada um com o preço pelo seu valor.
 
 ## Adicionar pelo CorrerIA
 

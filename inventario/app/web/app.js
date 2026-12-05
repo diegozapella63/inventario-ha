@@ -1271,7 +1271,7 @@ function recusar(campo, win = window) {
     const cons = isCons(it.room);
     const iv = cons ? durIv(it) // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
       : mode === "venda" // 1.115.0: em Vendas, o preço pedido (sem ele, o valor gravado)
-        ? `<span class="iv"><span class="val">${money((it.sale || {}).price || vl(it))}</span><span class="qty">${(it.sale || {}).price ? "pedido" : "valor"}</span></span>`
+        ? `<span class="iv"><span class="val">${money((it.sale || {}).price || vl(it))}</span><span class="qty">${(it.sale || {}).price ? "preço de venda" : "valor"}</span></span>`
         : `<span class="iv"><span class="val">${money(vl(it))}</span>${qty !== "1" ? `<span class="qty">${esc(qtyShort(it.qty))}</span>` : ""}</span>`;
     if (pick !== null) return `<li><button type="button" class="irow selr" data-act="sel-toggle" data-id="${esc(it.id)}" aria-pressed="${pick === true}"${pick === "off" ? " disabled" : ""}>${head}${iv}</button></li>`;
     const href = `#/i/${encodeURIComponent(it.id)}`;
@@ -1579,7 +1579,7 @@ function recusar(campo, win = window) {
         ${sel ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
           <span class="sel-n">${ns ? plural(ns, "selecionado", "selecionados") : "Selecionar"}</span>
           <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${ns && ns === its.length ? "Nenhum" : "Todos"}</button></div>`
-        : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
+        : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(money(pedido))}` : ""}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
         ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : lista(its)}
         ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${ns ? "" : " disabled"}>${ic("edit")}${ns ? `Alterar ${plural(ns, "item", "itens")}` : "Alterar"}</button></div>` : ""}`
         : `<p class="muted vendas-nada">Nada à venda agora.</p>`}
@@ -1647,7 +1647,7 @@ function recusar(campo, win = window) {
           ${pctCampo}
           ${"" /* 1.138.2 (o dono, no Pôr à venda: "sugerir o valor atual do item"): o preço pedido começa no valor (a base do
                   percentual, o de hoje com o Valor de hoje ligado); À venda (editar) mostra o gravado; sem valor, vazio */}
-          ${um ? `<div class="field"><label for="vp-preco">Preço pedido</label><div class="money"><input id="vp-preco" class="input" name="preco" inputmode="decimal" value="${esc(moneyInput(editar ? s.price : base.get(it.id)))}" placeholder="Opcional" autocomplete="off"></div></div>`
+          ${um ? `<div class="field"><label for="vp-preco">Preço de venda</label><div class="money"><input id="vp-preco" class="input" name="preco" inputmode="decimal" value="${esc(moneyInput(editar ? s.price : base.get(it.id)))}" placeholder="Opcional" autocomplete="off"></div></div>`
             : `<ul class="vp-lista" data-vp-lista></ul>`}
           <div class="field"><label for="vp-nota">Observação</label><textarea id="vp-nota" class="input grow" rows="1" name="nota" maxlength="200" placeholder="Opcional" autocomplete="off">${esc(s.note || "")}</textarea></div>
           <div class="formerr" data-err hidden></div>
@@ -1712,7 +1712,7 @@ function recusar(campo, win = window) {
   }
   // o ⋯ da linha de um item à venda, no celular: o Vendido, o Alterar venda e o Tirar da venda, as janelas de sempre
   function openLinhaVenda(it) {
-    const ops = [["venda-vendido", "check", "Vendido", "O valor e o dia da venda"], ["venda-por", "edit", "Alterar venda", "O preço pedido e a observação"],
+    const ops = [["venda-vendido", "check", "Vendido", "O valor e o dia da venda"], ["venda-por", "edit", "Alterar venda", "O preço de venda e a observação"],
       ["venda-tirar", "close", "Tirar da venda", "Continua no inventário"]];
     const entry = openDialog({
       cls: "modal narrow", label: it.name,
@@ -1787,7 +1787,7 @@ function recusar(campo, win = window) {
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bv><div class="form">
           <div class="field" data-f="pct"><span class="lbl" id="bv-l-pct">Percentual sobre o valor</span>
-            <p class="help">O preço pedido de cada um sai do valor dele.${semValor ? ` ${semValor === 1 ? "Um sem valor fica com o preço de antes." : `${int(semValor)} sem valor ficam com o preço de antes.`}` : ""}</p>
+            <p class="help">O preço de venda de cada um sai do valor dele.${semValor ? ` ${semValor === 1 ? "Um sem valor fica com o preço de antes." : `${int(semValor)} sem valor ficam com o preço de antes.`}` : ""}</p>
             <div class="chips vp-pcts" role="radiogroup" aria-labelledby="bv-l-pct">${chip("bv-pct", KEEP, "Manter", true)}${PCTS.map((p) => chip("bv-pct", p, pctRotulo(p))).join("")}</div>
             <div class="vp-outro"><input id="bv-pct-n" class="input" inputmode="text" placeholder="Outro: -15 ou 15" autocomplete="off" aria-label="Outro percentual"><span aria-hidden="true">%</span></div></div>
           <div class="field dobravel" data-f="previa"><span class="lbl" id="bv-l-previa">${oti("tag")}Como vão ficar</span><ul class="vp-lista" data-vp-lista aria-labelledby="bv-l-previa"></ul></div>
