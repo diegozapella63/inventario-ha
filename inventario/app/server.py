@@ -875,6 +875,10 @@ class Store:
                     it[k] = body[k]
             if not body.get("valueAt"):
                 it["valueAt"] = it["createdAt"]  # item de antes da data do valor: vale a de criação, como para os outros apps
+            if room.get("kind") == "consumiveis" and isinstance(body.get("archived"), str) and body["archived"]:  # 1.157.0: arquivado
+                it["archived"] = body["archived"][:40]
+                if isinstance(body.get("replacedBy"), str) and SAFE_ID.fullmatch(body["replacedBy"]):
+                    it["replacedBy"] = body["replacedBy"]
         seqs = {i.get("seq") for i in self.data["items"] if i["room"] == room["id"]}
         it["seq"] = want_seq if isinstance(want_seq, int) and want_seq > 0 and want_seq not in seqs else self.next_seq(room["id"])
         ids = {i["id"] for i in self.data["items"]}
@@ -946,6 +950,8 @@ class Store:
                     new["durAt"] = now_iso()  # 1.87.0: comprado de novo (o Comprei hoje do EconomIA): conta de hoje, com a mesma duração
             elif new.get("cat") not in self.cat_map():  # saiu dos consumíveis: a categoria de lá não vale na casa
                 new["cat"] = "outros"
+            if not cons:  # 1.157.0: só um consumível fica nos arquivados
+                new.pop("archived", None), new.pop("replacedBy", None)
             if "qty" in body and not cons:
                 new["qty"] = text(body["qty"] or "1", 30, "quantidade") or "1"
             if "value" in body and not cons:
@@ -1185,6 +1191,72 @@ class Store:
             vend["soldReceived"] = onde
             self.save()
             return vend
+
+    # -- 1.157.0: Arquivar e Substituir (os consumíveis). O dono: "eu fui no mercado e comprei outra marca de sabonete, não quer
+    # dizer que a que tinha nunca mais vai ser comprada": o antigo vai para os arquivados (fora da lista, do Agora, dos outros
+    # apps; o parecer fica guardado) e pode voltar a ser usado, substituindo outro.
+    def _cons_item(self, iid) -> dict:
+        it = self.item(iid)
+        if not it:
+            raise ApiError(404, "Este item não existe mais. Atualize a página.")
+        if not self.is_cons(it["room"]):
+            raise ApiError(400, f"{it.get('name')} não é um consumível: só os consumíveis vão para os arquivados.")
+        return it
+
+    def _mexeu(self, it, user, ts):
+        it["updatedAt"] = ts
+        if user:
+            it["updatedBy"] = user
+
+    def archive_item(self, iid: str, on: bool, user) -> dict:
+        """Arquivar (on) ou voltar a usar um consumível. Voltar tira também o substituído por."""
+        with self.lock:
+            it = self._cons_item(iid)
+            ts = now_iso()
+            if on and not it.get("archived"):
+                it["archived"] = ts
+            elif not on:
+                it.pop("archived", None), it.pop("replacedBy", None)
+            self._mexeu(it, user, ts)
+            self.save()
+            return it
+
+    def substitute(self, old_id: str, body: dict, user) -> dict:
+        """Substituir um consumível em uso: body {id} (outro consumível; um arquivado volta a ser usado) ou {name, details?,
+        cat?, photos?, source?} (um novo, com a categoria e os cômodos onde se usa do antigo); dur? (dias; sem ela, o novo
+        fica com a do antigo e o que já existia, com a dele). O que entra no lugar conta a duração de hoje (foi comprado
+        agora); o antigo vai para os arquivados, com o replacedBy. Devolve {antigo, novo, criado, reativado}."""
+        with self.lock:
+            old = self._cons_item(old_id)
+            if old.get("archived"):
+                raise ApiError(409, f"{old.get('name')} já está nos arquivados.")
+            dur = clean_dur(body.get("dur")) if body.get("dur") not in (None, "", 0) else 0
+            if body.get("dur") not in (None, "", 0) and not dur:
+                raise ApiError(400, "Duração estimada: de 1 a 3650 dias.")
+            ts = now_iso()
+            criado = reativado = False
+            if str(body.get("id") or ""):
+                new = self._cons_item(str(body["id"]))
+                if new is old:
+                    raise ApiError(400, "Escolha outro consumível para entrar no lugar dele.")
+                reativado = bool(new.get("archived"))
+                new.pop("archived", None), new.pop("replacedBy", None)
+                if dur:
+                    new["dur"] = dur
+                if clean_dur(new.get("dur")):
+                    new["durAt"] = ts
+                self._mexeu(new, user, ts)
+            else:
+                cat = body.get("cat") if body.get("cat") in self.cons_cat_map() else old.get("cat")
+                new = self.build_item({"room": old["room"], "name": body.get("name"), "details": body.get("details"), "cat": cat,
+                                       "dur": dur or old.get("dur"), "usedIn": old.get("usedIn") or [], "photos": body.get("photos") or [],
+                                       "photoSrc": body.get("photoSrc"), "source": body.get("source") or "manual"}, user)
+                self.data["items"].append(new)
+                criado = True
+            old["archived"], old["replacedBy"] = ts, new["id"]
+            self._mexeu(old, user, ts)
+            self.save()
+            return {"antigo": old, "novo": new, "criado": criado, "reativado": reativado}
 
     def delete_item(self, iid: str) -> dict:
         with self.lock:
@@ -1828,6 +1900,18 @@ def vender(iid, value, when, user, receber=False) -> dict:
     return out
 
 
+def r_item_archive(h, iid, query):
+    """1.157.0: POST /api/items/<id>/archive {on}: arquivar um consumível ou voltar a usar."""
+    body = h.read_body() or {}
+    h.send_json({"item": STORE.archive_item(iid, body.get("on") is not False, h.user()), "rev": STORE.data["rev"]})
+
+
+def r_item_substitute(h, iid, query):
+    """1.157.0: POST /api/items/<id>/substitute {id} ou {name, details?, cat?, photos?, photoSrc?}, dur?."""
+    body = h.read_body() or {}
+    h.send_json(dict(STORE.substitute(iid, body, h.user()), rev=STORE.data["rev"]))
+
+
 def r_item_sell(h, iid, query):
     body = h.read_body() or {}
     out = vender(iid, body.get("value"), body.get("date"), h.user(), receber=body.get("receber") is True)
@@ -2170,6 +2254,7 @@ def r_economia_fazer(h, query):
 # blocos do MemorIA ligados a ele. Daqui só vai o id do item; nada fica guardado aqui.
 
 MEMORIA_CORES = ("vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite")
+MEMORIA_PAPEIS = ("pautado", "quadriculado", "pontilhado", "liso")
 
 
 def memoria_info() -> dict | None:
@@ -2233,6 +2318,9 @@ def memoria_anotacoes(out: dict) -> list:
                       # 1.156.0 (o MemorIA 1.88.0): o texto da folha, com as linhas, para ler aqui como num caderno
                       "texto": "\n".join(" ".join(l.split()) for l in str(a.get("texto") or "").replace("\r", "").split("\n"))[:4000].strip(),
                       "atualizada": a.get("atualizada")[:10] if isinstance(a.get("atualizada"), str) and re.match(r"\d{4}-\d{2}-\d{2}", a.get("atualizada")) else "",
+                      # 1.157.0 (o MemorIA 1.89.0): a folha com o papel e a letra do bloco
+                      "papel": a.get("papel") if a.get("papel") in MEMORIA_PAPEIS else "pautado",
+                      "letra": "normal" if a.get("letra") == "normal" else "mao",
                       "arquivado": a.get("arquivado") is True})
     return lista
 
@@ -2301,11 +2389,14 @@ def area_enabled(kind) -> bool:
     return {"bens": bens_enabled, "consumiveis": consumiveis_enabled}.get(kind or "", itens_enabled)()
 
 
-def visible_data(consumiveis: bool = True) -> tuple[list, list]:
+def visible_data(consumiveis: bool = True, arquivados: bool = False) -> tuple[list, list]:
     """Os cômodos e os itens que aparecem: sem a área Bens, sem a Consumíveis e sem os cômodos da casa (e o que há em cada
     um) quando a opção de cada um está desligada. consumiveis=False: só o que conta no patrimônio (os consumíveis nunca
-    contam: os outros apps, os sensores e o relatório)."""
+    contam: os outros apps, os sensores e o relatório). 1.157.0: os consumíveis arquivados ficam de fora, menos com
+    arquivados=True (a busca deles, no CorrerIA)."""
     rooms, items = STORE.data.get("rooms") or [], STORE.data.get("items") or []
+    if not arquivados:
+        items = [i for i in items if not i.get("archived")]
     hid = {r["id"] for r in rooms if not area_enabled(r.get("kind")) or (not consumiveis and r.get("kind") == "consumiveis")}
     if not hid:
         return rooms, items
@@ -4462,6 +4553,8 @@ def par_overview() -> dict:
             p = d.get(it["id"])
             ok = isinstance(p, dict) and p.get("sig") == item_sig(it) and (p.get("resumo") or p.get("fortes"))
             itens[it["id"]] = {"nota": p.get("nota"), "at": p.get("at")} if ok else None
+            if ok and it.get("archived"):  # 1.157.0: o parecer de um arquivado fica, para quando ele voltar
+                itens[it["id"]]["arquivado"] = True
     job = next(({"id": j, "stage": v["stage"], "msg": v["msg"], "progress": v.get("progress")}
                 for j, v in WEB_JOBS.items() if v.get("kind") == "par-lote" and v["stage"] == "busy" and not v.get("cancelled")), None)
     return {"itens": itens, "job": job}
@@ -4511,7 +4604,7 @@ def par_lote_start(body: dict) -> dict:
     cons = [it for it in STORE.sorted_items() if STORE.is_cons(it["room"])]
     pedidos = body.get("itens")
     if pedidos is None:
-        ids = [it["id"] for it in cons if not par_of(it["id"])]
+        ids = [it["id"] for it in cons if not par_of(it["id"]) and not it.get("archived")]  # 1.157.0: os arquivados, não
         if not ids:
             raise ApiError(400, "Todos os consumíveis já têm parecer.")
     else:
@@ -6996,7 +7089,7 @@ def r_integracao_consumiveis(h, query):
     na Reposição. Só com Usar consumíveis ligado; fora do patrimônio, sem valor."""
     with STORE.lock:
         room = STORE.consumiveis_room() if consumiveis_enabled() else None
-        items = [it for it in STORE.data["items"] if room and it.get("room") == room["id"] and it.get("id")]
+        items = [it for it in STORE.data["items"] if room and it.get("room") == room["id"] and it.get("id") and not it.get("archived")]  # 1.157.0
         items.sort(key=lambda it: (it.get("name") or "").lower())
         # 1.82.0: sem quantidade (um consumível não tem mais); a duração estimada, em dias (0: sem), para o A cada do EconomIA
         out = [{"id": it["id"], "nome": (it.get("name") or "")[:120], "categoria": STORE.cat_of(it),
@@ -7013,7 +7106,8 @@ def r_integracao_comprado(h, query):
     nome = fold(" ".join(str(body.get("nome") or "").split()))
     with STORE.lock:
         room = STORE.consumiveis_room() if consumiveis_enabled() else None
-        it = next((i for i in STORE.data["items"] if room and i.get("room") == room["id"] and fold(" ".join(str(i.get("name") or "").split())) == nome), None) if nome else None
+        achados = [i for i in STORE.data["items"] if room and i.get("room") == room["id"] and fold(" ".join(str(i.get("name") or "").split())) == nome] if nome else []
+        it = next((i for i in achados if not i.get("archived")), achados[0] if achados else None)  # 1.157.0: o que está em uso primeiro
     if not it:
         raise ApiError(404, "Consumível não encontrado.")
     mud = {"_comprado": True}
@@ -7049,6 +7143,8 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/items/batch", r_items_batch),
     ("POST", r"/api/items/bulk", r_items_bulk),
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/sell", r_item_sell),  # 1.115.0: Vendas
+    ("POST", r"/api/items/([A-Za-z0-9_-]+)/archive", r_item_archive),  # 1.157.0: Arquivar e Substituir
+    ("POST", r"/api/items/([A-Za-z0-9_-]+)/substitute", r_item_substitute),
     ("POST", r"/api/sold/([A-Za-z0-9_-]+)/restore", r_sold_restore),
     ("POST", r"/api/sold/([A-Za-z0-9_-]+)/receber", r_sold_receber),
     ("DELETE", r"/api/sold/([A-Za-z0-9_-]+)", r_sold_delete),

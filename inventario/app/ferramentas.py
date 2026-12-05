@@ -98,6 +98,7 @@ FERRAMENTAS = [
                       "valor_min": {"type": "number", "minimum": 0}, "valor_max": {"type": "number", "minimum": 0},
                       "sem_foto": {"type": "boolean", "description": "true: só os itens que ainda não têm foto (1.99.0)."},
                       "a_venda": {"type": "boolean", "description": "true: só os itens marcados como À venda (1.115.0)."},
+                      "arquivados": {"type": "boolean", "description": "true: só os consumíveis arquivados (os que foram substituídos ou que a pessoa deixou de usar; 1.157.0)."},
                       "garantia_em_dias": {"type": "integer", "minimum": 0, "maximum": 3650,
                                            "description": "Só os itens com a Garantia até que acaba de hoje até daqui a N dias (60 é os próximos dois meses), a que acaba antes primeiro (1.113.0)."},
                       "acaba_em_dias": {"type": "integer", "minimum": 0, "maximum": 3650,
@@ -122,7 +123,7 @@ FERRAMENTAS = [
     {"nome": "ver_item", "titulo": "Ver item", "grava": False,
      "descricao": "Tudo de um item: nome, código, cômodo, zona, categoria, quantidade, valor (e o de cada unidade), detalhes, "
                   "observação, quantas fotos tem, de onde veio, quando e por quem foi cadastrado e alterado, e desde quando vale "
-                  "o valor.",
+                  "o valor. Num consumível arquivado, desde quando e o que entrou no lugar.",
      "entrada": _obj({"id": _ID}, ["id"])},
     # 1.93.0: o Digitalizar com IA de várias coisas numa foto, pelo CorrerIA (leitura: fica com as outras leituras)
     {"nome": "ler_arquivo", "titulo": "Ler a foto", "grava": False, "anexo": ["image/jpeg"],
@@ -254,6 +255,28 @@ FERRAMENTAS = [
      "descricao": "Anota que um consumível foi comprado de novo (ou reposto): o Dura até volta a contar de hoje. Com duracao_dias, "
                   "a duração estimada muda também.",
      "entrada": _obj({"id": _ID, "duracao_dias": _DURACAO}, ["id"])},
+    # 1.157.0 (o dono: "substitui o sabonete por este aqui, 60 dias de duração"; "o sabonete antigo vai para arquivados
+    # (porque pode ser que eu compre ele no futuro)"): o Substituir e o Arquivar da ficha de um consumível
+    {"nome": "substituir_consumivel", "titulo": "Substituir consumível", "grava": True,
+     "descricao": "Troca um consumível em uso por outro (comprou outra marca, outro produto): o antigo vai para os arquivados "
+                  "(sai da lista e do Agora; o parecer dele fica guardado) e o novo entra no lugar, com a duração contando de hoje. "
+                  "novo: o nome do produto novo ou o id de um consumível que já existe; um arquivado com esse nome volta a ser "
+                  "usado (a pessoa pode ir e voltar entre os produtos). Sem duracao_dias, o novo fica com a duração do antigo "
+                  "(ou a dele, se já existia). Com uma foto na conversa, use inventario_substituir_por_foto.",
+     "entrada": _obj({"antigo": {"type": "string", "description": "O id ou o código do consumível que sai (veja inventario_buscar_itens)."},
+                      "novo": {"type": "string", "description": "O nome do produto que entra, ou o id de um consumível (também um arquivado)."},
+                      "duracao_dias": _DURACAO}, ["antigo", "novo"])},
+    {"nome": "substituir_por_foto", "titulo": "Substituir consumível pela foto", "grava": True, "anexo": ["image/jpeg"],
+     "descricao": "Como inventario_substituir_consumivel, com a foto que a pessoa mandou na conversa: a foto fica no novo. "
+                  "Sem o nome, a IA do InventarIA lê a foto. Se o produto da foto já está nos arquivados (o mesmo nome), ele "
+                  "volta a ser usado no lugar do antigo.",
+     "entrada": _obj({"antigo": {"type": "string", "description": "O id ou o código do consumível que sai."},
+                      "nome": {"type": "string", "description": "Só se a pessoa disse o nome do novo; sem ele, a IA lê a foto."},
+                      "duracao_dias": _DURACAO}, ["antigo"])},
+    {"nome": "arquivar_consumivel", "titulo": "Arquivar consumível (ou voltar a usar)", "grava": True,
+     "descricao": "Põe um consumível nos arquivados (deixou de usar, sem outro no lugar) ou, com voltar_a_usar, tira dos "
+                  "arquivados. O parecer fica guardado. Os arquivados aparecem no inventario_buscar_itens com arquivados true.",
+     "entrada": _obj({"id": _ID, "voltar_a_usar": {"type": "boolean"}}, ["id"])},
     {"nome": "editar_comodo", "titulo": "Renomear ou apagar cômodo", "grava": True, "apaga": True,
      "descricao": "Muda o nome ou o código de um cômodo (o código novo muda o código dos itens dele), ou apaga um cômodo vazio "
                   "(com itens, mova ou apague os itens antes). Bens e Consumíveis não mudam por aqui.",
@@ -507,11 +530,11 @@ def _achar_categoria(srv, v, cons: bool = False, solta: bool = False) -> str:
     return c["id"]
 
 
-def _achar_item(srv, v):
+def _achar_item(srv, v, arquivados=False):
     s = str(v if v is not None and not isinstance(v, (dict, list, bool)) else "").strip()
     if not s:
         raise ErroFerramenta("Falta o id do item.")
-    _, items = srv.visible_data()
+    _, items = srv.visible_data(arquivados=arquivados)
     low = s.lower()
     it = (next((i for i in items if i.get("id") == s), None) or next((i for i in items if str(i.get("id") or "").lower() == low), None)
           or next((i for i in items if srv.STORE.tag(i).lower() == low), None))
@@ -563,6 +586,8 @@ def _linha(srv, it, cats=None, taxas=None) -> dict:
         d = " ".join(str(it.get("details") or "").split())
         if d:
             out["para_que_serve"] = d[:240]
+        if it.get("archived"):  # 1.157.0
+            out["arquivado_em"] = str(it["archived"])[:10]
         return out
     out["categoria"] = cats.get(it.get("cat"), cats.get("outros", "Outros"))
     if str(it.get("qty") or "1") != "1":
@@ -813,7 +838,12 @@ def _garantia(srv, v, cons=False) -> str:
 
 
 def _buscar(srv, a) -> str:
-    rooms, items = srv.visible_data()
+    arq = a.get("arquivados")
+    if arq not in (None, "", True, False):
+        raise ErroFerramenta("arquivados é true ou false.")
+    rooms, items = srv.visible_data(arquivados=arq is True)
+    if arq is True:  # 1.157.0: só os consumíveis arquivados
+        items = [i for i in items if i.get("archived")]
     cats = srv.STORE.cat_map()
     room = _achar_comodo(srv, a["comodo"], criar_bens=True) if a.get("comodo") not in (None, "") else None
     if isinstance(room, str):  # a área (Bens ou Consumíveis) ainda não existe: nenhum
@@ -962,7 +992,7 @@ def _novidades(srv, a) -> str:
 
 
 def _ver(srv, a) -> str:
-    it = _achar_item(srv, a.get("id"))
+    it = _achar_item(srv, a.get("id"), arquivados=True)
     cats = srv.STORE.cat_map()
     room = srv.STORE.room(it.get("room")) or {}
     out = {"id": it["id"], "codigo": srv.STORE.tag(it), "nome": it.get("name") or "",
@@ -986,6 +1016,11 @@ def _ver(srv, a) -> str:
         p = srv.par_of(it["id"])
         if p:  # 1.103.0: o parecer guardado do Avaliar com IA
             out["parecer"] = {"nota": p.get("nota"), "resumo": p.get("resumo"), "em": (p.get("at") or "")[:10]}
+        if it.get("archived"):  # 1.157.0: nos arquivados, e o que entrou no lugar
+            out["arquivado_em"] = str(it["archived"])[:10]
+            nv = srv.STORE.item(it.get("replacedBy")) if it.get("replacedBy") else None
+            if nv:
+                out["substituido_por"] = {"id": nv["id"], "nome": nv.get("name") or ""}
     else:
         cid = it.get("cat") if it.get("cat") in cats else "outros"
         out["categoria"] = {"id": cid, "nome": cats.get(cid, "Outros")}
@@ -1269,8 +1304,9 @@ def _pareceres(srv, a) -> str:
             continue
         p = srv.par_of(it["id"])
         if p and (p.get("resumo") or p.get("fortes")):
-            com.append({"id": it["id"], "item": it.get("name"), "nota": p.get("nota"), "resumo": p.get("resumo"), "avaliado_em": (p.get("at") or "")[:10]})
-        else:
+            com.append({"id": it["id"], "item": it.get("name"), "nota": p.get("nota"), "resumo": p.get("resumo"), "avaliado_em": (p.get("at") or "")[:10],
+                        **({"arquivado": True} if it.get("archived") else {})})  # 1.157.0: o parecer de um arquivado fica
+        elif not it.get("archived"):
             sem.append({"id": it["id"], "item": it.get("name")})
     out = {"sem_parecer": sem} if a.get("so_sem") is True else {"com_parecer": sorted(com, key=lambda x: -(x["nota"] or 0)), "sem_parecer": sem}
     return json.dumps(out, ensure_ascii=False)
@@ -1513,6 +1549,95 @@ def _comprei(srv, a, quem) -> str:
     novo = srv.STORE.update_item(it["id"], mud, quem)
     return (f"Comprei anotado: {novo.get('name')} dura {srv.dur_text(novo.get('dur'))}, até {srv.dur_until(novo)}"
             if srv.dur_until(novo) else f"Comprei anotado: {novo.get('name')}") + "."
+
+
+# -- 1.157.0: Substituir e Arquivar (os consumíveis)
+def _cons_por(srv, v):
+    """Um consumível pelo id, pelo código ou pelo nome exato (sem acento nem maiúscula), também nos arquivados; o que está
+    em uso primeiro. None se não há."""
+    s = " ".join(str(v or "").split())
+    if not s:
+        return None
+    _, items = srv.visible_data(arquivados=True)
+    cons = [i for i in items if _eh_cons(srv, i)]
+    low, nome = s.lower(), srv.fold(s)
+    achados = [i for i in cons if i.get("id") == s or str(i.get("id") or "").lower() == low or srv.STORE.tag(i).lower() == low]
+    achados = achados or [i for i in cons if srv.fold(" ".join(str(i.get("name") or "").split())) == nome]
+    return next((i for i in achados if not i.get("archived")), achados[0] if achados else None)
+
+
+def _antigo(srv, v) -> dict:
+    it = _achar_item(srv, v, arquivados=True)
+    if not _eh_cons(srv, it):
+        raise ErroFerramenta(f"{it.get('name')} não é um consumível: só os consumíveis são substituídos.")
+    return it
+
+
+def _substituiu(srv, out) -> str:
+    v, n = out["antigo"], out["novo"]
+    ate = srv.dur_until(n)
+    dura = f", dura {srv.dur_text(n.get('dur'))}" + (f", até {ate}" if ate else "") if srv.clean_dur(n.get("dur")) else ""
+    como = "voltou dos arquivados" if out["reativado"] else "cadastrado agora" if out["criado"] else "já estava cadastrado"
+    return (f"Substituído: {v.get('name')} foi para os arquivados (o parecer dele fica guardado). No lugar, {n.get('name')} "
+            f"({srv.STORE.tag(n)}, {como}{dura}).")
+
+
+def _substituir(srv, a, quem) -> str:
+    old = _antigo(srv, a.get("antigo"))
+    corpo = {}
+    if a.get("duracao_dias") not in (None, 0):
+        corpo["dur"] = _duracao(srv, a["duracao_dias"])
+    achado = _cons_por(srv, a.get("novo"))
+    if achado:
+        corpo["id"] = achado["id"]
+    else:
+        corpo["name"] = " ".join(str(a.get("novo") or "").split())
+    return _substituiu(srv, srv.STORE.substitute(old["id"], corpo, quem))
+
+
+def _substituir_por_foto(srv, a, quem, anexo) -> str:
+    """A foto da conversa no consumível que entra; sem o nome, a IA daqui lê a foto (fora da trava do Store)."""
+    with srv.STORE.lock:
+        old = _antigo(srv, a.get("antigo"))
+        if old.get("archived"):
+            raise ErroFerramenta(f"{old.get('name')} já está nos arquivados.")
+    dur = _duracao(srv, a["duracao_dias"]) if a.get("duracao_dias") not in (None, 0) else 0
+    arquivo = _foto_do_anexo(srv, anexo)
+    nome, detalhes, cat = " ".join(str(a.get("nome") or "").split()), "", ""
+    if not nome:
+        if not srv.ai_enabled():
+            raise ErroFerramenta("A foto chegou, mas a IA do InventarIA está desligada e não dá para ler o que é. Pergunte o nome do produto e chame de novo com nome.")
+        try:
+            lidos = srv.ai_identify({"file": arquivo, "mode": "single", "consumivel": True}).get("items") or []
+        except srv.ApiError as e:
+            raise ErroFerramenta(f"Não consegui ler a foto ({e.msg}) Pergunte o nome do produto e chame de novo com nome.") from None
+        if not lidos:
+            raise ErroFerramenta("Não reconheci o produto na foto. Pergunte o nome e chame de novo com nome.")
+        nome, detalhes, cat = lidos[0]["name"], lidos[0].get("details") or "", lidos[0].get("cat") or ""
+    with srv.STORE.lock:
+        achado = _cons_por(srv, nome)
+        corpo = {"dur": dur} if dur else {}
+        if achado:
+            corpo["id"] = achado["id"]
+            if not achado.get("photos"):  # o que já existia fica com a foto só se não tinha nenhuma
+                srv.STORE.update_item(achado["id"], {"photos": [arquivo]}, quem)
+        else:
+            corpo.update({"name": nome, "details": detalhes, "photos": [arquivo], "source": "ia"})
+            if cat:
+                corpo["cat"] = cat
+        return _substituiu(srv, srv.STORE.substitute(old["id"], corpo, quem))
+
+
+def _arquivar(srv, a, quem) -> str:
+    it = _antigo(srv, a.get("id"))
+    voltar = a.get("voltar_a_usar") is True
+    if voltar and not it.get("archived"):
+        return f"{it.get('name')} já está em uso (não está nos arquivados)."
+    if not voltar and it.get("archived"):
+        return f"{it.get('name')} já está nos arquivados."
+    novo = srv.STORE.archive_item(it["id"], not voltar, quem)
+    return (f"{novo.get('name')} voltou a ser usado." if voltar
+            else f"{novo.get('name')} foi para os arquivados (o parecer dele fica guardado; volta com voltar_a_usar).")
 
 
 # -- 1.115.0: Vendas (o que a tela Mais › Vendas faz)
@@ -1996,8 +2121,10 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None) -> str:
             return _tarefas_do_item(srv, a) if nome == "tarefas_do_item" else _criar_tarefa_do_item(srv, a, quem)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
-    if nome in ("cadastrar_por_foto", "anexar_foto", "ler_arquivo"):  # as que recebem a foto (a leitura por IA fica fora da trava do Store)
+    if nome in ("cadastrar_por_foto", "anexar_foto", "ler_arquivo", "substituir_por_foto"):  # as que recebem a foto (a leitura por IA fica fora da trava do Store)
         try:
+            if nome == "substituir_por_foto":
+                return _substituir_por_foto(srv, a, quem, anexo)
             return _por_foto(srv, a, quem, anexo) if nome == "cadastrar_por_foto" else _anexar_foto(srv, a, quem, anexo) if nome == "anexar_foto" else _ler_arquivo(srv, a, anexo)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
@@ -2016,7 +2143,7 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None) -> str:
             if nome == "vendas":
                 return _vendas(srv)
             faz = {"cadastrar_itens": _cadastrar, "editar_item": _editar, "mover_itens": _mover, "apagar_item": _apagar,
-                   "alterar_itens": _alterar_itens, "novo_comodo": _novo_comodo, "comprei": _comprei, "editar_comodo": _editar_comodo, "categoria": _categoria,
+                   "alterar_itens": _alterar_itens, "novo_comodo": _novo_comodo, "comprei": _comprei, "substituir_consumivel": _substituir, "arquivar_consumivel": _arquivar, "editar_comodo": _editar_comodo, "categoria": _categoria,
                    "por_a_venda": _por_a_venda, "desfazer_venda": _desfazer_venda, "apagar_vendido": _apagar_vendido,
                    "duplicar_item": _duplicar_item, "tirar_fotos": _tirar_fotos, "ordenar_comodos": _ordenar_comodos}[nome]
             return faz(srv, a, quem)

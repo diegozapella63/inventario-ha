@@ -6,6 +6,8 @@
 @font-face { font-family: "Barlow Condensed"; src: url("fonts/barlowc-500.woff") format("woff"); font-weight: 500; font-style: normal; font-display: swap; }
 @font-face { font-family: "Barlow Condensed"; src: url("fonts/barlowc-600.woff") format("woff"); font-weight: 600; font-style: normal; font-display: swap; }
 @font-face { font-family: "Barlow Condensed"; src: url("fonts/barlowc-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+/* 1.157.0: a letra à mão das folhas do MemorIA (a mesma do MemorIA; OFL-Caveat.txt) */
+@font-face { font-family: "Caveat"; src: url("fonts/caveat.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
 
 :root {
   /* o fundo e os cartões são os do tema do Home Assistant (hatema.js, igual em todos os apps); os cinzas saem deles e do
@@ -1891,10 +1893,10 @@ h2 > .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 
 
 /* 1.115.0: Vendas. Na ficha, o bloco Venda (os botões lado a lado, do mesmo tamanho); na linha, a etiqueta À venda; em
    Mais › Vendas, os Vendidos recolhidos no fim */
-.ivenda .venda-l { margin: 8px 0 0; color: var(--muted); }
-.ivenda .venda-l b { color: var(--ink); }
-.ivenda .venda-b { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-.ivenda .venda-b .btn { min-width: 0; padding-inline: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ivenda .venda-l, .iarq .venda-l { margin: 8px 0 0; color: var(--muted); }
+.ivenda .venda-l b, .iarq .venda-l b { color: var(--ink); }
+.ivenda .venda-b, .iarq .venda-b { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.ivenda .venda-b .btn, .iarq .venda-b .btn { min-width: 0; padding-inline: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 420px) { .ivenda .venda-b:has(> :nth-child(3)) { grid-template-columns: 1fr 1fr; } .ivenda .venda-b:has(> :nth-child(3)) > :first-child { grid-column: 1 / -1; } }
 .irow .venda-tag { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--tag-text); background: var(--tag-soft); }
 .vendas .vendas-nada { margin: 12px 2px; }
@@ -2122,6 +2124,17 @@ html[data-janela] dialog::backdrop { background: transparent; }
   background: linear-gradient(to bottom, transparent calc(var(--pauta) - 1px), color-mix(in srgb, var(--a) 26%, transparent) 0) 0 6px / 100% var(--pauta) repeat-y, var(--surface-2);
   line-height: var(--pauta); overflow-wrap: anywhere; }
 .folha::before { content: ""; position: absolute; top: 0; bottom: 0; left: 34px; width: 2px; background: color-mix(in srgb, var(--a) 70%, transparent); }
+/* 1.157.0: o papel e a letra do bloco no MemorIA: a margem só no pautado; o quadriculado, o pontilhado e o liso sem as
+   pautas; a letra à mão (Caveat, a do MemorIA) maior, a normal como o resto do app */
+.folha:not(.papel-pautado) { padding-left: 14px; }
+.folha:not(.papel-pautado)::before { content: none; }
+.folha.papel-quadriculado { background: linear-gradient(to right, color-mix(in srgb, var(--a) 18%, transparent) 1px, transparent 1px) 0 0 / 14px 14px,
+  linear-gradient(to bottom, color-mix(in srgb, var(--a) 18%, transparent) 1px, transparent 1px) 0 0 / 14px 14px, var(--surface-2); }
+.folha.papel-pontilhado { background: radial-gradient(circle, color-mix(in srgb, var(--a) 40%, transparent) 1.2px, transparent 1.6px) 0 0 / 16px 16px, var(--surface-2); }
+.folha.papel-liso { background: var(--surface-2); }
+.folha:not(.normal) .folha-t, .folha:not(.normal) .folha-x { font-family: "Caveat", "Segoe Print", "Bradley Hand", cursive; }
+.folha:not(.normal) .folha-t { font-size: 24px; }
+.folha:not(.normal) .folha-x { font-size: 22px; }
 .folha-t { display: block; font-weight: 700; font-size: 16px; }
 .folha-x { margin: 0; font-size: 15px; white-space: pre-wrap; color: var(--ink); }
 .folha.longa:not(.toda) .folha-x { max-height: calc(var(--pauta) * 8); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }

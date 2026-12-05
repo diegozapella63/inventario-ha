@@ -57,7 +57,7 @@ class Tela1156(unittest.TestCase):
         a = self.corpo("function anotacoesHtml(it) {", 3000)
         self.assertIn("const texto = a.texto || a.trecho", a, "a folha inteira; de um MemorIA de antes, o trecho")
         self.assertIn('const longa = texto.length > 420 || texto.split("\\n").length > 9;', a)
-        self.assertIn('<div class="folha${longa ? " longa" : ""}" id="folha-${k}">', a)
+        self.assertIn('<div class="folha papel-${papel}${a.letra === "normal" ? " normal" : ""}${longa ? " longa" : ""}" id="folha-${k}">', a)
         self.assertIn('data-act="folha-toda" aria-expanded="false" aria-controls="folha-${k}"', a)
         f = self.corpo("function folhaToda(b) {", 400)
         self.assertIn('f.classList.toggle("toda")', f)

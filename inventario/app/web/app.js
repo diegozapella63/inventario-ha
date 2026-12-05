@@ -367,7 +367,9 @@ function recusar(campo, win = window) {
     const areaC = sorted.find((r) => r.kind === "consumiveis") || null, cons = consOn() ? areaC : null;
     const rooms = itensOn() ? sorted.filter((r) => !r.kind) : [], all = [...rooms, ...(bens ? [bens] : []), ...(cons ? [cons] : [])];
     const hid = new Set(sorted.filter((r) => !all.includes(r)).map((r) => r.id));
-    const items = hid.size ? S.items.filter((i) => !hid.has(i.room)) : S.items; // os itens que aparecem (sem os de um tipo desligado)
+    // 1.157.0: os consumíveis arquivados (o Substituir) ficam fora de tudo; só na lista deles (D.arqItems), na busca e na ficha
+    const vivos = S.items.filter((i) => !i.archived), arqItems = cons ? S.items.filter((i) => i.archived && i.room === cons.id) : [];
+    const items = hid.size ? vivos.filter((i) => !hid.has(i.room)) : vivos; // os itens que aparecem (sem os de um tipo desligado)
     const pat = cons ? items.filter((i) => i.room !== cons.id) : items; // os que contam no patrimônio: sem os consumíveis
     const roomById = new Map(all.map((r) => [r.id, r]));
     const byRoom = new Map(all.map((r) => [r.id, []]));
@@ -397,8 +399,8 @@ function recusar(campo, win = window) {
     for (const r of rooms) for (const p of r.photos || []) files.add(p.file);
     const bensItems = bens ? byRoom.get(bens.id) || [] : [], bensTotal = bens ? roomTotals.get(bens.id) || 0 : 0;
     const consItems = cons ? byRoom.get(cons.id) || [] : [];
-    D = { vh, rooms, allRooms: all, bens, bensItems, bensTotal, cons, consItems, pat, houseTotal: total - bensTotal, houseCount: pat.length - bensItems.length, items,
-      roomById, byRoom, roomTotals, catTotals, photoItems, total, photoCount: files.size, itemById: new Map(items.map((i) => [i.id, i])) };
+    D = { vh, rooms, allRooms: all, bens, bensItems, bensTotal, cons, consItems, arqItems, pat, houseTotal: total - bensTotal, houseCount: pat.length - bensItems.length, items,
+      roomById, byRoom, roomTotals, catTotals, photoItems, total, photoCount: files.size, itemById: new Map([...items, ...arqItems].map((i) => [i.id, i])) };
   }
   const isBens = (rid) => rid === BENS_NEW || (!!D.bens && rid === D.bens.id);
   const isCons = (rid) => rid === CONS_NEW || (!!D.cons && rid === D.cons.id);
@@ -1763,6 +1765,81 @@ function recusar(campo, win = window) {
     guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
     entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
   }
+  // -- 1.157.0: Substituir e Arquivar (os consumíveis). O dono: "eu fui no mercado e comprei outra marca de sabonete, não quer
+  // dizer que a que tinha nunca mais vai ser comprada… eu quero substituir mas posso ficar transicionando entre os
+  // consumíveis": o antigo vai para os arquivados (o parecer fica guardado) e pode voltar, substituindo o que estiver em uso.
+  function arqHtml(it) {
+    const bt = (act, icone, txt, cls = "") => `<button type="button" class="btn${cls}" data-act="${act}" data-id="${esc(it.id)}">${ic(icone)}${txt}</button>`;
+    if (it.archived) {
+      const nv = it.replacedBy ? D.itemById.get(it.replacedBy) : null;
+      return `<h3 class="inews-h">${ic("archive")}Arquivado</h3>
+        <p class="venda-l" data-slot="arq-l"><b>Desde ${esc(dataCurta(it.archived))}</b>${nv ? ` · no lugar dele: <a href="#/i/${encodeURIComponent(nv.id)}">${esc(nv.name)}</a>` : ""}</p>
+        <div class="venda-b">${bt("item-reativar", "archive-restore", "Voltar a usar", " primary")}</div>`;
+    }
+    return `<h3 class="inews-h">${ic("swap")}Trocar de produto</h3>
+      <div class="venda-b">${bt("item-substituir", "swap", "Substituir") + bt("item-arquivar", "archive", "Arquivar")}</div>`;
+  }
+  const irPara = (id) => { if (sheet) location.replace(`#/i/${encodeURIComponent(id)}`); }; // a ficha aberta passa para o outro, sem entrada nova
+  async function arquivarItem(it, on) {
+    try {
+      const res = await API.post(`api/items/${encodeURIComponent(it.id)}/archive`, { on });
+      setRev(res.rev); upsertItem(res.item); derive(); refreshAll();
+      toast(on ? "Arquivado" : "De volta aos consumíveis", { action: "Desfazer", onAction: async () => {
+        try { const r = await API.post(`api/items/${encodeURIComponent(it.id)}/archive`, { on: !on }); setRev(r.rev); upsertItem(r.item); derive(); refreshAll(); }
+        catch (e) { fail(e); }
+      } });
+    } catch (e) { fail(e); }
+  }
+  async function desfazSubst(res) {
+    try {
+      const enc = encodeURIComponent;
+      let r = await API.post(`api/items/${enc(res.antigo.id)}/archive`, { on: false });
+      setRev(r.rev); upsertItem(r.item);
+      if (res.criado) { r = await API.del(`api/items/${enc(res.novo.id)}`); setRev(r.rev); removeItem(res.novo.id); }
+      else if (res.reativado) { r = await API.post(`api/items/${enc(res.novo.id)}/archive`, { on: true }); setRev(r.rev); upsertItem(r.item); }
+      derive();
+      if (sheet && sheet.itemId === res.novo.id) irPara(res.antigo.id);
+      refreshAll();
+    } catch (e) { fail(e); }
+  }
+  function openSubstituir(it) {
+    const porNome = (a, b) => a.name.localeCompare(b.name, "pt-BR");
+    const arq = D.arqItems.filter((i) => i.id !== it.id).sort(porNome);
+    const entry = openDialog({
+      cls: "modal narrow", label: "Substituir",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("swap", "Substituir")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <form class="dlg-b" data-sb><div class="form">
+          <p class="help sb-antigo"><b>${esc(it.name)}</b> vai para os arquivados. A avaliação dele fica guardada.</p>
+          ${arq.length ? `<div class="field"><span class="lbl" id="sb-qual-l">No lugar dele</span>
+            <div class="chips sb-qual" role="radiogroup" aria-labelledby="sb-qual-l"><label class="chip"><input type="radio" name="sb-qual" value="" checked>Um novo</label>${arq.map((a) => `<label class="chip"><input type="radio" name="sb-qual" value="${esc(a.id)}">${esc(a.name)}</label>`).join("")}</div></div>` : ""}
+          <div class="field" data-sb-novo><label for="sb-nome">Nome do novo</label><input id="sb-nome" class="input" name="nome" maxlength="200" autocomplete="off" aria-required="true"></div>
+          <div class="field"><span class="lbl" id="sb-dur-l">Duração estimada</span>
+            <div class="chips sb-dur" role="radiogroup" aria-labelledby="sb-dur-l"><label class="chip"><input type="radio" name="sb-dur" value="" checked>A mesma</label>${DURS.map(([d, t]) => `<label class="chip"><input type="radio" name="sb-dur" value="${d}">${t}</label>`).join("")}</div></div>
+          <div class="formerr" data-err hidden></div>
+        </div></form>
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("swap")}Substituir</button></div></div>`,
+    });
+    const form = $("[data-sb]", entry.dlg), err = $("[data-err]", entry.dlg), novo = $("[data-sb-novo]", entry.dlg);
+    const alvo = () => { const r = $('input[name="sb-qual"]:checked', entry.dlg); return r ? r.value : ""; };
+    entry.dlg.addEventListener("change", (e) => { if (e.target.name === "sb-qual") novo.hidden = !!alvo(); }); // um arquivado: sem o nome
+    const go = async () => {
+      const id = alvo(), nome = form.nome.value.trim(), d = $('input[name="sb-dur"]:checked', entry.dlg), dur = d && d.value ? +d.value : 0;
+      if (!id && !nome) { err.hidden = false; err.textContent = "Escreva o nome do novo."; recusar(form.nome); return; }
+      try {
+        const res = await API.post(`api/items/${encodeURIComponent(it.id)}/substitute`, { ...(id ? { id } : { name: nome }), ...(dur ? { dur } : {}) });
+        setRev(res.rev); upsertItem(res.antigo); upsertItem(res.novo); derive();
+        finalizeThen(entry, () => {
+          if (sheet && sheet.itemId === it.id) irPara(res.novo.id);
+          refreshAll();
+          toast(res.reativado ? `${res.novo.name} de volta, no lugar de ${it.name}` : `${res.novo.name} no lugar de ${it.name}`, { action: "Desfazer", onAction: () => desfazSubst(res) });
+        });
+      } catch (e) { err.hidden = false; err.textContent = e.message; }
+    };
+    form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
+    form.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target === form.nome) { e.preventDefault(); go(); } });
+    guardaCampos(entry);
+    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
+  }
   // o ⋯ da linha de um item à venda, no celular: o Vendido, o Alterar venda e o Tirar da venda, as janelas de sempre
   function openLinhaVenda(it) {
     const ops = [["venda-vendido", "check", "Vendido", "O valor e o dia da venda"], ["venda-por", "edit", "Alterar venda", "O preço de venda e a observação"],
@@ -1986,11 +2063,18 @@ function recusar(campo, win = window) {
   }
 
   // -- Consumíveis (1.78.0, Mais > Consumíveis): o que se gasta e se compra de novo, por categoria, com a quantidade
+  // 1.157.0: os consumíveis arquivados, no fim, recolhidos (o PADROES.md: "Inativos no fim, recolhidos")
+  function arquivadosHtml() {
+    if (!D.arqItems.length) return "";
+    const its = D.arqItems.slice().sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    return `<details class="news-out arquivados"${document.querySelector(".arquivados[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Arquivados (${int(its.length)})</summary>
+      <ul class="ilist">${its.map((it) => itemRow(it, { mode: "room" })).join("")}</ul></details>`;
+  }
   function viewCons() {
     if (!D.consItems.length) {
       return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nenhum consumível ainda</h2>
         <p>Pasta térmica, creme de massagem, pilhas: o que se gasta e se compra de novo.</p>
-        <div class="acts"><button type="button" class="btn nova" data-act="item-new" data-room="${esc(consId())}">${ic("plus")}Adicionar consumível</button></div></div></div>`;
+        <div class="acts"><button type="button" class="btn nova" data-act="item-new" data-room="${esc(consId())}">${ic("plus")}Adicionar consumível</button></div></div>${arquivadosHtml()}</div>`;
     }
     // 1.91.0 (o dono: "agrupamento por cômodo e categoria e opção de retrair"): Agrupar por Categoria ou, com Consumíveis por
     // cômodo, por Cômodo (o de vários cômodos aparece em cada um; os sem cômodo, no fim); cada grupo fecha pelo título e o aparelho lembra.
@@ -2025,7 +2109,7 @@ function recusar(campo, win = window) {
       ${lista.length ? topo : `<p class="empty-line" data-slot="cons-nada">Nenhum consumível vence nesse período.</p>`}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
         `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : "")).join("")}
-      ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "consumível", "consumíveis")}` : "Alterar"}</button></div>` : ""}
+      ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "consumível", "consumíveis")}` : "Alterar"}</button></div>` : arquivadosHtml()}
     </div>`;
   }
   function matches(it, toks) {
@@ -2038,9 +2122,12 @@ function recusar(campo, win = window) {
   // o tipo, na busca (só quando há bens): os itens da casa ou um grupo de Mais > Bens; num tipo de bem, sem cômodo e categoria
   // 1.78.0: só os tipos que há (os itens da casa, os grupos dos bens e os consumíveis); com um só, sem o filtro
   const tipos = () => { const t = [itensOn() && ["casa", "Itens da casa"], ...(D.bensItems.length ? [["imoveis", "Imóveis"], ["veiculos", "Veículos"], ["outros", "Outros bens"]] : []),
-    D.consItems.length && ["consumiveis", "Consumíveis"]].filter(Boolean); return t.length > 1 ? [["", "Todos os tipos"], ...t] : []; };
+    D.consItems.length && ["consumiveis", "Consumíveis"], D.arqItems.length && ["arquivados", "Consumíveis arquivados"]].filter(Boolean); return t.length > 1 ? [["", "Todos os tipos"], ...t] : []; };
   const tipoBens = (t) => t === "imoveis" || t === "veiculos" || t === "outros";
-  const tipoArea = (t) => tipoBens(t) || t === "consumiveis"; // fora dos cômodos
+  // 1.157.0 (o dono: "na parte de busca eu vou poder filtrar pelo arquivados e deve mostrar esse sabonete velho"): o tipo
+  // Consumíveis arquivados, com os filtros dos consumíveis; nos outros tipos, os arquivados não aparecem
+  const tipoCons = (t) => t === "consumiveis" || t === "arquivados";
+  const tipoArea = (t) => tipoBens(t) || tipoCons(t); // fora dos cômodos
   // 1.105.3 (o dono: "as categorias são individuais"): cada tipo tem as suas categorias. Os itens da casa usam as da
   // casa sem Imóveis e Veículos (que são o tipo de um bem; só se um item da casa já usa); os consumíveis, as deles; os bens e
   // Todos os tipos, nenhuma. Com um tipo só, o filtro do tipo não aparece e vale o que há.
@@ -2057,8 +2144,8 @@ function recusar(campo, win = window) {
   }
   // o que cada tipo filtra: o cômodo (o do item; num consumível, onde é usado, com Consumíveis por cômodo) e as categorias
   function filtrosDe(tipo) {
-    const room = tipo === "consumiveis" ? consComodoOn() : !tipoArea(tipo) && itensOn();
-    const cats = tipo === "casa" ? catsCasa(...D.items.filter((i) => !isArea(i.room)).map((i) => i.cat)) : tipo === "consumiveis" ? CCATS : [];
+    const room = tipoCons(tipo) ? consComodoOn() : !tipoArea(tipo) && itensOn();
+    const cats = tipo === "casa" ? catsCasa(...D.items.filter((i) => !isArea(i.room)).map((i) => i.cat)) : tipoCons(tipo) ? CCATS : [];
     return { room, cats };
   }
   const noComodo = (it, rid) => it.room === rid || (isCons(it.room) && usadoEm(it).some((r) => r.id === rid));
@@ -2077,14 +2164,14 @@ function recusar(campo, win = window) {
     const como = buscaComo(q), tipo = tipoDaBusca(q);
     let ordem;
     if (como === "comodo") ordem = [...D.rooms.map((r) => [`r:${r.id}`, r.name, "rooms"]), ["a:bens", "Bens", "home"], ["a:cons", "Consumíveis", "drop"], ["r:", "Sem cômodo", "drop"]];
-    else if (como === "cat") ordem = tipo === "consumiveis" ? CCATS.map(([k, v]) => [k, v, "drop"]) : CATS.map(([k, v]) => [k, v, "grid"]);
+    else if (como === "cat") ordem = tipoCons(tipo) ? CCATS.map(([k, v]) => [k, v, "drop"]) : CATS.map(([k, v]) => [k, v, "grid"]);
     else ordem = tipos().filter(([k]) => k).map(([k, v]) => [k, v, { casa: "rooms", imoveis: "home", veiculos: "car", outros: "gem", consumiveis: "drop" }[k] || "tag"]);
     const by = new Map(ordem.map(([k]) => [k, []]));
     const por = (it) => {
       if (como === "cat") return [isCons(it.room) ? (CCAT[it.cat] ? it.cat : "c-outros") : CAT[it.cat] ? it.cat : "outros"];
       if (como === "tipo") return [isBens(it.room) ? bensGroup(it) || "outros" : isCons(it.room) ? "consumiveis" : "casa"];
       if (isBens(it.room)) return ["a:bens"];
-      if (isCons(it.room)) { const us = usadoEm(it); return us.length ? us.map((r) => `r:${r.id}`) : [tipo === "consumiveis" ? "r:" : "a:cons"]; }
+      if (isCons(it.room)) { const us = usadoEm(it); return us.length ? us.map((r) => `r:${r.id}`) : [tipoCons(tipo) ? "r:" : "a:cons"]; }
       return [`r:${it.room}`];
     };
     for (const it of list) for (const k of por(it)) if (by.has(k)) by.get(k).push(it);
@@ -2138,9 +2225,10 @@ function recusar(campo, win = window) {
     if (tipo === "casa") list = list.filter((i) => !isArea(i.room));
     else if (tipoBens(tipo)) list = list.filter((i) => isBens(i.room) && (bensGroup(i) || "outros") === tipo);
     else if (tipo === "consumiveis") list = list.filter((i) => isCons(i.room));
+    else if (tipo === "arquivados") list = D.arqItems;
     if (F.room && q.room && D.rooms.some((r) => r.id === q.room)) list = list.filter((i) => noComodo(i, q.room)); // cômodo de um link antigo: vale Todos, como diz a seleção
     if (q.cat && F.cats.some(([k]) => k === q.cat)) {
-      list = tipo === "consumiveis" ? list.filter((i) => (CCAT[i.cat] ? i.cat : "c-outros") === q.cat)
+      list = tipoCons(tipo) ? list.filter((i) => (CCAT[i.cat] ? i.cat : "c-outros") === q.cat)
         : list.filter((i) => !isArea(i.room) && (CAT[i.cat] ? i.cat : "outros") === q.cat);
     }
     if (toks.length) list = list.filter((i) => matches(i, toks));
@@ -3407,12 +3495,18 @@ function recusar(campo, win = window) {
     if (!sl || !parOv) return;
     const res = parOv.itens || {};
     const its = D.consItems.filter((it) => it.id in res).sort((a, b) => Number(!res[a.id]) - Number(!res[b.id]) || a.name.localeCompare(b.name, "pt-BR"));
-    sl.innerHTML = its.length ? `<ul class="nlist">${its.map((it) => {
+    const linha = (it) => {
       const r = res[it.id];
       return `<li data-busca="${esc(`${it.name} ${CCAT[it.cat] || ""} ${usadoEm(it).map((x) => x.name).join(" ")}`)}"><button type="button" class="nrow" data-act="par-open" data-id="${esc(it.id)}">
         <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(CCAT[it.cat] || "Outros")} · ${esc(r ? `Avaliado ${whenShort(r.at)}` : "Ainda não avaliado")}</span></span>
         ${r && r.nota ? `<span class="pill par-pill" aria-label="Nota ${notaTxt(r.nota)}">${ic("star", "sm")}${notaTxt(r.nota)}</span>` : ""}${ic("chev", "sm")}</button></li>`;
-    }).join("")}</ul>` : `<p class="muted">Nenhum consumível ainda.</p>`;
+    };
+    // 1.157.0 (o dono: "os produtos avaliados devem ir para arquivados também (não remover a avaliação, que vai servir pro
+    // futuro para nós)"): os arquivados com parecer, no fim, recolhidos; o parecer abre como o dos outros
+    const arq = D.arqItems.filter((it) => res[it.id]).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    sl.innerHTML = (its.length ? `<ul class="nlist">${its.map(linha).join("")}</ul>` : `<p class="muted">Nenhum consumível ainda.</p>`)
+      + (arq.length ? `<details class="news-out par-arq"${document.querySelector(".par-arq[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Arquivados (${int(arq.length)})</summary>
+        <ul class="nlist">${arq.map(linha).join("")}</ul></details>` : "");
     aplicarBuscas();
   }
   function renderParJob(st) {
@@ -5132,6 +5226,7 @@ function recusar(campo, win = window) {
   // equipamento direto por aqui"): os blocos do MemorIA ligados ao item (MemorIA 1.86.0, Usar equipamentos), com a última
   // folha de cada um; o toque abre o bloco no MemorIA (o painel dele, pelo Home Assistant em volta).
   const ANOTA = { id: null, st: null }; // st: {lista} | {erro} | null (carregando)
+  const PAPEIS = ["pautado", "quadriculado", "pontilhado", "liso"];
   function anotacoesHtml(it) {
     const st = ANOTA.id === it.id ? ANOTA.st : null;
     if (!st) return `<p class="muted">Carregando…</p>`;
@@ -5143,12 +5238,15 @@ function recusar(campo, win = window) {
     return `<ul class="alist">${st.lista.map((a, k) => {
       const texto = a.texto || a.trecho || "";
       const longa = texto.length > 420 || texto.split("\n").length > 9;
+      // 1.157.0 (o dono: "respeitar a config. da folha, se a folha é lisa, com essas linhas, etc... isso é tudo configurado
+      // no bloco"): o papel (pautado, quadriculado, pontilhado ou liso) e a letra (à mão ou normal) do bloco no MemorIA
+      const papel = PAPEIS.includes(a.papel) ? a.papel : "pautado";
       return `<li class="anota"${a.cor ? ` data-accent="${esc(a.cor)}"` : ""}><button type="button" class="arow" data-act="anotacao-abrir" data-bloco="${esc(a.bloco_id)}">
         <span class="zone-ic"${a.cor ? ` data-accent="${esc(a.cor)}"` : ""}>${ic("book")}</span>
         <span class="atx"><b>${esc(a.bloco)}${a.arquivado ? ` <span class="muted">· arquivado</span>` : ""}</b>
           <span>${esc([!a.folhas ? "Sem folhas" : a.folhas > 1 ? `${int(a.folhas)} folhas` : "1 folha", a.atualizada ? dataCurta(a.atualizada) : ""].filter(Boolean).join(" · "))}</span></span>
         ${S.memoriaPainel ? ic("chev") : ""}</button>
-        ${a.titulo || texto ? `<div class="folha${longa ? " longa" : ""}" id="folha-${k}">${a.titulo ? `<b class="folha-t">${esc(a.titulo)}</b>` : ""}${texto ? `<p class="folha-x">${esc(texto)}</p>` : ""}</div>
+        ${a.titulo || texto ? `<div class="folha papel-${papel}${a.letra === "normal" ? " normal" : ""}${longa ? " longa" : ""}" id="folha-${k}">${a.titulo ? `<b class="folha-t">${esc(a.titulo)}</b>` : ""}${texto ? `<p class="folha-x">${esc(texto)}</p>` : ""}</div>
         ${longa ? `<button type="button" class="link folha-toda" data-act="folha-toda" aria-expanded="false" aria-controls="folha-${k}">${ic("chev")}<span>Ler tudo</span></button>` : ""}` : ""}</li>`;
     }).join("")}</ul>`;
   }
@@ -5441,6 +5539,7 @@ function recusar(campo, win = window) {
 ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${esc(it.fipe)} · ${esc(String(it.fipeYear || ""))}</dd>` : ""}
           <dt>Origem</dt><dd>${esc(SOURCES[it.source] || "Cadastro manual")}</dd>
         </dl>
+        ${room.kind === "consumiveis" ? `<div class="inews iarq" data-slot="item-arq">${arqHtml(it)}</div>` : ""}
         ${room.kind !== "consumiveis" ? `<div class="inews ivenda" data-slot="item-venda">${vendaHtml(it)}</div>` : ""}
         ${S.resolvia && room.kind !== "consumiveis" ? `<div class="inews itasks" data-slot="item-tarefas">
           <h3 class="inews-h">${ic("checks")}Tarefas no ResolvIA</h3>
@@ -6962,13 +7061,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const q = (base && base.q) || {}, tipo = tipoDaBusca(q), F = filtrosDe(tipo);
     return {
       tipo,
-      room: F.room && tipo !== "consumiveis" && D.rooms.some((r) => r.id === q.room) ? q.room : "",
+      room: F.room && !tipoCons(tipo) && D.rooms.some((r) => r.id === q.room) ? q.room : "",
       cat: F.cats.some(([k]) => k === q.cat) ? q.cat : "",
     };
   }
   async function openAddMenu() {
     const ctx = eBusca(base.name) ? addContexto() : null;
-    if (ctx && ctx.tipo === "consumiveis" && consOn()) { openEditor({ room: consId(), cat: ctx.cat }); return; }
+    if (ctx && tipoCons(ctx.tipo) && consOn()) { openEditor({ room: consId(), cat: ctx.cat }); return; }
     if (ctx && tipoBens(ctx.tipo) && bensOn()) { openEditor({ room: bensId(), cat: ctx.tipo === "outros" ? "" : ctx.tipo }); return; }
     const rid = base.name === "room" ? base.id : (ctx && ctx.room) || null;
     const cat = ctx && ctx.tipo === "casa" ? ctx.cat : "";
@@ -7330,6 +7429,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "copy-field": copyField(b.dataset.target); break;
       case "item-move": if (item) moveItem(item); break;
       case "item-delete": if (item) deleteItem(item); break;
+      case "item-substituir": if (item) openSubstituir(item); break; // 1.157.0
+      case "item-arquivar": if (item) arquivarItem(item, true); break;
+      case "item-reativar": if (item) arquivarItem(item, false); break;
       case "sheet-close": if (sheet) requestClose(sheet); break;
       case "search-filtros": { // 1.80.0: Buscar › Filtros fecha e abre num toque no título (o aparelho lembra), como nos outros apps
         const shut = !LS.get("busca-filtros-fechado", false);

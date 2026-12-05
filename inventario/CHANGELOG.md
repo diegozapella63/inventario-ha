@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.157.0
+
+- **Substituir um consumível**: na ficha, o **Substituir** troca o consumível por outro (comprou outra marca, outro produto). Escreva o nome do novo ou escolha um dos arquivados, e a duração (ou a mesma). O antigo vai para os **arquivados** e o novo entra no lugar, com o Dura até contando de hoje. Dá para ir e voltar entre os produtos quantas vezes quiser.
+- **Arquivar**: o consumível que você deixou de usar sai da lista, do Agora e dos outros apps, sem ser apagado. Os arquivados ficam no fim dos Consumíveis, em **Arquivados (N)**, e no Buscar, no tipo **Consumíveis arquivados**. Na ficha de um arquivado, o **Voltar a usar**.
+- O parecer da IA de um arquivado fica guardado: nas Pesquisas da IA › Pareceres, ele aparece em **Arquivados (N)**, no fim. A avaliação dos que faltam não pega os arquivados.
+- Pelo CorrerIA: mande a foto e diga «substitui o sabonete por este aqui, 60 dias». A foto fica no novo. Também dá para arquivar, voltar a usar e buscar os arquivados.
+- **Anotações do MemorIA com o papel do bloco**: a folha na ficha do item segue o que o bloco tem no MemorIA: pautado, quadriculado, pontilhado ou liso, e a letra à mão ou normal (com o MemorIA 1.89.0 ou mais novo).
+
 ## 1.156.0
 
 - **Tarefas no ResolvIA**, na ficha do item: o ✓ ao lado de cada tarefa conclui a tarefa ali mesmo. Tocar no nome abre a janela da tarefa no próprio ResolvIA (2.140.0 ou mais novo), para mudar o que quiser.

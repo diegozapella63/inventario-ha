@@ -169,6 +169,32 @@
       d.sold = (d.sold || []).filter((x) => x.id !== v.id).concat([v]);
       return { sold: clone(v), recebido: false, erro_gerencia: "", rev: bump() };
     }
+    // 1.157.0: Arquivar e Substituir (os consumíveis), como o servidor
+    if ((m = path.match(/^api\/items\/([^/]+)\/(archive|substitute)$/)) && method === "POST") {
+      const consDe = (id) => { const x = d.items.find((i) => i.id === id); if (!x) fail("Este item não existe mais.", 404); if (!isCons(d, x.room)) fail("Só os consumíveis vão para os arquivados."); return x; };
+      const it = consDe(decodeURIComponent(m[1])), ts = now();
+      if (m[2] === "archive") {
+        if (body.on === false) { delete it.archived; delete it.replacedBy; } else if (!it.archived) it.archived = ts;
+        it.updatedAt = ts;
+        return { item: clone(it), rev: bump() };
+      }
+      if (it.archived) fail(`${it.name} já está nos arquivados.`, 409);
+      const dur = +body.dur || 0;
+      let nv, criado = false, reativado = false;
+      if (body.id) {
+        nv = consDe(String(body.id));
+        if (nv === it) fail("Escolha outro consumível para entrar no lugar dele.");
+        reativado = !!nv.archived; delete nv.archived; delete nv.replacedBy;
+        if (dur) nv.dur = dur;
+        if (nv.dur) nv.durAt = ts;
+        nv.updatedAt = ts;
+      } else {
+        nv = build(d, { room: it.room, name: body.name, cat: it.cat, dur: dur || it.dur, usedIn: it.usedIn || [], photos: body.photos || [] }, false);
+        d.items.push(nv); criado = true;
+      }
+      it.archived = ts; it.replacedBy = nv.id; it.updatedAt = ts;
+      return { antigo: clone(it), novo: clone(nv), criado, reativado, rev: bump() };
+    }
     if ((m = path.match(/^api\/sold\/([^/]+)\/restore$/)) && method === "POST") {
       const v = (d.sold || []).find((x) => x.id === decodeURIComponent(m[1]));
       if (!v) fail("Essa venda não existe mais.", 404);
