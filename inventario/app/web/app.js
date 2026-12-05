@@ -440,7 +440,7 @@ function recusar(campo, win = window) {
     Object.assign(S, {
       rooms: d.rooms || [], items: d.items || [], rev: d.rev || 0, updatedAt: d.updatedAt, user: d.user || null,
       version: d.version || "", features: d.features || {}, settings: d.settings || {}, loaded: true, error: null, stale: false,
-      correriaUso: d.correria_uso || null, gerencia: d.gerencia || null, resolvia: d.resolvia === true, economia: d.economia === true, atalho: d.atalho || null,
+      correriaUso: d.correria_uso || null, gerencia: d.gerencia || null, resolvia: d.resolvia === true, resolviaTela: d.resolvia_tela || null, economia: d.economia === true, atalho: d.atalho || null,
       sold: d.sold || [], gerenciaRecebe: d.gerencia_recebe === true, // 1.115.0: Vendas
     });
     applyCats(d.cats, d.consCats || null);
@@ -5178,6 +5178,38 @@ function recusar(campo, win = window) {
     const d = new Date(h.getFullYear(), h.getMonth() + n, Math.min(h.getDate(), fim));
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
+  /* 1.152.0 (o dono: "No inventaria o adicionar do Resolvia deve abrir o próprio novo item do resolvia"): a Nova tarefa é a
+     janela Novo item do próprio ResolvIA, num quadro (iframe) da mesma origem: <tela>/?novo=item&janela=1&equipamento=<id>
+     (o contrato do Adicionar pelo CorrerIA, ResolvIA 2.139.0, que já abre com este item escolhido). Ela avisa pronto, salvo
+     e fechou; o X dela, o Voltar, o Esc e o toque fora daqui mandam o fechar (com uma mudança, ela pergunta se salva). Sem
+     a tela, ou sem o pronto em 10 s, a janela daqui (openTarefaNova). */
+  function openNovoResolvia(it) {
+    const url = `${S.resolviaTela}/?novo=item&janela=1&equipamento=${encodeURIComponent(it.id)}`;
+    const est = { pronto: false, fim: false };
+    let entry = null;
+    const fim = (salvo, nome) => {
+      if (est.fim) return;
+      est.fim = true;
+      requestClose(entry, { force: true });
+      if (salvo) { toast(nome ? `Tarefa criada no ResolvIA: ${nome}` : "Tarefa criada no ResolvIA"); loadTarefas(it, true); }
+    };
+    entry = openDialog({
+      cls: "modal rv-quadro", label: "Nova tarefa no ResolvIA",
+      html: `<div class="rv-espera" aria-hidden="true">${ic("hourglass")}<span>Abrindo o ResolvIA…</span></div><iframe title="Nova tarefa no ResolvIA" src="${esc(url)}"></iframe>`,
+      // fechar por aqui é pedir à janela do ResolvIA (ela fecha e avisa); antes do pronto, fecha direto
+      guard: () => { if (!est.pronto || est.fim) return true; quadro.contentWindow.postMessage({ novo: "fechar" }, location.origin); return false; },
+      onClose: () => { est.fim = true; window.removeEventListener("message", ouvir); clearTimeout(tempo); },
+    });
+    const quadro = $("iframe", entry.dlg);
+    const ouvir = (e) => {
+      if (e.source !== quadro.contentWindow || e.origin !== location.origin || !e.data || typeof e.data.novo !== "string") return;
+      if (e.data.novo === "pronto") { est.pronto = true; entry.dlg.classList.add("pronto"); try { quadro.focus(); } catch { /* ok */ } }
+      else if (e.data.novo === "salvo") fim(true, typeof e.data.nome === "string" ? e.data.nome.slice(0, 120) : "");
+      else if (e.data.novo === "fechou") fim(false);
+    };
+    window.addEventListener("message", ouvir);
+    const tempo = setTimeout(() => { if (!est.pronto && !est.fim) { fim(false); openTarefaNova(it); } }, 10000);
+  }
   function openTarefaNova(it) {
     const entry = openDialog({
       cls: "modal narrow", label: "Nova tarefa no ResolvIA",
@@ -7163,7 +7195,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "vendas-agrupar": LS.set("vendas-agrupar", b.dataset.v); renderView(false); break;
       case "bens-agrupar": LS.set("bens-agrupar", b.dataset.v); renderView(false); break;
       case "item-dup": if (item) openEditor({ dup: item }); break;
-      case "tarefa-nova": if (item) openTarefaNova(item); break;
+      case "tarefa-nova": if (item) { if (S.resolviaTela) openNovoResolvia(item); else openTarefaNova(item); } break;
       case "copy-field": copyField(b.dataset.target); break;
       case "item-move": if (item) moveItem(item); break;
       case "item-delete": if (item) deleteItem(item); break;

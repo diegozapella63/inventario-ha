@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.152.0
+
+- Na ficha de um item, **Nova tarefa** (Tarefas no ResolvIA) abre a própria janela **Novo item** do ResolvIA, já com o item escolhido: a lista, o prazo, o Repetir, Quem faz e os pontos de lá. O X, o toque fora e o Voltar do celular fecham. Precisa do ResolvIA 2.139.0, aberto uma vez depois de atualizar; antes disso, abre a janela daqui, como sempre.
+
 ## 1.151.2
 
 - Na janela **Vendido** (e nas outras com um texto no alto), o texto fica com o mesmo vão dos campos.

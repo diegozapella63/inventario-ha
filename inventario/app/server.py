@@ -1902,6 +1902,16 @@ def resolvia_on() -> bool:
     return bool(info) and isinstance(info.get("equipamentos"), dict)
 
 
+def resolvia_tela() -> str | None:
+    """1.152.0 (o dono: "No inventaria o adicionar do Resolvia deve abrir o próprio novo item do resolvia"): o endereço da
+    tela do ResolvIA no navegador (a tela do integracao.json de lá, ResolvIA 2.139.0), para a ficha abrir a janela Novo
+    item de lá (<tela>/?novo=item&janela=1&equipamento=<id>). Sem ela (um ResolvIA de antes, ou que nunca foi aberto), None."""
+    if not resolvia_on():
+        return None
+    t = (resolvia_info() or {}).get("tela")
+    return t if isinstance(t, str) and re.fullmatch(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}", t) else None
+
+
 def task_key(s) -> str:
     """O nome da tarefa como o ResolvIA guarda (taskKey): sem acentos, minúsculo, um espaço só."""
     t = "".join(ch for ch in unicodedata.normalize("NFD", str(s or "")) if not unicodedata.combining(ch))
@@ -6068,7 +6078,7 @@ def r_data(h, query):
                              "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True,
                              "garantia": garantia_enabled()},
                 "gerencia_recebe": gerencia_recebe() is not None,
-                "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "economia": economia_on(), "atalho": ingress_path(),
+                "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "resolvia_tela": resolvia_tela(), "economia": economia_on(), "atalho": ingress_path(),
                 "correria_uso": correria_uso() if correria_enabled() else None,
                 "features": {"ai": bool(SUPERVISOR_TOKEN) or AI_MOCK, "share": share_available()}})
     h.send_json(out)

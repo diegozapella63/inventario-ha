@@ -976,12 +976,19 @@ dialog.sheet[open] { animation: slidein 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 dialog.modal { width: min(660px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); margin: auto; border-radius: var(--r-lg); box-shadow: var(--shadow); }
 dialog.modal.wide { width: min(980px, calc(100vw - 32px)); }
 dialog.modal.narrow { width: min(460px, calc(100vw - 32px)); }
+/* 1.152.0: a janela Novo item do ResolvIA num quadro (a Nova tarefa da ficha); o «Abrindo…» até ela dizer pronto */
+dialog.modal.rv-quadro { width: min(560px, calc(100vw - 32px)); height: min(860px, calc(100dvh - 48px)); max-height: none; padding: 0; overflow: hidden; background: var(--surface); }
+dialog.modal.rv-quadro > iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; }
+dialog.modal.rv-quadro.pronto > iframe { opacity: 1; }
+dialog.modal.rv-quadro > .rv-espera { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
+dialog.modal.rv-quadro.pronto > .rv-espera { display: none; }
 dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes pop { from { transform: translateY(10px) scale(0.985); opacity: 0; } }
 @media (max-width: 699px) {
   dialog.sheet { width: 100vw; border-left: 0; }
   dialog.sheet[open] { animation: slideup 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
   dialog.modal, dialog.modal.wide, dialog.modal.narrow, dialog.modal.chat { width: 100vw; max-height: 94dvh; margin: auto 0 0; border-radius: 16px 16px 0 0; }
+  dialog.modal.rv-quadro { width: 100vw; height: 94dvh; margin: auto 0 0; border-radius: 16px 16px 0 0; }
   dialog.modal[open] { animation: slideup 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
 }
 @keyframes slideup { from { transform: translateY(40px); opacity: 0; } }
