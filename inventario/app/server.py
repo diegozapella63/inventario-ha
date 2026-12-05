@@ -5732,11 +5732,11 @@ CHAT_TURNS = 12
 CHAT_MAX_CHARS = 2000
 MOCK_CHAT = "Exemplo da IA simulada: no Home Assistant, a IA responde de verdade, com os dados desta tela."
 MOCK_CHAT_ARQ = "Exemplo da IA simulada: li o arquivo. No Home Assistant, a IA responde de verdade sobre a foto ou o PDF."
-CHAT_ANEXOS_MAX = 4  # 1.69.0: Tirar foto, Escolher fotos, Escolher arquivo (até 4 fotos ou um PDF por mensagem)
+CHAT_ANEXOS_MAX = 6  # 1.69.0: Tirar foto, Escolher fotos, Escolher arquivo; 1.159.0: até 6, as fotos e os PDFs juntos
 
 
 def chat_anexos(body: dict) -> list:
-    """Os arquivos da última mensagem: [(bytes, tipo, nome)], fotos (JPG, PNG, WebP) ou um PDF, até 15 MB cada."""
+    """Os arquivos da última mensagem: [(bytes, tipo, nome)], fotos (JPG, PNG, WebP) e PDFs, até 15 MB cada."""
     lista = body.get("anexos") if isinstance(body.get("anexos"), list) else []
     if len(lista) > CHAT_ANEXOS_MAX:
         raise ApiError(400, f"No máximo {CHAT_ANEXOS_MAX} arquivos de cada vez.")
@@ -5753,8 +5753,6 @@ def chat_anexos(body: dict) -> list:
             raise ApiError(400, "Um dos arquivos não abriu. Use uma foto (JPG ou PNG) ou um PDF, até 15 MB.")
         nome = " ".join(str(a.get("nome") or "").split())[:80] or ("arquivo.pdf" if tipo == "application/pdf" else "foto.jpg")
         out.append((dado, tipo, nome))
-    if len(out) > 1 and any(t == "application/pdf" for _, t, _ in out):
-        raise ApiError(400, "Envie um PDF por vez.")
     return out
 
 

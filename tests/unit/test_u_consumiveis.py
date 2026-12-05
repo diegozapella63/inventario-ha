@@ -530,6 +530,31 @@ class PelaFoto(Base):
             F.chamar(S, "anexar_foto", {"id": it["id"]}, ANA, "CorrerIA")
         self.assertIn("Não chegou nenhuma foto", str(cm.exception))
 
+    def test_1_158_varias_fotos_ficam_no_item(self):
+        """1.158.0 (o dono: "mandei imagens mas não salvou as imagens"): o CorrerIA 1.99.0 manda o anexos (todas da
+        mensagem): o cadastro pela foto fica com todas (a IA lê a primeira) e o anexar guarda o que cabe (até 12)."""
+        tres = [self.FOTO, self.FOTO, self.FOTO]
+        with mock.patch.object(S, "ai_identify", return_value={"items": [{"name": "Detergente", "details": "", "cat": "c-limpeza"}]}) as ia:
+            F.chamar(S, "cadastrar_por_foto", {"comodo": "Consumíveis"}, ANA, "CorrerIA", anexo=self.FOTO, anexos=tres)
+        it = next(i for i in self.store.data["items"] if i["name"] == "Detergente")
+        self.assertEqual(len(it["photos"]), 3)
+        self.assertEqual(ia.call_count, 1)
+        self.assertEqual(ia.call_args.args[0]["file"], it["photos"][0], "a IA lê a primeira")
+        # anexar: o que cabe, e diz quantas ficaram de fora
+        txt = F.chamar(S, "anexar_foto", {"id": it["id"]}, ANA, "CorrerIA", anexo=self.FOTO, anexos=tres)
+        self.assertIn("3 fotos guardadas em Detergente", txt)
+        self.assertIn("agora tem 6 fotos", txt)
+        F.chamar(S, "anexar_foto", {"id": it["id"]}, ANA, "CorrerIA", anexos=[self.FOTO] * 5)
+        txt = F.chamar(S, "anexar_foto", {"id": it["id"]}, ANA, "CorrerIA", anexos=tres)
+        self.assertEqual(len(self.store.item(it["id"])["photos"]), F.MAX_FOTOS_ITEM)
+        self.assertIn("2 não couberam (até 12 por item)", txt)
+        with self.assertRaises(F.ErroFerramenta) as cm:
+            F.chamar(S, "anexar_foto", {"id": it["id"]}, ANA, "CorrerIA", anexo=self.FOTO)
+        self.assertIn("já tem 12 fotos, o máximo", str(cm.exception))
+        # no cômodo, várias de uma vez
+        txt = F.chamar(S, "anexar_foto", {"comodo": "Cozinha"}, ANA, "CorrerIA", anexos=[self.FOTO, self.FOTO])
+        self.assertIn("2 fotos guardadas no cômodo Cozinha", txt)
+
     def test_ler_arquivo_varias_coisas_numa_foto_sem_cadastrar(self):
         """1.93.0: o Digitalizar com IA de várias coisas, pelo CorrerIA: devolve o que há; nada muda e a foto não fica."""
         f = F.POR_NOME["ler_arquivo"]

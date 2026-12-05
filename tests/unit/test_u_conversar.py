@@ -330,8 +330,10 @@ class Pergunta(UnitBase):
         with mock.patch.object(server, "AI_MOCK", True), mock.patch.object(server.time, "sleep"):
             jpg = base64.b64encode(b"\xff\xd8\xff\xe0" + b"\1" * 60).decode()
             self.assertApiError(400, server.ai_chat, {"messages": msgs("oi"), "anexos": [{"b64": base64.b64encode(b"texto").decode()}]}, None, msg_part="não abriu")
-            self.assertApiError(400, server.ai_chat, {"messages": msgs("oi"), "anexos": [{"b64": jpg}] * 5}, None, msg_part="No máximo 4")
-            self.assertApiError(400, server.ai_chat, {"messages": msgs("oi"), "anexos": [{"b64": jpg}, {"b64": base64.b64encode(b"%PDF-1").decode()}]}, None, msg_part="um PDF por vez")
+            self.assertApiError(400, server.ai_chat, {"messages": msgs("oi"), "anexos": [{"b64": jpg}] * 7}, None, msg_part="No máximo 6")
+            # 1.159.0 (o dono: "pode enviar vários arquivos de uma vez"): os PDFs junto com as fotos, até 6
+            pdf = base64.b64encode(b"%PDF-1").decode()
+            self.assertEqual(len(server.chat_anexos({"anexos": [{"b64": jpg}] * 4 + [{"b64": pdf}, {"b64": pdf}]})), 6)
             res = server.ai_chat({"messages": msgs("oi"), "anexos": [{"b64": jpg}]}, None)
             self.assertEqual(res["reply"], server.MOCK_CHAT_ARQ)
         self.assertEqual(server.usage_summary()["recent"][0]["images"], 1, "o uso conta o arquivo")

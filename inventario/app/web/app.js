@@ -6246,13 +6246,15 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     try { localStorage.setItem(PERG_SHUT, JSON.stringify([...s])); } catch { /* modo privado */ }
   }
   const edHead = (k, icon, title, shut, cls = "") => `<button type="button" class="chat-ed-h chat-ed-dobra${cls}" data-ed-fold="${k}" aria-expanded="${!shut}">${ic(icon, "sm")}<span>${title}</span><span class="chat-ed-seta" aria-hidden="true">${ic("chev", "sm")}</span></button>`;
-  const CHAT_MAX_ARQ = 4;
+  // 1.159.0 (o dono: "Não tem como no chat mandar várias fotos de uma vez?"; "pode enviar vários arquivos de uma vez"): até 6
+  // fotos e PDFs juntos; o Adicionar mais abre o mesmo de antes; com arquivo, o Falar ao lado do Enviar
+  const CHAT_MAX_ARQ = 6;
   function openChat() {
     if (!aiOn()) return;
     const sc = chatScreen();
     let rec = null;
     // a parte de baixo: o menu do clipe, as perguntas prontas (ou a edição delas) e os arquivos escolhidos
-    const U = { menu: false, quick: false, ed: null, files: [] };
+    const U = { menu: false, quick: false, ed: null, files: [], fonte: "" };
     const entry = openDialog({
       cls: "modal chat", label: "Conversar",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("chat", `Conversar`)}</h2>
@@ -6297,25 +6299,25 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // o botão redondo da direita: com a caixa vazia, o microfone (ouvindo, o visto); com texto ou arquivo, o Enviar
     const priHtml = () => (voiceReady() && (rec || (!ta.value.trim() && !U.files.length))
       ? `<button type="button" class="btn icon${rec ? " on" : ""}" data-mic aria-label="${rec ? "Pronto: enviar o que falei" : "Falar a pergunta"}">${ic(rec ? "check" : "mic")}<span class="cb-n">${rec ? "Pronto" : "Falar"}</span></button>`
-      : `<button type="submit" class="btn primary icon" aria-label="Enviar">${ic("send")}<span class="cb-n">Enviar</span></button>`);
+      : `${voiceReady() && U.files.length && !ta.value.trim() ? `<button type="button" class="btn icon chat-falar2" data-mic aria-label="Falar: junto com os arquivos" title="Falar">${ic("mic")}<span class="cb-n">Falar</span></button>` : ""}<button type="submit" class="btn primary icon" aria-label="Enviar">${ic("send")}<span class="cb-n">Enviar</span></button>`);
     // 1.78.0: ouvindo, o clipe dá lugar ao Cancelar (para o microfone sem mandar nada) e a caixa diz Ouvindo…
     const pri = () => {
       const slot = $('[data-slot="pri"]', dlg), html = priHtml(); if (slot.innerHTML.trim() !== html) slot.innerHTML = html;
       $("[data-mic-x]", dlg).hidden = !rec; $("[data-clip]", dlg).hidden = !!rec;
-      $("[data-quick]", dlg).hidden = !CHAT.msgs.length || !!rec;
+      $("[data-quick]", dlg).hidden = !CHAT.msgs.length || !!rec || !!U.files.length;
       ta.disabled = !!rec; ta.placeholder = rec ? "Ouvindo…" : "Pergunte o que quiser";
       ovSync();
     };
     const drawExtra = () => {
-      const open = CHAT.msgs.length && (U.quick || U.ed);
+      const open = CHAT.msgs.length && !U.files.length && (U.quick || U.ed);
       extra.innerHTML = (open ? `<div class="chat-quick">${quickBlock()}</div>` : "")
         + (U.menu ? `<div class="chat-menu" role="menu">
             <button type="button" class="chat-op" role="menuitem" data-op="camera">${ic("camera")}Tirar foto</button>
             <button type="button" class="chat-op" role="menuitem" data-op="fotos">${ic("image")}Escolher fotos</button>
             <button type="button" class="chat-op" role="menuitem" data-op="arquivo">${ic("file")}Escolher arquivo</button></div>` : "")
-        + (U.files.length ? `<div class="chat-prevs">${U.files.map((f, i) => `<div class="chat-prev">${f.pdf ? `<span class="chat-pdf">${ic("file")}</span>` : `<img src="${f.b64}" alt="">`}<span>${esc(f.nome)}</span><button type="button" class="btn ghost icon" data-file-rm="${i}" aria-label="Tirar ${esc(f.nome)}">${ic("close", "sm")}</button></div>`).join("")}</div>` : "");
+        + (U.files.length ? `<div class="chat-prevs">${U.files.map((f, i) => `<div class="chat-prev">${f.pdf ? `<span class="chat-pdf">${ic("file")}</span>` : `<img src="${f.b64}" alt="">`}<span>${esc(f.nome)}</span><button type="button" class="btn ghost icon" data-file-rm="${i}" aria-label="Tirar ${esc(f.nome)}" tabindex="-1">${ic("close", "sm")}</button></div>`).join("")}${U.files.length < CHAT_MAX_ARQ && !rec ? `<button type="button" class="chat-mais" data-mais>${ic("plus", "sm")}<span>Adicionar mais</span></button>` : ""}</div>` : "");
       const q = $("[data-quick]", dlg), clip = $("[data-clip]", dlg);
-      q.hidden = !CHAT.msgs.length; q.classList.toggle("on", !!open); q.setAttribute("aria-expanded", open ? "true" : "false");
+      q.hidden = !CHAT.msgs.length || !!U.files.length; q.classList.toggle("on", !!open); q.setAttribute("aria-expanded", open ? "true" : "false");
       clip.classList.toggle("on", U.menu); clip.setAttribute("aria-expanded", U.menu ? "true" : "false");
       pri();
     };
@@ -6358,14 +6360,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         try {
           if (pdf) {
             if (f.size > 15 * 1024 * 1024) throw new Error("Arquivo grande demais (até 15 MB).");
-            U.files = [{ nome: f.name || "arquivo.pdf", pdf: true, b64: "data:application/pdf;base64," + await b64(f) }]; // um PDF vai sozinho
+            U.files.push({ nome: f.name || "arquivo.pdf", pdf: true, b64: "data:application/pdf;base64," + await b64(f) });
             continue;
           }
           if (!imageFiles([f]).length) throw new Error("Escolha uma foto ou um PDF.");
           let img, url;
           try {
             try { img = await createImageBitmap(f, { imageOrientation: "from-image" }); } catch { url = URL.createObjectURL(f); img = await loadImg(url); }
-            if (U.files.some((x) => x.pdf)) U.files = [];
             U.files.push({ nome: f.name || `Foto ${U.files.length + 1}.jpg`, pdf: false, b64: "data:image/jpeg;base64," + await b64(await toJpeg(img, 1600, 0.85)) });
           } finally { if (url) URL.revokeObjectURL(url); if (img && img.close) img.close(); }
         } catch (e) { fail(e); }
@@ -6429,11 +6430,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (t.closest("[data-quick]")) { Object.assign(U, { quick: !(U.quick || U.ed), ed: null, menu: false }); drawExtra(); return; }
       if (t.closest("[data-clip]")) { U.menu = !U.menu; if (U.menu) U.quick = false; drawExtra(); return; }
       const op = t.closest("[data-op]");
-      if (op) {
-        U.menu = false; drawExtra();
-        if (op.dataset.op === "camera") camera(addFiles, { max: CHAT_MAX_ARQ, title: "Tirar foto" });
-        else if (op.dataset.op === "fotos") chooseFile("image/*", true);
-        else chooseFile("image/*,application/pdf", false);
+      const fonte = op ? op.dataset.op : t.closest("[data-mais]") ? U.fonte || "fotos" : "";
+      if (fonte) {
+        U.menu = false; U.fonte = fonte; drawExtra();
+        if (fonte === "camera") camera(addFiles, { max: Math.max(1, CHAT_MAX_ARQ - U.files.length), title: "Tirar foto" });
+        else chooseFile(fonte === "fotos" ? "image/*" : "image/*,application/pdf", true);
         return;
       }
       const rm = t.closest("[data-file-rm]");

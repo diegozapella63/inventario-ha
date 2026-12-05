@@ -141,7 +141,27 @@ async def body(r, p):
     await pg.wait_for_selector("dialog.chat .chat-prev")
     r.eq((await pg.text_content("dialog.chat .chat-prev > span:not(.chat-pdf)")).strip(), "etiqueta.png", "a foto escolhida, antes de mandar")
     r.eq(await pg.locator('dialog.chat .chat-in button[type="submit"]').count(), 1, "com arquivo: o Enviar")
+    # 1.159.0 (o dono: "se eu coloco uma foto mesmo assim puder mandar um áudio junto?"): com arquivo e a caixa vazia, o
+    # Falar ao lado do Enviar; e (o dono: "pode enviar vários arquivos de uma vez") o Adicionar mais e os PDFs juntos
+    r.eq(await pg.locator("dialog.chat .chat-in .chat-falar2[data-mic]").count(), 1, "com arquivo: o Falar ao lado do Enviar")
+    r.eq(await pg.locator("dialog.chat [data-quick]:not([hidden])").count(), 0, "com arquivo, sem as perguntas prontas")
+    async with pg.expect_file_chooser() as fc:
+        await pg.click("dialog.chat [data-mais]")
+    chooser = await fc.value
+    r.check(chooser.is_multiple() and await chooser.element.get_attribute("accept") == "image/*", "Adicionar mais: as fotos de novo, várias")
+    await chooser.set_files(files=[])
+    await pg.click("dialog.chat [data-clip]")
+    async with pg.expect_file_chooser() as fc:
+        await pg.click('dialog.chat [data-op="arquivo"]')
+    chooser = await fc.value
+    r.check(chooser.is_multiple(), "Escolher arquivo: vários de uma vez")
+    await chooser.set_files(files=[{"name": "a.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 a"}, {"name": "b.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 b"}])
+    await pg.wait_for_function("document.querySelectorAll('dialog.chat .chat-prev').length === 3")
+    r.eq(await pg.evaluate("[...document.querySelectorAll('dialog.chat .chat-prev > span:not(.chat-pdf)')].map(x => x.textContent.trim())"), ["etiqueta.png", "a.pdf", "b.pdf"], "os PDFs junto com a foto")
+    for _ in range(2):
+        await pg.click('dialog.chat [data-file-rm="1"]')
     await pg.fill("dialog.chat textarea", "o que diz?")
+    r.eq(await pg.locator("dialog.chat .chat-falar2").count(), 0, "escrevendo, só o Enviar")
     ha.ai_reply = lambda kind, payload: (asked.append(payload.get("instructions", "")), f"Diz 220 V. ({len(payload.get('attachments') or [])} arquivo)")[1]
     await pg.press("dialog.chat textarea", "Enter")
     await pg.wait_for_function("document.querySelectorAll('dialog.chat .msg.ai:not(.typing)').length === 3", timeout=15000)
