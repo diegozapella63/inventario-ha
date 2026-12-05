@@ -26,7 +26,8 @@
    com dois campos que fecham ou mais. Uma janela que já tem a linha dela (.dobrar-linha > .dobrar-tudo) ou o atributo
    data-sem-dobrar fica como está.
    O arquivo põe o ícone e o nome: com algum aberto, «Fechar tudo»; com todos fechados, «Abrir tudo». Com menos de dois
-   títulos à vista, o botão fica escondido (data-min="1": com um já aparece, como nos grupos de uma lista). O toque toca em cada título que precisa mudar, e o app fecha, abre e guarda no
+   títulos à vista, o botão fica escondido (data-min="1": com um já aparece, como nos grupos de uma lista; com o data-todas
+   também, porque ele vale para as outras abas: o dono, na aba MCP do CorrerIA, com um cartão só: "A opção de abrir tudo some"). O toque toca em cada título que precisa mudar, e o app fecha, abre e guarda no
    aparelho como faria com o toque da pessoa. O Tab não para nele (o dono: "o tab nunca deve focar nestes caras, em todos
    os apps"): o arquivo põe tabindex="-1" em todo botão; o mouse e o dedo continuam iguais. */
 (function () {
@@ -79,7 +80,8 @@
       const hs = cabecas(b, raiz);
       const fechar = hs.some(aberto);
       const nome = fechar ? "Fechar tudo" : "Abrir tudo";
-      const esconder = hs.length < (Number(b.getAttribute("data-min")) || 2);
+      // data-todas (as Configurações): o botão vale para todas as abas, então aparece já com um título na aba de agora
+      const esconder = hs.length < (Number(b.getAttribute("data-min")) || (b.hasAttribute("data-todas") ? 1 : 2));
       if (b.hidden !== esconder) b.hidden = esconder;
       if (b.getAttribute("tabindex") !== "-1") b.setAttribute("tabindex", "-1");
       if (b.getAttribute("data-estado") !== (fechar ? "fechar" : "abrir")) {

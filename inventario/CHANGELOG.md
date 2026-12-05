@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.150.1
+
+- Nas Configurações, o **Abrir tudo** e o **Fechar tudo** ficam à vista também numa aba com um cartão só: eles valem para os cartões de todas as abas.
+
 ## 1.150.0
 
 - Embaixo do título de toda tela (e do cômodo), uma linha divisória, como nos outros apps.
