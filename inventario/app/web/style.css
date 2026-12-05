@@ -803,7 +803,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
    Agora (.sec); a linha fina entre as entradas, sem a do fim; fechado, só o título */
 .zone { margin-top: 14px; padding: 8px 14px 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
 .zone > .zone-h { padding: 4px 0 8px; }
-.zone.fechada > .zone-h { padding-bottom: 4px; }
+.zone.fechada > .zone-h { padding-bottom: 10px; }  /* 1.150.2: fechado, o mesmo respiro em cima e embaixo do título (13 px até a borda) */
 .zone > .ilist > li:last-child > .irow, .zone > .ilist > li:last-child { border-bottom: 0; }
 .zone .irow { padding-left: 0; padding-right: 0; }
 /* 1.91.1: a escolha dos cômodos como nos outros apps: duas colunas, Nenhum e Todos em cima */

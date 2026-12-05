@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.150.2
+
+- Os grupos fechados (no Buscar, nos cômodos, nos Bens, nos Consumíveis e nas Vendas) têm o mesmo respiro em cima e embaixo do título.
+
 ## 1.150.1
 
 - Nas Configurações, o **Abrir tudo** e o **Fechar tudo** ficam à vista também numa aba com um cartão só: eles valem para os cartões de todas as abas.

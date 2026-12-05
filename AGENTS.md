@@ -320,3 +320,5 @@ Respostas curtas, em português. Ao terminar uma mudança: o que mudou, a versã
 1.150.0 (o dono, com o print da tela de uma lista do ResolvIA: "Gostei dessa linha abaixo do título principal lá em cima… coloca esse divisor do título em todos os apps"; com o do Relatório do ResolvIA: "Os espaçamentos não estão no padrão, você não arrumou em todos os apps?"): o `.topbar:has(> .page-title)::after` e o `.rhead::after` (6 px, `--surface-2`, 14 px abaixo do título; o PADROES.md, «O alto das telas»); no Relatório, o `.report` com 18 px em cima, o `.rtotal` com 18 e o `.rep-room` com 18 px e a linha fina em cima (era 36).
 
 1.150.1 (o dono, na aba MCP do CorrerIA, com um cartão só: "A opção de abrir tudo some quando estou na aba mcp"): o `dobrartudo.js` (igual em todos) mostra o botão com o `data-todas` já com um título na aba de agora (o `data-min` de início é 1 com ele, 2 sem ele).
+
+1.150.2 (o dono, com o print do Buscar agrupado por Tipo: "A borda de baixo o espaçamento dos cards está fora do padrão, menor que a borda de cima"): o `.zone.fechada > .zone-h` com 10 px embaixo (era 4): do ícone à borda, 13 px em cima e embaixo.
