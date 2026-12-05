@@ -197,6 +197,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 **Seções e ícones**
 - Cada seção principal é um cartão (fundo, borda, cantos arredondados), sem linha no fim. Entre as linhas de opções não
   há linha; nas listas de dados, a linha fina entre as entradas, sem a do fim.
+- **Espaçamentos** (o dono: "espaçamentos devem ter um padrão"; "o espaçamento entre procurar e a parte de filtros também
+  é um pouco diferente"): entre dois blocos de uma tela, um vão só, 18 px: do título da tela para o primeiro bloco, da
+  busca para o cartão do Filtros e do Agrupar por, das abas e de um cartão ou grupo para o seguinte, no celular e no
+  computador. A linha sem cartão (a da contagem com o **Selecionar**, a do **Abrir tudo** sozinha, a do mês) tem 40 px e
+  fica com 8 px em cima e embaixo: os botões dela já têm o respiro.
 - Toda seção começa com o cabeçalho: o ícone num quadrado de 38 px e o título em 23 px, condensado, peso 700. O título de cada tela, grupo e janela (e a lista de uma caixa de
   seleção) também tem o ícone; toda linha com título dentro de uma seção (uma chave, uma escolha, um campo, um
   recolhido) tem um ícone pequeno antes; todo botão com texto tem ícone.

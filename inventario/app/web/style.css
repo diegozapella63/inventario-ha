@@ -2020,3 +2020,33 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .home-resumo > .facts > div:last-child { border-bottom: 0; }
 .home-resumo > .tipos { margin: 4px 0 14px; }
 @media (min-width: 700px) { .home-resumo > .tipos { gap: 10px; } .home-resumo a.tipo { padding: 14px 12px; } .home-resumo a.tipo b { font-size: 14px; } .home-resumo a.tipo .tn { font-size: 30px; } }
+
+/* 1.149.0 (o PADROES.md, «Espaçamentos»; o dono: "espaçamentos devem ter um padrão"): entre dois blocos de uma tela, 18 px
+   (do título para o primeiro bloco, a busca, o cartão do Filtros e do Agrupar por, as abas, cada cartão); a linha sem
+   cartão (a da contagem com o Selecionar, a do Abrir tudo sozinha), com 40 px e a 8 px do bloco de cima e do de baixo.
+   O #view já tem 4 px em cima: o primeiro bloco fica com 14. */
+.busca-linha, .busca-rapida, .sbar .busca-linha, .sbar .q { margin-bottom: 18px; }
+.busca-linha > .busca-rapida, .sbar .busca-linha > .q { margin-bottom: 0; }
+.rooms-busca, .kpis, .mscreen > .panel:first-child { margin-top: 14px; }
+.tabs-wrap { margin: 18px 0 0; }
+.more-panel > .panel:first-child { margin-top: 18px; }
+.ssum { min-height: 40px; margin: 4px 0 8px; }
+.alto-lista + .ssum, .busca-linha + .ssum, .busca-rapida + .ssum { margin-top: -10px; }
+.dobrar-linha { margin: 0 0 8px; }
+.more-anchor + .dobrar-linha { margin-top: 4px; }
+.kpis + .dobrar-linha { margin-top: 8px; }
+.dobrar-linha + .chart-pair { margin-top: -10px; }
+.dobrar-linha + .tabs-wrap { margin-top: 0; }
+.mscreen > .dobrar-linha { margin-bottom: 8px; }
+.mscreen > .dobrar-linha:first-child { margin-top: 4px; }
+.dobrar-linha + .more-anchor + .tabs-wrap { margin-top: 0; }
+.mscreen.pesq > .dobrar-linha:first-child { margin: 4px 0 8px; }
+.rhead + .filterbar { margin: 12px 0 18px; }
+.alto-lista + #zones > .ssum:first-child { margin-top: -10px; }
+.strip + #zones > .ssum:first-child { margin-top: -2px; }
+.ssum + .zone { margin-top: 0; }
+.zone + .zone { margin-top: 18px; }
+.hero { row-gap: 18px; }
+.hero-side { gap: 18px; }
+.menu-list { margin-top: 14px; }
+@media (min-width: 700px) { .view { padding-top: 4px; } }
