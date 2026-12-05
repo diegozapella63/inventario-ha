@@ -20,10 +20,10 @@ async def body(r, p):
     b = await r.browser(p)
     ctx, pg = await r.page(b, "cel", "dark", accent="turquesa")
 
-    # -- o menu Mais começa por Bens; sem nenhum, o convite
+    # -- o menu Mais: Bens logo depois dos Cômodos (1.126.0 e 1.155.0: os Cômodos no alto); sem nenhum, o convite
     await r.open(pg, "#/mais", ".menu-list")
     rows = await pg.evaluate("[...document.querySelectorAll('.menu-row b')].map(b => b.textContent)")
-    r.eq(rows[0], "Bens", "Bens é a primeira linha do menu Mais")
+    r.eq(rows[:2], ["Cômodos", "Bens"], "Bens logo depois dos Cômodos no menu Mais")
     await pg.click('.menu-row[href="#/bens"]')
     await pg.wait_for_selector(".mscreen .empty", timeout=5000)
     r.eq(txt(await pg.text_content(".page-title")), "Bens", "a tela Bens, com ‹ Mais no alto")
