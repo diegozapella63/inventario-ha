@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.153.0
+
+- **Anotações no MemorIA**: com o MemorIA 1.86.0 e **Usar equipamentos** ligado lá, ligue aqui **Mais › Configurações › Integrações › MemorIA › Anotações na ficha**. A ficha de cada item da casa mostra os blocos do MemorIA ligados a ele, com o título e o começo da última folha; um toque abre o bloco no MemorIA.
+
 ## 1.152.0
 
 - Na ficha de um item, **Nova tarefa** (Tarefas no ResolvIA) abre a própria janela **Novo item** do ResolvIA, já com o item escolhido: a lista, o prazo, o Repetir, Quem faz e os pontos de lá. O X, o toque fora e o Voltar do celular fecham. Precisa do ResolvIA 2.139.0, aberto uma vez depois de atualizar; antes disso, abre a janela daqui, como sempre.

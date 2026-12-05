@@ -321,6 +321,8 @@ function recusar(campo, win = window) {
   // a data do valor (valueAt). A mesma conta do bens.valor_hoje do GerencIA e do valor_hoje do server.py. Só na tela: o
   // valor gravado (e o da ficha, ao editar) não muda.
   const deprecOn = () => S.settings.deprec === true && !!(S.gerencia && S.gerencia.taxas);
+  // 1.153.0: Anotações no MemorIA (Integrações › MemorIA, desligado de início; o cartão só com o MemorIA oferecendo)
+  const memoriaOn = () => S.settings.memoria === true && S.memoria === true;
   const taxaDe = (it) => { const t = (S.gerencia && S.gerencia.taxas) || {}, c = it.cat || "outros"; return c in t ? +t[c] : 10; };
   const diaLocal = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || "")); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
   function valorHoje(it, hoje = new Date()) {
@@ -440,7 +442,8 @@ function recusar(campo, win = window) {
     Object.assign(S, {
       rooms: d.rooms || [], items: d.items || [], rev: d.rev || 0, updatedAt: d.updatedAt, user: d.user || null,
       version: d.version || "", features: d.features || {}, settings: d.settings || {}, loaded: true, error: null, stale: false,
-      correriaUso: d.correria_uso || null, gerencia: d.gerencia || null, resolvia: d.resolvia === true, resolviaTela: d.resolvia_tela || null, economia: d.economia === true, atalho: d.atalho || null,
+      correriaUso: d.correria_uso || null, gerencia: d.gerencia || null, resolvia: d.resolvia === true, resolviaTela: d.resolvia_tela || null, economia: d.economia === true,
+      memoria: d.memoria === true, memoriaPainel: d.memoria_painel || null, atalho: d.atalho || null,
       sold: d.sold || [], gerenciaRecebe: d.gerencia_recebe === true, // 1.115.0: Vendas
     });
     applyCats(d.cats, d.consCats || null);
@@ -3554,6 +3557,11 @@ function recusar(campo, win = window) {
       <ul class="opts"><li><div class="ot"><b id="deprec-h">${oti("wallet")}Valor de hoje</b><span>Os valores perdem, por ano, a taxa de cada categoria do GerencIA.</span></div>
         <div class="oa">${switchHtml("deprec-on", deprecOn(), "deprec-h")}</div></li></ul>
     </section>` : ""}
+    ${S.memoria ? `<section class="panel" id="p-memoria-app">
+      <h2>${secIc("book")}MemorIA</h2>
+      <ul class="opts"><li><div class="ot"><b id="memoria-h">${oti("book")}Anotações na ficha</b><span>A ficha de um item mostra os blocos do MemorIA ligados a ele.</span></div>
+        <div class="oa">${switchHtml("memoria-on", memoriaOn(), "memoria-h")}</div></li></ul>
+    </section>` : ""}
     <section class="panel" id="p-correria">
       <h2>${secIc("flash")}CorrerIA</h2>
       <p class="lead">O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.</p>
@@ -5046,6 +5054,7 @@ function recusar(campo, win = window) {
     if (parOn(it)) loadItemPar(it);
     if (newsOn() && it.cat === "eletronicos") loadItemNews(it); // as novidades são só dos eletrônicos
     if (S.resolvia) loadTarefas(it);
+    if (memoriaOn() && !isArea(it.room)) loadAnotacoes(it);
     if (S.economia && isCons(it.room)) loadCompras(it);
   }
   // -- Tarefas no ResolvIA (com Usar equipamentos ligado lá): as abertas ligadas ao item e a Nova tarefa, que entra numa
@@ -5071,6 +5080,47 @@ function recusar(campo, win = window) {
     API.get(`api/resolvia/tarefas?item=${encodeURIComponent(it.id)}`)
       .then((r) => { if (TAREFAS.id === it.id) { TAREFAS.st = { lista: r.tarefas || [] }; paintTarefas(it); } })
       .catch((e) => { if (TAREFAS.id === it.id) { TAREFAS.st = { erro: e.message }; paintTarefas(it); } });
+  }
+  // -- Anotações no MemorIA (1.153.0; o dono: "E com opção de ativar no inventaria eu poder ver anotações associadas ao
+  // equipamento direto por aqui"): os blocos do MemorIA ligados ao item (MemorIA 1.86.0, Usar equipamentos), com a última
+  // folha de cada um; o toque abre o bloco no MemorIA (o painel dele, pelo Home Assistant em volta).
+  const ANOTA = { id: null, st: null }; // st: {lista} | {erro} | null (carregando)
+  function anotacoesHtml(it) {
+    const st = ANOTA.id === it.id ? ANOTA.st : null;
+    if (!st) return `<p class="muted">Carregando…</p>`;
+    if (st.erro) return `<p class="muted">${esc(st.erro)}</p>`;
+    if (!st.lista.length) return `<p class="muted">Nenhum bloco ligado a este item. No MemorIA, escolha o equipamento no Ajustes do bloco.</p>`;
+    return `<ul class="alist">${st.lista.map((a) => `<li><button type="button" class="arow" data-act="anotacao-abrir" data-bloco="${esc(a.bloco_id)}">
+        <span class="zone-ic"${a.cor ? ` data-accent="${esc(a.cor)}"` : ""}>${ic("book")}</span>
+        <span class="atx"><b>${esc(a.bloco)}${a.arquivado ? ` <span class="muted">· arquivado</span>` : ""}</b>
+          <span>${esc([a.titulo, !a.folhas ? "Sem folhas" : a.folhas > 1 ? `${int(a.folhas)} folhas` : "", a.atualizada ? dataCurta(a.atualizada) : ""].filter(Boolean).join(" · "))}</span>
+          ${a.trecho ? `<span class="atr">${esc(a.trecho)}</span>` : ""}</span>
+        ${S.memoriaPainel ? ic("chev") : ""}</button></li>`).join("")}</ul>`;
+  }
+  function paintAnotacoes(it) {
+    const el = sheet && sheet.itemId === it.id ? $('[data-slot="anotacoes-lista"]', sheet.dlg) : null;
+    if (el) el.innerHTML = anotacoesHtml(it);
+  }
+  function loadAnotacoes(it) {
+    Object.assign(ANOTA, { id: it.id, st: null });
+    paintAnotacoes(it);
+    API.get(`api/memoria/anotacoes?item=${encodeURIComponent(it.id)}`)
+      .then((r) => { if (ANOTA.id === it.id) { ANOTA.st = { lista: r.anotacoes || [] }; paintAnotacoes(it); } })
+      .catch((e) => { if (ANOTA.id === it.id) { ANOTA.st = { erro: e.message }; paintAnotacoes(it); } });
+  }
+  /** O bloco no MemorIA: o caminho /app/<slug>/bloco/<id> no Home Assistant em volta (como os links das rondas). */
+  function abrirAnotacao(bloco) {
+    if (!S.memoriaPainel) return;
+    const href = `${S.memoriaPainel}/bloco/${encodeURIComponent(bloco)}`;
+    try {
+      const p = window.parent;
+      if (p !== window && p.document) {
+        p.history.pushState(null, "", href);
+        p.dispatchEvent(new p.CustomEvent("location-changed", { detail: { replace: false } }));
+        return;
+      }
+    } catch (e) { /* outra origem em volta */ }
+    window.open(href, "_blank", "noopener");
   }
   // -- Compras no EconomIA (1.85.0; com Consumíveis do InventarIA ligado lá): na ficha de um consumível, se ele está na
   // lista de compras, as últimas compras e a Reposição, e os botões Pôr na lista e Repor (a cada duração dele).
@@ -5322,6 +5372,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <h3 class="inews-h">${ic("checks")}Tarefas no ResolvIA</h3>
           <div data-slot="tarefas-lista" aria-live="polite">${tarefasHtml(it)}</div>
           <button type="button" class="btn nova" data-act="tarefa-nova" data-id="${esc(it.id)}">${ic("plus")}Nova tarefa</button></div>` : ""}
+        ${memoriaOn() && !room.kind ? `<div class="inews itasks imemo" data-slot="item-anotacoes">
+          <h3 class="inews-h">${ic("book")}Anotações no MemorIA</h3>
+          <div data-slot="anotacoes-lista" aria-live="polite">${anotacoesHtml(it)}</div></div>` : ""}
         ${S.economia && room.kind === "consumiveis" ? `<div class="inews itasks icompras" data-slot="item-compras">
           <h3 class="inews-h">${ic("receipt")}Compras no EconomIA</h3>
           <div data-slot="compras-lista" aria-live="polite">${comprasHtml(it)}</div></div>` : ""}
@@ -7195,6 +7248,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "vendas-agrupar": LS.set("vendas-agrupar", b.dataset.v); renderView(false); break;
       case "bens-agrupar": LS.set("bens-agrupar", b.dataset.v); renderView(false); break;
       case "item-dup": if (item) openEditor({ dup: item }); break;
+      case "anotacao-abrir": abrirAnotacao(b.dataset.bloco); break;
       case "tarefa-nova": if (item) { if (S.resolviaTela) openNovoResolvia(item); else openTarefaNova(item); } break;
       case "copy-field": copyField(b.dataset.target); break;
       case "item-move": if (item) moveItem(item); break;
@@ -7374,8 +7428,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (t.checked && !newsPara().length && me) patch.news_para = [me.id];
       saveNews(patch, t.checked ? "Aviso no celular ligado" : "Aviso no celular desligado");
     }
-    else if (k === "ai-on" || k === "zones-on" || k === "sensors-on" || k === "news-on" || k === "bens-on" || k === "itens-on" || k === "cons-on" || k === "consc-on" || k === "correria-on" || k === "deprec-on" || k === "gar-on") {
-      const key = { "ai-on": "ai", "zones-on": "zones", "news-on": "news", "bens-on": "bens", "itens-on": "itens", "cons-on": "consumiveis", "consc-on": "cons_comodo", "correria-on": "correria", "deprec-on": "deprec", "gar-on": "garantia" }[k] || "ha_sensors", on = t.checked;
+    else if (k === "ai-on" || k === "zones-on" || k === "sensors-on" || k === "news-on" || k === "bens-on" || k === "itens-on" || k === "cons-on" || k === "consc-on" || k === "correria-on" || k === "deprec-on" || k === "gar-on" || k === "memoria-on") {
+      const key = { "ai-on": "ai", "zones-on": "zones", "news-on": "news", "bens-on": "bens", "itens-on": "itens", "cons-on": "consumiveis", "consc-on": "cons_comodo", "correria-on": "correria", "deprec-on": "deprec", "gar-on": "garantia", "memoria-on": "memoria" }[k] || "ha_sensors", on = t.checked;
       t.disabled = true;
       try {
         await API.put("api/settings", { [key]: on });
@@ -7393,6 +7447,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           : key === "correria" ? (on ? "CorrerIA ligado" : "CorrerIA desligado")
           : key === "deprec" ? (on ? "Valor de hoje ligado" : "Valor de hoje desligado")
           : key === "garantia" ? (on ? "Garantia ligada" : "Garantia desligada")
+          : key === "memoria" ? (on ? "Anotações na ficha ligadas" : "Anotações na ficha desligadas")
           : on ? "Zonas ligadas" : "Zonas desligadas");
       } catch (er) { t.checked = !on; fail(er); }
       finally { t.disabled = false; }

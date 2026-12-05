@@ -79,6 +79,8 @@ GERENCIA_ARQ = os.environ.get("INV_GERENCIA") or os.path.join(os.path.dirname(SH
 # o do EconomIA (1.85.0): com Consumíveis do InventarIA ligado lá (Opções › Reposição), ele publica o endereço e a chave
 ECONOMIA_ARQ = os.environ.get("INV_ECONOMIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "economia", "integracao.json")
 RESOLVIA_ARQ = os.environ.get("INV_RESOLVIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "resolvia", "integracao.json")
+# o do MemorIA (1.153.0): com Usar equipamentos ligado lá (MemorIA 1.86.0), ele publica a rota das anotações de cada item
+MEMORIA_APP_ARQ = os.environ.get("INV_MEMORIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "memoria", "integracao.json")
 MEDIA_ROOT = os.environ.get("INV_MEDIA", "/media")
 PORT = int(os.environ.get("INV_PORT", "8099"))
 ALLOWED_IPS = {ip.strip() for ip in os.environ.get("INV_ALLOW", "172.30.32.2").split(",") if ip.strip()}
@@ -2141,6 +2143,85 @@ def r_economia_fazer(h, query):
             raise ApiError(400, "Informe a Duração estimada do consumível para repor de tempos em tempos.")
         pedido["dias"] = clean_dur(it.get("dur"))
     h.send_json({"compras": economia_compras(economia_pedir("POST", "", pedido))})
+
+
+# -- Anotações no MemorIA (1.153.0; o dono: "E com opção de ativar no inventaria eu poder ver anotações associadas ao
+# equipamento direto por aqui"): com Usar equipamentos ligado lá (MemorIA 1.86.0), o share/memoria/integracao.json leva a
+# rota das anotações; aqui, com Integrações › MemorIA › Anotações na ficha ligado, a ficha de um item da casa mostra os
+# blocos do MemorIA ligados a ele. Daqui só vai o id do item; nada fica guardado aqui.
+
+MEMORIA_CORES = ("vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite")
+
+
+def memoria_info() -> dict | None:
+    try:
+        with open(MEMORIA_APP_ARQ, encoding="utf-8") as f:
+            info = json.load(f)
+    except (OSError, ValueError):
+        return None
+    ok = isinstance(info, dict) and info.get("chave") and (info.get("url") or info.get("ip_url")) and str(info.get("anotacoes") or "").startswith("/api/")
+    return info if ok else None
+
+
+def memoria_on() -> bool:
+    return STORE.settings.get("memoria") is True and memoria_info() is not None
+
+
+def memoria_painel() -> str | None:
+    """O painel do MemorIA no Home Assistant (/app/<slug>), para o toque num bloco abrir o bloco lá."""
+    p = (memoria_info() or {}).get("painel")
+    return p if isinstance(p, str) and re.fullmatch(r"/app/[a-z0-9_]{1,64}", p) else None
+
+
+def memoria_pedir(item: str) -> dict:
+    info = memoria_info()
+    if not info:
+        raise ApiError(409, "O MemorIA não está ligado ao InventarIA. Lá, ligue Mais › Configurações › Integrações › InventarIA › Usar equipamentos.")
+    sem_proxy = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    ultimo = "O MemorIA não respondeu."
+    for base in (info.get("url"), info.get("ip_url")):
+        if not base:
+            continue
+        req = urllib.request.Request(str(base).rstrip("/") + info["anotacoes"] + "?item=" + urllib.parse.quote(item),
+                                     headers={"Authorization": "Bearer " + str(info["chave"]), "X-App": "InventarIA"})
+        try:
+            with sem_proxy.open(req, timeout=8) as r:
+                out = json.loads(r.read(400_000))
+            if isinstance(out, dict):
+                return out
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                raise ApiError(409, "O MemorIA recusou. Abra o MemorIA uma vez para ele gravar a chave de novo.") from None
+            ultimo = "O MemorIA não aceitou o pedido. Atualize o MemorIA."
+        except (OSError, ValueError):
+            continue
+    raise ApiError(502, ultimo)
+
+
+def memoria_anotacoes(out: dict) -> list:
+    """Só o que a tela usa, limpo (o que vem de outro app não vai direto para a página)."""
+    txt = lambda v, n: " ".join(str(v or "").split())[:n]  # noqa: E731
+    idok = lambda v: v if isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", v) else ""  # noqa: E731
+    lista = []
+    for a in (out.get("anotacoes") if isinstance(out.get("anotacoes"), list) else [])[:30]:
+        if not isinstance(a, dict) or not idok(a.get("bloco_id")):
+            continue
+        n = a.get("folhas")
+        lista.append({"bloco_id": a["bloco_id"], "bloco": txt(a.get("bloco"), 80) or "Bloco",
+                      "cor": a.get("cor") if a.get("cor") in MEMORIA_CORES else "",
+                      "folhas": n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else 0,
+                      "titulo": txt(a.get("titulo"), 120), "trecho": txt(a.get("trecho"), 160),
+                      "atualizada": a.get("atualizada")[:10] if isinstance(a.get("atualizada"), str) and re.match(r"\d{4}-\d{2}-\d{2}", a.get("atualizada")) else "",
+                      "arquivado": a.get("arquivado") is True})
+    return lista
+
+
+def r_memoria_anotacoes(h, query):
+    it = STORE.item(str((query.get("item") or [""])[0]))
+    if not it or not memoria_on() or STORE.is_cons(it.get("room")):
+        raise ApiError(404, "Item não encontrado.")
+    out = memoria_pedir(it["id"])
+    h.send_json({"anotacoes": memoria_anotacoes(out) if out.get("ligado") is not False else [], "ligado": out.get("ligado") is not False})
 
 
 def r_resolvia_listas(h, query):
@@ -6076,9 +6157,11 @@ def r_data(h, query):
                              "news_hora": news_hora(), "news_aviso": news_aviso(), "news_para": news_para_salvo(),
                              "news_apps": STORE.settings.get("news_apps") is True,
                              "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True,
-                             "garantia": garantia_enabled()},
+                             "garantia": garantia_enabled(), "memoria": STORE.settings.get("memoria") is True},
                 "gerencia_recebe": gerencia_recebe() is not None,
                 "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "resolvia_tela": resolvia_tela(), "economia": economia_on(), "atalho": ingress_path(),
+                # 1.153.0: o MemorIA oferece as anotações (o cartão aparece) e o painel dele (o toque abre o bloco lá)
+                "memoria": memoria_info() is not None, "memoria_painel": memoria_painel(),
                 "correria_uso": correria_uso() if correria_enabled() else None,
                 "features": {"ai": bool(SUPERVISOR_TOKEN) or AI_MOCK, "share": share_available()}})
     h.send_json(out)
@@ -6408,7 +6491,7 @@ def aplicar_ajustes(body) -> dict:
             if e and not re.fullmatch(rx, e):
                 raise ApiError(400, msg)
             upd[key] = e
-    for key in ("ai", "zones", "ha_sensors", "news", "news_apps", "bens", "itens", "consumiveis", "cons_comodo", "correria", "deprec", "garantia"):
+    for key in ("ai", "zones", "ha_sensors", "news", "news_apps", "bens", "itens", "consumiveis", "cons_comodo", "correria", "deprec", "garantia", "memoria"):
         if key in body:
             if not isinstance(body[key], bool):
                 raise ApiError(400, "Use verdadeiro ou falso nesta opção.")
@@ -6924,6 +7007,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/data", r_data),
     ("GET", r"/api/economia/compras", r_economia_compras),
     ("POST", r"/api/economia/compras", r_economia_fazer),
+    ("GET", r"/api/memoria/anotacoes", r_memoria_anotacoes),
     ("GET", r"/api/resolvia/listas", r_resolvia_listas),
     ("GET", r"/api/resolvia/tarefas", r_resolvia_tarefas),
     ("POST", r"/api/resolvia/tarefa", r_resolvia_nova),
