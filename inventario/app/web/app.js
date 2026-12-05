@@ -5252,7 +5252,6 @@ function recusar(campo, win = window) {
   function itemSheetHtml(it) {
     const room = D.roomById.get(it.room) || { id: it.room, code: "?", name: it.room };
     const n = qtyNum(it.qty);
-    const by = (who) => (who ? ` <span class="by">por ${esc(who)}</span>` : "");
     const lbl = (icon, text) => `${ic(icon)}<span class="lbl">${text}</span>`;
     return `<div class="dlg">
       <div class="dlg-h"><span class="mt">${esc(tagOf(it))}</span><h2 class="sr">${esc(it.name)}</h2><span style="flex:1"></span>
@@ -5285,8 +5284,6 @@ function recusar(campo, win = window) {
           ${room.kind !== "consumiveis" && garTxt(it) ? `<dt>Garantia até</dt><dd data-slot="garantia"${garDias(it) < 0 ? ' class="fim"' : ""}>${esc(garTxt(it))}</dd>` : ""}
 ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${esc(it.fipe)} · ${esc(String(it.fipeYear || ""))}</dd>` : ""}
           <dt>Origem</dt><dd>${esc(SOURCES[it.source] || "Cadastro manual")}</dd>
-          ${it.createdAt ? `<dt>Cadastrado</dt><dd>${esc(dateTime(it.createdAt))}${by(it.createdBy)}</dd>` : ""}
-          ${it.updatedAt && it.updatedAt !== it.createdAt ? `<dt>Alterado</dt><dd>${esc(dateTime(it.updatedAt))}${by(it.updatedBy)}</dd>` : ""}
         </dl>
         ${room.kind !== "consumiveis" ? `<div class="inews ivenda" data-slot="item-venda">${vendaHtml(it)}</div>` : ""}
         ${S.resolvia && room.kind !== "consumiveis" ? `<div class="inews itasks" data-slot="item-tarefas">

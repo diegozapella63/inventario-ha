@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.151.1
+
+- A ficha do item não mostra mais o **Cadastrado** e o **Alterado**.
+
 ## 1.151.0
 
 - **Bens** ganhou o **Agrupar por**: Tipo (Imóveis, Veículos, Outros), Garantia (acabou, acaba em breve, na garantia, sem garantia) e Nenhum.
