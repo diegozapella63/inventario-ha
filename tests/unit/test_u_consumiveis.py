@@ -538,8 +538,9 @@ class PelaFoto(Base):
             F.chamar(S, "cadastrar_por_foto", {"comodo": "Consumíveis"}, ANA, "CorrerIA", anexo=self.FOTO, anexos=tres)
         it = next(i for i in self.store.data["items"] if i["name"] == "Detergente")
         self.assertEqual(len(it["photos"]), 3)
-        self.assertEqual(ia.call_count, 1)
-        self.assertEqual(ia.call_args.args[0]["file"], it["photos"][0], "a IA lê a primeira")
+        # 1.160.0: a IA lê cada foto; as três são a mesma coisa, então um item só, com as três
+        self.assertEqual(ia.call_count, 3)
+        self.assertEqual(sorted(c.args[0]["file"] for c in ia.call_args_list), sorted(it["photos"]))
         # anexar: o que cabe, e diz quantas ficaram de fora
         txt = F.chamar(S, "anexar_foto", {"id": it["id"]}, ANA, "CorrerIA", anexo=self.FOTO, anexos=tres)
         self.assertIn("3 fotos guardadas em Detergente", txt)
@@ -555,6 +556,132 @@ class PelaFoto(Base):
         txt = F.chamar(S, "anexar_foto", {"comodo": "Cozinha"}, ANA, "CorrerIA", anexos=[self.FOTO, self.FOTO])
         self.assertIn("2 fotos guardadas no cômodo Cozinha", txt)
 
+    def _fotos(self, n, b=0):
+        """n fotos diferentes (os bytes de cada uma mudam)."""
+        import base64
+        return [dict(self.FOTO, b64="data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8" + bytes([b + k + 1]) * 200).decode()) for k in range(n)]
+
+    def _lido(self, por_foto, b=0):
+        """O ai_identify de mentira: cada foto (pelo byte que _fotos muda nela; as leituras vão juntas, fora de ordem) lida como um nome."""
+        def ler(corpo):
+            with open(os.path.join(S.PHOTOS_DIR, corpo["file"]), "rb") as f:
+                nome = por_foto[f.read()[2] - b - 1]
+            if isinstance(nome, Exception):
+                raise nome
+            return {"items": [{"name": nome, "details": f"Sobre {nome}.", "cat": "eletronicos"}] if nome else []}
+        return ler
+
+    def test_1_160_quatro_fotos_de_quatro_coisas_viram_quatro_itens(self):
+        """1.160.0 (o dono, com 4 fotos: "Mandei 4 fotos como raios ele só fez um cadastro?"): sem itens e sem
+        o nome, a IA lê cada foto, e cada coisa vira um item com a foto dela; a mesma coisa em duas fotos fica junta."""
+        fotos = self._fotos(4)
+        nomes = ["Ventilador de mesa Brisa 30", "Hub USB-C 7 em 1", "Ventilador Brisa 30", "Suporte de monitor"]
+        with mock.patch.object(S, "ai_identify", side_effect=self._lido(nomes)) as ia:
+            txt = F.chamar(S, "cadastrar_por_foto", {"comodo": "sala"}, ANA, "CorrerIA", anexo=fotos[-1], anexos=fotos)
+        self.assertEqual(ia.call_count, 4)
+        self.assertTrue(all(c.args[0]["mode"] == "single" for c in ia.call_args_list))
+        self.assertIn("Cadastrados 3 itens em Sala de estar", txt)
+        por = {i["name"]: i for i in self.store.data["items"] if i.get("source") == "correria"}
+        self.assertEqual(sorted(por), ["Hub USB-C 7 em 1", "Suporte de monitor", "Ventilador de mesa Brisa 30"])
+        self.assertEqual([len(por[k]["photos"]) for k in ("Ventilador de mesa Brisa 30", "Hub USB-C 7 em 1", "Suporte de monitor")], [2, 1, 1],
+                         "o ventilador das fotos 1 e 3 num item só")
+        self.assertEqual(len({f for i in por.values() for f in i["photos"]}), 4, "cada foto num item")
+        self.assertEqual(por["Hub USB-C 7 em 1"]["details"], "Sobre Hub USB-C 7 em 1.")
+
+    def test_1_160_itens_cada_um_com_as_fotos_e_o_valor_dele(self):
+        """1.160.0: com itens, cada um leva as fotos dele (fotos: os números) e o valor; sem o nome, a IA lê a primeira foto dele."""
+        fotos = self._fotos(3)
+        args = {"comodo": "sala", "itens": [{"fotos": [1], "nome": "Ventilador", "valor": 150}, {"fotos": [2, 3], "valor": 120}]}
+        with mock.patch.object(S, "ai_identify", side_effect=self._lido(["Mouse", "Hub USB-C"])) as ia:
+            txt = F.chamar(S, "cadastrar_por_foto", args, ANA, "CorrerIA", anexos=fotos)
+        self.assertEqual(ia.call_count, 1, "só o sem nome é lido")
+        self.assertIn("Cadastrados 2 itens", txt)
+        por = {i["name"]: i for i in self.store.data["items"] if i.get("source") == "correria"}
+        self.assertEqual((por["Ventilador"]["value"], len(por["Ventilador"]["photos"]), por["Hub USB-C"]["value"], len(por["Hub USB-C"]["photos"])), (150, 1, 120, 2))
+        self.assertEqual(ia.call_args.args[0]["file"], por["Hub USB-C"]["photos"][0], "a primeira foto do item")
+        # sem fotos em cada item: um por foto, na ordem
+        with mock.patch.object(S, "ai_identify") as ia:
+            F.chamar(S, "cadastrar_por_foto", {"comodo": "sala", "itens": [{"nome": "Mouse"}, {"nome": "Teclado"}]}, ANA, "CorrerIA", anexos=fotos[:2])
+        ia.assert_not_called()
+        self.assertEqual([len(i["photos"]) for i in self.store.data["items"] if i["name"] in ("Mouse", "Teclado")], [1, 1])
+        # só as fotos de um item, sem itens
+        F.chamar(S, "cadastrar_por_foto", {"comodo": "sala", "nome": "Monitor", "fotos": [2]}, ANA, "CorrerIA", anexos=fotos)
+        self.assertEqual(len(next(i for i in self.store.data["items"] if i["name"] == "Monitor")["photos"]), 1)
+        # o que não vale
+        for a, msg in (({"comodo": "sala", "itens": [{"nome": "A"}]}, "diga as fotos dele"),
+                       ({"comodo": "sala", "itens": [{"nome": "A", "fotos": [5]}]}, "não há a foto 5: vieram 3 fotos, de 1 a 3."),
+                       ({"comodo": "sala", "itens": [{"nome": "A", "fotos": "1"}]}, "fotos é uma lista com os números"),
+                       ({"comodo": "sala", "itens": [{"nome": "A", "fotos": [1], "cor": "azul"}]}, "campo desconhecido: cor"),
+                       ({"comodo": "sala", "itens": ["A"]}, "mande um objeto"),
+                       ({"comodo": "sala", "itens": "A"}, "itens é uma lista"),
+                       ({"comodo": "sala", "valor": 10, "itens": [{"nome": "A", "fotos": [1]}]}, "vão dentro de cada item")):
+            with self.assertRaises(F.ErroFerramenta) as cm:
+                F.chamar(S, "cadastrar_por_foto", a, ANA, "CorrerIA", anexos=fotos)
+            self.assertIn(msg, str(cm.exception))
+        with self.assertRaises(F.ErroFerramenta) as cm:
+            F.chamar(S, "cadastrar_por_foto", {"comodo": "sala", "fotos": [2]}, ANA, "CorrerIA", anexo=self.FOTO)
+        self.assertIn("não há a foto 2: veio 1 foto.", str(cm.exception))
+        self.assertEqual(F._numeros(2, 3, ""), [2])
+
+    def test_1_160_coisas_diferentes_com_um_valor_so_pede_os_itens(self):
+        """1.160.0: o valor é da pessoa: coisas diferentes com um valor só não ganham o mesmo valor; o erro diz o que leu,
+        nada é cadastrado e as fotos guardadas saem."""
+        fotos = self._fotos(2)
+        antes = (len(self.store.data["items"]), set(os.listdir(S.PHOTOS_DIR)))
+        with mock.patch.object(S, "ai_identify", side_effect=self._lido(["Ventilador", "Hub"])):
+            with self.assertRaises(F.ErroFerramenta) as cm:
+                F.chamar(S, "cadastrar_por_foto", {"comodo": "sala", "valor": 300}, ANA, "CorrerIA", anexos=fotos)
+        self.assertIn("As 2 fotos são de 2 coisas diferentes: foto 1: Ventilador; foto 2: Hub. Chame de novo com itens", str(cm.exception))
+        self.assertEqual((len(self.store.data["items"]), set(os.listdir(S.PHOTOS_DIR))), antes)
+        # a mesma coisa nas duas: o valor vale
+        with mock.patch.object(S, "ai_identify", side_effect=self._lido(["Ventilador", "Ventilador"])):
+            F.chamar(S, "cadastrar_por_foto", {"comodo": "sala", "valor": 300}, ANA, "CorrerIA", anexos=fotos)
+        it = next(i for i in self.store.data["items"] if i["name"] == "Ventilador")
+        self.assertEqual((it["value"], len(it["photos"])), (300, 2))
+        # uma foto que a IA não reconhece: as outras viram itens, e ela é dita
+        fotos3 = self._fotos(3, 10)
+        with mock.patch.object(S, "ai_identify", side_effect=self._lido(["Mouse", "", "Teclado"], 10)):
+            txt = F.chamar(S, "cadastrar_por_foto", {"comodo": "sala"}, ANA, "CorrerIA", anexos=fotos3)
+        self.assertIn("Não reconheci a foto 2: pergunte à pessoa o que é.", txt)
+        # nenhuma reconhecida
+        with mock.patch.object(S, "ai_identify", side_effect=self._lido(["", S.ApiError(502, "A IA não devolveu resposta.")])):
+            with self.assertRaises(F.ErroFerramenta) as cm:
+                F.chamar(S, "cadastrar_por_foto", {"comodo": "sala"}, ANA, "CorrerIA", anexos=fotos)
+        self.assertIn("Não reconheci nada nas fotos", str(cm.exception))
+        # com itens, a foto de um sem nome que a IA não lê
+        for lido, msg in (([S.ApiError(502, "A IA não devolveu resposta.")], "Não consegui ler a foto 1"), ([""], "Não reconheci nada na foto 1")):
+            with mock.patch.object(S, "ai_identify", side_effect=self._lido(lido)):
+                with self.assertRaises(F.ErroFerramenta) as cm:
+                    F.chamar(S, "cadastrar_por_foto", {"comodo": "sala", "itens": [{"fotos": [1]}]}, ANA, "CorrerIA", anexos=fotos)
+            self.assertIn(msg, str(cm.exception))
+        # a IA desligada, sem o nome
+        self.store.settings["ai"] = False
+        with self.assertRaises(F.ErroFerramenta) as cm:
+            F.chamar(S, "cadastrar_por_foto", {"comodo": "sala"}, ANA, "CorrerIA", anexos=fotos)
+        self.assertIn("a IA do InventarIA está desligada", str(cm.exception))
+        self.assertTrue(F._mesma_coisa(S, "Ventilador Brisa 30", "Ventilador de mesa Brisa 30 Turbo"))
+        self.assertFalse(F._mesma_coisa(S, "Ventilador", "Ventilador de CPU"))
+
+    def test_1_160_ler_arquivo_le_cada_foto(self):
+        """1.160.0: o Ler a foto lê cada foto e diz o que há em cada uma, com o número dela."""
+        fotos = self._fotos(3)
+        antes = set(os.listdir(S.PHOTOS_DIR))
+        with mock.patch.object(S, "ai_identify", side_effect=self._lido(["Ventilador", "", S.ApiError(502, "A IA não devolveu resposta.")])) as ia:
+            txt = F.chamar(S, "ler_arquivo", {"comodo": "Sala de estar"}, ANA, "CorrerIA", anexo=fotos[-1], anexos=fotos)
+        self.assertEqual(ia.call_count, 3)
+        linhas = txt.split("\n")
+        self.assertEqual(linhas[:5], ["As 3 fotos (lidas pela IA do InventarIA, cada uma com o número dela, na ordem em que vieram):",
+                                      "Foto 1:", "- Ventilador (Eletrônicos; Sobre Ventilador.)", "Foto 2: nada reconhecido.",
+                                      "Foto 3: não consegui ler (A IA não devolveu resposta.)"])
+        self.assertIn("A mesma coisa em duas fotos é um item só", txt)
+        self.assertEqual(set(os.listdir(S.PHOTOS_DIR)), antes, "nenhuma foto lida fica guardada")
+        with mock.patch.object(S, "ai_identify", side_effect=self._lido(["Creme", "Sabonete"])):
+            txt = F.chamar(S, "ler_arquivo", {"consumiveis": True}, ANA, "CorrerIA", anexos=fotos[:2])
+        self.assertIn("Foto 2:\n- Sabonete", txt)
+        self.assertIn("São todos consumíveis", txt)
+        with self.assertRaises(F.ErroFerramenta):
+            F.chamar(S, "ler_arquivo", {}, ANA, "CorrerIA")
+
     def test_ler_arquivo_varias_coisas_numa_foto_sem_cadastrar(self):
         """1.93.0: o Digitalizar com IA de várias coisas, pelo CorrerIA: devolve o que há; nada muda e a foto não fica."""
         f = F.POR_NOME["ler_arquivo"]
@@ -564,7 +691,9 @@ class PelaFoto(Base):
         with mock.patch.object(S, "ai_identify", return_value=lido) as ia:
             txt = F.chamar(S, "ler_arquivo", {"comodo": "Sala de estar", "dica": "a estante"}, ANA, "CorrerIA", anexo=self.FOTO)
         self.assertEqual(txt, "Na foto (lida pela IA do InventarIA) há 2 itens:\n- Abajur (Decoração e arte; Abajur de mesa com cúpula.)\n- Sofá (Móveis) [parece já estar cadastrado: Sofá de 3 lugares]\n"
-                              "Nada foi cadastrado. Mostre à pessoa e cadastre com inventario_cadastrar_itens os que ela quiser (o valor é ela quem diz).")
+                              "Nada foi cadastrado. Mostre à pessoa e cadastre os que ela quiser (o valor é ela quem diz): com as fotos, "
+                              "inventario_cadastrar_por_foto com itens, um por coisa, cada um com fotos [o número da foto]; sem as fotos, "
+                              "inventario_cadastrar_itens.")
         c = ia.call_args.args[0]
         self.assertEqual((c["mode"], c["room"], c["hint"]), ("multi", "sala", "a estante"))
         self.assertEqual((len(self.store.data["items"]), set(os.listdir(S.PHOTOS_DIR))), antes, "nada cadastrado e a foto lida não fica guardada")
@@ -573,7 +702,7 @@ class PelaFoto(Base):
         with mock.patch.object(S, "ai_identify", side_effect=S.ApiError(502, "A IA não devolveu resposta.")):
             with self.assertRaises(F.ErroFerramenta) as cm:
                 F.chamar(S, "ler_arquivo", {}, ANA, "CorrerIA", anexo=self.FOTO)
-        self.assertIn("sem inventar o que há nela", str(cm.exception))
+        self.assertIn("sem inventar o que há nelas", str(cm.exception))
         self.assertEqual(set(os.listdir(S.PHOTOS_DIR)), antes[1], "nem quando a leitura falha")
         self.store.settings["ai"] = False
         with self.assertRaises(F.ErroFerramenta) as cm:

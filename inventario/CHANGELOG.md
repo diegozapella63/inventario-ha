@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.160.0
+
+- Pelo CorrerIA, várias fotos de coisas diferentes viram itens diferentes, cada um com a sua foto e o seu valor. Antes, as fotos iam todas para o primeiro item.
+- A mesma coisa em várias fotos (outros ângulos) continua num item só, com todas as fotos.
+- O Ler a foto do CorrerIA diz o que há em cada foto.
+
 ## 1.159.0
 
 - **Conversa: várias de uma vez**: escolha várias fotos e vários arquivos de uma vez, até 6, fotos e PDFs juntos. A câmera fica aberta para tirar outra; **Pronto** fecha. **Adicionar mais**, embaixo dos arquivos, abre o mesmo de novo.

@@ -126,7 +126,11 @@ class Lista(Base):
             self.assertNotIn(proibido, texto)
         self.assertFalse({"restaurar", "importar", "comecar_do_zero", "apagar_tudo"} & {f["nome"] for f in F.lista()})
         for f in F.lista():
-            self.assertFalse({"foto", "fotos", "photos"} & set(f["entrada"]["properties"]))
+            props = f["entrada"]["properties"]
+            self.assertFalse({"foto", "photos"} & set(props))
+            # 1.160.0: «fotos» só num que recebe as fotos da conversa, e só os números delas (nunca o arquivo)
+            if "fotos" in props:
+                self.assertEqual((f.get("anexo"), props["fotos"]["items"]["type"]), (["image/jpeg"], "integer"))
 
     def test_instrucoes_dizem_por_onde_comecar_e_o_que_esta_ligado(self):
         t = F.instrucoes(S)

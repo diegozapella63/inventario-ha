@@ -16,6 +16,10 @@ from datetime import date, timedelta
 MAX_LISTA = 200   # itens numa busca
 PADRAO_LISTA = 50
 MAX_LOTE = 30     # itens num cadastro
+# 1.160.0 (o dono, com 4 fotos de 4 coisas: "Mandei 4 fotos como raios ele só fez um cadastro?"): as fotos de um item pelos
+# números, na ordem em que vieram na mensagem
+_FOTOS_NUM = {"type": "array", "maxItems": 6, "items": {"type": "integer", "minimum": 1, "maximum": 6},
+              "description": "Quais fotos da mensagem são deste item, pelos números (1 é a primeira), como [2] ou [1, 3]. Sem ele: todas."}
 MAX_MOVER = 60    # itens numa mudança de cômodo
 MAX_RESUMO = 10   # os mais valiosos e os últimos cadastrados no resumo
 
@@ -127,10 +131,10 @@ FERRAMENTAS = [
      "entrada": _obj({"id": _ID}, ["id"])},
     # 1.93.0: o Digitalizar com IA de várias coisas numa foto, pelo CorrerIA (leitura: fica com as outras leituras)
     {"nome": "ler_arquivo", "titulo": "Ler a foto", "grava": False, "anexo": ["image/jpeg"],
-     "descricao": "Lê com a IA do InventarIA a foto que a pessoa acabou de mandar na conversa e devolve as coisas que há nela "
-                  "(uma estante, uma bancada, um cômodo: o nome, a categoria e o que é cada uma). Não cadastra nada: depois, "
-                  "cadastre com inventario_cadastrar_itens os que a pessoa quiser. Para cadastrar UMA coisa com a foto no item, "
-                  "use inventario_cadastrar_por_foto.",
+     "descricao": "Lê com a IA do InventarIA as fotos que a pessoa acabou de mandar na conversa e devolve as coisas que há em cada "
+                  "uma (Foto 1, Foto 2…: o nome, a categoria e o que é cada coisa). Não cadastra nada. Depois, para cadastrar com as "
+                  "fotos nos itens, use inventario_cadastrar_por_foto (com itens, um por coisa, cada um com fotos [o número da "
+                  "foto]); sem as fotos, inventario_cadastrar_itens.",
      "entrada": _obj({"comodo": {"type": "string", "description": "O cômodo da foto, se a pessoa disse (ajuda a IA)."},
                       "consumiveis": {"type": "boolean", "description": "true quando a foto é de consumíveis (cremes, produtos de limpeza, "
                                       "comida: o que se gasta e se compra de novo): a leitura traz só eles, com a duração estimada, e diz os que já estão cadastrados."},
@@ -293,13 +297,21 @@ FERRAMENTAS = [
     # pessoa mandou na conversa vira um item. `anexo` diz ao CorrerIA que esta ferramenta recebe o arquivo (ele manda em
     # `anexo`, fora dos argumentos). Sem o nome, a IA daqui lê a foto, como o Digitalizar com IA da tela.
     {"nome": "cadastrar_por_foto", "titulo": "Cadastrar pela foto", "grava": True, "anexo": ["image/jpeg"],
-     "descricao": "Cadastra UM item a partir da foto que a pessoa mandou na conversa: a foto (ou as fotos, até 6) fica no item e, se você não "
-                  "souber o nome, não mande nome: a IA do InventarIA lê a foto (o nome, o que é, a categoria). Use sempre "
-                  "que a pessoa manda uma foto e pede para cadastrar, adicionar ou pôr no inventário ou nos consumíveis. "
-                  "Num consumível, comodo \"Consumíveis\" com duracao_dias (6 meses = 180) e, se for de um cômodo, usado_em.",
+     "descricao": "Cadastra itens a partir das fotos que a pessoa mandou na conversa (até 6), cada item com a foto dele. Use sempre "
+                  "que a pessoa manda fotos e pede para cadastrar, adicionar ou pôr no inventário ou nos consumíveis. Uma coisa só "
+                  "(ou a mesma coisa em vários ângulos): sem itens, com todas as fotos no item. Coisas diferentes (uma por foto): "
+                  "itens, um por coisa, cada um com fotos [o número da foto, na ordem em que vieram], o nome e o valor dele. Sem o "
+                  "nome, não mande nome: a IA do InventarIA lê a foto (o nome, o que é, a categoria); sem itens e sem o nome, ela lê "
+                  "cada foto e cadastra um item por coisa diferente. Num consumível, comodo \"Consumíveis\" com duracao_dias (6 "
+                  "meses = 180) e, se for de um cômodo, usado_em.",
      "entrada": _obj({"comodo": _COMODO, "nome": {"type": "string", "description": "Só se a pessoa disse o nome; sem ele, a IA lê a foto."},
                       "valor": _VALOR, "categoria": _CATEGORIA, "duracao_dias": _DURACAO, "usado_em": _USADO, "detalhes": _DETALHES,
-                      "zona": _ZONA}, ["comodo"])},
+                      "zona": _ZONA, "fotos": _FOTOS_NUM,
+                      "itens": {"type": "array", "minItems": 1, "maxItems": 6,
+                                "description": "Coisas diferentes nas fotos: um por coisa, cada um com as fotos dele.",
+                                "items": _obj({"fotos": _FOTOS_NUM, "nome": {"type": "string", "description": "Sem ele, a IA lê a primeira foto do item."},
+                                               "valor": _VALOR, "categoria": _CATEGORIA, "duracao_dias": _DURACAO, "usado_em": _USADO,
+                                               "detalhes": _DETALHES, "zona": _ZONA})}}, ["comodo"])},
     # 1.93.0 (o dono: "todos os apps que tenham as funções de PDF ou imagem ou foto funcionem no correria/rondas"): as outras
     # duas funções de foto da tela: a foto num item que já existe e o Digitalizar com IA de várias coisas numa foto só
     {"nome": "anexar_foto", "titulo": "Pôr a foto no item", "grava": True, "anexo": ["image/jpeg"],
@@ -1103,7 +1115,11 @@ def _cadastrar(srv, a, quem, fotos=None) -> str:
     room = _criar_area(srv, room)  # o primeiro bem (ou consumível) cria a área, como na tela
     for c in corpos:
         c["room"] = room["id"]
-    if fotos and len(corpos) == 1:  # 1.92.0: a foto da conversa (cadastrar_por_foto)
+    if fotos and isinstance(fotos[0], list):  # 1.160.0: as fotos de cada item (cadastrar_por_foto com itens)
+        for c, f in zip(corpos, fotos):
+            if f:
+                c["photos"] = list(f)
+    elif fotos and len(corpos) == 1:  # 1.92.0: a foto da conversa (cadastrar_por_foto)
         corpos[0]["photos"] = list(fotos)
     _, items = srv.visible_data()
     iguais = {srv.fold(i.get("name") or ""): i for i in items if i.get("room") == room["id"]}
@@ -1975,29 +1991,170 @@ def conferir_argumentos(nome, argumentos) -> dict:
     return argumentos
 
 
-def _por_foto(srv, a, quem, anexo, anexos=None) -> str:
-    """A foto da conversa vira um item: guarda a foto, lê com a IA daqui se faltar o nome (fora da trava do Store: a
-    leitura demora) e cadastra pelas regras do cadastrar_itens, com a foto no item. 1.158.0: todas as fotos da mensagem
-    ficam no item (a IA lê a primeira)."""
-    cons = a.get("duracao_dias") not in (None, 0) or a.get("usado_em") not in (None, "") or srv.fold(str(a.get("comodo") or "")) in ("consumiveis", "consumivel")
-    item = {k: a[k] for k in ("nome", "valor", "categoria", "duracao_dias", "usado_em", "detalhes", "zona") if a.get(k) not in (None, "")}
-    arquivos = _fotos_dos_anexos(srv, anexo, anexos, MAX_FOTOS_ITEM)
-    arquivo = arquivos[0]
-    if not item.get("nome"):
-        if not srv.ai_enabled():
-            raise ErroFerramenta("A foto chegou, mas a IA do InventarIA está desligada e não dá para ler o que é. Pergunte o nome do item e chame de novo com nome.")
+_CAMPOS_FOTO = ("nome", "valor", "categoria", "duracao_dias", "usado_em", "detalhes", "zona")
+
+
+def _vieram(anexo, anexos) -> list:
+    """As fotos da mensagem, na ordem em que vieram (anexos, até 6; ou só o anexo)."""
+    return [x for x in (anexos if isinstance(anexos, list) and anexos else [anexo]) if isinstance(x, dict)][:6]
+
+
+def _numeros(v, n, onde) -> list | None:
+    """1.160.0: as fotos de um item pelos números (1 a n); None sem eles."""
+    if v in (None, []):
+        return None
+    if isinstance(v, int) and not isinstance(v, bool):
+        v = [v]
+    if not isinstance(v, list) or not v or not all(isinstance(x, int) and not isinstance(x, bool) for x in v):
+        raise ErroFerramenta(f"{onde}fotos é uma lista com os números das fotos, como [1] ou [2, 3].")
+    fora = [x for x in v if not 1 <= x <= n]
+    if fora:
+        raise ErroFerramenta(f"{onde}não há a foto {fora[0]}: " + ("veio 1 foto." if n == 1 else f"vieram {n} fotos, de 1 a {n}."))
+    return list(dict.fromkeys(v))
+
+
+_SEM_PESO = {"de", "da", "do", "das", "dos", "com", "para", "e", "a", "o", "em", "no", "na"}
+
+
+def _mesma_coisa(srv, x, y) -> bool:
+    """1.160.0: dois nomes lidos de duas fotos são a mesma coisa (o mesmo nome, ou todas as palavras de um, pelo menos duas,
+    estão no outro: «Ventilador Brisa 30» e «Ventilador de mesa Brisa 30 Turbo»)."""
+    a = set(re.findall(r"[a-z0-9]+", srv.fold(x))) - _SEM_PESO
+    b = set(re.findall(r"[a-z0-9]+", srv.fold(y))) - _SEM_PESO
+    if a == b:
+        return True
+    menor, maior = sorted((a, b), key=len)
+    return len(menor) >= 2 and menor <= maior
+
+
+def _ler_fotos(srv, arquivos, corpo) -> list:
+    """1.160.0: cada foto lida pela IA daqui, ao mesmo tempo (o CorrerIA espera 150 s): [itens lidos de cada uma]."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def ler(arquivo):
         try:
-            lidos = srv.ai_identify({"file": arquivo, "mode": "single", "consumivel": cons}).get("items") or []
+            return srv.ai_identify(dict(corpo, file=arquivo)).get("items") or []
         except srv.ApiError as e:
-            raise ErroFerramenta(f"Não consegui ler a foto ({e.msg}) Pergunte o nome do item e chame de novo com nome.") from None
-        if not lidos:
-            raise ErroFerramenta("Não reconheci nada na foto. Pergunte o nome do item e chame de novo com nome.")
-        item["nome"] = lidos[0]["name"]
-        item.setdefault("detalhes", lidos[0].get("details") or "")
-        if lidos[0].get("cat"):
-            item.setdefault("categoria", lidos[0]["cat"])
-    with srv.STORE.lock:
-        return _cadastrar(srv, {"comodo": a.get("comodo"), "itens": [item]}, quem, fotos=arquivos)
+            return e
+    if len(arquivos) == 1:
+        return [ler(arquivos[0])]
+    with ThreadPoolExecutor(max_workers=min(6, len(arquivos))) as ex:
+        return list(ex.map(ler, arquivos))
+
+
+def _sem_arquivos(srv, arquivos):
+    for arquivo in arquivos:
+        for pasta in (srv.PHOTOS_DIR, srv.THUMBS_DIR):
+            try:
+                os.unlink(os.path.join(pasta, arquivo))
+            except OSError:
+                pass
+
+
+def _por_foto(srv, a, quem, anexo, anexos=None) -> str:
+    """As fotos da conversa viram itens: guarda as fotos, lê com a IA daqui o que falta (fora da trava do Store: a leitura
+    demora) e cadastra pelas regras do cadastrar_itens, com as fotos nos itens. 1.158.0: todas as fotos da mensagem. 1.160.0:
+    itens, cada um com as fotos dele (fotos: os números); sem itens nem nome e com várias fotos, a IA lê cada uma e as fotos
+    da mesma coisa ficam juntas, num item; coisas diferentes viram itens diferentes."""
+    cons = a.get("duracao_dias") not in (None, 0) or a.get("usado_em") not in (None, "") or srv.fold(str(a.get("comodo") or "")) in ("consumiveis", "consumivel")
+    vieram = _vieram(anexo, anexos)
+    if not vieram:
+        _foto_do_anexo(srv, None)
+    n = len(vieram)
+    lote = a.get("itens")
+    pedidos = []  # (os campos do item, os números das fotos dele)
+    if lote not in (None, []):
+        if not isinstance(lote, list):
+            raise ErroFerramenta("itens é uma lista: [{fotos: [1], nome, valor}, …], um por coisa.")
+        if [k for k in ("nome", "valor", "fotos") if a.get(k) not in (None, "", [])]:
+            raise ErroFerramenta("Com itens, o nome, o valor e as fotos vão dentro de cada item.")
+        for k, x in enumerate(lote, 1):
+            if not isinstance(x, dict):
+                raise ErroFerramenta(f"Item {k}: mande um objeto, como {{\"fotos\": [1], \"nome\": \"Abajur\"}}.")
+            sobra = sorted(set(x) - set(_CAMPOS_FOTO) - {"fotos"})
+            if sobra:
+                raise ErroFerramenta(f"Item {k}: campo desconhecido: {', '.join(sobra)}. Valem: fotos, {', '.join(_CAMPOS_FOTO)}.")
+            nums = _numeros(x.get("fotos"), n, f"Item {k}: ")
+            if nums is None:
+                if len(lote) != n:
+                    raise ErroFerramenta(f"Item {k}: diga as fotos dele, como fotos: [1] (vieram {n} fotos para {len(lote)} itens).")
+                nums = [k]
+            pedidos.append(({c: x[c] for c in _CAMPOS_FOTO if x.get(c) not in (None, "")}, nums))
+        geral = {c: a[c] for c in ("categoria", "duracao_dias", "usado_em", "detalhes", "zona") if a.get(c) not in (None, "")}
+        pedidos = [(dict(geral, **item), nums) for item, nums in pedidos]
+    else:
+        item = {c: a[c] for c in _CAMPOS_FOTO if a.get(c) not in (None, "")}
+        pedidos = [(item, _numeros(a.get("fotos"), n, "") or list(range(1, n + 1)))]
+    usadas = sorted({x for _, nums in pedidos for x in nums})
+    guardadas = {x: _foto_do_anexo(srv, vieram[x - 1]) for x in usadas}
+    separar = len(pedidos) == 1 and not pedidos[0][0].get("nome") and len(pedidos[0][1]) > 1
+    sem_nome = [k for k, (item, _) in enumerate(pedidos) if not item.get("nome")]
+    if sem_nome and not srv.ai_enabled():
+        _sem_arquivos(srv, guardadas.values())
+        raise ErroFerramenta("As fotos chegaram, mas a IA do InventarIA está desligada e não dá para ler o que é. Pergunte o nome e chame de novo com nome.")
+    corpo = {"mode": "single", "consumivel": cons}
+    if separar:  # cada foto lida; as da mesma coisa ficam juntas
+        nums = pedidos[0][1]
+        lidas = _ler_fotos(srv, [guardadas[x] for x in nums], corpo)
+        grupos = []  # [lido, números]
+        for x, lido in zip(nums, lidas):
+            if isinstance(lido, Exception) or not lido:
+                continue
+            g = next((g for g in grupos if _mesma_coisa(srv, g[0]["name"], lido[0]["name"])), None)
+            if g:
+                g[1].append(x)
+            else:
+                grupos.append([lido[0], [x]])
+        if not grupos:
+            _sem_arquivos(srv, guardadas.values())
+            raise ErroFerramenta("Não reconheci nada nas fotos. Pergunte o que é e chame de novo com nome.")
+        if len(grupos) > 1 and [c for c in ("valor", "categoria", "detalhes") if pedidos[0][0].get(c) not in (None, "")]:
+            _sem_arquivos(srv, guardadas.values())
+            raise ErroFerramenta(f"As {len(nums)} fotos são de {len(grupos)} coisas diferentes: "
+                                 + "; ".join(f"{'foto' if len(g[1]) == 1 else 'fotos'} {', '.join(map(str, g[1]))}: {g[0]['name']}" for g in grupos)
+                                 + ". Chame de novo com itens, um por coisa, cada um com fotos, nome e o valor dele.")
+        sem_leitura = [x for x, lido in zip(nums, lidas) if isinstance(lido, Exception) or not lido]
+        base = {c: v for c, v in pedidos[0][0].items() if c not in ("nome", "valor", "categoria", "detalhes")}
+        pedidos = []
+        for lido, gnums in grupos:
+            item = dict(base, nome=lido["name"])
+            item.setdefault("detalhes", lido.get("details") or "")
+            if lido.get("cat"):
+                item.setdefault("categoria", lido["cat"])
+            pedidos.append((item, gnums))
+        if len(grupos) == 1:
+            pedidos[0][0].update({c: v for c, v in a.items() if c in ("valor", "categoria", "detalhes") and v not in (None, "")})
+            pedidos[0] = (pedidos[0][0], nums)
+            sem_leitura = []
+    else:
+        sem_leitura = []
+        if sem_nome:
+            lidas = _ler_fotos(srv, [guardadas[pedidos[k][1][0]] for k in sem_nome], corpo)
+            for k, lido in zip(sem_nome, lidas):
+                if isinstance(lido, Exception):
+                    _sem_arquivos(srv, guardadas.values())
+                    raise ErroFerramenta(f"Não consegui ler a foto {pedidos[k][1][0]} ({lido.msg}) Pergunte o nome do item e chame de novo com nome.")
+                if not lido:
+                    _sem_arquivos(srv, guardadas.values())
+                    raise ErroFerramenta(f"Não reconheci nada na foto {pedidos[k][1][0]}. Pergunte o nome do item e chame de novo com nome.")
+                item = pedidos[k][0]
+                item["nome"] = lido[0]["name"]
+                item.setdefault("detalhes", lido[0].get("details") or "")
+                if lido[0].get("cat"):
+                    item.setdefault("categoria", lido[0]["cat"])
+    um_lote = {"comodo": a.get("comodo"), "itens": [item for item, _ in pedidos]}
+    fotos = [[guardadas[x] for x in nums] for _, nums in pedidos]
+    try:
+        with srv.STORE.lock:
+            txt = _cadastrar(srv, um_lote, quem, fotos=fotos if len(pedidos) > 1 else fotos[0])
+    except ErroFerramenta:
+        _sem_arquivos(srv, guardadas.values())
+        raise
+    sobram = [x for x in guardadas if not any(x in nums for _, nums in pedidos)]
+    _sem_arquivos(srv, [guardadas[x] for x in sobram])
+    if sem_leitura:
+        txt += f"\nNão reconheci {'a foto' if len(sem_leitura) == 1 else 'as fotos'} {', '.join(map(str, sem_leitura))}: pergunte à pessoa o que é."
+    return txt
 
 
 def _foto_do_anexo(srv, anexo) -> str:
@@ -2052,57 +2209,74 @@ def _anexar_foto(srv, a, quem, anexo, anexos=None) -> str:
                 + (f" {sobra} não {'coube' if sobra == 1 else 'couberam'} (até {MAX_FOTOS_ITEM} por item)." if sobra > 0 else ""))
 
 
-def _ler_arquivo(srv, a, anexo) -> str:
+def _ler_arquivo(srv, a, anexo, anexos=None) -> str:
     """1.93.0: o Digitalizar com IA de várias coisas numa foto, pelo CorrerIA: a IA daqui lê e devolve o que há; nada é
-    cadastrado e a foto não fica guardada."""
+    cadastrado e a foto não fica guardada. 1.160.0: cada foto da mensagem, com o número dela (Foto 1, Foto 2…)."""
     if not srv.ai_enabled():
         raise ErroFerramenta("A IA do InventarIA está desligada (Mais › Configurações › Integrações › Usar IA): não dá para ler a foto. Diga isso à pessoa.")
-    arquivo = _foto_do_anexo(srv, anexo)
+    vieram = _vieram(anexo, anexos)
+    if not vieram:
+        _foto_do_anexo(srv, None)
+    corpo = {"mode": "multi", "hint": " ".join(str(a.get("dica") or "").split())[:300]}
+    cons = a.get("consumiveis") is True or srv.fold(str(a.get("comodo") or "")) in ("consumiveis", "consumivel")
+    if cons and not srv.consumiveis_enabled():
+        raise ErroFerramenta("Os consumíveis estão desligados no InventarIA (Mais › Configurações › Opções › Usar consumíveis). Diga isso à pessoa.")
+    if cons:
+        corpo["consumivel"] = True
+    elif a.get("comodo") not in (None, ""):
+        room = _achar_comodo(srv, a.get("comodo"))
+        if not isinstance(room, str) and not _area(room):
+            corpo["room"] = room["id"]
+    arquivos = [_foto_do_anexo(srv, x) for x in vieram]
     try:
-        corpo = {"file": arquivo, "mode": "multi", "hint": " ".join(str(a.get("dica") or "").split())[:300]}
-        cons = a.get("consumiveis") is True or srv.fold(str(a.get("comodo") or "")) in ("consumiveis", "consumivel")
-        if cons and not srv.consumiveis_enabled():
-            raise ErroFerramenta("Os consumíveis estão desligados no InventarIA (Mais › Configurações › Opções › Usar consumíveis). Diga isso à pessoa.")
-        if cons:
-            corpo["consumivel"] = True
-        elif a.get("comodo") not in (None, ""):
-            room = _achar_comodo(srv, a.get("comodo"))
-            if not isinstance(room, str) and not _area(room):
-                corpo["room"] = room["id"]
-        try:
-            lidos = srv.ai_identify(corpo).get("items") or []
-        except srv.ApiError as e:
-            raise ErroFerramenta(f"O InventarIA não conseguiu ler a foto ({e.msg}) Diga isso à pessoa, sem inventar o que há nela.") from None
+        lidas = _ler_fotos(srv, arquivos, corpo)
     finally:
-        for pasta in (srv.PHOTOS_DIR, srv.THUMBS_DIR):
-            try:
-                os.unlink(os.path.join(pasta, arquivo))
-            except OSError:
-                pass
-    if not lidos:
-        return "A IA do InventarIA leu a foto e não reconheceu nenhum item nela. Diga isso à pessoa e pergunte o que ela quer fazer."
+        _sem_arquivos(srv, arquivos)
+    erros = [x for x in lidas if isinstance(x, Exception)]
+    if len(erros) == len(lidas):
+        raise ErroFerramenta(f"O InventarIA não conseguiu ler {'a foto' if len(lidas) == 1 else 'as fotos'} ({erros[0].msg}) Diga isso à pessoa, sem inventar o que há nelas.")
     if cons:  # 1.94.0: só os consumíveis, com a duração estimada e os que já existem (pelo nome, sem acento nem maiúsculas)
         ccats = srv.STORE.cons_cat_map()
         with srv.STORE.lock:
             area = next((r["id"] for r in srv.STORE.data["rooms"] if r.get("kind") == "consumiveis"), None)
             tem = {srv.fold(i["name"]): i["name"] for i in srv.STORE.data["items"] if area and i["room"] == area}
-        linhas = []
-        for it in lidos:
+
+        def linha(it):
             extra = "; ".join(x for x in (ccats.get(it.get("cat")), " ".join(str(it.get("details") or "").split())[:160],
                                           f"duração estimada: {it['dur']} dias" if it.get("dur") else "") if x)
             ja = tem.get(srv.fold(it["name"]))
-            linhas.append(f"- {it['name']}" + (f" ({extra})" if extra else "") + (f" [já está nos consumíveis: {ja}]" if ja else ""))
-        return (f"Na foto (lida pela IA do InventarIA) {'há 1 consumível' if len(lidos) == 1 else f'há {len(lidos)} consumíveis'}:\n" + "\n".join(linhas)
-                + "\nNada foi cadastrado. São todos consumíveis: não pergunte se são bens nem peça valor. Mostre a lista à pessoa e proponha "
-                  "cadastrar com inventario_cadastrar_itens, no cômodo «Consumíveis», os que ainda não estão cadastrados, com duracao_dias "
-                  "(a que a pessoa disse; sem ela, a estimada, dizendo que é estimada), a categoria e os detalhes daqui.")
-    cats = srv.STORE.cat_map()
-    linhas = []
-    for it in lidos:
-        extra = "; ".join(x for x in (cats.get(it.get("cat")), " ".join(str(it.get("details") or "").split())[:160]) if x)
-        linhas.append(f"- {it['name']}" + (f" ({extra})" if extra else "") + (f" [parece já estar cadastrado: {it['existing']}]" if it.get("existing") else ""))
-    return (f"Na foto (lida pela IA do InventarIA) {'há 1 item' if len(lidos) == 1 else f'há {len(lidos)} itens'}:\n" + "\n".join(linhas)
-            + "\nNada foi cadastrado. Mostre à pessoa e cadastre com inventario_cadastrar_itens os que ela quiser (o valor é ela quem diz).")
+            return f"- {it['name']}" + (f" ({extra})" if extra else "") + (f" [já está nos consumíveis: {ja}]" if ja else "")
+        quais, conta = "consumível", "consumíveis"
+        fim = ("\nNada foi cadastrado. São todos consumíveis: não pergunte se são bens nem peça valor. Mostre a lista à pessoa e proponha "
+               "cadastrar no cômodo «Consumíveis» os que ainda não estão cadastrados (com as fotos, inventario_cadastrar_por_foto "
+               "com itens e as fotos de cada um; sem elas, inventario_cadastrar_itens), com duracao_dias (a que a pessoa disse; "
+               "sem ela, a estimada, dizendo que é estimada), a categoria e os detalhes daqui.")
+    else:
+        cats = srv.STORE.cat_map()
+
+        def linha(it):
+            extra = "; ".join(x for x in (cats.get(it.get("cat")), " ".join(str(it.get("details") or "").split())[:160]) if x)
+            return f"- {it['name']}" + (f" ({extra})" if extra else "") + (f" [parece já estar cadastrado: {it['existing']}]" if it.get("existing") else "")
+        quais, conta = "item", "itens"
+        fim = ("\nNada foi cadastrado. Mostre à pessoa e cadastre os que ela quiser (o valor é ela quem diz): com as fotos, "
+               "inventario_cadastrar_por_foto com itens, um por coisa, cada um com fotos [o número da foto]; sem as fotos, "
+               "inventario_cadastrar_itens.")
+    if len(lidas) == 1:
+        lidos = lidas[0]
+        if not lidos:
+            return "A IA do InventarIA leu a foto e não reconheceu nenhum item nela. Diga isso à pessoa e pergunte o que ela quer fazer."
+        return (f"Na foto (lida pela IA do InventarIA) {f'há 1 {quais}' if len(lidos) == 1 else f'há {len(lidos)} {conta}'}:\n"
+                + "\n".join(linha(it) for it in lidos) + fim)
+    partes = []
+    for k, lidos in enumerate(lidas, 1):
+        if isinstance(lidos, Exception):
+            partes.append(f"Foto {k}: não consegui ler ({lidos.msg})")
+        elif not lidos:
+            partes.append(f"Foto {k}: nada reconhecido.")
+        else:
+            partes.append(f"Foto {k}:\n" + "\n".join(linha(it) for it in lidos))
+    return (f"As {len(lidas)} fotos (lidas pela IA do InventarIA, cada uma com o número dela, na ordem em que vieram):\n"
+            + "\n".join(partes) + "\nA mesma coisa em duas fotos é um item só, com as duas fotos." + fim)
 
 
 def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=None) -> str:
@@ -2150,7 +2324,7 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
                 return _substituir_por_foto(srv, a, quem, anexo)
             if nome == "cadastrar_por_foto":
                 return _por_foto(srv, a, quem, anexo, anexos)
-            return _anexar_foto(srv, a, quem, anexo, anexos) if nome == "anexar_foto" else _ler_arquivo(srv, a, anexo)
+            return _anexar_foto(srv, a, quem, anexo, anexos) if nome == "anexar_foto" else _ler_arquivo(srv, a, anexo, anexos)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
     try:
