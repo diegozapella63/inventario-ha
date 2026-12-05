@@ -1652,7 +1652,7 @@ function recusar(campo, win = window) {
           <div class="field"><label for="vp-nota">Observação</label><textarea id="vp-nota" class="input grow" rows="1" name="nota" maxlength="200" placeholder="Opcional" autocomplete="off">${esc(s.note || "")}</textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok>${ic("check")}${editar ? "Salvar" : "Pôr à venda"}</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}${editar ? "Salvar" : "Pôr à venda"}</button></div></div>`,
     });
     const form = $("[data-vp]", entry.dlg), err = $("[data-err]", entry.dlg);
     const pct = () => { const r = $('input[name="vp-pct"]:checked', entry.dlg); return r ? +r.value : form.pct ? pctDe(form.pct.value) : null; };
@@ -1792,7 +1792,7 @@ function recusar(campo, win = window) {
             <div class="vp-outro"><input id="bv-pct-n" class="input" inputmode="text" placeholder="Outro: -15 ou 15" autocomplete="off" aria-label="Outro percentual"><span aria-hidden="true">%</span></div></div>
           <div class="field dobravel" data-f="previa"><span class="lbl" id="bv-l-previa">${oti("tag")}Como vão ficar</span><ul class="vp-lista" data-vp-lista aria-labelledby="bv-l-previa"></ul></div>
         </div></form>
-        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
     });
     const dlg = entry.dlg, outro = $("#bv-pct-n", dlg), ul = $("[data-vp-lista]", dlg), previa = $('[data-f="previa"]', dlg);
     const val = (name) => { const r = $(`input[name="${name}"]:checked`, dlg); return r ? r.value : KEEP; };
@@ -1867,7 +1867,7 @@ function recusar(campo, win = window) {
             <div class="chips grid" role="radiogroup" aria-labelledby="vd-rec-l">${chip("vd-rec", "sim", "Lançar", false, "wallet")}${chip("vd-rec", "nao", "Não lançar", false, "close")}</div></div>` : ""}
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok>${ic("check")}Vendido</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}Vendido</button></div></div>`,
     });
     const dlg = entry.dlg, form = $("[data-vd]", dlg), err = $("[data-err]", dlg);
     const val = (name) => (form.querySelector(`input[name="${name}"]:checked`) || {}).value || "";
@@ -2213,7 +2213,7 @@ function recusar(campo, win = window) {
           <div class="field" data-f="venda"><span class="lbl" id="bk-l-venda">À venda</span>
             <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-venda">${chip("bk-venda", KEEP, "Manter", true)}${chip("bk-venda", "sim", "Sim")}${chip("bk-venda", "nao", "Não")}</div></div>
         </div></form>
-        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
     });
     const dlg = entry.dlg;
     const val = (name) => { const r = $(`input[name="${name}"]:checked`, dlg); return r ? r.value : KEEP; };
@@ -2279,7 +2279,7 @@ function recusar(campo, win = window) {
             <div class="chips grid" role="radiogroup" aria-labelledby="bk-l-gar">${chip("bk-gar", KEEP, "Manter", true)}${GARANTIAS.map(([v, t, i]) => chip("bk-gar", v, `${ic(i, "sm")}<span${v === "outra" ? " data-gar-l" : ""}>${t}</span>`)).join("")}</div>
             <div data-gar-cal hidden></div></div>` : ""}
         </div></form>
-        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
     });
     const dlg = entry.dlg;
     const val = (name) => { const r = $(`input[name="${name}"]:checked`, dlg); return r ? r.value : KEEP; };
@@ -2348,7 +2348,7 @@ function recusar(campo, win = window) {
             <div class="chips passos" role="radiogroup" aria-labelledby="bk-l-dur">${chip("bk-dur", KEEP, "Manter", true)}${DIAS_LOTE.map((d) => chip("bk-dur", d, diasRotulo(d))).join("")}</div>
             <div class="vp-outro"><input id="bk-dur-n" class="input" name="dur" inputmode="text" placeholder="Outro: -10 ou 10" autocomplete="off" aria-label="Outro número de dias"><span aria-hidden="true">dias</span></div></div>` : ""}
         </div></form>
-        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
     });
     const dlg = entry.dlg, outro = $("#bk-dur-n", dlg);
     const val = (name) => { const r = $(`input[name="${name}"]:checked`, dlg); return r ? r.value : KEEP; };
@@ -3284,7 +3284,7 @@ function recusar(campo, win = window) {
         <div class="dlg-b"><div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("sliders")}Sem recursos</button></div>
           <ul class="nlist par-esc">${gs.map(({ it, r, open }) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(open.id)}"${r ? "" : " checked"} data-tem="${r ? 1 : ""}">
             <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(r ? `${plural(r.n, "recurso", "recursos")} · ${whenShort(r.at)}` : "Ainda não buscado")}</span></span></label></li>`).join("")}</ul></div>
-        <div class="dlg-f"><button type="button" class="btn" data-x>${ic("close")}Cancelar</button><span class="grow"></span><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Buscar</span></button></div></div>`,
+        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Buscar</span></button></div></div>`,
     });
     const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg);
     const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Buscar ${n}` : "Buscar"; };
@@ -3426,7 +3426,7 @@ function recusar(campo, win = window) {
         <div class="dlg-b"><div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("star")}Sem parecer</button></div>
           <ul class="nlist par-esc">${its.map((it) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(it.id)}"${res[it.id] ? "" : " checked"}>
             <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(res[it.id] ? `${res[it.id].nota ? `Nota ${notaTxt(res[it.id].nota)} · ` : ""}Avaliado ${whenShort(res[it.id].at)}` : "Ainda não avaliado")}</span></span></label></li>`).join("")}</ul></div>
-        <div class="dlg-f"><button type="button" class="btn" data-x>${ic("close")}Cancelar</button><span class="grow"></span><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Avaliar</span></button></div></div>`,
+        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Avaliar</span></button></div></div>`,
     });
     const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg);
     const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Avaliar ${n}` : "Avaliar"; };
@@ -3839,7 +3839,7 @@ function recusar(campo, win = window) {
           <div class="field"><label for="an-name">Nome</label><textarea id="an-name" class="input grow" rows="1" name="nome" maxlength="60" placeholder="${esc(a.nome)}" autocomplete="off">${esc(a.nome)}</textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok>${ic("check")}Salvar</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}Salvar</button></div></div>`,
     });
     const form = $("[data-an]", entry.dlg), err = $("[data-err]", entry.dlg);
     setTimeout(() => { form.nome.focus(); form.nome.select(); }, 50);
@@ -3898,8 +3898,8 @@ function recusar(campo, win = window) {
           <button type="button" class="btn block" data-af-act="fotos"${F.fotos.length >= 6 ? " disabled" : ""}>${ic("image")}Escolher fotos</button>
           <div class="field"><label for="af-txt">${oti("chat")}Colar mensagem</label><textarea id="af-txt" class="input grow" rows="2" data-af-in maxlength="4000" placeholder="Ex.: Banco Lua, Mapa Fácil">${esc(F.texto)}</textarea></div>
           ${F.erro ? `<p class="formerr">${esc(F.erro)}</p>` : ""}</div>`;
-      foot.innerHTML = `<span class="grow"></span><button type="button" class="btn ghost" data-x>${ic("close")}Cancelar</button>
-        <button type="button" class="btn primary" data-af-act="ler"${pode() ? "" : " disabled"}>${ic("spark")}Ler com IA</button>`;
+      foot.classList.add("so-salvar");
+      foot.innerHTML = `<button type="button" class="btn primary" data-af-act="ler"${pode() ? "" : " disabled"}>${ic("spark")}Ler com IA</button>`;
     }
     async function addFiles(files) {
       for (const f of imageFiles(files).slice(0, 6 - F.fotos.length)) {
@@ -4436,7 +4436,7 @@ function recusar(campo, win = window) {
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("images", `Fotos de ${esc(r?.name || "cômodo")}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
           <div class="dlg-b">${photos.length ? `<div class="pick">${photos.map((p, k) => `<label><input type="checkbox" value="${esc(p.file)}" aria-label="${esc(p.label || `Foto ${k + 1}`)}"><img src="${esc(src(p.file))}" alt="" loading="lazy">${p.label ? `<span>${esc(p.label)}</span>` : ""}</label>`).join("")}</div>`
             : `<p class="muted" style="margin:0">Este cômodo ainda não tem outras fotos.</p>`}</div>
-          <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok disabled>${ic("check")}Usar fotos</button></div></div>`,
+          <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Usar fotos</button></div></div>`,
         onClose: () => resolve(chosen),
       });
       const okBtn = $("[data-ok]", entry.dlg);
@@ -4524,7 +4524,7 @@ function recusar(campo, win = window) {
             <input id="wq" class="input" type="search" name="q" value="${esc(name)}" maxlength="200" autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="Procurar foto na internet"></label>
             <button type="submit" class="btn" data-go>${ic("search")}<span class="lbl">Buscar</span></button></form>
             <div data-slot="web" aria-live="polite"></div></div>
-          <div class="dlg-f"><span class="grow"></span><button type="button" class="btn ghost" data-x>${ic("close")}Cancelar</button>
+          <div class="dlg-f so-salvar">
             <button type="button" class="btn primary" data-ok disabled>${ic("check")}Usar foto</button></div></div>`,
         onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/web-photos/${job}`).catch(() => {}); resolve(got); },
       });
@@ -5180,7 +5180,7 @@ function recusar(campo, win = window) {
             <p class="muted tn-app" data-tn-app hidden>${ic("info", "sm")}<span>Guardado no ResolvIA: a lista não aceita data.</span></p></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok disabled>${ic("plus")}Criar tarefa</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("plus")}Criar tarefa</button></div></div>`,
     });
     const form = $("[data-tn]", entry.dlg), err = $("[data-err]", entry.dlg), ok = $("[data-ok]", entry.dlg);
     // as listas como no Nova tarefa do ResolvIA: todas à vista, cada uma com a cor de lá; o prazo só numa lista que aceita
@@ -5332,7 +5332,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           ${zones ? `<div class="field"><label for="mv-zone">Zona</label><input id="mv-zone" class="input" name="zone" data-sug="mv-zones" value="${esc(it.zone || "")}" autocomplete="off"><datalist id="mv-zones">${zonesFor(it.room)}</datalist>
             <p class="help">Em outro cômodo, o item ganha um código novo.</p></div>` : ""}
         </div></form>
-        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok>${ic("move")}Mover</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("move")}Mover</button></div></div>`,
     });
     const form = $("[data-mv]", entry.dlg);
     if (zones) form.room.addEventListener("change", () => { $("#mv-zones", entry.dlg).innerHTML = zonesFor(form.room.value); if (form.room.value !== it.room) form.zone.value = ""; });
@@ -5453,8 +5453,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         <div class="dlg-f ${F.id ? "pe-apagar" : "so-salvar"}">
           ${F.id ? `<button type="button" class="btn danger so-ic" data-ed="delete" aria-label="Apagar" title="Apagar">${ic("trash")}</button>`
             : ""}${"" /* 1.129.0 (o dono: "Tira esse salvar e adicionar outro"): o item novo só com o Salvar, na largura da janela */}
-          <span class="grow"></span>
-          <button type="button" class="btn ghost hide-narrow" data-ed="cancel">${ic("close")}Cancelar</button>
           <button type="button" class="btn primary" data-ed="save">${ic("check")}${saveLbl}</button>
         </div></div>`,
       guard: guardaPor(() => F.dirty, () => save(false)),
@@ -6267,8 +6265,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <datalist id="c-zones">${zonesOf(C.room).map((z) => `<option value="${esc(z)}">`).join("")}</datalist></div>` : ""}
           <div class="field"><label for="c-hint">Dica para a IA (opcional)</label><textarea id="c-hint" class="input grow" rows="1" data-ct-in="hint" maxlength="300" placeholder="Ex.: são taças de cristal; o vaso é de cerâmica" autocomplete="off">${esc(C.hint)}</textarea></div>
         </div>`;
-        foot.innerHTML = `<span class="grow"></span><button type="button" class="btn ghost" data-ct="cancel">${ic("close")}Cancelar</button>
-          <button type="button" class="btn primary" data-ct="read"${C.file ? "" : " disabled"}>${ic("scan")}Digitalizar com IA</button>`;
+        foot.innerHTML = `<button type="button" class="btn primary" data-ct="read"${C.file ? "" : " disabled"}>${ic("scan")}Digitalizar com IA</button>`;
       } else if (C.step === "reading") {
         body.innerHTML = C.voice ? `${heardBox()}<div class="ai-wait voice-wait"><span class="spin lg"></span><b>Separando os itens…</b></div>`
           : `<div class="cat-photo"><img src="${esc(src(C.file, "photos"))}" alt=""><div class="scan"></div></div>
@@ -6303,8 +6300,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             </div></li>`).join("")}</ul>
           ${!C.file || !house(all) || (D.roomById.get(all)?.photos || []).some((p) => p.file === C.file) ? "" : `<label class="check" style="margin-top:16px"><input type="checkbox" data-ct-in="keep"${C.keep ? " checked" : ""}> Guardar esta foto nas fotos de ${esc(roomName(all))}</label>`}`
           : `<p class="muted">${C.voice ? "Não achei itens no que você falou." : "Nenhum objeto encontrado. Tente uma foto mais próxima ou uma dica."}</p>`}`;
-        foot.innerHTML = `<button type="button" class="btn" data-ct="back">${ic(C.voice ? "mic" : "back", "sm")}${C.voice ? "Falar de novo" : "Outra foto"}</button><span class="grow"></span>
-          <button type="button" class="btn ghost" data-ct="cancel">${ic("close")}Cancelar</button>
+        foot.innerHTML = `<button type="button" class="btn" data-ct="back">${ic(C.voice ? "mic" : "back", "sm")}${C.voice ? "Falar de novo" : "Outra foto"}</button>
           <button type="button" class="btn primary" data-ct="add"${on ? "" : " disabled"}>${ic("plus")}${on > 1 ? `Adicionar ${on} itens` : on === 1 ? "Adicionar 1 item" : "Adicionar"}</button>`;
       }
       // 1.134.0 (o dono, com o print do Catalogar itens com IA: "opção para abrir tudo e fechar tudo"): o corpo é desenhado
@@ -6575,7 +6571,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <p class="help">De 1 a 4 letras. Vira o começo do código dos itens, como GAR-001.</p></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f"><span class="grow"></span><button class="btn ghost" data-x>${ic("close")}Cancelar</button><button class="btn primary" data-ok>${ic("plus")}Criar cômodo</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("plus")}Criar cômodo</button></div></div>`,
     });
     const form = $("[data-rn]", entry.dlg);
     let touched = false;
@@ -6613,8 +6609,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <div class="field"><span class="lbl">Fotos do cômodo</span><div data-slot="rphotos"></div></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f pe-apagar"><button type="button" class="btn danger so-ic" data-re="delete" aria-label="Apagar cômodo" title="${count ? `Mova ou apague os ${count} itens antes` : "Apagar cômodo"}">${ic("trash")}</button><span class="grow"></span>
-          <button type="button" class="btn ghost" data-re="cancel">${ic("close")}Cancelar</button><button type="button" class="btn primary" data-re="save">${ic("check")}Salvar</button></div></div>`,
+        <div class="dlg-f pe-apagar"><button type="button" class="btn danger so-ic" data-re="delete" aria-label="Apagar cômodo" title="${count ? `Mova ou apague os ${count} itens antes` : "Apagar cômodo"}">${ic("trash")}</button><button type="button" class="btn primary" data-re="save">${ic("check")}Salvar</button></div></div>`,
       guard: guardaPor(() => R.dirty, () => save()),
     });
     const dlg = entry.dlg;

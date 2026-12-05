@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.150.5
+
+- As janelas não têm mais o **Cancelar** no pé: o X, o toque fora da janela e o Voltar do celular já fecham. O botão que grava (Salvar, Pôr à venda, Aplicar, Mover…) fica na largura da janela.
+
 ## 1.150.4
 
 - Em **Vendas**, o resumo diz a soma com os centavos («1 item à venda · R$ 19,74»), sem o «pedidos».
