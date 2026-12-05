@@ -1225,7 +1225,9 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .aibox .aih p { margin: 0; flex: 1; min-width: 180px; font-size: 14px; color: var(--muted); }
 .aibox .aih p b { color: var(--ink); font-weight: 600; }
 .formerr { padding: 10px 12px; border-radius: var(--r); background: var(--danger-soft); color: var(--danger); font-size: 15px; }
-.unit-hint { font-size: 13px; color: var(--muted); margin: 0; min-height: 1em; }
+.unit-hint { font-size: 13px; color: var(--muted); margin: 0; }
+/* 1.150.6 (o dono: "Olha os espaçamentos, ainda sem padrão"): vazio, o «por unidade» não guarda a linha embaixo dos Valores */
+.unit-hint:empty { display: none; }
 
 /* catalogar com IA */
 .cat-photo { position: relative; border-radius: var(--r); overflow: hidden; background: var(--surface-2); }

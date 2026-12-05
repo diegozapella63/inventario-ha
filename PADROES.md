@@ -124,7 +124,7 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   gravando não deve sair do app, só deve parar de gravar"); com o menu do clipe aberto, fecha só o menu. A entrada de cada
   coisa aberta é posta no toque que a abriu, nunca depois de um Voltar: o Chrome pula a entrada posta sem um toque, e o
   Voltar seguinte sairia do app (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"). Uma janela
-  aberta de dentro de outra volta para ela no Voltar, no X e no Cancelar. O ‹ Mais e arrastar para a direita voltam ao
+  aberta de dentro de outra volta para ela no Voltar, no X e no toque fora. O ‹ Mais e arrastar para a direita voltam ao
   menu. O Relatório é uma tela do app como as outras: o Voltar volta para a tela de onde saiu.
 - **Nada abre o teclado sozinho** (o dono: "tira de todos os apps essa merda de recurso de abrir automático o
   teclado"): no celular, o teclado só abre quando a pessoa toca no campo. Abrir uma aba, uma janela, a Conversa ou um
@@ -210,6 +210,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   seleção) também tem o ícone; toda linha com título dentro de uma seção (uma chave, uma escolha, um campo, um
   recolhido) tem um ícone pequeno antes; todo botão com texto tem ícone.
 - Toda seção fecha e abre num toque no cabeçalho, com a seta no canto; o aparelho lembra as que ficaram fechadas.
+  Fechada, a seção (e o grupo de uma lista) fica só com o cabeçalho, com o mesmo respiro em cima e embaixo dele (o dono:
+  "A borda de baixo o espaçamento dos cards está fora do padrão, menor que a borda de cima"; "coloca como padrão isso e
+  revisa todos os apps").
 - O que só vale com uma chave ligada (o Horário e o A cada, o Quem recebe e o Testar, uma lista como Apps detectados)
   fica num quadro recuado logo abaixo dela.
 - **Itens dentro de um campo** (o dono escolheu entre três desenhos: "gostei da opção A"): numa janela, o campo que junta
@@ -257,7 +260,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Embaixo de uma chave**, uma frase do que o recurso faz (o dono: "em vez de escrever desligado, que é óbvio já que a
   chave está desligada, colocar o que o recurso faz"); nunca «Ligado» nem «Desligado».
 - Numa janela, o botão do pé (o Salvar, o Adicionar) fica na largura da janela, também no computador (o dono: "deixa
-  aquele botão de salvar assim preenchendo a largura da tela que já fica top").
+  aquele botão de salvar assim preenchendo a largura da tela que já fica top"). O pé não tem o **Cancelar** (o dono:
+  "Tirar o cancelar, se clicar fora ou clicar em voltar no celular já volta então não precisa"): o X, o toque fora e o
+  Voltar fecham. O Cancelar fica só nas confirmações e no que para uma coisa em andamento (a leitura da IA, um envio).
 - Botões de ação na largura do cartão no celular (dois lado a lado dividem a linha); no computador, numa linha embaixo do
   texto, à direita, com 280 px cada (o dono: "Botões devem ter a mesma largura": os do quadro recuado também, alinhados
   pela direita com os do cartão) (o modelo é o **Adicionar na memória** do CorrerIA; o dono: "em nova linha mas à
@@ -277,8 +282,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   pessoa escreve); no computador (`(hover: hover) and (pointer: fine)`), o foco vai para ele, já à vista; no celular,
   nunca o foco (abriria o teclado): só a borda vermelha e, se ele está fora da tela, a rolagem até ele.
 - **Mudanças sem salvar** (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo descartar
-  sem salvar ou salvar as alterações"): numa janela com **Salvar**, mudou algo e tocou no X, no Cancelar, fora da janela ou
-  no Voltar: a pergunta «Salvar as mudanças?», com **Descartar** (vermelho) e **Salvar**. Tocar fora da pergunta continua
+  sem salvar ou salvar as alterações"): numa janela com **Salvar**, mudou algo e tocou no X, fora da janela ou no Voltar: a pergunta «Salvar as mudanças?», com **Descartar** (vermelho) e **Salvar**. Tocar fora da pergunta continua
   editando; o Voltar de novo, com a pergunta aberta, fecha a janela sem salvar (o dono: "O voltar deve fechar a tela");
   sem mudança, fecha direto. No Voltar, o app volta para a entrada da janela com o `history.forward()`, que não cria
   entrada nova.
