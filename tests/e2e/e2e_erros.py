@@ -116,8 +116,8 @@ async def body(r, p):
     await pg.wait_for_selector('[data-slot="formerr"]:not([hidden])', timeout=5000)
     r.eq(txt(await pg.text_content('[data-slot="formerr"]')), "Erro 500 no servidor.", "erro 500 ao salvar: o aviso aparece no cadastro")
     r.check(await pg.evaluate(FIELDS) == typed and await pg.locator("#f-name").count() == 1, "o cadastro continua aberto, com tudo o que foi digitado")
-    r.check(txt(await pg.text_content('[data-ed="save"]')) == "Salvar item" and await pg.is_enabled('[data-ed="save"]'),
-            "o Salvar item volta a funcionar (não fica em Salvando)")
+    r.check(txt(await pg.text_content('[data-ed="save"]')) == "Adicionar" and await pg.is_enabled('[data-ed="save"]')
+            and await pg.locator('[data-ed="save"] svg').count() == 1, "o Adicionar volta a funcionar, com o ícone (não fica em Salvando)")
     await pg.wait_for_timeout(800)
     seen = await pg.evaluate("""(() => { const e = document.querySelector('[data-slot=formerr]').getBoundingClientRect(),
       b = document.querySelector('dialog[open] .dlg-b').getBoundingClientRect(); return e.top >= b.top - 1 && e.bottom <= b.bottom + 1; })()""")

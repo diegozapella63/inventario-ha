@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.157.1
+
+- O botão verde das janelas que criam diz **Adicionar**: o item, o bem e o consumível novos (também o duplicado), a **Nova categoria**, o **Novo cômodo** e a **Nova tarefa** no ResolvIA. Numa coisa que já existe, **Salvar** (antes, «Salvar alterações»).
+
 ## 1.157.0
 
 - **Substituir um consumível**: na ficha, o **Substituir** troca o consumível por outro (comprou outra marca, outro produto). Escreva o nome do novo ou escolha um dos arquivados, e a duração (ou a mesma). O antigo vai para os **arquivados** e o novo entra no lugar, com o Dura até contando de hoje. Dá para ir e voltar entre os produtos quantas vezes quiser.

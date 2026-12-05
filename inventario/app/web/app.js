@@ -4240,7 +4240,7 @@ function recusar(campo, win = window) {
           <div class="field"><span class="lbl" id="cn-cor-l">Cor</span><div class="swatches cn-cores" role="radiogroup" aria-labelledby="cn-cor-l">${ACCENTS.map(([k, v]) => `<label class="sw" data-accent="${k}"><input type="radio" name="cor" value="${k}"${k === cor0 ? " checked" : ""}>${SWATCH}<span>${v}</span></label>`).join("")}</div></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f ${id && !fixa && !outros ? "pe-apagar" : "so-salvar"}">${id && !fixa && !outros ? `<button class="btn danger so-ic" data-del aria-label="Apagar" title="Apagar">${ic("trash")}</button>` : ""}<button class="btn primary" data-ok>${ic(id ? "check" : "plus")}${id ? "Salvar" : "Criar categoria"}</button></div></div>`,
+        <div class="dlg-f ${id && !fixa && !outros ? "pe-apagar" : "so-salvar"}">${id && !fixa && !outros ? `<button class="btn danger so-ic" data-del aria-label="Apagar" title="Apagar">${ic("trash")}</button>` : ""}<button class="btn primary" data-ok>${ic(id ? "check" : "plus")}${id ? "Salvar" : "Adicionar"}</button></div></div>`,
     });
     const form = $("[data-cn]", entry.dlg), err = $("[data-err]", entry.dlg);
     if (!fixa) setTimeout(() => { form.name.focus(); if (!id) form.name.select(); }, 50);
@@ -5447,7 +5447,7 @@ function recusar(campo, win = window) {
             <p class="muted tn-app" data-tn-app hidden>${ic("info", "sm")}<span>Guardado no ResolvIA: a lista não aceita data.</span></p></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("plus")}Criar tarefa</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("plus")}Adicionar</button></div></div>`,
     });
     const form = $("[data-tn]", entry.dlg), err = $("[data-err]", entry.dlg), ok = $("[data-ok]", entry.dlg);
     // as listas como no Nova tarefa do ResolvIA: todas à vista, cada uma com a cor de lá; o prazo só numa lista que aceita
@@ -5656,7 +5656,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // quantidade e, no lugar dos detalhes, o que é e para que serve (é por aí que se acha depois)
     const bem = isBens(rid), cons = isCons(rid), what = bem ? "bem" : cons ? "consumível" : "item";
     const title = item ? `Editar ${what}` : dup ? `Duplicar ${what}` : `Novo ${what}`;
-    const saveLbl = F.id ? "Salvar alterações" : `Salvar ${what}`;
+    // 1.157.1 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando, se não deve mostrar
+    // SALVAR"): o novo e o duplicado com o Adicionar; o que já existe, com o Salvar (o ícone volta junto depois do Salvando)
+    const saveLbl = F.id ? `${ic("check")}Salvar` : `${ic("plus")}Adicionar`;
     const otherCat = BENS_GROUPS.some(([k]) => k && k === F.cat) ? "outros" : F.cat || "outros"; // Outro guarda a categoria de um item que veio de um cômodo
     const tipoBtns = () => BENS_GROUPS.map(([k, name]) => { const on = (k || "") === bensGroup(F); return `<button type="button" data-ed="tipo" data-v="${k}" aria-pressed="${on}">${ic({ imoveis: "home", veiculos: "car" }[k] || "gem", "sm")}${{ imoveis: "Imóvel", veiculos: "Veículo" }[k] || "Outro"}</button>`; }).join("");
     // 1.82.0: a duração estimada de um consumível: os atalhos (e a de agora, se for outra, como a que veio do CorrerIA)
@@ -5721,7 +5723,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         <div class="dlg-f ${F.id ? "pe-apagar" : "so-salvar"}">
           ${F.id ? `<button type="button" class="btn danger so-ic" data-ed="delete" aria-label="Apagar" title="Apagar">${ic("trash")}</button>`
             : ""}${"" /* 1.129.0 (o dono: "Tira esse salvar e adicionar outro"): o item novo só com o Salvar, na largura da janela */}
-          <button type="button" class="btn primary" data-ed="save">${ic("check")}${saveLbl}</button>
+          <button type="button" class="btn primary" data-ed="save">${saveLbl}</button>
         </div></div>`,
       guard: guardaPor(() => F.dirty, () => save(false)),
     });
@@ -6839,7 +6841,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <p class="help">De 1 a 4 letras. Vira o começo do código dos itens, como GAR-001.</p></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("plus")}Criar cômodo</button></div></div>`,
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
     });
     const form = $("[data-rn]", entry.dlg);
     let touched = false;

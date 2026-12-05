@@ -104,7 +104,7 @@ async def body(r, p):
     await pg.fill("#f-name", "Luminária da Ana")
     salvar = pg.locator("dialog[open] .btn.primary").last
     await salvar.hover()
-    r.eq(await salvar.get_attribute("title"), "Salvar item (F4)", "passando o mouse, o Salvar diz a tecla (o nome dele e o F4)")
+    r.eq(await salvar.get_attribute("title"), "Adicionar (F4)", "passando o mouse, o Adicionar diz a tecla (o nome dele e o F4)")
     await pg.focus("#f-name")
     await pg.keyboard.press("F4")
     await pg.wait_for_selector("#f-name", state="detached", timeout=6000)

@@ -39,8 +39,8 @@ async def body(r, p):
     r.eq(await pg.input_value("#f-room"), "sala", "sem cômodo usado antes, vem o primeiro da casa")
     await pg.wait_for_function("document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)
     # 1.129.0 (o dono: "Tira esse salvar e adicionar outro"): só o Salvar item
-    r.check(await pg.locator('[data-ed="again"]').count() == 0 and txt(await pg.text_content('[data-ed="save"]')) == "Salvar item",
-            "no computador, o cursor já está no nome; só o botão Salvar item (1.129.0)")
+    r.check(await pg.locator('[data-ed="again"]').count() == 0 and txt(await pg.text_content('[data-ed="save"]')) == "Adicionar",
+            "no computador, o cursor já está no nome; só o botão Adicionar (1.129.0; 1.157.1)")
 
     # -- nome obrigatório
     await pg.click('[data-ed="save"]')
@@ -115,8 +115,8 @@ async def body(r, p):
     await pg.click('dialog.sheet [data-act="item-edit"].primary')
     await pg.wait_for_selector("#f-name")
     r.check(await pg.text_content("dialog.modal .dlg-h h2") == "Editar item" and await pg.input_value("#f-value") == "1.234,50"
-            and await pg.locator('[data-ed="again"]').count() == 0 and txt(await pg.text_content('[data-ed="save"]')) == "Salvar alterações",
-            "editar: Editar item, valor 1.234,50, Salvar alterações e sem Salvar e adicionar outro")
+            and await pg.locator('[data-ed="again"]').count() == 0 and txt(await pg.text_content('[data-ed="save"]')) == "Salvar",
+            "editar: Editar item, valor 1.234,50, Salvar e sem Salvar e adicionar outro")
     await pg.keyboard.press("Escape")
     await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
     r.check(await pg.locator('[data-r="descartar"]').count() == 0 and await pg.locator("dialog.sheet[open]").count() == 1, "editar sem mudar nada: Esc fecha sem perguntar e volta para a ficha")

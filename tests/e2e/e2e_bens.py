@@ -44,7 +44,7 @@ async def body(r, p):
     # 1.108.1 (o dono: "a parte do tipo tá bugado a seleção"): cada botão ocupa a altura da barra, que tem os 50 px dos outros
     alt = await pg.evaluate("(() => { const s = document.querySelector('.seg.tipo'), r = s.getBoundingClientRect(); return [Math.round(r.height), ...[...s.querySelectorAll('button')].map(b => Math.round(b.getBoundingClientRect().height))]; })()")
     r.check(alt[0] == 50 and all(h >= 40 for h in alt[1:]), f"o Tipo: a barra com 50 px e cada botão com a altura dela ({alt})")
-    r.eq(txt(await pg.text_content('[data-ed="save"]')), "Salvar bem", "o botão diz Salvar bem")
+    r.eq(txt(await pg.text_content('[data-ed="save"]')), "Adicionar", "o botão do bem novo diz Adicionar (1.157.1)")
     await pg.fill("#f-name", "Apartamento na praia")
     await pg.click('.seg.tipo [data-v="imoveis"]')
     r.eq(await pg.get_attribute('.seg.tipo [data-v="imoveis"]', "aria-pressed"), "true", "Imóvel marcado")

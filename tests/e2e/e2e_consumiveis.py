@@ -90,7 +90,7 @@ async def body(r, p):
     cx = await pg.evaluate("[...document.querySelectorAll('#f-dur .chip')].map(c => { const b = c.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height), c.scrollWidth > c.clientWidth + 1]; })")
     r.check(len({c[0] for c in cx}) == 1 and len({c[1] for c in cx}) == 1 and not any(c[2] for c in cx), f"os atalhos do mesmo tamanho, sem cortar ({cx})")
     r.eq(txt(await pg.text_content('label[for="f-details"]')), "O que é e para que serve", "no lugar dos Detalhes")
-    r.eq(txt(await pg.text_content('[data-ed="save"]')), "Salvar consumível", "o botão diz Salvar consumível")
+    r.eq(txt(await pg.text_content('[data-ed="save"]')), "Adicionar", "o botão do consumível novo diz Adicionar (1.157.1)")
     await pg.fill("#f-name", "Creme de massagem")
     await pg.fill("#f-details", "Creme para massagem nas costas e nas pernas, de arnica.")
     await pg.select_option("#f-cat", "c-higiene")

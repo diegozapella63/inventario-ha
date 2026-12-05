@@ -263,6 +263,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   aquele botão de salvar assim preenchendo a largura da tela que já fica top"). O pé não tem o **Cancelar** (o dono:
   "Tirar o cancelar, se clicar fora ou clicar em voltar no celular já volta então não precisa"): o X, o toque fora e o
   Voltar fecham. O Cancelar fica só nas confirmações e no que para uma coisa em andamento (a leitura da IA, um envio).
+  O verde diz **Adicionar** quando a janela cria uma coisa nova (também a cópia de um Duplicar e o que a IA leu) e
+  **Salvar** quando muda uma que já existe (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou
+  adicionando, se não deve mostrar SALVAR"); nunca «Criar …», «Cadastrar» nem «Salvar …» numa janela que cria.
 - Botões de ação na largura do cartão no celular (dois lado a lado dividem a linha); no computador, numa linha embaixo do
   texto, à direita, com 280 px cada (o dono: "Botões devem ter a mesma largura": os do quadro recuado também, alinhados
   pela direita com os do cartão) (o modelo é o **Adicionar na memória** do CorrerIA; o dono: "em nova linha mas à
