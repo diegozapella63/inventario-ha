@@ -97,6 +97,10 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   CorrerIA, que abre na Conversa, tem o mesmo alto, com os botões dele no lugar dos dois. Embaixo do título, nenhuma linha
   de status («47 pendentes em 3 listas», «Ao vivo»; o dono: "pode eliminar para sempre essa linha… ocupa espaço
   desnecessário, em todos os apps"): só o aviso de que a conexão caiu ou de um erro, enquanto ele vale.
+  **A linha embaixo do título** (o dono, com o print da tela de uma lista do ResolvIA: "Gostei dessa linha abaixo do
+  título principal… coloca esse divisor do título em todos os apps"): 6 px, com os cantos redondos, no cinza dos campos,
+  na largura toda, 14 px abaixo do título e 18 px antes do primeiro bloco. Na tela de uma lista do ResolvIA, ela é a barra
+  do que já foi resolvido, sem o texto («0 de 4 resolvidos»). Na Tela cheia, não.
 - **O Adicionar sabe onde está** (o dono: "se eu clico em adicionar dentro da lista de compras ele deve já sugerir por
   padrão a lista de compras, os apps precisam ser inteligentes e saber definir algumas coisas padrões ao adicionar novo
   item com base na tela.. vale para todos os apps"): todo Adicionar (o + da barra de baixo, o Adicionar do alto no

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.150.0
+
+- Embaixo do título de toda tela (e do cômodo), uma linha divisória, como nos outros apps.
+- O Relatório com 18 px entre os blocos, como as outras telas, e uma linha fina entre um cômodo e outro.
+
 ## 1.149.1
 
 - Em Mais, as linhas das Vendas e das Categorias dizem para que serve cada tela, como as outras linhas.

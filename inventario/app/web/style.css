@@ -2050,3 +2050,22 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .hero-side { gap: 18px; }
 .menu-list { margin-top: 14px; }
 @media (min-width: 700px) { .view { padding-top: 4px; } }
+
+/* 1.150.0 (o dono, com o print da tela de uma lista do ResolvIA: "Gostei dessa linha abaixo do título principal lá em cima…
+   coloca esse divisor do título em todos os apps"; o PADROES.md, «O alto das telas»): embaixo do título (no cômodo, embaixo
+   do nome dele), a linha de 6 px, com os cantos redondos, no cinza dos campos, na largura toda. */
+.topbar:has(> .page-title)::after, .rhead::after {
+  content: "";
+  display: block;
+  grid-column: 1 / -1;
+  height: 6px;
+  margin-top: 14px;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+.rhead::after { margin-top: -4px; }
+/* 1.150.0 (o dono: "Os espaçamentos não estão no padrão, você não arrumou em todos os apps?"): no Relatório, 18 px entre os
+   blocos, como nas outras telas: do Baixar PDF ao relatório, do cabeçalho aos números e entre os cômodos. */
+.report { margin-top: 18px; }
+.report .rtotal { margin: 18px 0 0; }
+.rep-room { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
