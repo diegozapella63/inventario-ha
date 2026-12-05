@@ -1288,27 +1288,33 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .pick span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 6px; font-size: 12px; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.7)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Mais: abas no alto, como no CronologIA e no ResolvIA */
-.tabs-wrap { position: sticky; top: 0; z-index: 15; margin: 20px 0 4px; }
+.tabs-wrap { position: sticky; top: 0; z-index: 15; margin: 20px 0 4px; --aba-fundo: color-mix(in srgb, var(--surface) 95%, var(--ink)); }
 .tabs-fim { position: absolute; top: 1px; bottom: 1px; z-index: 1; width: 52px; display: none; align-items: center; pointer-events: none; color: var(--ink-2); }
-.tabs-fim.dir { right: 1px; justify-content: flex-end; padding-right: 8px; border-radius: 0 13px 13px 0; background: linear-gradient(to right, transparent, var(--surface-2) 62%); }
-.tabs-fim.esq { left: 1px; justify-content: flex-start; padding-left: 8px; border-radius: 13px 0 0 13px; background: linear-gradient(to left, transparent, var(--surface-2) 62%); }
+.tabs-fim.dir { right: 1px; justify-content: flex-end; padding-right: 8px; border-radius: 0 13px 13px 0; background: linear-gradient(to right, transparent, var(--aba-fundo) 62%); }
+.tabs-fim.esq { left: 1px; justify-content: flex-start; padding-left: 8px; border-radius: 13px 0 0 13px; background: linear-gradient(to left, transparent, var(--aba-fundo) 62%); }
 .tabs-fim .ic { width: 18px; height: 18px; }
 .tabs-wrap.tem-dir > .tabs-fim.dir, .tabs-wrap.tem-esq > .tabs-fim.esq { display: flex; }
 .more-tabs {
-  position: relative; display: flex; gap: 4px; padding: 4px; margin: 0;
-  border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); box-shadow: 0 0 0 8px var(--paper);
+  position: relative; display: flex; gap: 2px; padding: 4px; margin: 0; min-height: 50px; align-items: center;
+  border-radius: 14px; background: var(--aba-fundo, color-mix(in srgb, var(--surface) 95%, var(--ink)));
+  border: 1px solid color-mix(in srgb, var(--surface) 91%, var(--ink)); box-shadow: 0 0 0 8px var(--paper);
 }
 /* cinco abas: cada uma com o nome inteiro; em celular estreito a barra rola para o lado (como no ResolvIA) */
 .more-tabs { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .more-tabs::-webkit-scrollbar { display: none; }
 .more-tabs button {
-  flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 6px;
+  flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 10px;
   border: 0; border-radius: 10px; background: none; color: var(--muted); font: 500 15px/1 var(--font); white-space: nowrap;
 }
-.more-tabs button[aria-selected="true"] { background: var(--seg-on); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+.more-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+:root[data-theme="dark"] .more-tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--surface) 84%, var(--ink)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .more-tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--surface) 84%, var(--ink)); } }
 .more-tabs .ic { width: 17px; height: 17px; }
 @media (max-width: 600px) { .more-tabs .ic { display: none; } }
-@media (max-width: 440px) { .more-tabs { gap: 1px; } .more-tabs button { font-size: 13px; padding: 0 4px; } } /* como no ResolvIA: as cinco cabem a partir de uns 360 px */
+/* 1.147.2 (o dono: "Padronizar em todos os apps da tela de config o padrão ali do correria"): os mesmos espaços e letras do
+   CorrerIA; o que não cabe rola, com a ponta que some e a seta */
+@media (max-width: 400px) { .more-tabs button { padding: 0 6px; font-size: 14.5px; } }
+@media (max-width: 360px) { .more-tabs { gap: 0; padding: 3px; } .more-tabs button { padding: 0 4px; font-size: 13.5px; } }
 /* o conteúdo da aba ocupa ao menos a tela: trocar de aba com a página rolada mantém as abas no alto, sem pular */
 .more-panel { min-height: calc(100vh - 120px); min-height: calc(100dvh - 120px); }
 .more-panel > .panel:first-child, .mscreen > .panel:first-child { margin-top: 22px; }
@@ -1882,7 +1888,7 @@ h2 > .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 
 .busca-rapida { position: relative; display: flex; align-items: center; margin: 0 0 14px; }
 .busca-rapida > .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .busca-rapida .input { flex: 1; min-width: 0; padding-left: 42px; padding-right: 46px; }
-.busca-rapida .input::-webkit-search-cancel-button { display: none; }
+.busca-rapida .input::-webkit-search-cancel-button, .sbar .q .input::-webkit-search-cancel-button { display: none; } /* 1.148.0: o Buscar tem o X dele (o .clear) */
 .busca-rapida .busca-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .busca-rapida .busca-x[hidden], .busca-nada[hidden], #mp section.panel[hidden], .mem-lista > li[hidden] { display: none !important; }
 .busca-nada { margin: 0 0 14px; }
@@ -2003,3 +2009,14 @@ html[data-janela] body::before { display: none !important; }
 html[data-janela] dialog.janela-pagina { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0;
   border-radius: 0; box-shadow: none; }
 html[data-janela] dialog::backdrop { background: transparent; }
+
+/* 1.148.0 (o dono: "O abrir tudo e fechar tudo deve ficar do lado do procurar e deve ter opção de retrair os cards e as
+   infos de cima do card, pode ser um retrair só para os dois"): no Agora, a busca com o Abrir tudo e o Fechar tudo à
+   direita; o Resumo junta os números de cima e os quadros dos tipos, num cartão que fecha pelo título */
+.hero-side > .home-busca { margin: 0; }
+.busca-linha > .homesearch, .busca-linha > form.q, .filterbar.busca-linha > .search { flex: 1 1 auto; min-width: 0; }
+.home-resumo { margin-top: 0; }
+.home-resumo > .facts { border-top: 0; }
+.home-resumo > .facts > div:last-child { border-bottom: 0; }
+.home-resumo > .tipos { margin: 4px 0 14px; }
+@media (min-width: 700px) { .home-resumo > .tipos { gap: 10px; } .home-resumo a.tipo { padding: 14px 12px; } .home-resumo a.tipo b { font-size: 14px; } .home-resumo a.tipo .tn { font-size: 30px; } }

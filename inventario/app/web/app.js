@@ -1366,21 +1366,27 @@ function recusar(campo, win = window) {
         </div>
       </div>
       <div class="hero-side">
+      ${/* 1.148.0 (o dono: "O abrir tudo e fechar tudo deve ficar do lado do procurar e deve ter opção de retrair os cards e as
+        infos de cima do card, pode ser um retrair só para os dois"): a busca com o Abrir tudo e o Fechar tudo à direita, e
+        os números de cima (Mais valioso…) com os quadros dos tipos num cartão só, o Resumo, que fecha pelo título */ ""}
+      <div class="busca-linha home-busca">
       <form class="homesearch" data-form="homesearch" role="search">
         ${ic("search")}<input class="input" type="search" name="q" data-input="home-q" placeholder="Procurar" aria-label="Procurar entre ${esc(plural(n, "item", "itens"))}" autocomplete="off" enterkeyhint="search"><kbd>/</kbd>
       </form>
+      <button type="button" class="dobrar-tudo" data-cabecas="section.sec[id] > .sec-h h2" data-escopo="#view" data-min="1" hidden></button>
+      </div>
+      <section class="sec home-resumo" id="home-resumo">
+      <div class="sec-h"><h2>${secIc("pie")}Resumo</h2></div>
       <dl class="facts">
         ${top ? `<div><dt>${secIc("gem")}Mais valioso</dt><dd><a href="#/i/${encodeURIComponent(top.id)}">${esc(top.name)}</a></dd><dd class="fv">${money(vl(top))}</dd></div>` : ""}
         ${bigRoom ? `<div><dt>${secIc("pie")}Maior cômodo</dt><dd><a href="#/c/${encodeURIComponent(bigRoom.id)}">${esc(bigRoom.name)}</a></dd><dd class="fv">${pctFmt(pct(maxRoom, D.houseTotal))}</dd></div>` : ""}
         ${last ? `<div><dt>${secIc("clock")}Último cadastro</dt><dd><a href="#/i/${encodeURIComponent(last.id)}">${esc(last.name)}</a></dd><dd class="fv muted">${esc(ago(last.createdAt))}</dd></div>` : ""}
         <div><dt>${secIc("images")}Fotos</dt><dd>${plural(D.photoCount, "foto guardada", "fotos guardadas")}</dd><dd class="fv"></dd></div>
       </dl>
+      ${tiles}
+      </section>
       </div>
     </section>
-    ${tiles}
-    ${/* 1.138.0 (o dono: "opção para abrir e retrair tudo aqui"): o Abrir tudo e o Fechar tudo dos cartões que fecham (o
-      foldSecs), sem busca: no fim da linha fina, à direita; já com um cartão, como no Agora dos outros apps */ ""}
-    <div class="dobrar-linha home-dobrar"><button type="button" class="dobrar-tudo" data-cabecas="section.sec[id] > .sec-h h2" data-escopo="#view" data-min="1" hidden></button></div>
     ${itensOn() ? `<section class="sec" id="home-comodos">
       <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
       <ul class="rows">${D.rooms.map((r) => roomRow(r, maxRoom)).join("")}</ul>
@@ -1424,7 +1430,7 @@ function recusar(campo, win = window) {
       a busca, com o Abrir tudo e o Fechar tudo dos grupos à direita (sem a busca, no fim da linha fina), e logo embaixo o
       Agrupar por (o «O alto das listas» do PADROES.md); as fotos do cômodo vêm depois */ ""}
     ${list.length > 6 ? `<div class="filterbar busca-linha"><label class="search">${ic("search")}<span class="sr">Procurar neste cômodo</span>
-      <input class="input" type="search" data-input="room-filter" data-room="${esc(id)}" placeholder="Procurar" aria-label="Procurar neste cômodo" value="${esc(roomFilter[id] || "")}" autocomplete="off"></label></div>`
+      <input class="input" type="search" data-input="room-filter" data-room="${esc(id)}" placeholder="Procurar" aria-label="Procurar neste cômodo" value="${esc(roomFilter[id] || "")}" autocomplete="off"></label>${dobrarGrupos("#zones")}</div>`
       : ""}
     ${list.length ? agruparHtml("comodo-agrupar", comodoOpcoes(), comodoComo(), "comodo-agrupar") : ""}
     <div class="strip" role="list" aria-label="Fotos do cômodo">
@@ -1461,7 +1467,7 @@ function recusar(campo, win = window) {
       ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && list.length && list.every((i) => sel.has(i.id)) ? "Nenhum" : "Todos"}</button></div>`
-      : `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")} · <b>${moneyR(list.reduce((t, i) => t + vl(i), 0))}</b></span>${dobrarGrupos("#zones")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
+      : `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")} · <b>${moneyR(list.reduce((t, i) => t + vl(i), 0))}</b></span>${all.length > 6 ? "" : dobrarGrupos("#zones")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     const pe = sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-venda"${n ? "" : " disabled"}>${ic("tag")}Pôr à venda</button><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "item", "itens")}` : "Alterar"}</button></div>` : "";
     const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { toks, mode: "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`;
     if (!como) return `${topo}<section class="zone">${linhas(list)}</section>${pe}`;
@@ -1499,9 +1505,9 @@ function recusar(campo, win = window) {
       ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === D.bensItems.length ? "Nenhum" : "Todos"}</button></div>`
-      : `<div class="ssum"><span class="ssum-n">${plural(D.bensItems.length, "bem", "bens")} · <b>${moneyR(D.bensTotal)}</b></span>${dobrarGrupos(".mscreen.bens")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
+      : `<div class="ssum"><span class="ssum-n">${plural(D.bensItems.length, "bem", "bens")} · <b>${moneyR(D.bensTotal)}</b></span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     return `<div class="mscreen bens">
-      ${campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.")}
+      ${campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.", dobrarGrupos(".mscreen.bens"))}
       ${topo}
       ${groups.map(([name, its]) => grupoHtml("bens-fechados", name, name, { "Imóveis": "home", "Veículos": "car" }[name] || "gem",
         `${plural(its.length, "bem", "bens")}<b>${moneyR(its.reduce((t, i) => t + vl(i), 0))}</b>`,
@@ -1567,12 +1573,12 @@ function recusar(campo, win = window) {
         ${S.gerenciaRecebe && !v.soldReceived && +v.soldValue ? `<button type="button" class="btn sm" data-act="vendido-receber" data-id="${esc(v.id)}">${ic("wallet", "sm")}Lançar no GerencIA</button>` : ""}
         <button type="button" class="btn sm danger" data-act="vendido-apagar" data-id="${esc(v.id)}">${ic("trash", "sm")}Apagar</button></div></li>`;
     return `<div class="mscreen vendas">
-      ${campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.")}
+      ${campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.", dobrarGrupos(".mscreen.vendas"))}
       ${its.length ? `${agruparHtml("vendas-agrupar", [["comodo", "Cômodo", "rooms"], ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]], como, "vendas-agrupar")}
         ${sel ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
           <span class="sel-n">${ns ? plural(ns, "selecionado", "selecionados") : "Selecionar"}</span>
           <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${ns && ns === its.length ? "Nenhum" : "Todos"}</button></div>`
-        : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span>${como ? dobrarGrupos(".mscreen.vendas") : ""}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
+        : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(moneyR(pedido))} pedidos` : ""}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
         ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : lista(its)}
         ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${ns ? "" : " disabled"}>${ic("edit")}${ns ? `Alterar ${plural(ns, "item", "itens")}` : "Alterar"}</button></div>` : ""}`
         : `<p class="muted vendas-nada">Nada à venda agora.</p>`}
@@ -1957,9 +1963,9 @@ function recusar(campo, win = window) {
       ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === D.consItems.length ? "Nenhum" : "Todos"}</button></div>`
-      : `<div class="ssum"><span class="ssum-n">${plural(D.consItems.length, "consumível", "consumíveis")}</span>${dobrarGrupos(".mscreen.cons")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
+      : `<div class="ssum"><span class="ssum-n">${plural(D.consItems.length, "consumível", "consumíveis")}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     return `<div class="mscreen cons">
-      ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.")}
+      ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.", dobrarGrupos(".mscreen.cons"))}
       ${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar")}
       ${topo}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
@@ -2041,6 +2047,7 @@ function recusar(campo, win = window) {
         <input class="input" type="search" name="q" data-input="search-q" value="${esc(q.q || "")}" placeholder="Procurar" aria-label="${zonesOn() ? "Procurar por nome, marca, detalhe ou zona" : "Procurar por nome, marca ou detalhe"}" autocomplete="off" enterkeyhint="search">
         <button type="button" class="btn ghost icon sm clear" data-act="search-clear" aria-label="Limpar busca"${q.q ? "" : " hidden"}>${ic("close", "sm")}</button>
       </form>
+      ${dobrarGrupos("#results")}
       </div>
       <div class="alto-lista">
       <button type="button" class="filtros-h" id="filtros-h" tabindex="-1" data-act="search-filtros" aria-expanded="${!filtrosShut}">${ic("sliders", "sm")}<span>Filtros${filtrosShut ? filtrosVal(q, TIPOS, tipo, F) : ""}</span>${ic("chev", "sm seta")}</button>
@@ -2127,8 +2134,9 @@ function recusar(campo, win = window) {
     };
     if (!SEL) {
       // 1.109.0 (o dono: "o padrão é na direita"): a contagem e a soma à esquerda, o Selecionar à direita, como nos outros apps
-      // 1.136.0 (o dono: "o fechar tudo e abrir tudo deve ficar do lado do selecionar"): o dos grupos, na linha da contagem
-      return `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")}${soCons ? "" : ` · <b>${moneyR(sum)}</b>`}</span>${dobrarGrupos("#results")}${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>` : ""}</div>
+      // 1.148.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"): o
+      // Abrir tudo e o Fechar tudo dos grupos ficam ao lado do Procurar, no alto (saíram da linha da contagem)
+      return `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")}${soCons ? "" : ` · <b>${moneyR(sum)}</b>`}</span>${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>` : ""}</div>
       ${lista((it) => itemRow(it, { toks }))}${more}`;
     }
     const n = SEL.size, all = n > 0 && n === podem.filter((i) => isCons(i.room) === lado).length;

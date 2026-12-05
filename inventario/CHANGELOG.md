@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.148.0
+
+- Na Agora, o **Fechar tudo** (ou **Abrir tudo**) fica ao lado do Procurar. Os destaques de cima (Mais valioso, Maior cômodo, Último cadastro, Fotos) e os quadros dos tipos ficam num cartão só, o **Resumo**, que fecha num toque no título, como os outros.
+- No Buscar, no cômodo, nos Bens, nos Consumíveis e nas Vendas, o **Fechar tudo** dos grupos fica ao lado do Procurar.
+- As abas das Configurações ficam iguais às do CorrerIA: o mesmo fundo, a mesma altura e a escolhida um tom acima.
+- No Buscar, o campo tinha dois X para limpar. Ficou um só.
+
 ## 1.147.1
 
 - No computador, os botões do alto (Conversar, Falar, Catalogar itens com IA, Adicionar item) têm todos a mesma altura e o nome com a mesma letra. Sem lugar para o nome, o botão redondo fica do mesmo tamanho.
