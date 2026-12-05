@@ -409,7 +409,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   backup"): **Salvar**, **Cancelar**, **Apagar**, **Desfazer**, **Fechar**; **Nova <coisa>** (o + no fim da lista);
   **Criar backup**, **Ver backups**, **Ver versões**, **Restaurar**, **Escolher arquivo**, **Baixar CSV**, **Baixar JSON**,
   **Baixar ZIP**, **Apagar tudo**; **Selecionar**, **Alterar**, **Todos**; **Descartar** (sair sem salvar); **Adicionar na memória** (o botão da Memória da
-  IA, com o +); **Abrir tudo** e **Fechar tudo**. Uma palavra nova que vale em mais de um app entra nesta lista.
+  IA, com o +); **Adicionar mais** (mais arquivos na Conversa); **Abrir tudo** e **Fechar tudo**. Uma palavra nova que vale em mais de um app entra nesta lista.
 - O CorrerIA é descrito como os apps «no WhatsApp e em qualquer IA com MCP» (o dono: "serve para WhatsApp e qualquer
   agente com MCP, não só Claude e Gemini"): nada de citar uma IA pelo nome como se fosse a única.
 
@@ -461,7 +461,12 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   perguntas**, as **Mais perguntas** (20 modelos; um toque põe), guardadas no aparelho; todas gerais, que valem em
   qualquer casa (nada de itens, valores, cômodos, compromissos ou nomes inventados). No celular (`(hover: none) and
   (pointer: coarse)`) o Enter é uma linha nova e o botão envia; com teclado de verdade, o Enter envia. As mudanças só
-  depois do **Sim** da pessoa. Com a barra da Conversa larga (600 px ou mais: a Conversa do CorrerIA no computador, um
+  depois do **Sim** da pessoa. O clipe manda várias fotos e arquivos de uma vez, até 6, fotos e PDFs juntos (o dono:
+  "Não tem como no chat mandar várias fotos de uma vez?"; "Mesma coisa pode enviar vários arquivos de uma vez"): a câmera
+  fica aberta para a próxima foto, até o **Pronto**; **Adicionar mais**, embaixo dos arquivos, abre o mesmo de novo; no app
+  do Home Assistant no Android, um por vez (o Adicionar mais põe o próximo). Com arquivo e a caixa vazia, o **Falar** fica
+  ao lado do **Enviar**, e o que se fala vai junto com os arquivos (o dono: "se eu coloco uma foto mesmo assim puder mandar
+  um áudio junto?"). Com a barra da Conversa larga (600 px ou mais: a Conversa do CorrerIA no computador, um
   tablet), cada botão dela tem o nome ao lado do ícone (**Anexar**, **Perguntas prontas**, **Falar**, **Enviar**,
   **Pronto**, **Cancelar**; o dono: "em modo tela cheia pode colocar os labels nos botões, isso vale para todos os apps");
   estreita (o celular, a Conversa na lateral do computador), só o ícone. Quem decide é a largura da barra (`@container`).
