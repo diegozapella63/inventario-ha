@@ -499,7 +499,8 @@ function recusar(campo, win = window) {
       const l = f.querySelector(":scope > .lbl");
       // 1.105.0: e as opções lado a lado (o Tipo de um bem: Imóvel, Veículo, Outro)
       // 1.105.1 (o dono: "quantidade e valor deve ficar em um retrair só"): e o bloco da Quantidade e do Valor total
-      if (l && f.querySelector(":scope > .phs, :scope > .chips, :scope > .pick-grid, :scope > .seg, :scope > .row3, :scope > [data-slot='rphotos']")) f.classList.add("dobravel");
+      // 1.150.3 (o dono, na janela da categoria: "e ter a opção de abrir tudo e de retrair"): e a Cor (as amostras)
+      if (l && f.querySelector(":scope > .phs, :scope > .chips, :scope > .pick-grid, :scope > .seg, :scope > .row3, :scope > .swatches, :scope > [data-slot='rphotos']")) f.classList.add("dobravel");
     }
     // 1.83.0 (como nos outros apps): na janela do item, o texto longo e as caixas de seleção também fecham pelo título
     for (const f of root.querySelectorAll("form[data-ed-form] .form > .field, form[data-ed-form] .form > .row2 > .field")) {
@@ -2863,7 +2864,7 @@ function recusar(campo, win = window) {
         if (nada) nada.hidden = !q || algum;
         continue;
       }
-      const alvos = k === "config" ? $$("#mp > section.panel, #mp > .more-panel > section.panel") : k === "mem" ? $$('#view [data-slot="memoria-ia"] .mem-lista > li') : [];
+      const alvos = k === "config" ? $$("#mp > section.panel, #mp > .more-panel > section.panel") : k === "pesq" ? $$("#pp > section.panel") : k === "mem" ? $$('#view [data-slot="memoria-ia"] .mem-lista > li') : [];
       let algum = false;
       for (const a of alvos) {
         const v = !q || dobra(a.textContent).includes(q);
@@ -2881,7 +2882,7 @@ function recusar(campo, win = window) {
     BUSCA[k] = inp.value;
     // nas Configurações, o primeiro caractere (e o campo vazio de novo) troca a aba pelos cartões de todas: a tela é desenhada
     // de novo e o cursor volta para o campo (o captureFocus pelo data-input)
-    if (k === "config" && antes !== temBusca(k)) { renderView(false); return; }
+    if ((k === "config" || k === "pesq") && antes !== temBusca(k)) { renderView(false); return; }
     aplicarBuscas();
   });
 
@@ -2927,15 +2928,19 @@ function recusar(campo, win = window) {
     // 1.136.0 (o dono: "o fechar tudo deve estar acima da parte de novidades e recursos e deve fechar e abrir tudo de todas
     // as abas"): acima das abas, com o data-todas (como nas Configurações: o PESQ_TODAS desenha por um instante os cartões
     // de todas as abas, e o dobrartudo.js toca em cada título)
-    const dobrar = `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#pp"${T.length > 1 ? " data-todas" : ""} hidden></button></div>`;
-    const corpo = PESQ_TODAS ? T.map(([k]) => bodies[k]()).join("") : bodies[tab]();
-    return `<div class="mscreen pesq">${dobrar}${bar}<div class="more-panel" id="pp" role="tabpanel"${T.length > 1 ? ` aria-labelledby="pt-${tab}"` : ""} aria-label="${label}">${corpo}</div></div>`;
+    // 1.150.3 (o dono, com o print das Pesquisas da IA: "Cadê o procurar daqui no topo da tela? E do lado dele o abrir tudo"):
+    // o Procurar no alto, com o Abrir tudo ao lado; com algo escrito, os cartões de todas as abas, sem as abas (como nas
+    // Configurações)
+    const dobrar = `<button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#pp"${T.length > 1 ? " data-todas" : ""} hidden></button>`;
+    const todas = PESQ_TODAS || temBusca("pesq");
+    const corpo = todas ? T.map(([k]) => bodies[k]()).join("") : bodies[tab]();
+    return `<div class="mscreen pesq">${campoBusca("pesq", "Procurar nas pesquisas", "Nenhuma pesquisa com isso.", dobrar)}${temBusca("pesq") ? "" : bar}<div class="more-panel" id="pp"${temBusca("pesq") ? "" : ` role="tabpanel"${T.length > 1 ? ` aria-labelledby="pt-${tab}"` : ""}`} aria-label="${temBusca("pesq") ? "Pesquisas da IA" : label}">${corpo}</div></div>`;
   }
   function loadPesq() {
-    const tab = pesqTab(base.tab);
-    if (tab === "novidades") loadNews();
-    else if (tab === "recursos") loadRecAll();
-    else loadParAll();
+    // 1.150.3: procurando, as três (os cartões de todas as abas estão na tela); a busca passa de novo no que chegou
+    const LOAD = { novidades: loadNews, recursos: loadRecAll, pareceres: loadParAll };
+    const abas = temBusca("pesq") ? pesqTabs().map(([k]) => k) : [pesqTab(base.tab)];
+    Promise.all(abas.map((k) => LOAD[k]())).then(aplicarBuscas, aplicarBuscas);
   }
   function setPesqTab(k) {
     k = pesqTab(k);
@@ -4083,13 +4088,13 @@ function recusar(campo, win = window) {
     const entry = openDialog({
       cls: "modal narrow", label: id ? "Categoria" : "Nova categoria",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", id ? "Categoria" : "Nova categoria")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <form class="dlg-b" data-cn><div class="form">
+        <form class="dlg-b" data-cn><div class="dobrar-linha dt-janela"><button type="button" class="dobrar-tudo" data-cabecas=".field.dobravel > [aria-expanded]" data-escopo="^.dlg-b" data-min="1" tabindex="-1" hidden></button></div><div class="form">
           <div class="field"><label for="cn-name">Nome</label><textarea id="cn-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60" placeholder="${cons ? "Ex.: Piscina" : "Ex.: Ferramentas"}" autocomplete="off"${fixa ? " disabled" : ""}>${esc(old)}</textarea>
             ${fixa ? `<p class="help">As novidades e os recursos usam esta categoria: o nome não muda.</p>` : ""}</div>
           <div class="field"><span class="lbl" id="cn-cor-l">Cor</span><div class="swatches cn-cores" role="radiogroup" aria-labelledby="cn-cor-l">${ACCENTS.map(([k, v]) => `<label class="sw" data-accent="${k}"><input type="radio" name="cor" value="${k}"${k === cor0 ? " checked" : ""}>${SWATCH}<span>${v}</span></label>`).join("")}</div></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f"><span class="grow"></span>${id && !fixa && !outros ? `<button class="btn ghost danger" data-del>${ic("trash")}Apagar</button>` : `<button class="btn ghost" data-x>${ic("close")}Cancelar</button>`}<button class="btn primary" data-ok>${ic(id ? "check" : "plus")}${id ? "Salvar" : "Criar categoria"}</button></div></div>`,
+        <div class="dlg-f ${id && !fixa && !outros ? "pe-apagar" : "so-salvar"}">${id && !fixa && !outros ? `<button class="btn danger so-ic" data-del aria-label="Apagar" title="Apagar">${ic("trash")}</button>` : ""}<button class="btn primary" data-ok>${ic(id ? "check" : "plus")}${id ? "Salvar" : "Criar categoria"}</button></div></div>`,
     });
     const form = $("[data-cn]", entry.dlg), err = $("[data-err]", entry.dlg);
     if (!fixa) setTimeout(() => { form.name.focus(); if (!id) form.name.select(); }, 50);
@@ -5445,8 +5450,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <div class="formerr" data-slot="formerr" hidden></div>
           </div>
         </form>
-        <div class="dlg-f${F.id ? "" : " so-salvar"}">
-          ${F.id ? `<button type="button" class="btn danger" data-ed="delete" aria-label="Apagar">${ic("trash")}<span class="lbl">Apagar</span></button>`
+        <div class="dlg-f ${F.id ? "pe-apagar" : "so-salvar"}">
+          ${F.id ? `<button type="button" class="btn danger so-ic" data-ed="delete" aria-label="Apagar" title="Apagar">${ic("trash")}</button>`
             : ""}${"" /* 1.129.0 (o dono: "Tira esse salvar e adicionar outro"): o item novo só com o Salvar, na largura da janela */}
           <span class="grow"></span>
           <button type="button" class="btn ghost hide-narrow" data-ed="cancel">${ic("close")}Cancelar</button>
@@ -6608,7 +6613,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <div class="field"><span class="lbl">Fotos do cômodo</span><div data-slot="rphotos"></div></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f"><button type="button" class="btn danger" data-re="delete"${count ? ` title="Mova ou apague os ${count} itens antes"` : ""}>${ic("trash")}<span class="lbl">Apagar cômodo</span></button><span class="grow"></span>
+        <div class="dlg-f pe-apagar"><button type="button" class="btn danger so-ic" data-re="delete" aria-label="Apagar cômodo" title="${count ? `Mova ou apague os ${count} itens antes` : "Apagar cômodo"}">${ic("trash")}</button><span class="grow"></span>
           <button type="button" class="btn ghost" data-re="cancel">${ic("close")}Cancelar</button><button type="button" class="btn primary" data-re="save">${ic("check")}Salvar</button></div></div>`,
       guard: guardaPor(() => R.dirty, () => save()),
     });
@@ -7108,7 +7113,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "cat-del": deleteCat(b.dataset.cat); break;
       case "room-edit": openRoomEdit(b.dataset.room); break;
       case "busca-limpar": { // 1.121.0: o X limpa o campo e a lista volta inteira
-        const k = b.dataset.k, tudo = k === "config" && temBusca(k);
+        const k = b.dataset.k, tudo = (k === "config" || k === "pesq") && temBusca(k);
         delete BUSCA[k];
         if (tudo) renderView(false); else { const i = $(`#busca-${k}`); if (i) i.value = ""; aplicarBuscas(); }
         break;

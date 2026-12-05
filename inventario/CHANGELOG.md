@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.150.3
+
+- Nas janelas da categoria, do item e do cômodo, o **Apagar** é só a lixeira, à esquerda, e o **Salvar** ocupa o resto da largura, como nos outros apps.
+- Na janela da categoria, a **Cor** fecha pelo título (fechada, diz a cor escolhida) e há o **Abrir tudo**.
+- **Mais › Pesquisas da IA** tem o **Procurar** no alto, com o **Abrir tudo** ao lado; procurando, aparecem os cartões das três abas.
+
 ## 1.150.2
 
 - Os grupos fechados (no Buscar, nos cômodos, nos Bens, nos Consumíveis e nas Vendas) têm o mesmo respiro em cima e embaixo do título.

@@ -955,6 +955,13 @@ dialog::backdrop { background: var(--scrim); }
 /* 1.129.0: o item novo só com o Salvar, na largura da janela (o PADROES.md) */
 .dlg-f.so-salvar > .grow, .dlg-f.so-salvar > [data-ed="cancel"] { display: none; }
 .dlg-f.so-salvar > .btn.primary { flex: 1 1 auto; justify-content: center; }
+/* 1.150.3 (o dono, na janela da categoria: "não seria o botão de apagar sem label na esquerda e o botão de salvar ocupando a
+   largura?"): com o Apagar, só a lixeira à esquerda e o Salvar no resto da largura, como nos outros apps (sem o Cancelar: o X
+   e o Voltar fecham) */
+.dlg-f.pe-apagar { display: grid; grid-template-columns: 58px 1fr; }
+.dlg-f.pe-apagar > .grow, .dlg-f.pe-apagar > [data-ed="cancel"], .dlg-f.pe-apagar > [data-re="cancel"] { display: none; }
+.dlg-f.pe-apagar > .btn { min-width: 0; justify-content: center; }
+.dlg-f.pe-apagar > .btn.so-ic { padding: 0; }
 
 /* gaveta à direita (detalhe do item) */
 dialog.sheet { width: min(560px, 100vw); height: 100vh; height: 100dvh; margin: 0 0 0 auto; border-left: 1px solid var(--line); }
