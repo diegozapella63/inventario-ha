@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.155.0
+
+- Aba nova **Itens**: a busca só com os itens da casa, com os filtros de cômodo e categoria, sem o filtro do tipo. Ela fica no lugar de **Cômodos**, que vai para o **Mais**. No computador, a barra lateral tem Itens, Bens e Consumíveis.
+- **Consumíveis**: o cartão do alto ganhou **Filtros**: **Vence esta semana**, **Vence este mês** e **Vence mês que vem**. A lista, a contagem e o Selecionar seguem o filtro, e o aparelho lembra.
+- O **Relatório do inventário** mostra o título no alto, com o ícone, como as outras telas.
+- No computador, Itens, Bens, Consumíveis e o Relatório, abertos pela barra lateral, não mostram mais o **‹ Mais**.
+
 ## 1.154.0
 
 - **Mais › Pesquisas da IA**: o **Procurar** do alto procura nas listas de todas as abas, não só na aberta, e mostra só o que casa (o equipamento, o eletrônico, o consumível ou o app), não o cartão inteiro. As buscas de dentro de cada lista saíram.

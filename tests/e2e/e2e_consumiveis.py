@@ -46,13 +46,13 @@ async def body(r, p):
     await r.shot(pg, "opcoes", full_page=True)
 
     await r.open(pg, "#/", ".tag")
-    r.eq(await pg.evaluate(TIPOS), [["Itens da casa", str(n_house), "itens", "#/comodos"], ["Bens", "0", "bens", "#/bens"], ["Consumíveis", "0", "consumíveis", "#/consumiveis"]],
+    r.eq(await pg.evaluate(TIPOS), [["Itens da casa", str(n_house), "itens", "#/itens"], ["Bens", "0", "bens", "#/bens"], ["Consumíveis", "0", "consumíveis", "#/consumiveis"]],
          "com os consumíveis ligados, o Agora ganha um quadro para cada tipo")
 
     # -- 1.126.0 (o dono: "Se consumíveis está ativo, trocar pelo cômodo aqui na tela principal"): a 3ª aba vira
     # Consumíveis e o Mais ganha Cômodos, antes de Bens; sem nenhum consumível, o convite
     await r.open(pg, "#/mais", ".menu-list")
-    r.eq((await pg.evaluate(MENU))[:2], ["Cômodos", "Bens"], "o Mais com Cômodos e Bens no alto")
+    r.eq((await pg.evaluate(MENU))[:3], ["Itens", "Cômodos", "Bens"], "1.155.0: o Mais com Itens, Cômodos e Bens no alto")
     r.eq(await pg.evaluate(TAB3), ["Consumíveis", "#/consumiveis", None], "1.126.0: a 3ª aba é Consumíveis")
     await pg.click('.menu-row[href="#/comodos"]')
     await pg.wait_for_selector(".uplink", timeout=5000)
@@ -203,7 +203,7 @@ async def body(r, p):
     ben = next(x["id"] for x in r.data()["rooms"] if x.get("kind") == "bens")
     r.api("POST", "api/items", {"room": ben, "name": "Carro hatch 2020", "cat": "veiculos", "value": 60000})
     await r.open(pg, "#/", ".tag")
-    r.eq(await pg.evaluate(TIPOS), [["Itens da casa", str(n_house), "itens", "#/comodos"], ["Bens", "1", "bem", "#/bens"], ["Consumíveis", "3", "consumíveis", "#/consumiveis"]],
+    r.eq(await pg.evaluate(TIPOS), [["Itens da casa", str(n_house), "itens", "#/itens"], ["Bens", "1", "bem", "#/bens"], ["Consumíveis", "3", "consumíveis", "#/consumiveis"]],
          "Agora: os três quadros, cada um com a contagem e o caminho")
     caixas = await pg.evaluate("[...document.querySelectorAll('.tipos .tipo')].map(a => { const b = a.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.width), Math.round(b.height)]; })")
     r.check(len({c[0] for c in caixas}) == 1 and len({c[1] for c in caixas}) == 1 and len({c[2] for c in caixas}) == 1, f"lado a lado, do mesmo tamanho ({caixas})")
@@ -293,7 +293,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "pc", "light", accent="ouro")
     await r.open(pg, "#/", ".tag")
     nav = await pg.evaluate("[...document.querySelectorAll('#side .nav a')].map(a => a.textContent.replace('/', '').trim())")
-    r.eq(nav, ["Agora", "Buscar", "Cômodos", "Bens", "Consumíveis", "Relatório", "Mais"], "no computador, a lateral com os três tipos")
+    r.eq(nav, ["Agora", "Buscar", "Itens", "Bens", "Consumíveis", "Relatório", "Mais"], "no computador, a lateral com os três tipos")
     r.eq(await pg.locator(".tipos .tipo").count(), 3, "e os três quadros no Agora")
     r.check(await pg.evaluate(OVERFLOW), "Agora no computador, sem rolagem para o lado")
     await r.shot(pg, "agora-pc", full_page=True)

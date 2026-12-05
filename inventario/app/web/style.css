@@ -2105,3 +2105,12 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .alist .atx b { font-weight: 600; overflow-wrap: anywhere; }
 .alist .atx > span { color: var(--muted); font-size: 14px; }
 .alist .atx > .atr { color: var(--ink); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* 1.155.0: o ‹ Mais de uma tela que a barra lateral abre (os tipos e o Relatório) só no celular */
+@media (min-width: 1000px) { .topbar > .uplink.na-lateral { display: none; } }
+
+/* 1.155.0: os Filtros dos Consumíveis (o Vence…), dois por linha no celular e quatro no computador */
+.alto-lista .seg.cons-vence { margin-bottom: 8px; }
+.alto-lista .seg.cons-vence[hidden] { display: none; }
+@media (min-width: 1000px) { .seg.cons-vence { --n: 4 !important; } }
+.empty-line { margin: 0 0 18px; color: var(--muted); font-size: 15px; }

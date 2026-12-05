@@ -74,6 +74,28 @@ if (JANELA) {
     if (d.getFullYear() === prox.getFullYear() && d.getMonth() === prox.getMonth()) return "proximo";
     return "depois";
   }
+  // 1.155.0 (o dono, nos Consumíveis: "criar parte de filtros e adicionar: Vencendo esta semana, vencendo este mês, vencendo
+  // mês que vem"): de hoje até o domingo, de hoje até o fim do mês (com esta semana) e o mês que vem inteiro; o que já acabou
+  // fica fora dos três
+  const VENCE_FILTRO = [["", "Todos", "drop"], ["semana", "Vence esta semana", "clock"], ["mes", "Vence este mês", "calendar"], ["proximo", "Vence mês que vem", "calendar"]];
+  function venceNo(it, f, hoje = new Date()) {
+    if (!f) return true;
+    const d = durData(it);
+    if (!d) return false;
+    const h = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+    if (d < h) return false;
+    if (f === "semana") return d <= new Date(h.getFullYear(), h.getMonth(), h.getDate() + ((7 - h.getDay()) % 7));
+    if (f === "mes") return d.getFullYear() === h.getFullYear() && d.getMonth() === h.getMonth();
+    const prox = new Date(h.getFullYear(), h.getMonth() + 1, 1);
+    return f === "proximo" && d.getFullYear() === prox.getFullYear() && d.getMonth() === prox.getMonth();
+  }
+  const consFiltro = () => { const f = LS.get("cons-filtro", ""); return VENCE_FILTRO.some(([k]) => k === f) ? f : ""; };
+  function consFiltrosHtml(f) {
+    const shut = LS.get("cons-filtros-fechado", false) === true;
+    const nome = VENCE_FILTRO.find(([k]) => k === f)[1];
+    return `<button type="button" class="filtros-h" id="cons-filtros-h" tabindex="-1" data-act="cons-filtros" aria-expanded="${!shut}">${ic("sliders", "sm")}<span>Filtros${shut ? `<span class="filtros-val"> · ${esc(nome)}</span>` : ""}</span>${ic("chev", "sm seta")}</button>
+      <div class="seg agrupar-seg cons-vence" role="group" aria-labelledby="cons-filtros-h" style="--n:2"${shut ? " hidden" : ""}>${VENCE_FILTRO.map(([k, v, i]) => `<button type="button" data-act="cons-filtro" data-v="${k}" aria-pressed="${f === k}">${ic(i, "sm")}<span>${v}</span></button>`).join("")}</div>`;
+  }
   function applyCats(list, clist) {
     CATS = Array.isArray(list) && list.length ? list.map((c) => [c.id, c.name]) : DEFAULT_CATS;
     CAT = Object.fromEntries(CATS);
@@ -227,7 +249,7 @@ function recusar(campo, win = window) {
   const ALL_TABS = [["integracoes", "Integrações", "plug"], ["dados", "Dados", "archive"], ["aparencia", "Aparência", "palette"], ["opcoes", "Opções", "toggle"]];
   const moreTabs = () => ALL_TABS;
   const moreTab = (t) => (ALL_TABS.some(([k]) => k === t) ? t : ALL_TABS[0][0]);
-  const IN_MORE = ["menu", "rooms", "bens", "cons", "vendas", "charts", "news", "cats", "data", "report", "about"]; // telas que ficam embaixo de Mais
+  const IN_MORE = ["menu", "rooms", "itens", "bens", "cons", "vendas", "charts", "news", "cats", "data", "report", "about"]; // telas que ficam embaixo de Mais
   function applyAccent(a) {
     if (a === ACCENT0) delete document.documentElement.dataset.accent;
     else document.documentElement.dataset.accent = a;
@@ -313,8 +335,13 @@ function recusar(campo, win = window) {
   // a tela principal de cada tipo: a dos itens da casa é a aba Cômodos; sem eles, a aba vira Bens (ou Consumíveis).
   // 1.126.0 (o dono: "Se consumíveis está ativo, trocar pelo cômodo aqui na tela principal"): com os consumíveis ligados,
   // a aba é Consumíveis, e Cômodos vai para o Mais (o Agora continua com os cômodos)
-  const mainTab = () => (consOn() ? "cons" : itensOn() ? "rooms" : bensOn() ? "bens" : "cons");
-  const TIPO = { rooms: ["#/comodos", "rooms", "Cômodos"], bens: ["#/bens", "home", "Bens"], cons: ["#/consumiveis", "drop", "Consumíveis"] };
+  // 1.155.0 (o dono: "no inventaria a parte de comodos deve ir para o mais e dar lugar a parte de itens, já que temos bens e
+  // consumiveis, nada mais justo que ter a parte de itens. Seria basicamente a parte do buscar, mas sem as possibilidades de
+  // filtrar por consumiveis, bens, etc."): o tipo dos itens da casa é a tela Itens (#/itens, o Buscar só com eles); Cômodos
+  // fica no Mais
+  const mainTab = () => (consOn() ? "cons" : itensOn() ? "itens" : bensOn() ? "bens" : "cons");
+  const TIPO = { itens: ["#/itens", "package", "Itens"], bens: ["#/bens", "home", "Bens"], cons: ["#/consumiveis", "drop", "Consumíveis"] };
+  const eBusca = (n) => n === "search" || n === "itens"; // a tela Itens é o Buscar com os itens da casa
   const correriaOn = () => S.settings.correria === true; // Mais > Configurações > Integrações > CorrerIA (desligado de início)
   // Valor de hoje (Mais > Configurações > Integrações > GerencIA, desligado de início): com a depreciação que o GerencIA
   // publica (a perda por ano, em %, de cada categoria; negativa: valoriza), o valor perde a taxa por ano, composta, desde
@@ -911,6 +938,7 @@ function recusar(campo, win = window) {
       case "vendas": return { name: "vendas", q }; // 1.115.0
       case "i": return { name: "item", id: parts[1], q };
       case "buscar": return { name: "search", q };
+      case "itens": return itensOn() ? { name: "itens", q: { ...q, tipo: "casa" } } : { name: mainTab(), q }; // 1.155.0
       case "relatorio": return { name: "report", q };
       case "comodos": return { name: itensOn() ? "rooms" : mainTab(), q }; // sem os itens da casa, a aba é Bens (ou Consumíveis)
       case "mais": // #/mais é o menu; #/mais/<aba> é o endereço antigo de Configurações (e de Novidades)
@@ -936,6 +964,11 @@ function recusar(campo, win = window) {
         const q = Object.fromEntries(Object.entries(r.q || {}).filter(([, v]) => v));
         const qs = new URLSearchParams(q).toString();
         return "#/buscar" + (qs ? "?" + qs : "");
+      }
+      case "itens": { // 1.155.0: o tipo é sempre o dos itens da casa (não vai no endereço)
+        const q = Object.fromEntries(Object.entries(r.q || {}).filter(([k, v]) => v && k !== "tipo"));
+        const qs = new URLSearchParams(q).toString();
+        return "#/itens" + (qs ? "?" + qs : "");
       }
       case "report": return "#/relatorio";
       case "rooms": return "#/comodos";
@@ -977,10 +1010,10 @@ function recusar(campo, win = window) {
     }
     const hadSheet = !!sheet;
     if (sheet) finalize(sheet);
-    if (rendered && rendered === hashOf(r) && (hadSheet || r.name === "search")) { base = r; return; }
+    if (rendered && rendered === hashOf(r) && (hadSheet || eBusca(r.name))) { base = r; return; }
     if (rendered) scrollMemo.set(rendered, window.scrollY);
     base = r;
-    if (r.name === "search") searchLimit = 120;
+    if (eBusca(r.name)) searchLimit = 120;
     renderView(true);
   }
   function nav(hash) { inAppNavs++; location.hash = hash; }
@@ -1011,7 +1044,7 @@ function recusar(campo, win = window) {
       <nav class="nav" aria-label="Seções">
         <a href="#/"${cr("home")}>${ic("clock")}Agora</a>
         <a href="#/buscar"${cr("search")}>${ic("search")}Buscar<kbd>/</kbd></a>
-        ${Object.keys(TIPO).filter((k) => ({ rooms: itensOn(), bens: bensOn(), cons: consOn() })[k]).map((k) => `<a href="${TIPO[k][0]}"${cr(k)}>${ic(TIPO[k][1])}${TIPO[k][2]}</a>`).join("")}
+        ${Object.keys(TIPO).filter((k) => ({ itens: itensOn(), bens: bensOn(), cons: consOn() })[k]).map((k) => `<a href="${TIPO[k][0]}"${cr(k)}>${ic(TIPO[k][1])}${TIPO[k][2]}</a>`).join("")}
         <a href="#/relatorio"${cr("report")}>${ic("report")}Relatório</a>
         <a href="#/mais"${inMore(cur.name) && cur.name !== "report" && !(cur.name in TIPO) ? ' aria-current="page"' : ""}>${ic("menu")}Mais</a>
       </nav>
@@ -1030,20 +1063,24 @@ function recusar(campo, win = window) {
 
   function viewTitle(r) {
     if (r.name === "room") return D.roomById.get(r.id)?.name || "Cômodo";
-    return { home: "Agora", search: "Buscar", rooms: "Cômodos", report: "Relatório", menu: "Mais", bens: "Bens", cons: "Consumíveis", vendas: "Vendas", charts: "Gráficos", news: "Pesquisas da IA", cats: "Categorias", data: "Configurações", about: "Sobre" }[r.name] || "InventarIA";
+    return { home: "Agora", search: "Buscar", itens: "Itens", rooms: "Cômodos", report: "Relatório do inventário", menu: "Mais", bens: "Bens", cons: "Consumíveis", vendas: "Vendas", charts: "Gráficos", news: "Pesquisas da IA", cats: "Categorias", data: "Configurações", about: "Sobre" }[r.name] || "InventarIA";
   }
   // Topo de cada tela, igual nos apps da família (EconomIA, ResolvIA): nome do app com "IA" na cor
   // do app, saudação ao usuário do Home Assistant e o título grande da tela.
   // 1.59.1: o título de cada tela com o ícone (o mesmo da linha do Mais ou da aba de baixo), como as seções
-  const PAGE_IC = { home: "clock", search: "search", rooms: "rooms", menu: "more", bens: "home", cons: "drop", vendas: "tag", charts: "bars", news: "spark", cats: "grid", data: "gear", about: "info" };
-  const TAB_OF = { home: "home", search: "search", rooms: "rooms", room: "rooms", menu: "data", bens: "data", cons: "data", vendas: "data", charts: "data", news: "data", cats: "data", data: "data", report: "data", about: "data" };
+  const PAGE_IC = { home: "clock", search: "search", itens: "package", rooms: "rooms", menu: "more", bens: "home", cons: "drop", vendas: "tag", charts: "bars", news: "spark", cats: "grid", data: "gear", about: "info", report: "report" };
+  const TAB_OF = { home: "home", search: "search", itens: "data", rooms: "rooms", room: "rooms", menu: "data", bens: "data", cons: "data", vendas: "data", charts: "data", news: "data", cats: "data", data: "data", report: "data", about: "data" };
   const inMore = (name) => IN_MORE.includes(name) && name !== mainTab(); // a tela do tipo que está na aba não fica embaixo do Mais
   function renderTop() {
     const el = $("#topbar");
     const r = base;
     const first = (S.user || "").trim().split(/\s+/)[0];
     const up = r.name === "room" ? ["#/comodos", "Cômodos"] : inMore(r.name) && r.name !== "menu" ? ["#/mais", "Mais"] : null;
-    const title = r.name === "room" || r.name === "report" ? "" : viewTitle(r);
+    // 1.155.0 (o dono: "os relatórios também não mostram o titulo, devem mostrar igual as outras abas"): o Relatório com o
+    // título; e (o dono: "pq o gráfico mostra o mais, se ele não veio da sessão mais? veja se tem mais casos assim") o ‹ Mais
+    // das telas que a barra lateral do computador abre (os tipos e o Relatório) só no celular (.na-lateral)
+    const title = r.name === "room" ? "" : viewTitle(r);
+    const naLateral = up && (r.name === "report" || r.name in TIPO);
     // 1.138.1 (o PADROES.md: "o Adicionar do alto no computador" sabe onde está, como o + da barra): em Categorias, uma
     // categoria; em Cômodos, um cômodo; em Vendas, pôr à venda. No computador não há o + da barra, e desde a 1.122.1 a lista
     // da casa não tem o Nova categoria no fim: sem isto, não havia como criar uma categoria com o mouse
@@ -1066,7 +1103,7 @@ function recusar(campo, win = window) {
             : `<button type="button" class="btn nova wide" data-act="item-new"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}>${ic("plus")}Adicionar item</button>`}</div>
         </div>
       </div>
-      ${up ? `<a class="uplink" href="${up[0]}">${ic("back", "sm")}${up[1]}</a>` : ""}
+      ${up ? `<a class="uplink${naLateral ? " na-lateral" : ""}" href="${up[0]}">${ic("back", "sm")}${up[1]}</a>` : ""}
       ${title ? `<h1 class="page-title">${PAGE_IC[r.name] ? `<span class="sec-ic" aria-hidden="true">${ic(PAGE_IC[r.name])}</span>` : ""}${esc(title)}</h1>` : ""}
 `;
     // a 3ª aba é a tela do tipo principal: Cômodos; sem os itens da casa, Bens (ou Consumíveis)
@@ -1169,7 +1206,7 @@ function recusar(campo, win = window) {
       if (base.name !== SEL_TELA || (base.name === "room" && base.id !== SEL_ROOM)) SEL = null; // 1.125.0: a seleção é da tela onde começou (o Buscar ou os Consumíveis)
       switch (base.name) {
         case "room": html = viewRoom(base.id); break;
-        case "search": html = viewSearch(base.q); break;
+        case "search": case "itens": html = viewSearch(base.q, base.name === "itens"); break;
         case "report": html = viewReport(); break;
         case "rooms": html = viewRooms(); break;
         case "menu": html = viewMenu(); break;
@@ -1232,7 +1269,7 @@ function recusar(campo, win = window) {
         t.addEventListener("animationend", () => t.classList.remove("go"), { once: true });
       }
     }
-    if (base.name === "search") {
+    if (eBusca(base.name)) {
       const inp = $('#view [data-input="search-q"]');
       if (inp && (focusSearch || (!COARSE && focusFree()))) {
         inp.focus({ preventScroll: true });
@@ -1352,11 +1389,11 @@ function recusar(campo, win = window) {
     // 1.78.0: com mais de um tipo ligado, um quadro para cada (itens da casa, bens, consumíveis), lado a lado: a contagem,
     // o total e um toque para abrir
     const tile = (k, n1, n2, sub) => `<a class="tipo" href="${TIPO[k][0]}" data-tipo="${k}"><span class="sec-ic" aria-hidden="true">${ic(TIPO[k][1])}</span>
-      <b>${k === "rooms" ? "Itens da casa" : TIPO[k][2]}</b><span class="tn">${n1}</span><span class="ts">${n2}</span>${sub ? `<span class="tv">${sub}</span>` : ""}</a>`;
+      <b>${k === "itens" ? "Itens da casa" : TIPO[k][2]}</b><span class="tn">${n1}</span><span class="ts">${n2}</span>${sub ? `<span class="tv">${sub}</span>` : ""}</a>`;
     // (só com os consumíveis ligados ou com mais de um tipo em uso: quem só tem os itens da casa fica como antes)
     const emUso = [itensOn() && D.houseCount, D.bensItems.length, D.consItems.length].filter(Boolean).length;
     const tiles = tiposOn() > 1 && (consOn() || emUso > 1) ? `<nav class="tipos n${tiposOn()}" aria-label="O que o inventário guarda">
-      ${itensOn() ? tile("rooms", int(D.houseCount), D.houseCount === 1 ? "item" : "itens", moneyR(D.houseTotal)) : ""}
+      ${itensOn() ? tile("itens", int(D.houseCount), D.houseCount === 1 ? "item" : "itens", moneyR(D.houseTotal)) : ""}
       ${bensOn() ? tile("bens", int(D.bensItems.length), D.bensItems.length === 1 ? "bem" : "bens", moneyR(D.bensTotal)) : ""}
       ${consOn() ? tile("cons", int(D.consItems.length), D.consItems.length === 1 ? "consumível" : "consumíveis", "") : ""}</nav>` : "";
     return `
@@ -1963,28 +2000,29 @@ function recusar(campo, win = window) {
     const como = pedido === "comodo" && consComodoOn() ? "comodo" : pedido === "vence" ? "vence" : "cat";
     const porData = (a, b) => (durData(a) || 0) - (durData(b) || 0) || porNome(a, b);
     const hoje = new Date();
+    const filtro = consFiltro(), lista = D.consItems.filter((it) => venceNo(it, filtro, hoje));
     const groups = (como === "comodo"
-      ? [...D.rooms.map((r) => [`r:${r.id}`, r.name, "rooms", D.consItems.filter((it) => usadoEm(it).some((x) => x.id === r.id))]),
-        ["r:", "Sem cômodo", "drop", D.consItems.filter((it) => !usadoEm(it).length)]]
+      ? [...D.rooms.map((r) => [`r:${r.id}`, r.name, "rooms", lista.filter((it) => usadoEm(it).some((x) => x.id === r.id))]),
+        ["r:", "Sem cômodo", "drop", lista.filter((it) => !usadoEm(it).length)]]
       : como === "vence"
-        ? VENCE.map(([k, name]) => [`v:${k}`, name, k === "sem" ? "drop" : "clock", D.consItems.filter((it) => venceGrupo(it, hoje) === k)])
-        : CCATS.map(([k, name]) => [`c:${k}`, name, "drop", D.consItems.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k)])
+        ? VENCE.map(([k, name]) => [`v:${k}`, name, k === "sem" ? "drop" : "clock", lista.filter((it) => venceGrupo(it, hoje) === k)])
+        : CCATS.map(([k, name]) => [`c:${k}`, name, "drop", lista.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k)])
     ).filter((g) => g[3].length);
     const opcoes = [["cat", "Categoria", "grid"], ["vence", "Vencimento", "clock"], ...(consComodoOn() ? [["comodo", "Cômodo", "rooms"]] : [])];
     // 1.125.0 (o dono: "Opção de seleção em lote para poder alterar cômodo e categoria"): o Selecionar do Buscar também aqui,
     // na linha da contagem; marcados, o Alterar muda a categoria e, com Consumíveis por cômodo, onde são usados
     const sel = SEL && SEL_TELA === "cons" ? SEL : null;
-    if (sel) { const ok = new Set(D.consItems.map((i) => i.id)); for (const id of [...sel]) if (!ok.has(id)) sel.delete(id); }
+    if (sel) { const ok = new Set(lista.map((i) => i.id)); for (const id of [...sel]) if (!ok.has(id)) sel.delete(id); }
     const n = sel ? sel.size : 0;
     const topo = sel
       ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
-        <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === D.consItems.length ? "Nenhum" : "Todos"}</button></div>`
-      : `<div class="ssum"><span class="ssum-n">${plural(D.consItems.length, "consumível", "consumíveis")}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
+        <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === lista.length ? "Nenhum" : "Todos"}</button></div>`
+      : `<div class="ssum"><span class="ssum-n">${plural(lista.length, "consumível", "consumíveis")}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     return `<div class="mscreen cons">
       ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.", dobrarGrupos(".mscreen.cons"))}
-      ${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar")}
-      ${topo}
+      <div class="alto-lista">${consFiltrosHtml(filtro)}${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar", true)}</div>
+      ${lista.length ? topo : `<p class="empty-line" data-slot="cons-nada">Nenhum consumível vence nesse período.</p>`}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
         `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : "")).join("")}
       ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "consumível", "consumíveis")}` : "Alterar"}</button></div>` : ""}
@@ -2052,10 +2090,10 @@ function recusar(campo, win = window) {
     for (const it of list) for (const k of por(it)) if (by.has(k)) by.get(k).push(it);
     return ordem.map(([k, nome, icone]) => ({ k, nome, icone, cor: como === "cat" ? corCat(k) : "", its: by.get(k) })).filter((g) => g.its.length);
   }
-  function viewSearch(q) {
+  function viewSearch(q, itens = false) { // itens (1.155.0): a tela Itens, sem o filtro do tipo
     const ord = q.ord || (q.q ? "rel" : "val");
     const filtrosShut = LS.get("busca-filtros-fechado", false) === true;
-    const TIPOS = tipos(), tipo = tipoDaBusca(q), F = filtrosDe(tipo);
+    const TIPOS = itens ? [] : tipos(), tipo = tipoDaBusca(q), F = filtrosDe(tipo);
     const n = (TIPOS.length ? 1 : 0) + (F.room ? 1 : 0) + (F.cats.length ? 1 : 0) + 1;
     return `
     <section class="sbar">
@@ -2171,7 +2209,7 @@ function recusar(campo, win = window) {
     if (base.name === "room") { const z = $("#zones"); if (z) z.innerHTML = zonesHtml(base.id); return; } // 1.142.0
     if (base.name === "cons" || base.name === "bens" || base.name === "vendas") { renderView(false); return; } // 1.125.0: o Selecionar dos Consumíveis; 1.139.0: e dos Bens; 1.140.0: e de Vendas
     const el = $("#results");
-    if (el && base.name === "search") el.innerHTML = resultsHtml(base.q);
+    if (el && eBusca(base.name)) el.innerHTML = resultsHtml(base.q);
   }
   function selStart(first = null) {
     SEL = new Set(first ? [first] : []);
@@ -2183,7 +2221,7 @@ function recusar(campo, win = window) {
   // segurar o dedo num item do Buscar começa o Selecionar com ele marcado, como no ResolvIA (no celular, segurar é o
   // contextmenu; o menu do link não abre)
   document.addEventListener("contextmenu", (e) => {
-    if (base.name !== "search" && base.name !== "cons" && base.name !== "bens" && base.name !== "vendas" && base.name !== "room") return;
+    if (!eBusca(base.name) && base.name !== "cons" && base.name !== "bens" && base.name !== "vendas" && base.name !== "room") return;
     const row = e.target.closest && e.target.closest("#results .irow, #view .mscreen.cons .irow, #view .mscreen.bens .irow, #view .mscreen.vendas .irow, #zones .irow");
     if (!row) return;
     const id = row.dataset.id || decodeURIComponent((row.getAttribute("href") || "").split("/").pop());
@@ -2536,10 +2574,11 @@ function recusar(campo, win = window) {
   // 1.132.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em todos
   // os apps"): as linhas que a barra lateral do computador já tem (os tipos e o Relatório) levam o `.na-lateral`, que o CSS
   // esconde a partir de 1000 px; no celular, o Mais tem tudo
-  const NA_LATERAL = ["#/comodos", "#/bens", "#/consumiveis", "#/relatorio"];
+  const NA_LATERAL = ["#/itens", "#/bens", "#/consumiveis", "#/relatorio"]; // 1.155.0: os Cômodos ficam no Mais
   function viewMenu() {
     const rows = [
-      itensOn() && mainTab() !== "rooms" && ["#/comodos", "rooms", "Cômodos", "Os cômodos e o que há neles."], // 1.126.0
+      itensOn() && mainTab() !== "itens" && ["#/itens", "package", "Itens", "Os itens da casa, com a busca e os filtros."], // 1.155.0
+      itensOn() && ["#/comodos", "rooms", "Cômodos", "Os cômodos e o que há neles."], // 1.126.0; 1.155.0: sempre no Mais
       bensOn() && mainTab() !== "bens" && ["#/bens", "home", "Bens", "Casa, terreno, carro: o que fica fora de casa."],
       consOn() && mainTab() !== "cons" && ["#/consumiveis", "drop", "Consumíveis", "Pasta térmica, creme, pilhas: o que se gasta."],
       ["#/vendas", "tag", "Vendas", "O que está à venda e o que já foi vendido."], // 1.149.1: a linha diz o que é a tela, não quantos
@@ -5978,7 +6017,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const sc = { view: base.name };
     if (sheet && sheet.itemId && D.itemById.has(sheet.itemId)) { sc.view = "item"; sc.item = sheet.itemId; }
     else if (base.name === "room") sc.room = base.id;
-    else if (base.name === "search") {
+    else if (eBusca(base.name)) {
       // 1.75.0: what the screen found (its filters, fields and order), not a search of its own on the server
       const q = base.q || {};
       sc.q = q.q || "";
@@ -6881,7 +6920,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     };
   }
   async function openAddMenu() {
-    const ctx = base.name === "search" ? addContexto() : null;
+    const ctx = eBusca(base.name) ? addContexto() : null;
     if (ctx && ctx.tipo === "consumiveis" && consOn()) { openEditor({ room: consId(), cat: ctx.cat }); return; }
     if (ctx && tipoBens(ctx.tipo) && bensOn()) { openEditor({ room: bensId(), cat: ctx.tipo === "outros" ? "" : ctx.tipo }); return; }
     const rid = base.name === "room" ? base.id : (ctx && ctx.room) || null;
@@ -7248,11 +7287,18 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         b.setAttribute("aria-expanded", String(!shut));
         const f = $("#view .sfilters"); if (f) f.hidden = shut;
         // 1.110.0: fechado, o que está escolhido ao lado do nome
-        const q = (base && base.q) || {}, TIPOS = tipos(), tipo = tipoDaBusca(q), sp = $("span", b);
+        const q = (base && base.q) || {}, TIPOS = base.name === "itens" ? [] : tipos(), tipo = tipoDaBusca(q), sp = $("span", b);
         if (sp) sp.innerHTML = `Filtros${shut ? filtrosVal(q, TIPOS, tipo, filtrosDe(tipo)) : ""}`;
         break;
       }
       case "cons-agrupar": LS.set("cons-agrupar", b.dataset.v); renderView(false); break;
+      case "cons-filtro": LS.set("cons-filtro", b.dataset.v); renderView(false); break; // 1.155.0
+      case "cons-filtros": { // 1.155.0: os Filtros dos Consumíveis fecham pelo título (o aparelho lembra), com o escolhido ao lado
+        const shut = !LS.get("cons-filtros-fechado", false);
+        LS.set("cons-filtros-fechado", shut);
+        renderView(false);
+        break;
+      }
       case "grupo-dobra": { // 1.91.0 (Consumíveis); 1.108.0, em todo grupo: fecha e abre pelo título (o aparelho lembra)
         const sec = b.closest(".zone"), ls = sec.dataset.ls, shut = new Set(LS.get(ls, []));
         const fechar = !sec.classList.contains("fechada");
@@ -7468,14 +7514,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
     if (e.key === "/") {
       e.preventDefault();
-      if (base.name === "search") $('#view [data-input="search-q"]')?.focus();
+      if (eBusca(base.name)) $('#view [data-input="search-q"]')?.focus();
       else { focusSearch = true; nav("#/buscar"); }
     } else if (e.key === "n" || e.key === "N") { e.preventDefault(); openEditor({ room: base.name === "room" ? base.id : null }); }
   });
   // Arrastar para o lado troca de aba no celular, como no ResolvIA e no CronologIA: Agora ⇄ Buscar ⇄ Cômodos ⇄ Mais.
   // Dentro de um cômodo, arrastar para a direita volta para Cômodos; no relatório, para Mais. Não vale começando na
   // borda da tela (é o Voltar do celular), num campo, numa fileira que rola para o lado ou com uma janela aberta.
-  const SWIPE_TABS = [["home", "#/"], ["search", "#/buscar"], ["rooms", "#/comodos"], ["menu", "#/mais"]];
+  const SWIPE_TABS = () => [["home", "#/"], ["search", "#/buscar"], [mainTab(), TIPO[mainTab()][0]], ["menu", "#/mais"]]; // 1.155.0: a 3ª aba é a do tipo
   let swipe = null, slideFrom = 0;
   document.addEventListener("touchstart", (e) => {
     swipe = null;
@@ -7500,8 +7546,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (base.name === "room") to = d < 0 ? "#/comodos" : null;
     else if (inMore(base.name) && base.name !== "menu") to = d < 0 ? "#/mais" : null; // Relatório, Novidades, Configurações, Sobre: volta ao menu
     else {
-      const i = SWIPE_TABS.findIndex(([n]) => n === base.name), j = i + d;
-      if (i >= 0 && j >= 0 && j < SWIPE_TABS.length) to = SWIPE_TABS[j][1];
+      const tabs = SWIPE_TABS(), i = tabs.findIndex(([n]) => n === base.name), j = i + d;
+      if (i >= 0 && j >= 0 && j < tabs.length) to = tabs[j][1];
     }
     if (!to) return;
     slideFrom = d;
@@ -7646,7 +7692,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   if (typeof window.INV_TEST === "function") {
     window.INV_TEST({ esc, norm, numTxt, money, moneyR, plural, pct, pctFmt, ago, parseMoney, moneyInput, qtyClean, qtyNum, qtyLabel, qtyShort,
       splitSpoken, wordsToNumbers, newsDate, moneyK, pctTxt, chatHtml, webFills, siteOf, suggestCode, hl, applyCats, cats: () => CATS,
-      colorOfDay, nearestAccent, dayAccents: () => DAY_ACCENTS, accents: () => ACCENTS.map(([k]) => k), venceGrupo, vence: () => VENCE });
+      colorOfDay, nearestAccent, dayAccents: () => DAY_ACCENTS, accents: () => ACCENTS.map(([k]) => k), venceGrupo, venceNo,  vence: () => VENCE });
   }
   // 1.122.0 (o dono: "fui tentando usar tab… a seta para o lado não mexe", no computador): as setas nas escolhas e o Tab com
   // uma parada por campo, na janela aberta (o teclas.js, o mesmo em todos os apps)

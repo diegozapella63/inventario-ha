@@ -25,8 +25,8 @@ async def body(r, p):
     ctx, pg = await r.page(b, "cel", "dark", accent="turquesa")
     await r.open(pg, "#/", ".tag")
 
-    # abas de baixo
-    for tab, h in (("search", "#/buscar"), ("rooms", "#/comodos"), ("data", "#/mais"), ("home", "#/")):
+    # abas de baixo (1.155.0: a 3ª é Itens; os Cômodos ficam no Mais)
+    for tab, h in (("search", "#/buscar"), ("rooms", "#/itens"), ("data", "#/mais"), ("home", "#/")):
         await pg.click(f'.tabbar [data-tab="{tab}"]')
         await pg.wait_for_timeout(400)
         r.check(hash_(pg) == h and await pg.get_attribute(f'.tabbar [data-tab="{tab}"]', "aria-current") == "page", f"aba {tab} ({hash_(pg)})")
@@ -36,13 +36,13 @@ async def body(r, p):
     for _ in range(4):
         await swipe(pg, 300, 120)
         seq.append(hash_(pg))
-    r.eq(seq, ["#/buscar", "#/comodos", "#/mais", "#/mais"], "arrastar para a esquerda: a próxima aba, até Mais")
+    r.eq(seq, ["#/buscar", "#/itens", "#/mais", "#/mais"], "arrastar para a esquerda: a próxima aba, até Mais")
     await swipe(pg, 100, 300)
-    r.eq(hash_(pg), "#/comodos", "para a direita: a aba anterior")
+    r.eq(hash_(pg), "#/itens", "para a direita: a aba anterior")
     await swipe(pg, 10, 300)
-    r.eq(hash_(pg), "#/comodos", "começando na borda (o Voltar do celular): nada")
+    r.eq(hash_(pg), "#/itens", "começando na borda (o Voltar do celular): nada")
     await swipe(pg, 300, 250)
-    r.eq(hash_(pg), "#/comodos", "movimento curto: nada")
+    r.eq(hash_(pg), "#/itens", "movimento curto: nada")
     await r.open(pg, "#/c/sala", ".rhead")
     await swipe(pg, 100, 300, 700)
     r.eq(hash_(pg), "#/comodos", "no cômodo, para a direita volta para Cômodos")
@@ -60,9 +60,7 @@ async def body(r, p):
     r.eq(hash_(pg), "#/buscar", "arrastar num campo de texto: nada")
 
     # Voltar
-    await r.open(pg, "#/", ".tag")
-    await pg.click('.tabbar [data-tab="rooms"]')
-    await pg.wait_for_selector(".ilist.rooms")
+    await r.open(pg, "#/comodos", ".ilist.rooms")
     await pg.click('.ilist.rooms .croom >> nth=1')
     await pg.wait_for_selector(".rhead")
     await pg.locator("#view .irow").first.click()
@@ -128,7 +126,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "pc", "light")
     await r.open(pg, "#/", ".tag")
     links = await pg.evaluate("[...document.querySelectorAll('.side nav a')].map(a => a.textContent.trim())")
-    r.check([x.rstrip("/") for x in links[:6]] == ["Agora", "Buscar", "Cômodos", "Bens", "Relatório", "Mais"] and links[1].endswith("/"),
+    r.check([x.rstrip("/") for x in links[:6]] == ["Agora", "Buscar", "Itens", "Bens", "Relatório", "Mais"] and links[1].endswith("/"),
             f"menu lateral, com o atalho / da busca ({links})")
     await pg.click('.side .side-room >> nth=2')
     await pg.wait_for_timeout(300)
