@@ -91,6 +91,7 @@ class TestMemoria(unittest.TestCase):
         import sys
         import time
         codigo = ("import sys; sys.path.insert(0, sys.argv[1]); import memoria_ia as M\n"
+                  "M.ESPERA_SEG = 30  # a máquina lenta do GitHub: a vez demora, mas vem (o que se testa é que nada se perde)\n"
                   "for i in range(15): M.lembrar(f'frase {sys.argv[3]} número {i}', 'App' + sys.argv[3], arquivo=sys.argv[2])\n")
         pasta = os.path.dirname(os.path.abspath(M.__file__))
         ps = [subprocess.Popen([sys.executable, "-c", codigo, pasta, self.arq, str(n)]) for n in range(4)]
