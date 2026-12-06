@@ -1804,6 +1804,9 @@ function recusar(campo, win = window) {
   }
   function openSubstituir(it) {
     const porNome = (a, b) => a.name.localeCompare(b.name, "pt-BR");
+    // 1.161.0: a câmera do app do Home Assistant no Android só abre em https
+    const camOk = !ANDROID_APP || window.isSecureContext !== false;
+    const L = { lido: null, fotos: [], lendo: false }; // o que a IA leu e as fotos que vão para o novo
     const arq = D.arqItems.filter((i) => i.id !== it.id).sort(porNome);
     const entry = openDialog({
       cls: "modal narrow", label: "Substituir",
@@ -1812,7 +1815,16 @@ function recusar(campo, win = window) {
           <p class="help sb-antigo"><b>${esc(it.name)}</b> vai para os arquivados. A avaliação dele fica guardada.</p>
           ${arq.length ? `<div class="field"><span class="lbl" id="sb-qual-l">No lugar dele</span>
             <div class="chips sb-qual" role="radiogroup" aria-labelledby="sb-qual-l"><label class="chip"><input type="radio" name="sb-qual" value="" checked>Um novo</label>${arq.map((a) => `<label class="chip"><input type="radio" name="sb-qual" value="${esc(a.id)}">${esc(a.name)}</label>`).join("")}</div></div>` : ""}
+          ${aiOn() ? `<div class="field imp-field" data-sb-ler><span class="lbl">${oti("scan")}Trazer de mensagem ou foto</span>
+            <div class="imp-tiles">
+              <button type="button" class="imp-tile" data-sb-imp="texto">${ic("paste")}<span>Colar mensagem</span></button>
+              <button type="button" class="imp-tile" data-sb-imp="arquivos">${ic("images")}<span>Escolher fotos ou PDF</span></button>
+              <button type="button" class="imp-tile${camOk ? "" : " no-cam"}" data-sb-imp="camera"${camOk ? "" : " disabled"}>${ic("scan")}<span>Digitalizar com\u00a0IA</span>${camOk ? "" : "<small>Precisa de https</small>"}</button>
+            </div>
+            ${camOk ? "" : `<p class="imp-help">Em http a câmera não abre aqui: tire a foto pelo celular e use Escolher fotos ou PDF.</p>`}
+            <p class="sb-lendo" data-sb-lendo hidden><span class="spin"></span>Lendo com IA…</p></div>` : ""}
           <div class="field" data-sb-novo><label for="sb-nome">Nome do novo</label><input id="sb-nome" class="input" name="nome" maxlength="200" autocomplete="off" aria-required="true"></div>
+          <div class="field" data-sb-fotos hidden><span class="lbl">Fotos do novo</span><div class="sb-fotos" data-slot="sb-fotos"></div></div>
           <div class="field"><span class="lbl" id="sb-dur-l">Duração estimada</span>
             <div class="chips sb-dur" role="radiogroup" aria-labelledby="sb-dur-l"><label class="chip"><input type="radio" name="sb-dur" value="" checked>A mesma</label>${DURS.map(([d, t]) => `<label class="chip"><input type="radio" name="sb-dur" value="${d}">${t}</label>`).join("")}</div></div>
           <div class="formerr" data-err hidden></div>
@@ -1820,13 +1832,96 @@ function recusar(campo, win = window) {
         <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("swap")}Substituir</button></div></div>`,
     });
     const form = $("[data-sb]", entry.dlg), err = $("[data-err]", entry.dlg), novo = $("[data-sb-novo]", entry.dlg);
+    const ler = $("[data-sb-ler]", entry.dlg), fotosF = $("[data-sb-fotos]", entry.dlg), ok = $("[data-ok]", entry.dlg);
     const alvo = () => { const r = $('input[name="sb-qual"]:checked', entry.dlg); return r ? r.value : ""; };
-    entry.dlg.addEventListener("change", (e) => { if (e.target.name === "sb-qual") novo.hidden = !!alvo(); }); // um arquivado: sem o nome
+    const pintaFotos = () => {
+      fotosF.hidden = !L.fotos.length || !!alvo();
+      $('[data-slot="sb-fotos"]', entry.dlg).innerHTML = L.fotos.map((f, i) => `<div class="sb-foto"><img src="${f.url}" alt="Foto ${i + 1}"><button type="button" class="btn ghost icon" data-sb-rm="${i}" tabindex="-1" aria-label="Tirar a foto ${i + 1}">${ic("close", "sm")}</button></div>`).join("");
+    };
+    const mostra = () => { const outro = !!alvo(); novo.hidden = outro; if (ler) ler.hidden = outro; pintaFotos(); };
+    entry.dlg.addEventListener("change", (e) => { if (e.target.name === "sb-qual") mostra(); }); // um arquivado: sem o nome
+    const lendo = (on) => {
+      L.lendo = on;
+      if (ler) { $("[data-sb-lendo]", ler).hidden = !on; ler.querySelectorAll("[data-sb-imp]").forEach((b) => { b.disabled = on || (b.dataset.sbImp === "camera" && !camOk); }); }
+      ok.disabled = on;
+    };
+    // 1.161.0 (o dono: "devo poder substituir através de fotos, pdfs ou mensagens do whatsapp"): a IA lê o produto novo
+    async function lerCom({ texto = "", files = [] }) {
+      const anexos = [];
+      for (const f of files) {
+        if (anexos.length >= 6) { toast("Até 6 arquivos de cada vez."); break; }
+        const pdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
+        try {
+          if (pdf) {
+            if (f.size > 15 * 1024 * 1024) throw new Error("Arquivo grande demais (até 15 MB).");
+            anexos.push({ nome: f.name || "arquivo.pdf", b64: "data:application/pdf;base64," + await b64(f) });
+            continue;
+          }
+          if (!imageFiles([f]).length) throw new Error("Escolha uma foto ou um PDF.");
+          let img, url;
+          try {
+            try { img = await createImageBitmap(f, { imageOrientation: "from-image" }); } catch { url = URL.createObjectURL(f); img = await loadImg(url); }
+            const blob = await toJpeg(img, 1600, 0.85);
+            anexos.push({ nome: f.name || `Foto ${anexos.length + 1}.jpg`, b64: "data:image/jpeg;base64," + await b64(blob), blob });
+          } finally { if (url) URL.revokeObjectURL(url); if (img && img.close) img.close(); }
+        } catch (e) { fail(e); }
+      }
+      if (!texto && !anexos.length) return;
+      err.hidden = true; lendo(true);
+      try {
+        const r = await API.post("api/ai/consumivel", { texto, antigo: it.id, anexos: anexos.map(({ nome, b64: dado }) => ({ nome, b64: dado })) });
+        if (!document.contains(entry.dlg)) return;
+        const x = r.item || {};
+        L.lido = { name: x.name || "", details: x.details || "", cat: x.cat || "" };
+        form.nome.value = x.name || "";
+        form.nome.dispatchEvent(new Event("input", { bubbles: true }));
+        const chip = x.dur ? $(`input[name="sb-dur"][value="${+x.dur}"]`, entry.dlg) : null;
+        if (chip) { chip.checked = true; chip.dispatchEvent(new Event("change", { bubbles: true })); }
+        // as fotos (os PDFs não) vão para o novo; a pessoa tira a que não for do produto (um print da conversa, a nota)
+        const novas = anexos.filter((a) => a.blob).map((a) => ({ blob: a.blob, url: URL.createObjectURL(a.blob) }));
+        if (novas.length) { L.fotos.forEach((f) => URL.revokeObjectURL(f.url)); L.fotos = novas.slice(0, 6); }
+        pintaFotos();
+        toast("Preenchido pela IA: confira e toque em Substituir");
+      } catch (e) { if (document.contains(entry.dlg)) { err.hidden = false; err.textContent = e.message; } }
+      finally { if (document.contains(entry.dlg)) lendo(false); }
+    }
+    function colarMensagem() {
+      const sub = openDialog({
+        cls: "modal narrow", label: "Colar mensagem",
+        html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("paste", "Colar mensagem")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+          <form class="dlg-b" data-sb-msg><div class="form"><p class="help">Cole a mensagem da compra, do WhatsApp ou da nota. A IA acha o produto.</p>
+            <div class="field"><label for="sb-msg">Mensagem</label><textarea id="sb-msg" class="input grow" rows="4" maxlength="4000" aria-required="true"></textarea></div></div></form>
+          <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("spark")}Ler com IA</button></div></div>`,
+      });
+      const ta = $("#sb-msg", sub.dlg);
+      const vai = () => {
+        const t = ta.value.trim();
+        if (!t) { recusar(ta); return; }
+        finalizeThen(sub, () => lerCom({ texto: t }));
+      };
+      sub.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(sub, { force: true }); if (e.target.closest("[data-ok]")) vai(); });
+      $("[data-sb-msg]", sub.dlg).addEventListener("submit", (e) => { e.preventDefault(); vai(); });
+    }
+    function escolherArquivos() {
+      const inp = document.createElement("input");
+      inp.type = "file"; inp.accept = "image/*,application/pdf"; inp.multiple = MULTI_PICK; inp.hidden = true;
+      inp.addEventListener("change", () => { const fs = [...(inp.files || [])]; inp.remove(); if (fs.length) lerCom({ files: fs }); });
+      inp.addEventListener("cancel", () => inp.remove());
+      document.body.appendChild(inp); inp.click();
+    }
     const go = async () => {
+      if (L.lendo) return;
       const id = alvo(), nome = form.nome.value.trim(), d = $('input[name="sb-dur"]:checked', entry.dlg), dur = d && d.value ? +d.value : 0;
       if (!id && !nome) { err.hidden = false; err.textContent = "Escreva o nome do novo."; recusar(form.nome); return; }
       try {
-        const res = await API.post(`api/items/${encodeURIComponent(it.id)}/substitute`, { ...(id ? { id } : { name: nome }), ...(dur ? { dur } : {}) });
+        const extra = {};
+        if (!id && L.lido) { extra.details = L.lido.details; if (L.lido.cat) extra.cat = L.lido.cat; extra.source = "ia"; }
+        if (!id && L.fotos.length) {
+          ok.disabled = true;
+          try { extra.photos = []; for (const f of L.fotos) extra.photos.push(await uploadPhoto(new File([f.blob], "foto.jpg", { type: "image/jpeg" }))); }
+          finally { ok.disabled = false; }
+        }
+        const res = await API.post(`api/items/${encodeURIComponent(it.id)}/substitute`, { ...(id ? { id } : { name: nome, ...extra }), ...(dur ? { dur } : {}) });
         setRev(res.rev); upsertItem(res.antigo); upsertItem(res.novo); derive();
         finalizeThen(entry, () => {
           if (sheet && sheet.itemId === it.id) irPara(res.novo.id);
@@ -1838,7 +1933,19 @@ function recusar(campo, win = window) {
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
     form.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target === form.nome) { e.preventDefault(); go(); } });
     guardaCampos(entry);
-    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
+    entry.onClose = () => L.fotos.forEach((f) => URL.revokeObjectURL(f.url));
+    entry.dlg.addEventListener("click", (e) => {
+      if (e.target.closest("[data-x]")) requestClose(entry);
+      if (e.target.closest("[data-ok]")) go();
+      const rm = e.target.closest("[data-sb-rm]");
+      if (rm) { const [f] = L.fotos.splice(+rm.dataset.sbRm, 1); if (f) URL.revokeObjectURL(f.url); pintaFotos(); }
+      const imp = e.target.closest("[data-sb-imp]");
+      if (!imp || imp.disabled || L.lendo) return;
+      const k = imp.dataset.sbImp;
+      if (k === "texto") colarMensagem();
+      else if (k === "arquivos") escolherArquivos();
+      else camera((files) => lerCom({ files }), { max: 6, title: "Digitalizar com IA" });
+    });
   }
   // o ⋯ da linha de um item à venda, no celular: o Vendido, o Alterar venda e o Tirar da venda, as janelas de sempre
   function openLinhaVenda(it) {

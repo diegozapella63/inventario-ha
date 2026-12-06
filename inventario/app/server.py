@@ -2789,6 +2789,11 @@ def ai_prompt(mode: str, room: dict | None, hint: str, spoken: str = "", consumi
     parts = ["Você ajuda a catalogar o inventário de uma casa no Brasil, para controle de patrimônio e seguro."]
     if mode == "single":
         parts.append("A foto mostra um item para cadastrar. Identifique só o objeto principal (o mais em destaque) e devolva exatamente 1 item.")
+    elif mode == "lido":  # 1.161.0: o Substituir pela foto, pelo PDF ou pela mensagem colada (do WhatsApp, por exemplo)
+        parts.append("O material da pessoa (as fotos e os PDFs em anexo e a mensagem colada no fim, que pode vir de uma conversa do "
+                     "WhatsApp, de um print da compra ou de uma nota fiscal) mostra o produto que ela comprou. Identifique esse "
+                     "produto e devolva exatamente 1 item, com a marca, o nome e o tamanho que estiverem escritos. Se houver vários "
+                     "produtos, o que mais aparece ou o primeiro da lista.")
     elif mode == "voice":
         parts.append("O texto no fim é o que a pessoa falou, transcrito automaticamente (pode ter palavras trocadas pelo reconhecimento de voz). "
                      "Liste cada objeto que ela citou para cadastrar, até 25, na ordem em que falou. Junte objetos iguais num item só, com a quantidade. "
@@ -2808,7 +2813,7 @@ def ai_prompt(mode: str, room: dict | None, hint: str, spoken: str = "", consumi
     use_zones = zones_enabled() and not consumivel
     if consumivel:  # 1.78.0: um consumível: o que é e para que serve (é por aí que se acha depois)
         # 1.82.0: as categorias dos consumíveis e quanto dura (estimado), no lugar da quantidade e do valor
-        if mode == "single":
+        if mode in ("single", "lido"):
             parts.append("Este item é um consumível: algo que se gasta e se compra de novo (ex.: pasta térmica, creme de massagem, pilhas).")
         ccats = ", ".join(f"{k} ({v})" for k, v in STORE.cons_cat_map().items())
         rules = "\n".join(
@@ -2859,7 +2864,7 @@ def ai_prompt(mode: str, room: dict | None, hint: str, spoken: str = "", consumi
     if hint:
         parts.append(f"Dica de quem está cadastrando: {hint}")
     if spoken:
-        parts.append(f"O que a pessoa falou:\n{spoken}")
+        parts.append(f"{'A mensagem que a pessoa colou' if mode == 'lido' else 'O que a pessoa falou'}:\n{spoken}")
     return "\n\n".join(parts)
 
 
@@ -3015,6 +3020,52 @@ def ai_identify(body: dict) -> dict:
             raise
     items = clean_ai_items(parsed, room, consumivel=consumivel)
     return {"items": items, "room": common_room(items), "entity": entity or "padrão do Home Assistant"}
+
+
+MOCK_LIDO = {"name": "Pasta térmica prateada 4 g", "details": "Pasta que vai entre o processador e o cooler, para o calor passar. "
+             "Seringa de 4 g.", "cat": "c-manutencao", "dur": 365, "zone": "", "existing": "", "confidence": "alta"}
+
+
+def ai_ler_consumivel(body: dict) -> dict:
+    """1.161.0 (o dono: "devo poder substituir através de fotos, pdfs ou mensagens do whatsapp"): o Substituir de um
+    consumível lê a mensagem colada e as fotos e os PDFs (até 6, os do chat_anexos) e devolve {item: {name, details, cat,
+    dur}}, o produto que entra no lugar. Não grava nada: a pessoa confere e toca em Substituir."""
+    need_ai_on()
+    if not consumiveis_enabled():
+        raise ApiError(409, "Os consumíveis estão desligados. Ligue em Mais > Configurações > Opções.")
+    texto = text(body.get("texto"), 4000, "mensagem")
+    anexos = chat_anexos(body)
+    if not texto and not anexos:
+        raise ApiError(400, "Cole a mensagem ou escolha uma foto ou um PDF.")
+    antigo = STORE.item(body.get("antigo")) if isinstance(body.get("antigo"), str) and body.get("antigo") else None
+    hint = (f"Ele entra no lugar de «{antigo['name']}», que acabou. Use o nome que está no material, não o deste."
+            if antigo and antigo.get("name") else "")
+    prompt = ai_prompt("lido", None, hint, spoken=texto, consumivel=True)
+    entity = photo_entity() if anexos else chat_entity()
+    if AI_MOCK:
+        with AiCall("foto", "ai_task.simulado", prompt, images=len(anexos)) as call:
+            time.sleep(0.6)
+            res = {"items": [MOCK_LIDO]}
+            call.answer(res)
+        data = res
+    else:
+        with AiCall("foto", entity, prompt, images=len(anexos)) as call:
+            data = (chat_com_arquivos(prompt, entity, anexos, "InventarIA: ler o consumível") if anexos
+                    else ai_call_text("InventarIA: ler o consumível", prompt, entity, timeout=180))
+            if data is None:
+                call.result = "formato"
+                raise ApiError(502, "A IA não devolveu resposta.")
+            call.answer(data)
+    try:
+        parsed = extract_json(data)
+        items = clean_ai_items(parsed, None, consumivel=True)
+    except ApiError:
+        items = []
+    if not items:
+        raise ApiError(422, "Não achei um produto " + ("nessas fotos. Tente mais de perto e com boa luz." if anexos and not texto
+                                                      else "nessa mensagem." if not anexos else "no que você mandou."))
+    it = items[0]
+    return {"item": {"name": it["name"], "details": it["details"], "cat": it["cat"], "dur": it.get("dur") or 0}}
 
 
 # ---------------------------------------------------------------------------
@@ -5938,7 +5989,7 @@ def chat_prompt(messages: list[dict], screen: dict, user: str | None, anexos: in
     ])
 
 
-def chat_com_arquivos(prompt: str, entity: str, anexos: list):
+def chat_com_arquivos(prompt: str, entity: str, anexos: list, tarefa: str = "InventarIA: conversa"):
     """A conversa com os arquivos junto: vão pela pasta media do Home Assistant e são apagados depois."""
     if not os.path.isdir(MEDIA_ROOT):
         raise ApiError(500, "A pasta media não está disponível para o app.")
@@ -5951,7 +6002,7 @@ def chat_com_arquivos(prompt: str, entity: str, anexos: list):
             with open(os.path.join(tmp_dir, n), "wb") as fh:
                 fh.write(dado)
             nomes.append((n, tipo))
-        payload = {"task_name": "InventarIA: conversa", "instructions": so_material(prompt),
+        payload = {"task_name": tarefa, "instructions": so_material(prompt),
                    "attachments": [{"media_content_id": f"media-source://media_source/local/{AI_TMP_REL}/{n}", "media_content_type": t} for n, t in nomes]}
         if entity:
             payload["entity_id"] = entity
@@ -6418,6 +6469,10 @@ def r_ai_usage(h, query):
 
 def r_ai_identify(h, query):
     h.send_json(ai_identify(h.read_body()))
+
+
+def r_ai_ler_consumivel(h, query):
+    h.send_json(ai_ler_consumivel(h.read_body() or {}))
 
 
 def r_web_start(h, query):
@@ -7162,6 +7217,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/ai/identify", r_ai_identify),
     ("GET", r"/api/ai/usage", r_ai_usage),
     ("POST", r"/api/ai/text", r_ai_text),
+    ("POST", r"/api/ai/consumivel", r_ai_ler_consumivel),
     ("GET", r"/api/memoria-ia", r_memoria_get),
     ("POST", r"/api/memoria-ia", r_memoria_post),
     ("GET", r"/api/voice/status", r_voice_status),

@@ -33,7 +33,7 @@ class Tela1157(unittest.TestCase):
         a = self.corpo("function arqHtml(it) {")
         for t in ('"item-reativar", "archive-restore", "Voltar a usar", " primary"', '"item-substituir", "swap", "Substituir"', '"item-arquivar", "archive", "Arquivar"', "no lugar dele:"):
             self.assertIn(t, a)
-        j = self.corpo("function openSubstituir(it) {", 4000)
+        j = self.corpo("function openSubstituir(it) {", 14000)
         for t in ('aria-required="true"', 'recusar(form.nome)', "api/items/${encodeURIComponent(it.id)}/substitute", 'value="" checked>Um novo', 'value="" checked>A mesma',
                   "onAction: () => desfazSubst(res)", "guardaCampos(entry)"):
             self.assertIn(t, j)

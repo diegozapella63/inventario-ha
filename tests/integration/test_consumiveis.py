@@ -95,6 +95,21 @@ class Consumiveis(ServerCase):
         self.assertEqual(self.app.get("api/integracao/consumiveis", headers=self.chave())[2], {"versao": self.app.get("api/health")[2]["version"], "ligado": False, "consumiveis": []}, "desligado: nenhum para os outros apps")
         self.assertEqual(self.app.post("api/rooms", {"kind": "consumiveis"})[0], 409)
 
+    def test_substituir_pela_mensagem_ou_pela_foto(self):
+        """1.161.0: o Substituir lê o produto novo (a IA simulada), sem gravar nada, e o Substituir leva o que ela leu."""
+        self.app.ok("PUT", "api/settings", {"consumiveis": True})
+        self.app.post("api/rooms", {"kind": "consumiveis"})
+        velho = self.app.ok("POST", "api/items", {"room": "consumiveis", "name": "Pasta térmica comum", "dur": 180})["item"]
+        lido = self.app.ok("POST", "api/ai/consumivel", {"texto": "Comprei a pasta prateada de 4 g", "antigo": velho["id"]})["item"]
+        self.assertEqual((lido["name"], lido["cat"], lido["dur"]), ("Pasta térmica prateada 4 g", "c-manutencao", 365))
+        self.assertEqual(self.app.post("api/ai/consumivel", {})[0], 400)
+        out = self.app.ok("POST", f"api/items/{velho['id']}/substitute", {"name": lido["name"], "details": lido["details"], "cat": lido["cat"],
+                                                                         "dur": lido["dur"], "source": "ia"})
+        self.assertEqual((out["novo"]["name"], out["novo"]["source"], out["novo"]["dur"]), ("Pasta térmica prateada 4 g", "ia", 365))
+        self.assertTrue(out["antigo"]["archived"])
+        self.app.ok("PUT", "api/settings", {"consumiveis": False})
+        self.assertEqual(self.app.post("api/ai/consumivel", {"texto": "x"})[0], 409, "desligados")
+
     def test_sem_os_itens_da_casa(self):
         self.app.ok("POST", "api/rooms", {"kind": "bens"})
         bem = self.app.ok("POST", "api/items", {"room": "bens", "name": "Moto 150", "cat": "veiculos", "value": "9.000"})["item"]

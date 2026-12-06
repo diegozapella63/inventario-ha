@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.161.0
+
+- No **Substituir** de um consumível, com a IA ligada, o **Trazer de mensagem ou foto**: cole a mensagem (do WhatsApp, por exemplo), escolha fotos ou um PDF, ou digitalize com a câmera. A IA preenche o nome do novo, a duração, a categoria e o que ele é; você confere e toca em Substituir.
+- As fotos escolhidas viram as fotos do novo consumível. O X tira uma delas.
+
 ## 1.160.1
 
 - Substituir um consumível pela foto, pelo CorrerIA, guarda todas as fotos que você mandou, não só uma.

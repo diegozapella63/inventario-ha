@@ -189,7 +189,8 @@
         if (nv.dur) nv.durAt = ts;
         nv.updatedAt = ts;
       } else {
-        nv = build(d, { room: it.room, name: body.name, cat: it.cat, dur: dur || it.dur, usedIn: it.usedIn || [], photos: body.photos || [] }, false);
+        const cat = ccatsOf(d).some((c) => c.id === body.cat) ? body.cat : it.cat; // 1.161.0: o que a IA leu
+        nv = build(d, { room: it.room, name: body.name, details: body.details || "", cat, dur: dur || it.dur, usedIn: it.usedIn || [], photos: body.photos || [], source: body.source || "manual" }, false);
         d.items.push(nv); criado = true;
       }
       it.archived = ts; it.replacedBy = nv.id; it.updatedAt = ts;
@@ -782,6 +783,13 @@
       const it = d.items.find((i) => i.id === j.item);
       for (const x of it ? sameGroup(it) : [{ id: j.item }]) ST.news.itens[x.id] = { at: new Date().toISOString(), news };
       return { stage: "done", msg: "", example: true, news };
+    }
+    // 1.161.0: o Substituir pela foto, pelo PDF ou pela mensagem colada (a IA de exemplo)
+    if (method === "POST" && path === "api/ai/consumivel") {
+      aiOff();
+      if (!String(body.texto || "").trim() && !(body.anexos || []).length) fail("Cole a mensagem ou escolha uma foto ou um PDF.");
+      await wait(1400);
+      return { item: { name: "Pasta térmica prateada 4 g", details: "Pasta que vai entre o processador e o cooler, para o calor passar. Seringa de 4 g.", cat: "c-manutencao", dur: 365 }, example: true };
     }
     if (method === "POST" && path === "api/ai/identify") {
       await wait(2400);
