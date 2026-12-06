@@ -160,6 +160,26 @@ async def body(r, p):
     r.eq(await pg.evaluate("[...document.querySelectorAll('dialog.chat .chat-prev > span:not(.chat-pdf)')].map(x => x.textContent.trim())"), ["etiqueta.png", "a.pdf", "b.pdf"], "os PDFs junto com a foto")
     for _ in range(2):
         await pg.click('dialog.chat [data-file-rm="1"]')
+    # 1.163.0 (o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"): o Ctrl+V com uma foto ou um
+    # PDF copiado anexa como o clipe; o texto colado vai para a caixa
+    colar = """async tipos => {
+      const c = document.createElement('canvas'); c.width = c.height = 8; c.getContext('2d').fillRect(0, 0, 8, 8);
+      const png = await new Promise(r => c.toBlob(r, 'image/png'));
+      const dt = new DataTransfer();
+      for (const t of tipos) {
+        if (t === 'texto') dt.setData('text/plain', 'oi');
+        else dt.items.add(t === 'pdf' ? new File(['%PDF-1.4 x'], 'colado.pdf', {type: 'application/pdf'}) : new File([png], 'image.png', {type: 'image/png'}));
+      }
+      const ev = new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true});
+      document.querySelector('dialog.chat textarea').dispatchEvent(ev);
+      return ev.defaultPrevented;
+    }"""
+    r.check(not await pg.evaluate(colar, ["texto"]), "colar só texto: a caixa recebe")
+    r.check(await pg.evaluate(colar, ["foto", "pdf"]), "colar uma foto e um PDF: anexa")
+    await pg.wait_for_function("document.querySelectorAll('dialog.chat .chat-prev').length === 3")
+    r.eq(await pg.evaluate("[...document.querySelectorAll('dialog.chat .chat-prev > span:not(.chat-pdf)')].map(x => x.textContent.trim())"), ["etiqueta.png", "image.png", "colado.pdf"], "os colados depois da foto")
+    for _ in range(2):
+        await pg.click('dialog.chat [data-file-rm="1"]')
     await pg.fill("dialog.chat textarea", "o que diz?")
     r.eq(await pg.locator("dialog.chat .chat-falar2").count(), 0, "escrevendo, só o Enviar")
     ha.ai_reply = lambda kind, payload: (asked.append(payload.get("instructions", "")), f"Diz 220 V. ({len(payload.get('attachments') or [])} arquivo)")[1]

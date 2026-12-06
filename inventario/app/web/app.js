@@ -4675,7 +4675,8 @@ function recusar(campo, win = window) {
   document.addEventListener("paste", (e) => {
     const top = topEntry();
     if (!top || !top.onFiles) return;
-    const f = imageFiles(e.clipboardData && e.clipboardData.files);
+    const todos = [...((e.clipboardData && e.clipboardData.files) || [])];
+    const f = imageFiles(todos).concat(top.pdfs ? todos.filter((x) => x.type === "application/pdf") : []);
     if (f.length) { e.preventDefault(); top.onFiles(f); }
   });
 
@@ -6480,6 +6481,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
       if (document.contains(dlg)) drawExtra();
     }
+    // 1.163.0 (o dono: "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"): as fotos e os PDFs colados
+    // vão junto da próxima mensagem, como o clipe (o paste do documento chama o onFiles da janela de cima); o texto vai para a caixa
+    entry.pdfs = true;
+    entry.onFiles = (list) => { if (rec || CHAT.busy) return; if (!U.fonte) U.fonte = "arquivo"; addFiles(list); };
     function chooseFile(accept, multiple) {
       const inp = document.createElement("input");
       inp.type = "file"; inp.accept = accept; inp.multiple = multiple && MULTI_PICK; inp.hidden = true;

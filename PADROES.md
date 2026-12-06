@@ -470,7 +470,8 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   fica aberta para a próxima foto, até o **Pronto**; **Adicionar mais**, embaixo dos arquivos, abre o mesmo de novo; no app
   do Home Assistant no Android, um por vez (o Adicionar mais põe o próximo). Com arquivo e a caixa vazia, o **Falar** fica
   ao lado do **Enviar**, e o que se fala vai junto com os arquivos (o dono: "se eu coloco uma foto mesmo assim puder mandar
-  um áudio junto?"). Com a barra da Conversa larga (600 px ou mais: a Conversa do CorrerIA no computador, um
+  um áudio junto?"). O **Ctrl+V** com uma foto ou um PDF na área de transferência anexa como o clipe, até os 6 (o dono:
+  "nas conversas não tem como o CTRL V anexar a foto que está no clipboard?"); o texto colado continua indo para a caixa. Com a barra da Conversa larga (600 px ou mais: a Conversa do CorrerIA no computador, um
   tablet), cada botão dela tem o nome ao lado do ícone (**Anexar**, **Perguntas prontas**, **Falar**, **Enviar**,
   **Pronto**, **Cancelar**; o dono: "em modo tela cheia pode colocar os labels nos botões, isso vale para todos os apps");
   estreita (o celular, a Conversa na lateral do computador), só o ícone. Quem decide é a largura da barra (`@container`).
