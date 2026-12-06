@@ -337,7 +337,7 @@ async def body(r, p):
          ["Parecer da IASem parecerAvaliar de novo", "EconomIA fora do ar", None, True, "A IA está de", True, 3, 1,
           "Parecer da IACaiuAvaliar de novo", "Parecer da IAA IA não achouAvaliar de novo", True],
          "o Parecer da ficha de um consumível de cada jeito")
-    r.eq(await js("""const res = [], c = it('cons'), d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+    r.eq(await js("""const res = [], c = it('cons'), d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
         const H = () => { const e = document.createElement('div'); e.innerHTML = T.comprasHtml(c); return e.textContent.replace(/\\s+/g, ' ').trim(); };
         T.COMPRAS.id = c.id;
         T.COMPRAS.st = { c: { na_lista: true, item: 'Detergente Exemplo Grande', vezes: 2, ultima: '2026-11-01', reposicao: { texto: 'A cada 30 dias', na_hora: true } } }; res.push(H());
