@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.162.0
+
+Nas caixas de seleção com 8 opções ou mais, a janela tem o **Procurar** no alto. Ele filtra enquanto você escreve, sem acento nem maiúscula, e diz quando nada casa; o X limpa e a lista volta inteira. A janela não muda de altura. No celular, o teclado só abre quando você toca no campo. No computador, é só começar a escrever com a janela aberta, e o Enter escolhe a primeira opção que sobrou.
+
 ## 1.161.0
 
 - No **Substituir** de um consumível, com a IA ligada, o **Trazer de mensagem ou foto**: cole a mensagem (do WhatsApp, por exemplo), escolha fotos ou um PDF, ou digitalize com a câmera. A IA preenche o nome do novo, a duração, a categoria e o que ele é; você confere e toca em Substituir.

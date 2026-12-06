@@ -309,7 +309,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   cresce sozinho (a caixa da Conversa, as perguntas prontas).
 - **Caixas de seleção no visual do app**, nunca a janela do celular: toda caixa abre pelo `selectsheet.js`; as sugestões
   de texto (no lugar do `<datalist>`) e os horários (sem AM/PM) também; nunca `<input type="time">`, `type="date"` nem
-  `list=`. A caixa fechada é igual aos outros campos (altura, cantos, seta), no claro e no escuro.
+  `list=`. A caixa fechada é igual aos outros campos (altura, cantos, seta), no claro e no escuro. Com 8 opções ou mais,
+  a janela da caixa tem o **Procurar** no alto (o dono: "criar opção de pesquisar no componente do medidor de energia…
+  esse componente deve ter esse padrão de pesquisar em todos os apps"), como toda busca: filtra enquanto se escreve, sem
+  acento nem maiúscula, e diz quando nada casa; a janela não muda de altura. O teclado do celular só abre com o toque no
+  campo; no computador, escrever com a janela aberta já procura, e o Enter escolhe a primeira opção que sobrou.
 - Com o foco num campo, ou quando o teclado muda a altura da tela, as páginas em volta do app (a do Home Assistant)
   voltam para o começo (`tecladoCalmo`).
 - **Agrupar por**: um bloco dele, fora dos Filtros (veja **O alto das listas**).

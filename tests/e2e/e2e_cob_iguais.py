@@ -383,6 +383,55 @@ async def body(r, p):
           True, False, True, True, False, True, False, False, True, False, False, True, False, True, True, True, True, True,
           "", "#1b2229", "", "", "não abriu", False], "selectsheet: de novo, carregando, as cores, os títulos e ícones, o modal, o Voltar, o toque, o clique e o teclado")
 
+    # selectsheet.js, o Procurar (o dono: "criar opção de pesquisar no componente do medidor de energia… esse componente
+    # deve ter esse padrão de pesquisar em todos os apps"): com 8 opções ou mais; filtrar sem acento nem maiúscula, o grupo,
+    # nada, o X, o Enter, as setas e escrever com o foco numa opção
+    r.eq(await js("""const res = []; try {
+        const w = await quadro((w) => { w.document.body.style.margin = '0'; w.matchMedia = () => ({ matches: true }); });
+        await carrega(w, 'selectsheet.js');
+        const d = w.document, S = w.__selectSheet, $ = (id) => d.getElementById(id);
+        const op = (v, t) => `<option value="${v}">${t}</option>`;
+        const oito = [1, 2, 3, 4, 5, 6, 7].map((n) => op(n, 'N' + n)).join('');
+        d.body.innerHTML = `<div class="campo"><label for="m">Medidor</label><select id="m">${op('', 'Escolha')}${op('g', 'Consumo total · Geladeira · Cozinha')}${op('l', 'Consumo total · Máquina de lavar · Lavanderia')}${op('t', 'Televisão · Sala')}${op('f', 'Forno · Cozinha')}${op('c', 'Chuveiro · Banheiro')}${op('a', 'Ar · Quarto')}<optgroup label="Lá fora">${op('p', 'Piscina')}<option value="x" disabled>Portão</option></optgroup></select></div>
+          <select id="sn">${oito}<optgroup>${op(8, 'N8')}</optgroup><optgroup label="Vazio"></optgroup></select><select id="curta">${op(1, 'Um')}${op(2, 'Dois')}</select>`;
+        const aberta = () => d.querySelector('.ss-wrap:not(.out)');
+        const fecha = async () => { S.close(); await dorme(450); };
+        const vis = () => [...aberta().querySelectorAll('.ss-opt:not([hidden])')].map((x) => x.textContent.trim()).join('|');
+        const grupos = () => [...aberta().querySelectorAll('.ss-group:not([hidden])')].map((x) => x.textContent).join('|');
+        const tecla = (alvo, key, o) => { const e = new w.KeyboardEvent('keydown', Object.assign({ key, bubbles: true, cancelable: true }, o)); alvo.dispatchEvent(e); return e.defaultPrevented; };
+        S.open($('curta')); await dorme(40); res.push(!!aberta().querySelector('.ss-busca'), aberta().querySelector('.ss-sheet').style.height); await fecha();
+        S.open($('m')); await dorme(40);
+        const b = aberta().querySelector('.ss-busca input'), lx = aberta().querySelector('.ss-limpa'), nada = aberta().querySelector('.ss-nada');
+        const escreve = (t) => { b.value = t; b.dispatchEvent(new w.Event('input', { bubbles: true })); };
+        res.push(b.type, b.placeholder, b.getAttribute('aria-label'), aberta().querySelector('.ss-list').getAttribute('aria-label'), lx.hidden, nada.hidden, d.activeElement !== b, aberta().querySelector('.ss-sheet').style.height !== '');
+        escreve('COZINHA'); res.push(vis(), lx.hidden);
+        escreve('lavanderia  maquina'); res.push(vis());
+        escreve('la fora'); res.push(vis(), grupos());
+        escreve('zzz'); res.push(vis(), grupos(), nada.hidden, tecla(b, 'Enter'), !!aberta());
+        const md = new w.MouseEvent('mousedown', { bubbles: true, cancelable: true }); lx.dispatchEvent(md); res.push(md.defaultPrevented);
+        lx.click(); res.push(b.value, vis().split('|').length, lx.hidden, nada.hidden, d.activeElement === b, tecla(b, 'Enter'), !!aberta());
+        res.push(tecla(b, 'ArrowUp')); tecla(b, 'ArrowDown'); res.push(d.activeElement.textContent.trim());
+        tecla(d.activeElement, 'ArrowUp'); res.push(d.activeElement === b);
+        tecla(b, 'ArrowDown'); tecla(d.activeElement, 'ArrowDown'); const o2 = d.activeElement;
+        res.push(tecla(o2, ' '), tecla(o2, 'Shift'), tecla(o2, 'k', { ctrlKey: true }), tecla(o2, 'k', { metaKey: true }), tecla(o2, 'k', { altKey: true }), d.activeElement === o2);
+        tecla(o2, 'p'); res.push(d.activeElement === b);
+        escreve('piscina'); tecla(b, 'Enter'); await dorme(450); res.push($('m').value, !!aberta());
+        w.matchMedia = () => ({ matches: false });
+        S.open($('sn')); await dorme(40);
+        const b2 = aberta().querySelector('.ss-busca input');
+        res.push(b2.getAttribute('aria-label'), aberta().querySelector('.ss-list').getAttribute('aria-label'));
+        b2.value = '8'; b2.dispatchEvent(new w.Event('input')); res.push(vis(), grupos());
+        d.body.focus(); aberta().querySelector('.ss-limpa').click(); res.push(d.activeElement === b2, grupos());
+        await fecha();
+        } catch (e) { res.push("ERRO " + e.stack); }
+        return res"""),
+         [False, "", "search", "Procurar", "Procurar em Medidor", "Medidor", True, True, True, True,
+          "Consumo total · Geladeira · Cozinha|Forno · Cozinha", False, "Consumo total · Máquina de lavar · Lavanderia",
+          "Piscina|Portão", "Lá fora", "", "", False, True, True, True, "", 9, True, True, True, True, True, False,
+          "Escolha", True, False, False, False, False, False, True, True, "p", False,
+          "Procurar", "Opções", "N8", "", False, ""],
+         "selectsheet: o Procurar (filtrar, o grupo, nada, o X, o Enter, as setas, escrever já procura)")
+
     # teclas.js: janelas novas, cada uma com o seu jeito (sem opções, sem raiz, um Shadow DOM com janelas e listas)
     r.eq(await js("""const res = []; try {
         const a = window.tecladoComputador; await carrega(window, 'teclas.js'); res.push(window.tecladoComputador === a);

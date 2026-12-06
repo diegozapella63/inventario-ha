@@ -17,11 +17,19 @@
  *
  * O título da janela tem um ícone, como as seções dos apps: o que o app disser em window.__selectSheet.icon = (select) =>
  * '<svg…>' (ou nada), senão o ícone do título da caixa (o <svg> do label dela), senão o de uma lista.
+ *
+ * Com BUSCA_MIN opções ou mais, a janela tem o Procurar no alto (o dono: "criar opção de pesquisar no componente do
+ * medidor de energia… esse componente deve ter esse padrão de pesquisar em todos os apps"): o campo cinza com a lupa e
+ * o X, que filtra enquanto se escreve, sem acento nem maiúscula (cada palavra em qualquer ordem, no nome da opção ou do
+ * grupo dela), e diz quando nada casa. O teclado do celular só abre com o toque no campo; no computador, escrever com
+ * a janela aberta já vai para o campo, a seta para baixo vai do campo à primeira opção e a seta para cima, da primeira
+ * de volta ao campo, e o Enter escolhe a primeira que sobrou.
  */
 (() => {
   if (typeof window === "undefined" || window.__selectSheet) return;
   const api = (window.__selectSheet = { theme: null, icon: null, isOpen: () => !!cur });
   let cur = null; // {sel, wrap, pending, byBack}
+  const BUSCA_MIN = 8; // a partir de quantas opções a janela tem o Procurar
   let lastTouch = 0;
   let touch0 = null;
 
@@ -31,7 +39,7 @@ select:not([multiple]){pointer-events:none}
 dialog.ss-wrap{width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:inherit;overflow:visible}
 dialog.ss-wrap::backdrop{background:transparent}
 .ss-back{position:absolute;inset:0;background:var(--ss-scrim);opacity:0;transition:opacity .18s}
-.ss-sheet{position:relative;width:100%;max-width:560px;max-height:min(72vh,640px);display:flex;flex-direction:column;background:var(--ss-bg);color:var(--ss-fg);border-radius:28px 28px 0 0;box-shadow:0 -8px 32px rgba(0,0,0,.25);transform:translateY(100%);transition:transform .2s cubic-bezier(.2,.8,.2,1);padding-bottom:env(safe-area-inset-bottom)}
+.ss-sheet{position:relative;box-sizing:border-box;width:100%;max-width:560px;max-height:min(72vh,640px);max-height:min(72dvh,640px);display:flex;flex-direction:column;background:var(--ss-bg);color:var(--ss-fg);border-radius:28px 28px 0 0;box-shadow:0 -8px 32px rgba(0,0,0,.25);transform:translateY(100%);transition:transform .2s cubic-bezier(.2,.8,.2,1);padding-bottom:env(safe-area-inset-bottom)}
 .ss-wrap.out{pointer-events:none}
 .ss-wrap.in .ss-back{opacity:1}
 .ss-wrap.in .ss-sheet{transform:none}
@@ -43,7 +51,17 @@ dialog.ss-wrap::backdrop{background:transparent}
 .ss-x{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--ss-mut);display:grid;place-items:center;cursor:pointer;flex:none}
 .ss-x:focus-visible{outline:2px solid var(--ss-a);outline-offset:2px}
 .ss-x svg,.ss-opt svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.ss-list{overflow-y:auto;overscroll-behavior:contain;padding:0 10px 12px}
+.ss-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 10px 12px}
+.ss-busca{position:relative;flex:none;margin:0 10px 8px}
+.ss-busca .ss-lupa{position:absolute;left:15px;top:50%;width:20px;height:20px;margin-top:-10px;color:var(--ss-mut);pointer-events:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ss-wrap .ss-busca input[type="search"]{box-sizing:border-box;display:block;width:100%;min-width:0;height:50px;min-height:50px;margin:0;padding:0 46px;border:1px solid color-mix(in srgb,var(--ss-fg) 22%,var(--ss-bg));border-radius:12px;background:color-mix(in srgb,var(--ss-fg) 6%,var(--ss-bg));box-shadow:none;color:var(--ss-fg);font:inherit;font-size:16px;line-height:normal;outline:none;-webkit-appearance:none;appearance:none}
+.ss-wrap .ss-busca input[type="search"]::placeholder{color:var(--ss-mut);opacity:1}
+.ss-wrap .ss-busca input[type="search"]:focus,.ss-wrap .ss-busca input[type="search"]:focus-visible{border-color:var(--ss-a);outline:none}
+.ss-wrap .ss-busca input[type="search"]::-webkit-search-cancel-button,.ss-wrap .ss-busca input[type="search"]::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+.ss-wrap .ss-limpa{position:absolute;right:7px;top:50%;width:36px;height:36px;min-height:0;margin-top:-18px;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;color:var(--ss-mut);display:grid;place-items:center;cursor:pointer}
+.ss-wrap .ss-limpa svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ss-wrap .ss-limpa[hidden],.ss-opt[hidden],.ss-group[hidden],.ss-nada[hidden]{display:none}
+.ss-nada{margin:0;padding:6px 22px 16px;color:var(--ss-mut);font-size:15px}
 .ss-group{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ss-mut);padding:12px 12px 4px}
 .ss-opt{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:10px 12px;border:0;border-radius:14px;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1.3;text-align:left;cursor:pointer}
 .ss-opt span{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -60,6 +78,9 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
   const ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
   const ICON_OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
   const ICON_LIST = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>';
+  const ICON_LUPA = '<svg class="ss-lupa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  // sem acento nem maiúscula, os espaços juntos
+  const plano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
   const addCss = () => {
     if (document.getElementById("ss-css")) return;
@@ -196,6 +217,7 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
     sheet.querySelector(".ss-head b").textContent = title;
     const list = sheet.querySelector(".ss-list");
     let selectedBtn = null;
+    let grupo = "";
     const addOpt = (o) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -205,6 +227,7 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
       b.disabled = o.disabled;
       b.innerHTML = `<span></span>${ICON_OK}`;
       b.firstChild.textContent = o.label || o.textContent;
+      b.dataset.ssTexto = plano(`${b.firstChild.textContent} ${grupo}`);
       b.addEventListener("click", () => choose(o.value));
       if (o.selected) selectedBtn = b;
       list.appendChild(b);
@@ -215,8 +238,64 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
         g.className = "ss-group";
         g.textContent = n.label;
         list.appendChild(g);
+        grupo = n.label || "";
         for (const o of n.children) if (o.tagName === "OPTION" && !o.hidden) addOpt(o);
+        grupo = "";
       } else if (n.tagName === "OPTION" && !n.hidden) addOpt(n);
+    }
+    // o Procurar, numa lista longa: no alto, antes das opções
+    const opcoes = [...list.querySelectorAll(".ss-opt")];
+    let busca = null;
+    if (opcoes.length >= BUSCA_MIN) {
+      const caixa = document.createElement("div");
+      caixa.className = "ss-busca";
+      const nome = (title ? `Procurar em ${title}` : "Procurar").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+      caixa.innerHTML = `${ICON_LUPA}<input type="search" placeholder="Procurar" aria-label="${nome}" autocomplete="off" spellcheck="false" enterkeyhint="search"><button type="button" class="ss-limpa" tabindex="-1" aria-label="Limpar a busca" hidden>${ICON_X}</button>`;
+      busca = caixa.querySelector("input");
+      const limpa = caixa.querySelector(".ss-limpa");
+      const nada = document.createElement("p");
+      nada.className = "ss-nada";
+      nada.setAttribute("role", "status");
+      nada.textContent = "Nada encontrado.";
+      nada.hidden = true;
+      const filtrar = () => {
+        const q = plano(busca.value);
+        const palavras = q ? q.split(" ") : [];
+        let algum = false;
+        for (const b of opcoes) {
+          const ok = palavras.every((p) => b.dataset.ssTexto.includes(p));
+          b.hidden = !ok;
+          if (ok) algum = true;
+        }
+        // o nome de um grupo some sem nenhuma opção dele à vista
+        for (const g of list.querySelectorAll(".ss-group")) {
+          let n = g.nextElementSibling;
+          let tem = false;
+          for (; n && !n.classList.contains("ss-group"); n = n.nextElementSibling) if (!n.hidden) tem = true;
+          g.hidden = !tem;
+        }
+        nada.hidden = algum;
+        limpa.hidden = !busca.value;
+        list.scrollTop = 0;
+      };
+      busca.addEventListener("input", filtrar);
+      busca.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const p = opcoes.find((b) => !b.hidden && !b.disabled);
+          if (p && busca.value.trim()) p.click();
+        }
+      });
+      // o toque no X não tira o foco do campo (o teclado do celular continua aberto)
+      limpa.addEventListener("mousedown", (e) => e.preventDefault());
+      limpa.addEventListener("click", () => {
+        busca.value = "";
+        filtrar();
+        if (matchMedia("(hover: hover) and (pointer: fine)").matches) busca.focus({ preventScroll: true });
+      });
+      sheet.insertBefore(caixa, list);
+      caixa.after(nada);
+      list.setAttribute("aria-label", title || "Opções");
     }
     const back = document.createElement("div");
     back.className = "ss-back";
@@ -240,13 +319,22 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
         e.stopPropagation(); // only the sheet closes, not the window under it
         close();
       } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        const opts = [...list.querySelectorAll(".ss-opt:not(:disabled)")];
+        const opts = [...list.querySelectorAll(".ss-opt:not(:disabled):not([hidden])")];
         const i = opts.indexOf(document.activeElement);
-        const next = opts[Math.max(0, Math.min(opts.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+        // da primeira opção para cima, de volta ao Procurar
+        if (busca && e.key === "ArrowUp" && i <= 0 && document.activeElement !== busca) {
+          e.preventDefault();
+          busca.focus();
+          return;
+        }
+        const next = document.activeElement === busca ? (e.key === "ArrowDown" ? opts[0] : null) : opts[Math.max(0, Math.min(opts.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
         if (next) {
           e.preventDefault();
           next.focus();
         }
+      } else if (busca && document.activeElement !== busca && e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // escrever com a janela aberta já procura (o teclado de verdade; no celular, o toque no campo)
+        busca.focus({ preventScroll: true });
       }
     });
     // the Back of the phone closes only this
@@ -254,6 +342,8 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
       history.pushState(history.state, "");
     } catch {}
     requestAnimationFrame(() => {
+      // com o Procurar, a janela fica da altura com que abriu: filtrar não a faz pular
+      if (busca) sheet.style.height = `${sheet.offsetHeight}px`;
       wrap.classList.add("in");
       if (selectedBtn) {
         selectedBtn.scrollIntoView({ block: "center" });
