@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.164.0
+
+- **O texto dos botões nunca é cortado**: com a letra do celular maior ou a tela estreita, os botões da fileira perdem o ícone; se o nome ainda não cabe, ele vai para a linha de baixo e, se preciso, a letra diminui um pouco.
+- **Temas «de vidro»**: com um tema do Home Assistant em que o cartão é meio transparente, as janelas ficam sólidas e não deixam mais ver a tela de trás.
+- Nas janelas, a linha do **Abrir tudo** logo embaixo do título não fica mais dobrada com a linha do título.
+
 ## 1.163.0
 
 - **Conversa**: o **Ctrl+V** com uma foto ou um PDF copiado anexa como o clipe, até 6 por mensagem. O texto colado continua indo para a caixa.

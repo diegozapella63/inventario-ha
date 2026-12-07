@@ -171,7 +171,9 @@ do app vira aba (o CorrerIA tem também WhatsApp e MCP).
 - **Aparência**: o Tema vale no aparelho (começa em Sistema); a cor do app vale para a casa toda, numa paleta só de 12
   (Vermelho, Coral, Laranja, Ouro, Verde, Menta, Turquesa, Azul, Índigo, Lilás, Rosa, Grafite); a **Cor do dia** é a
   mesma em todos os apps (as 11 sem o Grafite, pelo número do dia). O fundo e os cartões são os do tema do Home Assistant
-  (`hatema.js`); os cinzas (linhas, campos) saem do cartão misturado com o texto (`color-mix`), nunca uma cor fixa.
+  (`hatema.js`); os cinzas (linhas, campos) saem do cartão misturado com o texto (`color-mix`), nunca uma cor fixa. As
+  cores saem sem transparência (o dono, com o print de uma janela que deixava ver a tela de trás: "Os menus de adicionar
+  ficam muito feios no celular, pq?"): num tema «de vidro», o cartão é a cor dele pintada sobre o fundo.
   Na tela, dois cartões: **Tema** («Cada aparelho guarda a sua escolha.»; Sistema, Claro e Escuro numa barra, o ícone ao
   lado do nome, sem o ícone em 380 px ou menos) e **Cor do app** («Vale para todos os aparelhos.»; a chave **Cor do dia**,
   «Muda a cor do app todo dia.», e as 12 etiquetas com o nome embaixo, **4 por linha**, a escolhida com o contorno e o ✓).
@@ -253,6 +255,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Rolagem fina** (o dono: "esses scrolls dos apps são muito feios, não tem como melhorar?"): no computador, toda rolagem
   é fina, sem as setas, a barra na cor do texto bem clara e o fundo transparente, no claro e no escuro; no celular, a do
   aparelho. O que rola sem barra de propósito (as abas, a Tela cheia) continua sem ela.
+- **O texto de um botão nunca é cortado** (o dono, com o print do Lançamentos e do Recebimento: "os textos nunca devem
+  cortar nos botões, em todos os apps, coloca no padrão"): com a letra maior do celular ou a tela estreita, os botões da
+  fileira perdem primeiro o ícone, todos juntos; se o nome ainda não cabe, ele vai para a linha de baixo, entre as
+  palavras; uma palavra sozinha que não cabe diminui a letra da fileira, até 80%. Nunca «…» nem a letra comida pela
+  borda. O `semcorte.js` (igual em todos) confere quando a tela muda e quando a largura muda.
 - **Apagar sempre em vermelho** (o dono: "botões de apagar devem ser sempre assim nesse tom vermelho"): todo botão que
   apaga (Apagar, Apagar tudo, Apagar lista…) tem o contorno e o texto vermelhos, com a lixeira. Na confirmação, o
   **Apagar** é o único vermelho; o **Cancelar** fica com contorno. Uma lista que se apaga item por item (as conversas)
@@ -512,7 +519,8 @@ lado (`../resolvia-ha`, …) e o GitHub confere a cada push (job **Arquivos igua
 outros apps). Mudou um arquivo da lista? Copie para os outros do grupo e publique todos. Um arquivo que passa a ser igual
 entra em `GRUPOS`, aqui e nas cópias. Hoje: este `PADROES.md`, as caixas de seleção (`selectsheet.js`), os campos que
 aumentam (`textareas.js`), o tema do Home Assistant (`hatema.js`), o teclado no computador (`teclas.js`), o Abrir tudo
-e o Fechar tudo (`dobrartudo.js`), a aba nova pela barra lateral (`abanova.js`), a Memória da IA (`memoria_ia.py`, `memoria-ia.js`), o
+e o Fechar tudo (`dobrartudo.js`), a aba nova pela barra lateral (`abanova.js`), o texto dos botões que nunca corta
+(`semcorte.js`), a Memória da IA (`memoria_ia.py`, `memoria-ia.js`), o
 Sobre, a Conversa, o Falar, a cor e a Cor do dia, o Uso da IA, o PDF, o ZIP e as ligações com o Home Assistant e o CorrerIA.
 
 ## Como rodar cada app

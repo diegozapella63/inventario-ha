@@ -1960,6 +1960,9 @@ dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px 
 .dobrar-linha:has(> .dobrar-tudo[hidden]) { display: none; }
 /* 1.131.0: nas janelas, no alto (o dobrartudo.js põe) */
 .dlg-b > .dobrar-linha.dt-janela { margin: -6px 0 10px; }
+/* 1.164.0 (o dono, com o print de uma janela: "E essas linhas duplicadas no topo da tela?"): logo embaixo do título, a
+   linha do título já separa; a do Abrir tudo some e o botão fica à direita */
+.dlg-b > .dobrar-linha.dt-janela:first-child::before { background: transparent; }
 .dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--tag-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dobrar-tudo[hidden] { display: none; }
 /* PADROES.md (o dono: "Deixa o abrir e o fechar ao lado da busca"): o Abrir tudo e o Fechar tudo na linha da busca, à direita */

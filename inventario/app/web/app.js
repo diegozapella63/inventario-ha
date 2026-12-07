@@ -7966,6 +7966,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   if (window.abaNova) window.abaNova.ligar(document); // 1.128.0: a tela numa aba nova pelo botão do meio do mouse
   // 1.127.0 (o dono: "algum atalho para expandir e retrair TUDO"): o Abrir tudo e o Fechar tudo; 1.131.0, nas janelas também,
   // numa linha no alto (o dono: "faltou o abrir tudo e fechar tudo dentro das telas de cadastro")
+  // 1.164.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra menor
+  if (window.semCorte) window.semCorte.observar(document, { botoes: ".seg > button, .btn, .chip, .pk" });
   if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: ".dlg-b", cabeca: "", cabecas: ".field.dobravel > [aria-expanded]" }] });
   // 1.131.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
   // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos

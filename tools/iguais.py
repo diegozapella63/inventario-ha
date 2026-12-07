@@ -45,6 +45,9 @@ GRUPOS = [
     ("o Abrir tudo e o Fechar tudo", [
         "gerencia-ha/gerencia/app/www/dobrartudo.js", "inventario-ha/inventario/app/web/dobrartudo.js",
         "economia-ha/economia/pagina/dobrartudo.js", "correria-ha/correria/app/www/dobrartudo.js", "odisseia/odisseia/app/www/dobrartudo.js", *_src("dobrartudo.js")]),
+    ("o texto dos botões que nunca corta", [
+        "gerencia-ha/gerencia/app/www/semcorte.js", "inventario-ha/inventario/app/web/semcorte.js",
+        "economia-ha/economia/pagina/semcorte.js", "correria-ha/correria/app/www/semcorte.js", "odisseia/odisseia/app/www/semcorte.js", *_src("semcorte.js")]),
     ("a tela numa aba nova (o botão do meio do mouse)", [
         "gerencia-ha/gerencia/app/www/abanova.js", "inventario-ha/inventario/app/web/abanova.js",
         "economia-ha/economia/pagina/abanova.js", "correria-ha/correria/app/www/abanova.js", "odisseia/odisseia/app/www/abanova.js", *_src("abanova.js")]),

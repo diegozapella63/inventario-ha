@@ -27,6 +27,8 @@ campos = open(f"{WEB}/textareas.js", encoding="utf-8").read()
 dobrar = open(f"{WEB}/dobrartudo.js", encoding="utf-8").read()
 # a tela numa aba nova pelo botão do meio (o mesmo arquivo dos outros apps)
 abanova = open(f"{WEB}/abanova.js", encoding="utf-8").read()
+# o texto dos botões que nunca corta (o mesmo arquivo dos outros apps)
+semcorte = open(f"{WEB}/semcorte.js", encoding="utf-8").read()
 # o fundo e os cartões do tema do Home Assistant (o mesmo arquivo dos outros apps)
 tema = open(f"{WEB}/hatema.js", encoding="utf-8").read()
 prev = open(f"{ROOT}/preview/preview.js", encoding="utf-8").read()
@@ -72,6 +74,9 @@ page = f"""<meta charset="utf-8">
 </script>
 <script>
 {dobrar}
+</script>
+<script>
+{semcorte}
 </script>
 <script>
 {prev}

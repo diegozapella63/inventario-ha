@@ -8,7 +8,8 @@
      --ha-bg-dark,  --ha-card-dark    os do tema escuro
    As do modo em que o Home Assistant está agora vêm dele (--primary-background-color e --card-background-color, como ele
    pinta a tela, inclusive de um tema da pessoa); as do outro modo, e fora do Home Assistant (a prévia, os testes), são
-   as do tema padrão dele. Quando o tema ou o modo do Home Assistant muda, as cores mudam junto.
+   as do tema padrão dele. Quando o tema ou o modo do Home Assistant muda, as cores mudam junto. As cores saem sem
+   transparência: um cartão rgba vira a cor dele pintada sobre o fundo (as janelas não deixam ver a tela de trás).
 
    window.__haTema: { aplicar(), cores, doHA } (cores: o que está publicado; doHA: o modo lido do Home Assistant, ou
    null). Sem dependências: vai como <script> antes do app (ou importado pelo build dos apps em Lit). */
@@ -44,6 +45,32 @@
     return (0.2126 * r[0] + 0.7152 * r[1] + 0.0722 * r[2]) / 255 < 0.5;
   }
 
+  /* a cor sem transparência (o dono, com o print de uma janela em que a tela de trás aparecia: "Os menus de adicionar
+     ficam muito feios no celular, pq?"): num tema "de vidro" o cartão é meio transparente (rgba), e as janelas dos apps,
+     pintadas com ele, deixavam ver o que estava atrás. Aqui a cor é a que se vê: ela pintada por cima de embaixo (o
+     fundo, já sem transparência). Uma cor que o navegador não entende fica como veio. */
+  function opaca(cor, embaixo) {
+    try {
+      var cv = document.createElement("canvas");
+      cv.width = cv.height = 1;
+      var c = cv.getContext("2d");
+      if (!c) return cor;
+      c.fillStyle = "#010203";
+      c.fillStyle = cor;
+      var lida = String(c.fillStyle);
+      if (lida.charAt(0) === "#") return cor; // sem transparência: fica como veio
+      if (lida === "#010203" || !/^rgba?\(/.test(lida)) return cor; // o navegador não entendeu
+      c.fillStyle = embaixo;
+      c.fillRect(0, 0, 1, 1);
+      c.fillStyle = cor;
+      c.fillRect(0, 0, 1, 1);
+      var p = c.getImageData(0, 0, 1, 1).data;
+      return "#" + [p[0], p[1], p[2]].map(function (n) { return (n < 16 ? "0" : "") + n.toString(16); }).join("");
+    } catch (e) {
+      return cor;
+    }
+  }
+
   function lerHA() {
     var h = ha();
     if (!h) return null;
@@ -54,7 +81,9 @@
       if (!bg) return null;
       var t = h.el.hass && h.el.hass.themes;
       var dark = t && typeof t.darkMode === "boolean" ? t.darkMode : escura(bg);
-      return { modo: dark ? "dark" : "light", bg: bg, card: card || PADRAO[dark ? "dark" : "light"].card };
+      var base = PADRAO[dark ? "dark" : "light"];
+      bg = opaca(bg, base.bg);
+      return { modo: dark ? "dark" : "light", bg: bg, card: card ? opaca(card, bg) : base.card };
     } catch (e) {
       return null;
     }
