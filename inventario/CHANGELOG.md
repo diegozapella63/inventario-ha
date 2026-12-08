@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.165.0
+
+- **Preço de mercado (usados no Brasil)**: com a IA ligada, a ficha de cada item da casa e bem ganha a seção **Preço de mercado** para pesquisar na internet o preço médio de venda de usados no Brasil, com faixa de valores, resumo, fontes e o botão **Usar este valor** (com Desfazer, como na Tabela FIPE).
+- **Pesquisas da IA › Preços de mercado**: nova aba para pesquisar o preço médio de mercado de todos os itens das categorias fixas (**Eletrônicos**, **Utilidades** e **Veículos**), pesquisar os que faltam ou escolher quais, ver o resultado e limpar.
+- **Catalogar itens com IA dentro do Adicionar item**: o botão **Adicionar item** do alto abre o menu **Adicionar** (que já traz **Adicionar item**, **Catalogar itens com IA** e **Falar os itens**), liberando espaço no cabeçalho.
+- **Agora**: a etiqueta principal expande para preencher toda a coluna da tela no computador.
+- **Relatório**: chaves de ligar/desligar no padrão das Configurações (**Mostrar itens**, **Mostrar consumíveis** e **Mostrar fotos**), com inclusão de **Consumíveis** no resumo, no gráfico por categoria, na tabela e no PDF.
+- **Consumíveis**: botão **Substituir** direto na linha; tocar no período abre o editor flexível de duração (saltos de ±7 e ±30 dias, durações prontas e campo livre de número + unidade); na seção **Compras no EconomIA**, botões **Tirar da lista** e **Tirar reposição**; no **Substituir**, o bloco **Trazer de mensagem ou foto** retrai pelo título (habilitando **Fechar tudo / Abrir tudo**).
+- **Janelas**: linha fina divisora separando os campos fixos (como **Nome**) dos campos dobráveis, seguindo o padrão do GerencIA.
+
 ## 1.164.0
 
 - **O texto dos botões nunca é cortado**: com a letra do celular maior ou a tela estreita, os botões da fileira perdem o ícone; se o nome ainda não cabe, ele vai para a linha de baixo e, se preciso, a letra diminui um pouco.

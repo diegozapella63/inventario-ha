@@ -584,7 +584,7 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
 @media (min-width: 860px) { .hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; padding-top: 28px; } }
 .tagwrap { position: relative; padding: 34px 0 6px 6px; }
 .tag {
-  position: relative; display: grid; grid-template-columns: 58px 1fr; min-height: 196px; max-width: 520px;
+  position: relative; display: grid; grid-template-columns: 58px 1fr; min-height: 196px; width: 100%;
   background: var(--tag); color: var(--tag-ink);
   clip-path: polygon(30px 0, 100% 0, 100% 100%, 30px 100%, 0 calc(100% - 30px), 0 30px);
   -webkit-mask: radial-gradient(circle at 30px 50%, transparent 10.5px, #000 11px);
@@ -1210,6 +1210,9 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .par-bloco ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--ink-2, var(--ink)); font-size: 14.5px; line-height: 1.45; }
 .par-alt { font-weight: 600; }
 .par-em { margin: 0; font-size: 13px; color: var(--muted); }
+.merc-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.merc-val b { font: 700 24px/1.1 var(--font-c, inherit); font-variant-numeric: tabular-nums; color: var(--ink); }
+.merc-val span { font-size: 13.5px; color: var(--muted); }
 .itasks > [data-slot] > .muted { margin: 8px 0 0; }
 .inews > .muted { margin: 8px 0 0; } /* Recursos e Novidades ainda não procurados: o que vem ali */
 .tlist { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
@@ -1568,13 +1571,29 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 @keyframes toastin { from { transform: translateY(12px); opacity: 0; } }
 
 /* ---------- relatório: o padrão dos relatórios dos apps (cabeçalho com a faixa na cor do app; no fim, a marca da CorrerIA Code) */
-/* 1.139.0: o Mostrar itens, o Mostrar fotos (só com os itens) e o Baixar PDF, do mesmo tamanho: no computador, lado a lado, com
-   280 px cada; no celular, as duas chaves lado a lado e o Baixar PDF na largura toda, embaixo */
+/* 1.139.0 / 1.165.0: chaves no padrão .switch (como Configurações) e o Baixar PDF, do mesmo tamanho */
 .rep-tools { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 8px; padding: 14px 0 0; max-width: calc(280px * var(--n, 2) + 8px * (var(--n, 2) - 1)); }
-@media (max-width: 640px) { .rep-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 560px; } .rep-tools > .btn:nth-child(3) { grid-column: 1 / -1; } }
+@media (max-width: 640px) {
+  .rep-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 560px; }
+  .rep-tools > .rep-pdf { grid-column: 1 / -1; }
+  .rep-tools > .btn:nth-child(3):not(.rep-pdf) { grid-column: 1 / -1; }
+}
 .rep-tools .btn { justify-content: center; min-width: 0; }
-.rep-fotos, .rep-itens { gap: 10px; cursor: pointer; }
-.rep-fotos input, .rep-itens input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); flex: none; }
+.rep-sw { justify-content: space-between !important; gap: 10px; padding: 0 12px 0 14px; cursor: pointer; }
+.rep-sw-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+.rep-sw-l > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep-sw .switch { width: 44px; height: 26px; }
+.rep-sw .switch .track { border-radius: 13px; }
+.rep-sw .switch .track::after { top: 3px; left: 3px; width: 20px; height: 20px; }
+.rep-sw .switch input:checked + .track::after { transform: translateX(18px); }
+@media (max-width: 480px) {
+  .rep-sw { padding: 0 8px 0 10px; gap: 6px; font-size: 13px; }
+  .rep-sw .ic { display: none; }
+  .rep-sw .switch { width: 38px; height: 22px; }
+  .rep-sw .switch .track { border-radius: 11px; }
+  .rep-sw .switch .track::after { top: 2px; left: 2px; width: 18px; height: 18px; }
+  .rep-sw .switch input:checked + .track::after { transform: translateX(16px); }
+}
 .report { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: clamp(16px, 4vw, 40px); }
 .rcab { display: flex; align-items: center; gap: 14px; background: var(--surface-2); border: 1px solid var(--line); border-left: 6px solid var(--a); border-radius: 16px; padding: 16px 18px; }
 .rcab .app-ic { width: 52px; height: 52px; flex: none; color: var(--ink); }
@@ -1830,6 +1849,10 @@ textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh;
 /* 1.104.0: fechado, o escolhido ou o escrito ao lado do título, numa linha (o data-val do título) */
 .field.dobravel.shut > .lbl[data-val]::before { content: "· " attr(data-val); order: 1; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 500; }
 .field.dobravel.shut > :not(.lbl) { display: none !important; }
+/* 1.165.0 (padrão do GerencIA): linha fina separando campos fixos (como Nome) dos campos dobráveis */
+.dlg-b .form > .fixo-ini { border-top: 1px solid var(--line); padding-top: 14px; }
+.dlg-b .form > .fixo-fim { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.dlg-b .form > .imp-field + .fixo-ini { border-top: 0; padding-top: 0; }
 .field > label:has(> .ot-ic), .field > .lbl:has(> .ot-ic) { display: flex; align-items: center; gap: 8px; }
 .chip > .ic.sm + span { min-width: 0; }
 /* Salvar e adicionar outro e Salvar: lado a lado, do mesmo tamanho, no celular */
@@ -1999,25 +2022,44 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
    estreito (menos de 380 px), no lugar deles, o ⋯ (a janela com o − e o +) */
 .iacts.durs { gap: 4px; }
 .iacts.durs .ia-b { color: var(--tag-text); border-color: color-mix(in srgb, var(--tag) 45%, var(--line-2)); }
+.iacts.durs .iv-btn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 6px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.iacts.durs .iv-btn:active { background: var(--tag-soft); }
 .iacts .iv { display: grid; gap: 4px; justify-items: center; text-align: center; min-width: 86px; }
 .iacts .iv .val { font: 600 19px/1 var(--font-c); white-space: nowrap; }
 .iacts .iv .qty { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .iacts .iv .ate.fim { color: var(--danger, #e5484d); font-weight: 600; }
 .ia-b.ia-dmenu { display: none; }
-@media (max-width: 379px) {
-  .iacts.durs > [data-act="dur-menos"], .iacts.durs > [data-act="dur-mais"] { display: none; }
-  .ia-b.ia-dmenu { display: inline-flex; }
-  .ia-li .iacts .iv { min-width: 76px; }
+.ia-b.ia-subst .ia-t { display: none; }
+.ia-b.ia-subst { width: 40px; padding: 0; margin-left: 2px; }
+@media (min-width: 1000px) {
+  .ia-b.ia-subst { width: auto; padding: 0 12px; }
+  .ia-b.ia-subst .ia-t { display: inline; }
 }
-/* a janela do ⋯ de um consumível: o − e o + grandes, em volta da duração */
-.linha-dur { padding: 6px 18px 22px; }
-.linha-dur .help { margin: 0 0 12px; text-align: center; }
+@media (max-width: 420px) {
+  .iacts.durs .ia-b { width: 36px; min-width: 36px; height: 36px; }
+  .iacts.durs .iv { min-width: 74px; }
+}
+@media (max-width: 379px) {
+  .iacts.durs > [data-act="dur-menos"], .iacts.durs > [data-act="dur-mais"], .iacts.durs:not(.sem-dur) > .ia-subst { display: none; }
+  .ia-b.ia-dmenu { display: inline-flex; }
+  .ia-li .iacts .iv { min-width: 72px; }
+}
+/* a janela da duração de um consumível: −/+, saltos (±7/±30), prontas, campo livre e Substituir */
+.linha-dur { padding: 6px 18px 22px; display: grid; gap: 14px; }
+.linha-dur .help { margin: 0; text-align: center; }
 .iacts.durs.grande { justify-content: center; gap: 18px; margin: 0; }
 .iacts.durs.grande .ia-b { width: 56px; height: 56px; }
 .iacts.durs.grande .ia-b .ic { width: 24px; height: 24px; }
 .iacts.durs.grande .iv { min-width: 120px; }
 .iacts.durs.grande .iv .val { font-size: 28px; }
 .iacts.durs.grande .iv .qty { font-size: 15px; }
+.dur-saltos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.dur-saltos .btn { padding: 0 4px; min-height: 38px; font-size: 13.5px; }
+.dur-prontas { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.dur-prontas .chip.on { background: var(--tag-soft); border-color: var(--tag); color: var(--tag-text); font-weight: 600; }
+.dur-livre { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: stretch; }
+.dur-livre .input { min-width: 0; }
+.dur-subst-wrap { padding-top: 6px; border-top: 1px solid var(--line); }
 /* no celular, o Pôr à venda só com o ícone e o Vendido, o Alterar venda e o Tirar da venda no ⋯ (a janela da linha);
    a partir de 1000 px, os botões com o nome, e numa lista com algum à venda, todos na largura dos três (os valores alinham) */
 .ia-b.ia-lg { display: none; }

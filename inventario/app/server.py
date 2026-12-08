@@ -96,6 +96,7 @@ FIPE_FILE = os.path.join(DATA_DIR, "fipe.json")  # 1.114.0: a Tabela FIPE de cad
 FIPE_DIAS = 7
 PAR_FILE = os.path.join(DATA_DIR, "pareceres.json")  # 1.103.0: o parecer da IA de cada consumível (não entra no inventário)
 REC_FILE = os.path.join(DATA_DIR, "recursos.json")  # os recursos de cada equipamento, ditos pela IA (não entra no inventário)
+MERC_FILE = os.path.join(DATA_DIR, "precos_mercado.json")  # 1.165.0: preço médio de venda de usados no Brasil, pela IA (não entra no inventário)
 APPS_FILE = os.path.join(DATA_DIR, "apps.json")  # os apps usados nos celulares, pelo sensor Último app usado (não entra no inventário)
 PHOTOS_DIR = os.path.join(DATA_DIR, "photos")
 THUMBS_DIR = os.path.join(DATA_DIR, "thumbs")
@@ -133,6 +134,7 @@ BENS_CATS = ("imoveis", "veiculos")  # os bens fora de casa (casa, terreno, carr
 # (os Recursos de cada equipamento, que a IA diz)
 FIXED_CATS = ("eletronicos", "utilidades", "veiculos")
 REC_CATS = ("eletronicos", "utilidades", "veiculos")
+MERC_CATS = FIXED_CATS  # 1.165.0: categorias fixas da lista em lote de Pesquisas da IA › Preços de mercado
 SAFE_CAT = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")
 SAFE_FILE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(?:jpe?g|png|webp)")
 SAFE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,80}")
@@ -2236,8 +2238,8 @@ def r_economia_fazer(h, query):
     body = h.read_body() or {}
     it = economia_consumivel(str(body.get("item") or ""))
     acao = body.get("acao")
-    if acao not in ("lista", "repor"):
-        raise ApiError(400, "acao vale lista ou repor.")
+    if acao not in ("lista", "repor", "tirar_lista", "tirar_repor"):
+        raise ApiError(400, "acao vale lista, repor, tirar_lista ou tirar_repor.")
     pedido = {"nome": it["name"], "acao": acao}
     if acao == "lista" and isinstance(body.get("lista"), str) and body["lista"].strip():
         pedido["lista"] = " ".join(body["lista"].split())[:60]  # com várias listas prontas lá, a escolhida na tela
@@ -4676,6 +4678,293 @@ def par_lote_start(body: dict) -> dict:
     return {"id": jid}
 
 
+# ---------- Preço de mercado (usado no Brasil; 1.165.0): na ficha de qualquer item da casa ou bem, e em lote em
+# Pesquisas da IA › Preços de mercado (para as categorias fixas: Eletrônicos, Utilidades e Veículos). Fica guardado até
+# o item mudar (nome ou detalhes), como os Recursos e os Pareceres; nunca altera o valor do item sozinho.
+MERC_LOCK = threading.Lock()
+MERC_LOTE_MAX = 200
+MOCK_MERC = {"produto": "Produto de exemplo", "preco_medio": 450.0, "preco_min": 350.0, "preco_max": 580.0,
+             "resumo": "Média de anúncios de usados em bom estado no Brasil.",
+             "fontes": [{"url": "https://www.exemplo.com.br/usados", "titulo": "Anúncios de usados"}]}
+
+
+def _merc_num(v):
+    """Lê um valor em reais devolvido pela IA (número ou texto como «R$ 1.250,50»); fora de 0..100M, None."""
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, (int, float)):
+        n = float(v)
+    else:
+        s = re.sub(r"[^0-9.,]", "", str(v))
+        if not s:
+            return None
+        if "," in s and "." in s:
+            s = s.replace(".", "").replace(",", ".") if s.rfind(",") > s.rfind(".") else s.replace(",", "")
+        elif "," in s:
+            s = s.replace(",", ".") if len(s.rsplit(",", 1)[1]) <= 2 else s.replace(",", "")
+        elif s.count(".") > 1:
+            s = s.replace(".", "")
+        try:
+            n = float(s)
+        except ValueError:
+            return None
+    return round(n, 2) if 0 < n <= 100_000_000 else None
+
+
+def merc_prompt(it: dict) -> str:
+    details = " ".join(str(it.get("details") or "").split())[:400]
+    cat = STORE.cat_map().get(it.get("cat")) or ""
+    return "\n".join(filter(None, [
+        "Você pesquisa o preço médio de mercado para venda de produtos usados no Brasil.",
+        f"Produto: {it.get('name') or ''}",
+        f"Detalhes: {details}" if details else "",
+        f"Categoria: {cat}" if cat and cat != "Outros" else "",
+        f"Hoje é {news_today().isoformat()}.",
+        "",
+        "Use a busca na web agora: procure anúncios reais de venda deste produto USADO no Brasil (Mercado Livre, OLX, "
+        "Enjoei, Webmotors para veículos, lojas de seminovos), como estão hoje. Não use só o que você lembra.",
+        "Estime o preço médio de mercado para venda como usado em bom estado no Brasil, em reais (BRL):",
+        '- "preco_medio": número (ex.: 450 ou 1250.5), o valor médio de venda de usados no Brasil.',
+        '- "preco_min" e "preco_max": números, a faixa típica de anúncios de usados em bom estado.',
+        '- "resumo": 1 ou 2 frases curtas em português do Brasil sobre os anúncios encontrados (estado considerado e se achou o modelo exato ou parecido).',
+        '- "fontes": até 4 páginas usadas, cada uma com "url" e "titulo".',
+        "Sem saber o modelo exato, pesquise a linha mais comum dele e diga isso no resumo. Não invente preços nem páginas.",
+        "Responda somente com um objeto JSON, sem texto antes ou depois:",
+        '{"produto": "o produto pesquisado", "preco_medio": 0, "preco_min": 0, "preco_max": 0, "resumo": "", "fontes": [{"url": "", "titulo": ""}]}',
+        'Se não conseguir usar a busca na web, responda apenas {"erro": "sem_busca"}.',
+    ]))
+
+
+def merc_clean(data) -> dict:
+    if not isinstance(data, dict):
+        data = {}
+    linha = lambda v, n: " ".join(str(v or "").split())[:n]  # noqa: E731
+    medio = _merc_num(data.get("preco_medio") if data.get("preco_medio") is not None else (data.get("media") if data.get("media") is not None else data.get("valor_medio")))
+    pmin = _merc_num(data.get("preco_min") if data.get("preco_min") is not None else data.get("minimo"))
+    pmax = _merc_num(data.get("preco_max") if data.get("preco_max") is not None else data.get("maximo"))
+    if pmin is not None and pmax is not None and pmin > pmax:
+        pmin, pmax = pmax, pmin
+    if medio is None and pmin is not None and pmax is not None:
+        medio = round((pmin + pmax) / 2, 2)
+    fontes = []
+    for f in data.get("fontes") if isinstance(data.get("fontes"), list) else []:
+        u = _fix_url(f.get("url") if isinstance(f, dict) else f)
+        if u and u not in [x["url"] for x in fontes]:
+            fontes.append({"url": u, "site": site_of(u), "titulo": linha(f.get("titulo") if isinstance(f, dict) else "", 120)})
+    return {"produto": linha(data.get("produto"), 200), "preco_medio": medio, "preco_min": pmin, "preco_max": pmax,
+            "resumo": str(data.get("resumo") or "").strip()[:500], "fontes": fontes[:4]}
+
+
+def ai_find_merc(it: dict, entity: str) -> dict:
+    prompt = merc_prompt(it)
+    with AiCall("mercado", "ai_task.simulado" if AI_MOCK else entity, prompt) as call:
+        if AI_MOCK:
+            time.sleep(0.3)
+            data = MOCK_MERC
+            call.answer(data)
+        else:
+            raw = ai_call_text("InventarIA: preço de mercado", prompt, entity)
+            call.answer(str(raw or "") if not isinstance(raw, dict) else raw)
+            try:
+                data = raw if isinstance(raw, dict) else extract_json(raw)
+            except ApiError:
+                call.result = "formato"
+                log.info("mercado: resposta da IA fora do formato: %s", " ".join(str(raw or "").split())[:400])
+                raise ApiError(502, "A IA respondeu fora do formato. Tente de novo.") from None
+            if isinstance(data, dict) and data.get("erro"):
+                call.result = "sem_busca"
+                raise ApiError(502, "A IA não usou a busca na web. " + SEARCH_HOWTO)
+    found = merc_clean(data)
+    if not found["preco_medio"]:
+        raise ApiError(502, "A IA não achou o preço de usado deste item. Ponha a marca e o modelo no nome ou nos detalhes e tente de novo.")
+    return found
+
+
+def merc_of(iid: str) -> dict:
+    """O preço de mercado guardado de um item (vazio quando o item mudou depois)."""
+    it = STORE.item(iid)
+    d = read_json(MERC_FILE, None)
+    m = d.get(iid) if isinstance(d, dict) else None
+    if not it or not isinstance(m, dict) or m.get("sig") != item_sig(it) or not m.get("preco_medio"):
+        return {}
+    return {k: v for k, v in m.items() if k != "sig"}
+
+
+def merc_save(iid: str, found: dict) -> dict:
+    with MERC_LOCK:
+        d = read_json(MERC_FILE, None)
+        d = {k: v for k, v in (d if isinstance(d, dict) else {}).items() if STORE.item(k)}
+        it = STORE.item(iid)
+        d[iid] = {"at": now_iso(), "sig": item_sig(it) if it else "", **found}
+        write_json_atomic(MERC_FILE, d)
+        return {k: v for k, v in d[iid].items() if k != "sig"}
+
+
+def merc_dismiss(iid: str) -> dict:
+    """Apaga o preço de mercado guardado de um item (e dos iguais em outros cômodos)."""
+    it = merc_item(iid)
+    ids = set(news_group_ids(it["id"])) if it.get("cat") in MERC_CATS else {it["id"]}
+    with MERC_LOCK:
+        d = read_json(MERC_FILE, None)
+        if isinstance(d, dict) and any(k in d for k in ids):
+            write_json_atomic(MERC_FILE, {k: v for k, v in d.items() if k not in ids})
+    return {}
+
+
+def merc_clear() -> dict:
+    """Apaga os preços de mercado guardados e para as pesquisas em andamento."""
+    need_ai_on()
+    for jid, job in list(WEB_JOBS.items()):
+        if job.get("kind") in ("mercado", "merc-lote"):
+            job.update(cancelled=True, cleared=True)
+            WEB_JOBS.pop(jid, None)
+    with MERC_LOCK:
+        write_json_atomic(MERC_FILE, {})
+    return {}
+
+
+def merc_item(iid: str) -> dict:
+    need_ai_on()
+    it = STORE.item(str(iid or ""))
+    if not it:
+        raise ApiError(404, "Item não encontrado.")
+    if STORE.is_cons(it["room"]):
+        raise ApiError(400, "O Preço de mercado não vale para consumíveis.")
+    return it
+
+
+def pesquisar_mercado(iid: str) -> dict:
+    it = merc_item(iid)
+    if not SUPERVISOR_TOKEN and not AI_MOCK:
+        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+    return merc_save(it["id"], ai_find_merc(it, search_entity()))
+
+
+def _merc_job_run(jid: str, iid: str):
+    job = WEB_JOBS[jid]
+    try:
+        found = pesquisar_mercado(iid)
+        if not job.get("cancelled"):
+            job.update(stage="done", msg="", mercado=found)
+    except ApiError as e:
+        job.update(stage="error", msg=e.msg)
+    except Exception:  # noqa: BLE001
+        log.exception("mercado")
+        job.update(stage="error", msg="Não deu para pesquisar o preço agora. Tente de novo em instantes.")
+
+
+def merc_job_start(body: dict) -> dict:
+    it = merc_item(body.get("item"))
+    if not SUPERVISOR_TOKEN and not AI_MOCK:
+        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+    web_jobs_cleanup()
+    jid = secrets.token_hex(8)
+    with WEB_LOCK:
+        WEB_JOBS[jid] = {"stage": "busy", "msg": "Pesquisando preço de mercado…", "results": [], "at": time.time(), "kind": "mercado"}
+    threading.Thread(target=_merc_job_run, args=(jid, it["id"]), daemon=True).start()
+    return {"id": jid}
+
+
+def merc_overview() -> dict:
+    """Os itens das categorias fixas (Eletrônicos, Utilidades e Veículos) com o preço de mercado guardado de cada um."""
+    need_ai_on()
+    d = read_json(MERC_FILE, None)
+    d = d if isinstance(d, dict) else {}
+    vis = visible_data(consumiveis=False)[1]
+    itens, grupos = {}, {}
+    for it in vis:
+        if it.get("cat") in MERC_CATS:
+            m = d.get(it["id"])
+            ok = isinstance(m, dict) and m.get("sig") == item_sig(it) and m.get("preco_medio")
+            itens[it["id"]] = {"preco_medio": m["preco_medio"], "preco_min": m.get("preco_min"), "preco_max": m.get("preco_max"), "at": m.get("at")} if ok else None
+            grupos[it["id"]] = news_group_key(it)
+    job = next(({"id": j, "stage": v["stage"], "msg": v["msg"], "progress": v.get("progress")}
+                for j, v in WEB_JOBS.items() if v.get("kind") == "merc-lote" and v["stage"] == "busy" and not v.get("cancelled")), None)
+    return {"itens": itens, "grupos": grupos, "job": job}
+
+
+def _merc_lote_run(jid: str, grupos: list[list[dict]]):
+    job = WEB_JOBS[jid]
+    feitos = erros = 0
+    total = len(grupos)
+    try:
+        for n, ms in enumerate(grupos):
+            if job.get("cancelled"):
+                break
+            ativos = [STORE.item(m["id"]) for m in ms]
+            ativos = [it for it in ativos if it and not STORE.is_cons(it["room"])]
+            if not ativos:
+                continue
+            it = ativos[0]
+            job["progress"] = {"feitos": n, "total": total, "atual": it["name"]}
+            job["msg"] = f"Pesquisando {n + 1} de {total}: {it['name']}"
+            try:
+                found = ai_find_merc(it, search_entity())
+                for m in ativos:
+                    merc_save(m["id"], found)
+            except ApiError as e:
+                if is_quota(e.msg) or "busca na web" in e.msg or e.status in (409, 503):
+                    raise
+                erros += 1
+                continue
+            feitos += 1
+        job.update(stage="done", msg="", summary={"pesquisados": feitos, "erros": erros, "total": total},
+                   progress={"feitos": total, "total": total, "atual": ""})
+    except ApiError as e:
+        job.update(stage="error", msg=(f"{feitos} {'pesquisado' if feitos == 1 else 'pesquisados'} antes de parar. " if feitos else "") + e.msg,
+                   summary={"pesquisados": feitos, "erros": erros, "total": total})
+    except Exception:  # noqa: BLE001
+        log.exception("preços de mercado")
+        job.update(stage="error", msg="Não deu para pesquisar agora. Tente de novo em instantes.",
+                   summary={"pesquisados": feitos, "erros": erros, "total": total})
+
+
+def merc_lote_start(body: dict) -> dict:
+    """Pesquisar vários: {itens: [ids]} os escolhidos, ou sem itens os das categorias fixas que ainda não têm preço."""
+    need_ai_on()
+    if not SUPERVISOR_TOKEN and not AI_MOCK:
+        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+    with WEB_LOCK:
+        for j, v in WEB_JOBS.items():
+            if v.get("kind") == "merc-lote" and v["stage"] == "busy" and not v.get("cancelled"):
+                return {"id": j}
+    vis_ids = {it["id"] for it in visible_data(consumiveis=False)[1]}
+    elegiveis = [it for it in STORE.sorted_items() if it["id"] in vis_ids and it.get("cat") in MERC_CATS]
+    grupos_map = {}
+    for it in elegiveis:
+        grupos_map.setdefault(news_group_key(it), []).append(it)
+    pedidos = body.get("itens")
+    if pedidos is None:
+        todo = []
+        for ms in grupos_map.values():
+            tem = next((m for m in (merc_of(x["id"]) for x in ms) if m), None)
+            if not tem:
+                todo.append(ms)
+                continue
+            copia = {k: tem[k] for k in ("produto", "preco_medio", "preco_min", "preco_max", "resumo", "fontes") if k in tem}
+            for x in ms:
+                if not merc_of(x["id"]):
+                    merc_save(x["id"], copia)
+        if not todo:
+            raise ApiError(400, "Todos os itens já têm preço de mercado.")
+    else:
+        if not isinstance(pedidos, list) or not all(isinstance(x, str) for x in pedidos):
+            raise ApiError(400, "Mande os itens numa lista.")
+        quer = set(pedidos)
+        todo = [ms for ms in grupos_map.values() if any(x["id"] in quer for x in ms)]
+        if not todo:
+            raise ApiError(400, "Escolha pelo menos um item.")
+    if len(todo) > MERC_LOTE_MAX:
+        raise ApiError(400, f"Até {MERC_LOTE_MAX} de uma vez.")
+    web_jobs_cleanup()
+    jid = secrets.token_hex(8)
+    with WEB_LOCK:
+        WEB_JOBS[jid] = {"stage": "busy", "msg": "Começando…", "results": [], "at": time.time(), "kind": "merc-lote",
+                         "progress": {"feitos": 0, "total": len(todo), "atual": ""}}
+    threading.Thread(target=_merc_lote_run, args=(jid, todo), daemon=True).start()
+    return {"id": jid}
+
+
 # ---------- Novidades › Eletrônicos (1.65.0): os recursos de todos os eletrônicos. Conferir novidades › Só eletrônicos
 # (1.68.0, na conferência das novidades) busca os que ainda não têm (ou que mudaram depois); o mesmo equipamento em
 # vários cômodos é uma busca só, guardada em todos.
@@ -6605,6 +6894,31 @@ def r_rec_all_get(h, query):
     h.send_json(rec_overview())
 
 
+def r_merc_get(h, query):
+    h.send_json(merc_of(merc_item((query.get("item") or [""])[0])["id"]))
+
+
+def r_merc_start(h, query):
+    h.send_json(merc_job_start(h.read_body()), 202)
+
+
+def r_merc_status(h, jid, query):
+    job = web_job(jid)
+    h.send_json({"stage": job["stage"], "msg": job["msg"], "mercado": job.get("mercado"), "progress": job.get("progress"), "summary": job.get("summary")})
+
+
+def r_merc_todos(h, query):
+    h.send_json(merc_overview())
+
+
+def r_merc_lote(h, query):
+    h.send_json(merc_lote_start(h.read_body()), 202)
+
+
+def r_merc_del(h, query):
+    h.send_json(merc_clear() if (query.get("todos") or [""])[0] == "1" else merc_dismiss((query.get("item") or [""])[0]))
+
+
 
 
 
@@ -6720,18 +7034,28 @@ def r_settings_put(h, query):
 def r_relatorio_pdf(h, query):
     """Mais > Relatório > Baixar PDF: o relatório do inventário como arquivo (o app do Home Assistant no Android não imprime
     a página). fotos=0 sem as fotos (o Mostrar fotos da tela); itens=0 sem as tabelas de cada cômodo (o Mostrar itens);
-    cor e tinta: a cor do app e a do texto em destaque."""
+    consumiveis=1 inclui os consumíveis (contagem, gráfico por categoria e tabela); cor e tinta: a cor do app e a do texto em destaque."""
     um = lambda k, padrao="": (query.get(k) or [padrao])[0]  # noqa: E731
     fotos, itens = um("fotos", "1") != "0", um("itens", "1") != "0"
+    com_cons = um("consumiveis", "0") == "1" and consumiveis_enabled()
     with STORE.lock:
-        rooms, items = visible_data(consumiveis=False)  # o relatório é do patrimônio: sem os consumíveis
+        rooms, items = visible_data(consumiveis=False)  # o relatório do patrimônio
+        cons_room, cons_items, cons_cats = None, [], {}
+        if com_cons:
+            t_rooms, t_items = visible_data(consumiveis=True)
+            cons_room = next((r for r in t_rooms if r.get("kind") == "consumiveis"), None)
+            if cons_room:
+                cons_items = [i for i in t_items if i.get("room") == cons_room["id"] and not i.get("archived")]
+            cons_cats = STORE.cat_map("consumiveis")
         rooms, items, cats, cores = json.loads(json.dumps(rooms)), json.loads(json.dumps(items)), STORE.cat_map(), STORE.cat_cores()
+        cons_room, cons_items = json.loads(json.dumps(cons_room)), json.loads(json.dumps(cons_items))
     hoje = deprec_enabled()
     if hoje:  # o valor de hoje, só no relatório (a cópia): o gravado não muda
         taxas = gerencia_taxas()
         for it in items:
             it["value"] = round(item_hoje(it, taxas), 2)
-    d = relatorio.dados(rooms, items, cats, zonas=zones_enabled(), fotos=fotos, hoje=hoje, cores=cores, itens=itens)
+    d = relatorio.dados(rooms, items, cats, zonas=zones_enabled(), fotos=fotos, hoje=hoje, cores=cores, itens=itens,
+                        consumiveis=cons_items if com_cons else None, cons_room=cons_room, cons_cats=cons_cats)
 
     def ler(nome):
         if not nome or not SAFE_FILE.fullmatch(nome):
@@ -7247,6 +7571,13 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/parecer", r_par_start),
     ("GET", r"/api/parecer/([a-f0-9]{16})", r_par_status),
     ("DELETE", r"/api/parecer/([a-f0-9]{16})", r_news_cancel),
+    ("GET", r"/api/mercado/todos", r_merc_todos),  # 1.165.0: Pesquisas da IA › Preços de mercado
+    ("POST", r"/api/mercado/lote", r_merc_lote),
+    ("GET", r"/api/mercado", r_merc_get),
+    ("POST", r"/api/mercado", r_merc_start),
+    ("DELETE", r"/api/mercado", r_merc_del),
+    ("GET", r"/api/mercado/([a-f0-9]{16})", r_merc_status),
+    ("DELETE", r"/api/mercado/([a-f0-9]{16})", r_news_cancel),
     ("GET", r"/api/recursos", r_rec_get),
     ("GET", r"/api/recursos/todos", r_rec_all_get),  # 1.65.0: Novidades › Eletrônicos
     ("POST", r"/api/recursos", r_rec_start),

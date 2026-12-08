@@ -9,7 +9,7 @@
 - a janela do item sem o Conversar (o dono: "tirar a opção de conversa lá de cima");
 - no Catalogar itens com IA, a Zona embaixo do Cômodo e fechando pelo título;
 - no Agora, o Abrir tudo e o Fechar tudo dos cartões (o dono: "opção para abrir e retrair tudo aqui")."""
-from e2e_lib import OVERFLOW, main
+from e2e_lib import OVERFLOW, adicionar, main
 
 ATIVO = """(() => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
   if (!a || a === document.body) return null; const s = getComputedStyle(a);
@@ -57,16 +57,12 @@ async def body(r, p):
     await pg.hover(".menu-list li:not(.na-lateral) .menu-row")
     r.eq(await pg.evaluate(PINTA, ".menu-list li:not(.na-lateral) .menu-row"), antes, "a linha do Mais não muda ao passar o mouse")
     await r.open(pg, "#/", ".tag")
-    for sel in ('.top-actions [data-act="item-new"]', '.top-actions [data-act="catalog"]', ".chat-top", ".homesearch .input"):
+    for sel in ('.top-actions [data-act="add-menu"]', ".chat-top", ".homesearch .input"):
         antes = await pg.evaluate(PINTA, sel)
         await pg.hover(sel)
         await pg.wait_for_timeout(200)
         r.eq(await pg.evaluate(PINTA, sel), antes, f"{sel}: nada muda ao passar o mouse")
     await pg.mouse.move(5, 5)
-
-    # -- o Catalogar do alto na cor do app, como o Conversar
-    cat = await pg.evaluate("(() => { const c = getComputedStyle(document.querySelector('.top-actions [data-act=\"catalog\"]')), t = getComputedStyle(document.querySelector('.chat-top')); return [c.backgroundColor === t.backgroundColor, c.color === t.color, c.borderTopColor]; })()")
-    r.eq(cat, [True, True, "rgba(0, 0, 0, 0)"], "o Catalogar com o fundo e o texto do Conversar, sem contorno")
 
     # -- o Agora: o Abrir tudo e o Fechar tudo dos cartões
     dt = pg.locator(".home-busca .dobrar-tudo")  # 1.148.0: ao lado do Procurar
@@ -91,7 +87,7 @@ async def body(r, p):
     else:
         r.eq(await pg.locator("#zones .ssum .dobrar-tudo + .sel-go").count(), 1, "o Fechar tudo logo antes do Selecionar")
     r.eq(await pg.locator(".rhead .btn").count(), 0, "embaixo do nome, nenhum botão (o Editar cômodo é o lápis da lista de Cômodos)")
-    r.eq([await pg.get_attribute('.top-actions [data-act="item-new"]', "data-room"), await pg.get_attribute('.top-actions [data-act="catalog"]', "data-room")], ["sala", "sala"], "no alto, o Adicionar item e o Catalogar com o cômodo")
+    r.eq(await pg.get_attribute('.top-actions [data-act="add-menu"]', "data-room"), "sala", "no alto, o Adicionar item com o cômodo")
     dt = pg.locator("#view .dobrar-tudo")
     if await pg.locator("#view section.zone > .zone-h").count():
         r.check(await dt.is_visible(), "o Abrir tudo e o Fechar tudo dos grupos")
@@ -107,9 +103,9 @@ async def body(r, p):
     r.eq(await pg.locator('dialog.sheet .dlg-h [data-act="chat"]').count(), 0, "a janela do item sem o Conversar no alto")
     await pg.keyboard.press("Escape")
 
-    # -- o Catalogar: a Zona embaixo do Cômodo, fechando pelo título
+    # -- o Catalogar: a Zona embaixo do Cômodo, fechando pelo título (dentro do menu Adicionar)
     await r.open(pg, "#/c/quarto", ".rhead")
-    await pg.click('.top-actions [data-act="catalog"]')
+    await adicionar(pg, "catalog")
     await pg.wait_for_selector("#c-zone")
     pos = await pg.evaluate("(() => { const c = document.querySelector('#c-room').closest('.field').getBoundingClientRect(), z = document.querySelector('#c-zone').closest('.field'); return [z.getBoundingClientRect().top >= c.bottom - 1, z.classList.contains('dobravel')]; })()")
     r.eq(pos, [True, True], "a Zona embaixo do Cômodo, e ela fecha")

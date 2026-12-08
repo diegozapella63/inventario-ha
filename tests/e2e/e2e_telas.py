@@ -12,7 +12,7 @@ DIALOGS = [
     # 1.138.0: o Adicionar item e o Catalogar do alto no computador; no celular, o + da barra (o adicionar do e2e_lib)
     ("item-novo", "#/c/escritorio", lambda pg: adicionar(pg), "#f-name"),
     ("bem-novo", "#/bens", '.mscreen [data-act="item-new"]', "#f-name"),
-    ("consumivel-novo", "#/consumiveis", ".tabbar .plus:visible, .top-actions [data-act='item-new']:visible", "#f-name"),
+    ("consumivel-novo", "#/consumiveis", ".tabbar .plus:visible, .top-actions [data-act='add-menu']:visible", "#f-name"),
     ("editar-item", "#/i/esc-001", 'dialog.sheet [data-act="item-edit"].primary', "#f-name"),
     ("catalogar", "#/c/quarto", lambda pg: adicionar(pg, "catalog"), '[data-ct="upload"]'),
     ("falar", "#/", ".mic-top", ".voice"),

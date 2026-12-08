@@ -764,6 +764,74 @@
       ST.rec = { ...(ST.rec || {}), [j.item]: rec };
       return { stage: "done", msg: "", rec };
     }
+    // 1.165.0: Preços de mercado (venda de usados no Brasil)
+    const MERC_CATS = ["eletronicos", "utilidades", "veiculos"];
+    const mercEx = (it) => {
+      const base = Math.max(50, Math.round((+it.value || 450) * 0.65));
+      return { produto: it.name, preco_medio: base, preco_min: Math.round(base * 0.8), preco_max: Math.round(base * 1.25),
+        resumo: `Exemplo da prévia: no Home Assistant, a IA pesquisa anúncios de ${it.name} usado no Brasil.`, fontes: [], at: new Date().toISOString() };
+    };
+    const mercDe = () => d.items.filter((i) => { const r = d.rooms.find((x) => x.id === i.room); return (!r || r.kind !== "consumiveis") && MERC_CATS.includes(i.cat); });
+    if (method === "GET" && path.startsWith("api/mercado?item=")) {
+      aiOff();
+      return (ST.merc || {})[decodeURIComponent(path.slice("api/mercado?item=".length))] || {};
+    }
+    if (method === "POST" && path === "api/mercado") {
+      aiOff();
+      const it = d.items.find((i) => i.id === body.item);
+      if (!it) fail("Item não encontrado.", 404);
+      const id = Math.random().toString(16).slice(2, 10).padEnd(8, "0") + Math.random().toString(16).slice(2, 10).padEnd(8, "0");
+      ST.jobs.set(id, { at: Date.now(), item: it.id, merc: true });
+      return { id };
+    }
+    if (method === "GET" && path === "api/mercado/todos") {
+      aiOff();
+      const lj = [...ST.jobs.entries()].find(([, j]) => j.mercLote && j.feitos < j.mercLote.length);
+      const itens = {}, grupos = {};
+      for (const i of mercDe()) {
+        const x = (ST.merc || {})[i.id];
+        itens[i.id] = x ? { preco_medio: x.preco_medio, preco_min: x.preco_min, preco_max: x.preco_max, at: x.at } : null;
+        grupos[i.id] = groupKey(i);
+      }
+      return { itens, grupos, job: lj ? { id: lj[0], stage: "busy", msg: "Pesquisando…", progress: null } : null };
+    }
+    if (method === "POST" && path === "api/mercado/lote") {
+      aiOff();
+      const list = mercDe();
+      const ids = body.itens ? list.filter((i) => body.itens.includes(i.id)).map((i) => i.id) : list.filter((i) => !(ST.merc || {})[i.id]).map((i) => i.id);
+      if (!ids.length) fail(body.itens ? "Escolha pelo menos um item." : "Todos os itens já têm preço de mercado.");
+      const id = Math.random().toString(16).slice(2, 10).padEnd(8, "0") + Math.random().toString(16).slice(2, 10).padEnd(8, "0");
+      ST.jobs.set(id, { at: Date.now(), mercLote: ids, feitos: 0 });
+      return { id };
+    }
+    if (method === "DELETE" && path === "api/mercado?todos=1") { ST.merc = {}; return {}; }
+    if (method === "DELETE" && path.startsWith("api/mercado?item=")) {
+      const { [decodeURIComponent(path.slice("api/mercado?item=".length))]: _fora, ...resto } = ST.merc || {};
+      ST.merc = resto;
+      return {};
+    }
+    if ((m = path.match(/^api\/mercado\/([a-f0-9]+)$/)) && (ST.jobs.get(m[1]) || {}).mercLote) {
+      const j = ST.jobs.get(m[1]);
+      if (method === "DELETE") { ST.jobs.delete(m[1]); return { ok: true }; }
+      const n = Math.min(j.mercLote.length, Math.floor((Date.now() - j.at) / 900));
+      for (const iid of j.mercLote.slice(j.feitos, n)) { const it = d.items.find((i) => i.id === iid); if (it) ST.merc = { ...(ST.merc || {}), [iid]: mercEx(it) }; }
+      j.feitos = n;
+      if (n < j.mercLote.length) {
+        const it = d.items.find((i) => i.id === j.mercLote[n]);
+        return { stage: "busy", msg: `Pesquisando ${n + 1} de ${j.mercLote.length}: ${it ? it.name : ""}`, progress: { feitos: n, total: j.mercLote.length, atual: it ? it.name : "" } };
+      }
+      return { stage: "done", msg: "", summary: { pesquisados: n, erros: 0, total: n }, progress: { feitos: n, total: n, atual: "" } };
+    }
+    if ((m = path.match(/^api\/mercado\/([a-f0-9]+)$/))) {
+      const j = ST.jobs.get(m[1]);
+      if (method === "DELETE") { ST.jobs.delete(m[1]); return { ok: true }; }
+      if (!j) fail("Esta pesquisa terminou. Pesquise de novo.", 404);
+      if (Date.now() - j.at < 1200) return { stage: "busy", msg: "Pesquisando preço de mercado…" };
+      const it = d.items.find((i) => i.id === j.item) || { name: "Item", value: 450 };
+      const mercado = mercEx(it);
+      ST.merc = { ...(ST.merc || {}), [j.item]: mercado };
+      return { stage: "done", msg: "", mercado };
+    }
     if (method === "POST" && path === "api/news") {
       aiOff();
       const it = d.items.find((i) => i.id === body.item);

@@ -125,15 +125,21 @@ async def body(r, p):
     r.eq(await pg.evaluate("document.activeElement.dataset.act + ':' + document.activeElement.dataset.i"), "viewer-room:0", "Esc fecha a foto e o foco volta para ela na fileira")
 
     # -- cadastro: Tab não sai, Ctrl+Enter no texto dos detalhes, foco de volta
-    await pg.focus('.top-actions [data-act="item-new"]')
+    await pg.focus('.top-actions [data-act="add-menu"]')
     await pg.keyboard.press("Enter")
+    await pg.wait_for_selector('[data-go="item"], #f-name')
+    if await pg.locator('[data-go="item"]').count():
+        await pg.click('[data-go="item"]')
     await pg.wait_for_selector("#f-name")
     (o1, i1), (o2, i2) = await walk_tab(pg, 30), await walk_tab(pg, 30, back=True)
     r.check(not o1 + o2 and i1 + i2 >= 55, f"Tab e Shift+Tab no cadastro não vão para a página de trás ({(o1 + o2)[:2]}, {i1 + i2} de 60 dentro)")
     await pg.keyboard.press("Escape")
     await pg.wait_for_selector("#f-name", state="detached", timeout=4000)
-    r.eq(await pg.evaluate(ACTIVE), "item-new", "Esc sem mudar nada: o foco volta para Adicionar item")
+    r.eq(await pg.evaluate(ACTIVE), "add-menu", "Esc sem mudar nada: o foco volta para Adicionar item")
     await pg.keyboard.press("Enter")
+    await pg.wait_for_selector('[data-go="item"], #f-name')
+    if await pg.locator('[data-go="item"]').count():
+        await pg.click('[data-go="item"]')
     await pg.wait_for_function("document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)
     await pg.keyboard.type("Vela aromática")
     await pg.focus("#f-details")
@@ -148,7 +154,7 @@ async def body(r, p):
     r.check(vela is not None and vela["details"] == "Pote de vidro\nCheiro de lavanda", "Ctrl+Enter nos detalhes salva, com as duas linhas")
     await pg.wait_for_timeout(300)
     focus_after = await pg.evaluate(ACTIVE)
-    r.eq(focus_after, "item-new", "depois de salvar, o foco volta para Adicionar item")
+    r.eq(focus_after, "add-menu", "depois de salvar, o foco volta para Adicionar item")
 
     # -- Enter nos formulários de uma linha
     await r.open(pg, "#/categorias", "#p-cats")

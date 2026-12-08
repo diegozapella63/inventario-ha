@@ -32,8 +32,8 @@ class CabecalhoAjusta(unittest.TestCase):
         self.assertRegex(self.css, r"\.topbar \.mh-row > \.top-acts \{ grid-column: 2; grid-row: 1 / span 3;[^}]*flex-wrap: wrap; justify-content: flex-end;[^}]*min-width: 0; container-type: inline-size; \}")
 
     def test_sem_lugar_so_o_icone(self):
-        self.assertRegex(self.css, r"@container \(max-width: 420px\) \{[^@]*\.mh-row \.top-acts \.cat-lbl \{ display: none; \}")
-        self.assertRegex(self.js, r'aria-label="Catalogar itens com IA" title="Catalogar itens com IA">\$\{ic\("scan"\)\}<span class="cat-lbl">Catalogar itens com IA</span>')
+        self.assertRegex(self.css, r"@container \(max-width: 420px\) \{[^@]*\.top-lbl")
+        self.assertRegex(self.js, r'aria-label="Conversar com a IA" title="Conversar">\$\{ic\("chat"\)\}<span class="top-lbl">Conversar</span>')
 
 
 if __name__ == "__main__":

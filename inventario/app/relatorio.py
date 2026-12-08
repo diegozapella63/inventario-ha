@@ -70,11 +70,29 @@ def qtd(q):
     return re.sub(r"^~\s*", "", str(q if q is not None else "1")).strip() or "1"
 
 
-def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, cores=None, itens=True):
+def _dur_txt(d):
+    try:
+        n = int(d or 0)
+    except (TypeError, ValueError):
+        return ""
+    if n <= 0 or n > 3650:
+        return ""
+    prontos = {7: "1 semana", 15: "15 dias", 30: "1 mês", 90: "3 meses", 180: "6 meses", 365: "1 ano"}
+    if n in prontos:
+        return prontos[n]
+    for tam, um, varios in ((365, "ano", "anos"), (30, "mês", "meses"), (7, "semana", "semanas"), (1, "dia", "dias")):
+        if n % tam == 0:
+            q = n // tam
+            return f"{q} {um if q == 1 else varios}"
+    return f"{n} dias"
+
+
+def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, cores=None, itens=True, consumiveis=None, cons_room=None, cons_cats=None):
     """Os números do relatório. rooms e items: os que contam (sem os bens com Usar bens desligado); cats: {id: nome};
     hoje: os valores já são os de hoje, com a depreciação do GerencIA (a contagem diz); itens=False: o Mostrar itens da
-    tela desligado, sem as tabelas de cada cômodo (ficam o cabeçalho, os números e os gráficos).
-    Devolve o cabeçalho, os números, os gráficos e as seções (os cômodos na ordem da casa; os bens por último)."""
+    tela desligado, sem as tabelas de cada cômodo (ficam o cabeçalho, os números e os gráficos); consumiveis: lista de
+    consumíveis ativos quando Mostrar consumíveis está ligado.
+    Devolve o cabeçalho, os números, os gráficos e as seções (os cômodos na ordem da casa; os bens e consumíveis por último)."""
     agora = agora or datetime.now()
     ordem = sorted(rooms, key=lambda r: r.get("order") or 0)
     area = next((r for r in ordem if r.get("kind") == "bens"), None)
@@ -90,6 +108,8 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
     bens_total = tot.get(area["id"], 0) if area else 0
     casa = [i for i in items if not (area and i.get("room") == area["id"])]
     casa_total = sum(_num(i.get("value")) for i in casa)
+    cons_lista = sorted(list(consumiveis or []), key=lambda i: i.get("seq") or 0)
+    ccats = cons_cats or {}
 
     # os gráficos, como na tela Gráficos
     g_comodos = sorted(({"nome": r["name"], "tag": r.get("code") or "", "sub": plural(len(por.get(r["id"], [])), "item", "itens"),
@@ -105,6 +125,13 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
     g_cats = sorted(({"nome": cats.get(k, "Outros"), "sub": plural(n, "item", "itens"), "v": v, "n": n, **({"cor": cores[k]} if (cores or {}).get(k) else {})}
                      for k, (v, n) in ct.items()),
                     key=lambda x: (-x["v"], -x["n"]))
+    cct = {}
+    for i in cons_lista:
+        k = i.get("cat") if i.get("cat") in ccats else "c-outros"
+        cct[k] = cct.get(k, 0) + 1
+    g_cons = sorted(({"nome": ccats.get(k, "Outros"), "sub": "", "v": n, "n": n, **({"cor": cores[k]} if (cores or {}).get(k) else {})}
+                     for k, n in cct.items()),
+                    key=lambda x: (-x["v"], x["nome"]))
     valor = sorted(casa, key=lambda i: -_num(i.get("value")))
     com_valor = [i for i in valor if _num(i.get("value")) > 0]
     faixas = [{"rotulo": rot, "n": len(fx), "v": sum(_num(i.get("value")) for i in fx)}
@@ -121,27 +148,39 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
             continue
         eh_bens = r is area
         secoes.append({
-            "codigo": r.get("code") or "", "nome": r["name"], "bens": eh_bens, "zonas": zonas and not eh_bens, "total": tot.get(r["id"], 0),
+            "codigo": r.get("code") or "", "nome": r["name"], "bens": eh_bens, "cons": False, "zonas": zonas and not eh_bens, "total": tot.get(r["id"], 0),
             "resumo": (f"{plural(len(lista), 'bem', 'bens')} fora de casa" if eh_bens else plural(len(lista), "item", "itens")) + f", {brl(tot.get(r['id'], 0))}",
             "itens": [{"codigo": f"{code.get(i.get('room'), 'ITM')}-{int(i.get('seq') or 0):03d}", "nome": i.get("name", ""),
                        "detalhes": (i.get("details") or "").strip(), "zona": i.get("zone") or "", "qtd": qtd(i.get("qty")),
                        "valor": _num(i.get("value")), "foto": ((i.get("photos") or [None])[0] if fotos else None)} for i in lista],
         })
+    secao_cons = None
+    if cons_lista:
+        ccod = (cons_room or {}).get("code") or "CON"
+        secao_cons = {
+            "codigo": ccod, "nome": (cons_room or {}).get("name") or "Consumíveis", "bens": False, "cons": True, "zonas": False, "total": len(cons_lista),
+            "resumo": plural(len(cons_lista), "consumível", "consumíveis"),
+            "itens": [{"codigo": f"{ccod}-{int(i.get('seq') or 0):03d}", "nome": i.get("name", ""),
+                       "detalhes": (i.get("details") or "").strip(), "cat": ccats.get(i.get("cat"), "Outros"),
+                       "dur": _dur_txt(i.get("dur")) or "–", "foto": ((i.get("photos") or [None])[0] if fotos else None)} for i in cons_lista],
+        }
+    out_secoes = (secoes if itens else []) + ([secao_cons] if secao_cons else [])
     return {
         "quando": f"{agora.day:02d}/{agora.month:02d}/{agora.year} às {agora.hour:02d}:{agora.minute:02d}",
         "dia": agora.strftime("%Y-%m-%d"),
         "contagem": f"{plural(len(casa), 'item', 'itens')} em {plural(len(comodos), 'cômodo', 'cômodos')}" + (" · valor de hoje" if hoje else ""),
         "numeros": [("Na casa" if bens else "Patrimônio", brl(casa_total, False)), ("Itens", _milhar(len(casa))),
-                    ("Cômodos", _milhar(len(comodos)))] + ([("Bens", brl(bens_total, False))] if bens else []),
-        "casa_total": casa_total, "bens_total": bens_total, "fotos": fotos, "vazio": not secoes,
+                    ("Cômodos", _milhar(len(comodos)))] + ([("Bens", brl(bens_total, False))] if bens else []) + ([("Consumíveis", _milhar(len(cons_lista)))] if cons_lista else []),
+        "casa_total": casa_total, "bens_total": bens_total, "fotos": fotos, "vazio": not secoes and not secao_cons,
         "graficos": [g for g in [
             {"titulo": "Cômodos", "linhas": g_comodos, "total": casa_total} if g_comodos else None,
             {"titulo": "Categorias", "linhas": g_cats, "total": casa_total} if g_cats else None,
             {"titulo": "Faixas de valor", "faixas": faixas, "sem_valor": len(casa) - len(com_valor)} if com_valor else None,
             {"titulo": "Itens mais valiosos", "linhas": g_top, "total": casa_total} if g_top else None,
             {"titulo": "Bens", "linhas": g_bens, "total": bens_total} if g_bens else None,
+            {"titulo": "Consumíveis", "linhas": g_cons, "total": len(cons_lista), "conta": True} if g_cons else None,
         ] if g],
-        "secoes": secoes if itens else [],
+        "secoes": out_secoes,
     }
 
 
@@ -290,7 +329,7 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
             return
         mx = g.get("mx") or max([l["v"] for l in g["linhas"]] + [1])
         for l in g["linhas"]:
-            val = brl(l["v"], False)
+            val = _milhar(int(l["v"])) if g.get("conta") else brl(l["v"], False)
             pv = parte(l["v"], g["total"])
             vw = max(pdf.largura(val, 10, True), pdf.largura(pv, 7.5)) + 10
             nome = (l.get("tag") + "  " if l.get("tag") else "") + l["nome"]
@@ -334,8 +373,11 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
             doc.linha(M, y[0] + 22, M + W, y[0] + 22, A, 1.5)
             y[0] += 30
             # os títulos das colunas
-            for xx, t, al in ([(x_cod, "CÓDIGO", "esquerda"), (x_nome, "ITEM", "esquerda")] + ([(x_zona, "ZONA", "esquerda")] if s["zonas"] else [])
-                              + [(x_qtd, "QTD.", "direita"), (x_val, "VALOR", "direita")]):
+            cols = ([(x_cod, "CÓDIGO", "esquerda"), (x_nome, "CONSUMÍVEL", "esquerda"), (x_qtd, "CATEGORIA", "direita"), (x_val, "DURAÇÃO", "direita")]
+                    if s.get("cons") else
+                    [(x_cod, "CÓDIGO", "esquerda"), (x_nome, "ITEM", "esquerda")] + ([(x_zona, "ZONA", "esquerda")] if s["zonas"] else [])
+                    + [(x_qtd, "QTD.", "direita"), (x_val, "VALOR", "direita")])
+            for xx, t, al in cols:
                 doc.texto(xx, y[0] + 6, t, 7, True, MUT, al, espaco=0.6)
             y[0] += 10
         com_foto = d["fotos"]
@@ -344,7 +386,7 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
         x_val = M + W
         x_qtd = x_val - 92
         x_zona = x_qtd - 86
-        larg_nome = (x_zona if s["zonas"] else x_qtd) - x_nome - 22
+        larg_nome = (x_zona if s["zonas"] else x_qtd - (64 if s.get("cons") else 0)) - x_nome - 22
         cabeca()
         for k, it in enumerate(s["itens"]):
             linhas = pdf.quebrar(it["nome"], larg_nome, 10.5)[:3]
@@ -362,15 +404,19 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
                 doc.texto(x_nome, y[0] + 15 + j * 13, t, 10.5, False, FG)
             for j, t in enumerate(det):
                 doc.texto(x_nome, y[0] + 13 + len(linhas) * 13 + j * 10.5, t, 8.5, False, MUT)
-            if s["zonas"]:
-                doc.texto(x_zona, y[0] + 15, pdf.cortar(it["zona"], 80, 9), 9, False, FG)
-            doc.texto(x_qtd, y[0] + 15, it["qtd"], 9.5, False, FG, "direita")
-            doc.texto(x_val, y[0] + 15, brl(it["valor"]), 10, True, FG, "direita")
+            if s.get("cons"):
+                doc.texto(x_qtd, y[0] + 15, pdf.cortar(it["cat"], 110, 9), 9, False, MUT, "direita")
+                doc.texto(x_val, y[0] + 15, it["dur"], 9.5, True, FG, "direita")
+            else:
+                if s["zonas"]:
+                    doc.texto(x_zona, y[0] + 15, pdf.cortar(it["zona"], 80, 9), 9, False, FG)
+                doc.texto(x_qtd, y[0] + 15, it["qtd"], 9.5, False, FG, "direita")
+                doc.texto(x_val, y[0] + 15, brl(it["valor"]), 10, True, FG, "direita")
             y[0] += h
             doc.linha(x_cod if com_foto else M, y[0], M + W, y[0], LIN2, 0.6)
         cabe(26)
-        doc.texto(M, y[0] + 16, "Total dos bens" if s["bens"] else "Subtotal", 10, True, FG)
-        doc.texto(M + W, y[0] + 16, brl(s["total"]), 10.5, True, FG, "direita")
+        doc.texto(M, y[0] + 16, "Total dos consumíveis" if s.get("cons") else ("Total dos bens" if s["bens"] else "Subtotal"), 10, True, FG)
+        doc.texto(M + W, y[0] + 16, s["resumo"] if s.get("cons") else brl(s["total"]), 10.5, True, FG, "direita")
         y[0] += 36
     if d.get("vazio", not d["secoes"]):  # a casa sem nenhum item (sem o Mostrar itens, as seções não vêm e a frase não aparece)
         doc.texto(M, y[0] + 12, "Nenhum item cadastrado.", 11, False, MUT)

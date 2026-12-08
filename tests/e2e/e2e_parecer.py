@@ -47,10 +47,10 @@ async def body(r, p):
         r.app.request("POST", "api/items", {"room": area["room"]["id"], "name": nome, "dur": 90})
     ctx, pg = await r.page(b, "cel", "light")
     await r.open(pg, "#/mais", ".menu-list")
-    r.eq([txt(await pg.text_content(f'.menu-row[href="#/pesquisas"] {q}')) for q in ("b", ".mb span")], ["Pesquisas da IA", "Novidades, recursos e pareceres, pela internet."], "no menu Mais")
+    r.eq([txt(await pg.text_content(f'.menu-row[href="#/pesquisas"] {q}')) for q in ("b", ".mb span")], ["Pesquisas da IA", "Novidades, recursos, preços de mercado e pareceres, pela internet."], "no menu Mais")
     await r.open(pg, "#/pesquisas/pareceres", "#p-par-list")
     await pg.wait_for_selector("#p-par-list .nrow", timeout=8000)
-    r.eq(await pg.evaluate("[...document.querySelectorAll('#view .more-tabs [role=tab]')].map(t => t.textContent.trim())"), ["Novidades", "Recursos", "Pareceres"], "as três abas")
+    r.eq(await pg.evaluate("[...document.querySelectorAll('#view .more-tabs [role=tab]')].map(t => t.textContent.trim())"), ["Novidades", "Recursos", "Preços de mercado", "Pareceres"], "as quatro abas")
     ROWS = "() => [...document.querySelectorAll('#p-par-list .nrow')].map(b => [b.querySelector('b').textContent, b.querySelector('.nm').textContent, (b.querySelector('.pill') || {}).textContent || ''])"
     rows = await pg.evaluate(ROWS)
     r.eq([x[0] for x in rows], ["Pasta térmica Exemplo", "Creme Exemplo", "Pilhas AA Exemplo"], "os avaliados primeiro")

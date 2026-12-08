@@ -1,16 +1,16 @@
 """Todas as telas e janelas no tablet, em pé (820 × 1100) e deitado (1100 × 820): nada passa da largura, os botões do
 alto aparecem inteiros e alinhados, a barra de abas embaixo em pé e a barra lateral deitado, as abas de Mais com os
 ícones, e cada janela no lugar dela (centralizada, a ficha à direita, o visualizador com o painel ao lado ou embaixo)."""
-from e2e_lib import SIZES, main
+from e2e_lib import SIZES, adicionar, main
 
 SIZES.setdefault("tablet-deitado", (1100, 820, True))  # só neste teste; o e2e_lib já tem o tablet em pé ("tablet")
 
 PAGES = ["#/", "#/buscar", "#/comodos", "#/c/sala", "#/relatorio", "#/mais", "#/graficos", "#/pesquisas", "#/categorias", "#/config", "#/config/dados", "#/config/aparencia", "#/config/opcoes", "#/sobre"]
 # (nome, endereço, como abrir, o que aparece, tipo da janela)
 DIALOGS = [
-    ("item-novo", "#/c/escritorio", '.top-actions [data-act="item-new"]', "#f-name", "modal"),
+    ("item-novo", "#/c/escritorio", lambda pg: adicionar(pg), "#f-name", "modal"),
     ("ficha", "#/i/sal-001", None, "dialog.sheet h1", "sheet"),
-    ("catalogar", "#/c/quarto", '.top-actions [data-act="catalog"]', '[data-ct="upload"]', "wide"),
+    ("catalogar", "#/c/quarto", lambda pg: adicionar(pg, "catalog"), '[data-ct="upload"]', "wide"),
     ("falar", "#/", ".mic-top", ".voice", "wide"),
     ("versoes", "#/config/dados", '[data-act="versions"]', "dialog .dlg-b", "narrow"),
     ("mover", "#/i/sal-002", 'dialog.sheet [data-act="item-move"]', "#mv-room", "narrow"),
@@ -22,7 +22,7 @@ PAGE_CHECK = """(mode) => {
   const bad = [], vis = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0, box = (e) => e.getBoundingClientRect();
   if (innerWidth > screen.width + 1 || document.documentElement.scrollWidth > innerWidth + 1) bad.push('rolagem para o lado');
   const top = [...document.querySelectorAll('.top-actions .btn')];
-  if (top.length < 2 || !top.every(vis)) bad.push('botões do alto escondidos (' + top.length + ')');
+  if (top.length < 1 || !top.every(vis)) bad.push('botões do alto escondidos (' + top.length + ')');
   // 1.146.0: a caixa do alto quebra a linha quando falta lugar; numa linha, todos alinhados e da mesma altura
   if (new Set(top.map(b => Math.round(box(b).height))).size > 1) bad.push('botões do alto desalinhados');
   const linha = (a, b) => Math.abs(box(a).top - box(b).top) < 2;
@@ -96,7 +96,10 @@ async def body(r, p):
                 continue
             await r.open(pg, h, ".tag, .rooms, .more-tabs, .rhead, dialog[open]")
             if opener:
-                await pg.locator(opener).first.click()
+                if callable(opener):
+                    await opener(pg)
+                else:
+                    await pg.locator(opener).first.click()
             await pg.wait_for_selector(wait, timeout=8000)
             await pg.wait_for_timeout(350)
             bad = await pg.evaluate(DIALOG_CHECK, kind)

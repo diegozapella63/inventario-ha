@@ -2,7 +2,7 @@
 cômodo, a versão), sem a barra de abas; os botões no alto alinhados à direita; o Início em duas colunas; o conteúdo
 com largura máxima e centralizado; as janelas no meio da tela; a ficha do item à direita; o visualizador com o painel
 ao lado; e o cursor já na busca ao abrir Buscar pelo menu."""
-from e2e_lib import SIZES, main
+from e2e_lib import SIZES, adicionar, main
 
 SIZES.setdefault("pc-grande", (1920, 1080, False))  # só neste teste
 
@@ -77,7 +77,7 @@ async def body(r, p):
         r.eq(await pg.evaluate("document.activeElement.dataset.input"), "search-q", f"{tag} Buscar pelo menu: o cursor já na busca")
 
         # -- janelas no meio da tela
-        await pg.click('.top-actions [data-act="item-new"]')
+        await adicionar(pg)
         await pg.wait_for_selector("#f-name")
         await pg.wait_for_timeout(300)
         g = await pg.evaluate(DLG)

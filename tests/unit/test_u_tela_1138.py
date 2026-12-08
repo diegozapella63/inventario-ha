@@ -79,14 +79,16 @@ class Tela1138(unittest.TestCase):
                     self.assertEqual([p for p in props if p not in PODE], [])
 
     # -- o alto das telas e o cômodo
-    def test_o_catalogar_do_alto_na_cor_do_app(self):
-        self.assertIn('class="btn wide tema" data-act="catalog"', self.js)
-        self.assertIn(".top-actions .btn.tema { background: var(--tag-soft); border-color: transparent; color: var(--tag-text); font-weight: 600; }", self.css)
+    def test_o_catalogar_esta_dentro_do_adicionar(self):
+        # 1.165.0: Catalogar itens com IA saiu da barra do alto e fica dentro do menu Adicionar
+        top = self.js[self.js.index("function renderTop()"):self.js.index("// ------------------------------------------------------------------ renderização das telas")]
+        self.assertNotIn('data-act="catalog"', top)
+        self.assertIn('["catalog", "scan", "Catalogar itens com IA"', self.js)
 
     def test_no_comodo_o_adicionar_e_o_catalogar_so_no_alto(self):
         top = self.js[self.js.index("function renderTop()"):self.js.index("// ------------------------------------------------------------------ renderização das telas")]
         self.assertNotIn('r.name !== "room" ? `<div class="top-actions">', top)
-        self.assertIn('data-act="item-new"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}', top)
+        self.assertIn('data-act="add-menu"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}', top)
         sala = self.js[self.js.index("function viewRoom(id)"):self.js.index("function zonesHtml(id)")]
         acoes = sala[sala.index('<section class="rhead">'):sala.index("</section>")]
         self.assertNotIn('data-act="item-new"', acoes)

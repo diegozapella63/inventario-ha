@@ -264,14 +264,13 @@ class Run:
 
 
 async def adicionar(pg, go="item"):
-    """1.138.0: o Adicionar item e o Catalogar ficam no alto da tela (o .top-actions, a partir de 700 px); no celular,
-    são o + da barra, que abre o menu (com a IA desligada, o + já abre o item)."""
-    act = {"item": "item-new", "catalog": "catalog"}[go]
-    top = pg.locator(f'.top-actions [data-act="{act}"]')
+    """1.165.0: o Adicionar item do alto no computador e o + da barra no celular abrem o menu Adicionar (que traz
+    Adicionar item e Catalogar itens com IA); quando só há uma opção, abre o formulário direto."""
+    top = pg.locator('.top-actions [data-act="add-menu"]')
     if await top.count() and await top.first.is_visible():
         await top.first.click()
-        return
-    await pg.click(".tabbar .plus")
+    else:
+        await pg.click(".tabbar .plus")
     await pg.wait_for_selector(f'[data-go="{go}"], #f-name')
     if await pg.locator(f'[data-go="{go}"]').count():
         await pg.click(f'[data-go="{go}"]')
