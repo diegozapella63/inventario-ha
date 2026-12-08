@@ -1313,8 +1313,13 @@ function recusar(campo, win = window) {
   }
 
   // -- linhas reutilizáveis
-  // a duração de um consumível e o Dura até, à direita da linha (vazio sem duração)
-  const durIv = (it) => (durNum(it.dur) ? `<span class="iv cons"><span class="val">${esc(durText(it.dur))}</span>${durAte(it) ? `<span class="qty ate${durFim(it) ? " fim" : ""}">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span>` : ""}</span>` : "");
+  // a data final de um consumível em destaque (negrito) e a duração embaixo (1.168.0)
+  const durIv = (it) => {
+    if (!durNum(it.dur)) return "";
+    const ate = durAte(it);
+    if (!ate) return `<span class="iv cons"><span class="val">${esc(durText(it.dur))}</span></span>`;
+    return `<span class="iv cons"><span class="val ate${durFim(it) ? " fim" : ""}">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span><span class="qty">${esc(durText(it.dur))}</span></span>`;
+  };
   const ateCurto = (it) => (durAte(it).slice(6) === String(new Date().getFullYear()) ? durAte(it).slice(0, 5) : durAte(it)); // sem o ano, neste ano
   function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false } = {}) {
     const ph = it.photos && it.photos[0];
@@ -1846,7 +1851,11 @@ function recusar(campo, win = window) {
           <div class="field" data-sb-novo><label for="sb-nome">Nome do novo</label><input id="sb-nome" class="input" name="nome" maxlength="200" autocomplete="off" aria-required="true"></div>
           <div class="field" data-sb-fotos hidden><span class="lbl">Fotos do novo</span><div class="sb-fotos" data-slot="sb-fotos"></div></div>
           <div class="field"><span class="lbl" id="sb-dur-l">Duração estimada</span>
-            <div class="chips grid durs sb-dur" role="radiogroup" aria-labelledby="sb-dur-l"><label class="chip"><input type="radio" name="sb-dur" value="" checked>A mesma</label>${DURS.map(([d, t]) => `<label class="chip"><input type="radio" name="sb-dur" value="${d}">${t}</label>`).join("")}</div></div>
+            <div class="chips grid durs sb-dur" role="radiogroup" aria-labelledby="sb-dur-l"><label class="chip"><input type="radio" name="sb-dur" value="" checked>A mesma</label>${DURS.map(([d, t]) => `<label class="chip"><input type="radio" name="sb-dur" value="${d}">${t}</label>`).join("")}<label class="chip sb-dur-outra-c"><input type="radio" name="sb-dur" value="outra">Outra</label></div>
+            <div class="sub-box dur-outra" data-sb-dur-outra hidden><div class="row2">
+              <div class="field"><label for="sb-dur-n">Quanto</label><input id="sb-dur-n" class="input" name="sbDurN" inputmode="numeric" maxlength="4" placeholder="Ex.: 45"></div>
+              <div class="field"><label for="sb-dur-u">Unidade</label><select id="sb-dur-u" class="select" name="sbDurU"><option value="1">dias</option><option value="7">semanas</option><option value="30" selected>meses</option><option value="365">anos</option></select></div>
+            </div></div></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
         <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("swap")}Substituir</button></div></div>`,
@@ -1859,7 +1868,17 @@ function recusar(campo, win = window) {
       $('[data-slot="sb-fotos"]', entry.dlg).innerHTML = L.fotos.map((f, i) => `<div class="sb-foto"><img src="${f.url}" alt="Foto ${i + 1}"><button type="button" class="btn ghost icon" data-sb-rm="${i}" tabindex="-1" aria-label="Tirar a foto ${i + 1}">${ic("close", "sm")}</button></div>`).join("");
     };
     const mostra = () => { const outro = !!alvo(); novo.hidden = outro; if (ler) ler.hidden = outro; pintaFotos(); };
-    entry.dlg.addEventListener("change", (e) => { if (e.target.name === "sb-qual") mostra(); }); // um arquivado: sem o nome
+    const durOutraBox = $("[data-sb-dur-outra]", entry.dlg);
+    const mostraDurOutra = (focar = false) => {
+      const r = $('input[name="sb-dur"]:checked', entry.dlg);
+      const on = !!(r && r.value === "outra");
+      if (durOutraBox) durOutraBox.hidden = !on;
+      if (on && focar && form.sbDurN) form.sbDurN.focus();
+    };
+    entry.dlg.addEventListener("change", (e) => {
+      if (e.target.name === "sb-qual") mostra(); // um arquivado: sem o nome
+      else if (e.target.name === "sb-dur") { err.hidden = true; mostraDurOutra(true); }
+    });
     const lendo = (on) => {
       L.lendo = on;
       if (ler) { $("[data-sb-lendo]", ler).hidden = !on; ler.querySelectorAll("[data-sb-imp]").forEach((b) => { b.disabled = on || (b.dataset.sbImp === "camera" && !camOk); }); }
@@ -1897,6 +1916,11 @@ function recusar(campo, win = window) {
         form.nome.dispatchEvent(new Event("input", { bubbles: true }));
         const chip = x.dur ? $(`input[name="sb-dur"][value="${+x.dur}"]`, entry.dlg) : null;
         if (chip) { chip.checked = true; chip.dispatchEvent(new Event("change", { bubbles: true })); }
+        else if (durNum(x.dur)) {
+          const oc = $('input[name="sb-dur"][value="outra"]', entry.dlg);
+          const [qn, qu] = durPartes(+x.dur);
+          if (oc) { oc.checked = true; if (form.sbDurN) form.sbDurN.value = String(qn); if (form.sbDurU) form.sbDurU.value = String(qu); mostraDurOutra(false); }
+        }
         // as fotos (os PDFs não) vão para o novo; a pessoa tira a que não for do produto (um print da conversa, a nota)
         const novas = anexos.filter((a) => a.blob).map((a) => ({ blob: a.blob, url: URL.createObjectURL(a.blob) }));
         if (novas.length) { L.fotos.forEach((f) => URL.revokeObjectURL(f.url)); L.fotos = novas.slice(0, 6); }
@@ -1931,7 +1955,15 @@ function recusar(campo, win = window) {
     }
     const go = async () => {
       if (L.lendo) return;
-      const id = alvo(), nome = form.nome.value.trim(), d = $('input[name="sb-dur"]:checked', entry.dlg), dur = d && d.value ? +d.value : 0;
+      const id = alvo(), nome = form.nome.value.trim(), d = $('input[name="sb-dur"]:checked', entry.dlg);
+      let dur = 0;
+      if (d && d.value === "outra") {
+        const q = Math.trunc(+String((form.sbDurN && form.sbDurN.value) || "").replace(/\D+/g, "")), u = +(form.sbDurU && form.sbDurU.value) || 1;
+        dur = q > 0 ? q * u : 0;
+        if (!dur || dur > 3650) { err.hidden = false; err.textContent = "Informe a duração (até 10 anos)."; if (form.sbDurN) recusar(form.sbDurN); return; }
+      } else {
+        dur = d && d.value ? +d.value : 0;
+      }
       if (!id && !nome) { err.hidden = false; err.textContent = "Escreva o nome do novo."; recusar(form.nome); return; }
       try {
         const extra = {};
@@ -2068,7 +2100,7 @@ function recusar(campo, win = window) {
       else if (cal.aberto) cal.fechar();
       if (box) {
         const meio = modo === "falta"
-          ? `<span class="iv cons"><span class="val">${esc(durText(restante))}</span><span class="qty ate">até ${esc(ateCurto(preview))}</span></span>`
+          ? `<span class="iv cons"><span class="val ate">até ${esc(ateCurto(preview))}</span><span class="qty">ainda ${esc(durText(restante))}</span></span>`
           : durIv(preview);
         box.innerHTML = `${passo("-1", "Um dia a menos", "minus")}${meio}${passo("1", "Um dia a mais", "plus")}`;
       }

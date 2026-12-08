@@ -161,6 +161,11 @@ class IdentificarItemUnit(UnitBase):
         self.assertIn('bt("linha-compra", "cart", "Pôr na lista de compras", " ia-compra so-ic")', js)
         self.assertIn("async function linhaCompra(it, b)", js)
         self.assertIn('id="i-cart"', html)
+        # 1.168.0: data em negrito acima da duração, linha do Abrir/Fechar tudo restaurada e Outra duração no Substituir
+        self.assertIn('class="val ate', js)
+        self.assertNotIn(".dlg-b > .dobrar-linha.dt-janela:first-child::before { background: transparent; }", css)
+        self.assertIn('name="sb-dur" value="outra"', js)
+        self.assertIn('data-sb-dur-outra', js)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.168.0
+
+- **Consumíveis**: invertida a ordem visual da duração — a data (**até DD/MM** ou **acabou em DD/MM**) aparece em destaque em negrito e o tempo estimado (*2 semanas*, *20 dias*, etc.) abaixo.
+- **Substituir consumível**: adicionada a opção **Outra** para informar uma duração customizada (número + dias/semanas/meses/anos), também preenchida automaticamente quando a IA sugerir um prazo fora dos atalhos.
+- **Janelas**: restaurada a linha fina à esquerda do **Abrir tudo / Fechar tudo** no topo das janelas, conforme o padrão.
+
 ## 1.167.0
 
 - **Consumíveis**: botão **Substituir** na linha agora mostra apenas o ícone (sem texto) e, ao lado dele (com o EconomIA ligado), novo botão de carrinho para pôr o consumível direto na lista de compras (com **Desfazer** e escolha da lista quando houver mais de uma).

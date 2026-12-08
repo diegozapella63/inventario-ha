@@ -1997,11 +1997,8 @@ dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px 
 .dobrar-linha { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
 .dobrar-linha::before { content: ""; flex: 1; height: 1px; background: var(--line); }
 .dobrar-linha:has(> .dobrar-tudo[hidden]) { display: none; }
-/* 1.131.0: nas janelas, no alto (o dobrartudo.js põe) */
+/* 1.131.0: nas janelas, no alto (o dobrartudo.js põe), mantendo a linha fina à esquerda do botão */
 .dlg-b > .dobrar-linha.dt-janela { margin: -6px 0 10px; }
-/* 1.164.0 (o dono, com o print de uma janela: "E essas linhas duplicadas no topo da tela?"): logo embaixo do título, a
-   linha do título já separa; a do Abrir tudo some e o botão fica à direita */
-.dlg-b > .dobrar-linha.dt-janela:first-child::before { background: transparent; }
 .dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--tag-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dobrar-tudo[hidden] { display: none; }
 /* PADROES.md (o dono: "Deixa o abrir e o fechar ao lado da busca"): o Abrir tudo e o Fechar tudo na linha da busca, à direita */
@@ -2040,8 +2037,8 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 .iacts.durs .ia-b { color: var(--tag-text); border-color: color-mix(in srgb, var(--tag) 45%, var(--line-2)); }
 .iacts.durs .iv-btn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 6px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .iacts.durs .iv-btn:active { background: var(--tag-soft); }
-.iacts .iv { display: grid; gap: 4px; justify-items: center; text-align: center; min-width: 86px; }
-.iacts .iv .val { font: 600 19px/1 var(--font-c); white-space: nowrap; }
+.iacts .iv { display: grid; gap: 4px; justify-items: center; text-align: center; min-width: 96px; }
+.iacts .iv .val { font: 600 18px/1.05 var(--font-c); white-space: nowrap; }
 .iacts .iv .qty { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .iacts .iv .ate.fim { color: var(--danger, #e5484d); font-weight: 600; }
 .ia-b.ia-dmenu { display: none; }
@@ -2072,7 +2069,7 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 .dur-saltos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .dur-saltos .btn { padding: 0 4px; min-height: 38px; font-size: 13.5px; }
 .chips.grid.durs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.chips.grid.sb-dur > .chip:first-child { grid-column: 1 / -1; }
+.chips.grid.sb-dur > .chip:first-child, .chips.grid.sb-dur > .sb-dur-outra-c { grid-column: 1 / -1; }
 .dur-prontas .chip.on { background: var(--tag-soft); border-color: var(--tag); color: var(--tag-text); font-weight: 600; }
 .dur-livre { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; align-items: stretch; }
 .dur-livre .input { min-width: 0; }
