@@ -3070,6 +3070,162 @@ def ai_ler_consumivel(body: dict) -> dict:
     return {"item": {"name": it["name"], "details": it["details"], "cat": it["cat"], "dur": it.get("dur") or 0}}
 
 
+# 1.166.0 (o dono: "dentro do item ter a opção Identificar com IA para através da imagem ele identificar o que se refere e
+# preencher daí atualizado"): analisa as fotos já guardadas do item (até 4) + uma pergunta/dica opcional e devolve a
+# explicação completa (resumo) junto com nome, detalhes, categoria e valor/duração sugeridos. Nunca altera o item sozinho:
+# a pessoa confere, edita se quiser e toca em Atualizar item (com Desfazer).
+MOCK_IDENTIFICADO = {
+    "name": "Cafeteira elétrica de vidro 600 ml",
+    "details": "Cafeteira elétrica de filtro (padrão OEM vendido no Brasil por marcas como Britânia, Mondial e Cadence), jarra de vidro de 600 ml (até 15 cafezinhos), porta-filtro removível e placa aquecedora.\n\nDica de uso: use filtro de papel nº 102 e passe água limpa antes do primeiro uso.",
+    "cat": "cozinha",
+    "value": 110,
+    "dur": 0,
+    "resumo": "Essa é uma cafeteira elétrica de filtro 600 ml com jarra de vidro — modelo muito popular no Brasil, vendido sob marcas como Britânia, Mondial e Cadence.\n\nPrincipais partes:\n1. Reservatório traseiro com marcador de xícaras.\n2. Porta-filtro removível com sistema corta-pingos.\n3. Placa aquecedora na base para manter o café quente.\n\nDica de uso: use filtro nº 102 e evite deixar a jarra vazia sobre a placa ligada.",
+}
+
+
+def identificar_prompt(it: dict, room: dict | None, hint: str = "") -> str:
+    eh_cons = bool(room and room.get("kind") == "consumiveis")
+    eh_bem = bool(room and room.get("kind") == "bens")
+    if eh_cons:
+        cats = ", ".join(f"{k} ({v})" for k, v in STORE.cons_cat_map().items())
+        tipo_txt = "consumível (produto que se gasta e se compra de novo)"
+    elif eh_bem:
+        cats = "imoveis (Imóvel), veiculos (Veículo), outros (Outro)"
+        tipo_txt = "bem de patrimônio"
+    else:
+        cats = ", ".join(f"{k} ({v})" for k, v in STORE.cat_map().items())
+        tipo_txt = "item da casa"
+    parts = [
+        f"Você analisa a(s) foto(s) de um {tipo_txt} já cadastrado no inventário de uma casa no Brasil.",
+        "Identifique com precisão o que aparece na foto: tipo exato de produto, marca e modelo se forem visíveis — ou, se for um modelo padrão (OEM) sem marca aparente vendido no Brasil, diga qual é o tipo exato e cite exemplos comuns de marcas que vendem o mesmo modelo aqui.",
+        "Explique de forma útil e prática as características principais (partes, estágios, encaixes, funções ou especificações visíveis) e uma dica breve de uso quando ajudar.",
+        f"Cadastro atual: nome «{it.get('name') or ''}»" + (f"; detalhes «{(it.get('details') or '')[:300]}»" if it.get("details") else "")
+        + (f"; cômodo «{room.get('name')}»" if room and not room.get("kind") else "") + ".",
+    ]
+    if hint:
+        parts.append(f"Pergunta ou dica da pessoa: {hint}")
+    extra_campo = ('- "dur": duração estimada em dias (7, 15, 30, 90, 180 ou 365; 0 se não der para estimar).'
+                   if eh_cons else
+                   '- "value": estimativa realista do valor de mercado no Brasil em reais (número inteiro; 0 se não der para estimar).')
+    parts.append(
+        'Responda SOMENTE com um objeto JSON válido, sem texto fora dele e sem blocos de código markdown:\n'
+        '{"name":"","details":"","cat":"","value":0,"dur":0,"resumo":""}\n'
+        'Regras:\n'
+        '- "name": nome claro, preciso e atualizado do item em português do Brasil (máximo 120 caracteres).\n'
+        '- "details": texto pronto para salvar no campo Detalhes do item: o que é, marca/modelo ou padrão OEM, principais características/partes e dica rápida de uso (até 1200 caracteres; pode usar quebras de linha simples \\n; sem **, # ou markdown; sem preço nem dados pessoais).\n'
+        f'- "cat": uma destas chaves: {cats}.\n'
+        f'{extra_campo}\n'
+        '- "resumo": explicação clara e completa para mostrar à pessoa (o que é o item da foto, marcas/nomes pelos quais é encontrado no Brasil, como funcionam as partes/estágios visíveis e dica de uso; texto limpo com quebras de linha simples \\n, sem ** nem #).'
+    )
+    return "\n\n".join(parts)
+
+
+def identificar_clean(parsed, eh_cons: bool = False, eh_bem: bool = False) -> dict:
+    obj = parsed
+    if isinstance(obj, dict) and isinstance(obj.get("items"), list) and obj["items"] and isinstance(obj["items"][0], dict):
+        obj = obj["items"][0]
+    if not isinstance(obj, dict):
+        raise ApiError(502, "A IA não devolveu a identificação no formato esperado.")
+    name = " ".join(str(obj.get("name") or "").split())[:200]
+    details = re.sub(r"\n{3,}", "\n\n", str(obj.get("details") or "").replace("\r\n", "\n")).strip()[:4000]
+    resumo = re.sub(r"\n{3,}", "\n\n", str(obj.get("resumo") or "").replace("\r\n", "\n")).strip()[:4000]
+    if not name and not details and not resumo:
+        raise ApiError(422, "Não consegui identificar este item pela foto. Tente enviar uma foto mais nítida ou escreva uma dica.")
+    raw_cat = str(obj.get("cat") or "").strip().lower()
+    if eh_cons:
+        valid = STORE.cons_cat_map()
+        cat = raw_cat if raw_cat in valid else "c-outros"
+    elif eh_bem:
+        cat = raw_cat if raw_cat in ("imoveis", "veiculos", "outros") else "outros"
+    else:
+        valid = STORE.cat_map()
+        cat = raw_cat if raw_cat in valid else "outros"
+    val = 0.0
+    if not eh_cons:
+        try:
+            v = float(obj.get("value") or 0)
+            if v > 0 and v <= 1e9:
+                val = round(v, 2)
+        except (TypeError, ValueError):
+            val = 0.0
+    dur = clean_dur(obj.get("dur")) if eh_cons else 0
+    return {
+        "name": name,
+        "details": details or resumo[:1200],
+        "cat": cat,
+        "value": val,
+        "dur": dur,
+        "resumo": resumo or details,
+    }
+
+
+def ai_identificar_item(body: dict) -> dict:
+    need_ai_on()
+    iid = str((body or {}).get("item") or "").strip()
+    it = STORE.item(iid)
+    if not it:
+        raise ApiError(404, "Item não encontrado.")
+    fotos = [f for f in (it.get("photos") or []) if photo_exists(f)][:4]
+    if not fotos:
+        raise ApiError(400, "Adicione uma foto ao item antes de identificar com IA.")
+    hint = text((body or {}).get("hint"), 400, "dica")
+    room = STORE.room(it.get("room"))
+    eh_cons = bool(room and room.get("kind") == "consumiveis")
+    eh_bem = bool(room and room.get("kind") == "bens")
+    prompt = identificar_prompt(it, room, hint)
+    entity = photo_entity()
+    if AI_MOCK:
+        with AiCall("identificar", "ai_task.simulado", prompt, images=len(fotos)) as call:
+            time.sleep(0.6)
+            res = dict(MOCK_IDENTIFICADO)
+            if eh_cons:
+                res.update({"cat": "c-manutencao", "value": 0, "dur": 180})
+            call.answer(res)
+        return {"item": identificar_clean(res, eh_cons, eh_bem), "entity": "ai_task.simulado", "example": True}
+    tmp_dir = os.path.join(MEDIA_ROOT, AI_TMP_REL)
+    if not os.path.isdir(MEDIA_ROOT):
+        raise ApiError(500, "A pasta media não está disponível para o app.")
+    os.makedirs(tmp_dir, exist_ok=True)
+    tmp_paths, attachments = [], []
+    with AiCall("identificar", entity, prompt, images=len(fotos)) as call:
+        try:
+            for f in fotos:
+                tmp_name = f"{secrets.token_hex(8)}.jpg"
+                tmp_path = os.path.join(tmp_dir, tmp_name)
+                shutil.copyfile(os.path.join(PHOTOS_DIR, f), tmp_path)
+                tmp_paths.append(tmp_path)
+                attachments.append({
+                    "media_content_id": f"media-source://media_source/local/{AI_TMP_REL}/{tmp_name}",
+                    "media_content_type": "image/jpeg",
+                })
+            payload = {
+                "task_name": "InventarIA: identificar item",
+                "instructions": so_material(prompt),
+                "attachments": attachments,
+            }
+            if entity:
+                payload["entity_id"] = entity
+            res = ha_request("POST", "/services/ai_task/generate_data?return_response", payload, timeout=240)
+        finally:
+            for tp in tmp_paths:
+                try:
+                    os.unlink(tp)
+                except OSError:
+                    pass
+        data = ((res or {}).get("service_response") or {}).get("data")
+        if data is None:
+            call.result = "formato"
+            raise ApiError(502, "A IA não devolveu resposta.")
+        call.answer(data)
+        try:
+            parsed = extract_json(data)
+        except ApiError:
+            call.result = "formato"
+            raise
+    return {"item": identificar_clean(parsed, eh_cons, eh_bem), "entity": entity or "padrão do Home Assistant"}
+
+
 # ---------------------------------------------------------------------------
 # Falar (como no ResolvIA e no CronologIA): o áudio do microfone vai para a fala para texto do Home
 # Assistant, a do assistente de voz preferido (Configurações > Assistentes de voz; com o Home Assistant
@@ -6764,6 +6920,10 @@ def r_ai_ler_consumivel(h, query):
     h.send_json(ai_ler_consumivel(h.read_body() or {}))
 
 
+def r_ai_identificar_item(h, query):
+    h.send_json(ai_identificar_item(h.read_body() or {}))
+
+
 def r_web_start(h, query):
     h.send_json(web_job_start(h.read_body()), 202)
 
@@ -7037,11 +7197,12 @@ def r_relatorio_pdf(h, query):
     consumiveis=1 inclui os consumíveis (contagem, gráfico por categoria e tabela); cor e tinta: a cor do app e a do texto em destaque."""
     um = lambda k, padrao="": (query.get(k) or [padrao])[0]  # noqa: E731
     fotos, itens = um("fotos", "1") != "0", um("itens", "1") != "0"
-    com_cons = um("consumiveis", "0") == "1" and consumiveis_enabled()
+    mostrar_cons = um("consumiveis", "0") == "1"
+    tem_cons = consumiveis_enabled()
     with STORE.lock:
         rooms, items = visible_data(consumiveis=False)  # o relatório do patrimônio
         cons_room, cons_items, cons_cats = None, [], {}
-        if com_cons:
+        if tem_cons:
             t_rooms, t_items = visible_data(consumiveis=True)
             cons_room = next((r for r in t_rooms if r.get("kind") == "consumiveis"), None)
             if cons_room:
@@ -7055,7 +7216,7 @@ def r_relatorio_pdf(h, query):
         for it in items:
             it["value"] = round(item_hoje(it, taxas), 2)
     d = relatorio.dados(rooms, items, cats, zonas=zones_enabled(), fotos=fotos, hoje=hoje, cores=cores, itens=itens,
-                        consumiveis=cons_items if com_cons else None, cons_room=cons_room, cons_cats=cons_cats)
+                        consumiveis=cons_items if cons_items else None, cons_room=cons_room, cons_cats=cons_cats, mostrar_cons=mostrar_cons)
 
     def ler(nome):
         if not nome or not SAFE_FILE.fullmatch(nome):
@@ -7542,6 +7703,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/ai/usage", r_ai_usage),
     ("POST", r"/api/ai/text", r_ai_text),
     ("POST", r"/api/ai/consumivel", r_ai_ler_consumivel),
+    ("POST", r"/api/ai/item", r_ai_identificar_item),
     ("GET", r"/api/memoria-ia", r_memoria_get),
     ("POST", r"/api/memoria-ia", r_memoria_post),
     ("GET", r"/api/voice/status", r_voice_status),

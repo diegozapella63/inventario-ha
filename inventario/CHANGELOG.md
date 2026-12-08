@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.166.0
+
+- **Identificar com IA na ficha do item**: com a IA ligada e o item tendo foto, o botão **Identificar com IA** analisa a(s) imagem(ns) do item para reconhecer o produto/modelo (ou padrão OEM no Brasil), explicar suas características e dica de uso, e sugerir **Nome**, **Detalhes**, **Categoria** e **Valor/Duração** atualizados para conferir, editar e aplicar (com **Desfazer**). Também permite refinar com uma pergunta ou dica.
+- **Escolher quais (Pesquisas da IA)**: adicionado o campo **Procurar** nas janelas de escolha (*Escolher itens*, *Escolher eletrônicos* e *Escolher consumíveis*).
+- **Relatório**: o resumo e o gráfico de **Consumíveis** ficam sempre visíveis quando há consumíveis; a chave **Mostrar consumíveis** controla apenas a tabela de consumíveis no final (igual a **Mostrar itens**).
+- **Duração do consumível**: removido o botão **Substituir** de dentro da janela de duração; adicionados os modos **Ainda dura…** (*"Ainda dura quanto tempo?"*, que soma o tempo já decorrido) e **Acaba em…** (calendário no padrão do app, calculando a duração exata pela data final); botões de duração alinhados em grade na largura toda (também no **Substituir**) e salvamento apenas ao tocar em **Salvar** no rodapé.
+- **Cadastro/edição de item**: removido o quadro de dica *"Com uma foto, a IA preenche os campos."* da área de fotos.
+
 ## 1.165.0
 
 - **Preço de mercado (usados no Brasil)**: com a IA ligada, a ficha de cada item da casa e bem ganha a seção **Preço de mercado** para pesquisar na internet o preço médio de venda de usados no Brasil, com faixa de valores, resumo, fontes e o botão **Usar este valor** (com Desfazer, como na Tabela FIPE).

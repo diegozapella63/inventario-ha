@@ -45,8 +45,9 @@ class Tela1165(unittest.TestCase):
         self.assertIn('bt("item-substituir", "swap", "Substituir"', row)
         self.assertIn('class="iv-btn" data-act="linha-dur"', row)
         dur = self.js[self.js.index("function openLinhaDur(id)"):self.js.index("const durToques")]
-        for salto in ('data-dur="-30"', 'data-dur="-7"', 'data-dur="7"', 'data-dur="30"', "data-dur-set", "data-dur-form", "data-dur-subst"):
+        for salto in ('data-dur="-30"', 'data-dur="-7"', 'data-dur="7"', 'data-dur="30"', "data-dur-set", "data-dur-form", "data-dur-ok", 'data-dur-modo="falta"', 'data-dur-modo="data"', "data-dur-cal"):
             self.assertIn(salto, dur)
+        self.assertNotIn("data-dur-subst", dur)
 
     def test_compras_economia_tirar_lista_e_reposicao(self):
         comp = self.js[self.js.index("function comprasHtml(it)"):self.js.index("function paintCompras(it)")]

@@ -78,9 +78,9 @@ async def body(r, p):
     await pg.click('dialog[open] [data-dur="-1"]')
     r.check("31 dias" in txt(await pg.text_content("dialog[open] [data-slot=dur]")), "na janela, a duração muda a cada toque")
     await r.shot(pg, "A-consumiveis-320-janela")
-    await pg.click("dialog[open] [data-x]")
+    await pg.click("dialog[open] [data-dur-ok]")
     await pg.locator(".toast", has_text="31 dias").wait_for(timeout=6000)
-    r.eq(item(det)["dur"], 31, "fechada a janela, gravou +1")
+    r.eq(item(det)["dur"], 31, "ao salvar na janela, gravou +1")
     r.api("POST", "api/items/bulk", {"items": [{"id": det, "dur": 30, "durAt": DESDE}]})
     # o B e o C no estreito: só o ícone (Pôr à venda) e o ⋯, sem passar da largura
     await r.open(pg, "#/c/sala", "#zones .ia-li")

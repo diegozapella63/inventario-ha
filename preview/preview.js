@@ -852,6 +852,25 @@
       for (const x of it ? sameGroup(it) : [{ id: j.item }]) ST.news.itens[x.id] = { at: new Date().toISOString(), news };
       return { stage: "done", msg: "", example: true, news };
     }
+    // 1.166.0: Identificar com IA dentro da ficha do item (a IA de exemplo)
+    if (method === "POST" && path === "api/ai/item") {
+      aiOff();
+      const it = d.items.find((i) => i.id === body.item);
+      if (!it) fail("Item não encontrado.");
+      if (!(it.photos || []).length) fail("Adicione uma foto ao item antes de identificar com IA.");
+      await wait(1200);
+      return {
+        item: {
+          name: `${it.name} (identificado)`,
+          details: `${it.details ? `${it.details}\n\n` : ""}Identificação pela foto: produto padrão de uso doméstico, com acabamento reforçado e uso prático no dia a dia.`,
+          cat: it.cat || "outros",
+          value: it.value || 120,
+          dur: it.dur || 180,
+          resumo: `Pela foto, este item corresponde a ${it.name}.\n\nCaracterísticas principais:\n1. Modelo amplamente vendido no Brasil.\n2. Acabamento e formato compatíveis com a categoria cadastrada.\n\nDica: confira o nome e os detalhes abaixo antes de tocar em Atualizar item.`,
+        },
+        example: true,
+      };
+    }
     // 1.161.0: o Substituir pela foto, pelo PDF ou pela mensagem colada (a IA de exemplo)
     if (method === "POST" && path === "api/ai/consumivel") {
       aiOff();

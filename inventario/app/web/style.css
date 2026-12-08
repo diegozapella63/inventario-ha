@@ -1010,6 +1010,20 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .gal-thumbs button { flex: none; width: 64px; height: 48px; padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: var(--line); }
 .gal-thumbs button[aria-current="true"] { border-color: var(--ink); }
 .gal-thumbs img { width: 100%; height: 100%; object-fit: cover; }
+/* 1.166.0: Identificar com IA dentro da ficha do item (abaixo da foto) e janela de identificação */
+.gal-id { margin-top: 10px; }
+.gal-id .btn { width: 100%; justify-content: center; }
+.gal-id .btn.tema { background: var(--tag-soft); border-color: transparent; color: var(--tag-text); font-weight: 600; }
+.id-refino { display: flex; gap: 8px; margin-bottom: 14px; }
+.id-refino .input { flex: 1; min-width: 0; }
+.id-refino .btn { flex: none; white-space: nowrap; }
+.id-resumo { padding: 14px 16px; margin-bottom: 16px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); font-size: 15px; line-height: 1.55; color: var(--ink); }
+.id-resumo p { margin: 0 0 10px; }
+.id-resumo p:last-child { margin-bottom: 0; }
+.id-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); cursor: pointer; }
+.id-opt > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.id-opt b { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.id-opt small { font-size: 13px; color: var(--muted); }
 .ihead { margin-top: 18px; display: grid; gap: 8px; }
 .ihead .tagline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ihead h1 { margin: 0; font: 600 26px/1.2 var(--font); letter-spacing: -0.005em; }
@@ -1852,7 +1866,6 @@ textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh;
 /* 1.165.0 (padrão do GerencIA): linha fina separando campos fixos (como Nome) dos campos dobráveis */
 .dlg-b .form > .fixo-ini { border-top: 1px solid var(--line); padding-top: 14px; }
 .dlg-b .form > .fixo-fim { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
-.dlg-b .form > .imp-field + .fixo-ini { border-top: 0; padding-top: 0; }
 .field > label:has(> .ot-ic), .field > .lbl:has(> .ot-ic) { display: flex; align-items: center; gap: 8px; }
 .chip > .ic.sm + span { min-width: 0; }
 /* Salvar e adicionar outro e Salvar: lado a lado, do mesmo tamanho, no celular */
@@ -2053,13 +2066,18 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 .iacts.durs.grande .iv { min-width: 120px; }
 .iacts.durs.grande .iv .val { font-size: 28px; }
 .iacts.durs.grande .iv .qty { font-size: 15px; }
+.dur-nums { display: grid; gap: 12px; }
+.dur-nums[hidden] { display: none; }
 .dur-saltos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .dur-saltos .btn { padding: 0 4px; min-height: 38px; font-size: 13.5px; }
-.dur-prontas { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.chips.grid.durs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.chips.grid.sb-dur > .chip:first-child { grid-column: 1 / -1; }
 .dur-prontas .chip.on { background: var(--tag-soft); border-color: var(--tag); color: var(--tag-text); font-weight: 600; }
-.dur-livre { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: stretch; }
+.dur-livre { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; align-items: stretch; }
 .dur-livre .input { min-width: 0; }
-.dur-subst-wrap { padding-top: 6px; border-top: 1px solid var(--line); }
+.dur-modo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+.dur-modo button { padding: 0 6px; font-size: 13.5px; }
+.dur-calc { font-weight: 500; color: var(--tag-text); }
 /* no celular, o Pôr à venda só com o ícone e o Vendido, o Alterar venda e o Tirar da venda no ⋯ (a janela da linha);
    a partir de 1000 px, os botões com o nome, e numa lista com algum à venda, todos na largura dos três (os valores alinham) */
 .ia-b.ia-lg { display: none; }

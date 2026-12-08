@@ -87,7 +87,7 @@ def _dur_txt(d):
     return f"{n} dias"
 
 
-def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, cores=None, itens=True, consumiveis=None, cons_room=None, cons_cats=None):
+def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, cores=None, itens=True, consumiveis=None, cons_room=None, cons_cats=None, mostrar_cons=True):
     """Os números do relatório. rooms e items: os que contam (sem os bens com Usar bens desligado); cats: {id: nome};
     hoje: os valores já são os de hoje, com a depreciação do GerencIA (a contagem diz); itens=False: o Mostrar itens da
     tela desligado, sem as tabelas de cada cômodo (ficam o cabeçalho, os números e os gráficos); consumiveis: lista de
@@ -164,7 +164,7 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
                        "detalhes": (i.get("details") or "").strip(), "cat": ccats.get(i.get("cat"), "Outros"),
                        "dur": _dur_txt(i.get("dur")) or "–", "foto": ((i.get("photos") or [None])[0] if fotos else None)} for i in cons_lista],
         }
-    out_secoes = (secoes if itens else []) + ([secao_cons] if secao_cons else [])
+    out_secoes = (secoes if itens else []) + ([secao_cons] if secao_cons and mostrar_cons else [])
     return {
         "quando": f"{agora.day:02d}/{agora.month:02d}/{agora.year} às {agora.hour:02d}:{agora.minute:02d}",
         "dia": agora.strftime("%Y-%m-%d"),

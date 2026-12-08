@@ -1833,7 +1833,7 @@ function recusar(campo, win = window) {
         <form class="dlg-b" data-sb><div class="form">
           <p class="help sb-antigo"><b>${esc(it.name)}</b> vai para os arquivados. A avaliação dele fica guardada.</p>
           ${arq.length ? `<div class="field"><span class="lbl" id="sb-qual-l">No lugar dele</span>
-            <div class="chips sb-qual" role="radiogroup" aria-labelledby="sb-qual-l"><label class="chip"><input type="radio" name="sb-qual" value="" checked>Um novo</label>${arq.map((a) => `<label class="chip"><input type="radio" name="sb-qual" value="${esc(a.id)}">${esc(a.name)}</label>`).join("")}</div></div>` : ""}
+            <div class="chips grid sb-qual" role="radiogroup" aria-labelledby="sb-qual-l"><label class="chip"><input type="radio" name="sb-qual" value="" checked>Um novo</label>${arq.map((a) => `<label class="chip"><input type="radio" name="sb-qual" value="${esc(a.id)}">${esc(a.name)}</label>`).join("")}</div></div>` : ""}
           ${aiOn() ? `<div class="field imp-field" data-sb-ler><span class="lbl">${oti("scan")}Trazer de mensagem ou foto</span>
             <div class="imp-tiles">
               <button type="button" class="imp-tile" data-sb-imp="texto">${ic("paste")}<span>Colar mensagem</span></button>
@@ -1845,7 +1845,7 @@ function recusar(campo, win = window) {
           <div class="field" data-sb-novo><label for="sb-nome">Nome do novo</label><input id="sb-nome" class="input" name="nome" maxlength="200" autocomplete="off" aria-required="true"></div>
           <div class="field" data-sb-fotos hidden><span class="lbl">Fotos do novo</span><div class="sb-fotos" data-slot="sb-fotos"></div></div>
           <div class="field"><span class="lbl" id="sb-dur-l">Duração estimada</span>
-            <div class="chips sb-dur" role="radiogroup" aria-labelledby="sb-dur-l"><label class="chip"><input type="radio" name="sb-dur" value="" checked>A mesma</label>${DURS.map(([d, t]) => `<label class="chip"><input type="radio" name="sb-dur" value="${d}">${t}</label>`).join("")}</div></div>
+            <div class="chips grid durs sb-dur" role="radiogroup" aria-labelledby="sb-dur-l"><label class="chip"><input type="radio" name="sb-dur" value="" checked>A mesma</label>${DURS.map(([d, t]) => `<label class="chip"><input type="radio" name="sb-dur" value="${d}">${t}</label>`).join("")}</div></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
         <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("swap")}Substituir</button></div></div>`,
@@ -1983,73 +1983,160 @@ function recusar(campo, win = window) {
       finalizeThen(entry, () => { const now = D.itemById.get(it.id); if (!now) return; if (go === "venda-vendido") openVendido(now); else if (go === "venda-por") openVendaPor(now); else tirarDaVenda(now); });
     });
   }
-  // 1.165.0: tocar no período (ou no ⋯ no celular estreito) abre a janela de duração flexível: −/+ 1 dia, atalhos (±7/±30 dias),
-  // durações prontas e campo livre (número + unidade), além do Substituir
+  // 1.165.0 / 1.166.0: tocar no período (ou no ⋯ no celular estreito) abre a janela de duração flexível com 3 modos:
+  // Duração total, Ainda dura… («Ainda dura quanto tempo?») e Acaba em… (calendário padrão do app, calculando a duração
+  // exata pela data final); só grava ao tocar em Salvar no rodapé (com Desfazer)
   function openLinhaDur(id) {
     const it0 = D.itemById.get(id);
     if (!it0) return;
+    const orig = durNum(it0.dur);
+    const baseD = diaLocal(it0.durAt || it0.createdAt) || (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })();
+    const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
+    const decorridos = Math.max(0, Math.round((hoje0 - baseD) / 864e5));
+    const isoDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const dataFimDe = (dias) => { const d = new Date(baseD.getFullYear(), baseD.getMonth(), baseD.getDate() + dias); return isoDe(d); };
+    let draft = orig, modo = "total", restante = Math.max(1, orig - decorridos), saving = false;
     const passo = (go, txt, icone) => `<button type="button" class="ia-b so-ic" data-dur="${go}" aria-label="${txt}" title="${txt}">${ic(icone)}</button>`;
-    const [q0, u0] = durPartes(it0.dur);
+    const [q0, u0] = durPartes(orig);
     const entry = openDialog({
       cls: "modal narrow", label: it0.name,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("drop", esc(it0.name))}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b linha-dur">
-          <p class="help">Duração estimada</p>
-          <div class="iacts durs grande" data-slot="dur"></div>
-          <div class="dur-saltos" aria-label="Ajuste rápido">
-            <button type="button" class="btn sm" data-dur="-30">−30 dias</button>
-            <button type="button" class="btn sm" data-dur="-7">−7 dias</button>
-            <button type="button" class="btn sm" data-dur="7">+7 dias</button>
-            <button type="button" class="btn sm" data-dur="30">+30 dias</button>
+          <div class="seg dur-modo" role="group" aria-label="Como ajustar a duração">
+            <button type="button" data-dur-modo="total" aria-pressed="true">Duração total</button>
+            <button type="button" data-dur-modo="falta" aria-pressed="false">Ainda dura…</button>
+            <button type="button" data-dur-modo="data" aria-pressed="false">Acaba em…</button>
           </div>
-          <div class="dur-prontas" data-slot="prontas"></div>
-          <form class="dur-livre" data-dur-form>
-            <input type="text" class="input" name="qtd" inputmode="numeric" maxlength="4" value="${esc(String(q0 || ""))}" aria-label="Quantidade" placeholder="Ex.: 45">
-            <select class="input" name="un" aria-label="Unidade">
-              <option value="1"${u0 === 1 ? " selected" : ""}>dias</option>
-              <option value="7"${u0 === 7 ? " selected" : ""}>semanas</option>
-              <option value="30"${u0 === 30 ? " selected" : ""}>meses</option>
-              <option value="365"${u0 === 365 ? " selected" : ""}>anos</option>
-            </select>
-            <button type="submit" class="btn primary">Aplicar</button>
-          </form>
-          <div class="dur-subst-wrap"><button type="button" class="btn block" data-dur-subst>${ic("swap")}Substituir consumível</button></div>
-        </div></div>`,
+          <p class="help" data-dur-lbl>Duração estimada</p>
+          <div class="iacts durs grande" data-slot="dur"></div>
+          <p class="help dur-calc" data-slot="hoje-sub" hidden></p>
+          <div class="dur-nums" data-dur-nums>
+            <div class="dur-saltos" aria-label="Ajuste rápido">
+              <button type="button" class="btn sm" data-dur="-30">−30 dias</button>
+              <button type="button" class="btn sm" data-dur="-7">−7 dias</button>
+              <button type="button" class="btn sm" data-dur="7">+7 dias</button>
+              <button type="button" class="btn sm" data-dur="30">+30 dias</button>
+            </div>
+            <div class="chips grid durs dur-prontas" data-slot="prontas"></div>
+            <form class="dur-livre" data-dur-form>
+              <input type="text" class="input" name="qtd" inputmode="numeric" maxlength="4" value="${esc(String(q0 || ""))}" aria-label="Quantidade" placeholder="Ex.: 45">
+              <select class="input" name="un" aria-label="Unidade">
+                <option value="1"${u0 === 1 ? " selected" : ""}>dias</option>
+                <option value="7"${u0 === 7 ? " selected" : ""}>semanas</option>
+                <option value="30"${u0 === 30 ? " selected" : ""}>meses</option>
+                <option value="365"${u0 === 365 ? " selected" : ""}>anos</option>
+              </select>
+            </form>
+          </div>
+          <div class="dur-cal" data-dur-cal hidden></div>
+        </div>
+        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-dur-ok>Salvar</button></div></div>`,
+      guard: guardaPor(() => totalAtual() !== orig && !saving, () => salvar()),
     });
-    const form = $("[data-dur-form]", entry.dlg);
-    const pinta = () => {
-      const it = D.itemById.get(id);
+    const form = $("[data-dur-form]", entry.dlg), okBtn = $("[data-dur-ok]", entry.dlg);
+    const hojeSub = $('[data-slot="hoje-sub"]', entry.dlg), durLbl = $("[data-dur-lbl]", entry.dlg);
+    const numsBox = $("[data-dur-nums]", entry.dlg), calBox = $("[data-dur-cal]", entry.dlg);
+    const totalAtual = () => (modo === "falta" ? Math.min(3650, Math.max(1, decorridos + restante)) : draft);
+    const valorAtivo = () => (modo === "falta" ? restante : draft);
+    const setAtivo = (v) => {
+      if (modo === "falta") { restante = Math.min(Math.max(1, 3650 - decorridos), Math.max(1, v)); draft = totalAtual(); }
+      else { draft = Math.min(3650, Math.max(1, v)); restante = Math.max(1, draft - decorridos); }
+    };
+    const cal = calendario(calBox, {
+      aoEscolher: (iso) => {
+        const alvo = diaLocal(iso);
+        if (!alvo) return;
+        const dias = Math.round((alvo - baseD) / 864e5);
+        draft = Math.min(3650, Math.max(1, dias));
+        restante = Math.max(1, draft - decorridos);
+        cal.valor = dataFimDe(draft);
+        cal.abrir();
+        pinta(true);
+      },
+    });
+    const pinta = (syncInputs = true) => {
+      const it = D.itemById.get(id) || it0;
       const box = $("[data-slot=dur]", entry.dlg);
       const pr = $("[data-slot=prontas]", entry.dlg);
-      if (!it || !box) return;
-      box.innerHTML = `${passo("-1", "Um dia a menos", "minus")}${durIv(it)}${passo("1", "Um dia a mais", "plus")}`;
-      if (pr) pr.innerHTML = DURS.map(([d, t]) => `<button type="button" class="chip${durNum(it.dur) === d ? " on" : ""}" data-dur-set="${d}" aria-pressed="${durNum(it.dur) === d}">${t}</button>`).join("");
-      if (form && document.activeElement !== form.qtd && document.activeElement !== form.un) {
-        const [q, u] = durPartes(it.dur);
+      const tot = totalAtual(), ativo = valorAtivo();
+      const preview = { ...it, dur: tot };
+      $$("[data-dur-modo]", entry.dlg).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.durModo === modo)));
+      if (durLbl) durLbl.textContent = modo === "falta" ? "Ainda dura quanto tempo?" : modo === "data" ? "Escolha o dia em que acaba" : "Duração estimada";
+      if (numsBox) numsBox.hidden = modo === "data";
+      if (modo === "data") { cal.valor = dataFimDe(tot); if (!cal.aberto) cal.abrir(); }
+      else if (cal.aberto) cal.fechar();
+      if (box) {
+        const meio = modo === "falta"
+          ? `<span class="iv cons"><span class="val">${esc(durText(restante))}</span><span class="qty ate">até ${esc(ateCurto(preview))}</span></span>`
+          : durIv(preview);
+        box.innerHTML = `${passo("-1", "Um dia a menos", "minus")}${meio}${passo("1", "Um dia a mais", "plus")}`;
+      }
+      if (hojeSub) {
+        hojeSub.hidden = modo === "total";
+        if (modo === "falta") hojeSub.textContent = decorridos
+          ? `Já passaram ${durText(decorridos)} · nova duração estimada: ${durText(tot)}`
+          : `Nova duração estimada: ${durText(tot)}`;
+        else if (modo === "data") hojeSub.textContent = `Acaba em ${durAte(preview)} · duração estimada: ${durText(tot)}`;
+      }
+      if (pr) pr.innerHTML = DURS.map(([d, t]) => `<button type="button" class="chip${ativo === d ? " on" : ""}" data-dur-set="${d}" aria-pressed="${ativo === d}">${t}</button>`).join("");
+      if (syncInputs && form) {
+        const [q, u] = durPartes(ativo);
         form.qtd.value = String(q || "");
         form.un.value = String(u || 1);
       }
     };
-    pinta();
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const it = D.itemById.get(id);
-      if (!it) return;
+    const lerLivre = () => {
       const q = Math.trunc(+String(form.qtd.value || "").replace(/\D+/g, "")), u = +form.un.value || 1;
-      if (!(q > 0)) { recusar(form.qtd); return; }
-      const novo = Math.min(3650, Math.max(1, q * u));
-      durPasso(it, novo - durNum(it.dur));
-      pinta();
-    });
-    entry.dlg.addEventListener("click", (e) => {
-      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      if (q > 0) { setAtivo(q * u); pinta(false); }
+    };
+    const salvar = async () => {
+      if (saving) return;
       const it = D.itemById.get(id);
-      if (!it) return;
+      if (!it) { requestClose(entry, { force: true }); return; }
+      if (modo !== "data") {
+        const q = Math.trunc(+String(form.qtd.value || "").replace(/\D+/g, "")), u = +form.un.value || 1;
+        if (!(q > 0)) { recusar(form.qtd); return; }
+        setAtivo(q * u);
+      }
+      const tot = totalAtual();
+      const delta = tot - durNum(it.dur);
+      if (!delta) { requestClose(entry, { force: true }); return; }
+      const antes = { id: it.id, dur: durNum(it.dur), durAt: it.durAt || "" };
+      saving = true; okBtn.disabled = true;
+      try {
+        const res = await API.post("api/items/bulk", { items: [{ id: it.id, durMais: delta }] });
+        setRev(res.rev); res.items.forEach(upsertItem); derive(); refreshAll();
+        const x = res.items[0];
+        finalizeThen(entry, () => {
+          toast(`${x.name}: ${durText(x.dur)}, até ${ateCurto(x)}`, { action: "Desfazer", onAction: async () => {
+            try { const back = await API.post("api/items/bulk", { items: [antes] }); setRev(back.rev); back.items.forEach(upsertItem); derive(); refreshAll(); }
+            catch (er) { fail(er); }
+          } });
+        });
+      } catch (e) { saving = false; okBtn.disabled = false; fail(e); }
+    };
+    pinta(true);
+    form.addEventListener("input", lerLivre);
+    form.addEventListener("change", lerLivre);
+    form.addEventListener("submit", (e) => { e.preventDefault(); salvar(); });
+    entry.dlg.addEventListener("click", (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry); return; }
+      if (e.target.closest("[data-dur-ok]")) { salvar(); return; }
+      const md = e.target.closest("[data-dur-modo]");
+      if (md) {
+        const want = md.dataset.durModo;
+        if (want !== modo) {
+          draft = totalAtual();
+          modo = want;
+          if (modo === "falta") restante = Math.max(1, draft - decorridos);
+          pinta(true);
+        }
+        return;
+      }
       const b = e.target.closest("[data-dur]");
-      if (b) { durPasso(it, +b.dataset.dur); pinta(); return; }
+      if (b) { setAtivo(valorAtivo() + +b.dataset.dur); if (modo === "data") { cal.valor = dataFimDe(totalAtual()); cal.abrir(); } pinta(true); return; }
       const s = e.target.closest("[data-dur-set]");
-      if (s) { durPasso(it, +s.dataset.durSet - durNum(it.dur)); pinta(); return; }
-      if (e.target.closest("[data-dur-subst]")) { finalizeThen(entry, () => { const now = D.itemById.get(id); if (now) openSubstituir(now); }); }
+      if (s) { setAtivo(+s.dataset.durSet); pinta(true); }
     });
   }
   // o − e o + da linha de um consumível: um dia a menos ou a mais na duração (o Dura até anda junto); a linha muda na hora e
@@ -2763,7 +2850,7 @@ function recusar(campo, win = window) {
     const c = D.pat.length ? chartData() : null, T = D.houseTotal;
     const bmax = c ? Math.max(...c.bands.map((b) => b.n), 1) : 1;
     const graf = (id, icon, title, body) => `<section class="rep-g" id="rg-${id}"><h2>${secIc(icon)}${title}</h2>${body}</section>`;
-    const consRows = withCons ? CCATS.map(([k, name]) => ({ k, name, n: D.consItems.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)
+    const consRows = nc ? CCATS.map(([k, name]) => ({ k, name, n: D.consItems.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)
       .map((x) => ({ href: "#/consumiveis", cor: corCat(x.k), name: x.name, sub: "", v: x.n, share: pctTxt(x.n, D.consItems.length) })) : [];
     const charts = [
       ...(c ? [
@@ -2790,13 +2877,13 @@ function recusar(campo, win = window) {
     </div>
     <article class="report">
       <header class="rcab">${APP_ICON}<div><div class="rapp"><span class="wm">Inventar<b>IA</b></span> · inventário da casa</div>
-        <h2 class="rtit">Relatório do inventário</h2><p class="rmeta">${plural(D.houseCount, "item", "itens")} em ${plural(D.rooms.length, "cômodo", "cômodos")}${withCons ? ` · ${plural(D.consItems.length, "consumível", "consumíveis")}` : ""}${deprecOn() ? " · valor de hoje" : ""} · ${when}</p></div></header>
+        <h2 class="rtit">Relatório do inventário</h2><p class="rmeta">${plural(D.houseCount, "item", "itens")} em ${plural(D.rooms.length, "cômodo", "cômodos")}${nc ? ` · ${plural(D.consItems.length, "consumível", "consumíveis")}` : ""}${deprecOn() ? " · valor de hoje" : ""} · ${when}</p></div></header>
       <div class="rtotal">
         <div><span>${nb ? "Na casa" : "Patrimônio"}</span><b>${moneyR(D.houseTotal)}</b></div>
         <div><span>Itens</span><b>${int(D.houseCount)}</b></div>
         <div><span>Cômodos</span><b>${int(D.rooms.length)}</b></div>
         ${nb ? `<div><span>Bens</span><b>${moneyR(D.bensTotal)}</b></div>` : ""}
-        ${withCons ? `<div><span>Consumíveis</span><b>${int(D.consItems.length)}</b></div>` : ""}
+        ${nc ? `<div><span>Consumíveis</span><b>${int(D.consItems.length)}</b></div>` : ""}
       </div>
       ${charts.length ? `<div class="rep-graf mosaico">${charts.join("")}</div>` : ""}
       ${[...D.rooms, ...(nb ? [D.bens] : [])].filter((r) => withItems && (D.byRoom.get(r.id) || []).length).map((r) => {
@@ -2821,7 +2908,7 @@ function recusar(campo, win = window) {
             <td>${esc(CCAT[it.cat] || "Outros")}</td><td class="r">${durNum(it.dur) ? `${esc(durText(it.dur))}${durAte(it) ? `<span class="d">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span>` : ""}` : "–"}</td></tr>`).join("")}
           </tbody><tfoot><tr>${withPhotos ? "<td></td>" : ""}<td colspan="3">Total dos consumíveis</td><td class="r">${plural(its.length, "consumível", "consumíveis")}</td></tr></tfoot></table></section>`;
       })() : ""}
-      ${D.pat.length || withCons ? "" : `<p class="muted">Nenhum item cadastrado.</p>`}
+      ${D.pat.length || nc ? "" : `<p class="muted">Nenhum item cadastrado.</p>`}
       ${MARCA}
     </article>`;
   }
@@ -3630,24 +3717,40 @@ function recusar(campo, win = window) {
   }
   // 1.110.0 (o dono, em Recursos: "igual do Pareceres, ter aquele Escolher quais"): os eletrônicos (um por equipamento, como
   // na lista) com uma caixa de marcar; vêm marcados os que ainda não têm os recursos; os marcados são buscados de novo
+  // 1.166.0 (o dono: "esses escolher deve ter campo procurar"): busca rápida nos modais Escolher (Recursos, Pareceres, Preços de mercado)
+  const buscaEscolhaHtml = (ph, vazio) => `<div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" data-esc-q autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="${esc(ph)}"><button type="button" class="busca-x" data-esc-x aria-label="Limpar a busca" hidden>${ic("close", "sm")}</button></div><p class="muted busca-nada" data-esc-nada hidden>${esc(vazio)}</p>`;
+  function ligarBuscaEscolha(dlg) {
+    const inp = $("[data-esc-q]", dlg), x = $("[data-esc-x]", dlg), nada = $("[data-esc-nada]", dlg);
+    if (!inp) return;
+    const filtra = () => {
+      const q = dobra(inp.value);
+      let algum = false;
+      $$(".par-esc > li", dlg).forEach((li) => { const v = !q || dobra(li.textContent).includes(q); li.hidden = !v; if (v) algum = true; });
+      if (x) x.hidden = !inp.value;
+      if (nada) nada.hidden = algum;
+    };
+    inp.addEventListener("input", filtra);
+    if (x) x.addEventListener("click", () => { inp.value = ""; filtra(); inp.focus(); });
+  }
   function escolherRecursos() {
     const gs = recOv ? recGroups().sort((a, b) => a.it.name.localeCompare(b.it.name, "pt-BR")) : [];
     if (!gs.length) { toast("Nenhum item em Eletrônicos."); return; }
     const entry = openDialog({
       cls: "modal", label: "Escolher eletrônicos",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher eletrônicos")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b"><div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("sliders")}Sem recursos</button></div>
+        <div class="dlg-b">${buscaEscolhaHtml("Procurar eletrônico", "Nenhum eletrônico com esse nome.")}<div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("sliders")}Sem recursos</button></div>
           <ul class="nlist par-esc">${gs.map(({ it, r, open }) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(open.id)}"${r ? "" : " checked"} data-tem="${r ? 1 : ""}">
             <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(r ? `${plural(r.n, "recurso", "recursos")} · ${whenShort(r.at)}` : "Ainda não buscado")}</span></span></label></li>`).join("")}</ul></div>
         <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Buscar</span></button></div></div>`,
     });
-    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg);
+    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg), vis = () => caixas().filter((c) => !c.closest("li").hidden);
     const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Buscar ${n}` : "Buscar"; };
+    ligarBuscaEscolha(dlg);
     dlg.addEventListener("change", conta);
     dlg.addEventListener("click", (e) => {
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
-      if (e.target.closest("[data-todos]")) { const on = caixas().some((c) => !c.checked); caixas().forEach((c) => { c.checked = on; }); conta(); }
-      else if (e.target.closest("[data-faltam]")) { caixas().forEach((c) => { c.checked = !c.dataset.tem; }); conta(); }
+      if (e.target.closest("[data-todos]")) { const ls = vis(); const on = ls.some((c) => !c.checked); ls.forEach((c) => { c.checked = on; }); conta(); }
+      else if (e.target.closest("[data-faltam]")) { vis().forEach((c) => { c.checked = !c.dataset.tem; }); conta(); }
       else if (e.target.closest("[data-ok]")) { const ids = caixas().filter((c) => c.checked).map((c) => c.value); finalizeThen(entry, () => startNewsAll("recursos", ids)); }
     });
     conta();
@@ -3783,18 +3886,19 @@ function recusar(campo, win = window) {
     const entry = openDialog({
       cls: "modal", label: "Escolher consumíveis",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher consumíveis")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b"><div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("star")}Sem parecer</button></div>
+        <div class="dlg-b">${buscaEscolhaHtml("Procurar consumível", "Nenhum consumível com esse nome.")}<div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("star")}Sem parecer</button></div>
           <ul class="nlist par-esc">${its.map((it) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(it.id)}"${res[it.id] ? "" : " checked"}>
             <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(res[it.id] ? `${res[it.id].nota ? `Nota ${notaTxt(res[it.id].nota)} · ` : ""}Avaliado ${whenShort(res[it.id].at)}` : "Ainda não avaliado")}</span></span></label></li>`).join("")}</ul></div>
         <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Avaliar</span></button></div></div>`,
     });
-    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg);
+    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg), vis = () => caixas().filter((c) => !c.closest("li").hidden);
     const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Avaliar ${n}` : "Avaliar"; };
+    ligarBuscaEscolha(dlg);
     dlg.addEventListener("change", conta);
     dlg.addEventListener("click", (e) => {
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; } // 1.108.1 (o dono: "Botão de cancelar e fechar não funciona")
-      if (e.target.closest("[data-todos]")) { const on = caixas().some((c) => !c.checked); caixas().forEach((c) => { c.checked = on; }); conta(); }
-      else if (e.target.closest("[data-faltam]")) { caixas().forEach((c) => { c.checked = !res[c.value]; }); conta(); }
+      if (e.target.closest("[data-todos]")) { const ls = vis(); const on = ls.some((c) => !c.checked); ls.forEach((c) => { c.checked = on; }); conta(); }
+      else if (e.target.closest("[data-faltam]")) { vis().forEach((c) => { c.checked = !res[c.value]; }); conta(); }
       else if (e.target.closest("[data-ok]")) { const ids = caixas().filter((c) => c.checked).map((c) => c.value); finalizeThen(entry, () => startParLote(ids)); }
     });
     conta();
@@ -3954,18 +4058,19 @@ function recusar(campo, win = window) {
     const entry = openDialog({
       cls: "modal", label: "Escolher itens",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher itens")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b"><div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("wallet")}Sem preço</button></div>
+        <div class="dlg-b">${buscaEscolhaHtml("Procurar item", "Nenhum item com esse nome.")}<div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("wallet")}Sem preço</button></div>
           <ul class="nlist par-esc">${gs.map(({ it, r, open }) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(open.id)}"${r ? "" : " checked"} data-tem="${r ? 1 : ""}">
             <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(r ? `${money(r.preco_medio)} · ${whenShort(r.at)}` : "Ainda não pesquisado")}</span></span></label></li>`).join("")}</ul></div>
         <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Pesquisar</span></button></div></div>`,
     });
-    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg);
+    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg), vis = () => caixas().filter((c) => !c.closest("li").hidden);
     const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Pesquisar ${n}` : "Pesquisar"; };
+    ligarBuscaEscolha(dlg);
     dlg.addEventListener("change", conta);
     dlg.addEventListener("click", (e) => {
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
-      if (e.target.closest("[data-todos]")) { const on = caixas().some((c) => !c.checked); caixas().forEach((c) => { c.checked = on; }); conta(); }
-      else if (e.target.closest("[data-faltam]")) { caixas().forEach((c) => { c.checked = !c.dataset.tem; }); conta(); }
+      if (e.target.closest("[data-todos]")) { const ls = vis(); const on = ls.some((c) => !c.checked); ls.forEach((c) => { c.checked = on; }); conta(); }
+      else if (e.target.closest("[data-faltam]")) { vis().forEach((c) => { c.checked = !c.dataset.tem; }); conta(); }
       else if (e.target.closest("[data-ok]")) { const ids = caixas().filter((c) => c.checked).map((c) => c.value); finalizeThen(entry, () => startMercLote(ids)); }
     });
     conta();
@@ -4119,7 +4224,7 @@ function recusar(campo, win = window) {
 
   // -- uso da IA (igual ao do EconomIA): hoje, 7 dias e o mês, gráfico por dia e as últimas chamadas
   let usageData = null, usageSel = null;
-  const USAGE_KIND = { foto: "Digitalizar com IA", catalogo: "Catalogar itens", busca: "Buscar foto na internet", parecer: "Avaliar com IA", mercado: "Preço de mercado", fala: "Falar", novidades: "Novidades", triagem: "Escolher equipamentos", chat: "Conversar", recursos: "Recursos", apps: "Encontrar apps" };
+  const USAGE_KIND = { foto: "Digitalizar com IA", identificar: "Identificar item", catalogo: "Catalogar itens", busca: "Buscar foto na internet", parecer: "Avaliar com IA", mercado: "Preço de mercado", fala: "Falar", novidades: "Novidades", triagem: "Escolher equipamentos", chat: "Conversar", recursos: "Recursos", apps: "Encontrar apps" };
   const USAGE_RES = { ok: "", cota: "cota excedida", formato: "fora do formato", sem_busca: "sem busca na web", erro: "erro" };
   const WEEKDAY = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -5982,6 +6087,7 @@ function recusar(campo, win = window) {
           : `<div class="gal"><div class="gal-none">${ic("image", "lg")}<span>Sem foto</span><div class="gal-acts">
               <button type="button" class="btn nova sm" data-act="item-edit" data-id="${esc(it.id)}">${ic("plus", "sm")}Adicionar foto</button>
               ${aiOn() ? `<button type="button" class="btn sm" data-act="web-photo" data-id="${esc(it.id)}">${ic("search", "sm")}Buscar na internet</button>` : ""}</div></div></div>`}</div>
+        ${(it.photos || []).length && aiOn() ? `<div class="gal-id"><button type="button" class="btn tema" data-act="item-identificar" data-id="${esc(it.id)}">${ic("scan")}Identificar com IA</button></div>` : ""}
         <div class="ihead"><h1>${esc(it.name)}</h1>
           <div class="ival">${room.kind === "consumiveis" // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
             ? (durNum(it.dur) ? `<span class="big">${esc(durText(it.dur))}</span><span class="unit">duração estimada</span>` : "")
@@ -6029,6 +6135,133 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         <button type="button" class="btn" data-act="item-dup" data-id="${esc(it.id)}" aria-label="Duplicar">${lbl("copy", "Duplicar")}</button>
         <button type="button" class="btn primary" data-act="item-edit" data-id="${esc(it.id)}">${ic("edit")}Editar</button>
       </div></div>`;
+  }
+
+  // 1.166.0 (o dono: "dentro do item ter a opção Identificar com IA para através da imagem ele identificar o que se refere e
+  // preencher daí atualizado"): analisa a(s) foto(s) do item com a IA, mostra a explicação completa e os campos atualizados
+  // para conferir/editar antes de salvar (com Desfazer)
+  function openIdentificar(it0) {
+    if (!aiOn() || !(it0.photos || []).length) return;
+    const room = D.roomById.get(it0.room) || { id: it0.room, kind: "" };
+    const cons = room.kind === "consumiveis", bem = room.kind === "bens";
+    let gen = 0, busy = false, last = null;
+    const entry = openDialog({
+      cls: "modal", label: "Identificar com IA",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("scan", "Identificar com IA")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b">
+          <div class="id-refino">
+            <input type="text" class="input" data-id-hint maxlength="400" autocomplete="off" placeholder="Pergunta ou dica (opcional), ex.: qual modelo é esse?" aria-label="Pergunta ou dica para a IA">
+            <button type="button" class="btn" data-id-again>${ic("refresh")}Identificar</button>
+          </div>
+          <div data-slot="id-body" aria-live="polite"></div>
+          <div class="formerr" data-id-err hidden></div>
+        </div>
+        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-id-save disabled>${ic("check")}Atualizar item</button></div></div>`,
+      onClose: () => { gen++; },
+    });
+    const dlg = entry.dlg, slot = $('[data-slot="id-body"]', dlg), err = $("[data-id-err]", dlg);
+    const hintIn = $("[data-id-hint]", dlg), againBtn = $("[data-id-again]", dlg), saveBtn = $("[data-id-save]", dlg);
+    const catOpts = (sel) => {
+      const list = cons ? CCATS : bem ? [["imoveis", "Imóvel"], ["veiculos", "Veículo"], ["outros", "Outro"]] : catsCasa(sel);
+      return list.map(([k, v]) => `<option value="${esc(k)}"${k === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
+    };
+    const renderRes = (r, example) => {
+      const it = D.itemById.get(it0.id) || it0;
+      const showVal = !cons && +r.value > 0;
+      const useValDefault = showVal && !(+it.value > 0);
+      const showDur = cons && durNum(r.dur) > 0;
+      const useDurDefault = showDur && !durNum(it.dur);
+      const paras = String(r.resumo || "").split(/\n{2,}/).filter(Boolean).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+      slot.innerHTML = `
+        ${example ? `<p class="help">Exemplo simulado da prévia: no Home Assistant, a IA analisa as fotos reais do item.</p>` : ""}
+        ${paras ? `<div class="id-resumo">${paras}</div>` : ""}
+        <form class="form id-form" data-id-form novalidate>
+          <div class="field"><label for="id-name">${oti("edit")}Nome atualizado</label><textarea id="id-name" class="input grow" rows="1" name="name" maxlength="200">${esc(r.name || it.name)}</textarea></div>
+          <div class="field"><label for="id-details">${oti("report")}${cons ? "O que é e para que serve" : "Detalhes atualizados"}</label><textarea id="id-details" class="textarea" rows="5" name="details" maxlength="4000">${esc(r.details || it.details || "")}</textarea></div>
+          <div class="field"><label for="id-cat">${oti("grid")}${bem ? "Tipo" : "Categoria"}</label><select id="id-cat" class="select" name="cat">${catOpts(r.cat || it.cat)}</select></div>
+          ${showVal ? `<label class="id-opt"><span><b>Atualizar valor estimado</b><small>Sugerido: ${money(r.value)}${+it.value > 0 ? ` · atual: ${money(it.value)}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" name="useVal"${useValDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
+          ${showDur ? `<label class="id-opt"><span><b>Atualizar duração estimada</b><small>Sugerida: ${esc(durText(r.dur))}${durNum(it.dur) ? ` · atual: ${esc(durText(it.dur))}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" name="useDur"${useDurDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
+        </form>`;
+      saveBtn.disabled = false;
+    };
+    async function run() {
+      if (busy) return;
+      const my = ++gen;
+      busy = true; err.hidden = true; saveBtn.disabled = true; againBtn.disabled = true;
+      slot.innerHTML = `<div class="wbusy"><span class="spin lg"></span><p><b>Identificando pela foto…</b><span>A IA analisa a imagem para reconhecer o modelo e as características.</span></p></div>`;
+      try {
+        const res = await API.post("api/ai/item", { item: it0.id, hint: hintIn.value.trim() });
+        if (my !== gen || !document.contains(dlg)) return;
+        last = res.item;
+        renderRes(res.item, !!res.example);
+      } catch (e) {
+        if (my !== gen || !document.contains(dlg)) return;
+        slot.innerHTML = "";
+        err.hidden = false; err.textContent = e.message;
+      } finally {
+        if (my === gen && document.contains(dlg)) { busy = false; againBtn.disabled = false; againBtn.innerHTML = `${ic("refresh")}Identificar de novo`; }
+      }
+    }
+    async function aplicar() {
+      const form = $("[data-id-form]", dlg), it = D.itemById.get(it0.id);
+      if (!form || !it || !last || busy) return;
+      const name = form.name.value.trim();
+      if (!name) { err.hidden = false; err.textContent = "Dê um nome ao item."; recusar(form.name); return; }
+      const prev = { ...it };
+      const body = {
+        name,
+        details: form.details.value.trim(),
+        room: it.room,
+        zone: it.zone || "",
+        cat: form.cat ? form.cat.value : it.cat,
+        photos: it.photos || [],
+        photoSrc: it.photoSrc || {},
+        flag: it.flag || "",
+        source: it.source || "manual",
+        _base: it.updatedAt,
+      };
+      if (cons) {
+        body.dur = form.useDur && form.useDur.checked ? durNum(last.dur) : durNum(it.dur);
+        if (consComodoOn()) body.usedIn = it.usedIn || [];
+      } else {
+        body.qty = it.qty || "1";
+        body.value = form.useVal && form.useVal.checked ? +last.value : (+it.value || 0);
+        if (garOn()) body.warranty = it.warranty || "";
+        if (bem && it.fipe) body.fipe = it.fipe;
+      }
+      saveBtn.disabled = true; err.hidden = true;
+      try {
+        const res = await API.put(`api/items/${encodeURIComponent(it.id)}`, body);
+        setRev(res.rev); upsertItem(res.item); derive();
+        finalizeThen(entry, () => {
+          if (sheet && sheet.itemId === it.id) showItemSheet(res.item);
+          refreshAll();
+          toast("Item atualizado pela IA", {
+            action: "Desfazer",
+            onAction: async () => {
+              try {
+                const back = await API.put(`api/items/${encodeURIComponent(it.id)}`, {
+                  name: prev.name, details: prev.details || "", room: prev.room, zone: prev.zone || "", cat: prev.cat,
+                  photos: prev.photos || [], photoSrc: prev.photoSrc || {}, flag: prev.flag || "", source: prev.source || "manual",
+                  ...(cons ? { dur: durNum(prev.dur), ...(consComodoOn() ? { usedIn: prev.usedIn || [] } : {}) }
+                    : { qty: prev.qty || "1", value: +prev.value || 0, ...(garOn() ? { warranty: prev.warranty || "" } : {}), ...(bem && prev.fipe ? { fipe: prev.fipe } : {}) }),
+                });
+                setRev(back.rev); upsertItem(back.item); derive();
+                if (sheet && sheet.itemId === it.id) showItemSheet(back.item);
+                refreshAll();
+              } catch (er) { fail(er); }
+            },
+          });
+        });
+      } catch (e) { err.hidden = false; err.textContent = e.message; saveBtn.disabled = false; }
+    }
+    hintIn.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); run(); } });
+    dlg.addEventListener("click", (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      if (e.target.closest("[data-id-again]")) { run(); return; }
+      if (e.target.closest("[data-id-save]")) { aplicar(); return; }
+    });
+    run();
   }
 
   async function deleteItem(it) {
@@ -6214,9 +6447,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         + (CAMERA ? `<button type="button" class="add" data-ed="camera">${ic("camera")}Tirar foto</button>` : "")
         + `<button type="button" class="add" data-ed="upload">${ic(COARSE ? "image" : "upload")}Escolher fotos</button>`
         + (hasRoomPhotos ? `<button type="button" class="add" data-ed="roomphotos">${ic("images")}Fotos do cômodo</button>` : "")
-        + (F.photos.length < 12 && aiOn() ? `<button type="button" class="add" data-ed="web">${ic("search")}Buscar na internet</button>` : "")
-        // 1.59.1: sem foto, o aviso da IA fica no espaço vazio ao lado dos botões (sem uma linha só para ele)
-        + (aiOn() && !F.photos.length && !F.uploading && !F.aiBusy ? `<p class="ph-dica">${ic("scan", "sm")}<span>Com uma foto, a IA preenche os campos.</span></p>` : "");
+        + (F.photos.length < 12 && aiOn() ? `<button type="button" class="add" data-ed="web">${ic("search")}Buscar na internet</button>` : "");
       fitDica();
       renderAi();
     };
@@ -7874,6 +8105,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "viewer-item": if (item) openViewer({ photos: item.photos.map((f) => ({ file: f, label: item.name })), index: +b.dataset.i }); break;
       case "gal": if (item) { const g = $('[data-slot="gallery"]', sheet ? sheet.dlg : document); if (g) g.innerHTML = galleryHtml(item, +b.dataset.i); } break;
       case "item-edit": if (item) openEditor({ item }); break;
+      case "item-identificar": if (item) openIdentificar(item); break;
       case "web-photo": if (item) addWebPhoto(item); break;
       case "item-news": if (item) searchItemNews(item); break;
       case "item-news-del": if (item) dismissNews(item); break;
