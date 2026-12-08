@@ -1188,6 +1188,9 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .par-esc .nrow { cursor: pointer; }
 .par-esc .fcheck { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .inews { margin-top: 18px; }
+/* 1.167.0 (o dono: "colocar uma linha separadora quando muda o tema"): separa cada seção da ficha */
+.inews + .inews:not(:empty) { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+.inews + .inews:not(:empty) > .inews-h { margin-top: 0; }
 .inews-h { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 17px; font-weight: 700; }
 .inews-h .ic { color: var(--tag-text); }
 .inews > .btn { margin-top: 14px; width: 100%; } /* Novidades, Buscar de novo e Nova tarefa: do mesmo tamanho */
@@ -2042,18 +2045,16 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 .iacts .iv .qty { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .iacts .iv .ate.fim { color: var(--danger, #e5484d); font-weight: 600; }
 .ia-b.ia-dmenu { display: none; }
-.ia-b.ia-subst .ia-t { display: none; }
-.ia-b.ia-subst { width: 40px; padding: 0; margin-left: 2px; }
-@media (min-width: 1000px) {
-  .ia-b.ia-subst { width: auto; padding: 0 12px; }
-  .ia-b.ia-subst .ia-t { display: inline; }
-}
+.ia-b.ia-subst { margin-left: 2px; }
+.ia-b.ia-compra.na-lista { background: var(--tag-soft); border-color: var(--tag); }
 @media (max-width: 420px) {
-  .iacts.durs .ia-b { width: 36px; min-width: 36px; height: 36px; }
-  .iacts.durs .iv { min-width: 74px; }
+  .iacts.durs { gap: 3px; }
+  .iacts.durs .ia-b { width: 34px; min-width: 34px; height: 34px; }
+  .iacts.durs .iv { min-width: 68px; }
 }
 @media (max-width: 379px) {
-  .iacts.durs > [data-act="dur-menos"], .iacts.durs > [data-act="dur-mais"], .iacts.durs:not(.sem-dur) > .ia-subst { display: none; }
+  .iacts.durs > [data-act="dur-menos"], .iacts.durs > [data-act="dur-mais"],
+  .iacts.durs:not(.sem-dur) > .ia-subst, .iacts.durs:not(.sem-dur) > .ia-compra { display: none; }
   .ia-b.ia-dmenu { display: inline-flex; }
   .ia-li .iacts .iv { min-width: 72px; }
 }

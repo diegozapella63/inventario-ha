@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.167.0
+
+- **Consumíveis**: botão **Substituir** na linha agora mostra apenas o ícone (sem texto) e, ao lado dele (com o EconomIA ligado), novo botão de carrinho para pôr o consumível direto na lista de compras (com **Desfazer** e escolha da lista quando houver mais de uma).
+- **Ficha do item**: linha fina separadora entre cada seção de tema (*Venda*, *Tarefas no ResolvIA*, *Anotações no MemorIA*, *Compras no EconomIA*, *Parecer da IA*, *Preço de mercado*, *Recursos* e *Novidades*).
+
 ## 1.166.0
 
 - **Identificar com IA na ficha do item**: com a IA ligada e o item tendo foto, o botão **Identificar com IA** analisa a(s) imagem(ns) do item para reconhecer o produto/modelo (ou padrão OEM no Brasil), explicar suas características e dica de uso, e sugerir **Nome**, **Detalhes**, **Categoria** e **Valor/Duração** atualizados para conferir, editar e aplicar (com **Desfazer**). Também permite refinar com uma pergunta ou dica.

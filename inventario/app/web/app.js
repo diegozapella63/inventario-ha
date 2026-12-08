@@ -1344,10 +1344,11 @@ function recusar(campo, win = window) {
     // celular, os três num menu: o ⋯ da linha)
     const bt = (act, icone, txt, cls = "") => `<button type="button" class="ia-b${cls}" data-act="${act}" data-id="${esc(it.id)}" aria-label="${txt}" title="${txt}">${ic(icone)}<span class="ia-t">${txt}</span></button>`;
     if (cons) {
-      const subst = bt("item-substituir", "swap", "Substituir", " ia-subst");
-      if (!durNum(it.dur)) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}</div></li>`;
+      const subst = bt("item-substituir", "swap", "Substituir", " ia-subst so-ic");
+      const compra = S.economia ? bt("linha-compra", "cart", "Pôr na lista de compras", " ia-compra so-ic") : "";
+      if (!durNum(it.dur)) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}</div></li>`;
       const ivBtn = `<button type="button" class="iv-btn" data-act="linha-dur" data-id="${esc(it.id)}" aria-label="Alterar duração de ${esc(it.name)}" title="Alterar duração">${iv}</button>`;
-      return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${ivBtn}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}</div></li>`;
+      return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${ivBtn}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}</div></li>`;
     }
     const acts = it.sale
       ? `${bt("linha-venda", "more", "Venda", " ia-menu so-ic")}${bt("venda-vendido", "check", "Vendido", " ia-lg")}${bt("venda-por", "edit", "Alterar venda", " ia-lg")}${bt("venda-tirar", "close", "Tirar da venda", " ia-lg")}`
@@ -5902,6 +5903,57 @@ function recusar(campo, win = window) {
       toast(r.compras.texto || ({ lista: "Na lista de compras do EconomIA.", repor: "Na Reposição do EconomIA.", tirar_lista: "Tirado da lista de compras.", tirar_repor: "Tirado da Reposição." }[b.dataset.acao] || "Atualizado no EconomIA."));
     } catch (e) { b.disabled = false; fail(e); }
   }
+  // 1.167.0 (o dono: "criar botão ali do lado para adicionar na lista de compra, ao lado do substituir"): atalho direto na linha do consumível
+  async function linhaCompra(it, b) {
+    if (!it || !S.economia || (b && b.disabled)) return;
+    if (b) b.disabled = true;
+    const por = async (lista = "") => {
+      const r = await API.post("api/economia/compras", { item: it.id, acao: "lista", ...(lista ? { lista } : {}) });
+      Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: r.compras } });
+      paintCompras(it);
+      if (b && document.contains(b)) b.classList.add("na-lista");
+      toast(r.compras.texto || "Na lista de compras do EconomIA.", {
+        action: "Desfazer",
+        onAction: async () => {
+          try {
+            const u = await API.post("api/economia/compras", { item: it.id, acao: "tirar_lista" });
+            Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: u.compras } });
+            paintCompras(it);
+            if (b && document.contains(b)) b.classList.remove("na-lista");
+            toast("Tirado da lista de compras.");
+          } catch (err) { fail(err); }
+        },
+      });
+    };
+    try {
+      const r = await API.get(`api/economia/compras?item=${encodeURIComponent(it.id)}`);
+      const c = r.compras || {};
+      Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c } });
+      if (c.na_lista) {
+        if (b && document.contains(b)) b.classList.add("na-lista");
+        toast(`${it.name} já está na lista de compras.`);
+        return;
+      }
+      if ((c.listas || []).length > 1) {
+        const entry = openDialog({
+          cls: "modal narrow", label: "Pôr na lista de compras",
+          html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("cart", "Pôr na lista de compras")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+            <div class="dlg-b"><p class="muted" style="margin:0 0 12px">${esc(it.name)} — em qual lista?</p>
+              <div class="chips grid">${c.listas.map((n) => `<button type="button" class="chip" data-lc-lista="${esc(n)}">${esc(n)}</button>`).join("")}</div></div></div>`,
+        });
+        let indo = false;
+        entry.dlg.addEventListener("click", async (e) => {
+          if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+          const ch = e.target.closest("[data-lc-lista]");
+          if (!ch || indo) return;
+          indo = true;
+          try { await por(ch.dataset.lcLista); finalizeThen(entry, () => {}); } catch (err) { indo = false; fail(err); }
+        });
+        return;
+      }
+      await por("");
+    } catch (e) { fail(e); } finally { if (b && document.contains(b)) b.disabled = false; }
+  }
   const PRAZOS = [["", "Sem prazo"], [0, "Hoje"], [1, "Amanhã"], [7, "Em 7 dias"], [30, "Em 30 dias"], ["outra", "Outra data"]];
   // 1.135.0: a Garantia até (o valor: os meses a partir de hoje)
   const GARANTIAS = [["", "Sem garantia", "close"], ["12", "Em 1 ano", "calendar"], ["24", "Em 2 anos", "calendar"], ["outra", "Outra data", "calendar"]];
@@ -8139,6 +8191,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-move": if (item) moveItem(item); break;
       case "item-delete": if (item) deleteItem(item); break;
       case "item-substituir": if (item) openSubstituir(item); break; // 1.157.0
+      case "linha-compra": if (item) linhaCompra(item, b); break; // 1.167.0
       case "item-arquivar": if (item) arquivarItem(item, true); break;
       case "item-reativar": if (item) arquivarItem(item, false); break;
       case "sheet-close": if (sheet) requestClose(sheet); break;

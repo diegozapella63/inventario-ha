@@ -153,6 +153,14 @@ class IdentificarItemUnit(UnitBase):
                             cons_room={"id": "cons", "name": "Consumíveis", "code": "CON", "kind": "consumiveis"}, cons_cats={"c-higiene": "Higiene"}, mostrar_cons=False)
         self.assertTrue(any(g["titulo"] == "Consumíveis" for g in d["graficos"]))
         self.assertFalse(any(s.get("cons") for s in d["secoes"]))
+        # 1.167.0: separador entre seções temáticas da ficha, Substituir só com ícone e atalho para lista de compras
+        html = open(os.path.join(WEB, "index.html"), encoding="utf-8").read()
+        self.assertIn(".inews + .inews:not(:empty)", css)
+        self.assertNotIn(".ia-b.ia-subst .ia-t { display: inline; }", css)
+        self.assertIn('bt("item-substituir", "swap", "Substituir", " ia-subst so-ic")', js)
+        self.assertIn('bt("linha-compra", "cart", "Pôr na lista de compras", " ia-compra so-ic")', js)
+        self.assertIn("async function linhaCompra(it, b)", js)
+        self.assertIn('id="i-cart"', html)
 
 
 if __name__ == "__main__":
