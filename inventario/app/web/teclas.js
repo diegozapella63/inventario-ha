@@ -431,4 +431,76 @@
 
   window.withScopedTransition = withScopedTransition;
   window.realcarBusca = realcarBusca;
+
+  // Modern Web Guidance — sanitize-untrusted-html + trusted-types: política única + safeSetHTML (nativo com fallback seguro)
+  const limparHtml = (raw) => {
+    const s = String(raw == null ? "" : raw);
+    if (typeof DOMParser === "function") {
+      const doc = new DOMParser().parseFromString(s, "text/html");
+      for (const bad of doc.body.querySelectorAll("script, iframe, object, embed, style, link, meta, base")) bad.remove();
+      for (const el of doc.body.querySelectorAll("*")) {
+        for (const a of [...el.attributes]) {
+          const n = a.name.toLowerCase();
+          const v = a.value.trim().toLowerCase();
+          if (n.startsWith("on") || ((n === "href" || n === "src" || n === "action" || n === "xlink:href") && /^(javascript|vbscript):|^data:text\/html/i.test(v))) {
+            el.removeAttribute(a.name);
+          }
+        }
+      }
+      return doc.body.innerHTML;
+    }
+    return s
+      .replace(/<\s*(script|iframe|object|embed|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
+      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/(href|src)\s*=\s*(["'])\s*(?:javascript|vbscript):[^"']*\2/gi, '$1=""');
+  };
+  let htmlPolicy = null;
+  const getHtmlPolicy = () => {
+    if (htmlPolicy) return htmlPolicy;
+    const tt = window.trustedTypes;
+    if (tt && typeof tt.createPolicy === "function") {
+      try { return (htmlPolicy = tt.createPolicy("correria-html", { createHTML: limparHtml })); } catch {}
+    }
+    return { createHTML: limparHtml };
+  };
+  function safeSetHTML(el, raw, opts) {
+    if (!el) return;
+    if (typeof el.setHTML === "function") { el.setHTML(String(raw == null ? "" : raw), opts); return; }
+    el.innerHTML = getHtmlPolicy().createHTML(raw);
+  }
+
+  // Modern Web Guidance — schedule-tasks-by-priority: scheduler.postTask com fallback em setTimeout(0) respeitando AbortSignal
+  function agendarTarefa(fn, { priority = "background", signal } = {}) {
+    if (globalThis.scheduler && typeof globalThis.scheduler.postTask === "function") {
+      return globalThis.scheduler.postTask(fn, signal ? { signal } : { priority });
+    }
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        if (signal && signal.aborted) return reject(signal.reason || new Error("Aborted"));
+        try { resolve(fn()); } catch (e) { reject(e); }
+      }, 0);
+    });
+  }
+
+  // Modern Web Guidance — defer-work-until-scroll-ends: scrollend nativo com fallback debounced em scroll
+  function aoFimDaRolagem(el, fn, espera = 100) {
+    if (!el || typeof el.addEventListener !== "function") return () => {};
+    el.addEventListener("scrollend", fn);
+    if ("onscrollend" in window) return () => el.removeEventListener("scrollend", fn);
+    let t = 0;
+    const onScroll = () => {
+      clearTimeout(t);
+      t = setTimeout(() => { el.dispatchEvent(new CustomEvent("scrollend")); }, espera);
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      clearTimeout(t);
+      el.removeEventListener("scrollend", fn);
+      el.removeEventListener("scroll", onScroll);
+    };
+  }
+
+  window.safeSetHTML = safeSetHTML;
+  window.agendarTarefa = agendarTarefa;
+  window.aoFimDaRolagem = aoFimDaRolagem;
 })();

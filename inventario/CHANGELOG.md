@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.168.8
+
+- Adiciona sanitizador safeSetHTML (Sanitizer API + política Trusted Types) e trava connect-src 'self' na CSP.
+- Otimiza carregamento de fotos (fetchpriority=high em destaque, loading=lazy e decoding=async em miniaturas) e field-sizing: content em textareas.
+- Ajusta layout do swipe em consumíveis no celular e vincula erro inline no nome do item.
+
 ## 1.168.7
 
 - Permite deslizar consumíveis no celular (CSS Scroll Snap) para Substituir ou pôr na lista de compras.

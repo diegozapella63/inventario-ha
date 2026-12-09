@@ -1355,9 +1355,9 @@ function recusar(campo, win = window) {
       const subst = bt("item-substituir", "swap", "Substituir", " ia-subst so-ic");
       const compra = S.economia ? bt("linha-compra", "cart", "Pôr na lista de compras", " ia-compra so-ic") : "";
       const srPanel = `<div class="sr-panel" role="group" aria-label="Ações rápidas de ${esc(it.name)}"><button type="button" class="sr-act" tabindex="-1" data-act="item-substituir" data-id="${esc(it.id)}" aria-label="Substituir ${esc(it.name)}">${ic("swap")}Substituir</button>${S.economia ? `<button type="button" class="sr-act sec" tabindex="-1" data-act="linha-compra" data-id="${esc(it.id)}" aria-label="Pôr ${esc(it.name)} na lista de compras">${ic("cart")}Compras</button>` : ""}</div>`;
-      if (!durNum(it.dur)) return `<li class="ia-li sr-item"><div class="sr-main"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}</div></div>${srPanel}</li>`;
+      if (!durNum(it.dur)) return `<li class="ia-li sr-item"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}</div>${srPanel}</li>`;
       const ivBtn = `<button type="button" class="iv-btn" data-act="linha-dur" data-id="${esc(it.id)}" aria-label="Alterar duração de ${esc(it.name)}" title="Alterar duração">${iv}</button>`;
-      return `<li class="ia-li sr-item"><div class="sr-main"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${ivBtn}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}</div></div>${srPanel}</li>`;
+      return `<li class="ia-li sr-item"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${ivBtn}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}</div>${srPanel}</li>`;
     }
     const acts = it.sale
       ? `${bt("linha-venda", "more", "Venda", " ia-menu so-ic")}${bt("venda-vendido", "check", "Vendido", " ia-lg")}${bt("venda-por", "edit", "Alterar venda", " ia-lg")}${bt("venda-tirar", "close", "Tirar da venda", " ia-lg")}`
@@ -1869,7 +1869,7 @@ function recusar(campo, win = window) {
     const alvo = () => { const r = $('input[name="sb-qual"]:checked', entry.dlg); return r ? r.value : ""; };
     const pintaFotos = () => {
       fotosF.hidden = !L.fotos.length || !!alvo();
-      $('[data-slot="sb-fotos"]', entry.dlg).innerHTML = L.fotos.map((f, i) => `<div class="sb-foto"><img src="${f.url}" alt="Foto ${i + 1}"><button type="button" class="btn ghost icon" data-sb-rm="${i}" tabindex="-1" aria-label="Tirar a foto ${i + 1}">${ic("close", "sm")}</button></div>`).join("");
+      $('[data-slot="sb-fotos"]', entry.dlg).innerHTML = L.fotos.map((f, i) => `<div class="sb-foto"><img src="${f.url}" alt="Foto ${i + 1}" loading="lazy" decoding="async"><button type="button" class="btn ghost icon" data-sb-rm="${i}" tabindex="-1" aria-label="Tirar a foto ${i + 1}">${ic("close", "sm")}</button></div>`).join("");
     };
     const mostra = () => { const outro = !!alvo(); novo.hidden = outro; if (ler) ler.hidden = outro; pintaFotos(); };
     const durOutraBox = $("[data-sb-dur-outra]", entry.dlg);
@@ -2914,7 +2914,7 @@ function recusar(campo, win = window) {
       ] : []),
       consRows.length && graf("cons", "drop", "Consumíveis", hbars(consRows, true)),
     ].filter(Boolean);
-    const swBtn = (cls, inp, icon, label, on) => `<label class="btn rep-sw ${cls}"><span class="rep-sw-l">${ic(icon, "sm")}<span>${label}</span></span><span class="switch"><input type="checkbox" switch role="switch" data-input="${inp}"${on ? " checked" : ""}><span class="track"></span></span></label>`;
+    const swBtn = (cls, inp, icon, label, on) => `<label class="btn rep-sw ${cls}"><span class="rep-sw-l">${ic(icon, "sm")}<span>${label}</span></span><span class="switch"><input type="checkbox" role="switch" switch data-input="${inp}"${on ? " checked" : ""}><span class="track"></span></span></label>`;
     const nTools = 2 + (nc ? 1 : 0) + (withItems || withCons ? 1 : 0);
     return `
     <div class="rep-tools no-print" style="--n:${nTools}">
@@ -2940,7 +2940,7 @@ function recusar(campo, win = window) {
         return `<section class="rep-room${bens ? " rep-bens" : ""}"><h2><span class="mt">${esc(r.code)}</span>${esc(r.name)}</h2>
           <p class="rs">${bens ? `${plural(its.length, "bem", "bens")} fora de casa` : plural(its.length, "item", "itens")}, ${money(D.roomTotals.get(r.id) || 0)}</p>
           <table class="rtable"><thead><tr>${withPhotos ? '<th class="t"><span class="sr">Foto</span></th>' : ""}<th>Código</th><th>Item</th>${zc ? "<th>Zona</th>" : ""}<th class="r">Qtd.</th><th class="r">Valor</th></tr></thead><tbody>
-          ${its.map((it) => `<tr>${withPhotos ? `<td class="t">${it.photos && it.photos[0] ? `<img src="${esc(src(it.photos[0]))}" alt="" width="44" height="44">` : ""}</td>` : ""}
+          ${its.map((it) => `<tr>${withPhotos ? `<td class="t">${it.photos && it.photos[0] ? `<img src="${esc(src(it.photos[0]))}" alt="" width="44" height="44" loading="lazy" decoding="async">` : ""}</td>` : ""}
             <td class="c">${esc(tagOf(it))}</td><td>${esc(it.name)}${it.details ? `<span class="d">${esc(snippet(it.details, 140))}</span>` : ""}${withPhotos && it.photos && it.photos[0] && (it.photoSrc || {})[it.photos[0]] ? `<span class="d">Foto ilustrativa, de ${esc(siteOf(it.photoSrc[it.photos[0]]))}</span>` : ""}</td>
             ${zc ? `<td>${esc(it.zone || "")}</td>` : ""}<td class="r">${esc(qtyClean(it.qty))}</td><td class="r">${money(vl(it))}</td></tr>`).join("")}
           </tbody><tfoot><tr>${withPhotos ? "<td></td>" : ""}<td colspan="${zc ? 4 : 3}">${bens ? "Total dos bens" : "Subtotal"}</td><td class="r">${money(D.roomTotals.get(r.id) || 0)}</td></tr></tfoot></table></section>`;
@@ -2951,7 +2951,7 @@ function recusar(campo, win = window) {
         return `<section class="rep-room rep-cons-sec"><h2><span class="mt">${esc(cr.code)}</span>${esc(cr.name)}</h2>
           <p class="rs">${plural(its.length, "consumível", "consumíveis")}</p>
           <table class="rtable"><thead><tr>${withPhotos ? '<th class="t"><span class="sr">Foto</span></th>' : ""}<th>Código</th><th>Consumível</th><th>Categoria</th><th class="r">Duração</th></tr></thead><tbody>
-          ${its.map((it) => `<tr>${withPhotos ? `<td class="t">${it.photos && it.photos[0] ? `<img src="${esc(src(it.photos[0]))}" alt="" width="44" height="44">` : ""}</td>` : ""}
+          ${its.map((it) => `<tr>${withPhotos ? `<td class="t">${it.photos && it.photos[0] ? `<img src="${esc(src(it.photos[0]))}" alt="" width="44" height="44" loading="lazy" decoding="async">` : ""}</td>` : ""}
             <td class="c">${esc(tagOf(it))}</td><td>${esc(it.name)}${it.details ? `<span class="d">${esc(snippet(it.details, 140))}</span>` : ""}${withPhotos && it.photos && it.photos[0] && (it.photoSrc || {})[it.photos[0]] ? `<span class="d">Foto ilustrativa, de ${esc(siteOf(it.photoSrc[it.photos[0]]))}</span>` : ""}</td>
             <td>${esc(CCAT[it.cat] || "Outros")}</td><td class="r">${durNum(it.dur) ? `${esc(durText(it.dur))}${durAte(it) ? `<span class="d">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span>` : ""}` : "–"}</td></tr>`).join("")}
           </tbody><tfoot><tr>${withPhotos ? "<td></td>" : ""}<td colspan="3">Total dos consumíveis</td><td class="r">${plural(its.length, "consumível", "consumíveis")}</td></tr></tfoot></table></section>`;
@@ -4203,7 +4203,7 @@ function recusar(campo, win = window) {
   }
 
   // chave liga/desliga (um checkbox com papel de switch), rotulada pelo título da linha
-  const switchHtml = (key, on, labelledby) => `<label class="switch"><input type="checkbox" switch role="switch" data-input="${key}" aria-labelledby="${labelledby}"${on ? " checked" : ""}><span class="track" aria-hidden="true"></span></label>`;
+  const switchHtml = (key, on, labelledby) => `<label class="switch"><input type="checkbox" role="switch" switch data-input="${key}" aria-labelledby="${labelledby}"${on ? " checked" : ""}><span class="track" aria-hidden="true"></span></label>`;
   function moreIntegrations() {
     const on = aiOn();
     // na ordem da família: os outros apps (o GerencIA, quando publica a depreciação) › CorrerIA › IA ›
@@ -4492,7 +4492,7 @@ function recusar(campo, win = window) {
       // 1.58.1: o Ver novidades na largura toda, embaixo do nome e da chave (como os outros botões dos apps)
       return `<li class="app-det" data-busca="${esc(`${a.nome} ${a.pacote}`)}"${appBate(a, appsDetBusca) ? "" : " hidden"}><div class="app-det-t"><b id="${id}">${esc(a.nome)}</b>
         <span class="nm">${esc([joinE(a.pessoas || []), a.ultimo ? `usado ${whenShort(a.ultimo)}` : a.ia ? "pela IA" : "", quando(a)].filter(Boolean).join(" · "))}</span></div>
-        <label class="switch"><input type="checkbox" switch role="switch" data-input="app-considerar" data-pkg="${esc(a.pacote)}" aria-labelledby="${id}"${on(a) ? " checked" : ""}><span class="track" aria-hidden="true"></span></label>
+        <label class="switch"><input type="checkbox" role="switch" switch data-input="app-considerar" data-pkg="${esc(a.pacote)}" aria-labelledby="${id}"${on(a) ? " checked" : ""}><span class="track" aria-hidden="true"></span></label>
         <div class="app-det-b"><button type="button" class="btn" data-act="app-open" data-id="${esc(a.pacote)}" aria-label="Ver novidades de ${esc(a.nome)}">${ic("spark", "sm")}Ver novidades</button>
           <button type="button" class="btn icon" data-act="app-rename" data-id="${esc(a.pacote)}" aria-label="Renomear ${esc(a.nome)}" title="Renomear">${ic("edit")}</button>
           <button type="button" class="btn icon" data-act="app-del" data-id="${esc(a.pacote)}" tabindex="-1" aria-label="Apagar ${esc(a.nome)}" title="Apagar">${ic("trash")}</button></div></li>`;
@@ -4572,7 +4572,7 @@ function recusar(campo, win = window) {
         return;
       }
       body.innerHTML = `<div class="form">
-          ${F.fotos.length ? `<div class="af-fotos">${F.fotos.map((f, i) => `<div class="af-foto"><img src="${f}" alt="Print ${i + 1}"><button type="button" class="btn ghost icon" data-af-rm="${i}" aria-label="Tirar o print ${i + 1}">${ic("close", "sm")}</button></div>`).join("")}</div>` : ""}
+          ${F.fotos.length ? `<div class="af-fotos">${F.fotos.map((f, i) => `<div class="af-foto"><img src="${f}" alt="Print ${i + 1}" loading="lazy" decoding="async"><button type="button" class="btn ghost icon" data-af-rm="${i}" aria-label="Tirar o print ${i + 1}">${ic("close", "sm")}</button></div>`).join("")}</div>` : ""}
           <button type="button" class="btn block" data-af-act="fotos"${F.fotos.length >= 6 ? " disabled" : ""}>${ic("image")}Escolher fotos</button>
           <div class="field"><label for="af-txt">${oti("chat")}Colar mensagem</label><textarea id="af-txt" class="input grow" rows="2" data-af-in maxlength="4000" placeholder="Ex.: Banco Lua, Mapa Fácil">${esc(F.texto)}</textarea></div>
           ${F.erro ? `<p class="formerr">${esc(F.erro)}</p>` : ""}</div>`;
@@ -5063,7 +5063,7 @@ function recusar(campo, win = window) {
         const url = URL.createObjectURL(blob); shots.push(url);
         const flash = document.createElement("div"); flash.className = "cam-flash"; $(".cam", dlg).append(flash); setTimeout(() => flash.remove(), 400);
         const n = out.length;
-        $("[data-cam-shots]", dlg).innerHTML = shots.slice(-3).map((u) => `<img src="${u}" alt="">`).join("") + (n > 3 ? `<span>+${n - 3}</span>` : "");
+        $("[data-cam-shots]", dlg).innerHTML = shots.slice(-3).map((u) => `<img src="${u}" alt="" loading="lazy" decoding="async">`).join("") + (n > 3 ? `<span>+${n - 3}</span>` : "");
         done.disabled = false; done.textContent = `Pronto (${n})`;
         shoot.disabled = n >= max;
         hint.textContent = n >= max ? "Limite de fotos deste item." : "";
@@ -6278,8 +6278,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <div class="field"><label for="id-name">${oti("edit")}Nome atualizado</label><textarea id="id-name" class="input grow" rows="1" name="name" maxlength="200">${esc(r.name || it.name)}</textarea></div>
           <div class="field"><label for="id-details">${oti("report")}${cons ? "O que é e para que serve" : "Detalhes atualizados"}</label><textarea id="id-details" class="textarea" rows="5" name="details" maxlength="4000">${esc(r.details || it.details || "")}</textarea></div>
           <div class="field"><label for="id-cat">${oti("grid")}${bem ? "Tipo" : "Categoria"}</label><select id="id-cat" class="select" name="cat">${catOpts(r.cat || it.cat)}</select></div>
-          ${showVal ? `<label class="id-opt"><span><b>Atualizar valor estimado</b><small>Sugerido: ${money(r.value)}${+it.value > 0 ? ` · atual: ${money(it.value)}` : ""}</small></span><span class="switch"><input type="checkbox" switch role="switch" name="useVal"${useValDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
-          ${showDur ? `<label class="id-opt"><span><b>Atualizar duração estimada</b><small>Sugerida: ${esc(durText(r.dur))}${durNum(it.dur) ? ` · atual: ${esc(durText(it.dur))}` : ""}</small></span><span class="switch"><input type="checkbox" switch role="switch" name="useDur"${useDurDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
+          ${showVal ? `<label class="id-opt"><span><b>Atualizar valor estimado</b><small>Sugerido: ${money(r.value)}${+it.value > 0 ? ` · atual: ${money(it.value)}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" switch name="useVal"${useValDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
+          ${showDur ? `<label class="id-opt"><span><b>Atualizar duração estimada</b><small>Sugerida: ${esc(durText(r.dur))}${durNum(it.dur) ? ` · atual: ${esc(durText(it.dur))}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" switch name="useDur"${useDurDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
         </form>`;
       saveBtn.disabled = false;
     };
@@ -6494,8 +6494,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <div class="field"><span class="lbl">${aiOn() ? "Fotos e IA" : "Fotos"}</span><div class="phs" data-slot="photos"></div>
               ${COARSE ? "" : `<p class="help">Também dá para arrastar ou colar (Ctrl+V).</p>`}
               ${aiOn() ? `<div class="aibox" data-slot="ai"></div>` : ""}</div>
-            <div class="field"><label for="f-name">Nome</label><textarea id="f-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="200" placeholder="${bem ? "Ex.: Apartamento na praia" : cons ? "Ex.: Pasta térmica" : "Ex.: Cafeteira Nespresso Inissia"}" enterkeyhint="next">${esc(F.name)}</textarea>
-              <p class="err" data-err="name" hidden></p></div>
+            <div class="field"><label for="f-name">Nome</label><textarea id="f-name" class="input grow" rows="1" name="name" aria-required="true" data-error="err-f-name" maxlength="200" placeholder="${bem ? "Ex.: Apartamento na praia" : cons ? "Ex.: Pasta térmica" : "Ex.: Cafeteira Nespresso Inissia"}" enterkeyhint="next">${esc(F.name)}</textarea>
+              <p id="err-f-name" class="err" data-err="name" hidden></p></div>
             <div class="field"><label for="f-details">${cons ? "O que é e para que serve" : "Detalhes"}</label><textarea id="f-details" class="textarea" name="details" rows="3" maxlength="4000" placeholder="${bem ? "Endereço, modelo, ano e estado" : cons ? "Ex.: Pasta para o processador, ao trocar o cooler" : "Marca, modelo, cor, tamanho e estado"}">${esc(F.details)}</textarea></div>
             ${bem ? `<div class="field"><span class="lbl" id="f-tipo-l">Tipo</span><div class="seg tipo" role="group" aria-labelledby="f-tipo-l" data-slot="tipo">${tipoBtns()}</div></div>`
               : `${cons ? "" : zonesOn() ? `${roomField}${zoneField}` : roomField}
@@ -7322,7 +7322,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const hasRoomPhotos = (D.roomById.get(C.room)?.photos || []).length > 0;
         body.innerHTML = `<div class="form">
           <p class="muted" style="margin:0">A IA lista os objetos da foto.</p>
-          ${C.file ? `<div class="cat-photo"><img src="${esc(src(C.file, "photos"))}" alt="Foto escolhida"></div>
+          ${C.file ? `<div class="cat-photo"><img src="${esc(src(C.file, "photos"))}" alt="Foto escolhida" decoding="async" fetchpriority="high"></div>
               <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-ct="change">${ic("image", "sm")}Trocar foto</button></div>`
             : `<div class="phs" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
                 ${C.uploading ? `<div class="ph loading" style="aspect-ratio:4/3"><span class="spin lg"></span></div>` : `
@@ -7340,11 +7340,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         foot.innerHTML = `<button type="button" class="btn primary" data-ct="read"${C.file ? "" : " disabled"}>${ic("scan")}Digitalizar com IA</button>`;
       } else if (C.step === "reading") {
         body.innerHTML = C.voice ? `${heardBox()}<div class="ai-wait voice-wait"><span class="spin lg"></span><b>Separando os itens…</b></div>`
-          : `<div class="cat-photo"><img src="${esc(src(C.file, "photos"))}" alt=""><div class="scan"></div></div>
+          : `<div class="cat-photo"><img src="${esc(src(C.file, "photos"))}" alt="" decoding="async" fetchpriority="high"><div class="scan"></div></div>
           <div class="ai-wait"><b>Lendo a foto…</b><span>Pode levar até um minuto.</span></div>`;
         foot.innerHTML = `<span class="grow"></span><button type="button" class="btn ghost" data-ct="stop">${ic("close")}${C.voice ? "Cancelar" : "Cancelar leitura"}</button>`;
       } else if (C.step === "error") {
-        body.innerHTML = `${C.voice ? heardBox() : `<div class="cat-photo"><img src="${esc(src(C.file, "thumbs"))}" alt="" style="max-height:220px"></div>`}
+        body.innerHTML = `${C.voice ? heardBox() : `<div class="cat-photo"><img src="${esc(src(C.file, "thumbs"))}" alt="" style="max-height:220px" loading="lazy" decoding="async"></div>`}
           <div class="formerr" style="margin-top:14px">${esc(C.error)}</div>
           ${C.raw ? `<details style="margin-top:10px"><summary class="muted">Ver resposta da IA</summary><pre style="white-space:pre-wrap;font-size:13px">${esc(C.raw)}</pre></details>` : ""}`;
         foot.innerHTML = `<button type="button" class="btn" data-ct="back">${ic(C.voice ? "mic" : "back", "sm")}${C.voice ? "Falar de novo" : "Voltar"}</button><span class="grow"></span><button type="button" class="btn primary" data-ct="read">${ic("refresh")}Tentar de novo</button>`;
@@ -7353,7 +7353,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const all = shared(), each = perItem();
         const zl = [...new Set(C.results.map((r) => r.room).filter(Boolean))]; // uma lista de zonas para cada cômodo
         body.innerHTML = `${C.voice ? heardBox() : ""}<div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
-            ${C.file ? `<img src="${esc(src(C.file))}" alt="" width="72" height="72" style="width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none">` : ""}
+            ${C.file ? `<img src="${esc(src(C.file))}" alt="" width="72" height="72" style="width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none" loading="lazy" decoding="async">` : ""}
             <b style="font:600 21px/1.2 var(--font-c)">${C.results.length ? plural(C.results.length, "item encontrado", "itens encontrados") : "Nenhum item encontrado"}</b></div>
           ${C.results.length ? `<div class="form" style="margin:0 0 14px">${reviewRoom()}</div>` : ""}
           ${C.note ? `<p class="inote" style="margin:0 0 14px">${ic("info")}<span>${esc(C.note)}</span></p>` : ""}
@@ -7688,7 +7688,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const form = $("[data-re-form]", dlg);
     const renderPhotos = () => {
       $('[data-slot="rphotos"]', dlg).innerHTML = `<ul class="opts">${R.photos.map((p, i) => `<li class="rph" data-ordem="${i}">
-          <img src="${esc(src(p.file))}" alt="">
+          <img src="${esc(src(p.file))}" alt="" loading="lazy" decoding="async">
           <textarea class="input grow" rows="1" data-re-label="${i}" placeholder="Legenda" aria-label="Legenda da foto" data-size="legenda">${esc(p.label || "")}</textarea>
           <button type="button" class="btn sm${R.cover === i ? " primary" : ""}" data-re="cover" data-i="${i}" aria-pressed="${R.cover === i}">${ic("image", "sm")}${R.cover === i ? "Capa" : "Usar como capa"}</button>
           ${R.photos.length > 1 ? alca("foto", p.label || `foto ${i + 1}`) : `<span class="grip-vazio"></span>`}

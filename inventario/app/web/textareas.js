@@ -43,6 +43,10 @@
     if (h) {
       ta.style.height = `${h}px`;
       ta.__tsSet = h;
+    } else if (typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content")) {
+      // Modern Web Guidance — form-fields-automatically-fit-contents: cresce conforme o texto, preservando largura e limite vertical
+      ta.style.fieldSizing = "content";
+      if (!ta.style.maxBlockSize) ta.style.maxBlockSize = "40vh";
     }
     if (ro) ro.observe(ta);
   };
