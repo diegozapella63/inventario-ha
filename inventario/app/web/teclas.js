@@ -286,5 +286,149 @@
       },
       true,
     );
+
+    // Modern Web Guidance — accessible-error-announcement: sincroniza aria-invalid, aria-describedby (data-error) e região aria-live="polite" com :user-invalid
+    const CAMPO = "input, select, textarea";
+    const flagged = new WeakSet();
+    const announced = new WeakSet();
+    let announcer = null;
+    let announceTimer = 0;
+    let announcedField = null;
+    const isUserInvalid = (el) => {
+      try { return !!el && !!el.matches && el.matches(":user-invalid"); } catch { return false; }
+    };
+    const linkError = (el, shown) => {
+      const errorId = el.getAttribute && el.getAttribute("data-error");
+      if (!errorId) return;
+      const ids = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter((id) => id && id !== errorId);
+      if (shown) ids.push(errorId);
+      if (ids.length) el.setAttribute("aria-describedby", ids.join(" "));
+      else el.removeAttribute("aria-describedby");
+    };
+    const getAnnouncer = () => {
+      if (announcer && announcer.isConnected) return announcer;
+      if (!document.body) return null;
+      announcer = document.createElement("div");
+      announcer.setAttribute("aria-live", "polite");
+      announcer.setAttribute("data-erro-anuncio", "");
+      announcer.setAttribute("style", "position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;border:0;white-space:nowrap");
+      document.body.appendChild(announcer);
+      return announcer;
+    };
+    const announceError = (el) => {
+      const errorId = el.getAttribute && el.getAttribute("data-error");
+      if (!errorId) return;
+      const r = o.raiz();
+      const err = (r && r.querySelector && r.querySelector(`#${errorId}`)) || (document.getElementById && document.getElementById(errorId));
+      const box = err && getAnnouncer();
+      if (!box) return;
+      const txt = (err.textContent || "").replace(/\s+/g, " ").trim();
+      if (!txt) return;
+      clearTimeout(announceTimer);
+      box.textContent = "";
+      announcedField = el;
+      announceTimer = setTimeout(() => { box.textContent = txt; }, 500);
+    };
+    const syncAria = (el, announce = false) => {
+      if (!el || !el.matches || !el.matches(CAMPO)) return;
+      if (isUserInvalid(el)) {
+        if (announce && !announced.has(el)) {
+          announceError(el);
+          announced.add(el);
+        }
+        el.setAttribute("aria-invalid", "true");
+        linkError(el, true);
+        flagged.add(el);
+      } else if (flagged.has(el) || el.getAttribute("aria-invalid") !== "true") {
+        el.setAttribute("aria-invalid", "false");
+        linkError(el, false);
+        flagged.delete(el);
+        announced.delete(el);
+        if (announcedField === el) {
+          clearTimeout(announceTimer);
+          if (announcer) announcer.textContent = "";
+          announcedField = null;
+        }
+      }
+    };
+    const initAria = () => {
+      const r = o.raiz();
+      if (r && r.querySelectorAll) for (const el of r.querySelectorAll(CAMPO)) syncAria(el);
+    };
+    initAria();
+    const bindRoot = (ev, fn, cap = true) => {
+      window.addEventListener(ev, fn, cap);
+      const r = o.raiz();
+      if (r && r !== document && r.addEventListener) r.addEventListener(ev, fn, cap);
+    };
+    bindRoot("blur", (e) => syncAria(e.target, true), true);
+    bindRoot("change", (e) => syncAria(e.target, true), true);
+    bindRoot("input", (e) => { if (e.target && e.target.hasAttribute && e.target.hasAttribute("aria-invalid")) syncAria(e.target); }, true);
+    bindRoot("invalid", (e) => { if (e.target) { announced.add(e.target); syncAria(e.target); } }, true);
+    bindRoot("reset", (e) => {
+      const els = e.target && e.target.querySelectorAll ? [...e.target.querySelectorAll(CAMPO)] : [];
+      setTimeout(() => els.forEach((el) => syncAria(el)), 0);
+    }, true);
+
+    // Modern Web Guidance — efficient-background-processing: pausa trabalho visual fora da tela ou com aba oculta
+    const onCvState = (e) => {
+      const t = e.target;
+      if (t && t.setAttribute) t.setAttribute("data-offscreen", e.skipped ? "true" : "false");
+    };
+    bindRoot("contentvisibilityautostatechange", onCvState, true);
+    const syncVis = () => {
+      if (document.documentElement) document.documentElement.setAttribute("data-oculto", document.hidden ? "true" : "false");
+    };
+    syncVis();
+    document.addEventListener("visibilitychange", syncVis);
+
+    // Modern Web Guidance — highlight-text-ranges: realça termos de busca sem mutar o DOM (CSS Custom Highlight API)
+    bindRoot("input", (e) => {
+      if (ehBusca(e.target)) requestAnimationFrame(() => realcarBusca(o.raiz(), e.target.value));
+    }, true);
   };
+
+  function withScopedTransition(scopeEl, fn) {
+    if (scopeEl && typeof scopeEl.startViewTransition === "function"
+        && !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+      const t = scopeEl.startViewTransition(fn);
+      if (t && t.ready && typeof t.ready.catch === "function") t.ready.catch(() => {});
+      return t;
+    }
+    return fn();
+  }
+
+  function realcarBusca(raiz, termo, nome = "busca-rapida") {
+    if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight === "undefined" || typeof Range === "undefined") return 0;
+    CSS.highlights.delete(nome);
+    const q = String(termo || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+    if (!q || !raiz || !document.createTreeWalker) return 0;
+    const walker = document.createTreeWalker(raiz, 4);
+    const ranges = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const pai = n.parentElement;
+      if (!pai || pai.closest("script, style, input, textarea, .busca-rapida, .busca, .search-box, [data-busca-fora]")) continue;
+      const raw = n.nodeValue || "";
+      if (!raw.trim()) continue;
+      const norm = [], idx = [];
+      for (let i = 0; i < raw.length; i++) {
+        const ch = raw[i].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        for (let k = 0; k < ch.length; k++) { norm.push(ch[k]); idx.push(i); }
+      }
+      const hay = norm.join("");
+      let pos = hay.indexOf(q);
+      while (pos !== -1) {
+        const r = new Range();
+        r.setStart(n, idx[pos]);
+        r.setEnd(n, idx[pos + q.length - 1] + 1);
+        ranges.push(r);
+        pos = hay.indexOf(q, pos + q.length);
+      }
+    }
+    if (ranges.length) CSS.highlights.set(nome, new Highlight(...ranges));
+    return ranges.length;
+  }
+
+  window.withScopedTransition = withScopedTransition;
+  window.realcarBusca = realcarBusca;
 })();

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.168.7
+
+- Permite deslizar consumíveis no celular (CSS Scroll Snap) para Substituir ou pôr na lista de compras.
+- Adota atributo nativo switch, erros acessíveis com :user-invalid, pausa fora da tela e realce de busca.
+- Adiciona transições isoladas por componente e fade suave ao rolar.
+
 ## 1.168.6
 
 - Padrões web modernos (Modern Web Guidance): suporte a escala de fonte do sistema (text-scale), prioridade baixa em requisições de segundo plano, validação de origem (Origin API), formatação de durações (Intl.DurationFormat) e proteção IME no teclado.

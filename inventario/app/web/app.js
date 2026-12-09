@@ -1354,9 +1354,10 @@ function recusar(campo, win = window) {
     if (cons) {
       const subst = bt("item-substituir", "swap", "Substituir", " ia-subst so-ic");
       const compra = S.economia ? bt("linha-compra", "cart", "Pôr na lista de compras", " ia-compra so-ic") : "";
-      if (!durNum(it.dur)) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}</div></li>`;
+      const srPanel = `<div class="sr-panel" role="group" aria-label="Ações rápidas de ${esc(it.name)}"><button type="button" class="sr-act" tabindex="-1" data-act="item-substituir" data-id="${esc(it.id)}" aria-label="Substituir ${esc(it.name)}">${ic("swap")}Substituir</button>${S.economia ? `<button type="button" class="sr-act sec" tabindex="-1" data-act="linha-compra" data-id="${esc(it.id)}" aria-label="Pôr ${esc(it.name)} na lista de compras">${ic("cart")}Compras</button>` : ""}</div>`;
+      if (!durNum(it.dur)) return `<li class="ia-li sr-item"><div class="sr-main"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}</div></div>${srPanel}</li>`;
       const ivBtn = `<button type="button" class="iv-btn" data-act="linha-dur" data-id="${esc(it.id)}" aria-label="Alterar duração de ${esc(it.name)}" title="Alterar duração">${iv}</button>`;
-      return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${ivBtn}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}</div></li>`;
+      return `<li class="ia-li sr-item"><div class="sr-main"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${ivBtn}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}</div></div>${srPanel}</li>`;
     }
     const acts = it.sale
       ? `${bt("linha-venda", "more", "Venda", " ia-menu so-ic")}${bt("venda-vendido", "check", "Vendido", " ia-lg")}${bt("venda-por", "edit", "Alterar venda", " ia-lg")}${bt("venda-tirar", "close", "Tirar da venda", " ia-lg")}`
@@ -2913,7 +2914,7 @@ function recusar(campo, win = window) {
       ] : []),
       consRows.length && graf("cons", "drop", "Consumíveis", hbars(consRows, true)),
     ].filter(Boolean);
-    const swBtn = (cls, inp, icon, label, on) => `<label class="btn rep-sw ${cls}"><span class="rep-sw-l">${ic(icon, "sm")}<span>${label}</span></span><span class="switch"><input type="checkbox" role="switch" data-input="${inp}"${on ? " checked" : ""}><span class="track"></span></span></label>`;
+    const swBtn = (cls, inp, icon, label, on) => `<label class="btn rep-sw ${cls}"><span class="rep-sw-l">${ic(icon, "sm")}<span>${label}</span></span><span class="switch"><input type="checkbox" switch role="switch" data-input="${inp}"${on ? " checked" : ""}><span class="track"></span></span></label>`;
     const nTools = 2 + (nc ? 1 : 0) + (withItems || withCons ? 1 : 0);
     return `
     <div class="rep-tools no-print" style="--n:${nTools}">
@@ -4202,7 +4203,7 @@ function recusar(campo, win = window) {
   }
 
   // chave liga/desliga (um checkbox com papel de switch), rotulada pelo título da linha
-  const switchHtml = (key, on, labelledby) => `<label class="switch"><input type="checkbox" role="switch" data-input="${key}" aria-labelledby="${labelledby}"${on ? " checked" : ""}><span class="track" aria-hidden="true"></span></label>`;
+  const switchHtml = (key, on, labelledby) => `<label class="switch"><input type="checkbox" switch role="switch" data-input="${key}" aria-labelledby="${labelledby}"${on ? " checked" : ""}><span class="track" aria-hidden="true"></span></label>`;
   function moreIntegrations() {
     const on = aiOn();
     // na ordem da família: os outros apps (o GerencIA, quando publica a depreciação) › CorrerIA › IA ›
@@ -4491,7 +4492,7 @@ function recusar(campo, win = window) {
       // 1.58.1: o Ver novidades na largura toda, embaixo do nome e da chave (como os outros botões dos apps)
       return `<li class="app-det" data-busca="${esc(`${a.nome} ${a.pacote}`)}"${appBate(a, appsDetBusca) ? "" : " hidden"}><div class="app-det-t"><b id="${id}">${esc(a.nome)}</b>
         <span class="nm">${esc([joinE(a.pessoas || []), a.ultimo ? `usado ${whenShort(a.ultimo)}` : a.ia ? "pela IA" : "", quando(a)].filter(Boolean).join(" · "))}</span></div>
-        <label class="switch"><input type="checkbox" role="switch" data-input="app-considerar" data-pkg="${esc(a.pacote)}" aria-labelledby="${id}"${on(a) ? " checked" : ""}><span class="track" aria-hidden="true"></span></label>
+        <label class="switch"><input type="checkbox" switch role="switch" data-input="app-considerar" data-pkg="${esc(a.pacote)}" aria-labelledby="${id}"${on(a) ? " checked" : ""}><span class="track" aria-hidden="true"></span></label>
         <div class="app-det-b"><button type="button" class="btn" data-act="app-open" data-id="${esc(a.pacote)}" aria-label="Ver novidades de ${esc(a.nome)}">${ic("spark", "sm")}Ver novidades</button>
           <button type="button" class="btn icon" data-act="app-rename" data-id="${esc(a.pacote)}" aria-label="Renomear ${esc(a.nome)}" title="Renomear">${ic("edit")}</button>
           <button type="button" class="btn icon" data-act="app-del" data-id="${esc(a.pacote)}" tabindex="-1" aria-label="Apagar ${esc(a.nome)}" title="Apagar">${ic("trash")}</button></div></li>`;
@@ -6277,8 +6278,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <div class="field"><label for="id-name">${oti("edit")}Nome atualizado</label><textarea id="id-name" class="input grow" rows="1" name="name" maxlength="200">${esc(r.name || it.name)}</textarea></div>
           <div class="field"><label for="id-details">${oti("report")}${cons ? "O que é e para que serve" : "Detalhes atualizados"}</label><textarea id="id-details" class="textarea" rows="5" name="details" maxlength="4000">${esc(r.details || it.details || "")}</textarea></div>
           <div class="field"><label for="id-cat">${oti("grid")}${bem ? "Tipo" : "Categoria"}</label><select id="id-cat" class="select" name="cat">${catOpts(r.cat || it.cat)}</select></div>
-          ${showVal ? `<label class="id-opt"><span><b>Atualizar valor estimado</b><small>Sugerido: ${money(r.value)}${+it.value > 0 ? ` · atual: ${money(it.value)}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" name="useVal"${useValDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
-          ${showDur ? `<label class="id-opt"><span><b>Atualizar duração estimada</b><small>Sugerida: ${esc(durText(r.dur))}${durNum(it.dur) ? ` · atual: ${esc(durText(it.dur))}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" name="useDur"${useDurDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
+          ${showVal ? `<label class="id-opt"><span><b>Atualizar valor estimado</b><small>Sugerido: ${money(r.value)}${+it.value > 0 ? ` · atual: ${money(it.value)}` : ""}</small></span><span class="switch"><input type="checkbox" switch role="switch" name="useVal"${useValDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
+          ${showDur ? `<label class="id-opt"><span><b>Atualizar duração estimada</b><small>Sugerida: ${esc(durText(r.dur))}${durNum(it.dur) ? ` · atual: ${esc(durText(it.dur))}` : ""}</small></span><span class="switch"><input type="checkbox" switch role="switch" name="useDur"${useDurDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
         </form>`;
       saveBtn.disabled = false;
     };
