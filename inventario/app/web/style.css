@@ -2255,8 +2255,8 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .sb-foto .btn { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; min-height: 0; padding: 0; background: var(--surface); }
 
 /* Padrões web modernos: interpolate-size, View Transitions, :user-invalid e forced-colors */
-:root { interpolate-size: allow-keywords; }
 @media (prefers-reduced-motion: no-preference) {
+  :root { interpolate-size: allow-keywords; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 140ms; }
 }
 @media (prefers-reduced-motion: reduce) {

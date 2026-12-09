@@ -170,7 +170,9 @@ async def body(r, p):
 
     # o aviso abre o app em Novidades: o painel do Home Assistant manda o resto do endereço (/novidades)
     ctx, pg = await r.page(b, "cel", "dark", accent="laranja")
-    await pg.set_content(HA_PANEL % r.base)
+    await pg.route(f"{r.base}/_ha_panel", lambda route: route.fulfill(
+        status=200, content_type="text/html; charset=utf-8", body=HA_PANEL % r.base))
+    await pg.goto(f"{r.base}/_ha_panel")
     await pg.wait_for_function("window.subscribed === true", timeout=15000)
     r.check(True, "a tela pede as propriedades ao painel do Home Assistant")
     app = next(f for f in pg.frames if f.url.startswith(r.base))
