@@ -66,8 +66,15 @@
   // um campo onde as setas andam no texto (não mudam o jeito de mexer)
   const escrevendo = (el) => !!el && !!el.matches && el.matches('textarea, [contenteditable]:not([contenteditable="false"]), input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="range"]):not([type="color"]):not([type="file"])');
 
+  let raizFoco = null;
+  const marcarFoco = (modo) => {
+    const r = raizFoco ? raizFoco() : null;
+    for (const el of [document.documentElement, r && r.host]) if (el && el.getAttribute("data-foco") !== modo) el.setAttribute("data-foco", modo);
+  };
+
   window.tecladoComputador = function (op) {
     const o = Object.assign({ raiz: () => document, janelas: "", grupos: ".chip-row, .seg, [role=radiogroup], [role=group]", adicionar: "", principal: PRINCIPAL, resultados: "[data-resultados]" }, op || {});
+    raizFoco = o.raiz;
     const offs = [];
     const on = (alvo, ev, fn, cap = true) => {
       if (!alvo || !alvo.addEventListener) return;
@@ -80,12 +87,11 @@
       const esc = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : String(id).replace(/[^a-zA-Z0-9_-]/g, "\\$&");
       try { return r?.querySelector?.(`#${esc}`) || document.getElementById?.(id) || null; } catch { return document.getElementById?.(id) || null; }
     };
-    // o jeito da última mexida (o contorno do foco só com o teclado): no <html> e no host do app
-    const marcarFoco = (modo) => {
-      const r = o.raiz();
-      for (const el of [document.documentElement, r && r.host]) if (el && el.getAttribute("data-foco") !== modo) el.setAttribute("data-foco", modo);
-    };
-    on(window, "pointerdown", () => marcarFoco("ponteiro"), true);
+    // o jeito da última mexida (o contorno do foco só com o teclado): no <html> e no host do app (uma única inscrição por página)
+    if (!window.__teclasFoco) {
+      window.__teclasFoco = true;
+      window.addEventListener("pointerdown", () => marcarFoco("ponteiro"), true);
+    }
     on(
       window,
       "keydown",
@@ -431,6 +437,7 @@
 
     const stopRolagem = iniciarRolagemUI(o.raiz());
     return () => {
+      if (raizFoco === o.raiz) raizFoco = null;
       for (const off of offs) off();
       offs.length = 0;
       clearTimeout(announceTimer);

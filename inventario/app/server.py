@@ -33,6 +33,7 @@ import struct
 import sys
 import tempfile
 import threading
+from functools import lru_cache
 import time
 import unicodedata
 import urllib.error
@@ -6529,9 +6530,13 @@ MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=ut
         ".webp": "image/webp", ".json": "application/json; charset=utf-8", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json"}
 
 
+_gzip = lru_cache(maxsize=64)(lambda corpo: gzip.compress(corpo, compresslevel=6))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = f"InventarIA/{VERSION}"
     protocol_version = "HTTP/1.1"
+    timeout = 15
 
     def log_message(self, fmt, *args):
         if DEV:
@@ -6546,7 +6551,7 @@ class Handler(BaseHTTPRequestHandler):
             cab["Content-Security-Policy"] = "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
         if (len(body) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
                 and ctype.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
-            body = gzip.compress(body, compresslevel=6)
+            body = _gzip(body) if "ETag" in cab else gzip.compress(body, compresslevel=6)
             cab["Content-Encoding"] = "gzip"
             cab["Vary"] = "Accept-Encoding"
         self.send_response(status)
@@ -6574,6 +6579,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             etag = f'W/"{len(body):x}-{zlib.crc32(body):x}"'
             headers["ETag"] = etag
+            headers["Vary"] = "Accept-Encoding"
             if self.headers.get("If-None-Match") == etag:
                 return self.send_bytes(304, b"", ctype or MIME.get(os.path.splitext(path)[1].lower(), "application/octet-stream"), headers)
         self.send_bytes(200, body, ctype or MIME.get(os.path.splitext(path)[1].lower(), "application/octet-stream"), headers)
@@ -6606,6 +6612,8 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     size = int(line.split(b";")[0].strip() or b"0", 16)
                 except ValueError:
+                    size = -1
+                if size < 0:
                     self.close_connection = True
                     raise ApiError(400, "Pedido inválido.")
                 if size == 0:
@@ -6750,9 +6758,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_file(p, cache="no-cache")
             return self.send_file(p, cache="private, max-age=31536000, immutable")
         rel = os.path.normpath(path.lstrip("/"))
-        if rel.startswith("..") or os.path.isabs(rel):
+        real_web = os.path.realpath(WEB_DIR)
+        full = os.path.realpath(os.path.join(WEB_DIR, rel))
+        if rel.startswith("..") or os.path.isabs(rel) or (full != real_web and not full.startswith(real_web + os.sep)):
             raise ApiError(404, "Arquivo não encontrado.")
-        full = os.path.join(WEB_DIR, rel)
         cache = "public, max-age=31536000, immutable" if rel.startswith("fonts/") else "no-cache"
         return self.send_file(full, cache=cache)
 

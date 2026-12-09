@@ -1,5 +1,8 @@
 # Mudanças
 
+## 1.168.12
+- Servidor HTTP mais resiliente: timeout por conexão, cache de gzip para estáticos, Vary em 304, verificação canônica de caminho estático e validação de tamanho negativo em transferência chunked.
+
 ## 1.168.11
 - Revisão de código (Bloco 1 — Frontend): limpeza de listeners (`tecladoComputador` teardown), botão «Voltar ao topo» escopado no Shadow DOM / abaixo de folhas abertas, `closedby` respeitando `cancel`/guarda de alterações não salvas, endurecimento XSS em `limparHtml`, limiar linear de contraste corrigido (`0.179`), correção de seletores de abas/cabeçalho e grade de 2 colunas no desktop.
 
