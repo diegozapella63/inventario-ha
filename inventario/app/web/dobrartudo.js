@@ -144,6 +144,11 @@
       e.preventDefault();
       alternar(b);
     });
+    // hidden="until-found": ao usar Ctrl+F dentro de seção fechada, abre automaticamente sincronizando o estado
+    raiz.addEventListener("beforematch", (e) => {
+      const h = e.target && e.target.closest && e.target.closest(".fechada")?.querySelector('[aria-expanded="false"]');
+      if (h) h.click();
+    });
     depois();
   }
   window.dobrarTudo = { observar, rotular, alternar };

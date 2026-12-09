@@ -2254,17 +2254,81 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .sb-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sb-foto .btn { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; min-height: 0; padding: 0; background: var(--surface); }
 
-/* Padrões web modernos: interpolate-size, View Transitions, :user-invalid e forced-colors */
+/* Padrões web modernos (Modern Web Guidance): UI, transições, popovers ancorados, containers e skeletons */
+html { scroll-padding-top: 72px; accent-color: var(--tag, #0D7356); }
+@media (min-width: 720px) { html { scrollbar-gutter: stable; } }
+:is(section, .panel, [id], input, select, textarea) { scroll-margin-top: 76px; }
+h1, h2, h3, .dlg-h h2 { text-wrap: balance; }
+p, .lead, .help, .hint { text-wrap: pretty; }
+:is(.chip, .pill, .badge, .cnt, .code, .tag-code) { text-box: trim-both cap alphabetic; }
+:is(.more-panel, .mscreen) > .panel, .mscreen .chart-pair > .panel { container-type: inline-size; container-name: card; }
+@container card (max-width: 340px) { .kpis { grid-template-columns: 1fr; } }
+@supports (container-type: scroll-state) {
+  .tabs-wrap { container-type: scroll-state; container-name: sticky-bar; }
+  @container sticky-bar scroll-state(stuck: top) {
+    .more-tabs { box-shadow: 0 6px 18px color-mix(in srgb, #000 18%, transparent); }
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   :root { interpolate-size: allow-keywords; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 140ms; }
+  @keyframes vt-slide-to-left { to { transform: translateX(-14%); opacity: 0; } }
+  @keyframes vt-slide-from-right { from { transform: translateX(14%); opacity: 0; } }
+  @keyframes vt-slide-to-right { to { transform: translateX(14%); opacity: 0; } }
+  @keyframes vt-slide-from-left { from { transform: translateX(-14%); opacity: 0; } }
+  ::view-transition-group(root) { animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; }
+  html:active-view-transition-type(forward)::view-transition-old(root) { animation-name: vt-slide-to-left; }
+  html:active-view-transition-type(forward)::view-transition-new(root) { animation-name: vt-slide-from-right; }
+  html:active-view-transition-type(backward)::view-transition-old(root) { animation-name: vt-slide-to-right; }
+  html:active-view-transition-type(backward)::view-transition-new(root) { animation-name: vt-slide-from-left; }
+  #tabbar, #side { view-transition-name: app-nav; }
+  .toast { transition: opacity 0.16s ease-out, translate 0.16s ease-out; }
+  @starting-style { .toast { opacity: 0; translate: 0 8px; } }
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 :is(input, textarea, select):user-invalid { border-color: var(--danger, #e5484d); }
+:is(.field, label):has(:user-invalid) > :is(.lbl, span:first-child) { color: var(--danger, #e5484d); }
+[popover].pop-menu {
+  margin: auto; padding: 6px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
+  min-width: 190px; max-width: min(300px, calc(100vw - 24px));
+  opacity: 1; translate: 0 0;
+  transition: display 0.16s, overlay 0.16s, opacity 0.16s ease-out, translate 0.16s ease-out;
+  transition-behavior: allow-discrete;
+}
+@starting-style { [popover].pop-menu:popover-open { opacity: 0; translate: 0 -6px; } }
+[popover].pop-menu:not(:popover-open) { opacity: 0; translate: 0 -6px; }
+@supports (position-area: block-end) {
+  [popover].pop-menu {
+    inset: auto; margin: 6px 0 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+@media (prefers-reduced-motion: reduce) { [popover].pop-menu { transition: none; translate: none; } }
+.sr-only { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; border: 0 !important; }
+.skeleton[aria-busy="true"] {
+  --skeleton-tone: color-mix(in oklab, var(--surface) 86%, var(--ink));
+  --skeleton-highlight: color-mix(in oklab, var(--surface) 74%, var(--ink));
+}
+.skeleton[aria-busy="true"] .skel-bar, .skeleton[aria-busy="true"] .skel-kpi {
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--skeleton-tone) 25%, var(--skeleton-highlight) 50%, var(--skeleton-tone) 75%);
+  background-size: 200% 100%;
+  animation: skel-shimmer 1.4s ease-in-out infinite;
+}
+.skeleton[aria-busy="true"] .skel-bar { height: 14px; margin: 10px 0; }
+.skeleton[aria-busy="true"] .skel-kpi { height: 74px; }
+@keyframes skel-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton[aria-busy="true"] .skel-bar, .skeleton[aria-busy="true"] .skel-kpi { animation: none; background: var(--skeleton-tone); }
+}
 @media (forced-colors: active) {
   :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
-  .btn, .panel, .chip, dialog { border: 1px solid ButtonBorder; }
+  .btn, .panel, .chip, dialog, [popover].pop-menu { border: 1px solid ButtonBorder; }
   .tab.active, .chip.on, .btn.primary { border: 2px solid Highlight; }
+  .skeleton[aria-busy="true"] { --skeleton-tone: GrayText; --skeleton-highlight: GrayText; }
+  .skeleton[aria-busy="true"] :is(.skel-bar, .skel-kpi) { forced-color-adjust: none; }
 }

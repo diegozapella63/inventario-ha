@@ -3468,11 +3468,11 @@ function recusar(campo, win = window) {
     return `
     <section class="panel" id="p-news-list">
       <h2>${secIc("tag")}Equipamentos</h2>
-      <div data-slot="news-list"><p class="muted">Carregando…</p></div>
+      <div data-slot="news-list"><p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:86%"></div></div></div>
     </section>
     ${appsOn() ? `<section class="panel" id="p-news-apps">
       <h2>${secIc("phone")}Apps do celular</h2>
-      <div data-slot="news-apps"><p class="muted">Carregando…</p></div>
+      <div data-slot="news-apps"><p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:46%"></div><div class="skel-bar" style="width:82%"></div></div></div>
     </section>` : ""}`;
   }
   function pesqNovidades() {
@@ -3497,7 +3497,7 @@ function recusar(campo, win = window) {
   const pesqRecLista = () => `
     <section class="panel" id="p-news-rec">
       <h2>${secIc("sliders")}Eletrônicos</h2>
-      <div data-slot="rec-list"><p class="muted">Carregando…</p></div>
+      <div data-slot="rec-list"><p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:50%"></div><div class="skel-bar" style="width:88%"></div></div></div>
     </section>`;
   function pesqRecursos() {
     return `${pesqRecLista()}
@@ -3535,7 +3535,7 @@ function recusar(campo, win = window) {
   const pesqParLista = () => `
     <section class="panel" id="p-par-list">
       <h2>${secIc("drop")}Consumíveis</h2>
-      <div data-slot="par-list"><p class="muted">Carregando…</p></div>
+      <div data-slot="par-list"><p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:84%"></div></div></div>
     </section>`;
   function pesqPareceres() {
     return `${pesqParLista()}
@@ -3553,7 +3553,7 @@ function recusar(campo, win = window) {
   const pesqMercLista = () => `
     <section class="panel" id="p-merc-list">
       <h2>${secIc("wallet")}Eletrônicos, utilidades e veículos</h2>
-      <div data-slot="merc-list"><p class="muted">Carregando…</p></div>
+      <div data-slot="merc-list"><p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:54%"></div><div class="skel-bar" style="width:80%"></div></div></div>
     </section>`;
   function pesqMercado() {
     return `${pesqMercLista()}
