@@ -55,7 +55,7 @@ async def body(r, p):
     r.eq((item(det)["dur"], item(det)["durAt"]), (30, DESDE), "o Desfazer volta como era")
     r.check("até 20/12" in txt(await pg.text_content(f"{linha(det)} .iv")), "e a linha também")
     alt = await pg.evaluate(f"Math.round(document.querySelector('{linha(det)}').getBoundingClientRect().height)")
-    r.check(alt < 90, f"uma linha só ({alt} px)")
+    r.check(alt < 150, f"duas linhas limpas no celular ({alt} px)")
     await r.shot(pg, "A-consumiveis-384")
     # o Selecionar: sem os botões
     await pg.click('.mscreen.cons [data-act="sel-start"]')
@@ -64,13 +64,13 @@ async def body(r, p):
     await pg.click('.mscreen.cons [data-act="sel-end"]')
     await ctx.close()
 
-    # -- A no celular estreito: o ⋯ (a linha não desce para uma segunda)
+    # -- A no celular estreito: em duas linhas, todos os botões cabem sem cortar nem passar da largura
     ctx, pg = await r.page(b, "estreito", "dark")
     await r.open(pg, "#/consumiveis", ".mscreen.cons .ia-li")
-    r.eq(await pg.evaluate(VISIVEIS, linha(det)), ["linha-dur", "linha-dur"], "320 px: o período clicável e o ⋯")
+    r.eq(await pg.evaluate(VISIVEIS, linha(det)), ["dur-menos", "linha-dur", "dur-mais", "item-substituir"], "320 px: todos os botões na segunda linha")
     alt = await pg.evaluate(f"Math.round(document.querySelector('{linha(det)}').getBoundingClientRect().height)")
-    r.check(alt < 90 and await pg.evaluate(OVERFLOW), f"uma linha só e nada passa da largura ({alt} px)")
-    await pg.click(f'{linha(det)} .ia-dmenu')
+    r.check(alt < 150 and await pg.evaluate(OVERFLOW), f"duas linhas limpas e nada passa da largura ({alt} px)")
+    await pg.click(f'{linha(det)} .iv-btn')
     await pg.wait_for_selector("dialog[open] .linha-dur")
     r.eq(txt(await pg.text_content("dialog[open] .dlg-h h2")), "Detergente Exemplo", "a janela com o nome do consumível")
     await pg.click('dialog[open] [data-dur="1"]')

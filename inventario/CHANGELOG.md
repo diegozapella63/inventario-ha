@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.168.1
+
+- **Consumíveis no celular**: em telas pequenas (até 680 px), a linha do consumível fica em duas linhas — em cima a foto, o nome inteiro e a etiqueta; embaixo os botões (**−**, data/duração, **+**, **Substituir** e **lista de compras**), sem cortar nem sobrepor o texto.
+
 ## 1.168.0
 
 - **Consumíveis**: invertida a ordem visual da duração — a data (**até DD/MM** ou **acabou em DD/MM**) aparece em destaque em negrito e o tempo estimado (*2 semanas*, *20 dias*, etc.) abaixo.
