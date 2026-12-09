@@ -1,5 +1,8 @@
 # Mudanças
 
+## 1.168.9
+- Datas de calendário sem desvio de fuso (`dataSemFuso`, `somarMesesSemFuso`, `mesAnoComparar`), comandos declarativos `commandfor`/`command`, `moverSemPerderEstado` (`moveBefore`), trava de rolagem em modais (`dialog:modal`), transições de grupo (`.vt-item`), contraste automático (`contrast-color`) e indicadores visuais de rolagem em CSS puro (`.scroll-fade-x` e `.scroll-shadow-y`).
+
 ## 1.168.8
 
 - Adiciona sanitizador safeSetHTML (Sanitizer API + política Trusted Types) e trava connect-src 'self' na CSP.

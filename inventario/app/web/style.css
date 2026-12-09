@@ -2338,32 +2338,10 @@ input[type="checkbox"][switch]:focus-visible { outline: 3px solid var(--focus, v
 .area svg, .bands { content-visibility: auto; contain-intrinsic-size: auto none auto 200px; }
 [data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
 .panel, .card { view-transition-scope: all; }
-.sr-panel { display: none; }
 .erro-campo { display: none; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; color: var(--danger, #e5484d); }
 .erro-campo::before { content: "!"; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger, #e5484d); color: #fff; font-weight: 700; font-size: 11px; flex: none; }
 :is(input, select, textarea):user-invalid ~ .erro-campo { display: flex; }
-@media (max-width: 680px) {
-  .ia-li.sr-item {
-    display: grid !important; grid-template-columns: 100% max-content; align-items: stretch; gap: 0; padding-right: 0;
-    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-    overscroll-behavior: auto; overscroll-behavior: chain;
-  }
-  .ia-li.sr-item::-webkit-scrollbar { display: none; }
-  .ia-li.sr-item > .irow { grid-column: 1; grid-row: 1; scroll-snap-align: start; scroll-initial-target: nearest; }
-  .ia-li.sr-item > .iacts { grid-column: 1; grid-row: 2; }
-  .ia-li.sr-item > .sr-panel {
-    grid-column: 2; grid-row: 1 / span 2;
-    display: flex; align-items: stretch; gap: 6px; padding: 8px 0 8px 10px; scroll-snap-align: end;
-  }
-  .ia-li.sr-item .sr-act {
-    display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border: 0; border-radius: 12px;
-    background: var(--a, #1e8e3e); color: var(--tag-ink, #fff); font: 600 14px/1 var(--font); white-space: nowrap; flex: none; cursor: pointer;
-  }
-  .ia-li.sr-item .sr-act.sec { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-2); }
-  .ia-li.sr-item .sr-act .ic { width: 16px; height: 16px; }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .ia-li.sr-item { scroll-behavior: smooth; }
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     @keyframes panel-reveal { from { opacity: 0.45; } to { opacity: 1; } }
     :is(.more-panel, .mscreen) > .panel, .mscreen .chart-pair > .panel {
@@ -2372,4 +2350,39 @@ input[type="checkbox"][switch]:focus-visible { outline: 3px solid var(--focus, v
       animation-range: entry 0% entry 20%;
     }
   }
+}
+/* Modern Web Guidance: modal scroll-lock, group transitions, contrast-color e scrollability hints */
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+.vt-item { view-transition-class: vt-item; }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(.vt-item) { animation-duration: 0.22s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes vt-enter { from { opacity: 0; transform: scale(0.96); } }
+  @keyframes vt-exit { to { opacity: 0; transform: scale(0.96); } }
+  ::view-transition-new(.vt-item):only-child { animation: vt-enter 0.2s ease both; }
+  ::view-transition-old(.vt-item):only-child { animation: vt-exit 0.16s ease both; }
+}
+[data-auto-contrast] { --ac-bg: var(--c, var(--a, #1e8e3e)); background-color: var(--ac-bg); color: #fff; }
+@supports (color: color(from red xyz x y z)) and (opacity: sign(1)) {
+  [data-auto-contrast] { --ac-l: calc(sign(0.45 - y)); color: color(from var(--ac-bg) xyz var(--ac-l) var(--ac-l) var(--ac-l)); }
+}
+@supports (color: contrast-color(red)) {
+  [data-auto-contrast] { color: contrast-color(var(--ac-bg)); }
+}
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.scroll-fade-x { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent); }
+@supports (animation-timeline: scroll()) {
+  @keyframes sf-x { 0% { --fade-start: 0px; --fade-end: 24px; } 10%, 90% { --fade-start: 24px; --fade-end: 24px; } 100% { --fade-start: 24px; --fade-end: 0px; } }
+  .scroll-fade-x { animation: sf-x linear both; animation-timeline: scroll(self inline); }
+}
+.scroll-shadow-y { overflow-y: auto; position: relative; }
+@supports (container-type: scroll-state) {
+  .scroll-shadow-y { container-type: scroll-state; }
+  .scroll-shadow-y::before, .scroll-shadow-y::after { content: ""; display: block; position: sticky; left: 0; right: 0; height: 14px; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.2s; }
+  .scroll-shadow-y::before { top: 0; margin-bottom: -14px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), transparent); }
+  .scroll-shadow-y::after { bottom: 0; margin-top: -14px; background: linear-gradient(to top, rgba(0, 0, 0, 0.14), transparent); }
+  @container scroll-state(scrollable: top) { .scroll-shadow-y::before { opacity: 1; } }
+  @container scroll-state(scrollable: bottom) { .scroll-shadow-y::after { opacity: 1; } }
 }

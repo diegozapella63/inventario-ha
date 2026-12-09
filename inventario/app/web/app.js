@@ -1354,10 +1354,9 @@ function recusar(campo, win = window) {
     if (cons) {
       const subst = bt("item-substituir", "swap", "Substituir", " ia-subst so-ic");
       const compra = S.economia ? bt("linha-compra", "cart", "Pôr na lista de compras", " ia-compra so-ic") : "";
-      const srPanel = `<div class="sr-panel" role="group" aria-label="Ações rápidas de ${esc(it.name)}"><button type="button" class="sr-act" tabindex="-1" data-act="item-substituir" data-id="${esc(it.id)}" aria-label="Substituir ${esc(it.name)}">${ic("swap")}Substituir</button>${S.economia ? `<button type="button" class="sr-act sec" tabindex="-1" data-act="linha-compra" data-id="${esc(it.id)}" aria-label="Pôr ${esc(it.name)} na lista de compras">${ic("cart")}Compras</button>` : ""}</div>`;
-      if (!durNum(it.dur)) return `<li class="ia-li sr-item"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}</div>${srPanel}</li>`;
+      if (!durNum(it.dur)) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}</div></li>`;
       const ivBtn = `<button type="button" class="iv-btn" data-act="linha-dur" data-id="${esc(it.id)}" aria-label="Alterar duração de ${esc(it.name)}" title="Alterar duração">${iv}</button>`;
-      return `<li class="ia-li sr-item"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${ivBtn}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}</div>${srPanel}</li>`;
+      return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${ivBtn}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}</div></li>`;
     }
     const acts = it.sale
       ? `${bt("linha-venda", "more", "Venda", " ia-menu so-ic")}${bt("venda-vendido", "check", "Vendido", " ia-lg")}${bt("venda-por", "edit", "Alterar venda", " ia-lg")}${bt("venda-tirar", "close", "Tirar da venda", " ia-lg")}`

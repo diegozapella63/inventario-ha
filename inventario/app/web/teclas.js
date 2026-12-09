@@ -386,6 +386,31 @@
     bindRoot("input", (e) => {
       if (ehBusca(e.target)) requestAnimationFrame(() => realcarBusca(o.raiz(), e.target.value));
     }, true);
+
+    // Modern Web Guidance — declarative-dialog-popover-control: fallback leve de commandfor/command sem CDN externo
+    bindRoot("click", (e) => {
+      if (typeof HTMLButtonElement !== "undefined" && "commandForElement" in HTMLButtonElement.prototype) return;
+      const btn = e.target?.closest?.("button[commandfor][command]");
+      if (!btn || btn.disabled) return;
+      const id = btn.getAttribute("commandfor"), cmd = btn.getAttribute("command");
+      const alvo = o.raiz()?.querySelector?.(`#${id}`) || document.getElementById?.(id);
+      if (!alvo) return;
+      if (cmd === "show-modal" && !alvo.open) alvo.showModal?.();
+      else if (cmd === "close" && alvo.open) alvo.close?.();
+      else if (cmd === "toggle-popover") alvo.togglePopover?.();
+      else if (cmd === "show-popover") alvo.showPopover?.();
+      else if (cmd === "hide-popover") alvo.hidePopover?.();
+    }, false);
+
+    // Modern Web Guidance — light-dismiss-a-dialog: fallback de closedby="any" para navegadores sem suporte nativo
+    bindRoot("click", (e) => {
+      if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) return;
+      const dlg = e.target;
+      if (!dlg || dlg.localName !== "dialog" || !dlg.open || dlg.getAttribute("closedby") !== "any") return;
+      const rect = dlg.getBoundingClientRect();
+      const dentro = rect.top <= e.clientY && e.clientY <= rect.top + rect.height && rect.left <= e.clientX && e.clientX <= rect.left + rect.width;
+      if (!dentro) dlg.close?.();
+    }, false);
   };
 
   function withScopedTransition(scopeEl, fn) {
@@ -500,7 +525,52 @@
     };
   }
 
+  // Modern Web Guidance — move-dom-element-without-losing-state: moveBefore com fallback em insertBefore
+  function moverSemPerderEstado(pai, no, ref = null) {
+    if (!pai || !no) return no;
+    if (typeof pai.moveBefore === "function") {
+      try { pai.moveBefore(no, ref); return no; } catch {}
+    }
+    return pai.insertBefore(no, ref);
+  }
+
+  // Modern Web Guidance — capture-location-agnostic-data: datas sem desvio de fuso via Temporal (fallback puro sem CDN)
+  const pad2 = (n) => String(n).padStart(2, "0");
+  function dataSemFuso(ymd) {
+    if (typeof Temporal !== "undefined" && Temporal.PlainDate) return Temporal.PlainDate.from(ymd);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ""));
+    if (!m) throw new RangeError("Data inválida");
+    const year = +m[1], month = +m[2], day = +m[3];
+    const maxD = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    if (month < 1 || month > 12 || day < 1 || day > maxD) throw new RangeError("Data inválida");
+    return { year, month, day, toString: () => `${String(year).padStart(4, "0")}-${pad2(month)}-${pad2(day)}` };
+  }
+  function somarMesesSemFuso(ymd, meses = 1) {
+    if (typeof Temporal !== "undefined" && Temporal.PlainDate) {
+      return Temporal.PlainDate.from(ymd).add({ months: meses }, { overflow: "constrain" }).toString();
+    }
+    const d = dataSemFuso(ymd);
+    const total = d.year * 12 + (d.month - 1) + Number(meses || 0);
+    const y = Math.floor(total / 12);
+    const m = ((total % 12) + 12) % 12 + 1;
+    const maxD = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return `${String(y).padStart(4, "0")}-${pad2(m)}-${pad2(Math.min(d.day, maxD))}`;
+  }
+  function mesAnoComparar(a, b) {
+    if (typeof Temporal !== "undefined" && Temporal.PlainYearMonth) {
+      return Temporal.PlainYearMonth.compare(Temporal.PlainYearMonth.from(a), Temporal.PlainYearMonth.from(b));
+    }
+    const pa = /^(\d{4})-(\d{2})$/.exec(String(a || ""));
+    const pb = /^(\d{4})-(\d{2})$/.exec(String(b || ""));
+    if (!pa || !pb) throw new RangeError("Ano/mês inválido");
+    return (+pa[1] - +pb[1]) || (+pa[2] - +pb[2]);
+  }
+
   window.safeSetHTML = safeSetHTML;
   window.agendarTarefa = agendarTarefa;
   window.aoFimDaRolagem = aoFimDaRolagem;
+  window.moverSemPerderEstado = moverSemPerderEstado;
+  window.dataSemFuso = dataSemFuso;
+  window.somarMesesSemFuso = somarMesesSemFuso;
+  window.mesAnoComparar = mesAnoComparar;
 })();
