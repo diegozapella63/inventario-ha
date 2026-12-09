@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.168.3
+
+- Listas longas de itens e consumíveis mais leves ao rolar, fotos priorizadas no detalhe e janelas com fechamento suave sem rolar o fundo.
+- Campos de busca e caixas de seleção mais seguros no teclado do celular.
+
 ## 1.168.2
 
 - **Janelas de Duração e Substituir padronizadas**: a janela de duração do consumível agora segue o mesmo formulário padrão das outras janelas (`.form` com seções dobráveis e **Abrir/Fechar tudo**, ícones nos títulos, chips de 50 px no ajuste rápido, campos **Quanto / Unidade** no padrão do editor, seletor **Total / Ainda dura / Data final** com ícones e botão **Salvar** com ícone); no **Substituir**, o bloco **Outra** duração também recebe ícones e espaçamento padrão.

@@ -37,7 +37,8 @@
 select:not([multiple]){pointer-events:none}
 .ss-wrap{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;font-family:var(--ss-font);-webkit-tap-highlight-color:transparent}
 dialog.ss-wrap{width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:inherit;overflow:visible}
-dialog.ss-wrap::backdrop{background:transparent}
+dialog.ss-wrap:modal{overscroll-behavior:contain}
+dialog.ss-wrap::backdrop{background:transparent;overflow:hidden;overscroll-behavior:contain}
 .ss-back{position:absolute;inset:0;background:var(--ss-scrim);opacity:0;transition:opacity .18s}
 .ss-sheet{position:relative;box-sizing:border-box;width:100%;max-width:560px;max-height:min(72vh,640px);max-height:min(72dvh,640px);display:flex;flex-direction:column;background:var(--ss-bg);color:var(--ss-fg);border-radius:28px 28px 0 0;box-shadow:0 -8px 32px rgba(0,0,0,.25);transform:translateY(100%);transition:transform .2s cubic-bezier(.2,.8,.2,1);padding-bottom:env(safe-area-inset-bottom)}
 .ss-wrap.out{pointer-events:none}
@@ -280,7 +281,7 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
       };
       busca.addEventListener("input", filtrar);
       busca.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
+        if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) {
           e.preventDefault();
           const p = opcoes.find((b) => !b.hidden && !b.disabled);
           if (p && busca.value.trim()) p.click();
@@ -303,6 +304,7 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
     document.body.appendChild(wrap);
     cur = { sel, wrap, pending: null, closing: false };
     if (modal) {
+      wrap.setAttribute("closedby", "any");
       try {
         wrap.showModal();
       } catch {}

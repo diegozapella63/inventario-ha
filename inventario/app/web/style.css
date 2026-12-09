@@ -810,6 +810,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .zone > .zone-h { padding: 4px 0 8px; }
 .zone.fechada > .zone-h { padding-bottom: 10px; }  /* 1.150.2: fechado, o mesmo respiro em cima e embaixo do título (13 px até a borda) */
 .zone > .ilist > li:last-child > .irow, .zone > .ilist > li:last-child { border-bottom: 0; }
+.ilist > li:nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto none auto 78px; }
 .zone .irow { padding-left: 0; padding-right: 0; }
 /* 1.91.1: a escolha dos cômodos como nos outros apps: duas colunas, Nenhum e Todos em cima */
 .pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -942,7 +943,11 @@ button.irow { width: 100%; font: inherit; text-align: left; background: none; bo
 
 /* ---------- diálogos */
 dialog { border: 0; padding: 0; background: var(--surface); color: var(--ink); max-width: none; max-height: none; overflow: hidden; }
-dialog::backdrop { background: var(--scrim); }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { background: var(--scrim); overflow: hidden; overscroll-behavior: contain; transition: opacity 0.2s ease, background-color 0.2s ease; }
+dialog[open]::backdrop { opacity: 1; }
+@starting-style { dialog[open]::backdrop { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { dialog::backdrop { transition: none; } }
 .dlg { display: flex; flex-direction: column; height: 100%; max-height: inherit; min-height: 0; }
 .dlg-h { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--line); flex: none; }
 .dlg-h h2 { flex: 1; margin: 0; font: 600 22px/1.2 var(--font-c); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

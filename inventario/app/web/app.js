@@ -362,7 +362,7 @@ function recusar(campo, win = window) {
   const dataCurta = (s) => { const d = diaLocal(s); return d ? `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}` : ""; };
   const vl = (it) => (D && D.vh && D.vh.has(it.id) ? D.vh.get(it.id) : valorHoje(it));
   function derive() {
-    const sorted = [...S.rooms].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const sorted = S.rooms.toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0));
     const area = sorted.find((r) => r.kind === "bens") || null, bens = bensOn() ? area : null;
     const areaC = sorted.find((r) => r.kind === "consumiveis") || null, cons = consOn() ? areaC : null;
     const rooms = itensOn() ? sorted.filter((r) => !r.kind) : [], all = [...rooms, ...(bens ? [bens] : []), ...(cons ? [cons] : [])];
@@ -671,6 +671,7 @@ function recusar(campo, win = window) {
   function openDialog({ cls = "modal", html, routed = false, guard = null, onClose = null, label = "", over = null, backOver = null }) {
     const dlg = document.createElement("dialog");
     dlg.className = cls;
+    dlg.setAttribute("closedby", "any");
     if (label) dlg.setAttribute("aria-label", label);
     dlg.innerHTML = html;
     iconesCampos(dlg);
@@ -698,8 +699,10 @@ function recusar(campo, win = window) {
       if (entry.routed) { entry.onRouteClose && entry.onRouteClose(); }
       else if (entry.pushed && !entry.awaitingPop && history.state && history.state.invModal) { ignorePops++; history.back(); }
     });
-    dlg.addEventListener("pointerdown", (e) => { entry.downOnBackdrop = e.target === dlg; });
-    dlg.addEventListener("click", (e) => { if (e.target === dlg && entry.downOnBackdrop) requestClose(entry); });
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      dlg.addEventListener("pointerdown", (e) => { entry.downOnBackdrop = e.target === dlg; });
+      dlg.addEventListener("click", (e) => { if (e.target === dlg && entry.downOnBackdrop) requestClose(entry); });
+    }
     entry.opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null; // antes de abrir: depois, o foco já está na janela
     entry.openerKey = openerKey(entry.opener);
     dlg.showModal();
@@ -1405,8 +1408,8 @@ function recusar(campo, win = window) {
       </section>`;
     }
     const n = D.items.length;
-    const byValue = [...D.pat].sort((a, b) => vl(b) - vl(a)); // o patrimônio: sem os consumíveis
-    const recent = [...D.items].sort((a, b) => parseDate(b.createdAt) - parseDate(a.createdAt)).slice(0, 6);
+    const byValue = D.pat.toSorted((a, b) => vl(b) - vl(a)); // o patrimônio: sem os consumíveis
+    const recent = D.items.toSorted((a, b) => parseDate(b.createdAt) - parseDate(a.createdAt)).slice(0, 6);
     const maxRoom = Math.max(0, ...D.rooms.map((r) => D.roomTotals.get(r.id) || 0));
     const bigRoom = D.rooms.find((r) => (D.roomTotals.get(r.id) || 0) === maxRoom);
     const top = byValue[0], last = recent[0];
@@ -1466,11 +1469,11 @@ function recusar(campo, win = window) {
     </section>` : ""}
     ${D.bensItems.length ? `<section class="sec" id="home-bens">
       <div class="sec-h"><h2>${secIc("home")}Bens</h2><a class="aside" href="#/bens">Ver todos</a></div>
-      <ul class="ilist">${[...D.bensItems].sort((a, b) => vl(b) - vl(a)).slice(0, 5).map((it) => itemRow(it, { mode: "bens" })).join("")}</ul>
+      <ul class="ilist">${D.bensItems.toSorted((a, b) => vl(b) - vl(a)).slice(0, 5).map((it) => itemRow(it, { mode: "bens" })).join("")}</ul>
     </section>` : ""}
     ${D.consItems.length ? `<section class="sec" id="home-cons">
       <div class="sec-h"><h2>${secIc("drop")}Consumíveis</h2><a class="aside" href="#/consumiveis">Ver todos</a></div>
-      <ul class="ilist">${[...D.consItems].sort((a, b) => parseDate(b.createdAt) - parseDate(a.createdAt)).slice(0, 5).map((it) => itemRow(it, { mode: "cons" })).join("")}</ul>
+      <ul class="ilist">${D.consItems.toSorted((a, b) => parseDate(b.createdAt) - parseDate(a.createdAt)).slice(0, 5).map((it) => itemRow(it, { mode: "cons" })).join("")}</ul>
     </section>` : ""}
     ${recent.length ? `<section class="sec" id="home-recentes">
       <div class="sec-h"><h2>${secIc("clock")}Últimos cadastros</h2><a class="aside" href="#/buscar?ord=new">Ver todos</a></div>
@@ -1592,7 +1595,7 @@ function recusar(campo, win = window) {
       ${topo}
       ${como ? cheios.map(([name, its, cls]) => grupoHtml("bens-fechados", name, name, como === "garantia" ? "calendar" : { "Imóveis": "home", "Veículos": "car" }[name] || "gem",
         `${plural(its.length, "bem", "bens")}<b>${moneyR(its.reduce((t, i) => t + vl(i), 0))}</b>`, linhas(its), cls || "")).join("")
-        : linhas([...D.bensItems].sort(porValor))}
+        : linhas(D.bensItems.toSorted(porValor))}
       ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "bem", "bens")}` : "Alterar"}</button></div>` : ""}
     </div>`;
   }
@@ -1631,7 +1634,7 @@ function recusar(campo, win = window) {
   }
   function viewVendas() {
     const its = aVenda().sort((a, b) => String((b.sale || {}).at || "").localeCompare(String((a.sale || {}).at || "")));
-    const vendidos = (S.sold || []).slice().sort((a, b) => String(b.soldAt || "").localeCompare(String(a.soldAt || "")) || String(b.soldTs || "").localeCompare(String(a.soldTs || "")));
+    const vendidos = (S.sold || []).toSorted((a, b) => String(b.soldAt || "").localeCompare(String(a.soldAt || "")) || String(b.soldTs || "").localeCompare(String(a.soldTs || "")));
     if (!its.length && !vendidos.length) {
       // 1.123.0 (o dono: "Opção aqui para adicionar um item a venda direto por essa tela"): com a lista vazia, o Pôr à venda (o + também)
       return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nada à venda</h2><p>Escolha um item da casa ou um bem.</p>
@@ -2374,7 +2377,7 @@ function recusar(campo, win = window) {
   // 1.157.0: os consumíveis arquivados, no fim, recolhidos (o PADROES.md: "Inativos no fim, recolhidos")
   function arquivadosHtml() {
     if (!D.arqItems.length) return "";
-    const its = D.arqItems.slice().sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    const its = D.arqItems.toSorted((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     return `<details class="news-out arquivados"${document.querySelector(".arquivados[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Arquivados (${int(its.length)})</summary>
       <ul class="ilist">${its.map((it) => itemRow(it, { mode: "room" })).join("")}</ul></details>`;
   }
@@ -2555,7 +2558,7 @@ function recusar(campo, win = window) {
       new: (a, b) => parseDate(b.createdAt) - parseDate(a.createdAt),
       code: (a, b) => (D.roomById.get(a.room)?.order ?? 99) - (D.roomById.get(b.room)?.order ?? 99) || (a.seq || 0) - (b.seq || 0),
     }[ord] || ((a, b) => vl(b) - vl(a));
-    return { list: [...list].sort(cmp), toks };
+    return { list: list.toSorted(cmp), toks };
   }
   function resultsHtml(q) {
     const { list, toks } = searchItems(q);
@@ -3072,7 +3075,7 @@ function recusar(campo, win = window) {
     const ct = new Map();
     for (const i of house) { const k = CAT[i.cat] ? i.cat : "outros", t = ct.get(k) || { value: 0, count: 0 }; t.value += vl(i); t.count++; ct.set(k, t); }
     const cats = [...ct].map(([k, t]) => ({ k, name: CAT[k] || "Outros", v: t.value, n: t.count })).sort((a, b) => b.v - a.v || b.n - a.n);
-    const items = [...house].sort((a, b) => vl(b) - vl(a));
+    const items = house.toSorted((a, b) => vl(b) - vl(a));
     const valued = items.filter((i) => vl(i) > 0);
     const bands = BANDS.map(([lo, hi, label]) => {
       const list = valued.filter((i) => vl(i) >= lo && vl(i) < hi);
@@ -3098,7 +3101,7 @@ function recusar(campo, win = window) {
         mo++; if (mo > 12) { mo = 1; y++; }
       }
     }
-    const bens = [...D.bensItems].sort((a, b) => vl(b) - vl(a));
+    const bens = D.bensItems.toSorted((a, b) => vl(b) - vl(a));
     const groups = BENS_GROUPS.map(([k, name]) => ({ k, name, v: bens.filter((i) => bensGroup(i) === k).reduce((s, i) => s + vl(i), 0) })).filter((g) => g.v > 0).sort((a, b) => b.v - a.v);
     return { total, rooms, cats, items, valued, bands, top10, half, series, bens, groups, photos: house.filter((i) => (i.photos || []).length).length };
   }
@@ -3623,7 +3626,7 @@ function recusar(campo, win = window) {
       by.get(k).push(it);
     }
     return [...by.values()].map((items) => {
-      const it = [...items].sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, "pt-BR"))[0];
+      const it = items.toSorted((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, "pt-BR"))[0];
       const r = items.map((x) => res[x.id]).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
       return { it, r, items, open: items.find((x) => r && res[x.id] === r) || it }; // abre o que tem o resultado mais novo
     });
@@ -3740,7 +3743,7 @@ function recusar(campo, win = window) {
       by.get(k).push(it);
     }
     return [...by.values()].map((items) => {
-      const it = [...items].sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, "pt-BR"))[0];
+      const it = items.toSorted((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, "pt-BR"))[0];
       const r = items.map((x) => res[x.id]).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null;
       return { it, r, items, open: items.find((x) => r && res[x.id] === r) || it };
     });
@@ -4030,7 +4033,7 @@ function recusar(campo, win = window) {
       by.get(k).push(it);
     }
     return [...by.values()].map((items) => {
-      const it = [...items].sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, "pt-BR"))[0];
+      const it = items.toSorted((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, "pt-BR"))[0];
       const r = items.map((x) => res[x.id]).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null;
       return { it, r, items, open: items.find((x) => r && res[x.id] === r) || it };
     });
@@ -4477,7 +4480,7 @@ function recusar(campo, win = window) {
   function appsDetHtml() {
     const A = newsOv && newsOv.apps;
     if (!A) return `<p class="help">Procurando os apps dos celulares…</p>`;
-    const L = [...(A.lista || [])].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
+    const L = (A.lista || []).toSorted((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
     if (!L.length) return `<p class="help">${A.sensores ? APPS_NENHUM : APPS_SEM_SENSOR}</p>${encontrarBtn()}`;
     // 1.57.0: cada app com a sua chave: desligada, fica fora da pesquisa das novidades (a escolha da pessoa vale sobre a da
     // IA); ligada, é conferido. Um novo vem ligado (a IA ainda vai escolher); um que a IA deixou de fora vem desligado, com o porquê.
@@ -4555,7 +4558,7 @@ function recusar(campo, win = window) {
     function render() {
       if (F.step === "lendo") {
         body.innerHTML = `<div class="ai-wait"><span class="spin lg"></span><b>Lendo com IA…</b><span>Pode levar até um minuto.</span></div>`;
-        foot.innerHTML = "";
+        foot.replaceChildren();
         return;
       }
       if (F.step === "revisao") {
@@ -5109,7 +5112,7 @@ function recusar(campo, win = window) {
       const entry = openDialog({
         cls: "modal wide", label: "Fotos do cômodo",
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("images", `Fotos de ${esc(r?.name || "cômodo")}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-          <div class="dlg-b">${photos.length ? `<div class="pick">${photos.map((p, k) => `<label><input type="checkbox" value="${esc(p.file)}" aria-label="${esc(p.label || `Foto ${k + 1}`)}"><img src="${esc(src(p.file))}" alt="" loading="lazy">${p.label ? `<span>${esc(p.label)}</span>` : ""}</label>`).join("")}</div>`
+          <div class="dlg-b">${photos.length ? `<div class="pick">${photos.map((p, k) => `<label><input type="checkbox" value="${esc(p.file)}" aria-label="${esc(p.label || `Foto ${k + 1}`)}"><img src="${esc(src(p.file))}" alt="" loading="lazy" decoding="async">${p.label ? `<span>${esc(p.label)}</span>` : ""}</label>`).join("")}</div>`
             : `<p class="muted" style="margin:0">Este cômodo ainda não tem outras fotos.</p>`}</div>
           <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Usar fotos</button></div></div>`,
         onClose: () => resolve(chosen),
@@ -5237,7 +5240,7 @@ function recusar(campo, win = window) {
         if (my !== gen) return;
         show(`${prodCard(true)}<p class="wsum">${results.length === 1 ? "1 foto encontrada" : `${results.length} fotos encontradas`}.</p>
           <div class="wgrid" role="radiogroup" aria-label="Fotos encontradas">${results.map((x) => `<button type="button" class="wimg" role="radio" aria-checked="false" data-n="${x.n}">
-            <img src="${esc(webImg(job, x.n))}" alt="Foto de ${esc(x.site)}" loading="lazy"><span>${esc(x.site)}</span></button>`).join("")}</div>
+            <img src="${esc(webImg(job, x.n))}" alt="Foto de ${esc(x.site)}" loading="lazy" decoding="async"><span>${esc(x.site)}</span></button>`).join("")}</div>
           <p class="muted wtip">${st.example ? "Exemplo simulado da prévia, com fotos do próprio inventário. " : ""}A foto fica marcada como ilustrativa, com o site de origem.</p>`);
       }
       // o que a IA achou do produto, com o que vai para o item; com foto, dá para desmarcar
@@ -6124,11 +6127,11 @@ function recusar(campo, win = window) {
     const prazoOk = () => { const l = listas.find((x) => x.id === escolhida()); $("[data-tn-prazo]", entry.dlg).hidden = !(l && l.prazo); $("[data-tn-app]", entry.dlg).hidden = !(l && l.app); };
     API.get("api/resolvia/listas").then((r) => {
       listas = r.listas || [];
-      if (!listas.length) { err.hidden = false; err.textContent = "Nenhuma lista do ResolvIA aceita tarefa nova."; slot.innerHTML = ""; return; }
+      if (!listas.length) { err.hidden = false; err.textContent = "Nenhuma lista do ResolvIA aceita tarefa nova."; slot.replaceChildren(); return; }
       const last = listas.some((l) => l.id === LS.get("resolviaLista", "")) ? LS.get("resolviaLista", "") : listas[0].id;
       slot.innerHTML = listas.map((l) => `<label class="chip lchip"${l.cor ? ` style="--c:${esc(l.cor)}"` : ""}><input type="radio" name="lista" value="${esc(l.id)}"${l.id === last ? " checked" : ""}><span class="dot"></span><span>${esc(l.nome)}</span></label>`).join("");
       ok.disabled = false; prazoOk();
-    }).catch((e) => { err.hidden = false; err.textContent = e.message; slot.innerHTML = ""; });
+    }).catch((e) => { err.hidden = false; err.textContent = e.message; slot.replaceChildren(); });
     slot.addEventListener("change", prazoOk);
     // Outra data: o mês abre embaixo; escolhido o dia, ele fica no botão e o mês fecha (tocar de novo reabre)
     const cal = calendario($("[data-tn-cal]", entry.dlg), { aoEscolher: (d) => { $("[data-outra-l]", entry.dlg).textContent = dataCurta(d); err.hidden = true; } });
@@ -6165,9 +6168,9 @@ function recusar(campo, win = window) {
     const ph = it.photos || [];
     const web = (it.photoSrc || {})[ph[i]];
     return `<div class="gal"><button type="button" class="gal-main" data-act="viewer-item" data-id="${esc(it.id)}" data-i="${i}" aria-label="Ampliar foto">
-        <img src="${esc(src(ph[i], "photos"))}" alt="Foto de ${esc(it.name)}" decoding="async"></button></div>
+        <img src="${esc(src(ph[i], "photos"))}" alt="Foto de ${esc(it.name)}" decoding="async" fetchpriority="high"></button></div>
       ${web ? `<p class="gal-src">${ic("info", "sm")}<span>Foto ilustrativa de <a href="${esc(web)}" target="_blank" rel="noopener noreferrer">${esc(siteOf(web))}</a></span></p>` : ""}
-      ${ph.length > 1 ? `<div class="gal-thumbs">${ph.map((p, k) => `<button type="button" data-act="gal" data-id="${esc(it.id)}" data-i="${k}" aria-current="${k === i}" aria-label="Foto ${k + 1}"><img src="${esc(src(p))}" alt=""></button>`).join("")}</div>` : ""}`;
+      ${ph.length > 1 ? `<div class="gal-thumbs">${ph.map((p, k) => `<button type="button" data-act="gal" data-id="${esc(it.id)}" data-i="${k}" aria-current="${k === i}" aria-label="Foto ${k + 1}"><img src="${esc(src(p))}" alt="" loading="lazy" decoding="async"></button>`).join("")}</div>` : ""}`;
   }
   function itemSheetHtml(it) {
     const room = D.roomById.get(it.room) || { id: it.room, code: "?", name: it.room };
@@ -6291,7 +6294,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         renderRes(res.item, !!res.example);
       } catch (e) {
         if (my !== gen || !document.contains(dlg)) return;
-        slot.innerHTML = "";
+        slot.replaceChildren();
         err.hidden = false; err.textContent = e.message;
       } finally {
         if (my === gen && document.contains(dlg)) { busy = false; againBtn.disabled = false; againBtn.innerHTML = `${ic("refresh")}Identificar de novo`; }
@@ -6534,7 +6537,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     };
     const renderPhotos = () => {
       const hasRoomPhotos = (D.roomById.get(F.room)?.photos || []).some((p) => !F.photos.includes(p.file));
-      slot("photos").innerHTML = F.photos.map((f, i) => `<div class="ph"><img src="${esc(src(f))}" alt="Foto ${i + 1}">
+      slot("photos").innerHTML = F.photos.map((f, i) => `<div class="ph"><img src="${esc(src(f))}" alt="Foto ${i + 1}" loading="lazy" decoding="async">
           ${F.photoSrc[f] ? `<span class="web" title="Foto ilustrativa de ${esc(siteOf(F.photoSrc[f]))}">Internet</span>` : ""}
           ${i === 0 ? `<span class="cover">Capa</span>` : `<button type="button" class="mkcover" data-ed="cover" data-i="${i}">${ic("image", "sm")}Usar como capa</button>`}
           <button type="button" class="x" data-ed="rmphoto" data-i="${i}" aria-label="Remover foto ${i + 1}">${ic("close")}</button></div>`).join("")
@@ -6562,7 +6565,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         return;
       }
       box.hidden = !F.photos.length;  // sem foto, o aviso fica ao lado dos botões das fotos
-      if (!F.photos.length) { box.innerHTML = ""; return; }
+      if (!F.photos.length) { box.replaceChildren(); return; }
       box.innerHTML = `<div class="aih"><p>A IA lê a primeira foto e preenche os campos.</p>
           <button type="button" class="btn" data-ed="ai">${ic("scan")}Digitalizar com IA</button></div>
         <textarea class="input grow" rows="1" data-ed-hint placeholder="Dica para a IA (opcional), ex.: é uma cafeteira Oster" maxlength="300" aria-label="Dica para a IA">${esc(F.hint)}</textarea>`;
@@ -6658,7 +6661,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (e.target.name === "value" && !Number.isNaN(parseMoney(F.value))) { F.value = moneyInput(parseMoney(F.value)); e.target.value = F.value; }
     });
     form.addEventListener("submit", (e) => { e.preventDefault(); save(false); });
-    form.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-ed-hint]")) { e.preventDefault(); runAi(); } });
+    form.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && e.target.matches("[data-ed-hint]")) { e.preventDefault(); runAi(); } });
 
     const addFiles = async (files) => {
       const all = [...(files || [])], imgs = imageFiles(all);
@@ -7538,7 +7541,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       else if (t.dataset.rf === "on") { C.results[+t.dataset.ri].on = t.checked; render(); }
       else if (t.dataset.rf === "cat") C.results[+t.dataset.ri].cat = t.value;
     });
-    dlg.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.ctIn === "hint" && C.file) { e.preventDefault(); read(); } });
+    dlg.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && e.target.dataset.ctIn === "hint" && C.file) { e.preventDefault(); read(); } });
     render();
     if (voice) startRec();
   }
@@ -7557,7 +7560,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         <div class="vtop"><span class="cap">${esc(p.label || (room ? room.name : "Foto"))}</span>${photos.length > 1 ? `<span class="pos">${i + 1} de ${photos.length}</span>` : ""}
           ${PREVIEW ? "" : `<a class="btn icon" href="${esc(src(p.file, "photos"))}" target="_blank" rel="noopener" aria-label="Abrir em tamanho original">${ic("download")}</a>`}
           <button type="button" class="btn icon" data-v="close" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="vimg"><img src="${esc(src(p.file, "photos"))}" alt="${esc(p.label || "")}" draggable="false">
+        <div class="vimg"><img src="${esc(src(p.file, "photos"))}" alt="${esc(p.label || "")}" decoding="async" fetchpriority="high" draggable="false">
           ${photos.length > 1 ? `<button type="button" class="btn icon vnav prev" data-v="prev" aria-label="Foto anterior">${ic("back")}</button><button type="button" class="btn icon vnav next" data-v="next" aria-label="Próxima foto">${ic("chev")}</button>` : ""}</div>
         <div class="vside">
           ${room ? `<div class="field"><label for="v-label" style="color:#c9cfd5">Legenda</label><input id="v-label" class="input" data-v-label value="${esc(p.label || "")}" placeholder="Ex.: Estante do lado da janela" style="background:#0f1113;color:#eef0f2;border-color:#3e464e"></div>` : ""}
