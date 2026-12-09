@@ -102,7 +102,8 @@ async def body(r, p):
     # computador: sem Tirar foto
     ctx, pg = await r.page(b, "pc", "light")
     await r.open(pg, "#/", ".tag")
-    await pg.click('.side [data-act="item-new"], [data-act="item-new"]')
+    await pg.click('[data-act="add-menu"]')
+    await pg.click('[data-go="item"]')
     await pg.wait_for_selector("#f-name")
     r.eq(await pg.locator('[data-ed="camera"]').count(), 0, "computador: sem Tirar foto, só Escolher fotos")
     await ctx.close()

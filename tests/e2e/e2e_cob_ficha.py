@@ -368,9 +368,9 @@ async def body(r, p):
         await fecha(); T.paintTarefas(t); T.paintCompras(c); T.paintItemPar(); T.paintItemRec(); T.paintItemNews();
         T.S.economia = false; T.S.resolvia = false; Flimpa();
         return res"""),
-         ["Lista de comprasEstá na lista · Detergente Exemplo GrandeÚltima compra01/11/2026 · 2 comprasReposiçãoA cada 30 dias · na hora de repor",
-          "Lista de comprasFora da listaÚltima compraReposiçãoA cada 30 dias · volta em 10/12/2026 Pôr na lista",
-          "Lista de comprasFora da lista · Outro ExemploÚltima compra01/11/2026ReposiçãoA cada 30 dias Pôr na lista",
+         ["Lista de comprasEstá na lista · Detergente Exemplo GrandeÚltima compra01/11/2026 · 2 comprasReposiçãoA cada 30 dias · na hora de repor Tirar da lista Tirar reposição",
+          "Lista de comprasFora da listaÚltima compraReposiçãoA cada 30 dias · volta em 10/12/2026 Pôr na lista Tirar reposição",
+          "Lista de comprasFora da lista · Outro ExemploÚltima compra01/11/2026ReposiçãoA cada 30 dias Pôr na lista Tirar reposição",
           "Lista de comprasFora da listaÚltima compraNenhumaReposiçãoNão Pôr na lista Repor a cada 1 mês Em qual lista? MercadoFeira",
           "", "01/11/2026", True, "Sem chave", False, "Na lista de compras do EconomIA.", "Na Reposição do EconomIA.", "Texto Exemplo",
           "Lista de comprasEstá na listaÚ", "Lista de comprasEstá na listaÚ", "", "hoje", "amanhã", True, True,

@@ -7207,7 +7207,7 @@ def r_relatorio_pdf(h, query):
             cons_room = next((r for r in t_rooms if r.get("kind") == "consumiveis"), None)
             if cons_room:
                 cons_items = [i for i in t_items if i.get("room") == cons_room["id"] and not i.get("archived")]
-            cons_cats = STORE.cat_map("consumiveis")
+            cons_cats = {c["id"]: c["name"] for c in STORE.cons_cats()}
         rooms, items, cats, cores = json.loads(json.dumps(rooms)), json.loads(json.dumps(items)), STORE.cat_map(), STORE.cat_cores()
         cons_room, cons_items = json.loads(json.dumps(cons_room)), json.loads(json.dumps(cons_items))
     hoje = deprec_enabled()
@@ -7511,12 +7511,14 @@ class ConexaoCorrerIA(Conexao):
     def tela(self) -> str:
         """/api/hassio_ingress/<token>, ou "" sem saber ainda (o app não foi aberto desde que instalou)."""
         if self._tela is None:
-            try:
-                with open(self.arq_tela, encoding="utf-8") as f:
-                    t = f.read().strip()
-            except OSError:
-                t = ""
-            self._tela = t if INGRESS_PATH.fullmatch(t) else ""
+            with self._trava:
+                if self._tela is None:
+                    try:
+                        with open(self.arq_tela, encoding="utf-8") as f:
+                            t = f.read().strip()
+                    except OSError:
+                        t = ""
+                    self._tela = t if INGRESS_PATH.fullmatch(t) else ""
         return self._tela
 
     def nota_tela(self, cabecalho) -> None:

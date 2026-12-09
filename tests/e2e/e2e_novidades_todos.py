@@ -19,7 +19,7 @@ async def body(r, p):
     await pg.wait_for_selector('[data-slot="news-list"] p, #p-news-list .nlist', timeout=8000)
     r.eq((await pg.text_content(".page-title")).strip(), "Pesquisas da IA", "1.107.0: Pesquisas da IA, aberta pelo endereço de antes")
     r.eq(await pg.evaluate("[...document.querySelectorAll('#view .more-tabs [role=tab]')].map(t => [t.textContent.trim(), t.getAttribute('aria-selected')])"),
-         [["Novidades", "true"], ["Recursos", "false"]], "as abas Novidades (a aberta) e Recursos, sem as de Configurações")
+         [["Novidades", "true"], ["Recursos", "false"], ["Preços de mercado", "false"]], "as abas Novidades (a aberta), Recursos e Preços de mercado, sem as de Configurações")
     r.eq(await pg.locator("#view .chip, #p-news-cats").count(), 0, "sem escolher categorias")
     r.check("dos eletrônicos" in await pg.text_content("#p-news .lead"), "diz que é dos eletrônicos")
     r.check("Toque em Conferir novidades" in await pg.text_content('[data-slot="news-list"]'), "antes da primeira vez, diz o que fazer")

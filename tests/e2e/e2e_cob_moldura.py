@@ -140,7 +140,7 @@ async def body(r, p):
           T.itemRow(v2, { acoes: true }), T.itemRow(v1, { pick: 'off' }), T.roomRow({ id: 'nada', code: 'X', name: 'Vazio' }, 0)];
         T.S.settings = st; await T.loadData();
         return [/acabou em/.test(html[0]), /Outros/.test(html[1]), /Outros/.test(html[2]), /Pouco uso/.test(html[3]) && /preço de venda/.test(html[3]),
-          /valor/.test(html[4]) && /Vendido/.test(html[4]), !/iacts/.test(html[5]), /até/.test(html[6]) || /iv cons/.test(html[6]),
+          /valor/.test(html[4]) && /Vendido/.test(html[4]), /item-substituir/.test(html[5]) && !/dur-mais/.test(html[5]), /até/.test(html[6]) || /iv cons/.test(html[6]),
           /3 un/.test(html[7]), /disabled/.test(html[8]), /width:0%/.test(html[9])]"""),
          [True] * 10, "itemRow em cada jeito e roomRow sem total")
 

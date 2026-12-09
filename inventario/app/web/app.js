@@ -2882,7 +2882,7 @@ function recusar(campo, win = window) {
   }
   // 1.139.0 / 1.165.0: Mostrar itens, Mostrar consumíveis e Mostrar fotos no padrão .switch (como Configurações)
   const repItens = () => LS.get("reportItems", true);
-  const repCons = () => LS.get("reportCons", true);
+  const repCons = () => LS.get("reportCons", false);
   function viewReport() {
     const withItems = repItens();
     const nc = consOn() && D.consItems.length > 0;

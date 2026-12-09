@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from e2e_lib import OVERFLOW, main  # noqa: E402
 
 DESDE = "2026-11-20T09:00:00-03:00"
-VISIVEIS = "(sel) => [...document.querySelectorAll(sel + ' .iacts .ia-b')].filter(b => b.offsetParent).map(b => b.dataset.act)"
+VISIVEIS = "(sel) => [...document.querySelectorAll(sel + ' .iacts .ia-b, ' + sel + ' .iacts .iv-btn')].filter(b => b.offsetParent).map(b => b.dataset.act)"
 
 
 def txt(s):

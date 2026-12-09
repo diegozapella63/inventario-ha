@@ -136,9 +136,9 @@ async def body(r, p):
     r.eq(vis, ["Pilhas AA"], "1.123.0: só o consumível que casa, sem maiúscula")
     await pg.click('.mscreen.cons [data-act="busca-limpar"]')
     import re as _re
-    ate = grupos[1][2][0][2]
-    r.check(_re.fullmatch(r"até \d\d/\d\d/\d{4}", ate), f"1.87.0: a linha diz até quando dura, com o ano quando não é este ({ate})")
-    r.eq([grupos[1][2][0][:2], grupos[1][2][1]], [["Pasta térmica", "1 ano"], ["Pilhas AA", "", ""]], "cada linha com a duração em destaque (de quem tem); sem quantidade e sem valor")
+    ate = grupos[1][2][0][1]
+    r.check(_re.fullmatch(r"até \d\d/\d\d/\d{4}", ate), f"1.168.0: a linha diz até quando dura em destaque, com o ano quando não é este ({ate})")
+    r.eq([grupos[1][2][0][0], grupos[1][2][0][2], grupos[1][2][1]], ["Pasta térmica", "1 ano", ["Pilhas AA", "", ""]], "cada linha com a data em destaque e a duração abaixo; sem quantidade e sem valor")
     r.eq(txt(await pg.text_content(".mscreen.cons .ssum-n")), "3 consumíveis", "a linha da contagem diz quantos")
     r.eq(await pg.locator(".uplink").count(), 0, "1.126.0: Consumíveis é a aba da barra, sem o ‹ Mais")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
@@ -169,7 +169,7 @@ async def body(r, p):
     await pg.wait_for_selector("dialog.sheet h1")
     # 1.87.0: a lista mostra até quando dura (o que já passou da data, em vermelho, como acabou)
     linha = txt(await pg.locator(".mscreen.cons .ilist > li", has_text="Filtro de água").locator(".iv").inner_text())  # 1.140.0: a duração fica entre o − e o +, fora do link
-    r.check(linha.startswith("2 anos") and "até " in linha, f"a linha diz até quando dura ({linha})")
+    r.check(linha.startswith("até ") and "2 anos" in linha, f"a linha diz até quando dura ({linha})")
     r.eq(txt(await pg.text_content("dialog.sheet .ival .big")), "2 anos", "a ficha diz 2 anos")
     import datetime
     y, m, d0 = (int(x) for x in filtro["durAt"][:10].split("-"))

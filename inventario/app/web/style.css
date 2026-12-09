@@ -1616,6 +1616,9 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
   .rep-sw .switch .track::after { top: 2px; left: 2px; width: 18px; height: 18px; }
   .rep-sw .switch input:checked + .track::after { transform: translateX(16px); }
 }
+@media (max-width: 380px) {
+  .rep-tools { grid-template-columns: 1fr; }
+}
 .report { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: clamp(16px, 4vw, 40px); }
 .rcab { display: flex; align-items: center; gap: 14px; background: var(--surface-2); border: 1px solid var(--line); border-left: 6px solid var(--a); border-radius: 16px; padding: 16px 18px; }
 .rcab .app-ic { width: 52px; height: 52px; flex: none; color: var(--ink); }

@@ -48,10 +48,10 @@ async def body(r, p):
          "a tarefa aberta do item, uma vez só, a lista (o nome do ResolvIA) e o prazo")
     # as tarefas acima das Novidades, e os botões das duas do mesmo tamanho
     blocos = await pg.locator(".dlg-b > .inews").evaluate_all("es => es.map(e => e.dataset.slot)")
-    r.eq(blocos, ["item-venda", "item-tarefas", "item-rec", "item-news"], "Venda (1.115.0), Tarefas no ResolvIA, Recursos (1.54.0) e Novidades, nesta ordem")
+    r.eq(blocos, ["item-venda", "item-tarefas", "item-merc", "item-rec", "item-news"], "Venda (1.115.0), Tarefas no ResolvIA, Preço de mercado (1.165.0), Recursos (1.54.0) e Novidades, nesta ordem")
     await pg.locator('[data-slot="item-news"] .btn').first.wait_for(timeout=8000)
     tam = await pg.locator(".dlg-b > .inews > .btn").evaluate_all("es => es.map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; })")
-    r.check(len(tam) == 3 and tam[0] == tam[1] == tam[2], f"Nova tarefa, Ver recursos e Buscar novidades do mesmo tamanho ({tam})")
+    r.check(len(tam) == 4 and all(t == tam[0] for t in tam), f"Nova tarefa, Preço de mercado, Ver recursos e Buscar novidades do mesmo tamanho ({tam})")
     await sec.scroll_into_view_if_needed()
     await r.shot(pg, "ficha")
     # Nova tarefa: as listas do ResolvIA, todas à vista, com a cor de lá

@@ -46,11 +46,11 @@ async def body(r, p):
         await pg.locator("dialog.sheet .icompras .btn", has_text="Pôr na lista").click()
         await pg.locator(".toast", has_text="Pus Creme de mãos na lista.").wait_for(timeout=6000)
         r.eq((await pg.evaluate(LINHAS))[0], ["Lista de compras", "Está na lista"], f"{tag} depois do Pôr na lista")
-        r.eq(await pg.evaluate(BOTOES), ["Repor a cada 6 meses"], f"{tag} o Pôr na lista sai")
+        r.eq(await pg.evaluate(BOTOES), ["Tirar da lista", "Repor a cada 6 meses"], f"{tag} o Pôr na lista vira Tirar da lista")
         await pg.locator("dialog.sheet .icompras .btn", has_text="Repor a cada 6 meses").click()
         await pg.locator(".toast", has_text="Pus Creme de mãos na Reposição.").wait_for(timeout=6000)
         r.eq((await pg.evaluate(LINHAS))[2], ["Reposição", "a cada 6 meses · volta em 02/05/2027"], f"{tag} depois do Repor")
-        r.eq(await pg.evaluate(BOTOES), [], f"{tag} sem mais o que fazer, sem botões")
+        r.eq(await pg.evaluate(BOTOES), ["Tirar da lista", "Tirar reposição"], f"{tag} com os dois ligados, ficam os botões de tirar")
         r.eq(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Creme de mãos", "acao": "repor", "dias": 180}, f"{tag} só o nome e a duração vão")
         # 1.86.0: o item de lá com nome parecido aparece com o nome dele; com várias listas prontas, o Pôr na lista pergunta em qual
         EconomiaFalso.estado = {"na_lista": False, "vezes": 1, "ultima": "2026-10-30", "compras": ["2026-10-30"], "reposicao": None,

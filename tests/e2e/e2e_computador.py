@@ -49,10 +49,10 @@ async def body(r, p):
         r.check(await pg.text_content(".side-h span") == "6" and (await pg.text_content(".side-foot")).strip() == f"Versão {d['version']}", f"{tag} quantos cômodos e a versão no pé")
         r.eq(await pg.get_attribute(".side .nav a[href='#/']", "aria-current"), "page", f"{tag} Início marcado")
 
-        # -- botões no alto, à direita, alinhados
+        # -- botão no alto, à direita (1.165.0: Catalogar foi para dentro do menu Adicionar item)
         top = m["top"]
-        r.check(len(top) == 2 and top[0]["h"] == top[1]["h"] == 50 and top[0]["t"] == top[1]["t"] and top[0]["r"] < top[1]["l"]
-                and near(top[1]["r"], m["topbar"]["r"] - m["padR"]), f"{tag} Catalogar e Adicionar item no alto, do mesmo tamanho, à direita ({top})")
+        r.check(len(top) == 1 and top[0]["h"] == 50
+                and near(top[0]["r"], m["topbar"]["r"] - m["padR"]), f"{tag} Adicionar item no alto, à direita ({top})")
 
         # -- Início em duas colunas, com largura máxima
         hero = await pg.evaluate("[document.querySelector('.hero .tagwrap'), document.querySelector('.hero .hero-side')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top)]; })")
