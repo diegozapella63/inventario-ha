@@ -1617,7 +1617,12 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
   .rep-sw .switch input:checked + .track::after { transform: translateX(16px); }
 }
 @media (max-width: 380px) {
-  .rep-tools { grid-template-columns: 1fr; }
+  .rep-tools { gap: 6px; }
+  .rep-sw { padding: 0 6px 0 8px; gap: 4px; font-size: 12px; }
+  .rep-sw .switch { width: 34px; height: 20px; }
+  .rep-sw .switch .track { border-radius: 10px; }
+  .rep-sw .switch .track::after { top: 2px; left: 2px; width: 16px; height: 16px; }
+  .rep-sw .switch input:checked + .track::after { transform: translateX(14px); }
 }
 .report { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: clamp(16px, 4vw, 40px); }
 .rcab { display: flex; align-items: center; gap: 14px; background: var(--surface-2); border: 1px solid var(--line); border-left: 6px solid var(--a); border-radius: 16px; padding: 16px 18px; }
@@ -2065,6 +2070,11 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
   .ilist > li.ia-li:has(> .iacts.durs) > .iacts.durs .ia-subst { margin-left: auto; }
   .ilist > li.ia-li:has(> .iacts.durs) > .iacts.durs.sem-dur { justify-content: flex-end; }
   .ilist > li.ia-li:has(> .iacts.durs) > .iacts.durs.sem-dur .ia-subst { margin-left: 0; }
+}
+@media (max-width: 380px) {
+  .ilist > li.ia-li:has(> .iacts.durs) > .iacts.durs { gap: 4px; }
+  .ilist > li.ia-li:has(> .iacts.durs) > .iacts.durs .ia-b { width: 34px; min-width: 34px; height: 34px; }
+  .ilist > li.ia-li:has(> .iacts.durs) > .iacts.durs .iv { min-width: 72px; }
 }
 /* a janela da duração de um consumível: padronizada com .form / .field / .dobravel / .chips da família */
 .linha-dur .dur-hero { display: grid; gap: 10px; padding: 14px 12px; border-radius: var(--r); background: var(--paper); border: 1px solid var(--line); }

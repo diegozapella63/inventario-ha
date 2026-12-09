@@ -197,13 +197,13 @@ async def body(r, p):
         T.durPasso(it(), -1); res.push(T.durToques.has(V.cons));
         T.openLinhaDur(V.cons); await dorme(60); await clica('[data-dur="1"]', 30); await clica('[data-dur="1"]', 30); await clica('.linha-dur', 30);
         res.push(it().dur); await clica('[data-x]', 400);
-        F('POST', '^api/items/bulk$', { __erro: 'Não mudou a duração' }); await dorme(1200); res.push(ultimo());
+        F('POST', '^api/items/bulk$', { __erro: 'Não mudou a duração' }); T.durPasso(it(), 2); await dorme(1200); res.push(ultimo());
         Flimpa(); T.durPasso(it(), 1); T.durPasso(it(), -1); await dorme(1200); res.push(T.durToques.has(V.cons), Fviu('bulk'));
         T.durPasso(T.D.itemById.get(V.cons2), 2); await dorme(1200); res.push(ultimo().includes('Sabão'));
         F('POST', '^api/items/bulk$', { __erro: 'Não desfez a duração' }); await acao(200); res.push(ultimo());
         Flimpa(); T.durPasso(T.D.itemById.get(V.cons2), 1); await dorme(1200); await acao(400); res.push(T.D.itemById.get(V.cons2).dur);
-        return res"""), [True, False, 3, "Não mudou a duração", False, False, True, "Não desfez a duração", 32],
-         "a duração na linha: o mínimo, o ⋯, o erro, ida e volta sem gravar, o Desfazer com erro e o Desfazer")
+        return res"""), [True, False, 1, "Não mudou a duração", False, False, True, "Não desfez a duração", 32],
+         "a duração na linha: o mínimo, o ⋯ sem gravar antes do Salvar, o erro, ida e volta sem gravar, o Desfazer com erro e o Desfazer")
 
     await ctx.close()
     await b.close()
