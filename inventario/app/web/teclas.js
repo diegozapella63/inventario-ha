@@ -308,121 +308,35 @@
       true,
     );
 
-    // Modern Web Guidance — accessible-error-announcement: sincroniza aria-invalid, aria-describedby (data-error) e região aria-live="polite" com :user-invalid
-    const CAMPO = "input, select, textarea";
-    const flagged = new WeakSet();
-    const announced = new WeakSet();
-    let announcer = null;
-    let announceTimer = 0;
-    let announcedField = null;
-    const isUserInvalid = (el) => {
-      try { return !!el && !!el.matches && el.matches(":user-invalid"); } catch { return false; }
-    };
-    const linkError = (el, shown) => {
-      const errorId = el.getAttribute && el.getAttribute("data-error");
-      if (!errorId) return;
-      const ids = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter((id) => id && id !== errorId);
-      if (shown) ids.push(errorId);
-      if (ids.length) el.setAttribute("aria-describedby", ids.join(" "));
-      else el.removeAttribute("aria-describedby");
-    };
-    const getAnnouncer = () => {
-      if (announcer && announcer.isConnected) return announcer;
-      if (!document.body) return null;
-      announcer = document.createElement("div");
-      announcer.setAttribute("aria-live", "polite");
-      announcer.setAttribute("data-erro-anuncio", "");
-      announcer.setAttribute("style", "position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;border:0;white-space:nowrap");
-      document.body.appendChild(announcer);
-      return announcer;
-    };
-    const announceError = (el) => {
-      const errorId = el.getAttribute && el.getAttribute("data-error");
-      if (!errorId) return;
-      const err = porId(o.raiz(), errorId);
-      const box = err && getAnnouncer();
-      if (!box) return;
-      const txt = (err.textContent || "").replace(/\s+/g, " ").trim();
-      if (!txt) return;
-      clearTimeout(announceTimer);
-      box.textContent = "";
-      announcedField = el;
-      announceTimer = setTimeout(() => { box.textContent = txt; }, 500);
-    };
-    const syncAria = (el, announce = false) => {
-      if (!el || !el.matches || !el.matches(CAMPO)) return;
-      if (isUserInvalid(el)) {
-        if (announce && !announced.has(el)) {
-          announceError(el);
-          announced.add(el);
-        }
-        el.setAttribute("aria-invalid", "true");
-        linkError(el, true);
-        flagged.add(el);
-      } else if (flagged.has(el) || el.getAttribute("aria-invalid") !== "true") {
-        el.setAttribute("aria-invalid", "false");
-        linkError(el, false);
-        flagged.delete(el);
-        announced.delete(el);
-        if (announcedField === el) {
-          clearTimeout(announceTimer);
-          if (announcer) announcer.textContent = "";
-          announcedField = null;
-        }
-      }
-    };
-    const initAria = () => {
-      const r = o.raiz();
-      if (r && r.querySelectorAll) for (const el of r.querySelectorAll(CAMPO)) syncAria(el);
-    };
-    initAria();
+    // Fora da tela, as animações param: o CSS de cada app usa o data-offscreen que o content-visibility: auto avisa
     const bindRoot = (ev, fn, cap = true) => {
       on(window, ev, fn, cap);
       const r = o.raiz();
       if (r && r !== document) on(r, ev, fn, cap);
     };
-    bindRoot("blur", (e) => syncAria(e.target, true), true);
-    bindRoot("change", (e) => syncAria(e.target, true), true);
-    bindRoot("input", (e) => { if (e.target && e.target.hasAttribute && e.target.hasAttribute("aria-invalid")) syncAria(e.target); }, true);
-    bindRoot("invalid", (e) => { if (e.target) { announced.add(e.target); syncAria(e.target); } }, true);
-    bindRoot("reset", (e) => {
-      const els = e.target && e.target.querySelectorAll ? [...e.target.querySelectorAll(CAMPO)] : [];
-      setTimeout(() => els.forEach((el) => syncAria(el)), 0);
-    }, true);
-
-    // Modern Web Guidance — efficient-background-processing: pausa trabalho visual fora da tela ou com aba oculta
-    const onCvState = (e) => {
+    bindRoot("contentvisibilityautostatechange", (e) => {
       const t = e.target;
       if (t && t.setAttribute) t.setAttribute("data-offscreen", e.skipped ? "true" : "false");
-    };
-    bindRoot("contentvisibilityautostatechange", onCvState, true);
-    const syncVis = () => {
-      if (document.documentElement) document.documentElement.setAttribute("data-oculto", document.hidden ? "true" : "false");
-    };
-    syncVis();
-    on(document, "visibilitychange", syncVis, false);
+    }, true);
 
-    // Modern Web Guidance — highlight-text-ranges: realça termos de busca sem mutar o DOM (CSS Custom Highlight API)
-    const atualizarBusca = (e) => { if (ehBusca(e.target)) requestAnimationFrame(() => realcarBusca(o.raiz(), e.target.value)); };
+    // O termo procurado fica marcado na lista (sem mexer no texto). Espera 150 ms sem tecla e só refaz quando o termo
+    // muda. Nos apps em Lit (realce: false), quem marca é o app, depois de desenhar a lista.
+    let realceT = 0;
+    let realceQ = "";
+    const atualizarBusca = (e) => {
+      if (o.realce === false || !ehBusca(e.target)) return;
+      const q = e.target.value || "";
+      clearTimeout(realceT);
+      realceT = setTimeout(() => {
+        if (q === realceQ) return;
+        realceQ = q;
+        realcarBusca(o.raiz(), q);
+      }, 150);
+    };
     bindRoot("input", atualizarBusca, true);
     bindRoot("search", atualizarBusca, true);
 
-    // Modern Web Guidance — declarative-dialog-popover-control: fallback leve de commandfor/command sem CDN externo
-    bindRoot("click", (e) => {
-      if (typeof HTMLButtonElement !== "undefined" && "commandForElement" in HTMLButtonElement.prototype) return;
-      const btn = e.target?.closest?.("button[commandfor][command]");
-      if (!btn || btn.disabled) return;
-      const id = btn.getAttribute("commandfor"), cmd = btn.getAttribute("command");
-      const alvo = porId(o.raiz(), id);
-      if (!alvo) return;
-      if (cmd === "show-modal" && !alvo.open) alvo.showModal?.();
-      else if (cmd === "close" && alvo.open) alvo.close?.();
-      else if (cmd === "toggle-popover") alvo.togglePopover?.();
-      else if (cmd === "show-popover") alvo.showPopover?.();
-      else if (cmd === "hide-popover") alvo.hidePopover?.();
-    }, false);
-
-    // Modern Web Guidance — light-dismiss-a-dialog: fallback de closedby="any" respeitando cancel/guard de dados não salvos
+    // closedby="any" onde o navegador ainda não tem: o toque fora da janela passa pelo cancel, e a pergunta de salvar vale
     bindRoot("click", (e) => {
       if (e.defaultPrevented || (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype)) return;
       const dlg = e.target;
@@ -440,13 +354,14 @@
       if (raizFoco === o.raiz) raizFoco = null;
       for (const off of offs) off();
       offs.length = 0;
-      clearTimeout(announceTimer);
+      clearTimeout(realceT);
       stopRolagem?.();
-      if (announcer?.parentNode) announcer.parentNode.removeChild(announcer);
     };
   };
 
-  // Modern Web Guidance — scroll-position-aware-elements + scroll-progress-indicator (escopado em Shadow DOM nos Lit e abaixo de folhas no Light DOM)
+  // O «Ir para o começo» e a barra fina do quanto a tela já rolou (PADROES.md, «Ir para o começo»): nos apps em Lit, dentro
+  // do <main> do Shadow DOM; nas páginas comuns, no <body>. O botão aparece depois de rolar, tem 44 px e some com uma
+  // janela aberta; o toque leva ao começo e põe o foco no título da tela.
   function iniciarRolagemUI(raiz) {
     const ehShadow = !!(raiz && raiz.host);
     const scroller = ehShadow ? raiz.querySelector?.("main") : null;
@@ -457,29 +372,31 @@
     const st = document.createElement("style");
     st.id = "mwg-rolagem-css";
     const mkSvg = (t) => (document.createElementNS ? document.createElementNS("http://www.w3.org/2000/svg", t) : document.createElement(t));
+    const botao = (fundo, texto) => `.mwg-topo{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:25;width:44px;height:44px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 16%,${fundo});background:${fundo};color:${texto};box-shadow:0 4px 16px rgba(0,0,0,.16);display:grid;place-items:center;cursor:pointer;visibility:hidden;opacity:0;pointer-events:none;translate:0 12px;transition:visibility .22s,opacity .22s ease,translate .22s ease}`;
+    const comum = [
+      ".mwg-topo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}",
+      "@media (min-width:900px){.mwg-topo{bottom:24px;right:24px}}",
+      "@media (prefers-reduced-motion:reduce){.mwg-topo{transition:none}}",
+    ];
     st.textContent = ehShadow
       ? [
-          ".mwg-prog{position:sticky;left:0;top:0;width:100%;height:2.5px;margin-bottom:-2.5px;pointer-events:none;z-index:20;transform-origin:0 50%;transform:scaleX(0);background:var(--rv-accent,#1e8e3e);opacity:.85}",
+          ".mwg-prog{position:sticky;left:0;top:0;width:100%;height:2.5px;margin-bottom:-2.5px;pointer-events:none;z-index:20;transform-origin:0 50%;transform:scaleX(0);background:var(--rv-accent,#1e8e3e)}",
           "@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:scroll()){@keyframes mwg-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}.mwg-prog{animation:mwg-grow auto linear both;animation-timeline:scroll(nearest block)}}}",
           ".mwg-sentinela{height:0;width:0;visibility:hidden;pointer-events:none}",
-          ".mwg-topo{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:25;width:42px;height:42px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 16%,transparent);background:var(--rv-surface,#fff);color:var(--rv-text,#111);box-shadow:0 4px 16px rgba(0,0,0,.16);display:grid;place-items:center;cursor:pointer;visibility:hidden;opacity:0;pointer-events:none;translate:0 12px;transition:visibility .22s,opacity .22s ease,translate .22s ease}",
-          ".mwg-topo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}",
+          botao("var(--rv-surface,#fff)", "var(--rv-text,#111)"),
+          ...comum,
           ".mwg-topo:focus-visible{outline:2px solid var(--rv-accent,#1e8e3e);outline-offset:2px}",
-          "@media (min-width:900px){.mwg-topo{bottom:24px;right:24px}}",
-          "@media (prefers-reduced-motion:reduce){.mwg-topo{transition:none}}",
           "main[data-rolado='1'] .mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}",
-          ":host(:has(.sheet,.sair-caixa,dialog[open])) .mwg-topo{visibility:hidden!important;opacity:0!important;pointer-events:none!important}",
+          ".root:has(.sheet,.sair-caixa,dialog[open]) .mwg-topo{visibility:hidden!important;opacity:0!important;pointer-events:none!important}",
         ].join("\n")
       : [
-          ".mwg-prog{position:fixed;left:0;top:0;width:100%;height:2.5px;pointer-events:none;z-index:28;transform-origin:0 50%;transform:scaleX(0);background:var(--a,var(--accent,var(--verde,#1e8e3e)));opacity:.85}",
+          ".mwg-prog{position:fixed;left:0;top:0;width:100%;height:2.5px;pointer-events:none;z-index:28;transform-origin:0 50%;transform:scaleX(0);background:var(--a,var(--accent,var(--verde,#1e8e3e)))}",
           "@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:scroll()){@keyframes mwg-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}.mwg-prog{animation:mwg-grow auto linear both;animation-timeline:scroll(root block)}}}",
           "html{container-type:scroll-state}",
           ".mwg-sentinela{position:absolute;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none}",
-          ".mwg-topo{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:25;width:42px;height:42px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 16%,transparent);background:var(--surface,var(--card,#fff));color:var(--ink,var(--text,#111));box-shadow:0 4px 16px rgba(0,0,0,.16);display:grid;place-items:center;cursor:pointer;visibility:hidden;opacity:0;pointer-events:none;translate:0 12px;transition:visibility .22s,opacity .22s ease,translate .22s ease}",
-          ".mwg-topo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}",
+          botao("var(--surface,var(--card,#fff))", "var(--ink,var(--text,#111))"),
+          ...comum,
           ".mwg-topo:focus-visible{outline:2px solid var(--a,var(--accent,#1e8e3e));outline-offset:2px}",
-          "@media (min-width:900px){.mwg-topo{bottom:24px;right:24px}}",
-          "@media (prefers-reduced-motion:reduce){.mwg-topo{transition:none}}",
           "html[data-rolado='1'] .mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}",
           "@supports (container-type:scroll-state){@container scroll-state(scrollable:top){.mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}}}",
           "body:has(dialog[open],.folha.on,.chat.on,.janela:not([hidden]),.jn-fundo:not([hidden]),.sair-fundo:not([hidden])) .mwg-topo{visibility:hidden!important;opacity:0!important;pointer-events:none!important}",
@@ -496,8 +413,8 @@
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "mwg-topo";
-    btn.setAttribute("aria-label", "Voltar ao topo");
-    btn.setAttribute("title", "Voltar ao topo");
+    btn.setAttribute("aria-label", "Ir para o começo");
+    btn.setAttribute("title", "Ir para o começo");
     const svg = mkSvg("svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("aria-hidden", "true");
@@ -507,18 +424,24 @@
     btn.appendChild(svg);
     const alvoRolagem = ehShadow ? scroller : window;
     const alvoEstado = ehShadow ? scroller : document.documentElement;
+    // para onde vai o foco: o título da tela; sem ele, o <main>
+    const destino = () => {
+      const base = ehShadow ? scroller : document;
+      return base.querySelector?.('h1, [role="heading"][aria-level="1"]') || (ehShadow ? scroller : document.querySelector?.('main, [role="main"], #view')) || null;
+    };
+    const focar = (dest) => {
+      if (!dest) return;
+      if (!dest.hasAttribute?.("tabindex")) dest.setAttribute("tabindex", "-1");
+      dest.focus?.({ preventScroll: true });
+    };
     btn.addEventListener("click", () => {
       const red = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
       alvoRolagem.scrollTo?.({ top: 0, behavior: red ? "auto" : "smooth" });
+      focar(destino());
     });
+    // o botão some no começo da tela: o foco que ficou nele não se perde
     btn.addEventListener("focusout", (e) => {
-      if (!e.relatedTarget) {
-        const dest = ehShadow ? scroller : (document.querySelector?.("main, [role='main'], #view") || document.body);
-        if (dest) {
-          if (!dest.hasAttribute?.("tabindex")) dest.setAttribute("tabindex", "-1");
-          dest.focus?.({ preventScroll: true });
-        }
-      }
+      if (!e.relatedTarget) focar(destino() || document.body);
     });
     hostParent.appendChild(btn);
     let io = null;
@@ -534,31 +457,26 @@
     };
   }
 
-  function withScopedTransition(scopeEl, fn) {
-    if (scopeEl && typeof scopeEl.startViewTransition === "function"
-        && !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
-      const t = scopeEl.startViewTransition(fn);
-      if (t && t.ready && typeof t.ready.catch === "function") t.ready.catch(() => {});
-      return t;
-    }
-    return fn();
-  }
-
+  // Marca o termo procurado na área da raiz, sem acento nem maiúscula (o CSS Custom Highlight, sem mexer no texto). Fica de
+  // fora o que não é resultado: os campos, a barra lateral e o alto da tela.
+  const FORA = "script, style, input, textarea, .busca-rapida, .busca, .search-box, [data-busca-fora], nav, aside, .side, #side, .brand-head, .top-acts, #tabbar";
+  const plano = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   function realcarBusca(raiz, termo, nome = "busca-rapida") {
     if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight === "undefined" || typeof Range === "undefined") return 0;
     CSS.highlights.delete(nome);
-    const q = String(termo || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+    const q = plano(String(termo || "")).replace(/\s+/g, " ").trim();
     if (!q || !raiz || !document.createTreeWalker) return 0;
     const walker = document.createTreeWalker(raiz, 4);
     const ranges = [];
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const pai = n.parentElement;
-      if (!pai || pai.closest("script, style, input, textarea, .busca-rapida, .busca, .search-box, [data-busca-fora]")) continue;
       const raw = n.nodeValue || "";
-      if (!raw.trim()) continue;
+      // o texto inteiro de uma vez primeiro: quase todos não têm o termo e param aqui
+      if (raw.length < q.length || !plano(raw).includes(q)) continue;
+      const pai = n.parentElement;
+      if (!pai || pai.closest(FORA)) continue;
       const norm = [], idx = [];
       for (let i = 0; i < raw.length; i++) {
-        const ch = raw[i].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const ch = plano(raw[i]);
         for (let k = 0; k < ch.length; k++) { norm.push(ch[k]); idx.push(i); }
       }
       const hay = norm.join("");
@@ -575,125 +493,5 @@
     return ranges.length;
   }
 
-  window.withScopedTransition = withScopedTransition;
   window.realcarBusca = realcarBusca;
-
-  // Modern Web Guidance — sanitize-untrusted-html + trusted-types: política única + safeSetHTML (nativo com fallback seguro)
-  const URL_ATTRS = new Set(["href", "src", "action", "formaction", "xlink:href"]);
-  const BAD_PROTO = /^(?:javascript|vbscript):|^data:(?:text\/html|image\/svg\+xml|application\/xhtml\+xml)/i;
-  const limparHtml = (raw) => {
-    const s = String(raw == null ? "" : raw);
-    if (typeof DOMParser === "function") {
-      const doc = new DOMParser().parseFromString(s, "text/html");
-      for (const bad of doc.body.querySelectorAll("script, iframe, object, embed, style, link, meta, base, svg, math, template")) bad.remove();
-      for (const el of doc.body.querySelectorAll("*")) {
-        for (const a of [...el.attributes]) {
-          const n = a.name.toLowerCase();
-          const v = a.value.replace(/[\u0000-\u0020]+/g, "").toLowerCase();
-          if (n.startsWith("on") || (URL_ATTRS.has(n) && BAD_PROTO.test(v))) el.removeAttribute(a.name);
-        }
-      }
-      return doc.body.innerHTML;
-    }
-    return s
-      .replace(/<\s*(script|iframe|object|embed|style|svg|math|template)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
-      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-      .replace(/(href|src|action|formaction)\s*=\s*(["'])([\s\S]*?)\2/gi, (m, k, q, val) => (BAD_PROTO.test(val.replace(/[\u0000-\u0020]+/g, "")) ? `${k}=${q}${q}` : m));
-  };
-  let htmlPolicy = null;
-  const getHtmlPolicy = () => {
-    if (htmlPolicy) return htmlPolicy;
-    const tt = window.trustedTypes;
-    if (tt && typeof tt.createPolicy === "function") {
-      try { return (htmlPolicy = tt.createPolicy("correria-html", { createHTML: limparHtml })); } catch {}
-    }
-    return { createHTML: limparHtml };
-  };
-  function safeSetHTML(el, raw, opts) {
-    if (!el) return;
-    if (typeof el.setHTML === "function") { el.setHTML(String(raw == null ? "" : raw), opts); return; }
-    el.innerHTML = getHtmlPolicy().createHTML(raw);
-  }
-
-  // Modern Web Guidance — schedule-tasks-by-priority: scheduler.postTask com fallback em setTimeout(0) respeitando AbortSignal e priority
-  function agendarTarefa(fn, { priority = "background", signal } = {}) {
-    if (globalThis.scheduler && typeof globalThis.scheduler.postTask === "function") {
-      return globalThis.scheduler.postTask(fn, signal ? { priority, signal } : { priority });
-    }
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        if (signal && signal.aborted) return reject(signal.reason || new Error("Aborted"));
-        try { resolve(fn()); } catch (e) { reject(e); }
-      }, 0);
-    });
-  }
-
-  // Modern Web Guidance — defer-work-until-scroll-ends: scrollend nativo com fallback debounced direto em fn (sem N² eventos)
-  function aoFimDaRolagem(el, fn, espera = 100) {
-    if (!el || typeof el.addEventListener !== "function") return () => {};
-    if ("onscrollend" in window) {
-      el.addEventListener("scrollend", fn);
-      return () => el.removeEventListener("scrollend", fn);
-    }
-    let t = 0;
-    const onScroll = () => {
-      clearTimeout(t);
-      t = setTimeout(() => fn(), espera);
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      clearTimeout(t);
-      el.removeEventListener("scroll", onScroll);
-    };
-  }
-
-  // Modern Web Guidance — move-dom-element-without-losing-state: moveBefore com fallback em insertBefore
-  function moverSemPerderEstado(pai, no, ref = null) {
-    if (!pai || !no) return no;
-    if (typeof pai.moveBefore === "function") {
-      try { pai.moveBefore(no, ref); return no; } catch {}
-    }
-    return pai.insertBefore(no, ref);
-  }
-
-  // Modern Web Guidance — capture-location-agnostic-data: datas sem desvio de fuso via Temporal (fallback puro sem CDN)
-  const pad2 = (n) => String(n).padStart(2, "0");
-  function dataSemFuso(ymd) {
-    if (typeof Temporal !== "undefined" && Temporal.PlainDate) return Temporal.PlainDate.from(ymd);
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ""));
-    if (!m) throw new RangeError("Data inválida");
-    const year = +m[1], month = +m[2], day = +m[3];
-    const maxD = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    if (month < 1 || month > 12 || day < 1 || day > maxD) throw new RangeError("Data inválida");
-    return { year, month, day, toString: () => `${String(year).padStart(4, "0")}-${pad2(month)}-${pad2(day)}` };
-  }
-  function somarMesesSemFuso(ymd, meses = 1) {
-    if (typeof Temporal !== "undefined" && Temporal.PlainDate) {
-      return Temporal.PlainDate.from(ymd).add({ months: meses }, { overflow: "constrain" }).toString();
-    }
-    const d = dataSemFuso(ymd);
-    const total = d.year * 12 + (d.month - 1) + Number(meses || 0);
-    const y = Math.floor(total / 12);
-    const m = ((total % 12) + 12) % 12 + 1;
-    const maxD = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    return `${String(y).padStart(4, "0")}-${pad2(m)}-${pad2(Math.min(d.day, maxD))}`;
-  }
-  function mesAnoComparar(a, b) {
-    if (typeof Temporal !== "undefined" && Temporal.PlainYearMonth) {
-      return Temporal.PlainYearMonth.compare(Temporal.PlainYearMonth.from(a), Temporal.PlainYearMonth.from(b));
-    }
-    const pa = /^(\d{4})-(\d{2})$/.exec(String(a || ""));
-    const pb = /^(\d{4})-(\d{2})$/.exec(String(b || ""));
-    if (!pa || !pb || +pa[2] < 1 || +pa[2] > 12 || +pb[2] < 1 || +pb[2] > 12) throw new RangeError("Ano/mês inválido");
-    return Math.sign((+pa[1] - +pb[1]) || (+pa[2] - +pb[2]));
-  }
-
-  window.safeSetHTML = safeSetHTML;
-  window.agendarTarefa = agendarTarefa;
-  window.aoFimDaRolagem = aoFimDaRolagem;
-  window.moverSemPerderEstado = moverSemPerderEstado;
-  window.dataSemFuso = dataSemFuso;
-  window.somarMesesSemFuso = somarMesesSemFuso;
-  window.mesAnoComparar = mesAnoComparar;
-  window.iniciarRolagemUI = iniciarRolagemUI;
 })();

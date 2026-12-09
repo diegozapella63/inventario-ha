@@ -76,6 +76,10 @@ GRUPOS = [
     ("a Memória da IA, de todos os apps (Python)", ["correria-ha/correria/app/memoria_ia.py", "inventario-ha/inventario/app/memoria_ia.py",
                                                     "gerencia-ha/gerencia/app/memoria_ia.py", "economia-ha/economia/app/memoria_ia.py",
                                                     "odisseia/odisseia/app/memoria_ia.py"]),
+    ("a CSP das páginas, com o hash dos scripts da própria página (Python)", [
+        "correria-ha/correria/app/seguranca.py", "inventario-ha/inventario/app/seguranca.py", "gerencia-ha/gerencia/app/seguranca.py",
+        "economia-ha/economia/app/seguranca.py", "odisseia/odisseia/app/seguranca.py"]),
+    ("a CSP das páginas, com o hash dos scripts da própria página (Node)", _lib("seguranca.js")),
     ("o PDF do relatório (Node)", _lib("pdf.js", ("resolvia-ha", "memoria-ha"))),
     ("o PDF do relatório (Python)", ["gerencia-ha/gerencia/app/pdf.py", "inventario-ha/inventario/app/pdf.py"]),
     ("a fala para texto do Home Assistant (Python, a do CorrerIA)", ["correria-ha/correria/app/fala.py", "odisseia/odisseia/app/fala.py"]),

@@ -48,6 +48,7 @@ from html.parser import HTMLParser
 import ferramentas
 import fipe
 import memoria_ia
+import seguranca
 import relatorio
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
@@ -206,6 +207,20 @@ def read_json_ok(path, default=None):
         return default
 
 
+def _firmar_pasta(pasta):
+    """Grava no cartão a troca de nome feita na pasta: sem isso, faltar luz logo depois pode desfazer a troca."""
+    try:
+        fd = os.open(pasta, os.O_RDONLY)
+    except OSError:  # o Windows não abre uma pasta assim
+        return
+    try:
+        os.fsync(fd)
+    except OSError:  # nem todo sistema de arquivos deixa
+        pass
+    finally:
+        os.close(fd)
+
+
 def write_json_atomic(path: str, obj) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-", suffix=".json")
@@ -215,6 +230,7 @@ def write_json_atomic(path: str, obj) -> None:
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)
+        _firmar_pasta(os.path.dirname(path))
     except BaseException:
         try:
             os.unlink(tmp)
@@ -6544,16 +6560,15 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- respostas
     def send_bytes(self, status, body: bytes, ctype: str, headers: dict | None = None):
-        cab = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
-               "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
-               "Cross-Origin-Resource-Policy": "same-origin", **(headers or {})}
+        cab = {**seguranca.CABECALHOS, **(headers or {})}
         if ctype.startswith("text/html") and "Content-Security-Policy" not in cab:
-            cab["Content-Security-Policy"] = "connect-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
-        if (len(body) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
-                and ctype.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
-            body = _gzip(body) if "ETag" in cab else gzip.compress(body, compresslevel=6)
-            cab["Content-Encoding"] = "gzip"
-            cab["Vary"] = "Accept-Encoding"
+            cab["Content-Security-Policy"] = seguranca.csp(body)
+        if ctype.startswith(("text/", "application/javascript", "application/json", "image/svg+xml")):
+            cab.setdefault("Vary", "Accept-Encoding")  # a resposta muda com o Accept-Encoding, comprimida ou não
+            if len(body) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower():
+                # o arquivo da tela (com ETag) fica guardado no nível 6; o que muda a cada pedido vai no 1, rápido no Raspberry Pi
+                body = _gzip(body) if "ETag" in cab else gzip.compress(body, compresslevel=1)
+                cab["Content-Encoding"] = "gzip"
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -6665,6 +6680,10 @@ class Handler(BaseHTTPRequestHandler):
         self.dispatch("GET")
 
     def do_HEAD(self):
+        # HEAD só nos arquivos da tela: numa rota da API, o GET inteiro rodaria à toa (montaria um relatório, um ZIP)
+        if urlparse(self.path).path.startswith("/api/"):
+            return self.send_bytes(405, json.dumps({"error": "Use GET nesta rota."}, ensure_ascii=False).encode("utf-8"),
+                                   "application/json; charset=utf-8", {"Allow": "GET, POST", "Cache-Control": "no-store"})
         self.dispatch("GET")
 
     def do_POST(self):
@@ -6757,12 +6776,15 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(404, "Foto não encontrada.")
                 return self.send_file(p, cache="no-cache")
             return self.send_file(p, cache="private, max-age=31536000, immutable")
+        if "\x00" in path:  # o byte nulo derruba o realpath (ValueError): é um arquivo que não existe
+            raise ApiError(404, "Arquivo não encontrado.")
         rel = os.path.normpath(path.lstrip("/"))
         real_web = os.path.realpath(WEB_DIR)
         full = os.path.realpath(os.path.join(WEB_DIR, rel))
-        if rel.startswith("..") or os.path.isabs(rel) or (full != real_web and not full.startswith(real_web + os.sep)):
+        if (rel.startswith("..") or os.path.isabs(rel) or (full != real_web and not full.startswith(real_web + os.sep))
+                or not os.path.isfile(full)):  # uma pasta (fonts, fonts/) também não é servida
             raise ApiError(404, "Arquivo não encontrado.")
-        cache = "public, max-age=31536000, immutable" if rel.startswith("fonts/") else "no-cache"
+        cache = "public, max-age=31536000, immutable" if rel.replace(os.sep, "/").startswith("fonts/") else "no-cache"
         return self.send_file(full, cache=cache)
 
 

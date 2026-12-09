@@ -52,6 +52,27 @@ class Valores(UnitBase):
         self.assertEqual(S.read_json(os.path.join(S.DATA_DIR, "nao-existe.json"), {"padrao": 1}), {"padrao": 1})
 
 
+    def test_json_atomico_grava_a_troca_de_nome_na_pasta(self):
+        from unittest import mock
+        p = os.path.join(S.DATA_DIR, "firme", "x.json")
+        with mock.patch.object(S, "_firmar_pasta") as firmar:
+            S.write_json_atomic(p, {"a": 1})
+        firmar.assert_called_once_with(os.path.dirname(p))
+
+    def test_firmar_pasta_nunca_derruba(self):
+        from unittest import mock
+        with mock.patch.object(S.os, "open", side_effect=OSError("pasta")):
+            self.assertIsNone(S._firmar_pasta(S.DATA_DIR), "o Windows não abre uma pasta: segue")
+        fechados = []
+        with mock.patch.object(S.os, "open", return_value=99), mock.patch.object(S.os, "fsync", side_effect=OSError("fs")),                 mock.patch.object(S.os, "close", side_effect=fechados.append):
+            S._firmar_pasta(S.DATA_DIR)
+        self.assertEqual(fechados, [99], "o sistema que não deixa: fecha a pasta assim mesmo")
+        sincronizados = []
+        with mock.patch.object(S.os, "open", return_value=98), mock.patch.object(S.os, "fsync", side_effect=sincronizados.append),                 mock.patch.object(S.os, "close", side_effect=fechados.append):
+            S._firmar_pasta(S.DATA_DIR)
+        self.assertEqual((sincronizados, fechados[-1]), ([98], 98))
+
+
 class Versao(UnitBase):
     """A versão fica num lugar só (o config.yaml); o servidor lê de lá, ao lado dele (na imagem) ou uma pasta acima."""
 

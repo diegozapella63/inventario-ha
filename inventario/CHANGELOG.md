@@ -1,41 +1,55 @@
 # Mudanças
 
+## 1.168.13
+
+- O botão de voltar ao começo agora se chama **Ir para o começo**. Ficou um pouco maior e sem transparência, como a barra fina do alto. Ele some com uma janela, a Conversa ou uma confirmação aberta. O toque leva ao começo e põe o foco no título da tela.
+- Os cartões não entram mais esmaecidos ao rolar. Um campo errado volta a ficar vermelho só depois do **Salvar**.
+- O termo procurado fica marcado só nos resultados, sem pegar a barra lateral nem o alto da tela.
+- Com leitor de tela, o aviso de um campo errado é lido junto com o campo, uma vez só.
+- Por dentro: o servidor ficou mais protegido, a gravação dos dados ficou mais segura se faltar luz e saiu o código que nenhuma tela usava.
+
 ## 1.168.12
-- Servidor HTTP mais resiliente: timeout por conexão, cache de gzip para estáticos, Vary em 304, verificação canônica de caminho estático e validação de tamanho negativo em transferência chunked.
+
+- Por dentro: o servidor aguenta melhor conexões ruins e pedidos com defeito.
 
 ## 1.168.11
-- Revisão de código (Bloco 1 — Frontend): limpeza de listeners (`tecladoComputador` teardown), botão «Voltar ao topo» escopado no Shadow DOM / abaixo de folhas abertas, `closedby` respeitando `cancel`/guarda de alterações não salvas, endurecimento XSS em `limparHtml`, limiar linear de contraste corrigido (`0.179`), correção de seletores de abas/cabeçalho e grade de 2 colunas no desktop.
+
+- O botão **Voltar ao topo** fica atrás das janelas abertas.
+- Tocar fora de uma janela com mudanças não salvas sempre pergunta se você quer salvar, também nos navegadores mais antigos.
 
 ## 1.168.10
-- Botão flutuante «Voltar ao topo» consciente da rolagem (CSS `scroll-state` com fallback `IntersectionObserver` e recuperação de foco) e barra sutil de progresso de rolagem / elevação do cabeçalho em CSS puro (`animation-timeline: scroll()`).
+
+- Depois de rolar, aparece embaixo, à direita, o botão redondo **Voltar ao topo**, com a seta para cima. No alto, uma barra fina mostra quanto a tela já rolou.
 
 ## 1.168.9
-- Datas de calendário sem desvio de fuso (`dataSemFuso`, `somarMesesSemFuso`, `mesAnoComparar`), comandos declarativos `commandfor`/`command`, `moverSemPerderEstado` (`moveBefore`), trava de rolagem em modais (`dialog:modal`), transições de grupo (`.vt-item`), contraste automático (`contrast-color`) e indicadores visuais de rolagem em CSS puro (`.scroll-fade-x` e `.scroll-shadow-y`).
+
+- No celular, o arrastar dos consumíveis saiu.
 
 ## 1.168.8
 
-- Adiciona sanitizador safeSetHTML (Sanitizer API + política Trusted Types) e trava connect-src 'self' na CSP.
-- Otimiza carregamento de fotos (fetchpriority=high em destaque, loading=lazy e decoding=async em miniaturas) e field-sizing: content em textareas.
-- Ajusta layout do swipe em consumíveis no celular e vincula erro inline no nome do item.
+- As fotos pequenas só carregam quando aparecem na tela, e a foto em destaque vem primeiro.
+- No celular, o arrastar dos consumíveis ficou alinhado.
 
 ## 1.168.7
 
-- Permite deslizar consumíveis no celular (CSS Scroll Snap) para Substituir ou pôr na lista de compras.
-- Adota atributo nativo switch, erros acessíveis com :user-invalid, pausa fora da tela e realce de busca.
-- Adiciona transições isoladas por componente e fade suave ao rolar.
+- No celular, arrastar um consumível para o lado mostra o **Substituir** e o botão da lista de compras.
+- O termo procurado fica marcado na tela, e os cartões entram com um leve esmaecido ao rolar.
+- Com leitor de tela, o aviso de um campo errado é lido em voz alta.
 
 ## 1.168.6
 
-- Padrões web modernos (Modern Web Guidance): suporte a escala de fonte do sistema (text-scale), prioridade baixa em requisições de segundo plano, validação de origem (Origin API), formatação de durações (Intl.DurationFormat) e proteção IME no teclado.
+- Nada muda na tela. Por dentro: o app pede ao navegador para seguir o tamanho de letra do celular, onde ele já sabe fazer isso.
 
 ## 1.168.5
 
-- Polimento de UI (Modern Web Guidance): popovers ancorados, View Transitions direcionais, busca Ctrl+F em seções dobradas (beforematch), @container, text-box, scroll-state sticky, scrollbar-gutter/scroll-margin, tipografia/accent-color/:has(:user-invalid) e skeletons de carregamento.
+- Enquanto as **Pesquisas da IA** carregam, barras cinzas ocupam o lugar. Os títulos quebram a linha de um jeito mais equilibrado.
 
 ## 1.168.4
 
-- Respostas do servidor mais rápidas e seguras (compressão gzip, cache com ETag/304 e cabeçalhos de segurança).
-- Miniaturas com dimensões fixas, conferência de origem nas mensagens, transições suaves, validação de formulários e suporte a alto contraste.
+- O PDF do **Relatório** com consumíveis dava erro e agora sai. No celular bem estreito, a barra do **Relatório** e os botões dos consumíveis cabem na tela.
+- No **Relatório**, a tabela de consumíveis começa escondida: a chave **Mostrar consumíveis** mostra.
+- As fotos chegam com o espaço certo, e a tela não pula enquanto carregam. Um campo preenchido errado fica com a borda vermelha quando você sai dele.
+- Por dentro: o servidor manda menos dados e ganhou mais proteção.
 
 ## 1.168.3
 

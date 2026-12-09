@@ -133,6 +133,10 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   Voltar seguinte sairia do app (o dono: "na primeira vez que eu clico em voltar até funciona, na segunda ele sai"). Uma janela
   aberta de dentro de outra volta para ela no Voltar, no X e no toque fora. O ‹ Mais e arrastar para a direita voltam ao
   menu. O Relatório é uma tela do app como as outras: o Voltar volta para a tela de onde saiu.
+- **Ir para o começo** (o dono, sobre o botão e a barra da rolagem: "Manter e ajustar"): depois de rolar a tela, aparece
+  embaixo, à direita, o botão redondo com a seta para cima (44 px, «Ir para o começo» no `aria-label`, a cor do cartão,
+  sem transparência). O toque leva ao começo e põe o foco no título da tela. Ele some com uma janela, a Conversa ou uma
+  confirmação aberta. No alto, uma barra fina mostra quanto a tela já rolou. O `teclas.js` (igual em todos) faz os dois.
 - **Nada abre o teclado sozinho** (o dono: "tira de todos os apps essa merda de recurso de abrir automático o
   teclado"): no celular, o teclado só abre quando a pessoa toca no campo. Abrir uma aba, uma janela, a Conversa ou um
   formulário não põe o foco num campo; o foco que o app põe só vale se a pessoa já estava escrevendo (o `tecladoCalmo`

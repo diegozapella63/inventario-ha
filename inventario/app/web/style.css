@@ -2254,7 +2254,7 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .sb-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sb-foto .btn { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; min-height: 0; padding: 0; background: var(--surface); }
 
-/* Padrões web modernos (Modern Web Guidance): UI, transições, popovers ancorados, containers e skeletons */
+/* Padrões web modernos: a cor dos controles, os títulos sem quebra torta, o aviso que entra suave, os esqueletos e o alto contraste */
 html { scroll-padding-top: 72px; accent-color: var(--tag, #0D7356); }
 @media (min-width: 720px) { html { scrollbar-gutter: stable; } }
 :is(section, .panel, [id], input, select, textarea) { scroll-margin-top: 76px; }
@@ -2262,7 +2262,6 @@ h1, h2, h3, .dlg-h h2 { text-wrap: balance; }
 p, .lead, .help, .hint { text-wrap: pretty; }
 :is(.chip, .pill, .badge, .cnt, .code, .tag-code) { text-box: trim-both cap alphabetic; }
 :is(.more-panel, .mscreen) > .panel, .mscreen .chart-pair > .panel { container-type: inline-size; container-name: card; }
-@container card (max-width: 340px) { .kpis { grid-template-columns: 1fr; } }
 @supports (container-type: scroll-state) {
   .tabs-wrap { container-type: scroll-state; container-name: sticky-bar; }
   @container sticky-bar scroll-state(stuck: top) {
@@ -2271,121 +2270,40 @@ p, .lead, .help, .hint { text-wrap: pretty; }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root { interpolate-size: allow-keywords; }
-  @keyframes vt-slide-to-left { to { transform: translateX(-14%); opacity: 0; } }
-  @keyframes vt-slide-from-right { from { transform: translateX(14%); opacity: 0; } }
-  @keyframes vt-slide-to-right { to { transform: translateX(14%); opacity: 0; } }
-  @keyframes vt-slide-from-left { from { transform: translateX(-14%); opacity: 0; } }
-  ::view-transition-group(root) { animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; }
-  html:active-view-transition-type(forward)::view-transition-old(root) { animation-name: vt-slide-to-left; }
-  html:active-view-transition-type(forward)::view-transition-new(root) { animation-name: vt-slide-from-right; }
-  html:active-view-transition-type(backward)::view-transition-old(root) { animation-name: vt-slide-to-right; }
-  html:active-view-transition-type(backward)::view-transition-new(root) { animation-name: vt-slide-from-left; }
-  #tabbar, #side { view-transition-name: app-nav; }
   .toast { transition: opacity 0.16s ease-out, translate 0.16s ease-out; }
   @starting-style { .toast { opacity: 0; translate: 0 8px; } }
 }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-}
-:is(input, textarea, select):user-invalid { border-color: var(--danger, #e5484d); }
-:is(.field, label):has(:user-invalid) > :is(.lbl, span:first-child) { color: var(--danger, #e5484d); }
-[popover].pop-menu {
-  margin: auto; padding: 6px; border-radius: 14px; border: 1px solid var(--line);
-  background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
-  min-width: 190px; max-width: min(300px, calc(100vw - 24px));
-  opacity: 1; translate: 0 0;
-  transition: display 0.16s, overlay 0.16s, opacity 0.16s ease-out, translate 0.16s ease-out;
-  transition-behavior: allow-discrete;
-}
-@starting-style { [popover].pop-menu:popover-open { opacity: 0; translate: 0 -6px; } }
-[popover].pop-menu:not(:popover-open) { opacity: 0; translate: 0 -6px; }
-@supports (position-area: block-end) {
-  [popover].pop-menu {
-    inset: auto; margin: 6px 0 0;
-    position-area: block-end span-inline-end;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-  }
-}
-@media (prefers-reduced-motion: reduce) { [popover].pop-menu { transition: none; translate: none; } }
 .sr-only { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; border: 0 !important; }
 .skeleton[aria-busy="true"] {
   --skeleton-tone: color-mix(in oklab, var(--surface) 86%, var(--ink));
   --skeleton-highlight: color-mix(in oklab, var(--surface) 74%, var(--ink));
 }
-.skeleton[aria-busy="true"] .skel-bar, .skeleton[aria-busy="true"] .skel-kpi {
+.skeleton[aria-busy="true"] .skel-bar {
   border-radius: 10px;
   background: linear-gradient(90deg, var(--skeleton-tone) 25%, var(--skeleton-highlight) 50%, var(--skeleton-tone) 75%);
   background-size: 200% 100%;
   animation: skel-shimmer 1.4s ease-in-out infinite;
 }
 .skeleton[aria-busy="true"] .skel-bar { height: 14px; margin: 10px 0; }
-.skeleton[aria-busy="true"] .skel-kpi { height: 74px; }
 @keyframes skel-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton[aria-busy="true"] .skel-bar, .skeleton[aria-busy="true"] .skel-kpi { animation: none; background: var(--skeleton-tone); }
+  .skeleton[aria-busy="true"] .skel-bar { animation: none; background: var(--skeleton-tone); }
 }
 @media (forced-colors: active) {
   :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
-  .btn, .panel, .chip, dialog, [popover].pop-menu { border: 1px solid ButtonBorder; }
+  .btn, .panel, .chip, dialog { border: 1px solid ButtonBorder; }
   .tab.active, .chip.on, .btn.primary { border: 2px solid Highlight; }
   .skeleton[aria-busy="true"] { --skeleton-tone: GrayText; --skeleton-highlight: GrayText; }
-  .skeleton[aria-busy="true"] :is(.skel-bar, .skel-kpi) { forced-color-adjust: none; }
+  .skeleton[aria-busy="true"] .skel-bar { forced-color-adjust: none; }
 }
-::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--a, var(--tag)) 28%, transparent); color: inherit; text-decoration: underline 2px var(--a, var(--tag)); text-underline-offset: 2px; }
+::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--a, var(--tag)) 28%, var(--surface)); color: inherit; text-decoration: underline 2px var(--a, var(--tag)); text-underline-offset: 2px; }
 input[type="checkbox"][switch] { accent-color: var(--a, var(--tag)); }
 input[type="checkbox"][switch]:focus-visible { outline: 3px solid var(--focus, var(--a)); outline-offset: 3px; }
 .area svg, .bands { content-visibility: auto; contain-intrinsic-size: auto none auto 200px; }
 [data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
-.panel, .card { view-transition-scope: all; }
-.erro-campo { display: none; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; color: var(--danger, #e5484d); }
-.erro-campo::before { content: "!"; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger, #e5484d); color: #fff; font-weight: 700; font-size: 11px; flex: none; }
-:is(input, select, textarea):user-invalid ~ .erro-campo { display: flex; }
-@media (prefers-reduced-motion: no-preference) {
-  @supports ((animation-timeline: view()) and (animation-range: entry)) {
-    @keyframes panel-reveal { from { opacity: 0.45; } to { opacity: 1; } }
-    :is(.more-panel, .mscreen) > .panel, .mscreen .chart-pair > .panel {
-      animation: panel-reveal auto linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 20%;
-    }
-  }
-}
-/* Modern Web Guidance: modal scroll-lock, group transitions, contrast-color e scrollability hints */
+/* A janela aberta não rola a tela de trás */
 dialog:modal { overscroll-behavior: contain; }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
-.vt-item { view-transition-class: vt-item; }
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition { pointer-events: none; }
-  ::view-transition-group(.vt-item) { animation-duration: 0.22s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
-  @keyframes vt-enter { from { opacity: 0; transform: scale(0.96); } }
-  @keyframes vt-exit { to { opacity: 0; transform: scale(0.96); } }
-  ::view-transition-new(.vt-item):only-child { animation: vt-enter 0.2s ease both; }
-  ::view-transition-old(.vt-item):only-child { animation: vt-exit 0.16s ease both; }
-}
-[data-auto-contrast] { --ac-bg: var(--c, var(--a, #1e8e3e)); background-color: var(--ac-bg); color: #fff; }
-@supports (color: color(from red xyz x y z)) and (opacity: sign(1)) {
-  [data-auto-contrast] { --ac-l: calc(sign(0.179 - y)); color: color(from var(--ac-bg) xyz var(--ac-l) var(--ac-l) var(--ac-l)); }
-}
-@supports (color: contrast-color(red)) {
-  [data-auto-contrast] { color: contrast-color(var(--ac-bg)); }
-}
-@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
-.scroll-fade-x { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent); }
-@supports (animation-timeline: scroll()) {
-  @keyframes sf-x { 0% { --fade-start: 0px; --fade-end: 24px; } 10%, 90% { --fade-start: 24px; --fade-end: 24px; } 100% { --fade-start: 24px; --fade-end: 0px; } }
-  .scroll-fade-x { animation: sf-x linear both; animation-timeline: scroll(self inline); }
-}
-.scroll-shadow-y { overflow-y: auto; position: relative; }
-@supports (container-type: scroll-state) {
-  .scroll-shadow-y { container-type: scroll-state; }
-  .scroll-shadow-y::before, .scroll-shadow-y::after { content: ""; display: block; position: sticky; left: 0; right: 0; height: 14px; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.2s; }
-  .scroll-shadow-y::before { top: 0; margin-bottom: -14px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), transparent); }
-  .scroll-shadow-y::after { bottom: 0; margin-top: -14px; background: linear-gradient(to top, rgba(0, 0, 0, 0.14), transparent); }
-  @container scroll-state(scrollable: top) { .scroll-shadow-y::before { opacity: 1; } }
-  @container scroll-state(scrollable: bottom) { .scroll-shadow-y::after { opacity: 1; } }
-}
 @media (prefers-reduced-motion: no-preference) {
   @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
     @keyframes hdr-scroll { from { box-shadow: none; } to { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12); } }

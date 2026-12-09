@@ -91,6 +91,8 @@ class Tela(HandlerCase):
                 self.assertIn("geolocation=()", h.get("Permissions-Policy", ""))
         st, h, _ = self.app.get("/")
         self.assertIn("frame-ancestors 'self'", h.get("Content-Security-Policy", ""))
+        # o script que pinta a cor antes de carregar roda pelo hash (seguranca.py), nunca pelo 'unsafe-inline'
+        self.assertIn("script-src 'self' 'sha256-", h.get("Content-Security-Policy", ""))
         self.assertEqual(self.app.get("/", headers={"If-None-Match": h["ETag"]})[0], 304)
         st2, h2, _ = self.app.get("style.css")
         self.assertEqual(self.app.get("style.css", headers={"If-None-Match": h2["ETag"]})[0], 304)
@@ -154,9 +156,21 @@ class Metodos(HandlerCase):
                 self.assertEqual(body, b"")
                 self.assertGreater(int(h["Content-Length"]), 0)
 
-    def test_head_do_zip_sem_corpo(self):
+    def test_head_da_api_405_com_allow_sem_rodar_a_rota(self):
+        # o HEAD numa rota da API não roda o GET inteiro (um relatório, um ZIP): 405 com o Allow, sem corpo
+        conn = conexao(self.app)
+        self.addCleanup(conn.close)
+        for path in ("/api/data", "/api/export.zip", "/api/relatorio.pdf"):
+            with self.subTest(path=path):
+                st, h, body = pedir(conn, "HEAD", path)
+                self.assertEqual((st, body), (405, b""))
+                self.assertEqual(h.get("Allow"), "GET, POST")
+                self.assertEqual(h.get("Cache-Control"), "no-store")
+        self.vivo()
+
+    def test_head_do_zip_sem_corpo_e_sem_montar_o_zip(self):
         st, h, body = troca(self.app, b"HEAD /api/export.zip HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
-        self.assertEqual((st, h.get("Content-Type"), body), (200, "application/zip", b""))
+        self.assertEqual((st, h.get("Content-Type"), body), (405, "application/json; charset=utf-8", b""))
 
     def test_metodo_desconhecido_nao_derruba(self):
         for method in ("PATCH", "OPTIONS", "TRACE", "PROPFIND"):
@@ -395,6 +409,20 @@ class RespostasEmJson(HandlerCase):
         versao = self.app.ok("GET", "api/health")["version"]
         self.assertEqual(pedir(conn, "GET", "/api/health")[2], b'{"ok":true,"version":"' + versao.encode() + b'"}')
 
+
+    def test_vary_mesmo_sem_comprimir_e_gzip_rapido_no_que_muda(self):
+        import gzip as _gzip
+        conn = conexao(self.app)
+        self.addCleanup(conn.close)
+        st, h, raw = pedir(conn, "GET", "/api/health", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual((st, h.get("Vary"), h.get("Content-Encoding")), (200, "Accept-Encoding", None), "pequeno: sem gzip, com o Vary")
+        st, h, raw = pedir(conn, "GET", "/api/nao-existe", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual((st, h.get("Vary")), (404, "Accept-Encoding"), "o erro em JSON também")
+        plano = pedir(conn, "GET", "/api/data")[2]
+        st, h, raw = pedir(conn, "GET", "/api/data", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual((st, h.get("Content-Encoding"), h.get("Vary")), (200, "gzip", "Accept-Encoding"))
+        self.assertEqual(int(h["Content-Length"]), len(raw))
+        self.assertEqual(json.loads(_gzip.decompress(raw)), json.loads(plano), "o mesmo conteúdo, comprimido")
 
     def test_corpo_json_que_nao_e_objeto_recusado_com_400(self):
         for method, path, raw in (("POST", "api/items", b"[1, 2]"), ("POST", "api/items", b'"sofa"'), ("PUT", "api/items/sal-001", b"[1]"),

@@ -3468,11 +3468,11 @@ function recusar(campo, win = window) {
     return `
     <section class="panel" id="p-news-list">
       <h2>${secIc("tag")}Equipamentos</h2>
-      <div data-slot="news-list"><p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:86%"></div></div></div>
+      <div data-slot="news-list"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:86%"></div></div></div>
     </section>
     ${appsOn() ? `<section class="panel" id="p-news-apps">
       <h2>${secIc("phone")}Apps do celular</h2>
-      <div data-slot="news-apps"><p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:46%"></div><div class="skel-bar" style="width:82%"></div></div></div>
+      <div data-slot="news-apps"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:46%"></div><div class="skel-bar" style="width:82%"></div></div></div>
     </section>` : ""}`;
   }
   function pesqNovidades() {
@@ -3497,7 +3497,7 @@ function recusar(campo, win = window) {
   const pesqRecLista = () => `
     <section class="panel" id="p-news-rec">
       <h2>${secIc("sliders")}Eletrônicos</h2>
-      <div data-slot="rec-list"><p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:50%"></div><div class="skel-bar" style="width:88%"></div></div></div>
+      <div data-slot="rec-list"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:50%"></div><div class="skel-bar" style="width:88%"></div></div></div>
     </section>`;
   function pesqRecursos() {
     return `${pesqRecLista()}
@@ -3535,7 +3535,7 @@ function recusar(campo, win = window) {
   const pesqParLista = () => `
     <section class="panel" id="p-par-list">
       <h2>${secIc("drop")}Consumíveis</h2>
-      <div data-slot="par-list"><p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:84%"></div></div></div>
+      <div data-slot="par-list"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:84%"></div></div></div>
     </section>`;
   function pesqPareceres() {
     return `${pesqParLista()}
@@ -3553,7 +3553,7 @@ function recusar(campo, win = window) {
   const pesqMercLista = () => `
     <section class="panel" id="p-merc-list">
       <h2>${secIc("wallet")}Eletrônicos, utilidades e veículos</h2>
-      <div data-slot="merc-list"><p class="sr-only" role="status">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:54%"></div><div class="skel-bar" style="width:80%"></div></div></div>
+      <div data-slot="merc-list"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:54%"></div><div class="skel-bar" style="width:80%"></div></div></div>
     </section>`;
   function pesqMercado() {
     return `${pesqMercLista()}
@@ -6493,7 +6493,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <div class="field"><span class="lbl">${aiOn() ? "Fotos e IA" : "Fotos"}</span><div class="phs" data-slot="photos"></div>
               ${COARSE ? "" : `<p class="help">Também dá para arrastar ou colar (Ctrl+V).</p>`}
               ${aiOn() ? `<div class="aibox" data-slot="ai"></div>` : ""}</div>
-            <div class="field"><label for="f-name">Nome</label><textarea id="f-name" class="input grow" rows="1" name="name" aria-required="true" data-error="err-f-name" maxlength="200" placeholder="${bem ? "Ex.: Apartamento na praia" : cons ? "Ex.: Pasta térmica" : "Ex.: Cafeteira Nespresso Inissia"}" enterkeyhint="next">${esc(F.name)}</textarea>
+            <div class="field"><label for="f-name">Nome</label><textarea id="f-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="200" placeholder="${bem ? "Ex.: Apartamento na praia" : cons ? "Ex.: Pasta térmica" : "Ex.: Cafeteira Nespresso Inissia"}" enterkeyhint="next">${esc(F.name)}</textarea>
               <p id="err-f-name" class="err" data-err="name" hidden></p></div>
             <div class="field"><label for="f-details">${cons ? "O que é e para que serve" : "Detalhes"}</label><textarea id="f-details" class="textarea" name="details" rows="3" maxlength="4000" placeholder="${bem ? "Endereço, modelo, ano e estado" : cons ? "Ex.: Pasta para o processador, ao trocar o cooler" : "Marca, modelo, cor, tamanho e estado"}">${esc(F.details)}</textarea></div>
             ${bem ? `<div class="field"><span class="lbl" id="f-tipo-l">Tipo</span><div class="seg tipo" role="group" aria-labelledby="f-tipo-l" data-slot="tipo">${tipoBtns()}</div></div>`
@@ -6578,7 +6578,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       // um erro num campo fechado abre o campo, para se ver
       const fechado = msg && p.closest(".field.dobravel.shut");
       if (fechado) alternarCampo(fechado.querySelector(":scope > .lbl"));
-      if (inp && inp.setAttribute) inp.setAttribute("aria-invalid", msg ? "true" : "false");
+      if (inp && inp.setAttribute) {
+        inp.setAttribute("aria-invalid", msg ? "true" : "false");
+        // o leitor de tela lê a mensagem junto com o campo
+        if (p.id) { if (msg) inp.setAttribute("aria-describedby", p.id); else inp.removeAttribute("aria-describedby"); }
+      }
     };
     const setBusy = (on) => {
       F.busy = on;
