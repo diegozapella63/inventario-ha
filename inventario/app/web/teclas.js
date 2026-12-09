@@ -411,7 +411,58 @@
       const dentro = rect.top <= e.clientY && e.clientY <= rect.top + rect.height && rect.left <= e.clientX && e.clientX <= rect.left + rect.width;
       if (!dentro) dlg.close?.();
     }, false);
+
+    iniciarRolagemUI();
   };
+
+  // Modern Web Guidance — scroll-position-aware-elements + scroll-progress-indicator (CSS puro + fallback IntersectionObserver)
+  function iniciarRolagemUI() {
+    if (!document.body || !document.head || document.getElementById?.("mwg-rolagem-css")) return;
+    const st = document.createElement("style");
+    st.id = "mwg-rolagem-css";
+    st.textContent = [
+      ".mwg-prog{position:fixed;left:0;top:0;width:100%;height:2.5px;pointer-events:none;z-index:60;transform-origin:0 50%;transform:scaleX(0);background:var(--rv-accent,var(--a,var(--accent,var(--verde,#1e8e3e))));opacity:.85}",
+      "@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:scroll()){@keyframes mwg-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}.mwg-prog{animation:mwg-grow auto linear both;animation-timeline:scroll(root block)}}}",
+      "html{container-type:scroll-state}",
+      ".mwg-sentinela{position:absolute;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none}",
+      ".mwg-topo{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:55;width:42px;height:42px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 16%,transparent);background:var(--rv-surface,var(--surface,var(--card,#fff)));color:var(--rv-text,var(--ink,var(--text,#111)));box-shadow:0 4px 16px rgba(0,0,0,.16);display:grid;place-items:center;cursor:pointer;visibility:hidden;opacity:0;pointer-events:none;translate:0 12px;transition:visibility .22s,opacity .22s ease,translate .22s ease}",
+      ".mwg-topo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}",
+      ".mwg-topo:focus-visible{outline:2px solid var(--rv-accent,var(--a,var(--accent,#1e8e3e)));outline-offset:2px}",
+      "@media (min-width:900px){.mwg-topo{bottom:24px;right:24px}}",
+      "@media (prefers-reduced-motion:reduce){.mwg-topo{transition:none}}",
+      "html[data-rolado='1'] .mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}",
+      "@supports (container-type:scroll-state){@container scroll-state(scrollable:top){.mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}}}",
+      "body:has(dialog[open]) .mwg-topo{visibility:hidden!important;opacity:0!important;pointer-events:none!important}",
+    ].join("\n");
+    document.head.appendChild(st);
+    const prog = document.createElement("div");
+    prog.className = "mwg-prog";
+    prog.setAttribute("aria-hidden", "true");
+    const sent = document.createElement("div");
+    sent.className = "mwg-sentinela";
+    sent.setAttribute("aria-hidden", "true");
+    document.body.insertBefore(sent, document.body.firstChild || null);
+    document.body.insertBefore(prog, sent);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mwg-topo";
+    btn.setAttribute("aria-label", "Voltar ao topo");
+    btn.setAttribute("title", "Voltar ao topo");
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+    btn.addEventListener("click", () => {
+      const red = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo?.({ top: 0, behavior: red ? "auto" : "smooth" });
+    });
+    btn.addEventListener("focusout", (e) => {
+      if (!e.relatedTarget) (document.querySelector?.("main, [role='main'], #view") || document.body).focus?.({ preventScroll: true });
+    });
+    document.body.appendChild(btn);
+    if (!(typeof CSS !== "undefined" && CSS.supports?.("container-type", "scroll-state")) && typeof IntersectionObserver === "function") {
+      new IntersectionObserver((entries) => {
+        for (const en of entries) document.documentElement?.setAttribute("data-rolado", en.isIntersecting ? "0" : "1");
+      }).observe(sent);
+    }
+  }
 
   function withScopedTransition(scopeEl, fn) {
     if (scopeEl && typeof scopeEl.startViewTransition === "function"
@@ -573,4 +624,5 @@
   window.dataSemFuso = dataSemFuso;
   window.somarMesesSemFuso = somarMesesSemFuso;
   window.mesAnoComparar = mesAnoComparar;
+  window.iniciarRolagemUI = iniciarRolagemUI;
 })();

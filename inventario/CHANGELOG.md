@@ -1,5 +1,8 @@
 # Mudanças
 
+## 1.168.10
+- Botão flutuante «Voltar ao topo» consciente da rolagem (CSS `scroll-state` com fallback `IntersectionObserver` e recuperação de foco) e barra sutil de progresso de rolagem / elevação do cabeçalho em CSS puro (`animation-timeline: scroll()`).
+
 ## 1.168.9
 - Datas de calendário sem desvio de fuso (`dataSemFuso`, `somarMesesSemFuso`, `mesAnoComparar`), comandos declarativos `commandfor`/`command`, `moverSemPerderEstado` (`moveBefore`), trava de rolagem em modais (`dialog:modal`), transições de grupo (`.vt-item`), contraste automático (`contrast-color`) e indicadores visuais de rolagem em CSS puro (`.scroll-fade-x` e `.scroll-shadow-y`).
 
