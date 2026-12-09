@@ -1,5 +1,8 @@
 # Mudanças
 
+## 1.168.11
+- Revisão de código (Bloco 1 — Frontend): limpeza de listeners (`tecladoComputador` teardown), botão «Voltar ao topo» escopado no Shadow DOM / abaixo de folhas abertas, `closedby` respeitando `cancel`/guarda de alterações não salvas, endurecimento XSS em `limparHtml`, limiar linear de contraste corrigido (`0.179`), correção de seletores de abas/cabeçalho e grade de 2 colunas no desktop.
+
 ## 1.168.10
 - Botão flutuante «Voltar ao topo» consciente da rolagem (CSS `scroll-state` com fallback `IntersectionObserver` e recuperação de foco) e barra sutil de progresso de rolagem / elevação do cabeçalho em CSS puro (`animation-timeline: scroll()`).
 

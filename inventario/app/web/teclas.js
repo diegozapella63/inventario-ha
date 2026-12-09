@@ -68,13 +68,26 @@
 
   window.tecladoComputador = function (op) {
     const o = Object.assign({ raiz: () => document, janelas: "", grupos: ".chip-row, .seg, [role=radiogroup], [role=group]", adicionar: "", principal: PRINCIPAL, resultados: "[data-resultados]" }, op || {});
+    const offs = [];
+    const on = (alvo, ev, fn, cap = true) => {
+      if (!alvo || !alvo.addEventListener) return;
+      alvo.addEventListener(ev, fn, cap);
+      offs.push(() => alvo.removeEventListener(ev, fn, cap));
+    };
+    const porId = (r, id) => {
+      if (!id) return null;
+      if (r && typeof r.getElementById === "function") return r.getElementById(id) || document.getElementById?.(id) || null;
+      const esc = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : String(id).replace(/[^a-zA-Z0-9_-]/g, "\\$&");
+      try { return r?.querySelector?.(`#${esc}`) || document.getElementById?.(id) || null; } catch { return document.getElementById?.(id) || null; }
+    };
     // o jeito da última mexida (o contorno do foco só com o teclado): no <html> e no host do app
     const marcarFoco = (modo) => {
       const r = o.raiz();
       for (const el of [document.documentElement, r && r.host]) if (el && el.getAttribute("data-foco") !== modo) el.setAttribute("data-foco", modo);
     };
-    window.addEventListener("pointerdown", () => marcarFoco("ponteiro"), true);
-    window.addEventListener(
+    on(window, "pointerdown", () => marcarFoco("ponteiro"), true);
+    on(
+      window,
       "keydown",
       (e) => {
         if (e.key === "Tab" || (/^(Arrow|Page)|^(Home|End)$/.test(e.key) && !escrevendo(ativo()))) marcarFoco("teclado");
@@ -141,7 +154,8 @@
       const t = nome ? `${nome} (${tecla})` : tecla;
       if (b.title !== t) b.title = t;
     };
-    window.addEventListener(
+    on(
+      window,
       "pointerover",
       (e) => {
         if (e.pointerType && e.pointerType !== "mouse") return;
@@ -152,7 +166,8 @@
       },
       true,
     );
-    window.addEventListener(
+    on(
+      window,
       "keydown",
       (e) => {
         if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || selecaoAberta()) return;
@@ -318,8 +333,7 @@
     const announceError = (el) => {
       const errorId = el.getAttribute && el.getAttribute("data-error");
       if (!errorId) return;
-      const r = o.raiz();
-      const err = (r && r.querySelector && r.querySelector(`#${errorId}`)) || (document.getElementById && document.getElementById(errorId));
+      const err = porId(o.raiz(), errorId);
       const box = err && getAnnouncer();
       if (!box) return;
       const txt = (err.textContent || "").replace(/\s+/g, " ").trim();
@@ -357,9 +371,9 @@
     };
     initAria();
     const bindRoot = (ev, fn, cap = true) => {
-      window.addEventListener(ev, fn, cap);
+      on(window, ev, fn, cap);
       const r = o.raiz();
-      if (r && r !== document && r.addEventListener) r.addEventListener(ev, fn, cap);
+      if (r && r !== document) on(r, ev, fn, cap);
     };
     bindRoot("blur", (e) => syncAria(e.target, true), true);
     bindRoot("change", (e) => syncAria(e.target, true), true);
@@ -380,12 +394,12 @@
       if (document.documentElement) document.documentElement.setAttribute("data-oculto", document.hidden ? "true" : "false");
     };
     syncVis();
-    document.addEventListener("visibilitychange", syncVis);
+    on(document, "visibilitychange", syncVis, false);
 
     // Modern Web Guidance — highlight-text-ranges: realça termos de busca sem mutar o DOM (CSS Custom Highlight API)
-    bindRoot("input", (e) => {
-      if (ehBusca(e.target)) requestAnimationFrame(() => realcarBusca(o.raiz(), e.target.value));
-    }, true);
+    const atualizarBusca = (e) => { if (ehBusca(e.target)) requestAnimationFrame(() => realcarBusca(o.raiz(), e.target.value)); };
+    bindRoot("input", atualizarBusca, true);
+    bindRoot("search", atualizarBusca, true);
 
     // Modern Web Guidance — declarative-dialog-popover-control: fallback leve de commandfor/command sem CDN externo
     bindRoot("click", (e) => {
@@ -393,7 +407,7 @@
       const btn = e.target?.closest?.("button[commandfor][command]");
       if (!btn || btn.disabled) return;
       const id = btn.getAttribute("commandfor"), cmd = btn.getAttribute("command");
-      const alvo = o.raiz()?.querySelector?.(`#${id}`) || document.getElementById?.(id);
+      const alvo = porId(o.raiz(), id);
       if (!alvo) return;
       if (cmd === "show-modal" && !alvo.open) alvo.showModal?.();
       else if (cmd === "close" && alvo.open) alvo.close?.();
@@ -402,66 +416,115 @@
       else if (cmd === "hide-popover") alvo.hidePopover?.();
     }, false);
 
-    // Modern Web Guidance — light-dismiss-a-dialog: fallback de closedby="any" para navegadores sem suporte nativo
+    // Modern Web Guidance — light-dismiss-a-dialog: fallback de closedby="any" respeitando cancel/guard de dados não salvos
     bindRoot("click", (e) => {
-      if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) return;
+      if (e.defaultPrevented || (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype)) return;
       const dlg = e.target;
       if (!dlg || dlg.localName !== "dialog" || !dlg.open || dlg.getAttribute("closedby") !== "any") return;
       const rect = dlg.getBoundingClientRect();
       const dentro = rect.top <= e.clientY && e.clientY <= rect.top + rect.height && rect.left <= e.clientX && e.clientX <= rect.left + rect.width;
-      if (!dentro) dlg.close?.();
+      if (!dentro) {
+        const cancelEv = typeof CustomEvent === "function" ? new CustomEvent("cancel", { cancelable: true }) : null;
+        if (!cancelEv || dlg.dispatchEvent?.(cancelEv) !== false) dlg.close?.();
+      }
     }, false);
 
-    iniciarRolagemUI();
+    const stopRolagem = iniciarRolagemUI(o.raiz());
+    return () => {
+      for (const off of offs) off();
+      offs.length = 0;
+      clearTimeout(announceTimer);
+      stopRolagem?.();
+      if (announcer?.parentNode) announcer.parentNode.removeChild(announcer);
+    };
   };
 
-  // Modern Web Guidance — scroll-position-aware-elements + scroll-progress-indicator (CSS puro + fallback IntersectionObserver)
-  function iniciarRolagemUI() {
-    if (!document.body || !document.head || document.getElementById?.("mwg-rolagem-css")) return;
+  // Modern Web Guidance — scroll-position-aware-elements + scroll-progress-indicator (escopado em Shadow DOM nos Lit e abaixo de folhas no Light DOM)
+  function iniciarRolagemUI(raiz) {
+    const ehShadow = !!(raiz && raiz.host);
+    const scroller = ehShadow ? raiz.querySelector?.("main") : null;
+    if (ehShadow && !scroller) return () => {};
+    const styleParent = ehShadow ? raiz : document.head;
+    const hostParent = ehShadow ? scroller : document.body;
+    if (!hostParent || !styleParent || (ehShadow ? raiz.querySelector?.("#mwg-rolagem-css") : document.getElementById?.("mwg-rolagem-css"))) return () => {};
     const st = document.createElement("style");
     st.id = "mwg-rolagem-css";
-    st.textContent = [
-      ".mwg-prog{position:fixed;left:0;top:0;width:100%;height:2.5px;pointer-events:none;z-index:60;transform-origin:0 50%;transform:scaleX(0);background:var(--rv-accent,var(--a,var(--accent,var(--verde,#1e8e3e))));opacity:.85}",
-      "@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:scroll()){@keyframes mwg-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}.mwg-prog{animation:mwg-grow auto linear both;animation-timeline:scroll(root block)}}}",
-      "html{container-type:scroll-state}",
-      ".mwg-sentinela{position:absolute;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none}",
-      ".mwg-topo{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:55;width:42px;height:42px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 16%,transparent);background:var(--rv-surface,var(--surface,var(--card,#fff)));color:var(--rv-text,var(--ink,var(--text,#111)));box-shadow:0 4px 16px rgba(0,0,0,.16);display:grid;place-items:center;cursor:pointer;visibility:hidden;opacity:0;pointer-events:none;translate:0 12px;transition:visibility .22s,opacity .22s ease,translate .22s ease}",
-      ".mwg-topo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}",
-      ".mwg-topo:focus-visible{outline:2px solid var(--rv-accent,var(--a,var(--accent,#1e8e3e)));outline-offset:2px}",
-      "@media (min-width:900px){.mwg-topo{bottom:24px;right:24px}}",
-      "@media (prefers-reduced-motion:reduce){.mwg-topo{transition:none}}",
-      "html[data-rolado='1'] .mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}",
-      "@supports (container-type:scroll-state){@container scroll-state(scrollable:top){.mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}}}",
-      "body:has(dialog[open]) .mwg-topo{visibility:hidden!important;opacity:0!important;pointer-events:none!important}",
-    ].join("\n");
-    document.head.appendChild(st);
+    const mkSvg = (t) => (document.createElementNS ? document.createElementNS("http://www.w3.org/2000/svg", t) : document.createElement(t));
+    st.textContent = ehShadow
+      ? [
+          ".mwg-prog{position:sticky;left:0;top:0;width:100%;height:2.5px;margin-bottom:-2.5px;pointer-events:none;z-index:20;transform-origin:0 50%;transform:scaleX(0);background:var(--rv-accent,#1e8e3e);opacity:.85}",
+          "@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:scroll()){@keyframes mwg-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}.mwg-prog{animation:mwg-grow auto linear both;animation-timeline:scroll(nearest block)}}}",
+          ".mwg-sentinela{height:0;width:0;visibility:hidden;pointer-events:none}",
+          ".mwg-topo{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:25;width:42px;height:42px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 16%,transparent);background:var(--rv-surface,#fff);color:var(--rv-text,#111);box-shadow:0 4px 16px rgba(0,0,0,.16);display:grid;place-items:center;cursor:pointer;visibility:hidden;opacity:0;pointer-events:none;translate:0 12px;transition:visibility .22s,opacity .22s ease,translate .22s ease}",
+          ".mwg-topo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}",
+          ".mwg-topo:focus-visible{outline:2px solid var(--rv-accent,#1e8e3e);outline-offset:2px}",
+          "@media (min-width:900px){.mwg-topo{bottom:24px;right:24px}}",
+          "@media (prefers-reduced-motion:reduce){.mwg-topo{transition:none}}",
+          "main[data-rolado='1'] .mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}",
+          ":host(:has(.sheet,.sair-caixa,dialog[open])) .mwg-topo{visibility:hidden!important;opacity:0!important;pointer-events:none!important}",
+        ].join("\n")
+      : [
+          ".mwg-prog{position:fixed;left:0;top:0;width:100%;height:2.5px;pointer-events:none;z-index:28;transform-origin:0 50%;transform:scaleX(0);background:var(--a,var(--accent,var(--verde,#1e8e3e)));opacity:.85}",
+          "@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:scroll()){@keyframes mwg-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}.mwg-prog{animation:mwg-grow auto linear both;animation-timeline:scroll(root block)}}}",
+          "html{container-type:scroll-state}",
+          ".mwg-sentinela{position:absolute;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none}",
+          ".mwg-topo{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:25;width:42px;height:42px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 16%,transparent);background:var(--surface,var(--card,#fff));color:var(--ink,var(--text,#111));box-shadow:0 4px 16px rgba(0,0,0,.16);display:grid;place-items:center;cursor:pointer;visibility:hidden;opacity:0;pointer-events:none;translate:0 12px;transition:visibility .22s,opacity .22s ease,translate .22s ease}",
+          ".mwg-topo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}",
+          ".mwg-topo:focus-visible{outline:2px solid var(--a,var(--accent,#1e8e3e));outline-offset:2px}",
+          "@media (min-width:900px){.mwg-topo{bottom:24px;right:24px}}",
+          "@media (prefers-reduced-motion:reduce){.mwg-topo{transition:none}}",
+          "html[data-rolado='1'] .mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}",
+          "@supports (container-type:scroll-state){@container scroll-state(scrollable:top){.mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}}}",
+          "body:has(dialog[open],.folha.on,.chat.on,.janela:not([hidden]),.jn-fundo:not([hidden]),.sair-fundo:not([hidden])) .mwg-topo{visibility:hidden!important;opacity:0!important;pointer-events:none!important}",
+        ].join("\n");
+    styleParent.appendChild(st);
     const prog = document.createElement("div");
     prog.className = "mwg-prog";
     prog.setAttribute("aria-hidden", "true");
     const sent = document.createElement("div");
     sent.className = "mwg-sentinela";
     sent.setAttribute("aria-hidden", "true");
-    document.body.insertBefore(sent, document.body.firstChild || null);
-    document.body.insertBefore(prog, sent);
+    hostParent.insertBefore(sent, hostParent.firstChild || null);
+    hostParent.insertBefore(prog, sent);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "mwg-topo";
     btn.setAttribute("aria-label", "Voltar ao topo");
     btn.setAttribute("title", "Voltar ao topo");
-    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+    const svg = mkSvg("svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const path = mkSvg("path");
+    path.setAttribute("d", "M12 19V5M5 12l7-7 7 7");
+    svg.appendChild(path);
+    btn.appendChild(svg);
+    const alvoRolagem = ehShadow ? scroller : window;
+    const alvoEstado = ehShadow ? scroller : document.documentElement;
     btn.addEventListener("click", () => {
       const red = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-      window.scrollTo?.({ top: 0, behavior: red ? "auto" : "smooth" });
+      alvoRolagem.scrollTo?.({ top: 0, behavior: red ? "auto" : "smooth" });
     });
     btn.addEventListener("focusout", (e) => {
-      if (!e.relatedTarget) (document.querySelector?.("main, [role='main'], #view") || document.body).focus?.({ preventScroll: true });
+      if (!e.relatedTarget) {
+        const dest = ehShadow ? scroller : (document.querySelector?.("main, [role='main'], #view") || document.body);
+        if (dest) {
+          if (!dest.hasAttribute?.("tabindex")) dest.setAttribute("tabindex", "-1");
+          dest.focus?.({ preventScroll: true });
+        }
+      }
     });
-    document.body.appendChild(btn);
-    if (!(typeof CSS !== "undefined" && CSS.supports?.("container-type", "scroll-state")) && typeof IntersectionObserver === "function") {
-      new IntersectionObserver((entries) => {
-        for (const en of entries) document.documentElement?.setAttribute("data-rolado", en.isIntersecting ? "0" : "1");
-      }).observe(sent);
+    hostParent.appendChild(btn);
+    let io = null;
+    if ((ehShadow || !(typeof CSS !== "undefined" && CSS.supports?.("container-type", "scroll-state"))) && typeof IntersectionObserver === "function") {
+      io = new IntersectionObserver((entries) => {
+        for (const en of entries) alvoEstado?.setAttribute("data-rolado", en.isIntersecting ? "0" : "1");
+      }, ehShadow ? { root: scroller } : undefined);
+      io.observe(sent);
     }
+    return () => {
+      io?.disconnect?.();
+      for (const el of [st, prog, sent, btn]) if (el.parentNode) el.parentNode.removeChild(el);
+    };
   }
 
   function withScopedTransition(scopeEl, fn) {
@@ -509,26 +572,26 @@
   window.realcarBusca = realcarBusca;
 
   // Modern Web Guidance — sanitize-untrusted-html + trusted-types: política única + safeSetHTML (nativo com fallback seguro)
+  const URL_ATTRS = new Set(["href", "src", "action", "formaction", "xlink:href"]);
+  const BAD_PROTO = /^(?:javascript|vbscript):|^data:(?:text\/html|image\/svg\+xml|application\/xhtml\+xml)/i;
   const limparHtml = (raw) => {
     const s = String(raw == null ? "" : raw);
     if (typeof DOMParser === "function") {
       const doc = new DOMParser().parseFromString(s, "text/html");
-      for (const bad of doc.body.querySelectorAll("script, iframe, object, embed, style, link, meta, base")) bad.remove();
+      for (const bad of doc.body.querySelectorAll("script, iframe, object, embed, style, link, meta, base, svg, math, template")) bad.remove();
       for (const el of doc.body.querySelectorAll("*")) {
         for (const a of [...el.attributes]) {
           const n = a.name.toLowerCase();
-          const v = a.value.trim().toLowerCase();
-          if (n.startsWith("on") || ((n === "href" || n === "src" || n === "action" || n === "xlink:href") && /^(javascript|vbscript):|^data:text\/html/i.test(v))) {
-            el.removeAttribute(a.name);
-          }
+          const v = a.value.replace(/[\u0000-\u0020]+/g, "").toLowerCase();
+          if (n.startsWith("on") || (URL_ATTRS.has(n) && BAD_PROTO.test(v))) el.removeAttribute(a.name);
         }
       }
       return doc.body.innerHTML;
     }
     return s
-      .replace(/<\s*(script|iframe|object|embed|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
+      .replace(/<\s*(script|iframe|object|embed|style|svg|math|template)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
       .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-      .replace(/(href|src)\s*=\s*(["'])\s*(?:javascript|vbscript):[^"']*\2/gi, '$1=""');
+      .replace(/(href|src|action|formaction)\s*=\s*(["'])([\s\S]*?)\2/gi, (m, k, q, val) => (BAD_PROTO.test(val.replace(/[\u0000-\u0020]+/g, "")) ? `${k}=${q}${q}` : m));
   };
   let htmlPolicy = null;
   const getHtmlPolicy = () => {
@@ -545,10 +608,10 @@
     el.innerHTML = getHtmlPolicy().createHTML(raw);
   }
 
-  // Modern Web Guidance — schedule-tasks-by-priority: scheduler.postTask com fallback em setTimeout(0) respeitando AbortSignal
+  // Modern Web Guidance — schedule-tasks-by-priority: scheduler.postTask com fallback em setTimeout(0) respeitando AbortSignal e priority
   function agendarTarefa(fn, { priority = "background", signal } = {}) {
     if (globalThis.scheduler && typeof globalThis.scheduler.postTask === "function") {
-      return globalThis.scheduler.postTask(fn, signal ? { signal } : { priority });
+      return globalThis.scheduler.postTask(fn, signal ? { priority, signal } : { priority });
     }
     return new Promise((resolve, reject) => {
       setTimeout(() => {
@@ -558,20 +621,21 @@
     });
   }
 
-  // Modern Web Guidance — defer-work-until-scroll-ends: scrollend nativo com fallback debounced em scroll
+  // Modern Web Guidance — defer-work-until-scroll-ends: scrollend nativo com fallback debounced direto em fn (sem N² eventos)
   function aoFimDaRolagem(el, fn, espera = 100) {
     if (!el || typeof el.addEventListener !== "function") return () => {};
-    el.addEventListener("scrollend", fn);
-    if ("onscrollend" in window) return () => el.removeEventListener("scrollend", fn);
+    if ("onscrollend" in window) {
+      el.addEventListener("scrollend", fn);
+      return () => el.removeEventListener("scrollend", fn);
+    }
     let t = 0;
     const onScroll = () => {
       clearTimeout(t);
-      t = setTimeout(() => { el.dispatchEvent(new CustomEvent("scrollend")); }, espera);
+      t = setTimeout(() => fn(), espera);
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       clearTimeout(t);
-      el.removeEventListener("scrollend", fn);
       el.removeEventListener("scroll", onScroll);
     };
   }
@@ -613,8 +677,8 @@
     }
     const pa = /^(\d{4})-(\d{2})$/.exec(String(a || ""));
     const pb = /^(\d{4})-(\d{2})$/.exec(String(b || ""));
-    if (!pa || !pb) throw new RangeError("Ano/mês inválido");
-    return (+pa[1] - +pb[1]) || (+pa[2] - +pb[2]);
+    if (!pa || !pb || +pa[2] < 1 || +pa[2] > 12 || +pb[2] < 1 || +pb[2] > 12) throw new RangeError("Ano/mês inválido");
+    return Math.sign((+pa[1] - +pb[1]) || (+pa[2] - +pb[2]));
   }
 
   window.safeSetHTML = safeSetHTML;
