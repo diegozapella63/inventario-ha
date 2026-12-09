@@ -2058,27 +2058,24 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
   .ilist > li.ia-li:has(> .iacts.durs) > .iacts.durs.sem-dur { justify-content: flex-end; }
   .ilist > li.ia-li:has(> .iacts.durs) > .iacts.durs.sem-dur .ia-subst { margin-left: 0; }
 }
-/* a janela da duração de um consumível: −/+, saltos (±7/±30), prontas, campo livre e Substituir */
-.linha-dur { padding: 6px 18px 22px; display: grid; gap: 14px; }
-.linha-dur .help { margin: 0; text-align: center; }
+/* a janela da duração de um consumível: padronizada com .form / .field / .dobravel / .chips da família */
+.linha-dur .dur-hero { display: grid; gap: 10px; padding: 14px 12px; border-radius: var(--r); background: var(--paper); border: 1px solid var(--line); }
+.linha-dur .dur-hero .help { margin: 0; text-align: center; }
 .iacts.durs.grande { justify-content: center; gap: 18px; margin: 0; }
-.iacts.durs.grande .ia-b { width: 56px; height: 56px; }
-.iacts.durs.grande .ia-b .ic { width: 24px; height: 24px; }
+.iacts.durs.grande .ia-b { width: 52px; height: 52px; }
+.iacts.durs.grande .ia-b .ic { width: 22px; height: 22px; }
 .iacts.durs.grande .iv { min-width: 120px; }
-.iacts.durs.grande .iv .val { font-size: 28px; }
-.iacts.durs.grande .iv .qty { font-size: 15px; }
-.dur-nums { display: grid; gap: 12px; }
-.dur-nums[hidden] { display: none; }
-.dur-saltos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.dur-saltos .btn { padding: 0 4px; min-height: 38px; font-size: 13.5px; }
+.iacts.durs.grande .iv .val { font-size: 26px; }
+.iacts.durs.grande .iv .qty { font-size: 14.5px; }
+.chips.grid.dur-saltos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.chips.grid.dur-saltos .chip { padding: 0 4px; font-size: 14px; }
 .chips.grid.durs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .chips.grid.sb-dur > .chip:first-child, .chips.grid.sb-dur > .sb-dur-outra-c { grid-column: 1 / -1; }
 .dur-prontas .chip.on { background: var(--tag-soft); border-color: var(--tag); color: var(--tag-text); font-weight: 600; }
-.dur-livre { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; align-items: stretch; }
-.dur-livre .input { min-width: 0; }
 .dur-modo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
-.dur-modo button { padding: 0 6px; font-size: 13.5px; }
+.dur-modo button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; font-size: 14px; }
 .dur-calc { font-weight: 500; color: var(--tag-text); }
+.sub-box.dur-outra { margin-top: 10px; }
 /* no celular, o Pôr à venda só com o ícone e o Vendido, o Alterar venda e o Tirar da venda no ⋯ (a janela da linha);
    a partir de 1000 px, os botões com o nome, e numa lista com algum à venda, todos na largura dos três (os valores alinham) */
 .ia-b.ia-lg { display: none; }

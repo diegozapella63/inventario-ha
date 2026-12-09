@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.168.2
+
+- **Janelas de Duração e Substituir padronizadas**: a janela de duração do consumível agora segue o mesmo formulário padrão das outras janelas (`.form` com seções dobráveis e **Abrir/Fechar tudo**, ícones nos títulos, chips de 50 px no ajuste rápido, campos **Quanto / Unidade** no padrão do editor, seletor **Total / Ainda dura / Data final** com ícones e botão **Salvar** com ícone); no **Substituir**, o bloco **Outra** duração também recebe ícones e espaçamento padrão.
+
 ## 1.168.1
 
 - **Consumíveis no celular**: em telas pequenas (até 680 px), a linha do consumível fica em duas linhas — em cima a foto, o nome inteiro e a etiqueta; embaixo os botões (**−**, data/duração, **+**, **Substituir** e **lista de compras**), sem cortar nem sobrepor o texto.

@@ -1873,7 +1873,7 @@ function recusar(campo, win = window) {
       const r = $('input[name="sb-dur"]:checked', entry.dlg);
       const on = !!(r && r.value === "outra");
       if (durOutraBox) durOutraBox.hidden = !on;
-      if (on && focar && form.sbDurN) form.sbDurN.focus();
+      if (on) { iconesCampos(entry.dlg); if (focar && form.sbDurN) form.sbDurN.focus(); }
     };
     entry.dlg.addEventListener("change", (e) => {
       if (e.target.name === "sb-qual") mostra(); // um arquivado: sem o nome
@@ -2034,41 +2034,51 @@ function recusar(campo, win = window) {
     const entry = openDialog({
       cls: "modal narrow", label: it0.name,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("drop", esc(it0.name))}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b linha-dur">
-          <div class="seg dur-modo" role="group" aria-label="Como ajustar a duração">
-            <button type="button" data-dur-modo="total" aria-pressed="true">Duração total</button>
-            <button type="button" data-dur-modo="falta" aria-pressed="false">Ainda dura…</button>
-            <button type="button" data-dur-modo="data" aria-pressed="false">Acaba em…</button>
-          </div>
-          <p class="help" data-dur-lbl>Duração estimada</p>
-          <div class="iacts durs grande" data-slot="dur"></div>
-          <p class="help dur-calc" data-slot="hoje-sub" hidden></p>
-          <div class="dur-nums" data-dur-nums>
-            <div class="dur-saltos" aria-label="Ajuste rápido">
-              <button type="button" class="btn sm" data-dur="-30">−30 dias</button>
-              <button type="button" class="btn sm" data-dur="-7">−7 dias</button>
-              <button type="button" class="btn sm" data-dur="7">+7 dias</button>
-              <button type="button" class="btn sm" data-dur="30">+30 dias</button>
+        <div class="dlg-b"><div class="form linha-dur">
+          <div class="field"><span class="lbl">${oti("sliders")}Como ajustar</span>
+            <div class="seg dur-modo" role="group" aria-label="Como ajustar a duração">
+              <button type="button" data-dur-modo="total" aria-pressed="true">${ic("clock", "sm")}<span>Total</span></button>
+              <button type="button" data-dur-modo="falta" aria-pressed="false">${ic("hourglass", "sm")}<span>Ainda dura</span></button>
+              <button type="button" data-dur-modo="data" aria-pressed="false">${ic("calendar", "sm")}<span>Data final</span></button>
             </div>
+          </div>
+          <div class="dur-hero">
+            <p class="help" data-dur-lbl>Duração estimada</p>
+            <div class="iacts durs grande" data-slot="dur"></div>
+            <p class="help dur-calc" data-slot="hoje-sub" hidden></p>
+          </div>
+          <div class="field dobravel" data-dur-nums><span class="lbl">${oti("clock")}Ajuste rápido</span>
+            <div class="chips grid dur-saltos" role="group" aria-label="Ajuste rápido">
+              <button type="button" class="chip" data-dur="-30">−30 dias</button>
+              <button type="button" class="chip" data-dur="-7">−7 dias</button>
+              <button type="button" class="chip" data-dur="7">+7 dias</button>
+              <button type="button" class="chip" data-dur="30">+30 dias</button>
+            </div>
+          </div>
+          <div class="field dobravel" data-dur-nums><span class="lbl">${oti("calendar")}Duração pronta</span>
             <div class="chips grid durs dur-prontas" data-slot="prontas"></div>
-            <form class="dur-livre" data-dur-form>
-              <input type="text" class="input" name="qtd" inputmode="numeric" maxlength="4" value="${esc(String(q0 || ""))}" aria-label="Quantidade" placeholder="Ex.: 45">
-              <select class="input" name="un" aria-label="Unidade">
+          </div>
+          <div class="field dobravel" data-dur-nums><span class="lbl">${oti("edit")}Outra duração</span>
+            <form class="row2 dur-livre" data-dur-form>
+              <div class="field"><label for="ld-qtd">Quanto</label><input id="ld-qtd" type="text" class="input" name="qtd" inputmode="numeric" maxlength="4" value="${esc(String(q0 || ""))}" placeholder="Ex.: 45"></div>
+              <div class="field"><label for="ld-un">Unidade</label><select id="ld-un" class="select" name="un">
                 <option value="1"${u0 === 1 ? " selected" : ""}>dias</option>
                 <option value="7"${u0 === 7 ? " selected" : ""}>semanas</option>
                 <option value="30"${u0 === 30 ? " selected" : ""}>meses</option>
                 <option value="365"${u0 === 365 ? " selected" : ""}>anos</option>
-              </select>
+              </select></div>
             </form>
           </div>
-          <div class="dur-cal" data-dur-cal hidden></div>
-        </div>
-        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-dur-ok>Salvar</button></div></div>`,
+          <div class="field" data-dur-cal-f hidden><span class="lbl">${oti("calendar")}Dia em que acaba</span>
+            <div class="dur-cal" data-dur-cal></div>
+          </div>
+        </div></div>
+        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-dur-ok>${ic("check")}Salvar</button></div></div>`,
       guard: guardaPor(() => totalAtual() !== orig && !saving, () => salvar()),
     });
     const form = $("[data-dur-form]", entry.dlg), okBtn = $("[data-dur-ok]", entry.dlg);
     const hojeSub = $('[data-slot="hoje-sub"]', entry.dlg), durLbl = $("[data-dur-lbl]", entry.dlg);
-    const numsBox = $("[data-dur-nums]", entry.dlg), calBox = $("[data-dur-cal]", entry.dlg);
+    const numsBoxes = $$("[data-dur-nums]", entry.dlg), calField = $("[data-dur-cal-f]", entry.dlg), calBox = $("[data-dur-cal]", entry.dlg);
     const totalAtual = () => (modo === "falta" ? Math.min(3650, Math.max(1, decorridos + restante)) : draft);
     const valorAtivo = () => (modo === "falta" ? restante : draft);
     const setAtivo = (v) => {
@@ -2095,7 +2105,8 @@ function recusar(campo, win = window) {
       const preview = { ...it, dur: tot };
       $$("[data-dur-modo]", entry.dlg).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.durModo === modo)));
       if (durLbl) durLbl.textContent = modo === "falta" ? "Ainda dura quanto tempo?" : modo === "data" ? "Escolha o dia em que acaba" : "Duração estimada";
-      if (numsBox) numsBox.hidden = modo === "data";
+      numsBoxes.forEach((el) => { el.hidden = modo === "data"; });
+      if (calField) calField.hidden = modo !== "data";
       if (modo === "data") { cal.valor = dataFimDe(tot); if (!cal.aberto) cal.abrir(); }
       else if (cal.aberto) cal.fechar();
       if (box) {
