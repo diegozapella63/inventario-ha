@@ -1512,7 +1512,7 @@ function recusar(campo, win = window) {
       ${photos.map((p, i) => {
         const n = (D.photoItems.get(p.file) || []).length;
         return `<div class="phi" role="listitem" aria-label="${esc(p.label || `Foto ${i + 1}`)}"><button type="button" class="ph" data-act="viewer-room" data-room="${esc(id)}" data-i="${i}" aria-label="${esc(p.label || `Foto ${i + 1}`)}">
-          <img src="${esc(src(p.file))}" alt="" loading="lazy" decoding="async">${n ? `<span class="cnt">${plural(n, "item", "itens")}</span>` : ""}</button></div>`;
+          <img src="${esc(src(p.file))}" alt="" width="72" height="72" loading="lazy" decoding="async">${n ? `<span class="cnt">${plural(n, "item", "itens")}</span>` : ""}</button></div>`;
       }).join("")}
       <div class="phi" role="listitem"><button type="button" class="ph add" data-act="room-photo-add" data-room="${esc(id)}">${ic("plus")}Foto do cômodo</button></div>
     </div>
@@ -5112,7 +5112,7 @@ function recusar(campo, win = window) {
       const entry = openDialog({
         cls: "modal wide", label: "Fotos do cômodo",
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("images", `Fotos de ${esc(r?.name || "cômodo")}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-          <div class="dlg-b">${photos.length ? `<div class="pick">${photos.map((p, k) => `<label><input type="checkbox" value="${esc(p.file)}" aria-label="${esc(p.label || `Foto ${k + 1}`)}"><img src="${esc(src(p.file))}" alt="" loading="lazy" decoding="async">${p.label ? `<span>${esc(p.label)}</span>` : ""}</label>`).join("")}</div>`
+          <div class="dlg-b">${photos.length ? `<div class="pick">${photos.map((p, k) => `<label><input type="checkbox" value="${esc(p.file)}" aria-label="${esc(p.label || `Foto ${k + 1}`)}"><img src="${esc(src(p.file))}" alt="" width="72" height="72" loading="lazy" decoding="async">${p.label ? `<span>${esc(p.label)}</span>` : ""}</label>`).join("")}</div>`
             : `<p class="muted" style="margin:0">Este cômodo ainda não tem outras fotos.</p>`}</div>
           <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Usar fotos</button></div></div>`,
         onClose: () => resolve(chosen),
@@ -6170,7 +6170,7 @@ function recusar(campo, win = window) {
     return `<div class="gal"><button type="button" class="gal-main" data-act="viewer-item" data-id="${esc(it.id)}" data-i="${i}" aria-label="Ampliar foto">
         <img src="${esc(src(ph[i], "photos"))}" alt="Foto de ${esc(it.name)}" decoding="async" fetchpriority="high"></button></div>
       ${web ? `<p class="gal-src">${ic("info", "sm")}<span>Foto ilustrativa de <a href="${esc(web)}" target="_blank" rel="noopener noreferrer">${esc(siteOf(web))}</a></span></p>` : ""}
-      ${ph.length > 1 ? `<div class="gal-thumbs">${ph.map((p, k) => `<button type="button" data-act="gal" data-id="${esc(it.id)}" data-i="${k}" aria-current="${k === i}" aria-label="Foto ${k + 1}"><img src="${esc(src(p))}" alt="" loading="lazy" decoding="async"></button>`).join("")}</div>` : ""}`;
+      ${ph.length > 1 ? `<div class="gal-thumbs">${ph.map((p, k) => `<button type="button" data-act="gal" data-id="${esc(it.id)}" data-i="${k}" aria-current="${k === i}" aria-label="Foto ${k + 1}"><img src="${esc(src(p))}" alt="" width="64" height="64" loading="lazy" decoding="async"></button>`).join("")}</div>` : ""}`;
   }
   function itemSheetHtml(it) {
     const room = D.roomById.get(it.room) || { id: it.room, code: "?", name: it.room };
@@ -6537,7 +6537,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     };
     const renderPhotos = () => {
       const hasRoomPhotos = (D.roomById.get(F.room)?.photos || []).some((p) => !F.photos.includes(p.file));
-      slot("photos").innerHTML = F.photos.map((f, i) => `<div class="ph"><img src="${esc(src(f))}" alt="Foto ${i + 1}" loading="lazy" decoding="async">
+      slot("photos").innerHTML = F.photos.map((f, i) => `<div class="ph"><img src="${esc(src(f))}" alt="Foto ${i + 1}" width="96" height="96" loading="lazy" decoding="async">
           ${F.photoSrc[f] ? `<span class="web" title="Foto ilustrativa de ${esc(siteOf(F.photoSrc[f]))}">Internet</span>` : ""}
           ${i === 0 ? `<span class="cover">Capa</span>` : `<button type="button" class="mkcover" data-ed="cover" data-i="${i}">${ic("image", "sm")}Usar como capa</button>`}
           <button type="button" class="x" data-ed="rmphoto" data-i="${i}" aria-label="Remover foto ${i + 1}">${ic("close")}</button></div>`).join("")
@@ -7111,7 +7111,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <button type="button" class="chat-op" role="menuitem" data-op="camera">${ic("camera")}Tirar foto</button>
             <button type="button" class="chat-op" role="menuitem" data-op="fotos">${ic("image")}Escolher fotos</button>
             <button type="button" class="chat-op" role="menuitem" data-op="arquivo">${ic("file")}Escolher arquivo</button></div>` : "")
-        + (U.files.length ? `<div class="chat-prevs">${U.files.map((f, i) => `<div class="chat-prev">${f.pdf ? `<span class="chat-pdf">${ic("file")}</span>` : `<img src="${f.b64}" alt="">`}<span>${esc(f.nome)}</span><button type="button" class="btn ghost icon" data-file-rm="${i}" aria-label="Tirar ${esc(f.nome)}" tabindex="-1">${ic("close", "sm")}</button></div>`).join("")}${U.files.length < CHAT_MAX_ARQ && !rec ? `<button type="button" class="chat-mais" data-mais>${ic("plus", "sm")}<span>Adicionar mais</span></button>` : ""}</div>` : "");
+        + (U.files.length ? `<div class="chat-prevs">${U.files.map((f, i) => `<div class="chat-prev">${f.pdf ? `<span class="chat-pdf">${ic("file")}</span>` : `<img src="${f.b64}" alt="" width="40" height="40" decoding="async">`}<span>${esc(f.nome)}</span><button type="button" class="btn ghost icon" data-file-rm="${i}" aria-label="Tirar ${esc(f.nome)}" tabindex="-1">${ic("close", "sm")}</button></div>`).join("")}${U.files.length < CHAT_MAX_ARQ && !rec ? `<button type="button" class="chat-mais" data-mais>${ic("plus", "sm")}<span>Adicionar mais</span></button>` : ""}</div>` : "");
       const q = $("[data-quick]", dlg), clip = $("[data-clip]", dlg);
       q.hidden = !CHAT.msgs.length || !!U.files.length; q.classList.toggle("on", !!open); q.setAttribute("aria-expanded", open ? "true" : "false");
       clip.classList.toggle("on", U.menu); clip.setAttribute("aria-expanded", U.menu ? "true" : "false");
@@ -7352,7 +7352,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const all = shared(), each = perItem();
         const zl = [...new Set(C.results.map((r) => r.room).filter(Boolean))]; // uma lista de zonas para cada cômodo
         body.innerHTML = `${C.voice ? heardBox() : ""}<div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
-            ${C.file ? `<img src="${esc(src(C.file))}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none">` : ""}
+            ${C.file ? `<img src="${esc(src(C.file))}" alt="" width="72" height="72" style="width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none">` : ""}
             <b style="font:600 21px/1.2 var(--font-c)">${C.results.length ? plural(C.results.length, "item encontrado", "itens encontrados") : "Nenhum item encontrado"}</b></div>
           ${C.results.length ? `<div class="form" style="margin:0 0 14px">${reviewRoom()}</div>` : ""}
           ${C.note ? `<p class="inote" style="margin:0 0 14px">${ic("info")}<span>${esc(C.note)}</span></p>` : ""}
@@ -8553,7 +8553,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   if (window.parent !== window && !PREVIEW && !JANELA) { // 1.141.0: na janela do CorrerIA, o caminho é dele
     let haPath = null;
     window.addEventListener("message", (e) => {
-      if (e.source !== window.parent || !e.data || e.data.type !== "home-assistant/properties") return;
+      if (e.source !== window.parent || (e.origin && e.origin !== location.origin) || !e.data || e.data.type !== "home-assistant/properties") return;
       const p = String((e.data.route && e.data.route.path) || "").replace(/\/+$/, "");
       if (p === haPath) return;
       haPath = p;

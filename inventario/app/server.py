@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import gzip
 import hashlib
 import hmac
 import html
@@ -6538,12 +6539,20 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- respostas
     def send_bytes(self, status, body: bytes, ctype: str, headers: dict | None = None):
+        cab = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
+               "Permissions-Policy": "geolocation=(), payment=(), usb=(), camera=(self), microphone=(self)",
+               "Cross-Origin-Resource-Policy": "same-origin", **(headers or {})}
+        if ctype.startswith("text/html") and "Content-Security-Policy" not in cab:
+            cab["Content-Security-Policy"] = "frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+        if (len(body) >= 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+                and ctype.startswith(("text/", "application/javascript", "application/json", "image/svg+xml"))):
+            body = gzip.compress(body, compresslevel=6)
+            cab["Content-Encoding"] = "gzip"
+            cab["Vary"] = "Accept-Encoding"
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "same-origin")
-        for k, v in (headers or {}).items():
+        for k, v in cab.items():
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":
@@ -6562,6 +6571,11 @@ class Handler(BaseHTTPRequestHandler):
         headers = {"Cache-Control": cache}
         if download_name:
             headers["Content-Disposition"] = f'attachment; filename="{download_name}"'
+        else:
+            etag = f'W/"{len(body):x}-{zlib.crc32(body):x}"'
+            headers["ETag"] = etag
+            if self.headers.get("If-None-Match") == etag:
+                return self.send_bytes(304, b"", ctype or MIME.get(os.path.splitext(path)[1].lower(), "application/octet-stream"), headers)
         self.send_bytes(200, body, ctype or MIME.get(os.path.splitext(path)[1].lower(), "application/octet-stream"), headers)
 
     # -- entrada
@@ -6717,7 +6731,11 @@ class Handler(BaseHTTPRequestHandler):
                     html = f.read().replace("%%V%%", VERSION)
             except FileNotFoundError:
                 raise ApiError(404, "Interface não encontrada.")
-            return self.send_bytes(200, html.encode("utf-8"), MIME[".html"], {"Cache-Control": "no-cache"})
+            body = html.encode("utf-8")
+            etag = f'W/"{len(body):x}-{zlib.crc32(body):x}"'
+            if self.headers.get("If-None-Match") == etag:
+                return self.send_bytes(304, b"", MIME[".html"], {"Cache-Control": "no-cache", "ETag": etag})
+            return self.send_bytes(200, body, MIME[".html"], {"Cache-Control": "no-cache", "ETag": etag})
         m = re.fullmatch(r"/(photos|thumbs)/([^/]+)", path)
         if m:
             name = m.group(2)

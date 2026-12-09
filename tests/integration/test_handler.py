@@ -82,10 +82,21 @@ class Tela(HandlerCase):
                 self.assertEqual(int(h["Content-Length"]), len(body))
 
     def test_cabecalhos_de_seguranca_em_todas_as_respostas(self):
+        import gzip as _gzip
         for path in ("/", "app.js", "api/data", "photos/sala-1.jpg", "fonts/barlow-400.woff", "api/nao-existe", "nao-existe.js", "api/export.csv"):
             with self.subTest(path=path):
                 _, h, _ = self.app.get(path)
-                self.assertEqual((h.get("X-Content-Type-Options"), h.get("Referrer-Policy")), ("nosniff", "same-origin"))
+                self.assertEqual((h.get("X-Content-Type-Options"), h.get("Referrer-Policy"), h.get("Cross-Origin-Resource-Policy")),
+                                 ("nosniff", "same-origin", "same-origin"))
+                self.assertIn("geolocation=()", h.get("Permissions-Policy", ""))
+        st, h, _ = self.app.get("/")
+        self.assertIn("frame-ancestors 'self'", h.get("Content-Security-Policy", ""))
+        self.assertEqual(self.app.get("/", headers={"If-None-Match": h["ETag"]})[0], 304)
+        st2, h2, _ = self.app.get("style.css")
+        self.assertEqual(self.app.get("style.css", headers={"If-None-Match": h2["ETag"]})[0], 304)
+        stgz, hgz, raw = self.app.get("style.css", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual((stgz, hgz.get("Content-Encoding"), hgz.get("Vary")), (200, "gzip", "Accept-Encoding"))
+        self.assertEqual(_gzip.decompress(raw), self.disco("style.css"))
 
     def test_versao_na_query_nao_atrapalha(self):
         for path in ("style.css?v=1.0.0", "app.js?v=x&y=2", "?tab=mais", "index.html?x"):

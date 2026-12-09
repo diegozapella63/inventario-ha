@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.168.4
+
+- Respostas do servidor mais rápidas e seguras (compressão gzip, cache com ETag/304 e cabeçalhos de segurança).
+- Miniaturas com dimensões fixas, conferência de origem nas mensagens, transições suaves, validação de formulários e suporte a alto contraste.
+
 ## 1.168.3
 
 - Listas longas de itens e consumíveis mais leves ao rolar, fotos priorizadas no detalhe e janelas com fechamento suave sem rolar o fundo.

@@ -56,7 +56,10 @@ class TelaPeloIngress(ServerCase):
                 st, h, out = self.app.get(caminho)
                 self.assertEqual(st, 200)
                 self.assertNotIn("X-Frame-Options", h)
-                self.assertNotIn("frame-ancestors", h.get("Content-Security-Policy", ""))
+                csp = h.get("Content-Security-Policy", "")
+                self.assertNotIn("frame-ancestors 'none'", csp)
+                if caminho in ("", "?novo=bem&janela=1"):
+                    self.assertIn("frame-ancestors 'self'", csp)
         self.assertIn(b'<script src="app.js', self.app.get("?novo=bem&janela=1")[2], "a janela de cadastro é a página do app")
 
 
