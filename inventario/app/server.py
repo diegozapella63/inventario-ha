@@ -141,6 +141,7 @@ MERC_CATS = FIXED_CATS  # 1.165.0: categorias fixas da lista em lote de Pesquisa
 SAFE_CAT = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")
 SAFE_FILE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(?:jpe?g|png|webp)")
 SAFE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,80}")
+ID_SEQ = re.compile(r"([a-z0-9]{1,8})-(\d{1,6})")  # o id de um item: o código do cômodo de quando nasceu e o número (sal-003)
 BACKUP_NAME = re.compile(r"[^/\\\x00-\x1f.][^/\\\x00-\x1f]{0,150}\.zip", re.I)  # "inventario (1).zip", "- Cópia.zip"; sem barra nem ponto no começo
 HISTORY_NAME = re.compile(r"inventario-(\d{8}-\d{6})(?:-(\d{1,3}))?\.json")  # -2, -3...: outra cópia no mesmo segundo
 HISTORY_REASONS = "motivos.json"  # dentro de history/: por que cada cópia foi feita (antes de importar, antes de restaurar)
@@ -177,6 +178,28 @@ def slug(text: str) -> str:
 def room_code(wanted) -> str:
     """Código do cômodo: letras sem acento e números, de 1 a 4."""
     return re.sub(r"[^A-Z0-9]", "", unicodedata.normalize("NFKD", str(wanted or "")).encode("ascii", "ignore").decode().upper())[:4]
+
+
+def cat_pedida(body) -> None:
+    """A revisão: a categoria do pedido é um texto (o id); uma lista ou um objeto ali dava erro 500 (não vira chave)."""
+    if isinstance(body, dict) and isinstance(body.get("cat"), (list, dict)):  # um número continua virando Outros
+        raise ApiError(400, "Escolha uma categoria que exista.")
+
+
+def num_pos(v) -> int:
+    """Um inteiro maior que zero (o lastSeq de um cômodo), ou 0: um texto ou um número estranho num arquivo importado não
+    derruba a conta do próximo número."""
+    return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else 0
+
+
+def limpa_marcas(v) -> dict:
+    """O lastSeqs (o maior número já usado de cada código de cômodo): só {CÓDIGO: número > 0}."""
+    out = {}
+    if isinstance(v, dict):
+        for k, n in v.items():
+            if isinstance(k, str) and k and isinstance(n, int) and not isinstance(n, bool) and n > 0:
+                out[k.upper()[:8]] = n
+    return out
 
 
 def free_code(wanted, used: set) -> str:
@@ -538,6 +561,8 @@ class Store:
         self.data: dict = {}
         self.settings: dict = {}
         self.last_snapshot = 0.0
+        self.snap_rev = None  # o rev do que a última cópia guardou
+        self.recebendo: set = set()  # os vendidos com o recebimento indo agora para o GerencIA (só na memória)
 
     # -- carga e gravação
     def load(self):
@@ -625,8 +650,11 @@ class Store:
         now = time.time()
         if not force and now - self.last_snapshot < HISTORY_EVERY:
             return
-        if force and now - self.last_snapshot < 5 and os.path.getmtime(DATA_FILE) <= self.last_snapshot:
-            return  # a cópia de agora há pouco já tem tudo (ex.: o backup de segurança logo antes de importar)
+        # a cópia de agora há pouco já tem tudo (ex.: o backup de segurança logo antes de importar). A revisão: pelo rev do
+        # arquivo, não pela hora dele: o relógio do disco anda em passos e a mudança logo depois da cópia parecia mais velha
+        # que ela (o Começar do zero ficava sem a versão «antes de apagar tudo», e o teste dele falhava às vezes)
+        if force and now - self.last_snapshot < 5 and self.snap_rev is not None and self.snap_rev == self.data.get("rev"):
+            return
         base = f"inventario-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
         name, n = f"{base}.json", 2
         while os.path.exists(os.path.join(HISTORY_DIR, name)):  # outra cópia no mesmo segundo: não passa por cima dela
@@ -635,6 +663,7 @@ class Store:
         shutil.copyfile(DATA_FILE, tmp)  # copia e só depois dá o nome: desligar no meio não deixa uma versão cortada
         os.replace(tmp, os.path.join(HISTORY_DIR, name))
         self.last_snapshot = now
+        self.snap_rev = self.data.get("rev")  # fora do save, o rev da memória é o do arquivo (o save sobe e grava junto)
         if reason != "auto":
             reasons = read_json(os.path.join(HISTORY_DIR, HISTORY_REASONS), {}) or {}
             reasons[name] = reason
@@ -699,12 +728,36 @@ class Store:
     def next_seq(self, rid):
         """O próximo número do cômodo. Um número que já foi usado não volta (o ResolvIA liga tarefas pelo id do item)."""
         room = self.room(rid) or {}
-        return max([i.get("seq") or 0 for i in self.data["items"] if i["room"] == rid] + [int(room.get("lastSeq") or 0)]) + 1
+        # a revisão: o maior número de cada código fica também fora do cômodo (lastSeqs), porque o Começar do zero e o
+        # Apagar cômodo levam o cômodo junto; sem isso, a Sala nova recomeçava no sal-001 e herdava as tarefas do de antes
+        marca = limpa_marcas(self.data.get("lastSeqs")).get(str(room.get("code") or "").upper(), 0)
+        return max([i.get("seq") or 0 for i in self.data["items"] if i["room"] == rid] + [num_pos(room.get("lastSeq")), marca]) + 1
+
+    def _marca_seq(self, code, seq):
+        if not code or not isinstance(seq, int) or isinstance(seq, bool) or seq <= 0:
+            return
+        marcas = self.data["lastSeqs"] = limpa_marcas(self.data.get("lastSeqs"))
+        k = str(code).upper()
+        marcas[k] = max(marcas.get(k, 0), seq)
 
     def _retire_seq(self, it):
         room = self.room(it.get("room"))
         if room and isinstance(it.get("seq"), int):
-            room["lastSeq"] = max(int(room.get("lastSeq") or 0), it["seq"])
+            room["lastSeq"] = max(num_pos(room.get("lastSeq")), it["seq"])
+            self._marca_seq(room.get("code"), it["seq"])
+        m = ID_SEQ.fullmatch(str(it.get("id") or ""))
+        if m:  # o código de quando o item nasceu (o cômodo pode ter mudado de código depois)
+            self._marca_seq(m.group(1), int(m.group(2)))
+
+    def _marca_tudo(self):
+        """Antes de os cômodos e os itens saírem todos (Começar do zero, restaurar, importar): os números não voltam."""
+        data = self.data
+        for r in data.get("rooms") or []:
+            if isinstance(r, dict):
+                self._marca_seq(r.get("code"), num_pos(r.get("lastSeq")))
+        for it in list(data.get("items") or []) + list(data.get("sold") or []):
+            if isinstance(it, dict):
+                self._retire_seq(it)
 
     def sorted_items(self):
         order = {r["id"]: r.get("order", 99) for r in self.data["rooms"]}
@@ -849,6 +902,7 @@ class Store:
 
     # -- itens
     def build_item(self, body: dict, user: str | None, restore=False) -> dict:
+        cat_pedida(body)
         room = self.room(body.get("room"))
         if not room:
             raise ApiError(400, "Escolha um cômodo que exista.")
@@ -933,6 +987,7 @@ class Store:
             it = self.item(iid)
             if not it:
                 raise ApiError(404, "Este item não existe mais. Atualize a página.")
+            cat_pedida(body)
             base = body.get("_base")
             if base and base != it.get("updatedAt"):
                 raise ApiError(409, "Este item foi alterado em outro aparelho. Confira a versão atual antes de salvar.", item=it)
@@ -1054,6 +1109,7 @@ class Store:
                         raise ApiError(400, "Escolha um cômodo que exista.")
                     new["room"] = room["id"]
                 if "cat" in ch:
+                    cat_pedida(ch)
                     if ch["cat"] not in (self.cons_cat_map() if self.is_cons(new.get("room", it["room"])) else cats):
                         raise ApiError(400, "Escolha uma categoria que exista.")
                     new["cat"] = ch["cat"]
@@ -1101,14 +1157,18 @@ class Store:
                         it["warranty"] = new["warranty"]
                     else:
                         it.pop("warranty", None)
-                if self.is_cons(it["room"]):
-                    it.pop("sale", None)
+                if self.is_cons(it["room"]):  # a revisão: como no update_item, um consumível não tem venda nem garantia
+                    it.pop("sale", None), it.pop("warranty", None)
+                else:  # e só um consumível fica nos arquivados
+                    it.pop("archived", None), it.pop("replacedBy", None)
                 # 1.82.0: mudou de lado (casa ou consumíveis): a categoria do outro lado não vale; vai para Outros
                 if self.is_cons(it["room"]):
                     if it.get("cat") not in self.cons_cat_map() and "room" in new:
                         it["cat"] = CONS_OUTROS
                 elif it.get("cat") not in cats:
                     it["cat"] = "outros"
+                if self.is_cons(it["room"]) or it.get("cat") != "veiculos":  # a Tabela FIPE é só de um veículo
+                    it.pop("fipe", None), it.pop("fipeYear", None)
                 if new:
                     it["updatedAt"] = t
                     if user:
@@ -1203,6 +1263,24 @@ class Store:
             self.save()
             return vend
 
+    def reserve_receive(self, iid: str) -> dict:
+        """A revisão: confere e marca, na trava, que o recebimento vai para o GerencIA: dois toques (ou a tela e o CorrerIA
+        juntos) não lançam a mesma venda duas vezes. Devolve uma cópia do vendido; o release_receive tira a marca."""
+        with self.lock:
+            vend = self.sold_item(iid)
+            if not vend:
+                raise ApiError(404, "Este item não está mais nos vendidos.")
+            if vend.get("soldReceived"):
+                raise ApiError(409, "O recebimento deste item já foi lançado.")
+            if iid in self.recebendo:
+                raise ApiError(409, "O recebimento deste item já está indo para o GerencIA.")
+            self.recebendo.add(iid)
+            return dict(vend)
+
+    def release_receive(self, iid: str):
+        with self.lock:
+            self.recebendo.discard(iid)
+
     def mark_received(self, iid: str, onde: str) -> dict:
         with self.lock:
             vend = self.sold_item(iid)
@@ -1246,6 +1324,7 @@ class Store:
         cat?, photos?, source?} (um novo, com a categoria e os cômodos onde se usa do antigo); dur? (dias; sem ela, o novo
         fica com a do antigo e o que já existia, com a dele). O que entra no lugar conta a duração de hoje (foi comprado
         agora); o antigo vai para os arquivados, com o replacedBy. Devolve {antigo, novo, criado, reativado}."""
+        cat_pedida(body)
         with self.lock:
             old = self._cons_item(old_id)
             if old.get("archived"):
@@ -1431,9 +1510,10 @@ class Store:
             self.save()
             return self.data["rooms"]
 
-    def _normalize_order(self):
-        self.data["rooms"].sort(key=lambda r: (AREAS.index(r.get("kind")) + 1 if r.get("kind") in AREAS else 0, r.get("order", 0)))
-        for n, r in enumerate(self.data["rooms"]):
+    def _normalize_order(self, data=None):
+        rooms = (self.data if data is None else data)["rooms"]
+        rooms.sort(key=lambda r: (AREAS.index(r.get("kind")) + 1 if r.get("kind") in AREAS else 0, r.get("order", 0)))
+        for n, r in enumerate(rooms):
             r["order"] = n
 
     def delete_room(self, rid):
@@ -1443,6 +1523,7 @@ class Store:
                 raise ApiError(404, "Este cômodo não existe mais.")
             if any(i["room"] == rid for i in self.data["items"]):
                 raise ApiError(400, "Mova ou apague os itens deste cômodo antes de apagá-lo.")
+            self._marca_seq(room.get("code"), num_pos(room.get("lastSeq")))  # um cômodo novo com o mesmo código continua dali
             self.data["rooms"].remove(room)
             self._normalize_order()
             self.save()
@@ -1453,20 +1534,34 @@ class Store:
     def check_inventory(data):
         if not isinstance(data, dict) or not isinstance(data.get("rooms"), list) or not isinstance(data.get("items"), list):
             raise ApiError(400, "Arquivo inválido: não parece um inventário exportado pelo app.")
+        def id_ok(v):  # o app grava texto; um número num .json feito à mão também vale (uma lista ou um objeto, não)
+            return isinstance(v, (str, int)) and not isinstance(v, bool) and v != ""
         room_ids = set()
-        for r in data["rooms"]:
-            if not isinstance(r, dict) or not r.get("id") or not r.get("name"):
+        for n, r in enumerate(data["rooms"]):
+            if not isinstance(r, dict) or not id_ok(r.get("id")) or not r.get("name"):
                 raise ApiError(400, "Arquivo inválido: cômodo sem id ou nome.")
+            if r["id"] in room_ids:
+                raise ApiError(400, "Arquivo inválido: dois cômodos com o mesmo id.")
             if not r.get("code"):
                 r["code"] = free_code(str(r["id"])[:3], {x.get("code") for x in data["rooms"] if isinstance(x, dict) and x.get("code")})
-            r.setdefault("photos", [])
+            if not isinstance(r.get("photos"), list):  # a revisão: photos null num cômodo dava erro 500
+                r["photos"] = []
             r.setdefault("cover", 0)
             r["photos"] = [p if isinstance(p, dict) else {"file": p, "label": ""} for p in r["photos"]]
+            try:  # a revisão: um "2" num cômodo e um 3 no outro não se comparam na hora de ordenar
+                r["order"] = int(r.get("order", n))
+            except (TypeError, ValueError):
+                r["order"] = n
             room_ids.add(r["id"])
+        item_ids = set()
         for i in data["items"]:
-            if not isinstance(i, dict) or not i.get("id") or i.get("room") not in room_ids:
+            if not isinstance(i, dict) or not id_ok(i.get("id")) or not id_ok(i.get("room")) or i["room"] not in room_ids:
                 raise ApiError(400, "Arquivo inválido: item sem id ou com cômodo desconhecido.")
-            i.setdefault("photos", [i["photo"]] if i.get("photo") else [])
+            if i["id"] in item_ids:
+                raise ApiError(400, "Arquivo inválido: dois itens com o mesmo id.")
+            item_ids.add(i["id"])
+            if not isinstance(i.get("photos"), list):
+                i["photos"] = [i["photo"]] if i.get("photo") else []
             i.pop("photo", None)
             try:
                 i["value"] = parse_value(i.get("value"))  # "1.200,50" num .json feito à mão vira número (planilha e backup contam)
@@ -1487,6 +1582,13 @@ class Store:
             data["cats"] = cats
         else:
             data.pop("cats", None)
+        marcas = limpa_marcas(data.get("lastSeqs"))
+        if marcas:
+            data["lastSeqs"] = marcas
+        else:
+            data.pop("lastSeqs", None)
+        if not isinstance(data.get("rev"), int) or isinstance(data.get("rev"), bool):
+            data["rev"] = 0
         return data
 
     def has_data(self):
@@ -1496,13 +1598,21 @@ class Store:
         data = self.check_inventory(data)
         with self.lock:
             self.snapshot_if_due(force=True, reason=reason)
-            rev = int(self.data.get("rev", 0))
-            data["rev"] = max(rev, int(data.get("rev") or 0))
+            # a revisão: tudo é conferido e arrumado no arquivo novo antes de ele entrar no lugar; com um erro, fica o de antes
+            self._marca_tudo()  # os números de agora não voltam, nem depois de restaurar uma versão mais antiga
+            for k, n in limpa_marcas(self.data.get("lastSeqs")).items():
+                data.setdefault("lastSeqs", {})[k] = max(data.get("lastSeqs", {}).get(k, 0), n)
+            data["rev"] = max(int(self.data.get("rev", 0)), data["rev"])
             data.setdefault("format", "inventario-casa")
             data.setdefault("schema", 1)
+            self._normalize_order(data)
+            antes = self.data
             self.data = data
-            self._normalize_order()
-            self.save()
+            try:
+                self.save()
+            except Exception:
+                self.data = antes
+                raise
 
 
 STORE = Store()
@@ -1900,21 +2010,36 @@ def gerencia_receber(vend: dict) -> str:
             except (ValueError, AttributeError, OSError):
                 erro = ""
             ultimo = erro or ("O GerencIA recusou: ligue de novo a ligação com os outros apps lá." if e.code == 401 else f"O GerencIA respondeu {e.code}.")
-            if e.code in (400, 401):
-                break
-        except (urllib.error.URLError, OSError, ValueError):
-            continue
+            break  # o GerencIA respondeu: o outro endereço é o mesmo GerencIA
+        except urllib.error.URLError:
+            continue  # não chegou a mandar (o nome não resolve, a conexão não abre): o outro endereço pode dar
+        except (OSError, ValueError):
+            # a revisão: o pedido já foi e a resposta não veio (o tempo acabou, a conexão caiu, a resposta veio estranha):
+            # o GerencIA pode ter lançado; mandar de novo pelo outro endereço lançava a receita duas vezes
+            raise ApiError(502, "O GerencIA não respondeu a tempo. Confira lá se o recebimento entrou antes de lançar de novo.") from None
     raise ApiError(502, ultimo)
 
 
+def receber_vendido(iid: str):
+    """Lança no GerencIA o recebimento de um vendido, uma vez só (a reserva do Store), e marca. Devolve (vendido, rev)."""
+    vend = STORE.reserve_receive(iid)
+    try:
+        gerencia_receber(vend)
+        with STORE.lock:
+            return STORE.mark_received(iid, "gerencia"), STORE.data["rev"]
+    finally:
+        STORE.release_receive(iid)
+
+
 def vender(iid, value, when, user, receber=False) -> dict:
-    """Marca como vendido e, se pedido, lança o recebimento no GerencIA: {sold, recebido, erro_gerencia}."""
-    vend = STORE.sell_item(iid, value, when, user)
-    out = {"sold": vend, "recebido": False, "erro_gerencia": ""}
+    """Marca como vendido e, se pedido, lança o recebimento no GerencIA: {sold, recebido, erro_gerencia, rev}."""
+    with STORE.lock:
+        vend = STORE.sell_item(iid, value, when, user)
+        out = {"sold": vend, "recebido": False, "erro_gerencia": "", "rev": STORE.data["rev"]}
     if receber:
         try:
-            gerencia_receber(vend)
-            out["sold"], out["recebido"] = STORE.mark_received(vend["id"], "gerencia"), True
+            out["sold"], out["rev"] = receber_vendido(vend["id"])
+            out["recebido"] = True
         except ApiError as e:
             out["erro_gerencia"] = e.msg
     return out
@@ -1923,42 +2048,43 @@ def vender(iid, value, when, user, receber=False) -> dict:
 def r_item_archive(h, iid, query):
     """1.157.0: POST /api/items/<id>/archive {on}: arquivar um consumível ou voltar a usar."""
     body = h.read_body() or {}
-    h.send_json({"item": STORE.archive_item(iid, body.get("on") is not False, h.user()), "rev": STORE.data["rev"]})
+    with STORE.lock:  # a revisão: o rev desta mudança, não o de outra que entrou no meio
+        out = {"item": STORE.archive_item(iid, body.get("on") is not False, h.user()), "rev": STORE.data["rev"]}
+    h.send_json(out)
 
 
 def r_item_substitute(h, iid, query):
     """1.157.0: POST /api/items/<id>/substitute {id} ou {name, details?, cat?, photos?, photoSrc?}, dur?."""
     body = h.read_body() or {}
-    h.send_json(dict(STORE.substitute(iid, body, h.user()), rev=STORE.data["rev"]))
+    with STORE.lock:
+        out = dict(STORE.substitute(iid, body, h.user()), rev=STORE.data["rev"])
+    h.send_json(out)
 
 
 def r_item_sell(h, iid, query):
     body = h.read_body() or {}
-    out = vender(iid, body.get("value"), body.get("date"), h.user(), receber=body.get("receber") is True)
-    h.send_json(dict(out, rev=STORE.data["rev"]))
+    h.send_json(vender(iid, body.get("value"), body.get("date"), h.user(), receber=body.get("receber") is True))
 
 
 def r_sold_restore(h, iid, query):
     h.read_body()
-    it = STORE.unsell_item(iid)
-    h.send_json({"item": it, "rev": STORE.data["rev"]})
+    with STORE.lock:
+        out = {"item": STORE.unsell_item(iid), "rev": STORE.data["rev"]}
+    h.send_json(out)
 
 
 def r_sold_delete(h, iid, query):
     h.read_body()
-    STORE.delete_sold(iid)
-    h.send_json({"ok": True, "rev": STORE.data["rev"]})
+    with STORE.lock:
+        STORE.delete_sold(iid)
+        rev = STORE.data["rev"]
+    h.send_json({"ok": True, "rev": rev})
 
 
 def r_sold_receber(h, iid, query):
     h.read_body()
-    vend = STORE.sold_item(iid)
-    if not vend:
-        raise ApiError(404, "Este item não está mais nos vendidos.")
-    if vend.get("soldReceived"):
-        raise ApiError(409, "O recebimento deste item já foi lançado.")
-    gerencia_receber(vend)
-    h.send_json({"sold": STORE.mark_received(iid, "gerencia"), "rev": STORE.data["rev"]})
+    sold, rev = receber_vendido(iid)
+    h.send_json({"sold": sold, "rev": rev})
 
 
 def deprec_enabled() -> bool:
@@ -3506,6 +3632,18 @@ WEB_JOB_TTL = 30 * 60
 WEB_JOB_ID = re.compile(r"[a-f0-9]{16}")
 WEB_JOBS: dict[str, dict] = {}
 WEB_LOCK = threading.Lock()
+
+
+def web_jobs() -> list:
+    """Uma cópia dos trabalhos, tirada na trava (a revisão: um trabalho que começava no meio da volta dava «dictionary
+    changed size during iteration»)."""
+    with WEB_LOCK:
+        return list(WEB_JOBS.items())
+
+
+def lote_andando(kind: str):
+    """O id do lote desse tipo que está andando (e não foi parado), ou None. Chame dentro da WEB_LOCK."""
+    return next((j for j, v in WEB_JOBS.items() if v.get("kind") == kind and v["stage"] == "busy" and not v.get("cancelled")), None)
 WEB_KINDS = {"jpeg": ("jpg", "image/jpeg"), "png": ("png", "image/png"), "webp": ("webp", "image/webp"), "avif": ("avif", "image/avif")}
 SEARCH_HOWTO = ("Na Anthropic, ligue \"Enable web search\" nas opções da tarefa de IA. No Google Gemini, a Pesquisa Google só "
                 "funciona num assistente de conversa: ligue \"Enable Google Search tool\" nele e escolha esse assistente em "
@@ -4281,7 +4419,7 @@ def news_clear(so: str = "") -> dict:
     tudo de novo logo depois de limpar."""
     if so not in ("", "itens", "apps"):
         raise ApiError(400, "Escolha o que limpar: todas as novidades, só os equipamentos ou só os apps.")
-    for jid, job in list(WEB_JOBS.items()):
+    for jid, job in web_jobs():
         if job.get("kind") == "lote" and (not so or (job.get("so") or "") in ("", so)):
             job.update(cancelled=True, cleared=True)
             WEB_JOBS.pop(jid, None)
@@ -4542,7 +4680,7 @@ def rec_clear() -> dict:
     """1.109.0 (o dono: "criar opção para apagar todos", como o Limpar das novidades): apaga os recursos de todos os
     eletrônicos e para as buscas de recursos em andamento (as que acharem depois não gravam)."""
     need_ai_on()
-    for jid, job in list(WEB_JOBS.items()):
+    for jid, job in web_jobs():
         if job.get("kind") == "recursos" or (job.get("kind") == "lote" and job.get("so") == "recursos"):
             job.update(cancelled=True, cleared=True)
             WEB_JOBS.pop(jid, None)
@@ -4706,7 +4844,7 @@ def par_dismiss(iid: str) -> dict:
 def par_clear() -> dict:
     """1.109.0: apaga os pareceres de todos os consumíveis e para as avaliações em andamento."""
     need_ai_on()
-    for jid, job in list(WEB_JOBS.items()):
+    for jid, job in web_jobs():
         if job.get("kind") in ("parecer", "par-lote"):
             job.update(cancelled=True, cleared=True)
             WEB_JOBS.pop(jid, None)
@@ -4783,7 +4921,7 @@ def par_overview() -> dict:
             if ok and it.get("archived"):  # 1.157.0: o parecer de um arquivado fica, para quando ele voltar
                 itens[it["id"]]["arquivado"] = True
     job = next(({"id": j, "stage": v["stage"], "msg": v["msg"], "progress": v.get("progress")}
-                for j, v in WEB_JOBS.items() if v.get("kind") == "par-lote" and v["stage"] == "busy" and not v.get("cancelled")), None)
+                for j, v in web_jobs() if v.get("kind") == "par-lote" and v["stage"] == "busy" and not v.get("cancelled")), None)
     return {"itens": itens, "job": job}
 
 
@@ -4825,9 +4963,8 @@ def par_lote_start(body: dict) -> dict:
     if not SUPERVISOR_TOKEN and not AI_MOCK:
         raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
     with WEB_LOCK:
-        for j, v in WEB_JOBS.items():
-            if v.get("kind") == "par-lote" and v["stage"] == "busy" and not v.get("cancelled"):
-                return {"id": j}  # já tem uma avaliação andando: acompanha a mesma
+        if lote_andando("par-lote"):
+            return {"id": lote_andando("par-lote")}  # já tem uma avaliação andando: acompanha a mesma
     cons = [it for it in STORE.sorted_items() if STORE.is_cons(it["room"])]
     pedidos = body.get("itens")
     if pedidos is None:
@@ -4845,7 +4982,9 @@ def par_lote_start(body: dict) -> dict:
         raise ApiError(400, f"Até {PAR_LOTE_MAX} de uma vez.")
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
-    with WEB_LOCK:
+    with WEB_LOCK:  # a revisão: confere de novo e cria na mesma trava: dois toques juntos não começam dois lotes
+        if lote_andando("par-lote"):
+            return {"id": lote_andando("par-lote")}
         WEB_JOBS[jid] = {"stage": "busy", "msg": "Começando…", "results": [], "at": time.time(), "kind": "par-lote",
                          "progress": {"feitos": 0, "total": len(ids), "atual": ""}}
     threading.Thread(target=_par_lote_run, args=(jid, ids), daemon=True).start()
@@ -4988,7 +5127,7 @@ def merc_dismiss(iid: str) -> dict:
 def merc_clear() -> dict:
     """Apaga os preços de mercado guardados e para as pesquisas em andamento."""
     need_ai_on()
-    for jid, job in list(WEB_JOBS.items()):
+    for jid, job in web_jobs():
         if job.get("kind") in ("mercado", "merc-lote"):
             job.update(cancelled=True, cleared=True)
             WEB_JOBS.pop(jid, None)
@@ -5053,7 +5192,7 @@ def merc_overview() -> dict:
             itens[it["id"]] = {"preco_medio": m["preco_medio"], "preco_min": m.get("preco_min"), "preco_max": m.get("preco_max"), "at": m.get("at")} if ok else None
             grupos[it["id"]] = news_group_key(it)
     job = next(({"id": j, "stage": v["stage"], "msg": v["msg"], "progress": v.get("progress")}
-                for j, v in WEB_JOBS.items() if v.get("kind") == "merc-lote" and v["stage"] == "busy" and not v.get("cancelled")), None)
+                for j, v in web_jobs() if v.get("kind") == "merc-lote" and v["stage"] == "busy" and not v.get("cancelled")), None)
     return {"itens": itens, "grupos": grupos, "job": job}
 
 
@@ -5099,9 +5238,8 @@ def merc_lote_start(body: dict) -> dict:
     if not SUPERVISOR_TOKEN and not AI_MOCK:
         raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
     with WEB_LOCK:
-        for j, v in WEB_JOBS.items():
-            if v.get("kind") == "merc-lote" and v["stage"] == "busy" and not v.get("cancelled"):
-                return {"id": j}
+        if lote_andando("merc-lote"):
+            return {"id": lote_andando("merc-lote")}
     vis_ids = {it["id"] for it in visible_data(consumiveis=False)[1]}
     elegiveis = [it for it in STORE.sorted_items() if it["id"] in vis_ids and it.get("cat") in MERC_CATS]
     grupos_map = {}
@@ -5133,6 +5271,8 @@ def merc_lote_start(body: dict) -> dict:
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
     with WEB_LOCK:
+        if lote_andando("merc-lote"):
+            return {"id": lote_andando("merc-lote")}
         WEB_JOBS[jid] = {"stage": "busy", "msg": "Começando…", "results": [], "at": time.time(), "kind": "merc-lote",
                          "progress": {"feitos": 0, "total": len(todo), "atual": ""}}
     threading.Thread(target=_merc_lote_run, args=(jid, todo), daemon=True).start()
@@ -5154,7 +5294,7 @@ def rec_overview() -> dict:
             r = rec_of(it["id"])
             itens[it["id"]] = {"n": len(r.get("recursos") or []), "at": r.get("at")} if r else None
     job = next(({"id": j, "stage": v["stage"], "msg": v["msg"], "progress": v.get("progress"), "so": v.get("so") or ""}
-                for j, v in WEB_JOBS.items() if v.get("kind") == "lote" and v["stage"] == "busy" and not v.get("cancelled")), None)
+                for j, v in web_jobs() if v.get("kind") == "lote" and v["stage"] == "busy" and not v.get("cancelled")), None)
     return {"itens": itens, "grupos": {i: news_group_key(STORE.item(i)) for i in itens}, "job": job}
 
 
@@ -5198,7 +5338,7 @@ def news_overview() -> dict:
     cats = news_cats()
     tri = {k: v for k, v in d["triagem"].items() if k in ids and isinstance(v, dict) and v.get("sig") == item_sig(ids[k])}
     job = next((dict(id=j, stage=v["stage"], msg=v["msg"], progress=v.get("progress"), summary=v.get("summary"))
-                for j, v in WEB_JOBS.items() if v.get("kind") == "lote" and v["stage"] == "busy"), None)
+                for j, v in web_jobs() if v.get("kind") == "lote" and v["stage"] == "busy"), None)
     grupos = {i["id"]: news_group_key(i) for i in STORE.data["items"] if i.get("cat") in cats or i["id"] in d["itens"]}
     return {"cats": cats, "triagem": {k: bool(v.get("conferir")) for k, v in tri.items()}, "grupos": grupos,
             "pendentes": sum(1 for i in STORE.data["items"] if i.get("cat") in cats and i["id"] not in tri),
@@ -6226,12 +6366,13 @@ def news_batch_start(auto: bool = False, so: str = "", itens=None) -> dict:
     if not SUPERVISOR_TOKEN and not AI_MOCK:
         raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
     with WEB_LOCK:
-        for j, v in WEB_JOBS.items():
-            if v.get("kind") == "lote" and v["stage"] == "busy" and not v.get("cancelled"):
-                return {"id": j}  # já tem uma conferência andando: acompanha a mesma
+        if lote_andando("lote"):
+            return {"id": lote_andando("lote")}  # já tem uma conferência andando: acompanha a mesma
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
     with WEB_LOCK:
+        if lote_andando("lote"):
+            return {"id": lote_andando("lote")}
         WEB_JOBS[jid] = {"stage": "busy", "msg": "Começando…", "results": [], "at": time.time(), "kind": "lote", "auto": auto, "so": so,
                          "progress": {"feitos": 0, "total": 0, "atual": ""}, **({"itens": itens} if itens is not None else {})}
     threading.Thread(target=_news_batch_run, args=(jid,), daemon=True).start()
@@ -6733,7 +6874,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001
             log.exception("Erro em %s %s", method, self.path)
             self.drain()
-            self.send_json({self._erro: f"Erro interno: {e}"}, 500)
+            self.send_json({self._erro: "Erro interno. Tente de novo."}, 500)  # a revisão: o detalhe fica no log, não vai à tela
 
     def drain(self):
         if not self._body_read and self.command in ("POST", "PUT", "DELETE"):
@@ -6840,13 +6981,16 @@ def r_health(h, query):
 def r_item_create(h, query):
     body = h.read_body()
     restore = bool(body.pop("_restore", False))
-    it = STORE.create_items([body], h.user(), restore=restore)[0]
-    h.send_json({"item": it, "rev": STORE.data["rev"]}, 201)
+    with STORE.lock:  # a revisão: o rev desta mudança, não o de outra que entrou no meio
+        out = {"item": STORE.create_items([body], h.user(), restore=restore)[0], "rev": STORE.data["rev"]}
+    h.send_json(out, 201)
 
 
 def r_items_bulk(h, query):
-    items = STORE.update_items(h.read_body().get("items"), h.user())
-    h.send_json({"items": items, "rev": STORE.data["rev"]})
+    body = h.read_body()
+    with STORE.lock:
+        out = {"items": STORE.update_items(body.get("items"), h.user()), "rev": STORE.data["rev"]}
+    h.send_json(out)
 
 
 def r_items_batch(h, query):
@@ -6857,62 +7001,79 @@ def r_items_batch(h, query):
     rp = body.get("roomPhoto")
     if rp is not None and not isinstance(rp, dict):
         raise ApiError(400, "Foto do cômodo inválida.")
-    created = STORE.create_items(bodies, h.user(), room_photo=rp)
-    h.send_json({"items": created, "rev": STORE.data["rev"], "rooms": STORE.data["rooms"]}, 201)
+    with STORE.lock:
+        out = {"items": STORE.create_items(bodies, h.user(), room_photo=rp), "rev": STORE.data["rev"], "rooms": list(STORE.data["rooms"])}
+    h.send_json(out, 201)
 
 
 def r_item_update(h, iid, query):
-    it = STORE.update_item(iid, h.read_body(), h.user())
-    h.send_json({"item": it, "rev": STORE.data["rev"]})
+    body = h.read_body()
+    with STORE.lock:
+        out = {"item": STORE.update_item(iid, body, h.user()), "rev": STORE.data["rev"]}
+    h.send_json(out)
 
 
 def r_item_delete(h, iid, query):
     h.read_body()
-    it = STORE.delete_item(iid)
-    h.send_json({"item": it, "rev": STORE.data["rev"]})
+    with STORE.lock:
+        out = {"item": STORE.delete_item(iid), "rev": STORE.data["rev"]}
+    h.send_json(out)
 
 
 def r_room_create(h, query):
-    room = STORE.create_room(h.read_body())
-    h.send_json({"room": room, "rooms": STORE.data["rooms"], "cats": STORE.cats(), "rev": STORE.data["rev"]}, 201)
+    body = h.read_body()
+    with STORE.lock:
+        out = {"room": STORE.create_room(body), "rooms": list(STORE.data["rooms"]), "cats": STORE.cats(), "rev": STORE.data["rev"]}
+    h.send_json(out, 201)
 
 
 def r_room_update(h, rid, query):
-    room = STORE.update_room(rid, h.read_body())
-    h.send_json({"room": room, "rev": STORE.data["rev"]})
+    body = h.read_body()
+    with STORE.lock:
+        out = {"room": STORE.update_room(rid, body), "rev": STORE.data["rev"]}
+    h.send_json(out)
 
 
 def r_room_delete(h, rid, query):
     h.read_body()
-    room = STORE.delete_room(rid)
-    h.send_json({"room": room, "rooms": STORE.data["rooms"], "rev": STORE.data["rev"]})
+    with STORE.lock:
+        out = {"room": STORE.delete_room(rid), "rooms": list(STORE.data["rooms"]), "rev": STORE.data["rev"]}
+    h.send_json(out)
 
 
 def r_room_photo(h, rid, query):
-    room = STORE.add_room_photo(rid, h.read_body())
-    h.send_json({"room": room, "rev": STORE.data["rev"]})
+    body = h.read_body()
+    with STORE.lock:
+        out = {"room": STORE.add_room_photo(rid, body), "rev": STORE.data["rev"]}
+    h.send_json(out)
 
 
 def r_cat_create(h, query):
-    cat = STORE.create_cat(h.read_body())
-    h.send_json({"cat": cat, "cats": STORE.cats(), "consCats": STORE.cons_cats(), "rev": STORE.data["rev"]}, 201)
+    body = h.read_body()
+    with STORE.lock:
+        out = {"cat": STORE.create_cat(body), "cats": STORE.cats(), "consCats": STORE.cons_cats(), "rev": STORE.data["rev"]}
+    h.send_json(out, 201)
 
 
 def r_cat_update(h, cid, query):
-    cat = STORE.update_cat(cid, h.read_body())
-    h.send_json({"cat": cat, "cats": STORE.cats(), "consCats": STORE.cons_cats(), "rev": STORE.data["rev"]})
+    body = h.read_body()
+    with STORE.lock:
+        out = {"cat": STORE.update_cat(cid, body), "cats": STORE.cats(), "consCats": STORE.cons_cats(), "rev": STORE.data["rev"]}
+    h.send_json(out)
 
 
 def r_cat_delete(h, cid, query):
-    moved = STORE.delete_cat(cid)
-    h.send_json({"moved": moved, "cats": STORE.cats(), "consCats": STORE.cons_cats(), "rev": STORE.data["rev"]})
+    with STORE.lock:
+        out = {"moved": STORE.delete_cat(cid), "cats": STORE.cats(), "consCats": STORE.cons_cats(), "rev": STORE.data["rev"]}
+    h.send_json(out)
 
 
 def r_rooms_order(h, query):
     ids = h.read_body().get("ids") or []
     # 1.97.2: o que não é uma lista não muda a ordem (um número ali era um erro 500); dentro dela, só os ids
-    rooms = STORE.reorder_rooms([i for i in ids if isinstance(i, str)] if isinstance(ids, list) else [])
-    h.send_json({"rooms": rooms, "rev": STORE.data["rev"]})
+    with STORE.lock:
+        out = {"rooms": STORE.reorder_rooms([i for i in ids if isinstance(i, str)] if isinstance(ids, list) else []), "rev": STORE.data["rev"]}
+    h.send_json(out)
 
 
 def r_photo(h, query):
@@ -7418,6 +7579,7 @@ def r_erase(h, query):
         raise ApiError(400, "Confirme para apagar tudo.")
     with STORE.lock:
         STORE.snapshot_if_due(force=True, reason="erase")
+        STORE._marca_tudo()  # os números de agora não voltam (o ResolvIA e as novidades ligam pelo id do item)
         STORE.data["rooms"] = []
         STORE.data["items"] = []
         STORE.data.pop("sold", None)

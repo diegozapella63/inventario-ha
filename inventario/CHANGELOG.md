@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.168.14
+
+- O número de um item não volta mais depois do **Começar do zero**, de apagar um cômodo ou de restaurar uma versão. Antes, um item novo podia ganhar o número de um antigo e herdar as tarefas do ResolvIA e as novidades dele.
+- **Lançar no GerencIA**: dois toques juntos lançam a receita uma vez só. Se o GerencIA não responde depois de receber, o app avisa para conferir lá antes de lançar de novo.
+- Importar ou restaurar um arquivo com algo estranho (a ordem dos cômodos, as fotos, dois itens com o mesmo número) não dá mais erro: o arquivo é conferido antes. Se a gravação falha, fica o inventário de antes.
+- No **Alterar** de vários, levar um item para os consumíveis tira a garantia e a FIPE, e trocar um veículo de tipo tira a FIPE.
+- Dois toques juntos em **Avaliar vários**, **Os que faltam** ou **Conferir** começam uma busca só.
+- Com dois aparelhos abertos, uma mudança feita no outro no mesmo instante aparece aqui também.
+- A cópia «antes de apagar tudo» das **Versões anteriores** é sempre feita.
+- A Memória da IA não grava por cima de um arquivo que não abriu: avisa, e as frases dele ficam.
+- Um erro inesperado mostra «Erro interno. Tente de novo.», sem os detalhes técnicos.
+
 ## 1.168.13
 
 - O botão de voltar ao começo agora se chama **Ir para o começo**. Ficou um pouco maior e sem transparência, como a barra fina do alto. Ele some com uma janela, a Conversa ou uma confirmação aberta. O toque leva ao começo e põe o foco no título da tela.

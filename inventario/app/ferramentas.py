@@ -1760,8 +1760,7 @@ def _receber_venda(srv, a) -> str:
         raise ErroFerramenta(f"O recebimento de {vend.get('name')} já foi lançado no GerencIA.")
     if not srv.gerencia_recebe():
         raise ErroFerramenta("O GerencIA não está ligado para receber (a integração do GerencIA desligada ou numa versão anterior à 1.102.0).")
-    srv.gerencia_receber(vend)
-    srv.STORE.mark_received(vend["id"], "gerencia")
+    srv.receber_vendido(vend["id"])  # a revisão: a mesma reserva da tela, uma vez só
     return f"Recebimento lançado no GerencIA: {vend.get('name')} ({srv._money(vend.get('soldValue') or 0)})."
 
 

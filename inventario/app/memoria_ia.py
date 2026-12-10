@@ -79,6 +79,22 @@ def _limpa(lista):
     return out[:MAX_FRASES]
 
 
+def _ler_arquivo(arquivo):
+    """(lista, erro): sem o arquivo (ou uma pasta do caminho que é um arquivo), a lista vazia e nenhum erro."""
+    try:
+        with open(arquivo, encoding="utf-8") as f:
+            v = json.load(f)
+    except (FileNotFoundError, NotADirectoryError):
+        return [], ""
+    except OSError as e:
+        return [], e.strerror or type(e).__name__
+    except ValueError:
+        return [], "arquivo estragado"
+    if not isinstance(v, dict) or not isinstance(v.get("lista"), list):
+        return [], "arquivo estragado"
+    return _limpa(v["lista"]), ""
+
+
 def ler(arquivo=None, agora=None, fresco=False):
     """A lista de agora: [{id, texto, em, app, quem?}]. Sem o arquivo, ou com ele estragado, []."""
     arquivo = arquivo or ARQUIVO
@@ -86,13 +102,18 @@ def ler(arquivo=None, agora=None, fresco=False):
     g = _GUARDADO.get(arquivo)
     if g and not fresco and 0 <= agora - g[0] < VALE_SEG:
         return [dict(x) for x in g[1]]
-    try:
-        with open(arquivo, encoding="utf-8") as f:
-            v = json.load(f)
-        lista = _limpa(v.get("lista") if isinstance(v, dict) else None)
-    except (OSError, ValueError):
-        lista = []
+    lista = _ler_arquivo(arquivo)[0]
     _GUARDADO[arquivo] = (agora, lista)
+    return [dict(x) for x in lista]
+
+
+def _ler_para_gravar(arquivo):
+    """A lista para mudar e gravar, lida de novo (outro app pode ter escrito). O arquivo existe e não abre: recusa, e as
+    frases dele ficam (gravar a lista vazia mais a frase nova apagaria todas). O mesmo do lerParaGravar do memoria-ia.js."""
+    lista, erro = _ler_arquivo(arquivo)
+    if erro:
+        raise ErroMemoria(f"Não consegui ler a memória na pasta share ({erro}). Nada mudou.")
+    _GUARDADO[arquivo] = (time.time(), lista)
     return [dict(x) for x in lista]
 
 
@@ -118,7 +139,7 @@ def lembrar(texto, app, quem="", arquivo=None):
     if len(t) < 3:
         raise ErroMemoria("Escreva o que é para lembrar.")
     with _TRAVA, _vez(arquivo):
-        lista = ler(arquivo, fresco=True)   # lê de novo: outro app pode ter escrito
+        lista = _ler_para_gravar(arquivo)   # lê de novo: outro app pode ter escrito
         if not any(x["texto"].lower() == t.lower() for x in lista):
             if len(lista) >= MAX_FRASES:
                 raise ErroMemoria(f"A memória já tem {MAX_FRASES} frases. Apague alguma.")
@@ -131,7 +152,7 @@ def esquecer(fid, arquivo=None):
     """Tira uma frase pelo id. Devolve a lista."""
     arquivo = arquivo or ARQUIVO
     with _TRAVA, _vez(arquivo):
-        lista = ler(arquivo, fresco=True)
+        lista = _ler_para_gravar(arquivo)
         fica = [x for x in lista if x["id"] != str(fid or "")]
         if len(fica) != len(lista):
             _gravar(arquivo, fica)
@@ -142,7 +163,7 @@ def juntar(textos, app, arquivo=None):
     """Põe várias frases de uma vez (as que um app guardava antes de a memória ser de todos). Devolve quantas entraram."""
     arquivo = arquivo or ARQUIVO
     with _TRAVA, _vez(arquivo):
-        lista = ler(arquivo, fresco=True)
+        lista = _ler_para_gravar(arquivo)
         antes = len(lista)
         junta = _limpa(lista + [{"texto": t.get("texto") if isinstance(t, dict) else t, "em": (t.get("em") if isinstance(t, dict) else "") or _agora_iso(),
                                  "app": app, "quem": t.get("quem") if isinstance(t, dict) else ""} for t in textos or []])

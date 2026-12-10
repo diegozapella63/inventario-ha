@@ -57,6 +57,22 @@ class TestMemoria(unittest.TestCase):
         with open(self.arq, "w", encoding="utf-8") as f:
             f.write('{"lista": "não é lista"}')
         self.assertEqual(M.ler(self.arq, fresco=True), [])
+        # a revisão: o arquivo existe e não abre: gravar recusa, e as frases que estão nele ficam (antes, a lista vazia
+        # mais a frase nova ia por cima de todas)
+        for conteudo in ("{estragado", '{"lista": "não é lista"}', "[1, 2]"):
+            with open(self.arq, "w", encoding="utf-8") as f:
+                f.write(conteudo)
+            for grava in (lambda: M.lembrar("Não grava", "X", arquivo=self.arq), lambda: M.esquecer("a1", self.arq),
+                          lambda: M.juntar(["Não grava"], "X", self.arq)):
+                with self.subTest(conteudo=conteudo), self.assertRaisesRegex(
+                        M.ErroMemoria, r"Não consegui ler a memória na pasta share \(arquivo estragado\)\. Nada mudou\."):
+                    grava()
+            with open(self.arq, encoding="utf-8") as f:
+                self.assertEqual(f.read(), conteudo)
+        with mock.patch.object(M, "open", side_effect=PermissionError(13, "Permission denied"), create=True), \
+                self.assertRaisesRegex(M.ErroMemoria, r"\(Permission denied\)\. Nada mudou\."):
+            M.lembrar("Não grava", "X", arquivo=self.arq)
+        os.remove(self.arq)
         # a pasta share só para leitura: o erro diz
         with mock.patch.object(M.os, "replace", side_effect=OSError(30, "Read-only file system")), \
                 self.assertRaisesRegex(M.ErroMemoria, "Não consegui gravar a memória na pasta share \\(Read-only file system\\)"):
