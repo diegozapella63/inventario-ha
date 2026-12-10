@@ -206,7 +206,8 @@ Tudo fica em arquivos abertos, dentro da pasta de dados do app:
 
 - `inventario.json`: cômodos e itens (texto legível, abre em qualquer editor).
 - `photos/` e `thumbs/`: fotos em JPG (tamanho cheio e miniatura).
-- `history/`: cópias automáticas do inventário, uma a cada 10 minutos de uso (só as 3 mais recentes).
+- `history/`: cópias do inventário, uma a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero (ficam as 3
+  automáticas e as 3 de antes mais recentes).
 
 Formas de guardar uma cópia:
 

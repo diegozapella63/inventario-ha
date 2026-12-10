@@ -108,7 +108,7 @@ TMP_DIR = os.path.join(DATA_DIR, "tmp")
 AI_TMP_REL = "inventario/ia-temp"  # relativo a /media (fonte de mídia "local" do HA)
 
 MAX_BODY = 30 * 1024 * 1024
-HISTORY_KEEP = 3  # versões anteriores: só as 3 mais recentes
+HISTORY_KEEP = 3  # versões anteriores: as 3 automáticas e as 3 de antes de uma mudança mais recentes, cada grupo à parte
 HISTORY_EVERY = 10 * 60  # no máximo uma cópia automática a cada 10 minutos
 
 CATS = {
@@ -671,13 +671,18 @@ class Store:
         self.prune_history()
 
     def prune_history(self):
-        for old in self.history_list(details=False)[HISTORY_KEEP:]:
-            try:
-                os.unlink(os.path.join(HISTORY_DIR, old["name"]))
-            except OSError:
-                pass
+        # 1.168.16 (a revisão completa de 9/12; o dono: "de acordo"): as automáticas e as de antes de uma mudança (com o
+        # motivo em motivos.json) contam à parte, HISTORY_KEEP de cada: as automáticas nunca tiram a de antes de importar
         path = os.path.join(HISTORY_DIR, HISTORY_REASONS)
         reasons = read_json_ok(path, {}) or {}
+        todas = self.history_list(details=False)
+        for antes in (False, True):
+            grupo = [s for s in todas if (reasons.get(s["name"], "auto") != "auto") == antes]
+            for old in grupo[HISTORY_KEEP:]:
+                try:
+                    os.unlink(os.path.join(HISTORY_DIR, old["name"]))
+                except OSError:
+                    pass
         keep = {k: v for k, v in reasons.items() if os.path.exists(os.path.join(HISTORY_DIR, k))}
         if keep != reasons:
             write_json_atomic(path, keep)

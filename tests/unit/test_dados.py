@@ -39,14 +39,18 @@ class Versoes(UnitBase):
         self.assertEqual(lista[0]["rooms"], 6 + 4, "a cópia é de antes da última gravação")
 
     def test_versoes_antigas_sao_apagadas_ao_carregar(self):
-        for i in range(6):
+        # 1.168.16 (a revisão completa de 9/12): as automáticas e as de antes contam à parte, HISTORY_KEEP de cada
+        for i in range(8):
             helpers.write_file(os.path.join(S.HISTORY_DIR, f"inventario-2026010{i}-120000.json"), "{}")
-        S.write_json_atomic(os.path.join(S.HISTORY_DIR, S.HISTORY_REASONS), {"inventario-20260100-120000.json": "import", "inventario-20260105-120000.json": "restore"})
+        S.write_json_atomic(os.path.join(S.HISTORY_DIR, S.HISTORY_REASONS), {
+            "inventario-20260100-120000.json": "import", "inventario-20260101-120000.json": "restore",
+            "inventario-20260102-120000.json": "import", "inventario-20260105-120000.json": "restore"})
         st = S.Store()
         st.load()
-        self.assertEqual(nomes_historico(), ["inventario-20260103-120000.json", "inventario-20260104-120000.json", "inventario-20260105-120000.json"])
-        self.assertEqual(S.read_json(os.path.join(S.HISTORY_DIR, S.HISTORY_REASONS)), {"inventario-20260105-120000.json": "restore"},
-                         "o motivo de uma cópia apagada sai junto")
+        self.assertEqual(nomes_historico(), [f"inventario-2026010{i}-120000.json" for i in (1, 2, 4, 5, 6, 7)])
+        self.assertEqual(S.read_json(os.path.join(S.HISTORY_DIR, S.HISTORY_REASONS)), {
+            "inventario-20260101-120000.json": "restore", "inventario-20260102-120000.json": "import",
+            "inventario-20260105-120000.json": "restore"}, "o motivo de uma cópia apagada sai junto")
 
     def test_motivo_e_copia_forcada(self):
         self.store.create_room({"name": "A"})

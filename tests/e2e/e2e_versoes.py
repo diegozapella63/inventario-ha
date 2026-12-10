@@ -1,6 +1,6 @@
 """Mais > Configurações > Dados > Versões anteriores: nenhuma no começo; a cópia automática (uma a cada 10 minutos de uso); as de antes
 de restaurar e de antes de importar, com o motivo, a data e o número de itens; restaurar cada uma (pergunta antes,
-guarda uma cópia do atual e ficam só as 3 mais recentes)."""
+guarda uma cópia do atual; ficam as 3 automáticas e as 3 de antes mais recentes, cada grupo à parte)."""
 import copy
 import json
 import os
@@ -93,17 +93,20 @@ async def body(r, p):
     await q.wait_for()
     r.eq(await q.get_attribute("aria-label"), "Procurar entre 25 itens", "a tela já mostra a versão restaurada")
     rows = await versions()
-    r.eq([x[1] for x in rows], ["40 itens · antes de restaurar", "38 itens · automática", "30 itens · antes de restaurar"],
-         "guardou o de antes (40 itens) e ficaram só as 3 mais recentes")
+    r.eq([x[1] for x in rows], ["40 itens · antes de restaurar", "38 itens · automática", "30 itens · antes de restaurar",
+                                "25 itens · antes de importar"],
+         "guardou o de antes (40 itens); as 3 de antes contam à parte da automática")
 
     # -- restaurar a de antes de restaurar e depois a automática
     r.check(await restore(2, 30), "Restaurar a de antes de restaurar: 30 itens")
     rows = await versions()
-    r.eq([x[1] for x in rows], ["25 itens · antes de restaurar", "40 itens · antes de restaurar", "38 itens · automática"], "a lista anda: a nova cópia em primeiro")
+    r.eq([x[1] for x in rows], ["25 itens · antes de restaurar", "40 itens · antes de restaurar", "38 itens · automática",
+                                "30 itens · antes de restaurar"], "a lista anda: a nova cópia em primeiro, e a 4ª de antes sai")
     r.check(await restore(2, 38), "Restaurar a automática: os 38 itens")
     r.check(r.item_named("Primeiro item novo") is None and r.item_named("Segundo item novo") is None, "sem os itens criados depois dela")
     rows = await versions()
-    r.eq([x[1] for x in rows], ["30 itens · antes de restaurar", "25 itens · antes de restaurar", "40 itens · antes de restaurar"], "dá para voltar a qualquer uma das 3")
+    r.eq([x[1] for x in rows], ["30 itens · antes de restaurar", "25 itens · antes de restaurar", "40 itens · antes de restaurar",
+                                "38 itens · automática"], "as 3 de antes e a automática, que elas não tiram")
     await pg.click(f"{DLG} [data-x]")
 
     # -- importar guarda uma de antes de importar

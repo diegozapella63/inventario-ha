@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.168.16
+
+- **Versões anteriores**: ficam as 3 automáticas e as 3 de antes (de importar, restaurar ou começar do zero) mais recentes. Antes, meia hora de uso tirava a cópia de antes de importar.
+
 ## 1.168.15
 
 - O tema e a cor do app ficam depois de recarregar a página. Antes, ao voltar ao app, a tela podia abrir no tema claro e na cor de início.

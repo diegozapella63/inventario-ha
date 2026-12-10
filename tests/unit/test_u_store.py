@@ -273,6 +273,21 @@ class Versoes(UnitBase):
                 r.passa(S.HISTORY_EVERY + 1)
         self.assertEqual(copias(), feitas[-2:])
 
+    def test_as_automaticas_nao_tiram_as_de_antes(self):
+        # 1.168.16 (a revisão completa de 9/12; o dono: "de acordo"): as automáticas e as de antes de uma mudança contam à
+        # parte, HISTORY_KEEP de cada; antes, 3 automáticas seguidas tiravam a cópia de antes de importar
+        r = relogio(self)
+        feitas = {True: [], False: []}
+        for motivo in ("import", "restore", "erase", "import", "auto", "auto", "auto", "auto", "auto"):
+            self.store.snapshot_if_due(force=True, reason=motivo)
+            feitas[motivo != "auto"].append(copias()[-1])
+            r.passa(10)
+        antes, autos = feitas[True][-S.HISTORY_KEEP:], feitas[False][-S.HISTORY_KEEP:]
+        self.assertEqual(copias(), sorted(antes + autos), "ficam as 3 de antes e as 3 automáticas mais novas")
+        with open(os.path.join(S.HISTORY_DIR, S.HISTORY_REASONS), encoding="utf-8") as f:
+            self.assertEqual(sorted(json.load(f)), sorted(antes), "o motivos.json só com as que ficaram")
+        self.assertEqual([v["reason"] for v in self.store.history_list()][:S.HISTORY_KEEP], ["auto"] * S.HISTORY_KEEP)
+
     def test_outros_arquivos_da_pasta_ficam(self):
         r = relogio(self)
         outros = ("notas.txt", "inventario-copia.json", "inventario-2026.json")

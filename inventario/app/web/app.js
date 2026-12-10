@@ -4363,7 +4363,7 @@ function recusar(campo, win = window) {
     </section>
     <section class="panel" id="p-history">
       <h2>${secIc("archive-restore")}Versões anteriores</h2>
-      <p class="lead">Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 mais recentes.</p>
+      <p class="lead">Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.</p>
       <div class="sec-acao"><button class="btn" data-act="versions">${ic("archive-restore")}Ver versões</button></div>
     </section>
     <section class="panel" id="p-where">
