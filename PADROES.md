@@ -200,7 +200,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   o **Restaurar** com contorno; sem nenhum, «Ainda não há backups».
 - **Importar** (`upload`): o que o arquivo traz e o que acontece; o **Escolher arquivo**, com contorno.
 - **Versões anteriores** (`archive-restore`): «Uma cópia… a cada 10 minutos de uso e antes de importar, restaurar ou
-  começar do zero. Ficam as 3 mais recentes.»; o **Ver versões**, com contorno, abre a janela **Versões anteriores**: uma
+  começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.»: as automáticas nunca tiram a cópia de antes de
+  uma mudança (a revisão completa de 9/12; o dono: "de acordo"); o **Ver versões**, com contorno, abre a janela
+  **Versões anteriores**: uma
   linha por versão, a data «às» hora em negrito, embaixo o que ela tem e o porquê (automática, antes de importar, antes
   de restaurar, antes de começar do zero) e o **Restaurar** com contorno; sem nenhuma, «Ainda não há versões anteriores».
 - **Onde ficam os dados** (`database`): só o texto, com os caminhos em código.
