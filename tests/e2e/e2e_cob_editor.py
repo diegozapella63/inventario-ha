@@ -56,7 +56,9 @@ async def body(r, p):
         F('PUT', '^api/items/', { __erro: 'Não voltou' }); await acao(200); res.push(ultimo()); Flimpa();
         T.moveItem(it('a')); await dorme(80); const f = topo().querySelector('[data-mv]');
         f.room.value = it('b').room; f.room.dispatchEvent(new Event('change', { bubbles: true })); res.push(f.zone.value);
-        f.requestSubmit(); await dorme(300); res.push(ultimo().startsWith('Movido para'), it('a').room === it('b').room);
+        // no GitHub o mover para outro cômodo às vezes passava dos 300 ms: espera o aviso (até 4 s), e a janela de baixo fecha
+        f.requestSubmit(); for (let i = 0; i < 40 && !ultimo().startsWith('Movido para'); i++) await dorme(100); await dorme(150);
+        res.push(ultimo().startsWith('Movido para'), it('a').room === it('b').room);
         return res"""), [True, "Não moveu", "Zona atualizada", "Estante Exemplo", "Não voltou", "", True, True],
          "o Mover: o mesmo cômodo, a zona, os erros e outro cômodo")
 
