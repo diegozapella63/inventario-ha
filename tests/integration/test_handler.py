@@ -70,7 +70,8 @@ class Tela(HandlerCase):
         self.assertEqual((a[0], b[0], a[2]), (200, 200, b[2]))
         self.assertEqual((a[1]["Content-Type"], a[1]["Cache-Control"]), ("text/html; charset=utf-8", "no-cache"))
         versao = self.app.ok("GET", "api/health")["version"]
-        self.assertEqual(a[2], self.disco("index.html").replace(b"%%V%%", versao.encode()))
+        # o servidor lê o index em modo texto (as quebras saem em \n); no Windows, o arquivo do disco tem \r\n
+        self.assertEqual(a[2], self.disco("index.html").replace(b"\r\n", b"\n").replace(b"%%V%%", versao.encode()))
         self.assertIn(f'style.css?v={versao}'.encode(), a[2])
 
     def test_app_js_e_style_css_com_tipo_e_sem_cache_guardado(self):
