@@ -526,7 +526,8 @@ class ConexaoCorreria(UnitBase):
         self.assertEqual(c.arq_chave, os.path.join(S.DATA_DIR, "correria.key"))
         self.assertEqual(c.arq_share, os.path.join(S.SHARE_DIR, "correria.json"))
         self.assertNotEqual(c.chave(), S.Conexao().chave(), "a chave do CorrerIA não abre o resto (nem o contrário)")
-        self.assertEqual(stat.S_IMODE(os.stat(c.arq_chave).st_mode), 0o600)
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(c.arq_chave).st_mode), 0o600)
 
     def test_ligado_grava_o_arquivo_do_contrato(self):
         c = S.correria_conexao()
@@ -539,7 +540,8 @@ class ConexaoCorreria(UnitBase):
         self.assertRegex(info["app"], r"^[a-z0-9]+$")
         self.assertEqual((info["url"], info["ip_url"], info["chave"]), ("http://inventaria-teste:8099", f"http://172.30.33.5:{S.PORT}", c.chave()))
         self.assertNotIn("rota", info, "só o GerencIA conversa pelo WhatsApp")
-        self.assertEqual(stat.S_IMODE(os.stat(c.arq_share).st_mode), 0o600)
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(c.arq_share).st_mode), 0o600)
         self.assertFalse(os.path.exists(c.arq_share + ".tmp"), "grava num temporário e troca de nome")
 
     def test_desligado_apaga_o_arquivo(self):

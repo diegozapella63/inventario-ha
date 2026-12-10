@@ -57,6 +57,7 @@ class Dia(UnitBase):
             self.assertEqual(S.usage_day(MEIA_NOITE_UTC + 3 * 3600 - 1), "2025-12-31", "23h59 em Brasília ainda é o dia anterior")
             self.assertEqual(S.usage_day(MEIA_NOITE_UTC + 3 * 3600), "2026-01-01", "meia-noite em Brasília")
 
+    @unittest.skipUnless(hasattr(time, "tzset"), "o Windows não tem o time.tzset")
     def test_com_fuso_no_ambiente_usa_o_fuso(self):
         antes = os.environ.get("TZ")
 

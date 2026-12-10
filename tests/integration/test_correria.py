@@ -49,8 +49,10 @@ class Correria(ServerCase):
         self.assertEqual((info["app"], info["nome"], info["ferramentas"]), ("inventario", "InventarIA", "/api/integracao/ferramentas"))
         self.assertRegex(info["chave"], r"^[A-Za-z0-9_-]{43,}$")
         self.assertTrue(info["url"].endswith(f":{self.app.port}"))
-        self.assertEqual(stat.S_IMODE(os.stat(self.app.path("share", "correria.json")).st_mode), 0o600)
-        self.assertEqual(stat.S_IMODE(os.stat(self.app.path("data", "correria.key")).st_mode), 0o600)
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(self.app.path("share", "correria.json")).st_mode), 0o600)
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(self.app.path("data", "correria.key")).st_mode), 0o600)
         h = self.h()
         self.app.ok("PUT", "api/settings", {"correria": False})
         self.assertFalse(os.path.exists(self.app.path("share", "correria.json")))

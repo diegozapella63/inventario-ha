@@ -7,6 +7,7 @@ import json
 import os
 import time
 import re
+import tempfile
 import unittest
 import zipfile
 from datetime import datetime, timedelta
@@ -124,12 +125,16 @@ class SemPastaShare(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        # uma pasta que não existe e que nem o app consegue criar (dentro de /proc)
-        cls.app = AppServer(env={"INV_SHARE": "/proc/inventaria-sem-share/inventario"})
+        # uma pasta que o app não consegue criar: o "pai" dela é um arquivo comum (vale no Linux e no Windows;
+        # no Windows, /proc/... vira C:\proc\..., que existe e pode ser criado)
+        fd, cls.arquivo = tempfile.mkstemp(prefix="inventaria-sem-share-")
+        os.close(fd)
+        cls.app = AppServer(env={"INV_SHARE": os.path.join(cls.arquivo, "inventario")})
 
     @classmethod
     def tearDownClass(cls):
         cls.app.stop()
+        os.unlink(cls.arquivo)
 
     def test_backup_explica_e_a_lista_vem_vazia(self):
         self.assertFalse(self.app.data()["features"]["share"])

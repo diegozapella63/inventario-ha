@@ -8,6 +8,7 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -91,7 +92,10 @@ class AppServer:
         e.update(env or {})
         self.env = e
         self.log = open(self.path("server.log"), "w")
-        self.proc = subprocess.Popen([sys.executable, os.path.join(APP, "server.py")], env=e, stdout=self.log, stderr=subprocess.STDOUT)
+        # no Windows, num grupo de processos próprio: o stop() manda o CTRL_BREAK, que o servidor recebe como sinal (o
+        # terminate() lá não roda o atexit nem o SIGTERM, e a cobertura do servidor se perdia)
+        grupo = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {}
+        self.proc = subprocess.Popen([sys.executable, os.path.join(APP, "server.py")], env=e, stdout=self.log, stderr=subprocess.STDOUT, **grupo)
         self.wait()
 
     def path(self, *p) -> str:
@@ -162,6 +166,12 @@ class AppServer:
             return f.read()
 
     def stop(self, clean=True):
+        if self.proc.poll() is None and os.name == "nt":
+            try:
+                os.kill(self.proc.pid, signal.CTRL_BREAK_EVENT)
+                self.proc.wait(5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
         if self.proc.poll() is None:
             self.proc.terminate()
             try:

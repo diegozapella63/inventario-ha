@@ -49,7 +49,8 @@ class Chave(UnitBase):
         nova = S.Conexao().chave()
         with open(arq, encoding="utf-8") as f:
             self.assertEqual(f.read(), nova, "o app reiniciado lê a chave nova, não a curta")
-        self.assertEqual(stat.S_IMODE(os.stat(arq).st_mode), 0o600)
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(arq).st_mode), 0o600)
 
     def test_chave_cria_a_pasta_de_dados_que_falta(self):
         pasta = os.path.join(S.DATA_DIR, "nova", "dados")
@@ -140,7 +141,8 @@ class Publicar(UnitBase):
         info = self.ler(c)
         self.assertEqual(info["chave"], c.chave())
         self.assertNotEqual(info["url"], "http://antigo:1")
-        self.assertEqual(stat.S_IMODE(os.stat(c.arq_share).st_mode), 0o600)
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(c.arq_share).st_mode), 0o600)
 
     def test_cria_a_pasta_share_que_falta(self):
         shutil.rmtree(S.SHARE_DIR)

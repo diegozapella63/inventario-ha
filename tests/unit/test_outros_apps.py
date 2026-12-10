@@ -14,7 +14,8 @@ class Conexao(UnitBase):
         self.assertGreaterEqual(len(k), 32)
         self.assertEqual(c.chave(), k)
         self.assertEqual(S.Conexao().chave(), k, "outra instância (o app reiniciado) lê a mesma chave")
-        self.assertEqual(stat.S_IMODE(os.stat(c.arq_chave).st_mode), 0o600)
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(c.arq_chave).st_mode), 0o600)
 
     def test_chave_curta_e_trocada(self):
         with open(os.path.join(S.DATA_DIR, "integracao.key"), "w") as f:
@@ -30,7 +31,8 @@ class Conexao(UnitBase):
         self.assertEqual(list(info)[:2], ["app", "nome"], "o começo igual ao dos outros apps da família")
         self.assertRegex(info["gravado_em"], r"[+-]\d\d:\d\d$", "a hora com o fuso")
         self.assertTrue(info["url"].startswith("http://") and info["url"].endswith(f":{S.PORT}"))
-        self.assertEqual(stat.S_IMODE(os.stat(c.arq_share).st_mode), 0o600, "só o dono lê a chave")
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(stat.S_IMODE(os.stat(c.arq_share).st_mode), 0o600, "só o dono lê a chave")
         self.assertFalse(os.path.exists(c.arq_share + ".tmp"))
 
     def test_endereco_configurado(self):

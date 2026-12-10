@@ -3,6 +3,7 @@
 o aviso. Apps e pessoas inventados."""
 import json
 import os
+import threading
 import time
 import unittest
 from datetime import datetime, timedelta
@@ -283,10 +284,11 @@ class Lote(UnitBase):
     def run_batch(self, auto=False, so=""):
         jid = server.news_batch_start(auto=auto, so=so)["id"]
         t0 = time.time()
+        espera = threading.Event()  # o time.sleep está trocado por um que não espera
         while server.WEB_JOBS[jid]["stage"] == "busy":
-            if time.time() - t0 > 10:
+            if time.time() - t0 > 60:  # no Windows, a conferência leva mais
                 self.fail("a conferência não terminou")
-            time.sleep(0.05)
+            espera.wait(0.05)
         return server.WEB_JOBS[jid]
 
     def test_sem_a_opcao_so_os_eletronicos(self):

@@ -265,6 +265,7 @@ class ExtrairFotos(ZipBase):
         self.assertFalse(os.path.exists("/photos/abs1.jpg"))
         self.assertFalse(os.path.exists("/etc/photos/abs2.jpg"))
 
+    @unittest.skipIf(os.name == "nt", "no Windows, o zipfile troca a barra invertida pela barra")
     def test_barra_invertida_nao_e_extraida(self):
         antes = self.todos_os_arquivos()
         self.assertEqual(S._extract_media(self.zip({"photos\\inv1.jpg": b"1", "..\\..\\photos\\inv2.jpg": b"2"})), 0)

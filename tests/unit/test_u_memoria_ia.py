@@ -30,7 +30,8 @@ class TestMemoria(unittest.TestCase):
         with open(self.arq, encoding="utf-8") as f:
             gravado = json.load(f)
         self.assertEqual((gravado["versao"], [x["app"] for x in gravado["lista"]], "quem" in gravado["lista"][1]), (1, ["InventarIA", "ResolvIA"], False))
-        self.assertEqual(oct(os.stat(self.arq).st_mode & 0o777), "0o600")
+        if os.name != "nt":  # o Windows não guarda o 600
+            self.assertEqual(oct(os.stat(self.arq).st_mode & 0o777), "0o600")
         self.assertEqual(M.para_a_ia(self.arq), M.TITULO + "\n- Creme é sempre Higiene\n- A feira é no sábado")
         self.assertEqual([x["texto"] for x in M.esquecer(lista[0]["id"], self.arq)], ["A feira é no sábado"])
         self.assertEqual(len(M.esquecer("nao-existe", self.arq)), 1)

@@ -39,3 +39,5 @@ if _out and _src and hasattr(sys, "monitoring"):
 
     if threading.current_thread() is threading.main_thread():
         signal.signal(signal.SIGTERM, _term)
+        if hasattr(signal, "SIGBREAK"):  # no Windows, o AppServer.stop() manda o CTRL_BREAK
+            signal.signal(signal.SIGBREAK, _term)
