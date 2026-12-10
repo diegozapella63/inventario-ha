@@ -88,7 +88,7 @@ async def body(r, p):
     ha.ai_error = None
     reply["catalogo"] = json.dumps({"items": []})
     await pg.click('dialog .dlg-f [data-ct="read"]')
-    await pg.wait_for_function("(document.querySelector('dialog .dlg-b') || {}).textContent?.includes('Nenhum item encontrado')", timeout=15000)
+    await pg.wait_for_function("() => (document.querySelector('dialog .dlg-b') || {}).textContent?.includes('Nenhum item encontrado')", timeout=15000)
     r.check("Nenhum objeto encontrado. Tente uma foto mais próxima ou uma dica." in await pg.text_content("dialog .dlg-b"), "nenhum item: sugere outra foto ou uma dica")
     r.check(await pg.is_disabled('[data-ct="add"]'), "nenhum item: Adicionar desligado")
     await r.shot(pg, "catalogar-nenhum")

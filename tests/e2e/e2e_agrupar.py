@@ -49,11 +49,11 @@ async def body(r, p):
     await pg.click('#results .zone[data-zk="r:sala"] .zone-h')
     # Tipo
     await pg.click('.agrupar [data-v="tipo"]')
-    await pg.wait_for_function("document.querySelector('#results .zone h3') && document.querySelector('#results .zone h3').textContent.includes('Itens da casa')", timeout=6000)
+    await pg.wait_for_function("() => document.querySelector('#results .zone h3') && document.querySelector('#results .zone h3').textContent.includes('Itens da casa')", timeout=6000)
     r.eq([x[0] for x in await pg.evaluate(GRUPOS)], ["Itens da casa", "Imóveis", "Veículos"], "Tipo: os itens da casa e cada tipo de bem")
     # um tipo com categorias: Nenhum, Cômodo e Categoria; o Tipo de antes vira Nenhum
     await pg.select_option('[data-input="search-tipo"]', "casa")
-    await pg.wait_for_function("document.querySelectorAll('.agrupar .seg button').length === 3 && [...document.querySelectorAll('.agrupar .seg button')].some(b => b.dataset.v === 'cat')", timeout=6000)
+    await pg.wait_for_function("() => document.querySelectorAll('.agrupar .seg button').length === 3 && [...document.querySelectorAll('.agrupar .seg button')].some(b => b.dataset.v === 'cat')", timeout=6000)
     r.eq(await pg.evaluate(OPCOES), [["Cômodo", "false"], ["Categoria", "false"], ["Nenhum", "true"]], "Itens da casa: Cômodo, Categoria e Nenhum; o Tipo de antes vira Nenhum")
     await pg.click('.agrupar [data-v="cat"]')
     await pg.wait_for_selector("#results .zone .zone-h", timeout=6000)

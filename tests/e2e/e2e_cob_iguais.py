@@ -32,7 +32,7 @@ async def body(r, p):
         if "/topo/" in url:
             el2 = await f.wait_for_selector("iframe#app")
             f = await el2.content_frame()
-        await f.wait_for_function("window.abaNova && document.querySelector('#view')")
+        await f.wait_for_function("() => window.abaNova && document.querySelector('#view')")
         await f.evaluate("""() => { window.__ab = []; window.open = (u, alvo, j) => { window.__ab.push([u, alvo, j]); return null; };
             const d = document.createElement('div'); d.innerHTML = '<a id="ab1" data-caminho="/buscar"><span id="ab2">Buscar</span></a><a id="ab3" data-caminho="mais">Mais</a><a id="ab4" data-caminho="/">Agora</a><b id="ab5">nada</b>';
             document.body.append(d); }""")
@@ -76,7 +76,7 @@ async def body(r, p):
     r.eq(await f.evaluate("() => window.abaNova.endereco('/mais').replace(location.origin, '')"), "/app/b2_inv/mais", "abanova: o painel na página de cima, com outra no meio")
     # fora do Home Assistant (sem página em volta)
     await pg.goto(base + "/")
-    await pg.wait_for_function("window.abaNova")
+    await pg.wait_for_function("() => window.abaNova")
     r.eq(await pg.evaluate("() => [window.abaNova.endereco('/mais')]"), [None], "abanova: fora do Home Assistant")
     # as páginas em volta que não deixam ler (outra origem): o parent e o top que falham, o endereço que falha
     await ctx.route(f"{base}/vazio/**", lambda route: route.fulfill(status=200, content_type="text/html",

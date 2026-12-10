@@ -16,7 +16,7 @@ async def open_new(r, pg, where="#/"):
     await adicionar(pg)  # 1.138.0: o Adicionar item do alto no computador; no celular, o + da barra
     await pg.wait_for_selector("#f-name")
     if not await pg.evaluate("matchMedia('(pointer: coarse)').matches"):  # no computador, o cursor vai sozinho para o nome: espera, para não digitar antes
-        await pg.wait_for_function("document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)
+        await pg.wait_for_function("() => document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)
 
 
 async def save_and_wait(pg):
@@ -37,7 +37,7 @@ async def body(r, p):
             and await pg.input_value("#f-value") == "" and await pg.input_value("#f-cat") == "",
             "Novo item: quantidade 1, valor e categoria vazios")
     r.eq(await pg.input_value("#f-room"), "sala", "sem cômodo usado antes, vem o primeiro da casa")
-    await pg.wait_for_function("document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)
+    await pg.wait_for_function("() => document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)
     # 1.129.0 (o dono: "Tira esse salvar e adicionar outro"): só o Salvar item
     r.check(await pg.locator('[data-ed="again"]').count() == 0 and txt(await pg.text_content('[data-ed="save"]')) == "Adicionar",
             "no computador, o cursor já está no nome; só o botão Adicionar (1.129.0; 1.157.1)")

@@ -173,7 +173,7 @@ async def body(r, p):
     await pg.route(f"{r.base}/_ha_panel", lambda route: route.fulfill(
         status=200, content_type="text/html; charset=utf-8", body=HA_PANEL % r.base))
     await pg.goto(f"{r.base}/_ha_panel")
-    await pg.wait_for_function("window.subscribed === true", timeout=15000)
+    await pg.wait_for_function("() => window.subscribed === true", timeout=15000)
     r.check(True, "a tela pede as propriedades ao painel do Home Assistant")
     app = next(f for f in pg.frames if f != pg.main_frame and f.url.startswith(r.base))
     await app.wait_for_selector("#p-news", timeout=15000)

@@ -137,7 +137,7 @@ async def body(r, p):
     await pg.wait_for_selector('[data-act="backups"]')
     await pg.wait_for_timeout(400)
     await ver(pg)
-    await pg.wait_for_function("(e => e && e.title.startsWith('antes-de-restaurar-'))(document.querySelector('dialog[aria-label=\"Backups\"] .bk-lista li:nth-child(1) .ot span'))", timeout=8000)
+    await pg.wait_for_function("() => (e => e && e.title.startsWith('antes-de-restaurar-'))(document.querySelector('dialog[aria-label=\"Backups\"] .bk-lista li:nth-child(1) .ot span'))", timeout=8000)
     r.check(True, "a cópia de antes de restaurar aparece em primeiro na lista")
     hist = r.api("GET", "api/history")["history"]
     r.check(hist and hist[0]["reason"] == "restore" and hist[0]["items"] == 38, "e uma versão de antes de restaurar, com os 38 itens")
@@ -150,7 +150,7 @@ async def body(r, p):
     await t.wait_for(timeout=15000)
     created = (await t.text_content()).split("Backup salvo: ", 1)[1].strip()
     await ver(pg)
-    await pg.wait_for_function(f"(e => e && e.title === {json.dumps(created)})(document.querySelector('dialog[aria-label=\"Backups\"] .bk-lista li:nth-child(1) .ot span'))", timeout=8000)
+    await pg.wait_for_function(f"() => (e => e && e.title === {json.dumps(created)})(document.querySelector('dialog[aria-label=\"Backups\"] .bk-lista li:nth-child(1) .ot span'))", timeout=8000)
     r.check(True, f"Criar backup: o novo aparece em primeiro ({created})")
     with zipfile.ZipFile(os.path.join(share, created)) as z:
         names = z.namelist()
@@ -203,7 +203,7 @@ async def body(r, p):
     try:
         ctx, pg = await r.page(b, "cel", "light")
         await pg.goto(app.base + "#/config/dados")
-        await pg.wait_for_function("(e => e && !e.textContent.includes('Carregando'))(document.querySelector('[data-slot=backups]'))", timeout=10000)
+        await pg.wait_for_function("() => (e => e && !e.textContent.includes('Carregando'))(document.querySelector('[data-slot=backups]'))", timeout=10000)
         txt = " ".join((await pg.text_content('[data-slot="backups"]')).split())
         await r.shot(pg, "share-arquivo")
         r.check("Erro interno" not in txt, f"share/inventario sendo um arquivo: um aviso, sem Erro interno ({txt[:60]})")

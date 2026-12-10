@@ -6702,7 +6702,8 @@ class Handler(BaseHTTPRequestHandler):
     # -- respostas
     def send_bytes(self, status, body: bytes, ctype: str, headers: dict | None = None):
         cab = {**seguranca.CABECALHOS, **(headers or {})}
-        if ctype.startswith("text/html") and "Content-Security-Policy" not in cab:
+        # o 304 vem sem corpo: a CSP dele seria sem os hashes, e o navegador troca a guardada por ela (o script do tema parava)
+        if ctype.startswith("text/html") and status != 304 and "Content-Security-Policy" not in cab:
             cab["Content-Security-Policy"] = seguranca.csp(body)
         if ctype.startswith(("text/", "application/javascript", "application/json", "image/svg+xml")):
             cab.setdefault("Vary", "Accept-Encoding")  # a resposta muda com o Accept-Encoding, comprimida ou não
@@ -6902,7 +6903,8 @@ class Handler(BaseHTTPRequestHandler):
             body = html.encode("utf-8")
             etag = f'W/"{len(body):x}-{zlib.crc32(body):x}"'
             if self.headers.get("If-None-Match") == etag:
-                return self.send_bytes(304, b"", MIME[".html"], {"Cache-Control": "no-cache", "ETag": etag})
+                return self.send_bytes(304, b"", MIME[".html"], {"Cache-Control": "no-cache", "ETag": etag,
+                                                                 "Content-Security-Policy": seguranca.csp(body)})
             return self.send_bytes(200, body, MIME[".html"], {"Cache-Control": "no-cache", "ETag": etag})
         m = re.fullmatch(r"/(photos|thumbs)/([^/]+)", path)
         if m:

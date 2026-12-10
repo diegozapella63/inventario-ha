@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.168.15
+
+- O tema e a cor do app ficam depois de recarregar a página. Antes, ao voltar ao app, a tela podia abrir no tema claro e na cor de início.
+
 ## 1.168.14
 
 - O número de um item não volta mais depois do **Começar do zero**, de apagar um cômodo ou de restaurar uma versão. Antes, um item novo podia ganhar o número de um antigo e herdar as tarefas do ResolvIA e as novidades dele.

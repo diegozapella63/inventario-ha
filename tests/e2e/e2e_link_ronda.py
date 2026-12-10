@@ -13,7 +13,7 @@ async def body(r, p):
     await ctx.add_init_script("window.INV_TESTE = true")
     await r.open(pg, "#/", "body")
     await pg.reload()
-    await pg.wait_for_function("typeof window.__haOpen === 'function'")
+    await pg.wait_for_function("() => typeof window.__haOpen === 'function'")
     sala = r.data()["rooms"][0]
 
     await pg.evaluate("(p) => window.__haOpen(p)", "/comodo/" + quote(sala["name"].upper()))
@@ -32,9 +32,9 @@ async def body(r, p):
 
     r.app.request("PUT", "api/settings", {"consumiveis": True})
     await pg.reload()
-    await pg.wait_for_function("typeof window.__haOpen === 'function'")
+    await pg.wait_for_function("() => typeof window.__haOpen === 'function'")
     await pg.evaluate("window.__haOpen('/consumiveis')")
-    await pg.wait_for_function("location.hash === '#/consumiveis'")
+    await pg.wait_for_function("() => location.hash === '#/consumiveis'")
     r.check(True, "com os consumíveis ligados: abre a tela deles")
     await ctx.close()
     await b.close()

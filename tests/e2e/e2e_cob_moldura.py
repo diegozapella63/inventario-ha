@@ -7,7 +7,7 @@ from e2e_lib import main
 async def body(r, p):
     r.start(search=False)
     b = await r.browser(p)
-    ctx, pg = await r.page(b, "pc", "light", user="Ana Souza")
+    ctx, pg = await r.page(b, "pc", "light", user="Ana Souza", sem_csp=True)
     await r.por_dentro(pg, "#/", ".tag, .welcome, #view .empty, .sec")
 
     async def js(expr, arg=None):
@@ -145,7 +145,7 @@ async def body(r, p):
          [True] * 10, "itemRow em cada jeito e roomRow sem total")
 
     # a animação do Agora na primeira vez (sem o reduzir movimento)
-    ctx2, pg2 = await r.page(b, "cel", "dark", motion="no-preference")
+    ctx2, pg2 = await r.page(b, "cel", "dark", motion="no-preference", sem_csp=True)
     await r.open(pg2, "#/", ".sec, .welcome, #view .empty")
     r.check(True, "o Agora com a animação da etiqueta")
     await ctx2.close()

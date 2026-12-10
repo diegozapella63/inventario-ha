@@ -40,11 +40,11 @@ async def body(r, p):
 
     # -- Tirar da venda e o Desfazer
     await pg.click('dialog.sheet [data-act="venda-tirar"]')
-    await pg.wait_for_function("[...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Fora da venda'))", timeout=4000)
+    await pg.wait_for_function("() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Fora da venda'))", timeout=4000)
     r.check(True, "o aviso diz Fora da venda")
     r.check(not r.item_named("Smart TV 55 polegadas").get("sale"), "o Tirar da venda tira")
     await pg.locator(".toast", has_text="Fora da venda").locator("button").click()
-    await pg.wait_for_function("document.querySelector('dialog.sheet [data-act=\"venda-tirar\"]')")
+    await pg.wait_for_function("() => document.querySelector('dialog.sheet [data-act=\"venda-tirar\"]')")
     r.eq(r.item_named("Smart TV 55 polegadas")["sale"].get("price"), 2000, "o Desfazer põe de volta, com o preço pedido")
 
     # -- Vendido sem o GerencIA, com a Outra data

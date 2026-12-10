@@ -95,7 +95,7 @@ async def body(r, p):
     ha.states = [s for s in ha.states if s["entity_id"] != "stt.faster_whisper"]
     await r.open(pg, "#/config/integracoes", ".more-tabs")
     await pg.click('[data-act="voice-refresh"]')
-    await pg.wait_for_function("(document.querySelector('[data-slot=voice-panel]') || {}).textContent?.includes('não foi encontrado')", timeout=10000)
+    await pg.wait_for_function("() => (document.querySelector('[data-slot=voice-panel]') || {}).textContent?.includes('não foi encontrado')", timeout=10000)
     st = " ".join((await pg.text_content('[data-slot="voice-panel"] .ot span:not(.status)')).split())
     r.eq(st, "Transcreve com Home Assistant Cloud. O escolhido não foi encontrado: usando o automático.", "a escolhida sumiu: avisa e usa o automático")
     await speak()

@@ -104,7 +104,7 @@ async def body(r, p):
     before = await pg.locator("#view .irow").count()
     r.api("POST", "api/items", {"name": "Rede de descanso", "room": "varanda", "value": 180})
     await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    await pg.wait_for_function(f"document.querySelectorAll('#view .irow').length === {before + 1}", timeout=5000)
+    await pg.wait_for_function(f"() => document.querySelectorAll('#view .irow').length === {before + 1}", timeout=5000)
     r.check(True, "voltar para o app traz o que outro aparelho cadastrou")
     # com o editor aberto, não atrapalha: atualiza depois de fechar
     await e2e_lib.adicionar(pg)
@@ -118,7 +118,7 @@ async def body(r, p):
     await pg.click('[data-r="descartar"]')  # 1.121.0: «Salvar as mudanças?» › Descartar
     await pg.wait_for_timeout(300)
     await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    await pg.wait_for_function(f"document.querySelectorAll('#view .irow').length === {before + 2}", timeout=5000)
+    await pg.wait_for_function(f"() => document.querySelectorAll('#view .irow').length === {before + 2}", timeout=5000)
     r.check(True, "e depois de fechar, atualiza")
     await ctx.close()
 

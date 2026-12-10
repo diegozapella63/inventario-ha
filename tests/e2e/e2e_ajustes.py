@@ -150,7 +150,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "cel", "light")
     await r.open(pg, "#/config/integracoes", ".more-tabs")
     await pg.click('[data-act="voice-refresh"]')
-    await pg.wait_for_function("(e => e && e.textContent.includes('Sem fala para texto'))(document.querySelector('[data-slot=voice-panel] .status'))", timeout=10000)
+    await pg.wait_for_function("() => (e => e && e.textContent.includes('Sem fala para texto'))(document.querySelector('[data-slot=voice-panel] .status'))", timeout=10000)
     r.check("Assistentes de voz" in await pg.text_content('[data-slot="voice-panel"]'), "sem fala para texto: diz onde configurar")
     passos = await pg.evaluate("[...document.querySelectorAll('#p-voice .steps-box .steps li')].map(l => l.textContent)")
     r.check((await pg.text_content("#p-voice .steps-box > b")) == "Como configurar" and len(passos) == 3 and passos[0] == "Com o Home Assistant Cloud, a fala para texto já vem pronta."
@@ -199,7 +199,7 @@ async def body(r, p):
         await r.shot(pg, "cor-do-dia-320", full_page=True)
         await pg.set_viewport_size({"width": 384, "height": 854})
         await ctx.clock.fast_forward("02:00")  # passa da meia-noite com o app aberto
-        await pg.wait_for_function("document.documentElement.dataset.accent === 'verde'", timeout=5000)
+        await pg.wait_for_function("() => document.documentElement.dataset.accent === 'verde'", timeout=5000)
         r.eq([await pg.evaluate(ACC), await pg.evaluate(CHECKED)], ["verde", "verde"], "passou da meia-noite: a cor do dia seguinte, sem recarregar")
         # 1.45.1: Sistema no lugar de Automático, igual em todos os apps da família
         r.eq(await pg.locator('[data-act="theme"]').all_inner_texts(), ["Sistema", "Claro", "Escuro"], "o Tema: Sistema, Claro e Escuro")
@@ -266,7 +266,7 @@ async def body(r, p):
         r.eq(await pg.evaluate(ACC), "laranja", "cor escolhida antes (Coral): vale a do dia (13 de novembro: Laranja)")
         r.eq(r.data()["settings"]["accent_daily"], True, "a casa fica com a Cor do dia")
         await ctx.clock.fast_forward("02:00")
-        await pg.wait_for_function("document.documentElement.dataset.accent !== 'laranja'", timeout=5000)
+        await pg.wait_for_function("() => document.documentElement.dataset.accent !== 'laranja'", timeout=5000)
         r.eq(await pg.evaluate(ACC), "ouro", "14 de novembro: depois do Laranja, o Ouro de novo (11 cores; o Grafite fica de fora)")
         await r.open(pg, "#/config/aparencia", ".more-tabs")
         r.check(await pg.get_by_role("switch", name="Cor do dia").is_checked() and await pg.evaluate(CHECKED) == "ouro", "na Aparência, ligada e com o Ouro marcado")

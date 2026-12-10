@@ -66,7 +66,7 @@ async def body(r, p):
     await pg.press("dialog.chat textarea", "Shift+Enter")
     r.eq(await pg.input_value("dialog.chat textarea"), "e o mais barato?\n", "Shift+Enter quebra a linha")
     await pg.press("dialog.chat textarea", "Enter")
-    await pg.wait_for_function("document.querySelectorAll('dialog.chat .msg.ai:not(.typing)').length === 2", timeout=15000)
+    await pg.wait_for_function("() => document.querySelectorAll('dialog.chat .msg.ai:not(.typing)').length === 2", timeout=15000)
     r.check("Pessoa: Qual o item mais caro daqui?" in asked[-1] and "Pessoa: e o mais barato?" in asked[-1], "a conversa anterior vai junto")
     r.eq(await pg.input_value("dialog.chat textarea"), "", "o campo limpa depois de enviar")
     r.check(await pg.is_visible("[data-new]"), "Nova conversa aparece")
@@ -156,7 +156,7 @@ async def body(r, p):
     chooser = await fc.value
     r.check(chooser.is_multiple(), "Escolher arquivo: vários de uma vez")
     await chooser.set_files(files=[{"name": "a.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 a"}, {"name": "b.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 b"}])
-    await pg.wait_for_function("document.querySelectorAll('dialog.chat .chat-prev').length === 3")
+    await pg.wait_for_function("() => document.querySelectorAll('dialog.chat .chat-prev').length === 3")
     r.eq(await pg.evaluate("[...document.querySelectorAll('dialog.chat .chat-prev > span:not(.chat-pdf)')].map(x => x.textContent.trim())"), ["etiqueta.png", "a.pdf", "b.pdf"], "os PDFs junto com a foto")
     for _ in range(2):
         await pg.click('dialog.chat [data-file-rm="1"]')
@@ -176,7 +176,7 @@ async def body(r, p):
     }"""
     r.check(not await pg.evaluate(colar, ["texto"]), "colar só texto: a caixa recebe")
     r.check(await pg.evaluate(colar, ["foto", "pdf"]), "colar uma foto e um PDF: anexa")
-    await pg.wait_for_function("document.querySelectorAll('dialog.chat .chat-prev').length === 3")
+    await pg.wait_for_function("() => document.querySelectorAll('dialog.chat .chat-prev').length === 3")
     r.eq(await pg.evaluate("[...document.querySelectorAll('dialog.chat .chat-prev > span:not(.chat-pdf)')].map(x => x.textContent.trim())"), ["etiqueta.png", "image.png", "colado.pdf"], "os colados depois da foto")
     for _ in range(2):
         await pg.click('dialog.chat [data-file-rm="1"]')
@@ -184,7 +184,7 @@ async def body(r, p):
     r.eq(await pg.locator("dialog.chat .chat-falar2").count(), 0, "escrevendo, só o Enviar")
     ha.ai_reply = lambda kind, payload: (asked.append(payload.get("instructions", "")), f"Diz 220 V. ({len(payload.get('attachments') or [])} arquivo)")[1]
     await pg.press("dialog.chat textarea", "Enter")
-    await pg.wait_for_function("document.querySelectorAll('dialog.chat .msg.ai:not(.typing)').length === 3", timeout=15000)
+    await pg.wait_for_function("() => document.querySelectorAll('dialog.chat .msg.ai:not(.typing)').length === 3", timeout=15000)
     r.eq(await pg.evaluate("[...document.querySelectorAll('dialog.chat .msg.me .msg-arq')].map(x => x.textContent.trim())"), ["etiqueta.png"], "o nome do arquivo na pergunta")
     r.check("Diz 220 V. (1 arquivo)" in (await pg.evaluate(MSGS))[-1][1], "a foto foi junto para a IA")
     r.check("Pessoa: [mandou etiqueta.png] o que diz?" in asked[-1], "a IA sabe que a pessoa mandou um arquivo")
@@ -226,7 +226,7 @@ async def body(r, p):
     await r.shot(pg, "erro")
     ha.ai_error = None
     await pg.click("[data-retry]")
-    await pg.wait_for_function("!document.querySelector('dialog.chat .msg.err') && document.querySelectorAll('dialog.chat .msg.ai:not(.typing)').length === 2", timeout=15000)
+    await pg.wait_for_function("() => !document.querySelector('dialog.chat .msg.err') && document.querySelectorAll('dialog.chat .msg.ai:not(.typing)').length === 2", timeout=15000)
     r.check(True, "Tentar de novo pergunta outra vez")
     await pg.click("dialog.chat [data-x]")
     await pg.wait_for_timeout(300)
@@ -275,7 +275,7 @@ async def body(r, p):
     await pg.wait_for_selector("dialog.chat [data-mic].on", timeout=8000)
     await pg.wait_for_timeout(900)
     await pg.click("dialog.chat [data-mic]")
-    await pg.wait_for_function("[...document.querySelectorAll('dialog.chat .msg.me')].some(m => m.textContent.includes('quantos itens tem a cozinha'))", timeout=15000)
+    await pg.wait_for_function("() => [...document.querySelectorAll('dialog.chat .msg.me')].some(m => m.textContent.includes('quantos itens tem a cozinha'))", timeout=15000)
     r.check(True, "ditar: o que foi falado vira a pergunta")
     await ctx.close()
 
@@ -290,7 +290,7 @@ async def body(r, p):
     r.check(abs((g[0] + g[2]) / 2 - g[1]) <= 2 and g[2] <= 561 and abs(g[3] - g[4]) <= 2, f"1.122.0: no computador, na lateral direita, da altura da tela ({g})")
     r.eq((await pg.text_content(".chat-ctx")).strip(), "Sobre a busca “geladeira”", "da busca, a conversa é sobre a busca")
     try:
-        await pg.wait_for_function("document.activeElement && document.activeElement.matches('dialog.chat textarea')", timeout=2000)
+        await pg.wait_for_function("() => document.activeElement && document.activeElement.matches('dialog.chat textarea')", timeout=2000)
         focused = True
     except Exception:  # noqa: BLE001
         focused = False
@@ -300,7 +300,7 @@ async def body(r, p):
     achados = await pg.evaluate("document.querySelectorAll('#results .ilist > li').length")
     await pg.fill("dialog.chat textarea", "quanto vale isso?")
     await pg.click('dialog.chat button[type="submit"]')  # no celular, quem envia é o botão
-    await pg.wait_for_function("document.querySelectorAll('dialog.chat .msg.ai:not(.typing)').length === 1", timeout=15000)
+    await pg.wait_for_function("() => document.querySelectorAll('dialog.chat .msg.ai:not(.typing)').length === 1", timeout=15000)
     r.check(f'Busca na tela "geladeira": {achados} {"item" if achados == 1 else "itens"}' in asked[-1] and "Geladeira frost free inox" in asked[-1],
             f"a IA recebe a busca como a tela achou ({achados})")
     await ctx.close()

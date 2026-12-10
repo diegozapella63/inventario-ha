@@ -139,7 +139,7 @@ async def body(r, p):
     # -- cancelar no meio do envio de um arquivo grande: pergunta; Continuar segue; Cancelar importação para
     delay["s"] = 1.5
     await choose(big_photos)
-    await pg.wait_for_function("(e => e && e.textContent.includes('enviando'))(document.querySelector('[data-st]'))", timeout=10000)
+    await pg.wait_for_function("() => (e => e && e.textContent.includes('enviando'))(document.querySelector('[data-st]'))", timeout=10000)
     await pg.click(f"{IMPORT_DLG} [data-x]")
     ask = pg.locator('dialog[aria-label="Cancelar a importação?"]')
     await ask.wait_for(timeout=4000)
@@ -160,7 +160,7 @@ async def body(r, p):
     await choose(b2, b1)
     await confirm_replace()
     await pg.click('[data-r="1"]')
-    await pg.wait_for_function("(e => e && e.textContent.startsWith('Arquivo 2 de 2: enviando'))(document.querySelector('[data-st]'))", timeout=20000)
+    await pg.wait_for_function("() => (e => e && e.textContent.startsWith('Arquivo 2 de 2: enviando'))(document.querySelector('[data-st]'))", timeout=20000)
     await pg.click(f"{IMPORT_DLG} [data-x]")
     await ask.wait_for(timeout=4000)
     r.eq(" ".join((await ask.locator(".dlg-b").inner_text()).split()), "O envio para no ponto em que está. Os arquivos que já terminaram continuam importados.",

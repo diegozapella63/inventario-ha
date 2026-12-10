@@ -66,7 +66,7 @@ async def body(r, p):
     async with pg.expect_file_chooser() as fc:
         await pg.click('[data-re="upload"]')
     await (await fc.value).set_files(os.path.join(helpers.FIXTURE, "photos", "lavanderia-1.jpg"))
-    await pg.wait_for_function("document.querySelectorAll('dialog .phs .ph img, dialog .re-photos img').length > 0 || document.querySelectorAll('dialog img').length > 0", timeout=10000)
+    await pg.wait_for_function("() => document.querySelectorAll('dialog .phs .ph img, dialog .re-photos img').length > 0 || document.querySelectorAll('dialog img').length > 0", timeout=10000)
     await pg.click('[data-re="save"]')
     await pg.wait_for_timeout(800)
     room = next(x for x in r.data()["rooms"] if x["id"] == "area-de-servico")

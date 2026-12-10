@@ -20,7 +20,7 @@ async def main_src(pg):
 async def back_to_sheet(pg):
     """Fecha a janela de cima (Esc) e espera a ficha ser a única aberta."""
     await pg.keyboard.press("Escape")
-    await pg.wait_for_function("document.querySelectorAll('dialog[open]').length === 1 && document.querySelector('dialog.sheet[open]')", timeout=4000)
+    await pg.wait_for_function("() => document.querySelectorAll('dialog[open]').length === 1 && document.querySelector('dialog.sheet[open]')", timeout=4000)
 
 
 async def body(r, p):

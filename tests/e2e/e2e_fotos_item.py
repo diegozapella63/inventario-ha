@@ -36,7 +36,7 @@ def jpg(name):
 
 
 async def photos_settled(pg, n, timeout=15000):
-    await pg.wait_for_function(f"document.querySelectorAll('[data-slot=photos] .ph img').length === {n} && !document.querySelector('[data-slot=photos] .ph.loading')", timeout=timeout)
+    await pg.wait_for_function(f"() => document.querySelectorAll('[data-slot=photos] .ph img').length === {n} && !document.querySelector('[data-slot=photos] .ph.loading')", timeout=timeout)
 
 
 async def toast_text(pg, timeout=4000):
@@ -133,13 +133,13 @@ async def body(r, p):
     r.eq(len(await pg.evaluate(SRCS)), 0, "escolher um .txt não vira foto")
     await pg.evaluate(PASTE, [["estragada.jpg", "image/jpeg", None, "isto não é um JPG"]])
     t = await toast_text(pg)
-    await pg.wait_for_function("!document.querySelector('[data-slot=photos] .ph.loading')", timeout=8000)
+    await pg.wait_for_function("() => !document.querySelector('[data-slot=photos] .ph.loading')", timeout=8000)
     r.check("Não deu para abrir esta imagem" in t and len(await pg.evaluate(SRCS)) == 0, f"JPG estragado: aviso e nenhuma foto ({t})")
     await pg.wait_for_selector(".toast", state="detached", timeout=10000)
     await pg.evaluate(PASTE, [["IMG_0001.HEIC", "image/heic", None, "ftypheic"]])
     t = await toast_text(pg)
     r.check("HEIC" in t, f"foto em HEIC: diz o que fazer ({t})")
-    await pg.wait_for_function("!document.querySelector('[data-slot=photos] .ph.loading')", timeout=8000)
+    await pg.wait_for_function("() => !document.querySelector('[data-slot=photos] .ph.loading')", timeout=8000)
     await pg.wait_for_selector(".toast", state="detached", timeout=10000)
 
     # -- limite de 12
@@ -166,7 +166,7 @@ async def body(r, p):
     await pg.click('[data-act="room-edit"][data-room="garagem"]')
     await pg.wait_for_selector("#re-name")
     await pg.evaluate(PASTE, [jpg("lavanderia-1.jpg")])
-    await pg.wait_for_function("document.querySelectorAll('[data-slot=rphotos] .rph img').length === 1", timeout=10000)
+    await pg.wait_for_function("() => document.querySelectorAll('[data-slot=rphotos] .rph img').length === 1", timeout=10000)
     await pg.click('[data-re="save"]')
     await pg.wait_for_selector("#re-name", state="detached", timeout=5000)
     r.eq(len(next(x for x in r.data()["rooms"] if x["id"] == "garagem")["photos"]), 1, "colar em Editar cômodo adiciona a foto ao cômodo")

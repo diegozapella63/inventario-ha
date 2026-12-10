@@ -39,7 +39,7 @@ async def body(r, p):
         async with pg.expect_file_chooser() as fc:
             await pg.click('[data-ed="upload"]')
         await (await fc.value).set_files(path)
-        await pg.wait_for_function(f"document.querySelectorAll('[data-slot=photos] .ph img').length > {n}", timeout=10000)
+        await pg.wait_for_function(f"() => document.querySelectorAll('[data-slot=photos] .ph img').length > {n}", timeout=10000)
 
     async def run_ai():
         """Preencher com IA e espera terminar (o botão volta depois do "Lendo")."""

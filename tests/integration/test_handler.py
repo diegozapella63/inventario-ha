@@ -93,7 +93,9 @@ class Tela(HandlerCase):
         self.assertIn("frame-ancestors 'self'", h.get("Content-Security-Policy", ""))
         # o script que pinta a cor antes de carregar roda pelo hash (seguranca.py), nunca pelo 'unsafe-inline'
         self.assertIn("script-src 'self' 'sha256-", h.get("Content-Security-Policy", ""))
-        self.assertEqual(self.app.get("/", headers={"If-None-Match": h["ETag"]})[0], 304)
+        st304, h304, _ = self.app.get("/", headers={"If-None-Match": h["ETag"]})
+        # o 304 leva a mesma CSP: o navegador troca a guardada pela do 304, e sem o hash o script do tema não rodava
+        self.assertEqual((st304, h304.get("Content-Security-Policy")), (304, h["Content-Security-Policy"]))
         st2, h2, _ = self.app.get("style.css")
         self.assertEqual(self.app.get("style.css", headers={"If-None-Match": h2["ETag"]})[0], 304)
         stgz, hgz, raw = self.app.get("style.css", headers={"Accept-Encoding": "gzip"})

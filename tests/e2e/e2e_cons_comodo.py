@@ -59,7 +59,7 @@ async def body(r, p):
     r.eq(await pg.locator('#f-usado .pk.on').count(), 2, "dois marcados")
     await r.shot(pg, "editor-comodos")
     await pg.click('[data-ed="save"]')
-    await pg.wait_for_function("document.querySelector('[data-slot=\"usado-em\"]') && document.querySelector('[data-slot=\"usado-em\"]').textContent.includes('Quarto')", timeout=5000)
+    await pg.wait_for_function("() => document.querySelector('[data-slot=\"usado-em\"]') && document.querySelector('[data-slot=\"usado-em\"]').textContent.includes('Quarto')", timeout=5000)
     r.eq(txt(await pg.text_content('[data-slot="usado-em"]')), "Cozinha, Quarto", "a ficha diz os dois")
     r.eq(await pg.locator('[data-slot="usado-em"] a').count(), 2, "cada cômodo é um link")
     r.eq(next(i for i in r.data()["items"] if i["id"] == iid).get("usedIn"), ["cozinha", "quarto"], "os cômodos ficam gravados no consumível")

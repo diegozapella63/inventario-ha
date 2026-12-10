@@ -18,7 +18,7 @@ async def body(r, p):
     # -- da busca aos resultados
     await r.open(pg, "#/buscar", ".sbar")
     await pg.fill('[data-input="search-q"]', "polegadas")
-    await pg.wait_for_function("document.querySelectorAll('#results .irow').length === 3")
+    await pg.wait_for_function("() => document.querySelectorAll('#results .irow').length === 3")
     nomes = await pg.evaluate("[...document.querySelectorAll('#results .irow')].map((a) => (a.querySelector('b, .nm, .iname') || a).textContent.trim())")
     await pg.focus('[data-input="search-q"]')
     await pg.keyboard.press("ArrowDown")

@@ -1,7 +1,7 @@
 """Câmera dentro do app (como no ResolvIA): no app do Home Assistant no Android abre a câmera na tela; no navegador do celular, a do aparelho."""
 from e2e_lib import ANDROID_APP_UA, ANDROID_CHROME_UA, main
 
-VIDEO_ON = "(() => { const v = document.querySelector('dialog.camera video'); return v && v.videoWidth > 0; })()"
+VIDEO_ON = "() => { const v = document.querySelector('dialog.camera video'); return v && v.videoWidth > 0; }"
 NO_MEDIA = "Object.defineProperty(navigator, 'mediaDevices', {value: undefined, configurable: true})"
 
 
@@ -49,7 +49,7 @@ async def body(r, p):
     await r.shot(pg, "camera-duas")
     await pg.click('[data-cam="done"]')
     await pg.wait_for_selector("dialog.camera", state="detached")
-    await pg.wait_for_function("document.querySelectorAll('.phs .ph img').length === 2", timeout=10000)
+    await pg.wait_for_function("() => document.querySelectorAll('.phs .ph img').length === 2", timeout=10000)
     r.check(True, "as duas fotos entram no item")
     await pg.click('[data-ed="camera"]')
     await pg.wait_for_selector("dialog.camera")

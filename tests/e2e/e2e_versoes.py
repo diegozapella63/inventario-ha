@@ -23,7 +23,7 @@ async def body(r, p):
     async def versions():
         await r.open(pg, "#/config/dados", ".more-tabs")
         await pg.click('[data-act="versions"]')
-        await pg.wait_for_function(f"(e => e && !e.textContent.includes('Carregando'))(document.querySelector('{DLG} [data-slot=versions]'))", timeout=8000)
+        await pg.wait_for_function(f"() => (e => e && !e.textContent.includes('Carregando'))(document.querySelector('{DLG} [data-slot=versions]'))", timeout=8000)
         return await pg.evaluate(ROWS)
 
     async def restore(i, items):

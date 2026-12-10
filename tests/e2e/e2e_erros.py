@@ -103,7 +103,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "pc", "light", accent="verde")
     await r.open(pg, "#/c/lavanderia", ".rhead")
     await e2e_lib.adicionar(pg)
-    await pg.wait_for_function("document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)  # o cursor vai sozinho para o nome
+    await pg.wait_for_function("() => document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)  # o cursor vai sozinho para o nome
     await pg.fill("#f-name", "Varal de chão")
     await pg.fill("#f-details", "Dobrável, de alumínio")
     await pg.select_option("#f-cat", "utilidades")
@@ -143,13 +143,13 @@ async def body(r, p):
     await pg.unroute("**/api/items/*", h)
     await pg.fill("#f-value", "2.000.000.000")
     await pg.click('[data-ed="save"]')
-    await pg.wait_for_function("document.querySelector('[data-slot=formerr]').textContent.includes('intervalo')", timeout=5000)
+    await pg.wait_for_function("() => document.querySelector('[data-slot=formerr]').textContent.includes('intervalo')", timeout=5000)
     r.check(txt(await pg.text_content('[data-slot="formerr"]')) == "Valor fora do intervalo permitido." and await pg.input_value("#f-value") == "2.000.000.000",
             "valor que o servidor recusa: a mensagem do servidor, e o valor fica para corrigir")
     await pg.fill("#f-value", "150")
     r.api("DELETE", f"api/items/{it['id']}")
     await pg.click('[data-ed="save"]')
-    await pg.wait_for_function("document.querySelector('[data-slot=formerr]').textContent.includes('não existe mais')", timeout=5000)
+    await pg.wait_for_function("() => document.querySelector('[data-slot=formerr]').textContent.includes('não existe mais')", timeout=5000)
     r.check(await pg.input_value("#f-name") == "Varal de chão grande", "item excluído em outro aparelho: avisa que não existe mais, sem apagar o que foi digitado")
     await pg.click('[data-ed="cancel"] >> nth=0')
     await pg.click('[data-r="descartar"]')  # 1.121.0: «Salvar as mudanças?» › Descartar
@@ -172,7 +172,7 @@ async def body(r, p):
     n_err = await pg.locator(".toast.err").count()
     await pg.click('dialog.sheet [data-act="item-delete"]')
     await pg.click('[data-r="1"]')
-    await pg.wait_for_function(f"document.querySelectorAll('.toast.err').length > {n_err}", timeout=5000)
+    await pg.wait_for_function(f"() => document.querySelectorAll('.toast.err').length > {n_err}", timeout=5000)
     r.check(await pg.locator("dialog.sheet[open]").count() == 1 and any(i["id"] == "lav-002" for i in r.data()["items"]),
             "Excluir com erro: aviso, a ficha fica e o item também")
     await pg.unroute("**/api/items/lav-002", h)
@@ -208,7 +208,7 @@ async def body(r, p):
         await pg.click('[data-ed="upload"]')
     await (await fc.value).set_files(os.path.join(helpers.FIXTURE, "photos", "sala-1.jpg"))
     await pg.locator(".toast.err", has_text="Erro 500").wait_for(timeout=8000)
-    await pg.wait_for_function("!document.querySelector('[data-slot=photos] .ph.loading')", timeout=5000)
+    await pg.wait_for_function("() => !document.querySelector('[data-slot=photos] .ph.loading')", timeout=5000)
     r.eq(await pg.locator("[data-slot=photos] .ph img").count(), 0, "foto que não subiu: aviso, e o lugar dela some")
     await pg.unroute("**/api/photos", h)
     await ctx.close()

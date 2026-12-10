@@ -7,7 +7,7 @@ from e2e_lib import main
 async def body(r, p):
     r.start(search=False)
     b = await r.browser(p)
-    ctx, pg = await r.page(b, "cel", "dark")
+    ctx, pg = await r.page(b, "cel", "dark", sem_csp=True)
     await r.por_dentro(pg, "#/", ".tag, .welcome, #view .empty, .sec")
 
     async def js(expr, arg=None):

@@ -178,7 +178,7 @@ async def body(r, p):
     merc = next(a for a in r.api("GET", "api/news")["apps"]["lista"] if a["pacote"] == "com.exemplo.mercadinho")
     r.eq((merc["res"]["news"]["novidades"], merc["res"]["news"]["apagadas"] > 0), ([], True), "gravado no servidor")
     await pg.click("dialog.modal [data-again]")
-    await pg.wait_for_function("!document.querySelector('dialog.modal .wbusy')", timeout=15000)
+    await pg.wait_for_function("() => !document.querySelector('dialog.modal .wbusy')", timeout=15000)
     r.eq(await pg.locator("dialog.modal .news li").count(), 0, "buscar de novo: as apagadas não voltam")
     await pg.click("dialog.modal [data-x]")
 

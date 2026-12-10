@@ -14,7 +14,7 @@ async def body(r, p):
                               "Lâmpada Exemplo", "Pasta Exemplo", "Cera Exemplo")):
         r.app.request("POST", "api/items", {"room": area["room"]["id"], "name": nome, "dur": 30 + i})
     b = await r.browser(p)
-    ctx, pg = await r.page(b, "cel", "dark")
+    ctx, pg = await r.page(b, "cel", "dark", sem_csp=True)
     await r.por_dentro(pg, "#/pesquisas/novidades", '[data-slot="news-list"]')
     r.check(await pg.evaluate(INV_FAKE), "a API trocada por dentro")
 

@@ -29,7 +29,7 @@ async def body(r, p):
 
     async def abrir(tipo):
         await pg.evaluate("(u) => abrir(u)", f"./?novo={tipo}&janela=1")
-        await pg.wait_for_function("msgs.some((m) => m.novo === 'pronto' || m.novo === 'fechou')", timeout=15000)
+        await pg.wait_for_function("() => msgs.some((m) => m.novo === 'pronto' || m.novo === 'fechou')", timeout=15000)
         return next(f for f in pg.frames if "janela=1" in f.url)
 
     async def msgs():
@@ -51,7 +51,7 @@ async def body(r, p):
     await r.shot(pg, "janela-bem")
     await q.fill("#f-name", "Bicicleta de exemplo")
     await q.click('dialog[open] [data-ed="save"]')
-    await pg.wait_for_function("msgs.some((m) => m.novo === 'salvo')")
+    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'salvo')")
     await pg.wait_for_timeout(300)
     r.eq([m for m in await msgs() if m["novo"] != "pronto"], [{"origem": origem, "novo": "salvo", "tipo": "bem", "nome": "Bicicleta de exemplo"}],
          "salvo, com o nome, e nenhum fechou depois")
@@ -72,7 +72,7 @@ async def body(r, p):
     r.eq(await q.evaluate("document.querySelectorAll('dialog[open]').length"), 1, "e a janela continua aberta")
     q2 = await abrir("consumivel")  # a janela de antes, mudada, vai embora com o quadro
     await pg.evaluate("ordem({novo: 'fechar'})")
-    await pg.wait_for_function("msgs.some((m) => m.novo === 'fechou')")
+    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'fechou')")
     r.eq([m for m in await msgs() if m["novo"] != "pronto"], [{"origem": origem, "novo": "fechou", "tipo": "consumivel"}], "fechar sem mudança: fecha e diz fechou")
     r.eq(await q2.evaluate("document.querySelectorAll('dialog[open]').length"), 0, "sem a pergunta")
 
@@ -83,7 +83,7 @@ async def body(r, p):
     await q.wait_for_selector("dialog.sair[open]")
     r.check(not any(m["novo"] == "fechou" for m in await msgs()), "com mudança, a pergunta «Salvar as mudanças?», sem fechar ainda")
     await pg.evaluate("ordem({novo: 'fechar'})")
-    await pg.wait_for_function("msgs.some((m) => m.novo === 'fechou')")
+    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'fechou')")
     r.eq(await q.evaluate("document.querySelectorAll('dialog[open]').length"), 0, "a ordem de novo, com a pergunta aberta: fecha sem salvar")
     r.check(not r.item_named("Abajur de teste"), "nada gravado")
     # a ordem que não vem da página em volta não vale (o próprio quadro mandando)
@@ -92,7 +92,7 @@ async def body(r, p):
     await pg.wait_for_timeout(400)
     r.eq(await q.evaluate("document.querySelectorAll('dialog[open]').length"), 1, "só a página em volta manda fechar")
     await q.click('dialog[open] .dlg-h [data-ed="cancel"]')
-    await pg.wait_for_function("msgs.some((m) => m.novo === 'fechou')")
+    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'fechou')")
     r.check(True, "o X fecha e diz fechou")
     r.eq(await pg.evaluate("history.length"), hist, "nenhuma entrada no histórico em nenhuma das janelas")
 
@@ -106,13 +106,13 @@ async def body(r, p):
     r.eq(await q.evaluate("[...document.querySelectorAll('dialog[open]')].map((d) => d.classList.contains('janela-pagina'))"), [True], "o preço, também na página toda")
     r.check(not any(m["novo"] in ("salvo", "fechou") for m in await msgs()), "trocar de janela não avisa nada")
     await q.click("dialog[open] [data-ok]")
-    await pg.wait_for_function("msgs.some((m) => m.novo === 'salvo' || m.novo === 'fechou')")
+    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'salvo' || m.novo === 'fechou')")
     await pg.wait_for_timeout(300)
     r.eq([m for m in await msgs() if m["novo"] != "pronto"], [{"origem": origem, "novo": "salvo", "tipo": "venda", "nome": nome}], "salvo, com o nome do item à venda")
     r.check(bool((r.item_named(nome) or {}).get("sale")), "à venda de verdade")
     q = await abrir("venda")
     await pg.evaluate("ordem({novo: 'fechar'})")
-    await pg.wait_for_function("msgs.some((m) => m.novo === 'fechou')")
+    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'fechou')")
     r.eq([m for m in await msgs() if m["novo"] != "pronto"], [{"origem": origem, "novo": "fechou", "tipo": "venda"}], "fechar na escolha do item: fechou")
     r.eq(await pg.evaluate("history.length"), hist, "nenhuma entrada no histórico no Pôr à venda")
 
@@ -120,11 +120,11 @@ async def body(r, p):
     q = await abrir("comodo")
     r.eq((await q.text_content("dialog[open] .dlg-h h2")).strip(), "Novo cômodo", "Novo cômodo")
     await pg.evaluate("abrir('./?novo=foguete&janela=1')")
-    await pg.wait_for_function("msgs.some((m) => m.novo === 'fechou')")
+    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'fechou')")
     r.eq(await msgs(), [{"origem": origem, "novo": "fechou", "tipo": "foguete", "erro": "tipo"}], "um tipo que o app não tem: fechou com o erro")
     r.api("PUT", "api/settings", {"bens": False})
     await pg.evaluate("abrir('./?novo=bem&janela=1')")
-    await pg.wait_for_function("msgs.some((m) => m.novo === 'fechou')")
+    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'fechou')")
     r.eq(await msgs(), [{"origem": origem, "novo": "fechou", "tipo": "bem", "erro": "tipo"}], "os bens desligados: o Bem também não")
     r.api("PUT", "api/settings", {"bens": True})
     await ctx.close()
@@ -132,7 +132,7 @@ async def body(r, p):
     # -- /novo/<tipo>: o painel do Home Assistant passa o caminho; o app de sempre, com a janela aberta e a entrada no histórico
     ctx, pg = await r.page(b, "pc", "light", init="window.INV_TESTE = true")
     await r.open(pg, "#/buscar", ".sbar")
-    await pg.wait_for_function("typeof window.__haOpen === 'function'")
+    await pg.wait_for_function("() => typeof window.__haOpen === 'function'")
     await pg.evaluate("window.__haOpen('/novo/consumivel')")
     await pg.wait_for_selector("dialog[open] #f-name")
     r.eq((await pg.text_content("dialog[open] .dlg-h h2")).strip(), "Novo consumível", "/novo/consumivel abre a janela")
@@ -141,10 +141,10 @@ async def body(r, p):
     await pg.go_back()
     await pg.wait_for_selector("dialog[open] #f-name", state="detached")
     # a janela guardada (o «Salvar as mudanças?») volta com o forward e sai pelo back dela: espera a entrada dela sair
-    await pg.wait_for_function("!(history.state && history.state.invModal)")
+    await pg.wait_for_function("() => !(history.state && history.state.invModal)")
     r.eq(await pg.evaluate("location.hash"), "#/consumiveis", "o Voltar fecha a janela")
     await pg.go_back()
-    await pg.wait_for_function("location.hash.startsWith('#/buscar')")
+    await pg.wait_for_function("() => location.hash.startsWith('#/buscar')")
     r.check(True, "e o seguinte volta para onde estava")
     await pg.evaluate("window.__haOpen('/novo/foguete')")
     await pg.wait_for_timeout(400)

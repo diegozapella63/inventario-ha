@@ -33,7 +33,7 @@ async def body(r, p):
     await r.shot(pg, "substituir-janela")
     await pg.click("[data-sb] ~ .dlg-f [data-ok]")
     await pg.wait_for_selector('.toast:has-text("Sabonete Beto no lugar de Sabonete Aurora")')
-    await pg.wait_for_function("document.querySelector('.ihead h1') && document.querySelector('.ihead h1').textContent === 'Sabonete Beto'")
+    await pg.wait_for_function("() => document.querySelector('.ihead h1') && document.querySelector('.ihead h1').textContent === 'Sabonete Beto'")
     it = por_id()
     beto = next(i for i in it.values() if i["name"] == "Sabonete Beto")
     r.check(it[sab["id"]].get("archived") and it[sab["id"]]["replacedBy"] == beto["id"], "o antigo nos arquivados, com o que entrou")
@@ -75,7 +75,7 @@ async def body(r, p):
     r.check(not it[sab["id"]].get("archived") and it[beto["id"]].get("archived"), "o antigo de volta e o outro nos arquivados")
     # o Desfazer
     await pg.locator(".toast button", has_text="Desfazer").click()
-    await pg.wait_for_function(f"!document.querySelector('.ihead h1') || document.querySelector('.ihead h1').textContent === 'Sabonete Beto'")
+    await pg.wait_for_function(f"() => !document.querySelector('.ihead h1') || document.querySelector('.ihead h1').textContent === 'Sabonete Beto'")
     import time
     for _ in range(40):
         it = por_id()

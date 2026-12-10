@@ -18,7 +18,7 @@ async def body(r, p):
                         ("Pano Exemplo", {})):
         r.app.request("POST", "api/items", {"room": cons["room"]["id"], "name": nome, **extra})
     b = await r.browser(p)
-    ctx, pg = await r.page(b, "cel", "dark")
+    ctx, pg = await r.page(b, "cel", "dark", sem_csp=True)
     await r.por_dentro(pg, "#/buscar", ".sbar")
     r.check(await pg.evaluate(INV_FAKE), "a API trocada por dentro")
 

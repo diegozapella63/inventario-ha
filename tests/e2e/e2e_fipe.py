@@ -77,9 +77,9 @@ async def body(r, p):
         await r.shot(pg, f"fipe-ficha-{aparelho}")
         if aparelho == "cel":
             await bt.click()
-            await pg.wait_for_function("document.body.innerText.includes('Desfazer')")
+            await pg.wait_for_function("() => document.body.innerText.includes('Desfazer')")
             r.eq(next(i for i in r.data()["items"] if i["id"] == carro["id"])["value"], 85608, "o Usar este valor grava o valor da tabela")
-            await pg.wait_for_function("!document.querySelector('[data-act=\"fipe-usar\"]')")
+            await pg.wait_for_function("() => !document.querySelector('[data-act=\"fipe-usar\"]')")
             r.check(True, "com o valor igual, o botão some")
             await pg.click("#toasts .toast button")
             await pg.wait_for_timeout(600)

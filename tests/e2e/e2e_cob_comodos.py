@@ -9,7 +9,7 @@ async def body(r, p):
     r.start(search=False)
     r.app.request("PUT", "api/settings", {"consumiveis": True})
     b = await r.browser(p)
-    ctx, pg = await r.page(b, "pc", "dark")
+    ctx, pg = await r.page(b, "pc", "dark", sem_csp=True)
     await r.por_dentro(pg, "#/", "#view")
     r.check(await pg.evaluate(INV_FAKE), "a API trocada por dentro")
 

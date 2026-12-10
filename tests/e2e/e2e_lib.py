@@ -134,10 +134,12 @@ class Run:
             b.close = b_close
         return b
 
-    async def page(self, b, size="cel", scheme="dark", accent="ouro", ua=None, perms=None, init=None, user="Davi", motion="reduce", user_id=None):
+    async def page(self, b, size="cel", scheme="dark", accent="ouro", ua=None, perms=None, init=None, user="Davi", motion="reduce", user_id=None, sem_csp=False):
+        # sem_csp: a página sem a CSP do app (o bypass_csp do Playwright), só nos testes do por_dentro: o window.INV_T lê o
+        # escopo do app.js com o eval, que o script-src da 1.168.13 recusa. Os outros visuais abrem com a CSP valendo.
         w, h, mobile = SIZES[size]
         ctx = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2 if mobile else 1, is_mobile=mobile, has_touch=mobile,
-                                  color_scheme=scheme, reduced_motion=motion, user_agent=ua, permissions=perms or [],
+                                  color_scheme=scheme, reduced_motion=motion, user_agent=ua, permissions=perms or [], bypass_csp=sem_csp,
                                   extra_http_headers={**({"X-Remote-User-Display-Name": user} if user else {}), **({"X-Remote-User-Id": user_id} if user_id else {})})
         ctx.set_default_timeout(8000)  # um clique ou uma leitura que não acha o que procura desiste em 8 s, não nos 30 s do Playwright
         if accent:  # uma cor fixa, sem a Cor do dia; None: fica a do dia ou a que a pessoa escolher na tela
@@ -206,7 +208,7 @@ class Run:
     async def por_dentro(self, pg, hash_="#/", wait="body"):
         """Abre o app com o window.INV_T: qualquer função ou variável de dentro do app.js pelo nome (INV_T.D, INV_T.openEditor(...),
         INV_T.PREVIEW_X = ...), como o GERENCIA_TESTE do GerencIA, sem mexer no app.js: o depurador do Chromium para na linha do
-        boot(), e o Proxy é criado ali dentro (o eval enxerga o escopo do app). Só nos testes."""
+        boot(), e o Proxy é criado ali dentro (o eval enxerga o escopo do app). Só nos testes, numa página do page(..., sem_csp=True)."""
         with open(os.path.join(TESTS, "..", "inventario", "app", "web", "app.js"), encoding="utf-8") as f:
             linha = next(i for i, l in enumerate(f) if l.strip() == "if (!PREVIEW || window.INV_BACKEND) boot();")
         cdp = await pg.context.new_cdp_session(pg)

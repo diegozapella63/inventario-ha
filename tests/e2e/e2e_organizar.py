@@ -89,7 +89,7 @@ async def body(r, p):
     want = ["cozinha", "quarto", "escritorio", "sala", "varanda", "lavanderia"]
     r.check(await wait_order(r, pc, want), "no computador, a Sala arrastada para antes da Varanda")
     await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    await pg.wait_for_function(f"[...document.querySelectorAll('.ilist.rooms [data-room-row]')].map(e => e.dataset.roomRow).join() === '{','.join(want)}'", timeout=5000)
+    await pg.wait_for_function(f"() => [...document.querySelectorAll('.ilist.rooms [data-room-row]')].map(e => e.dataset.roomRow).join() === '{','.join(want)}'", timeout=5000)
     r.check(True, "o celular, ao voltar para o app, mostra a ordem que o computador gravou")
     await r.shot(pg, "outro-aparelho")
     await ctx2.close()

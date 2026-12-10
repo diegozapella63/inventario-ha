@@ -28,7 +28,7 @@ async def body(r, p):
     r.eq(await pg.get_attribute("#pt-recursos", "aria-selected"), "true", "tocar em Recursos marca a aba")
     r.check(pg.url.endswith("#/pesquisas/recursos"), f"e o endereço muda junto, sem entrada nova ({pg.url.split('#')[-1]})")
     await pg.click('#view [data-act="pesq-tab"][data-tab="novidades"]')
-    await pg.wait_for_function("document.querySelector('#pt-novidades')?.getAttribute('aria-selected') === 'true'")
+    await pg.wait_for_function("() => document.querySelector('#pt-novidades')?.getAttribute('aria-selected') === 'true'")
     r.check(await pg.locator("#p-par-list").count() == 0, "em Novidades, a lista dos pareceres sai")
     await pg.click('#view [data-act="pesq-tab"][data-tab="pareceres"]')
     await pg.wait_for_selector("#p-par-list .nrow", timeout=8000)
