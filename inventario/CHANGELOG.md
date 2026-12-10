@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.168.17
+
+- No Agora do celular, o Resumo e os Cômodos ficam à mesma distância dos outros cartões.
+- Na barra lateral, passar o mouse num cômodo só muda o fundo.
+- O **Agrupar por** e o **‹** do alto têm a altura dos outros botões.
+- Os botões verdes (como o **Criar backup**) e os laranja (como o **Adicionar**) ficaram um pouco mais escuros: o texto branco lê melhor.
+- O contorno que mostra onde está o teclado (Tab) aparece bem em qualquer fundo, e os textos pequenos em cinza e a versão no pé das Configurações ficaram mais escuros.
+- No computador, o título de cada tela ficou menor.
+- Integrações: o Google AI Studio avisa que o site é em inglês.
+
 ## 1.168.16
 
 - **Versões anteriores**: ficam as 3 automáticas e as 3 de antes (de importar, restaurar ou começar do zero) mais recentes. Antes, meia hora de uso tirava a cópia de antes de importar.

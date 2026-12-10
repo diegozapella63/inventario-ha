@@ -459,7 +459,7 @@ async def body(r, p):
               <li><button id="r2" disabled>R2</button></li><li><button id="r3" style="visibility:hidden">R3</button></li>
               <li><button id="r4" tabindex="-1">R4</button></li><li><a href="#" id="r5">R5</a></li>
             </ul>
-            <button class="btn primary" id="verde" style="background: rgb(30, 142, 62)"></button>
+            <button class="btn primary" id="verde" style="background: rgb(26, 127, 55)"></button>
             <div class="seg" id="seg1"><button id="g1">A</button><button id="g2" class="on">B</button></div>
             <div class="seg" id="seg2"><button id="g3">Só</button></div>
             <span id="solto" tabindex="0">solto</span><input id="texto">

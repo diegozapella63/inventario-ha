@@ -4335,7 +4335,7 @@ function recusar(campo, win = window) {
     }
     const link = (href, txt) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${txt}</a>`;
     const NOTES = {
-      google: `Gemini: consumo e cota no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage; o saldo dos créditos, em Billing. A cota grátis volta de madrugada (4h ou 5h).`,
+      google: `Gemini: consumo e cota no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing. A cota grátis volta de madrugada (4h ou 5h).`,
       openai: `OpenAI: consumo e custo em ${link("https://platform.openai.com/usage", "platform.openai.com/usage")}.`,
       anthropic: `Claude: consumo e custo no ${link("https://platform.claude.com/usage", "Claude Console")}; o saldo dos créditos, em ${link("https://platform.claude.com/settings/billing", "Billing")}.`,
     };

@@ -251,13 +251,13 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   linhas das listas, as chaves e as cores).
 - **A cor só no que importa** (o dono: "o certo é ter cor só na parte importante"): em cada cartão ou janela, um botão
   só cheio, o da ação principal (o **Criar backup**, o **Salvar**, o **Adicionar**); os outros com contorno, o texto na
-  cor do texto. O cheio é verde, `#1e8e3e` com o texto branco, o mesmo em todos os apps e fora da paleta (o dono: "esses
+  cor do texto. O cheio é verde, `#1a7f37` com o texto branco, o mesmo em todos os apps e fora da paleta (o dono: "esses
   botões de cores iguais quebram… pega um verde padrão que não tenha nas cores dos temas"): a escolha marcada fica na
   cor do app, e as duas não se confundem.
 - **Nova e Adicionar em laranja** (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser
   cor laranja que não temos em nossos temas"): o botão das telas que começa uma coisa nova (**Nova lista**, **Novo
   cômodo**, **Nova categoria**, **Adicionar item**, **Adicionar na memória**, o Adicionar do alto no computador) é cheio,
-  em `#d9480f` com o texto branco, o mesmo em todos os apps (um laranja queimado, longe do Laranja e do Coral da
+  em `#c83c0a` com o texto branco, o mesmo em todos os apps (um laranja queimado, longe do Laranja e do Coral da
   paleta). O + da barra de baixo fica na cor do app; numa janela, o botão que grava (o Salvar, o Adicionar do pé) é o
   verde.
 - **Passar o mouse não pinta nada** (o dono: "a borda dos botões quando passa com o mouse está estranha, bem em cima dos

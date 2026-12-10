@@ -131,7 +131,7 @@ async def body(r, p):
     write("ai_task.google_ai_task")
     await panel()
     t = await help_text()
-    r.check(t.startswith("Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage; o saldo dos créditos, em Billing.") and "A cota grátis volta de madrugada" in t and "Cloud Console" not in t,
+    r.check(t.startswith("Gemini: consumo e cota no Google AI Studio, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing.") and "A cota grátis volta de madrugada" in t and "Cloud Console" not in t,
             f"1.79.0: Google: o AI Studio (não o Cloud Console) e quando a cota volta ({t[:80]})")
     r.eq(await pg.get_attribute("#p-usage .help a", "href"), "https://aistudio.google.com/", "que leva ao Google AI Studio")
     # 1.79.0: uma IA para conversar (Google) e outra nas chamadas (Claude): uma linha de cada, com o link de cada uma
