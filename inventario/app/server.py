@@ -4458,32 +4458,108 @@ def news_keys(n: dict) -> list[str]:
     return [k for k in (str(n.get("fonte") or ""), fold(str(n.get("titulo") or ""))) if k]
 
 
+# 1.171.0 (o dono, com a janela das Novidades de um fone: "ele aparece como novidade mas não tem novidade nenhuma, pq já
+# tinha carregado isso ali"; "ele precisa saber que eu já li as ultimas novidades e se ela ainda for a ultima, não vai
+# sentido me forçar a ler de novo"; "vale para equipamentos e apps"): a IA escreve o título de outro jeito a cada busca e às
+# vezes cita outra página do mesmo site; pela fonte e pelo título exatos, a mesma novidade voltava como Nova.
+NEWS_PALAVRAS_COMUNS = frozenset("""a o as os um uma uns umas de do da dos das e em no na nos nas com sem para por pelo pela
+pelos pelas ao aos que se seu sua seus suas mais mas ja agora the and for with of to in on""".split())
+NEWS_VERSAO = re.compile(r"\d+(?:[.,]\d+)+")
+
+
+def news_pagina(url) -> str:
+    """A mesma página, também com http ou https, com ou sem o www, a barra no fim, o ? e o #."""
+    u = str(url or "").strip().lower().split("#")[0].split("?")[0]
+    return re.sub(r"^[a-z][a-z0-9+.-]*://(www\d?\.|m\.)?", "", u).rstrip("/")
+
+
+def news_palavras(titulo, fora=frozenset()) -> set[str]:
+    """As palavras que dizem do que a novidade fala: sem as comuns e sem as do nome do produto (fora)."""
+    return {p for p in re.findall(r"[a-z0-9]+(?:[.,][0-9]+)*", fold(titulo or ""))
+            if (len(p) > 2 or any(c.isdigit() for c in p)) and p not in NEWS_PALAVRAS_COMUNS and p not in fora}
+
+
+def news_mesma(a: dict, b: dict, produto=frozenset()) -> bool:
+    """A mesma novidade, contada de outro jeito: a mesma página; o mesmo título; a mesma versão (5.38, 4.2.0) sem outra
+    que só um tem; o mesmo modelo (730bt) no mesmo tipo; metade das palavras iguais; ou o mesmo site, dia e tipo."""
+    ta, tb = fold(str(a.get("titulo") or "")), fold(str(b.get("titulo") or ""))
+    if ta and ta == tb:
+        return True
+    pa, pb = news_palavras(ta, produto), news_palavras(tb, produto)
+    va, vb = {p for p in pa if NEWS_VERSAO.fullmatch(p)}, {p for p in pb if NEWS_VERSAO.fullmatch(p)}
+    if va and vb and (va - vb) and (vb - va):
+        return False  # versões diferentes: 4.2.0 e 4.3.0 são duas atualizações, também na mesma página de notas
+    pg = news_pagina(a.get("fonte"))
+    if "/" in pg and pg == news_pagina(b.get("fonte")):
+        return True  # a mesma página (só o site, sem o caminho, não basta: duas novidades citam o mesmo site)
+    if va & vb:
+        return True
+    comuns = pa & pb
+    if a.get("tipo") and a.get("tipo") == b.get("tipo") and any(any(c.isdigit() for c in p) for p in comuns - va - vb):
+        return True
+    if len(comuns) >= 2 and len(comuns) / len(pa | pb) >= 0.5:
+        return True
+    da = str(a.get("data") or "")
+    return (len(da) == 10 and da == str(b.get("data") or "") and a.get("tipo") == b.get("tipo")
+            and bool(site_of(str(a.get("fonte") or ""))) and site_of(str(a.get("fonte") or "")) == site_of(str(b.get("fonte") or "")))
+
+
+def news_dia(data, fim: bool = False):
+    """AAAA, AAAA-MM ou AAAA-MM-DD para comparar: sem o mês ou o dia, o começo (ou, com fim, o fim) do ano ou do mês."""
+    m = re.fullmatch(r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?", str(data or ""))
+    if not m:
+        return None
+    y, mo, d = m.groups()
+    return int(y), int(mo) if mo else (12 if fim else 0), int(d) if d else (31 if fim else 0)
+
+
+def news_visto_ate(news) -> str:
+    """A data da novidade mais recente que a pessoa já viu: a guardada (visto_ate) e as que não estão mais como Nova."""
+    if not isinstance(news, dict):
+        return ""
+    datas = [str(news.get("visto_ate") or "")] + [str(n.get("data") or "") for n in news.get("novidades") or []
+                                                   if isinstance(n, dict) and not n.get("nova")]
+    datas = [x for x in datas if news_dia(x)]
+    return max(datas, key=lambda x: news_dia(x, True)) if datas else ""
+
+
 def news_mark(before, found: dict, at: str = "", fora=()) -> dict:
-    """1.62.0: cada novidade guarda desde quando aparece (desde); as que não estavam na conferência anterior (pela fonte
-    ou pelo título) ganham nova: true, para a lista mostrar quais equipamentos tiveram algo novo desde a última consulta.
-    Uma que já estava fica com o desde de antes e sem o nova (guardada antes da 1.62.0, sem o desde). 1.63.0: as que a
-    pessoa apagou (fora: as chaves de news_keys) não entram; apagadas diz quantas ficaram de fora desta vez."""
+    """1.62.0: cada novidade guarda desde quando aparece (desde); as que não estavam na conferência anterior ganham nova:
+    true, para a lista mostrar quais equipamentos tiveram algo novo. 1.63.0: as que a pessoa apagou (fora: as chaves de
+    news_keys) não entram; apagadas diz quantas ficaram de fora desta vez. 1.171.0: a mesma novidade é reconhecida também
+    escrita de outro jeito (news_mesma) e fica com o desde e o nova de antes (Nova até a pessoa abrir, news_seen); a que
+    não estava mas é de antes da mais recente que a pessoa já viu (visto_ate) não é Nova: não é novidade desde a última
+    leitura. novas_agora diz quantas são novas desta vez (o resumo do Conferir e o aviso no celular)."""
     at = at or now_iso()
     fora = set(fora)
     todas = (found or {}).get("novidades") or []
     found = {**(found or {}), "novidades": [n for n in todas if not fora.intersection(news_keys(n))]}
     found["apagadas"] = len(todas) - len(found["novidades"])
-    prev = {}
-    for n in ((before or {}).get("novidades") or []) if isinstance(before, dict) else []:
-        if isinstance(n, dict):
-            for k in news_keys(n):
-                prev.setdefault(k, n)
-    out = []
-    for n in (found or {}).get("novidades") or []:
-        old = prev.get(str(n.get("fonte") or "")) or prev.get(fold(str(n.get("titulo") or "")))
+    before = before if isinstance(before, dict) else {}
+    prev = [n for n in before.get("novidades") or [] if isinstance(n, dict)]
+    produto = news_palavras(found.get("produto")) | news_palavras(before.get("produto"))
+    visto = news_visto_ate(before)
+    limite = news_dia(visto, True)
+    out, agora = [], 0
+    for n in found["novidades"]:
+        old = next((o for o in prev if news_mesma(n, o, produto)), None)
         m = {k: v for k, v in n.items() if k not in ("nova", "desde")}
         if old:
             if old.get("desde"):
                 m["desde"] = old["desde"]
+            if old.get("nova"):
+                m["nova"] = True  # ainda não aberta: continua Nova
         else:
-            m.update(desde=at, nova=True)
+            m["desde"] = at
+            dia = news_dia(n.get("data"))
+            if not (dia and limite and dia <= limite):
+                m["nova"] = True
+                agora += 1
         out.append(m)
-    return {**(found or {}), "novidades": out}
+    res = {**found, "novidades": out, "novas_agora": agora}
+    if visto:
+        res["visto_ate"] = visto
+    return res
 
 
 def news_fora(ids) -> set[str]:
@@ -4552,9 +4628,12 @@ def news_seen(body: dict) -> dict:
         d = news_read()
         alvos = [d["itens"].get(i) for i in news_group_ids(iid)] if iid else [d["apps"].get(pkg)]
         for v in alvos:
-            for x in ((v or {}).get("news") or {}).get("novidades") or [] if isinstance(v, dict) else []:
+            news = (v or {}).get("news") if isinstance(v, dict) else None
+            for x in (news or {}).get("novidades") or [] if isinstance(news, dict) else []:
                 if x.pop("nova", None):
                     n += 1
+            if isinstance(news, dict) and news_visto_ate(news):
+                news["visto_ate"] = news_visto_ate(news)  # 1.171.0: o que a pessoa já viu, também depois de apagar
         if n:
             write_json_atomic(NEWS_FILE, d)
     return {"vistas": n}
@@ -5524,13 +5603,13 @@ def _news_batch_run(jid: str):
             if tipo == "item":
                 ids = [m["id"] for m in alvo]
                 res = news_mark(news_before(ids), res, fora=news_fora(ids))
-                if any(x.get("nova") for x in res["novidades"]):
+                if res.get("novas_agora"):
                     novos.append(nome)
                 for m in alvo:
                     news_save_result(m["id"], res, gen["itens"])
             else:
                 res = news_mark((news_read()["apps"].get(alvo) or {}).get("news"), res, fora=app_news_fora(alvo))
-                if any(x.get("nova") for x in res["novidades"]):
+                if res.get("novas_agora"):
                     novos_apps.append(nome)
                 app_news_save(alvo, res, gen["apps"])
             done += 1

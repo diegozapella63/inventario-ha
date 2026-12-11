@@ -119,10 +119,10 @@ FERRAMENTAS = [
     {"nome": "novidades", "titulo": "Novidades dos equipamentos", "grava": False,
      "descricao": "As novidades já conferidas dos equipamentos da casa (atualização, lançamento, modelo novo, recall, fim de suporte), "
                   "cada uma com o item, o cômodo, o título, o resumo, a data e a fonte. Só lê o que o app já conferiu e guardou: não "
-                  "procura na internet. Filtros: comodo e so_novas (as que apareceram na última conferência). conferido_em diz de "
+                  "procura na internet. Filtros: comodo e so_novas (as marcadas Nova: ainda não abertas na tela). conferido_em diz de "
                   "quando são. Só com as Novidades ligadas (opcoes.novidades no resumo).",
      "entrada": _obj({"comodo": _COMODO,
-                      "so_novas": {"type": "boolean", "description": "true: só as que apareceram na última conferência."},
+                      "so_novas": {"type": "boolean", "description": "true: só as marcadas Nova (ainda não abertas na tela)."},
                       "limite": {"type": "integer", "minimum": 1, "maximum": 30, "description": "Quantas no máximo (padrão 12)."}})},
     {"nome": "ver_item", "titulo": "Ver item", "grava": False,
      "descricao": "Tudo de um item: nome, código, cômodo, zona, categoria, quantidade, valor (e o de cada unidade), detalhes, "

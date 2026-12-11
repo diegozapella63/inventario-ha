@@ -1071,8 +1071,9 @@ function recusar(campo, win = window) {
         <a href="#/"${cr("home")}>${ic("clock")}Agora</a>
         <a href="#/buscar"${cr("search")}>${ic("search")}Buscar<kbd>/</kbd></a>
         ${Object.keys(TIPO).filter((k) => ({ itens: itensOn(), bens: bensOn(), cons: consOn() })[k]).map((k) => `<a href="${TIPO[k][0]}"${cr(k)}>${ic(TIPO[k][1])}${TIPO[k][2]}</a>`).join("")}
+        <a href="#/graficos"${cr("charts")}>${ic("bars")}Gráficos</a>
         <a href="#/relatorio"${cr("report")}>${ic("report")}Relatório</a>
-        <a href="#/mais"${inMore(cur.name) && cur.name !== "report" && !(cur.name in TIPO) ? ' aria-current="page"' : ""}>${ic("menu")}Mais</a>
+        <a href="#/mais"${inMore(cur.name) && cur.name !== "report" && cur.name !== "charts" && !(cur.name in TIPO) ? ' aria-current="page"' : ""}>${ic("menu")}Mais</a>
       </nav>
       ${itensOn() ? `<div class="side-h"><h2>Cômodos</h2><span>${int(D.rooms.length)}</span></div>` : ""}
       ${itensOn() ? `<label class="side-busca">${ic("search", "sm")}<input type="search" id="side-busca" placeholder="Procurar" aria-label="Procurar cômodo" autocomplete="off" enterkeyhint="search" value="${esc(SIDE_Q)}"></label>` : ""}
@@ -1106,7 +1107,7 @@ function recusar(campo, win = window) {
     // título; e (o dono: "pq o gráfico mostra o mais, se ele não veio da sessão mais? veja se tem mais casos assim") o ‹ Mais
     // das telas que a barra lateral do computador abre (os tipos e o Relatório) só no celular (.na-lateral)
     const title = r.name === "room" ? "" : viewTitle(r);
-    const naLateral = up && (r.name === "report" || r.name in TIPO);
+    const naLateral = up && (r.name === "report" || r.name === "charts" || r.name in TIPO);
     // 1.138.1 (o PADROES.md: "o Adicionar do alto no computador" sabe onde está, como o + da barra): em Categorias, uma
     // categoria; em Cômodos, um cômodo; em Vendas, pôr à venda. No computador não há o + da barra, e desde a 1.122.1 a lista
     // da casa não tem o Nova categoria no fim: sem isto, não havia como criar uma categoria com o mouse
@@ -3005,7 +3006,9 @@ function recusar(campo, win = window) {
   // 1.132.0 (o dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em todos
   // os apps"): as linhas que a barra lateral do computador já tem (os tipos e o Relatório) levam o `.na-lateral`, que o CSS
   // esconde a partir de 1000 px; no celular, o Mais tem tudo
-  const NA_LATERAL = ["#/itens", "#/bens", "#/consumiveis", "#/relatorio"]; // 1.155.0: os Cômodos ficam no Mais
+  // 1.171.0 (o dono, com o print da barra lateral: "gráficos deve estar acima de relatório no inventaria"): os Gráficos
+  // também na barra, logo acima do Relatório, e fora do Mais no computador
+  const NA_LATERAL = ["#/itens", "#/bens", "#/consumiveis", "#/graficos", "#/relatorio"]; // 1.155.0: os Cômodos ficam no Mais
   function viewMenu() {
     const rows = [
       itensOn() && mainTab() !== "itens" && ["#/itens", "package", "Itens", "Os itens da casa, com a busca e os filtros."], // 1.155.0

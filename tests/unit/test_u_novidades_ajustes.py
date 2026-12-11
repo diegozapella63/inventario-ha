@@ -101,6 +101,13 @@ class Pessoas(UnitBase):
         self.assertIn("não está mais no Home Assistant", e.exception.msg)
 
 
+def abrir(news):
+    """A pessoa abriu as novidades (o news_seen): nenhuma é mais Nova."""
+    for n in news["novidades"]:
+        n.pop("nova", None)
+    return news
+
+
 class NovasEntradas(UnitBase):
     """1.62.0: news_mark marca nova o que não estava na conferência anterior (pela fonte ou pelo título) e guarda o desde."""
     A = {"titulo": "Atualização 2.1", "fonte": "https://fab.exemplo/a"}
@@ -116,10 +123,12 @@ class NovasEntradas(UnitBase):
     def test_a_mesma_fonte_nao_e_nova_e_fica_com_o_desde_de_antes(self):
         antes = server.news_mark(None, {"novidades": [self.A]}, at="2026-11-01T10:00:00-03:00")
         r = server.news_mark(antes, {"novidades": [self.A, self.B]}, at="2026-11-14T21:00:00-03:00")
-        self.assertEqual(self.novas(r), ["Modelo 2027"])
+        self.assertEqual(self.novas(r), ["Atualização 2.1", "Modelo 2027"], "1.171.0: a A ainda não foi aberta: continua Nova")
+        self.assertEqual(r["novas_agora"], 1, "nova desta vez, só a B")
         self.assertEqual([n["desde"] for n in r["novidades"]], ["2026-11-01T10:00:00-03:00", "2026-11-14T21:00:00-03:00"])
+        abrir(r)
         de_novo = server.news_mark(r, {"novidades": [self.A, self.B]})
-        self.assertEqual(self.novas(de_novo), [], "conferido de novo sem nada novo: nenhuma nova")
+        self.assertEqual((self.novas(de_novo), de_novo["novas_agora"]), ([], 0), "aberto e conferido de novo sem nada novo: nenhuma nova")
 
     def test_o_mesmo_titulo_com_outra_fonte_nao_e_novo(self):
         antes = {"novidades": [{"titulo": "ATUALIZAÇÃO 2.1", "fonte": "https://outro.exemplo/x"}]}
@@ -136,6 +145,75 @@ class NovasEntradas(UnitBase):
         self.assertEqual(([n["titulo"] for n in r["novidades"]], r["apagadas"]), (["Modelo 2027"], 1))
         r = server.news_mark(None, {"novidades": [self.A, self.B]}, fora=["https://fab.exemplo/b"])
         self.assertEqual(([n["titulo"] for n in r["novidades"]], r["apagadas"]), (["Atualização 2.1"], 1))
+
+
+class JaLidas(UnitBase):
+    """1.171.0 (o dono: "ele aparece como novidade mas não tem novidade nenhuma, pq já tinha carregado isso ali"; "ele
+    precisa saber que eu já li as ultimas novidades e se ela ainda for a ultima, não vai sentido me forçar a ler de novo";
+    "vale para equipamentos e apps"): a IA escreve a mesma novidade de outro jeito a cada busca."""
+    AT1, AT2 = "2026-12-09T21:40:00-03:00", "2026-12-11T10:00:00-03:00"
+    ANTES = {"produto": "Fone Exemplo Som 720 branco", "novidades": [
+        {"tipo": "atualizacao", "titulo": "App Exemplo Fones 5.38 passa a suportar o Som 720", "data": "2026-10-26", "fonte": "https://suporte.exemplo.com/app"},
+        {"tipo": "sucessor", "titulo": "Exemplo lança o Som 730, sucessor do 720", "data": "2026-02", "fonte": "https://www.blog-a.exemplo/som-730"},
+        {"tipo": "atualizacao", "titulo": "Firmware 4.2.0 do Som 720", "data": "2026-01-30", "fonte": "https://suporte.exemplo.com/fw"}]}
+    novas = staticmethod(lambda r: [n["titulo"] for n in r["novidades"] if n.get("nova")])
+
+    def lida(self):
+        return abrir(server.news_mark(None, self.ANTES, at=self.AT1))
+
+    def test_a_mesma_escrita_de_outro_jeito_nao_e_nova(self):
+        r = server.news_mark(self.lida(), {"produto": "Fone Exemplo Som 720", "novidades": [
+            {"tipo": "atualizacao", "titulo": "Aplicativo Exemplo Fones 5.38 com suporte ao Som 720", "data": "2026-10-26", "fonte": "https://suporte.exemplo.com/fones-app"},
+            {"tipo": "sucessor", "titulo": "Som 730 substitui o Som 720", "data": "2026-02", "fonte": "https://blog-b.exemplo/730"},
+            {"tipo": "atualizacao", "titulo": "Firmware 4.2.0 do Som 720", "data": "2026-01-30", "fonte": "http://suporte.exemplo.com/fw/?utm=x"}]}, at=self.AT2)
+        self.assertEqual((self.novas(r), r["novas_agora"]), ([], 0))
+        self.assertEqual({n["desde"] for n in r["novidades"]}, {self.AT1}, "o desde fica o da primeira vez (a versão, o modelo, a página)")
+        self.assertEqual(r["visto_ate"], "2026-10-26")
+
+    def test_a_de_antes_da_ultima_lida_nao_e_nova(self):
+        """A que não estava, mas é de antes da mais recente que a pessoa já viu: não é novidade desde a última leitura."""
+        r = server.news_mark(self.lida(), {"novidades": [
+            {"tipo": "recall", "titulo": "Recall de carregadores", "data": "2026-09", "fonte": "https://c.exemplo/recall"},
+            {"tipo": "lancamento", "titulo": "Capa nova à venda", "data": "2026-10-26", "fonte": "https://c.exemplo/capa"}]}, at=self.AT2)
+        self.assertEqual((self.novas(r), r["novas_agora"]), ([], 0))
+        self.assertEqual({n["desde"] for n in r["novidades"]}, {self.AT2}, "é a primeira vez que aparecem")
+
+    def test_o_que_saiu_depois_da_ultima_lida_e_nova(self):
+        r = server.news_mark(self.lida(), {"novidades": [
+            {"tipo": "atualizacao", "titulo": "Firmware 4.3.0 do Som 720", "data": "2026-12-05", "fonte": "https://suporte.exemplo.com/fw"},
+            {"tipo": "atualizacao", "titulo": "Firmware 4.2.0 do Som 720", "data": "2026-01-30", "fonte": "https://suporte.exemplo.com/fw"},
+            {"tipo": "lancamento", "titulo": "Edição limitada em azul", "data": "2026-11", "fonte": "https://c.exemplo/azul"},
+            {"tipo": "lancamento", "titulo": "Sem data", "data": "", "fonte": "https://c.exemplo/sem-data"}]}, at=self.AT2)
+        self.assertEqual(self.novas(r), ["Firmware 4.3.0 do Som 720", "Edição limitada em azul", "Sem data"],
+                         "outra versão na mesma página é outra novidade; depois da última lida e sem data, Nova")
+        self.assertEqual(r["novas_agora"], 3)
+
+    def test_so_o_site_nao_basta(self):
+        """Duas novidades que citam só o site (sem o caminho) não são a mesma."""
+        antes = abrir(server.news_mark(None, {"novidades": [{"tipo": "lancamento", "titulo": "Cor nova", "data": "", "fonte": "https://c.exemplo"}]}))
+        r = server.news_mark(antes, {"novidades": [{"tipo": "dica", "titulo": "Modo noturno chega", "data": "", "fonte": "https://www.c.exemplo/"}]})
+        self.assertEqual(self.novas(r), ["Modo noturno chega"])
+
+    def test_o_mesmo_site_dia_e_tipo(self):
+        antes = abrir(server.news_mark(None, {"novidades": [{"tipo": "recall", "titulo": "Chamado para troca", "data": "2026-11-03", "fonte": "https://c.exemplo/a"}]}))
+        r = server.news_mark(antes, {"novidades": [{"tipo": "recall", "titulo": "Fabricante convoca donos", "data": "2026-11-03", "fonte": "https://c.exemplo/b"}]})
+        self.assertEqual(self.novas(r), [])
+
+    def test_o_visto_ate_fica_depois_de_apagar(self):
+        """news_seen guarda até onde a pessoa leu; sem nenhuma lida, não há visto_ate."""
+        self.assertEqual(server.news_visto_ate(server.news_mark(None, self.ANTES)), "")
+        self.assertEqual(server.news_visto_ate({"visto_ate": "2026-03", "novidades": [{"data": "2026-01-02"}]}), "2026-03")
+        self.assertEqual(server.news_visto_ate(None), "")
+        self.assertEqual(server.news_dia("2026-03", True), (2026, 3, 31))
+        self.assertIsNone(server.news_dia("março"))
+        r = server.news_mark({"visto_ate": "2026-10-26", "novidades": []}, {"novidades": [
+            {"tipo": "dica", "titulo": "Dica antiga", "data": "2026-10", "fonte": "https://c.exemplo/d"}]})
+        self.assertEqual(self.novas(r), [], "as apagadas saíram, e o visto_ate de antes vale")
+
+    def test_paginas(self):
+        self.assertEqual(server.news_pagina("HTTPS://www.Exemplo.com/a/?x=1#y"), "exemplo.com/a")
+        self.assertEqual(server.news_pagina(""), "")
+        self.assertEqual(server.news_palavras("O Som 720 da Exemplo, v1.2", server.news_palavras("Exemplo Som")), {"720", "v1.2"})
 
 
 class Aviso(UnitBase):

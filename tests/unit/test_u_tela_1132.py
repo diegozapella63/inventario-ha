@@ -46,7 +46,7 @@ class Tela1132(unittest.TestCase):
         self.assertRegex(self.css, r"\.alto-lista \{[^}]*border: 1px solid var\(--line\)[^}]*border-radius: 18px")
 
     def test_o_mais_sem_a_barra_lateral(self):
-        self.assertIn('const NA_LATERAL = ["#/itens", "#/bens", "#/consumiveis", "#/relatorio"]', self.js)  # 1.155.0: os Cômodos no Mais
+        self.assertIn('const NA_LATERAL = ["#/itens", "#/bens", "#/consumiveis", "#/graficos", "#/relatorio"]', self.js)  # 1.155.0: os Cômodos no Mais
         self.assertRegex(self.css, r"@media \(min-width: 1000px\) \{\s*\.menu-list > li\.na-lateral \{ display: none; \}")
 
     def test_o_adicionar_do_buscar(self):

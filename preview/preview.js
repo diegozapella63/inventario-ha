@@ -485,17 +485,20 @@
     const appsOn = () => ST.settings.news_apps === true && ST.settings.news !== false;
     const exampleAppNews = (name) => ({ produto: name, novidades: [
       { tipo: "atualizacao", titulo: "Novo modo de economia de bateria", resumo: "Exemplo da prévia: no Home Assistant, a IA busca as novidades deste app.", data: `${new Date().getFullYear()}-10`, fonte: "https://exemplo.com/blog", site: "exemplo.com", boato: false }] });
-    // 1.62.0: a que não estava na conferência anterior ganha nova: true (como news_mark do servidor)
+    // 1.62.0: a que não estava na conferência anterior ganha nova: true (como news_mark do servidor); 1.171.0: a que ainda não
+    // foi aberta continua nova, e novas_agora conta só as novas desta vez (o resumo do Conferir)
     const markNews = (before, found, fora = []) => {
       const tira = new Set(fora), todas = found.novidades;
       found = { ...found, novidades: todas.filter((x) => !tira.has(x.fonte) && !tira.has(plain(x.titulo))) };
       found.apagadas = todas.length - found.novidades.length;
-      const prev = new Set(((before && before.novidades) || []).flatMap((x) => [x.fonte, plain(x.titulo)]));
       const at = new Date().toISOString();
-      return { ...found, novidades: found.novidades.map((x) => {
+      let agora = 0;
+      const novidades = found.novidades.map((x) => {
         const old = ((before && before.novidades) || []).find((o) => o.fonte === x.fonte || plain(o.titulo) === plain(x.titulo));
-        return prev.has(x.fonte) || prev.has(plain(x.titulo)) ? (old && old.desde ? { ...x, desde: old.desde } : { ...x }) : { ...x, desde: at, nova: true };
-      }) };
+        if (!old) { agora++; return { ...x, desde: at, nova: true }; }
+        return { ...x, ...(old.desde ? { desde: old.desde } : {}), ...(old.nova ? { nova: true } : {}) };
+      });
+      return { ...found, novidades, novas_agora: agora };
     };
     // 1.66.0: Renomear (apps_nomes); 1.68.0: Apagar (apps_fora)
     const appsList = () => ({ sensores: 2, celulares: ["Ana", "Beto"], lista: APPS.filter(([pacote]) => !(ST.news.apps_fora || []).includes(pacote)).map(([pacote, nome, pessoas]) => {
@@ -511,7 +514,7 @@
           continue;
         }
         const news = it.app ? markNews((ST.news.apps[it.app] || {}).news, exampleAppNews(it.name), (ST.news.apps_apagadas || {})[it.app]) : markNews((ST.news.itens[it.id] || {}).news, exampleNews(it.name), (ST.news.apagadas || {})[it.id]);
-        if (news.novidades.some((x) => x.nova)) j.novos = (j.novos || 0) + 1;
+        if (news.novas_agora) j.novos = (j.novos || 0) + 1;
         if (it.app) ST.news.apps[it.app] = { at: new Date().toISOString(), news };
         else for (const x of sameGroup(it)) ST.news.itens[x.id] = { at: new Date().toISOString(), news };
       }

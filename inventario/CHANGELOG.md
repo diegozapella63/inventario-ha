@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.171.0
+
+- **Novidades** (dos equipamentos e dos apps): buscar de novo não marca mais como **Nova** o que você já tinha lido. A IA escreve o título de outro jeito a cada busca ou cita outra página do mesmo site, e a mesma novidade voltava como nova. Agora o app reconhece a mesma novidade e lembra até onde você já leu: a que é de antes da mais recente que você já viu não vem como Nova. A que você ainda não abriu continua Nova até abrir.
+- No computador, os **Gráficos** ficam na barra lateral, logo acima do **Relatório** (e saem do Mais, como o Relatório).
+
 ## 1.170.0
 
 - Na tela **Itens**, cada item tem o **Pôr à venda** na linha, como nos Bens e nos cômodos. Um item à venda mostra o **Vendido**, o **Alterar venda** e o **Tirar da venda** (no celular, no ⋯), e o Tirar da venda tem o **Desfazer**.

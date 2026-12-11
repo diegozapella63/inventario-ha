@@ -18,7 +18,11 @@ async def body(r, p):
     await ctx.close()
 
     ctx, pg = await r.page(b, "pc", "light", user="Ana")
-    for hash_, nome in (("#/relatorio", "Relatório"), ("#/itens", "Itens"), ("#/bens", "Bens"), ("#/consumiveis", "Consumíveis")):
+    # 1.171.0 (o dono: "gráficos deve estar acima de relatório no inventaria"): os Gráficos na barra, logo antes do Relatório
+    await r.open(pg, "#/relatorio", ".report")
+    nav = await pg.evaluate("[...document.querySelectorAll('#side .nav a')].map(a => a.getAttribute('href'))")
+    r.eq(nav[nav.index("#/relatorio") - 1] if "#/relatorio" in nav else None, "#/graficos", f"computador: os Gráficos logo acima do Relatório ({nav})")
+    for hash_, nome in (("#/relatorio", "Relatório"), ("#/graficos", "Gráficos"), ("#/itens", "Itens"), ("#/bens", "Bens"), ("#/consumiveis", "Consumíveis")):
         await r.open(pg, hash_)
         await pg.wait_for_timeout(200)
         r.check(await pg.locator(f'#side .nav a[href="{hash_}"]').count() == 1, f"computador: {nome} na barra lateral")
@@ -29,7 +33,8 @@ async def body(r, p):
     await r.open(pg, "#/comodos", ".ilist.rooms")
     r.eq(await pg.locator("#topbar .uplink:visible").count(), 1, "computador: os Cômodos (no Mais) com o ‹ Mais")
     await r.open(pg, "#/graficos", ".kpis")
-    r.eq(await pg.locator("#topbar .uplink:visible").count(), 1, "computador: os Gráficos (só no Mais) com o ‹ Mais")
+    r.eq(await pg.get_attribute('#side .nav a[href="#/graficos"]', "aria-current"), "page", "computador: nos Gráficos, Gráficos marcado")
+    r.check(await pg.get_attribute('#side .nav a[href="#/mais"]', "aria-current") is None, "computador: nos Gráficos, o Mais não fica marcado")
     await ctx.close()
     await b.close()
 
