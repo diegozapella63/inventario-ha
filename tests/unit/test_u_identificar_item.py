@@ -158,7 +158,8 @@ class IdentificarItemUnit(UnitBase):
         self.assertIn(".inews + .inews:not(:empty)", css)
         self.assertNotIn(".ia-b.ia-subst .ia-t { display: inline; }", css)
         self.assertIn('bt("item-substituir", "swap", "Substituir", " ia-subst so-ic")', js)
-        self.assertIn('bt("linha-compra", "cart", "Pôr na lista de compras", " ia-compra so-ic")', js)
+        # 1.169.0: o carrinho diz se está na lista (e o mesmo toque tira)
+        self.assertIn('bt("linha-compra", "cart", naL ? "Tirar da lista de compras" : "Pôr na lista de compras", ` ia-compra so-ic${naL ? " na-lista" : ""}`)', js)
         self.assertIn("async function linhaCompra(it, b)", js)
         self.assertIn('id="i-cart"', html)
         # 1.168.0: data em negrito acima da duração, linha do Abrir/Fechar tudo restaurada e Outra duração no Substituir

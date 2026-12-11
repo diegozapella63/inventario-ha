@@ -282,6 +282,12 @@ async def body(r, p):
     r.check(await pg.locator(busca).is_visible(), "Buscar app aparece")
     hb = await pg.evaluate(f"""(() => {{ const i = document.querySelector("{busca}"); return [Math.round(i.getBoundingClientRect().height), !!i.closest('label').querySelector('svg')]; }})()""")
     r.eq(hb, [50, True], "da altura dos outros campos, com a lupa")
+    # 1.169.0 (o dono: "parece que os espaçamentos estão fora do padrão"): o texto, o Encontrar apps com IA, o Procurar e a
+    # linha do primeiro app com o mesmo vão
+    vaos = await pg.evaluate(f"""(() => {{ const d = document.querySelector("{det}"), r = (s) => d.querySelector(s).getBoundingClientRect();
+      const h = d.querySelector(':scope > .help'), b = r(':scope > .app-det-ia'), s = r(':scope > .apps-busca'), l = r(':scope > .app-det-l > .app-det');
+      return [h ? Math.round(b.top - h.getBoundingClientRect().bottom) : 12, Math.round(s.top - b.bottom), Math.round(l.top - s.bottom)]; }})()""")
+    r.eq(vaos, [12, 12, 12], "o texto, o Encontrar apps com IA, o Procurar e a lista: 12 px entre um e outro")
     await pg.fill(busca, "MAPA facil")
     r.eq(await pg.evaluate(VIS), ["Mapa Fácil"], "pelo nome, sem acento nem maiúsculas")
     await pg.fill(busca, "launcher")

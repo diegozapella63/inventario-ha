@@ -278,10 +278,9 @@ async def body(r, p):
     await r.shot(pg, "graficos", full_page=True)
     await r.open(pg, "#/relatorio", ".report")
     r.check("Pilhas AA" not in txt(await pg.text_content(".report")), "o relatório sem os consumíveis")
-    # 1.122.8: com as duas listas de categorias, a Nova categoria no fim de cada uma
+    # 1.169.0 (o dono: "tirar nova categoria daqui, já que está lá em cima já"): as duas listas sem a Nova categoria no fim
     await r.open(pg, "#/categorias", "#p-cats-cons")
-    novas = await pg.evaluate("[...document.querySelectorAll('#view [data-act=\"cat-new\"]')].map(b => [b.closest('section').id, b.dataset.kind || ''])")
-    r.eq(novas, [["p-cats", ""], ["p-cats-cons", "consumiveis"]], "1.122.8: a Nova categoria nas duas listas")
+    r.eq(await pg.locator('#view [data-act="cat-new"]').count(), 0, "1.169.0: as duas listas sem a Nova categoria no fim (o + cria)")
     # 1.123.0 (o dono: "Campo para pesquisar categorias"): a lista fechada abre procurando; a que não tem nenhuma some
     await pg.fill("#busca-cats", "jardim")
     vis = await pg.evaluate("[...document.querySelectorAll('#view section.panel:not([hidden]) .catrow:not([hidden]) b')].map(b => [b.closest('section').id, b.textContent])")

@@ -77,6 +77,15 @@ async def body(r, p):
     await pg.click('dialog[open] [data-dur="1"]')
     await pg.click('dialog[open] [data-dur="-1"]')
     r.check("31 dias" in txt(await pg.text_content("dialog[open] [data-slot=dur]")), "na janela, a duração muda a cada toque")
+    # 1.169.0 (o dono: "o duração estimada deve ficar dentro do como ajustar"; "e ser retraivel por ele"): a Duração
+    # estimada dentro do Como ajustar, que fecha com ela e, fechado, diz o modo e até quando
+    r.eq(await pg.evaluate("!!document.querySelector('dialog[open] [data-dur-campo] > .dur-hero [data-slot=dur]')"), True, "1.169.0: a Duração estimada dentro do Como ajustar")
+    await pg.click("dialog[open] [data-dur-campo] > .lbl")
+    r.check(not await pg.locator("dialog[open] .dur-hero").is_visible(), "1.169.0: o Como ajustar fecha com a Duração estimada")
+    val = await pg.get_attribute("dialog[open] [data-dur-campo] > .lbl", "data-val") or ""
+    r.check(val.startswith("Total · até ") or val.startswith("Total · acabou em "), f"1.169.0: fechado, o modo e até quando ({val})")
+    await pg.click("dialog[open] [data-dur-campo] > .lbl")
+    r.check(await pg.locator("dialog[open] .dur-hero").is_visible(), "1.169.0: e abre de novo")
     await r.shot(pg, "A-consumiveis-320-janela")
     await pg.click("dialog[open] [data-dur-ok]")
     await pg.locator(".toast", has_text="31 dias").wait_for(timeout=6000)

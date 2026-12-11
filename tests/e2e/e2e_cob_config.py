@@ -180,7 +180,7 @@ async def body(r, p):
         T.S.settings.itens = it; T.S.settings.bens = be; T.renderView(false);
         return res"""),
          [True, True, "Não salvou a cor", "Categoria salva", True, True, "Dê um nome à categoria.", "Piscina Exemplo criada", "Categoria renomeada", True,
-          "Não apagou a categoria", "Piscina Exemplo 2 apagada", False, True, 1],
+          "Não apagou a categoria", "Piscina Exemplo 2 apagada", False, True, 0],
          "a janela da categoria: a fixa (a cor, o erro), Outros, a nova vazia e criada, renomeada, o Apagar e só os consumíveis")
 
     # -- a Memória da IA e os cartões que não carregam

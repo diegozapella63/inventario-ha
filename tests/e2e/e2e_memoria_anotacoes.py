@@ -7,6 +7,7 @@ import json
 import os
 import tempfile
 import threading
+from urllib.parse import quote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from e2e_lib import OVERFLOW, main
@@ -83,6 +84,46 @@ async def body(r, p):
         await r.open(pg, f"#/i/{sem['id']}", 'dialog.sheet [data-slot="anotacoes-lista"] p')
         r.check("Nenhum bloco ligado" in await pg.text_content('dialog.sheet [data-slot="anotacoes-lista"]'), f"{tag} sem bloco, diz como ligar")
         await ctx.close()
+    # 1.169.0 (o dono, nas Anotações no MemorIA da ficha: "opção de nova folha aqui"): sem a tela do MemorIA, sem a Nova
+    # folha; com ela (MemorIA 1.98.0), a Nova folha abre a janela de lá num quadro, com o id e o nome do item, e a lista vem
+    # de novo depois de salvar
+    ctx, pg = await r.page(b, "cel", "light", sem_csp=True)
+    await r.open(pg, f"#/i/{sem['id']}", 'dialog.sheet [data-slot="anotacoes-lista"] p')
+    r.eq(await pg.locator('dialog.sheet [data-act="folha-nova"]').count(), 0, "1.169.0: sem a tela do MemorIA, sem a Nova folha")
+    await ctx.close()
+    tela = "/api/hassio_ingress/MemTeste_123"
+    with open(arq, "w", encoding="utf-8") as f:
+        json.dump({"app": "memoria", "nome": "MemorIA", "versao": "1.98.0", "url": f"http://127.0.0.1:{mem.server_address[1]}",
+                   "chave": CHAVE, "anotacoes": "/api/integracao/anotacoes", "painel": "/app/memoria_dev", "tela": tela}, f)
+    ctx, pg = await r.page(b, "cel", "light", sem_csp=True)
+    await r.open(pg, f"#/i/{sem['id']}", 'dialog.sheet [data-act="folha-nova"]')
+    r.eq((await pg.text_content('dialog.sheet [data-act="folha-nova"]')).strip(), "Nova folha", "1.169.0: a Nova folha nas Anotações no MemorIA")
+    r.check("Nenhuma anotação deste item ainda." in await pg.text_content('dialog.sheet [data-slot="anotacoes-lista"]'), "1.169.0: sem bloco, sem o como ligar (a Nova folha liga)")
+    await pg.locator('dialog.sheet [data-act="folha-nova"]').scroll_into_view_if_needed()
+    await r.shot(pg, "nova-folha")
+    antes = len(MemoriaFalso.pedidos)
+    await pg.click('dialog.sheet [data-act="folha-nova"]')
+    await pg.wait_for_selector("dialog.rv-quadro iframe")
+    seguro = "-_.!~*'()"
+    esperado = f"{tela}/?novo=folha&janela=1&equipamento={quote(sem['id'], safe=seguro)}&nome={quote(sem['name'], safe=seguro)}"
+    r.eq(await pg.get_attribute("dialog.rv-quadro iframe", "src"), esperado, "1.169.0: a janela Nova folha do MemorIA, com o item")
+    r.check("Abrindo o MemorIA" in await pg.text_content("dialog.rv-quadro .rv-espera"), "1.169.0: o Abrindo o MemorIA… até o pronto")
+    quadro = None
+    for _ in range(50):
+        quadro = next((f for f in pg.frames if "novo=folha" in f.url), None)
+        if quadro:
+            break
+        await pg.wait_for_timeout(100)
+    r.check(quadro is not None, "o quadro abriu")
+    await quadro.wait_for_load_state()
+    await quadro.evaluate("parent.postMessage({novo: 'pronto', tipo: 'folha'}, location.origin)")
+    await pg.wait_for_selector("dialog.rv-quadro.pronto")
+    await quadro.evaluate("parent.postMessage({novo: 'salvo', tipo: 'folha', nome: 'Revisão de teste'}, location.origin)")
+    await pg.locator(".toast", has_text="Folha criada no MemorIA: Revisão de teste").wait_for(timeout=6000)
+    await pg.wait_for_timeout(300)
+    r.eq(await pg.locator("dialog.rv-quadro").count(), 0, "1.169.0: salvo, o quadro fecha")
+    r.check(len(MemoriaFalso.pedidos) > antes, "1.169.0: e a lista das anotações vem de novo")
+    await ctx.close()
     r.check(all(c == "Bearer " + CHAVE for _, c in MemoriaFalso.pedidos), "todo pedido ao MemorIA vai com a chave")
     await b.close()
     mem.shutdown()

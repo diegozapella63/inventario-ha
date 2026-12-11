@@ -781,7 +781,7 @@ mark { background: var(--tag-soft); color: inherit; border-radius: 2px; padding:
 .filterbar .search .ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
 .filterbar .search .input { padding-left: 40px; height: 40px; }
 /* 1.67.0: Apps detectados › Buscar app, na largura do quadro, da altura dos outros campos */
-.filterbar.apps-busca { margin: 12px 0 6px; }
+.filterbar.apps-busca { margin: 12px 0; }
 .filterbar.apps-busca .search { max-width: none; }
 .filterbar.apps-busca .search .input { height: var(--altura); width: 100%; }
 .apps-nada { margin: 8px 0 0; }
@@ -1040,6 +1040,11 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .props dt, .props dd { padding: 11px 0; border-bottom: 1px solid var(--line); margin: 0; }
 .props dt { color: var(--muted); font-size: 14px; padding-right: 20px; }
 .props dd { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+/* 1.169.0 (o dono: "tirar as linhas exageradas entre esses labels ali, deve ficar somente entre as trocas de 'assuntos'"):
+   os rótulos da ficha (Cômodo, Categoria, Quantidade, Origem) sem a linha entre eles; a linha fica em cima e embaixo do
+   bloco, entre um assunto e outro */
+.props { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.props dt, .props dd { padding: 6px 0; border-bottom: 0; }
 .props dd a { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
 .props dd a:hover .rnm { text-decoration: underline; }
 .props dd .by { color: var(--muted); font-weight: 400; }
@@ -1163,7 +1168,11 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .more-panel .sub-box .opts .oa > .select, .more-panel .sub-box .opts .oa > .btn:not(.icon) { flex: 1 1 100%; width: 100%; min-width: 0; max-width: 100%; }
 @media (min-width: 1000px) { .more-panel .sub-box .opts .oa > .select, .more-panel .sub-box .opts .oa > .btn:not(.icon) { flex: none; width: 280px; } .sub-box .opts .ot { flex-basis: auto; flex: 1; } .sub-box .opts .oa { flex: none; } }
 .apps-det > summary { width: 100%; }
-.apps-det .help { margin: 4px 0 8px; }
+/* 1.169.0 (o dono, com o print dos Apps detectados: "parece que os espaçamentos estão fora do padrão"): o texto, o Encontrar
+   apps com IA, o Procurar e a lista com o mesmo vão, 12 px; o botão é um bloco (em linha, a linha do texto somava uns
+   px embaixo dele) e as margens se juntam numa só */
+.apps-det .help { margin: 4px 0 12px; }
+.apps-det > .app-det-ia { display: flex; margin: 12px 0; }
 .app-det-l { list-style: none; margin: 0; padding: 0; }
 .app-det { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .app-det-t { display: grid; gap: 2px; min-width: 0; justify-items: start; }
@@ -1238,6 +1247,11 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .inews > .muted { margin: 8px 0 0; } /* Recursos e Novidades ainda não procurados: o que vem ali */
 .tlist { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
 .tlist li { display: flex; align-items: center; gap: 10px; padding: 6px 2px; border-bottom: 1px solid var(--line); min-width: 0; }
+/* 1.169.0 (o dono, nas Compras no EconomIA: "tirar as linhas exageradas entre esses labels ali, deve ficar somente entre as
+   trocas de 'assuntos'"): os rótulos com o valor (Lista de compras, Última compra, Reposição) sem a linha entre eles; a linha
+   fica entre as seções da ficha (.inews + .inews) e entre as tarefas (uma lista de dados) */
+.tlist.clist { border-top: 0; margin-top: 8px; }
+.tlist.clist li { border-bottom: 0; padding: 4px 2px; }
 .tlist b { font-weight: 600; overflow-wrap: anywhere; }
 .tlist .ttx { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .tlist .ttx > span { color: var(--muted); font-size: 14px; }
@@ -2078,6 +2092,8 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 /* a janela da duração de um consumível: padronizada com .form / .field / .dobravel / .chips da família */
 .linha-dur .dur-hero { display: grid; gap: 10px; padding: 14px 12px; border-radius: var(--r); background: var(--paper); border: 1px solid var(--line); }
 .linha-dur .dur-hero .help { margin: 0; text-align: center; }
+/* 1.169.0: a Duração estimada dentro do Como ajustar, embaixo dos modos (fecha com ele) */
+.linha-dur .field > .dur-hero { margin-top: 4px; }
 .iacts.durs.grande { justify-content: center; gap: 18px; margin: 0; }
 .iacts.durs.grande .ia-b { width: 52px; height: 52px; }
 .iacts.durs.grande .ia-b .ic { width: 22px; height: 22px; }
@@ -2091,6 +2107,10 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 .dur-prontas .chip.on { background: var(--tag-soft); border-color: var(--tag); color: var(--tag-text); font-weight: 600; }
 .dur-modo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .dur-modo button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; font-size: 14px; }
+/* 1.169.0: o Tipo da Nova categoria (Itens ou Consumíveis), lado a lado e do mesmo tamanho */
+.seg.cn-tipo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+.seg.cn-tipo button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; font-size: 14px; }
+.seg.cn-tipo button[aria-pressed="true"] .ic { color: inherit; }
 .dur-calc { font-weight: 500; color: var(--tag-text); }
 .sub-box.dur-outra { margin-top: 10px; }
 /* no celular, o Pôr à venda só com o ícone e o Vendido, o Alterar venda e o Tirar da venda no ⋯ (a janela da linha);

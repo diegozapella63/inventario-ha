@@ -26,7 +26,16 @@
    - Atalhos (o dono: "se eu apertar f2 ele abrir o adicionar, f4 ele clica no salvar"): o F2 toca no Adicionar do app (a
      opção adicionar: o seletor do botão, ou uma função), com nenhuma janela aberta; o F4 toca no botão verde da janela de
      cima (o Salvar, o Adicionar: a opção principal, conferida pela cor verde) e, sem janela, no botão verde do cartão onde
-     está o foco. Passando o mouse, os dois botões dizem a tecla («Salvar (F4)»).
+     está o foco. Passando o mouse, os dois botões dizem a tecla («Salvar (F4)»). O F1 (o dono: "F1 focar no campo
+     'PROCURAR' quando ele existir na tela ou aba que estou focado") põe o foco no campo de busca da janela de cima ou, sem
+     janela, no da tela (o da barra lateral só quando a tela não tem), com o texto já escolhido; sem busca, nada. O F3 (o
+     dono: "em todos os apps o F3 deve abrir a conversa") toca no Conversar do alto (a opção conversar: o seletor, ou uma
+     função), sem janela aberta. O Ctrl+> abre tudo e o Ctrl+< fecha tudo; o F6 faz o que o botão diz (o dono: "o CTRL > e
+     o CTRL < deve rapidamente acionar os botões de abrir tudo e fechar tudo, o F6 também"): o .dobrar-tudo da janela de
+     cima ou, sem janela, o do cartão onde está o foco, senão o primeiro da tela.
+   - No computador, o clique numa aba (a barra lateral, as abas das Configurações, a barra de baixo: a opção abas) põe o
+     foco no Procurar da tela nova, quando ela tem um (o dono: "no computador, ao clicar nas abas com o campo procurar, já
+     deve sempre estar focado no campo PROCURAR"). Nunca no celular (o teclado abriria) nem com uma janela aberta.
    - O contorno do foco só com o teclado (o dono: "percebi que o foco em vários campos fica muito estranho"): o jeito da
      última mexida fica no data-foco do <html> e do host do app (no Shadow DOM): «teclado» com o Tab e as teclas que andam
      (as setas, o Home, o End, o PageUp e o PageDown fora de um campo de texto), «ponteiro» com o mouse e o dedo. O CSS
@@ -40,6 +49,13 @@
   const PRINCIPAL = ".btn.primary, .btn.pri, .sair-salvar, [data-principal]";
   const VERDE = "rgb(26, 127, 55)";
   const CARTAO = "form, section, .panel, .card, .sec, [role=dialog]";
+  // o Conversar do alto (o balão), em todos os apps
+  const CONVERSAR = 'button[aria-label^="Conversar"], [data-conversar]';
+  // as abas: as linhas da barra lateral (data-caminho), as abas das Configurações e das telas, a barra de baixo
+  const ABAS = "[data-caminho], [role=tab], .tabs > button, .tabbar > button, #nav button";
+  // a barra lateral: a busca dela não é a da tela
+  const LATERAL = "nav, aside, .side, #side, #lado";
+  const computador = () => typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches;
 
   // o elemento com o foco, também dentro do Shadow DOM
   function ativo() {
@@ -73,7 +89,7 @@
   };
 
   window.tecladoComputador = function (op) {
-    const o = Object.assign({ raiz: () => document, janelas: "", grupos: ".chip-row, .seg, [role=radiogroup], [role=group]", adicionar: "", principal: PRINCIPAL, resultados: "[data-resultados]" }, op || {});
+    const o = Object.assign({ raiz: () => document, janelas: "", grupos: ".chip-row, .seg, [role=radiogroup], [role=group]", adicionar: "", principal: PRINCIPAL, resultados: "[data-resultados]", conversar: CONVERSAR, abas: ABAS }, op || {});
     raizFoco = o.raiz;
     const offs = [];
     const on = (alvo, ev, fn, cap = true) => {
@@ -155,6 +171,40 @@
       const verdes = bts.filter((b) => getComputedStyle(b).backgroundColor === VERDE);
       return verdes[verdes.length - 1] || (onde.matches(o.janelas || ":not(*)") ? bts[bts.length - 1] : null) || null;
     };
+    // o F1 (o dono: "F1 focar no campo 'PROCURAR' quando ele existir na tela ou aba que estou focado"): o campo de busca da
+    // janela de cima ou, sem janela, o da tela à vista (antes o da tela que o da barra lateral)
+    const BUSCAS = 'input[type="search"], input[data-busca], [data-busca] input';
+    const buscasEm = (onde) => (onde ? [...onde.querySelectorAll(BUSCAS)].filter((c) => !c.disabled && !c.closest("[inert]") && visivel(c)) : []);
+    const campoBusca = () => {
+      const raiz = o.raiz();
+      const cs = buscasEm(janelaDeCima(raiz, o.janelas) || raiz);
+      return cs.find((c) => !c.closest(LATERAL)) || cs[0] || null;
+    };
+    // a busca da tela (a da barra lateral não conta), sem janela aberta: a do clique numa aba
+    const buscaDaTela = () => {
+      const raiz = o.raiz();
+      if (!raiz || janelaDeCima(raiz, o.janelas)) return null;
+      return buscasEm(raiz).find((c) => !c.closest(LATERAL)) || null;
+    };
+    // o F3: o Conversar à vista (o da barra escondida também serve)
+    const botaoConversar = () => {
+      if (!o.conversar || typeof o.conversar !== "string") return null;
+      const raiz = o.raiz();
+      const todos = raiz ? [...raiz.querySelectorAll(o.conversar)].filter((b) => !b.disabled && !b.closest("[inert]")) : [];
+      return todos.find(visivel) || null;
+    };
+    // o Ctrl+>, o Ctrl+< e o F6: o Abrir tudo e Fechar tudo da janela de cima ou, sem janela, o do cartão do foco ou o
+    // primeiro da tela (o da barra lateral por último)
+    const botaoDobrar = () => {
+      const raiz = o.raiz();
+      const caixa = janelaDeCima(raiz, o.janelas);
+      const onde = caixa || raiz;
+      const bs = onde ? [...onde.querySelectorAll(".dobrar-tudo")].filter((b) => !b.hidden && !b.disabled && !b.closest("[inert]") && visivel(b)) : [];
+      if (!bs.length) return null;
+      const a = ativo();
+      const cartao = !caixa && a && a.closest && a !== document.body ? a.closest(CARTAO) : null;
+      return (cartao && bs.find((b) => dentro(cartao, b))) || bs.find((b) => !b.closest(LATERAL)) || bs[0];
+    };
     const dica = (b, tecla) => {
       const nome = (b.getAttribute("aria-label") || b.textContent || "").replace(/\s+/g, " ").trim();
       const t = nome ? `${nome} (${tecla})` : tecla;
@@ -165,10 +215,44 @@
       "pointerover",
       (e) => {
         if (e.pointerType && e.pointerType !== "mouse") return;
+        const campo = e.composedPath().find((x) => x instanceof Element && x.matches("input") && ehBusca(x));
+        if (campo) return campo === campoBusca() && dica(campo, "F1");
         const b = e.composedPath().find((x) => x instanceof Element && x.matches("button, a[href], [role=button]"));
         if (!b) return;
         if (b === botaoAdicionar()) dica(b, "F2");
         else if (b === botaoPrincipal()) dica(b, "F4");
+        else if (b === botaoConversar()) dica(b, "F3");
+        else if (b.matches(".dobrar-tudo") && b === botaoDobrar()) dica(b, b.getAttribute("data-estado") === "fechar" ? "F6 ou Ctrl+<" : "F6 ou Ctrl+>");
+      },
+      true,
+    );
+    // o clique numa aba, no computador: o foco no Procurar da tela nova (procura por meio segundo: a tela pode chegar depois)
+    let vezAba = 0;
+    on(
+      window,
+      "click",
+      (e) => {
+        if (!e.detail || !o.abas || !computador()) return;
+        const aba = e.composedPath().find((x) => x instanceof Element && x.matches(o.abas));
+        if (!aba || aba.matches(".fab, .tab-add, [data-sem-procurar], input, textarea, select")) return;
+        if (typeof o.adicionar === "string" && o.adicionar && aba.matches(o.adicionar)) return;
+        if (o.janelas && aba.closest(o.janelas)) return;
+        const n = ++vezAba;
+        let vezes = 0;
+        const tentar = () => {
+          if (n !== vezAba) return;
+          const raiz = o.raiz();
+          const a = ativo();
+          // a pessoa já está em outro lugar (escrevendo, outro botão): fica
+          if (a && a !== document.body && a !== aba && a !== (raiz && raiz.host) && a.isConnected && !aba.contains(a) && !(a.closest && a.closest(o.abas))) return;
+          const c = buscaDaTela();
+          if (c) {
+            if (ativo() !== c) c.focus({ preventScroll: true });
+            return;
+          }
+          if (++vezes < 10) setTimeout(tentar, 60);
+        };
+        setTimeout(tentar, 0);
       },
       true,
     );
@@ -176,10 +260,49 @@
       window,
       "keydown",
       (e) => {
-        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || selecaoAberta()) return;
+        if (e.defaultPrevented || e.altKey || selecaoAberta()) return;
+        // o Ctrl+> e o Ctrl+< (o ponto e a vírgula, com ou sem o Shift)
+        if (e.ctrlKey || e.metaKey) {
+          const quer = e.key === ">" || e.code === "Period" ? "abrir" : e.key === "<" || e.code === "Comma" ? "fechar" : "";
+          if (!quer || e.repeat) return;
+          const b = botaoDobrar();
+          if (!b || !window.dobrarTudo) return;
+          e.preventDefault();
+          e.stopPropagation();
+          window.dobrarTudo.alternar(b, quer);
+          return;
+        }
         const raiz = o.raiz();
         const caixa = janelaDeCima(raiz, o.janelas);
         const a = ativo();
+        if (e.key === "F6") {
+          const b = e.shiftKey || e.repeat ? null : botaoDobrar();
+          if (!b) return;
+          e.preventDefault();
+          e.stopPropagation();
+          b.click();
+          return;
+        }
+        if (e.key === "F3") {
+          if (e.shiftKey || e.repeat || caixa || !o.conversar) return;
+          const b = typeof o.conversar === "function" ? null : botaoConversar();
+          if (typeof o.conversar !== "function" && !b) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (b) b.click();
+          else o.conversar();
+          return;
+        }
+        if (e.key === "F1") {
+          const c = e.shiftKey || e.repeat ? null : campoBusca();
+          if (!c) return;
+          e.preventDefault();
+          e.stopPropagation();
+          marcarFoco("teclado");
+          c.focus();
+          c.select?.();
+          return;
+        }
         if (e.key === "F2" || e.key === "F4") {
           if (e.shiftKey || e.repeat) return;
           if (e.key === "F2") {
@@ -349,7 +472,7 @@
       }
     }, false);
 
-    const stopRolagem = iniciarRolagemUI(o.raiz());
+    const stopRolagem = vigiarRolagem(o.raiz());
     return () => {
       if (raizFoco === o.raiz) raizFoco = null;
       for (const off of offs) off();
@@ -362,6 +485,36 @@
   // O «Ir para o começo» e a barra fina do quanto a tela já rolou (PADROES.md, «Ir para o começo»): nos apps em Lit, dentro
   // do <main> do Shadow DOM; nas páginas comuns, no <body>. O botão aparece depois de rolar, tem 44 px e some com uma
   // janela aberta; o toque leva ao começo e põe o foco no título da tela.
+  // Na Conversa com a IA (o dono: "não faz sentido a seta de subir em conversas com a IA… o certo é ao contrário, sempre
+  // vale para baixo se eu subi"): com a lista das mensagens à vista na mesma rolagem (o app marca com
+  // data-rolagem="fim"), o botão é o «Ir para o fim»: a seta para baixo, aparece quando a pessoa sobe (mais de LONGE px
+  // do fim) e leva à última mensagem; fica no meio da lista, logo acima da caixa de escrever (data-rolagem-pe).
+  // Nos apps em Lit, o <main> chega depois (o ResolvIA não desenha nada antes de ligar ao Home Assistant) ou é trocado (o
+  // «Abrindo…» da CronologIA e do MemorIA vira outro <main>): o botão e a barra vão sempre para o <main> de agora (o
+  // dono: "alguns lugares não mostram o botão de voltar quando baixa do scroll… parece que nada do resolvia tem").
+  function vigiarRolagem(raiz) {
+    if (!(raiz && raiz.host)) return iniciarRolagemUI(raiz);
+    let main = null;
+    let parar = null;
+    const ver = () => {
+      const m = raiz.querySelector?.("main") || null;
+      if (m === main) return;
+      parar?.();
+      parar = null;
+      main = m;
+      if (m) parar = iniciarRolagemUI(raiz);
+    };
+    const mo = typeof MutationObserver === "function" ? new MutationObserver(ver) : null;
+    mo?.observe(raiz, { childList: true, subtree: true });
+    ver();
+    return () => {
+      mo?.disconnect?.();
+      parar?.();
+    };
+  }
+  const SETA_CIMA = "M12 19V5M5 12l7-7 7 7";
+  const SETA_BAIXO = "M12 5v14M19 12l-7 7-7-7";
+  const LONGE = 160;
   function iniciarRolagemUI(raiz) {
     const ehShadow = !!(raiz && raiz.host);
     const scroller = ehShadow ? raiz.querySelector?.("main") : null;
@@ -378,6 +531,12 @@
       "@media (min-width:900px){.mwg-topo{bottom:24px;right:24px}}",
       "@media (prefers-reduced-motion:reduce){.mwg-topo{transition:none}}",
     ];
+    // na Conversa: o lugar (no meio da lista, acima da caixa de escrever) e só longe do fim
+    const fim = (e) => [
+      `${e}[data-rolagem-modo='fim'] .mwg-topo{left:calc(var(--mwg-fim-x,50%) - 22px);right:auto;bottom:var(--mwg-fim-y,24px)}`,
+      `${e}[data-rolagem-modo='fim']:not([data-longe='1']) .mwg-topo{visibility:hidden;opacity:0;pointer-events:none;translate:0 12px}`,
+      `${e}[data-rolagem-modo='fim'][data-longe='1'] .mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}`,
+    ];
     st.textContent = ehShadow
       ? [
           ".mwg-prog{position:sticky;left:0;top:0;width:100%;height:2.5px;margin-bottom:-2.5px;pointer-events:none;z-index:20;transform-origin:0 50%;transform:scaleX(0);background:var(--rv-accent,#1a7f37)}",
@@ -387,6 +546,7 @@
           ...comum,
           ".mwg-topo:focus-visible{outline:2px solid var(--rv-accent,#1a7f37);outline-offset:2px}",
           "main[data-rolado='1'] .mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}",
+          ...fim("main"),
           ".root:has(.sheet,.sair-caixa,dialog[open]) .mwg-topo{visibility:hidden!important;opacity:0!important;pointer-events:none!important}",
         ].join("\n")
       : [
@@ -399,6 +559,7 @@
           ".mwg-topo:focus-visible{outline:2px solid var(--a,var(--accent,#1a7f37));outline-offset:2px}",
           "html[data-rolado='1'] .mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}",
           "@supports (container-type:scroll-state){@container scroll-state(scrollable:top){.mwg-topo{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}}}",
+          ...fim("html"),
           "body:has(dialog[open],.folha.on,.chat.on,.janela:not([hidden]),.jn-fundo:not([hidden]),.sair-fundo:not([hidden])) .mwg-topo{visibility:hidden!important;opacity:0!important;pointer-events:none!important}",
         ].join("\n");
     styleParent.appendChild(st);
@@ -419,31 +580,86 @@
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("aria-hidden", "true");
     const path = mkSvg("path");
-    path.setAttribute("d", "M12 19V5M5 12l7-7 7 7");
+    path.setAttribute("d", SETA_CIMA);
     svg.appendChild(path);
     btn.appendChild(svg);
     const alvoRolagem = ehShadow ? scroller : window;
     const alvoEstado = ehShadow ? scroller : document.documentElement;
-    // para onde vai o foco: o título da tela; sem ele, o <main>
-    const destino = () => {
-      const base = ehShadow ? scroller : document;
-      return base.querySelector?.('h1, [role="heading"][aria-level="1"]') || (ehShadow ? scroller : document.querySelector?.('main, [role="main"], #view')) || null;
-    };
+    const base = ehShadow ? scroller : document;
+    // a Conversa à vista (a lista das mensagens), ou null
+    let conversa = null;
+    // para onde vai o foco: o título da tela (na Conversa, a lista); sem ele, o <main>
+    const destino = () => conversa || base.querySelector?.('h1, [role="heading"][aria-level="1"]') || (ehShadow ? scroller : document.querySelector?.('main, [role="main"], #view')) || null;
     const focar = (dest) => {
       if (!dest) return;
       if (!dest.hasAttribute?.("tabindex")) dest.setAttribute("tabindex", "-1");
       dest.focus?.({ preventScroll: true });
     };
+    // quanto falta para o fim da rolagem; a lista da Conversa que rola dentro dela (a Conversa do CorrerIA no computador)
+    // é a rolagem dela
+    const rolaSozinha = (l) => !!l && (l.scrollHeight || 0) > (l.clientHeight || 0) + 1 && /auto|scroll/.test(String(getComputedStyle(l).overflowY));
+    const rolagem = () => (ehShadow ? scroller : document.scrollingElement || document.documentElement);
+    const falta = () => {
+      if (rolaSozinha(conversa)) return conversa.scrollHeight - (conversa.scrollTop || 0) - conversa.clientHeight;
+      const el = rolagem();
+      const topo = ehShadow ? el.scrollTop || 0 : window.scrollY || 0;
+      return (el.scrollHeight || 0) - topo - ((ehShadow ? el.clientHeight : window.innerHeight) || 0);
+    };
+    const olhar = () => {
+      // o Lit, ao trocar a tela, limpa o <main> depois da marca dele: o que foi posto aqui volta para o começo do <main>
+      if (hostParent.isConnected !== false && !(btn.parentNode && sent.parentNode && prog.parentNode)) {
+        hostParent.insertBefore(btn, hostParent.firstChild || null);
+        hostParent.insertBefore(sent, btn);
+        hostParent.insertBefore(prog, sent);
+        io?.observe?.(sent);
+      }
+      const l = base.querySelector?.('[data-rolagem="fim"]');
+      const agora = l && l.getClientRects().length ? l : null;
+      if (agora !== conversa) {
+        conversa = agora;
+        const texto = agora ? "Ir para o fim" : "Ir para o começo";
+        btn.setAttribute("aria-label", texto);
+        btn.setAttribute("title", texto);
+        path.setAttribute("d", agora ? SETA_BAIXO : SETA_CIMA);
+        if (agora) alvoEstado.setAttribute("data-rolagem-modo", "fim");
+        else alvoEstado.removeAttribute("data-rolagem-modo");
+      }
+      if (!conversa) return alvoEstado.removeAttribute("data-longe");
+      alvoEstado.setAttribute("data-longe", falta() > LONGE ? "1" : "0");
+      const r = conversa.getBoundingClientRect();
+      const pe = base.querySelector?.("[data-rolagem-pe]");
+      const rp = pe && pe.getClientRects().length ? pe.getBoundingClientRect() : null;
+      btn.style.setProperty("--mwg-fim-x", Math.round(r.left + r.width / 2) + "px");
+      btn.style.setProperty("--mwg-fim-y", (rp ? Math.max(0, Math.round((window.innerHeight || 0) - rp.top)) + 12 : 24) + "px");
+    };
+    let quadro = false;
+    const agendar = () => {
+      if (quadro) return;
+      quadro = true;
+      const vai = () => {
+        quadro = false;
+        olhar();
+      };
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(vai);
+      else vai();
+    };
     btn.addEventListener("click", () => {
       const red = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-      alvoRolagem.scrollTo?.({ top: 0, behavior: red ? "auto" : "smooth" });
+      const comportamento = red ? "auto" : "smooth";
+      if (conversa) {
+        if (rolaSozinha(conversa)) conversa.scrollTo?.({ top: conversa.scrollHeight, behavior: comportamento });
+        else alvoRolagem.scrollTo?.({ top: rolagem().scrollHeight || 0, behavior: comportamento });
+        return focar(conversa);
+      }
+      alvoRolagem.scrollTo?.({ top: 0, behavior: comportamento });
       focar(destino());
     });
     // o botão some no começo da tela: o foco que ficou nele não se perde
     btn.addEventListener("focusout", (e) => {
       if (!e.relatedTarget) focar(destino() || document.body);
     });
-    hostParent.appendChild(btn);
+    // no começo do <main> (fixo na tela, o lugar no DOM não aparece): o Lit não mexe no que vem antes da marca dele
+    hostParent.insertBefore(btn, sent.nextSibling || null);
     let io = null;
     if ((ehShadow || !(typeof CSS !== "undefined" && CSS.supports?.("container-type", "scroll-state"))) && typeof IntersectionObserver === "function") {
       io = new IntersectionObserver((entries) => {
@@ -451,8 +667,24 @@
       }, ehShadow ? { root: scroller } : undefined);
       io.observe(sent);
     }
+    // a Conversa aparece e some com a tela; a rolagem e a largura mudam o lugar e o longe do fim
+    const mo = typeof MutationObserver === "function" ? new MutationObserver(agendar) : null;
+    mo?.observe(ehShadow ? raiz : document.body, { childList: true, subtree: true });
+    const rolante = ehShadow ? scroller : window;
+    rolante.addEventListener?.("scroll", agendar, { passive: true });
+    // a rolagem de dentro de um elemento (a lista da Conversa) não sobe: a captura pega
+    const captura = ehShadow ? raiz : document;
+    captura.addEventListener?.("scroll", agendar, { passive: true, capture: true });
+    window.addEventListener?.("resize", agendar);
+    agendar();
     return () => {
       io?.disconnect?.();
+      mo?.disconnect?.();
+      rolante.removeEventListener?.("scroll", agendar, { passive: true });
+      captura.removeEventListener?.("scroll", agendar, { passive: true, capture: true });
+      window.removeEventListener?.("resize", agendar);
+      alvoEstado.removeAttribute?.("data-rolagem-modo");
+      alvoEstado.removeAttribute?.("data-longe");
       for (const el of [st, prog, sent, btn]) if (el.parentNode) el.parentNode.removeChild(el);
     };
   }

@@ -472,7 +472,7 @@ function recusar(campo, win = window) {
       rooms: d.rooms || [], items: d.items || [], rev: d.rev || 0, updatedAt: d.updatedAt, user: d.user || null,
       version: d.version || "", features: d.features || {}, settings: d.settings || {}, loaded: true, error: null, stale: false,
       correriaUso: d.correria_uso || null, gerencia: d.gerencia || null, resolvia: d.resolvia === true, resolviaTela: d.resolvia_tela || null, economia: d.economia === true,
-      memoria: d.memoria === true, memoriaPainel: d.memoria_painel || null, atalho: d.atalho || null,
+      memoria: d.memoria === true, memoriaPainel: d.memoria_painel || null, memoriaTela: d.memoria_tela || null, atalho: d.atalho || null,
       sold: d.sold || [], gerenciaRecebe: d.gerencia_recebe === true, // 1.115.0: Vendas
     });
     applyCats(d.cats, d.consCats || null);
@@ -611,7 +611,8 @@ function recusar(campo, win = window) {
       if (!meu(c) || !c.closest("label")) continue;
       marcados.push(c.value === "outra" && outra() ? outra() : textoBotao(c.closest("label")));
     }
-    if (marcados.length) return [...new Set(marcados.filter(Boolean))].join(", ");
+    // 1.169.0: o campo pode dizer mais do que o escolhido (o Como ajustar da duração: «Total · até 11/12»), no data-val-mais
+    if (marcados.length) return [[...new Set(marcados.filter(Boolean))].join(", "), f.dataset.valMais || ""].filter(Boolean).join(" · ");
     const fotos = [...f.querySelectorAll(".phs img, [data-slot='rphotos'] img")].filter(meu).length;
     if (fotos) return fotos === 1 ? "1 foto" : `${fotos} fotos`;
     const escrito = [...f.querySelectorAll("textarea, input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='hidden']), select")]
@@ -1353,7 +1354,9 @@ function recusar(campo, win = window) {
     const bt = (act, icone, txt, cls = "") => `<button type="button" class="ia-b${cls}" data-act="${act}" data-id="${esc(it.id)}" aria-label="${txt}" title="${txt}">${ic(icone)}<span class="ia-t">${txt}</span></button>`;
     if (cons) {
       const subst = bt("item-substituir", "swap", "Substituir", " ia-subst so-ic");
-      const compra = S.economia ? bt("linha-compra", "cart", "Pôr na lista de compras", " ia-compra so-ic") : "";
+      const naL = NA_LISTA.has(it.id); // 1.169.0: o carrinho diz se está na lista (e o toque tira)
+      const compra = S.economia ? bt("linha-compra", "cart", naL ? "Tirar da lista de compras" : "Pôr na lista de compras", ` ia-compra so-ic${naL ? " na-lista" : ""}`)
+        .replace("<button ", `<button aria-pressed="${naL}" `) : "";
       if (!durNum(it.dur)) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}</div></li>`;
       const ivBtn = `<button type="button" class="iv-btn" data-act="linha-dur" data-id="${esc(it.id)}" aria-label="Alterar duração de ${esc(it.name)}" title="Alterar duração">${iv}</button>`;
       return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${ivBtn}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}</div></li>`;
@@ -2038,17 +2041,17 @@ function recusar(campo, win = window) {
       cls: "modal narrow", label: it0.name,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("drop", esc(it0.name))}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><div class="form linha-dur">
-          <div class="field"><span class="lbl">${oti("sliders")}Como ajustar</span>
+          <div class="field" data-dur-campo><span class="lbl">${oti("sliders")}Como ajustar</span>
             <div class="seg dur-modo" role="group" aria-label="Como ajustar a duração">
               <button type="button" data-dur-modo="total" aria-pressed="true">${ic("clock", "sm")}<span>Total</span></button>
               <button type="button" data-dur-modo="falta" aria-pressed="false">${ic("hourglass", "sm")}<span>Ainda dura</span></button>
               <button type="button" data-dur-modo="data" aria-pressed="false">${ic("calendar", "sm")}<span>Data final</span></button>
             </div>
-          </div>
-          <div class="dur-hero">
-            <p class="help" data-dur-lbl>Duração estimada</p>
-            <div class="iacts durs grande" data-slot="dur"></div>
-            <p class="help dur-calc" data-slot="hoje-sub" hidden></p>
+            <div class="dur-hero">
+              <p class="help" data-dur-lbl>Duração estimada</p>
+              <div class="iacts durs grande" data-slot="dur"></div>
+              <p class="help dur-calc" data-slot="hoje-sub" hidden></p>
+            </div>
           </div>
           <div class="field dobravel" data-dur-nums><span class="lbl">${oti("clock")}Ajuste rápido</span>
             <div class="chips grid dur-saltos" role="group" aria-label="Ajuste rápido">
@@ -2118,6 +2121,10 @@ function recusar(campo, win = window) {
           : durIv(preview);
         box.innerHTML = `${passo("-1", "Um dia a menos", "minus")}${meio}${passo("1", "Um dia a mais", "plus")}`;
       }
+      // 1.169.0 (o dono: "o duração estimada deve ficar dentro do como ajustar"; "e ser retraivel por ele"): fechado, o
+      // Como ajustar diz o modo e até quando («Total · até 11/12»)
+      const campoModo = $("[data-dur-campo]", entry.dlg);
+      if (campoModo) { campoModo.dataset.valMais = ((box && $(".val", box)) || {}).textContent || ""; valoresCampos(entry.dlg); }
       if (hojeSub) {
         hojeSub.hidden = modo === "total";
         if (modo === "falta") hojeSub.textContent = decorridos
@@ -4735,14 +4742,14 @@ function recusar(campo, win = window) {
   function viewCats() {
     // 1.122.1 (o dono: "O + da barra também cria nessas telas. Tiro de todas?" "Sim"): a Nova categoria só na lista em que o +
     // da barra não cria (o openAddMenu: a da casa; só com os consumíveis, a deles), ou numa lista vazia
-    // 1.122.8 (o dono: "Como aqui são duas categorias o botão de nova categoria deve ficar"): com as duas listas na tela, a
-    // Nova categoria fica no fim de cada uma, porque o + cria só numa delas
-    const doMais = !(itensOn() || bensOn()), ambas = consOn() && !doMais;
+    // 1.169.0 (o dono, com o print das duas listas: "tirar nova categoria daqui, já que está lá em cima já"): a Nova categoria
+    // fica só no alto (o + da barra, o Adicionar do computador e o F2), que pergunta de qual lista (openCatName); no fim, só
+    // numa lista vazia. Desfaz a 1.122.8 (a Nova categoria no fim das duas listas)
     const linhas = (pares, cons) => pares.map(([k, v]) => {
       const n = D.catTotals.get(k)?.count || 0;
       return `<button type="button" class="catrow" data-act="cat-open" data-cat="${esc(k)}"><span class="cat-tile" data-accent="${esc(corCat(k))}">${ic("tag")}</span>
         <span class="mb"><b>${esc(v)}</b><span>${n ? plural(n, cons ? "consumível" : "item", cons ? "consumíveis" : "itens") : cons ? "Nenhum consumível" : "Nenhum item"}</span></span>${ic("chev", "sm")}</button>`;
-    }).join("") + (!pares.length || ambas || cons !== doMais ? `<div class="nova-fim"><button type="button" class="btn nova nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>` : "");
+    }).join("") + (!pares.length ? `<div class="nova-fim"><button type="button" class="btn nova nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>` : "");
     // 1.134.0 (o dono, com o print das Categorias: "criar opção para abrir tudo e fechar tudo"): ao lado da busca; com um cartão
     // só (sem os consumíveis), aparece também (data-min="1")
     const dobrar = `<button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.cats" data-min="1" hidden></button>`;
@@ -4759,13 +4766,18 @@ function recusar(campo, win = window) {
   // a janela de uma categoria (nova, ou a que foi tocada): o nome e a cor; Apagar fica embaixo, à esquerda. As fixas (Eletrônicos,
   // Utilidades e Veículos: as novidades e os recursos) mudam só a cor; Outros não se apaga. kind "consumiveis": uma dos consumíveis
   function openCatName(id = null, kind = "") {
-    const cons = kind === "consumiveis" || !!(id && CCAT[id]);
+    let cons = kind === "consumiveis" || !!(id && CCAT[id]);
     const old = id ? CAT[id] || CCAT[id] : "", fixa = !!id && FIXED_CATS.includes(id), outros = id === "outros" || id === "c-outros";
     const cor0 = id ? corCat(id) : corLivre(cons);
+    // 1.169.0: a nova, com os itens (ou os bens) e os consumíveis em uso, escolhe a lista (o Tipo); de início, a do kind
+    const escolhe = !id && consOn() && (itensOn() || bensOn());
+    const tipoBtns = () => [["", "tag", "Itens"], ["consumiveis", "drop", "Consumíveis"]].map(([k, i, t]) =>
+      `<button type="button" data-cn-tipo="${k}" aria-pressed="${(k === "consumiveis") === cons}">${ic(i, "sm")}<span>${t}</span></button>`).join("");
     const entry = openDialog({
       cls: "modal narrow", label: id ? "Categoria" : "Nova categoria",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", id ? "Categoria" : "Nova categoria")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-cn><div class="dobrar-linha dt-janela"><button type="button" class="dobrar-tudo" data-cabecas=".field.dobravel > [aria-expanded]" data-escopo="^.dlg-b" data-min="1" tabindex="-1" hidden></button></div><div class="form">
+          ${escolhe ? `<div class="field"><span class="lbl" id="cn-tipo-l">Tipo</span><div class="seg cn-tipo" role="group" aria-labelledby="cn-tipo-l">${tipoBtns()}</div></div>` : ""}
           <div class="field"><label for="cn-name">Nome</label><textarea id="cn-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60" placeholder="${cons ? "Ex.: Piscina" : "Ex.: Ferramentas"}" autocomplete="off"${fixa ? " disabled" : ""}>${esc(old)}</textarea>
             ${fixa ? `<p class="help">As novidades e os recursos usam esta categoria: o nome não muda.</p>` : ""}</div>
           <div class="field"><span class="lbl" id="cn-cor-l">Cor</span><div class="swatches cn-cores" role="radiogroup" aria-labelledby="cn-cor-l">${ACCENTS.map(([k, v]) => `<label class="sw" data-accent="${k}"><input type="radio" name="cor" value="${k}"${k === cor0 ? " checked" : ""}>${SWATCH}<span>${v}</span></label>`).join("")}</div></div>
@@ -4781,14 +4793,25 @@ function recusar(campo, win = window) {
       if (id && name === old && cor === cor0) { requestClose(entry, { force: true }); return; }
       try {
         const corpo = fixa ? { cor } : { name, cor };
-        const res = id ? await API.put(`api/cats/${encodeURIComponent(id)}`, corpo) : await API.post("api/cats", { ...corpo, ...(kind ? { kind } : {}) });
+        const res = id ? await API.put(`api/cats/${encodeURIComponent(id)}`, corpo) : await API.post("api/cats", { ...corpo, ...(cons ? { kind: "consumiveis" } : {}) });
         setRev(res.rev); applyCats(res.cats, res.consCats || null); derive();
         finalizeThen(entry, () => { refreshAll(); toast(!id ? `${res.cat.name} criada` : name !== old ? "Categoria renomeada" : "Categoria salva"); });
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
     guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
+    // 1.169.0: trocar o Tipo muda o exemplo do nome e, se a cor não foi escolhida, a cor (a menos usada daquela lista)
+    let corMexida = false;
+    form.addEventListener("change", (e) => { if (e.target.name === "cor") corMexida = true; });
     entry.dlg.addEventListener("click", (e) => {
+      const tb = e.target.closest("[data-cn-tipo]");
+      if (tb) {
+        cons = tb.dataset.cnTipo === "consumiveis";
+        $$("[data-cn-tipo]", entry.dlg).forEach((b) => b.setAttribute("aria-pressed", String(b === tb)));
+        form.name.placeholder = cons ? "Ex.: Piscina" : "Ex.: Ferramentas";
+        if (!corMexida) { const r = form.querySelector(`input[name=cor][value="${corLivre(cons)}"]`); if (r) r.checked = true; }
+        valoresCampos(entry.dlg);
+      }
       if (e.target.closest("[data-x]")) requestClose(entry);
       if (e.target.closest("[data-ok]")) go();
       if (e.target.closest("[data-del]")) finalizeThen(entry, () => deleteCat(id));
@@ -5845,7 +5868,8 @@ function recusar(campo, win = window) {
     const st = ANOTA.id === it.id ? ANOTA.st : null;
     if (!st) return `<p class="muted">Carregando…</p>`;
     if (st.erro) return `<p class="muted">${esc(st.erro)}</p>`;
-    if (!st.lista.length) return `<p class="muted">Nenhum bloco ligado a este item. No MemorIA, escolha o equipamento no Ajustes do bloco.</p>`;
+    // 1.169.0: com a Nova folha (a tela do MemorIA), ela mesma liga um bloco ao item
+    if (!st.lista.length) return `<p class="muted">${S.memoriaTela ? "Nenhuma anotação deste item ainda." : "Nenhum bloco ligado a este item. No MemorIA, escolha o equipamento no Ajustes do bloco."}</p>`;
     // 1.156.0 (o dono: "mostrar no padrão de caderno aqui bonitinho para poder efetuar a leitura"): embaixo do bloco, a
     // última folha como uma folha de caderno (as pautas, a margem na cor do bloco, o título e o texto com as linhas); uma
     // folha longa mostra o começo e o Ler tudo (folha-toda) abre o resto
@@ -5900,6 +5924,21 @@ function recusar(campo, win = window) {
   // -- Compras no EconomIA (1.85.0; com Consumíveis do InventarIA ligado lá): na ficha de um consumível, se ele está na
   // lista de compras, as últimas compras e a Reposição, e os botões Pôr na lista e Repor (a cada duração dele).
   const COMPRAS = { id: null, st: null }; // st: {c} | {erro} | null (carregando)
+  // 1.169.0 (o dono: "botao de adicionar na lista de compras top, mas dai não deixa tirar pelo mesmo botão"): o carrinho da
+  // linha liga e desliga; a tela lembra os que estão na lista (o que o EconomIA disse por último) e pinta o botão de cada um
+  const NA_LISTA = new Set();
+  function marcaCompra(id, on) {
+    if (on) NA_LISTA.add(id); else NA_LISTA.delete(id);
+    const txt = on ? "Tirar da lista de compras" : "Pôr na lista de compras";
+    for (const x of $$(`[data-act="linha-compra"][data-id="${CSS.escape(id)}"]`)) {
+      x.classList.toggle("na-lista", on);
+      x.setAttribute("aria-pressed", String(on));
+      x.setAttribute("aria-label", txt);
+      x.title = txt;
+      const t = x.querySelector(".ia-t");
+      if (t) t.textContent = txt;
+    }
+  }
   const diaBr = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
   function comprasHtml(it) {
     const st = COMPRAS.id === it.id ? COMPRAS.st : null;
@@ -5932,7 +5971,7 @@ function recusar(campo, win = window) {
     Object.assign(COMPRAS, { id: it.id, nome: it.name, st: null });
     paintCompras(it);
     API.get(`api/economia/compras?item=${encodeURIComponent(it.id)}`)
-      .then((r) => { if (COMPRAS.id === it.id) { COMPRAS.st = { c: r.compras }; paintCompras(it); } })
+      .then((r) => { marcaCompra(it.id, !!(r.compras && r.compras.na_lista)); if (COMPRAS.id === it.id) { COMPRAS.st = { c: r.compras }; paintCompras(it); } })
       .catch((e) => { if (COMPRAS.id === it.id) { COMPRAS.st = { erro: e.message }; paintCompras(it); } });
   }
   async function compraFazer(b) {
@@ -5946,6 +5985,7 @@ function recusar(campo, win = window) {
       const r = await API.post("api/economia/compras", { item: it.id, acao: b.dataset.acao, ...(b.dataset.lista ? { lista: b.dataset.lista } : {}) });
       Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: r.compras } });
       paintCompras(it);
+      marcaCompra(it.id, !!r.compras.na_lista);
       toast(r.compras.texto || ({ lista: "Na lista de compras do EconomIA.", repor: "Na Reposição do EconomIA.", tirar_lista: "Tirado da lista de compras.", tirar_repor: "Tirado da Reposição." }[b.dataset.acao] || "Atualizado no EconomIA."));
     } catch (e) { b.disabled = false; fail(e); }
   }
@@ -5957,7 +5997,7 @@ function recusar(campo, win = window) {
       const r = await API.post("api/economia/compras", { item: it.id, acao: "lista", ...(lista ? { lista } : {}) });
       Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: r.compras } });
       paintCompras(it);
-      if (b && document.contains(b)) b.classList.add("na-lista");
+      marcaCompra(it.id, true);
       toast(r.compras.texto || "Na lista de compras do EconomIA.", {
         action: "Desfazer",
         onAction: async () => {
@@ -5965,7 +6005,7 @@ function recusar(campo, win = window) {
             const u = await API.post("api/economia/compras", { item: it.id, acao: "tirar_lista" });
             Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: u.compras } });
             paintCompras(it);
-            if (b && document.contains(b)) b.classList.remove("na-lista");
+            marcaCompra(it.id, false);
             toast("Tirado da lista de compras.");
           } catch (err) { fail(err); }
         },
@@ -5975,9 +6015,13 @@ function recusar(campo, win = window) {
       const r = await API.get(`api/economia/compras?item=${encodeURIComponent(it.id)}`);
       const c = r.compras || {};
       Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c } });
+      // 1.169.0: já na lista, o mesmo botão tira (o Desfazer põe de volta, perguntando a lista quando há mais de uma)
       if (c.na_lista) {
-        if (b && document.contains(b)) b.classList.add("na-lista");
-        toast(`${it.name} já está na lista de compras.`);
+        const u = await API.post("api/economia/compras", { item: it.id, acao: "tirar_lista" });
+        Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: u.compras } });
+        paintCompras(it);
+        marcaCompra(it.id, !!u.compras.na_lista);
+        toast(`${it.name} saiu da lista de compras.`, { action: "Desfazer", onAction: () => linhaCompra(it, b && document.contains(b) ? b : null) });
         return;
       }
       if ((c.listas || []).length > 1) {
@@ -6068,22 +6112,44 @@ function recusar(campo, win = window) {
   function openNovoResolvia(it, t = null) {
     const url = t ? `${S.resolviaTela}/?novo=item&janela=1&editar=${encodeURIComponent(t.uid || t.tarefa)}&lista=${encodeURIComponent(t.lista)}`
       : `${S.resolviaTela}/?novo=item&janela=1&equipamento=${encodeURIComponent(it.id)}`;
-    const rotulo = t ? "Tarefa no ResolvIA" : "Nova tarefa no ResolvIA";
+    janelaDoApp({
+      url, app: "ResolvIA", rotulo: t ? "Tarefa no ResolvIA" : "Nova tarefa no ResolvIA",
+      fim: (salvo, nome) => {
+        if (!salvo) return;
+        toast(t ? `Tarefa salva no ResolvIA: ${nome || t.tarefa}` : nome ? `Tarefa criada no ResolvIA: ${nome}` : "Tarefa criada no ResolvIA");
+        loadTarefas(it, true);
+      },
+      semResposta: () => { if (t) toast("O ResolvIA não abriu. Tente de novo."); else openTarefaNova(it); },
+    });
+  }
+  /* 1.169.0 (o dono, nas Anotações no MemorIA da ficha: "opção de nova folha aqui"): a janela Nova folha do próprio MemorIA,
+     num quadro da mesma origem: <tela>/?novo=folha&janela=1&equipamento=<id>&nome=<nome> (MemorIA 1.98.0: a folha vai para o
+     bloco ligado ao item; sem nenhum, ele cria antes o bloco com o nome do item, ligado a ele). Salva ou fechada, a lista
+     daqui vem de novo (um bloco novo pode ter ficado mesmo sem a folha). */
+  function openNovaFolha(it) {
+    janelaDoApp({
+      url: `${S.memoriaTela}/?novo=folha&janela=1&equipamento=${encodeURIComponent(it.id)}&nome=${encodeURIComponent(it.name)}`,
+      app: "MemorIA", rotulo: "Nova folha no MemorIA",
+      fim: (salvo, nome) => { if (salvo) toast(nome ? `Folha criada no MemorIA: ${nome}` : "Folha criada no MemorIA"); loadAnotacoes(it); },
+      semResposta: () => toast("O MemorIA não abriu. Tente de novo."),
+    });
+  }
+  /* a janela de cadastro de outro app da família num quadro (o contrato do Adicionar pelo CorrerIA): ela avisa pronto, salvo
+     e fechou; o X dela, o Voltar, o Esc e o toque fora daqui mandam o fechar (com uma mudança, ela pergunta se salva). Sem
+     o pronto em 10 s, o semResposta. */
+  function janelaDoApp({ url, app, rotulo, fim: aoFim, semResposta }) {
     const est = { pronto: false, fim: false };
     let entry = null;
     const fim = (salvo, nome) => {
       if (est.fim) return;
       est.fim = true;
       requestClose(entry, { force: true });
-      if (salvo) {
-        toast(t ? `Tarefa salva no ResolvIA: ${nome || t.tarefa}` : nome ? `Tarefa criada no ResolvIA: ${nome}` : "Tarefa criada no ResolvIA");
-        loadTarefas(it, true);
-      }
+      aoFim(salvo, nome);
     };
     entry = openDialog({
       cls: "modal rv-quadro", label: rotulo,
-      html: `<div class="rv-espera" aria-hidden="true">${ic("hourglass")}<span>Abrindo o ResolvIA…</span></div><iframe title="${rotulo}" src="${esc(url)}"></iframe>`,
-      // fechar por aqui é pedir à janela do ResolvIA (ela fecha e avisa); antes do pronto, fecha direto
+      html: `<div class="rv-espera" aria-hidden="true">${ic("hourglass")}<span>Abrindo o ${app}…</span></div><iframe title="${rotulo}" src="${esc(url)}"></iframe>`,
+      // fechar por aqui é pedir à janela do outro app (ela fecha e avisa); antes do pronto, fecha direto
       guard: () => { if (!est.pronto || est.fim) return true; quadro.contentWindow.postMessage({ novo: "fechar" }, location.origin); return false; },
       onClose: () => { est.fim = true; window.removeEventListener("message", ouvir); clearTimeout(tempo); },
     });
@@ -6098,7 +6164,7 @@ function recusar(campo, win = window) {
     const tempo = setTimeout(() => {
       if (est.pronto || est.fim) return;
       fim(false);
-      if (t) toast("O ResolvIA não abriu. Tente de novo."); else openTarefaNova(it);
+      semResposta();
     }, 10000);
   }
   function openTarefaNova(it) {
@@ -6217,7 +6283,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <button type="button" class="btn nova" data-act="tarefa-nova" data-id="${esc(it.id)}">${ic("plus")}Nova tarefa</button></div>` : ""}
         ${memoriaOn() && !room.kind ? `<div class="inews itasks imemo" data-slot="item-anotacoes">
           <h3 class="inews-h">${ic("book")}Anotações no MemorIA</h3>
-          <div data-slot="anotacoes-lista" aria-live="polite">${anotacoesHtml(it)}</div></div>` : ""}
+          <div data-slot="anotacoes-lista" aria-live="polite">${anotacoesHtml(it)}</div>
+          ${S.memoriaTela ? `<button type="button" class="btn nova" data-act="folha-nova" data-id="${esc(it.id)}">${ic("plus")}Nova folha</button>` : ""}</div>` : ""}
         ${S.economia && room.kind === "consumiveis" ? `<div class="inews itasks icompras" data-slot="item-compras">
           <h3 class="inews-h">${ic("receipt")}Compras no EconomIA</h3>
           <div data-slot="compras-lista" aria-live="polite">${comprasHtml(it)}</div></div>` : ""}
@@ -8235,6 +8302,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "anotacao-abrir": abrirAnotacao(b.dataset.bloco); break;
       case "folha-toda": folhaToda(b); break;
       case "tarefa-nova": if (item) { if (S.resolviaTela) openNovoResolvia(item); else openTarefaNova(item); } break;
+      case "folha-nova": if (item && S.memoriaTela) openNovaFolha(item); break; // 1.169.0
       case "tarefa-concluir": if (item) concluirTarefa(item, +b.dataset.k); break;
       case "tarefa-abrir": { const t = item && TAREFAS.id === item.id && TAREFAS.st && TAREFAS.st.lista ? TAREFAS.st.lista[+b.dataset.k] : null; if (t && S.resolviaTela) openNovoResolvia(item, t); break; }
       case "copy-field": copyField(b.dataset.target); break;

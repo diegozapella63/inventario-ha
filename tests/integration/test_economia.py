@@ -38,6 +38,9 @@ class EconomiaFalso(BaseHTTPRequestHandler):
             elif corpo_pedido.get("acao") == "lista":
                 type(self).estado = dict(type(self).estado, na_lista=True)
                 out = dict(type(self).estado, texto="Pus Creme de mãos na lista.")
+            elif corpo_pedido.get("acao") == "tirar_lista":  # 1.169.0: o carrinho da linha também tira
+                type(self).estado = dict(type(self).estado, na_lista=False)
+                out = dict(type(self).estado, texto="Tirei Creme de mãos da lista.")
             else:
                 type(self).estado = dict(type(self).estado, reposicao={"cada": 6, "unidade": "mes", "texto": "a cada 6 meses", "proxima": "2027-05-02", "na_hora": False})
                 out = dict(type(self).estado, texto="Pus Creme de mãos na Reposição.")

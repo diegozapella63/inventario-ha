@@ -2428,6 +2428,16 @@ def memoria_painel() -> str | None:
     return p if isinstance(p, str) and re.fullmatch(r"/app/[a-z0-9_]{1,64}", p) else None
 
 
+def memoria_tela() -> str | None:
+    """1.169.0 (o dono, nas Anotações no MemorIA da ficha: "opção de nova folha aqui"): o endereço da tela do MemorIA no
+    navegador (a tela do integracao.json de lá, MemorIA 1.98.0), para a ficha abrir a janela Nova folha de lá
+    (<tela>/?novo=folha&janela=1&equipamento=<id>&nome=<nome>). Sem ela (um MemorIA de antes, ou que nunca foi aberto), None."""
+    if not memoria_on():
+        return None
+    t = (memoria_info() or {}).get("tela")
+    return t if isinstance(t, str) and re.fullmatch(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}", t) else None
+
+
 def memoria_pedir(item: str) -> dict:
     info = memoria_info()
     if not info:
@@ -6970,7 +6980,7 @@ def r_data(h, query):
                 "gerencia_recebe": gerencia_recebe() is not None,
                 "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "resolvia_tela": resolvia_tela(), "economia": economia_on(), "atalho": ingress_path(),
                 # 1.153.0: o MemorIA oferece as anotações (o cartão aparece) e o painel dele (o toque abre o bloco lá)
-                "memoria": memoria_info() is not None, "memoria_painel": memoria_painel(),
+                "memoria": memoria_info() is not None, "memoria_painel": memoria_painel(), "memoria_tela": memoria_tela(),
                 "correria_uso": correria_uso() if correria_enabled() else None,
                 "features": {"ai": bool(SUPERVISOR_TOKEN) or AI_MOCK, "share": share_available()}})
     h.send_json(out)

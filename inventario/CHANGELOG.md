@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.169.0
+
+- **Mais › Categorias**: a **Nova categoria** saiu do fim das listas (aparece só numa lista vazia). O **+** da barra de baixo, a **Nova categoria** do alto no computador e o **F2** criam; com as categorias de itens e as dos consumíveis, a janela pergunta o **Tipo**: **Itens** ou **Consumíveis**.
+- **Consumíveis**: o carrinho da linha também tira da lista de compras. Na lista, ele fica marcado e diz **Tirar da lista de compras**; o toque tira, com o **Desfazer**.
+- Na janela da duração de um consumível, a **Duração estimada** fica dentro do **Como ajustar** e fecha com ele. Fechado, ele diz o modo e até quando.
+- Na ficha, os rótulos (Cômodo, Categoria, Origem; Lista de compras, Última compra, Reposição) ficam sem a linha entre eles. A linha fica só entre um assunto e outro.
+- Na ficha, **Anotações no MemorIA** ganhou a **Nova folha**: abre a folha nova do próprio MemorIA (1.98.0 ou mais novo), já no bloco do item. Sem bloco, o MemorIA cria um com o nome do item antes.
+- **Apps detectados**: o texto, o **Encontrar apps com IA**, o **Procurar** e a lista ficam à mesma distância.
+- No computador: o **F1** põe o cursor no **Procurar**, o **F3** abre a Conversa, o **Ctrl+>** abre tudo, o **Ctrl+<** fecha tudo e o **F6** faz o que o botão diz. O clique numa aba já põe o cursor no **Procurar** dela.
+
 ## 1.168.17
 
 - No Agora do celular, o Resumo e os Cômodos ficam à mesma distância dos outros cartões.

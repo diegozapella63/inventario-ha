@@ -91,8 +91,9 @@
       if (b.title !== nome) b.title = nome;
     }
   }
-  // toca em cada título que precisa mudar; procura de novo a cada toque (um app que desenha a tela de novo troca os títulos)
-  async function alternar(b) {
+  // toca em cada título que precisa mudar; procura de novo a cada toque (um app que desenha a tela de novo troca os títulos).
+  // quer: «abrir» ou «fechar» (o Ctrl+> e o Ctrl+< do teclas.js); sem ele, o que o botão diz
+  async function alternar(b, quer) {
     const raiz = raizDe(b);
     // «^»: a janela do botão; um app que desenha a janela de novo a cada toque tira o botão dela, e a janela é achada de novo
     // pela posição entre as iguais
@@ -100,7 +101,7 @@
     const em = sel[0] === "^" ? sel.slice(1) : "";
     const pos = em ? [...raiz.querySelectorAll(em)].indexOf(b.closest(em)) : -1;
     const perto = () => (!em ? null : b.isConnected ? b.closest(em) : raiz.querySelectorAll(em)[pos] || null);
-    const fechar = cabecas(b, raiz).some(aberto);
+    const fechar = quer === "fechar" || quer === "abrir" ? quer === "fechar" : cabecas(b, raiz).some(aberto);
     const todas = b.hasAttribute("data-todas");
     if (todas) await avisar(raiz, true);
     const tocados = new Set();

@@ -137,6 +137,9 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   embaixo, à direita, o botão redondo com a seta para cima (44 px, «Ir para o começo» no `aria-label`, a cor do cartão,
   sem transparência). O toque leva ao começo e põe o foco no título da tela. Ele some com uma janela, a Conversa ou uma
   confirmação aberta. No alto, uma barra fina mostra quanto a tela já rolou. O `teclas.js` (igual em todos) faz os dois.
+  Na Conversa com a IA, ao contrário (o dono: "não faz sentido a seta de subir em conversas com a IA… sempre vale para
+  baixo se eu subi"): o **Ir para o fim**, com a seta para baixo, aparece quando a pessoa sobe e leva à última mensagem;
+  fica logo acima da caixa de escrever.
 - **Nada abre o teclado sozinho** (o dono: "tira de todos os apps essa merda de recurso de abrir automático o
   teclado"): no celular, o teclado só abre quando a pessoa toca no campo. Abrir uma aba, uma janela, a Conversa ou um
   formulário não põe o foco num campo; o foco que o app põe só vale se a pessoa já estava escrevendo (o `tecladoCalmo`
@@ -156,8 +159,14 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   baixo vai do campo ao primeiro resultado, as setas andam entre eles (para cima no primeiro, volta ao campo) e o Tab pula
   a lista (o app marca a lista com `data-resultados`); depois de a tela ser desenhada de novo, o foco volta para o mesmo botão. Atalhos (o dono: "se eu apertar f2 ele
   abrir o adicionar, f4 ele clica no salvar"): o **F2** é o Adicionar do meio (o + da barra); o **F4** toca no botão
-  verde da janela aberta (o Salvar, o Adicionar) ou, sem janela, no do cartão onde está o foco. Passando o mouse, o
-  botão diz a tecla («Salvar (F4)»).
+  verde da janela aberta (o Salvar, o Adicionar) ou, sem janela, no do cartão onde está o foco. O **F1** põe o foco no
+  **Procurar** da janela aberta ou, sem janela, no da tela (o dono: "F1 focar no campo 'PROCURAR' quando ele existir na
+  tela ou aba que estou focado"); o **F3** abre a Conversa (o dono: "em todos os apps o F3 deve abrir a conversa"); o
+  **Ctrl+>** é o **Abrir tudo**, o **Ctrl+<** é o **Fechar tudo** e o **F6** faz o que o botão diz (o dono: "o CTRL > e
+  o CTRL < deve rapidamente acionar os botões de abrir tudo e fechar tudo, o F6 também"). Passando o mouse, o botão diz a
+  tecla («Salvar (F4)»). No computador, o clique numa aba (a barra lateral, as abas das Configurações) põe o foco no
+  **Procurar** da tela nova, quando ela tem um (o dono: "ao clicar nas abas com o campo procurar, já deve sempre estar
+  focado no campo PROCURAR, em TODOS OS APPS"); no celular, nunca (abriria o teclado).
 - **O contorno do foco só com o teclado** (o dono: "percebi que o foco em vários campos fica muito estranho"): o
   `:focus-visible` desenha o contorno só quando a pessoa anda pelo teclado; nunca no clique do mouse nem no toque, também
   quando o app põe o foco de volta depois de desenhar a tela (o mesmo botão, a linha). O `teclas.js` marca o jeito da
@@ -215,12 +224,17 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 
 **Seções e ícones**
 - Cada seção principal é um cartão (fundo, borda, cantos arredondados), sem linha no fim. Entre as linhas de opções não
-  há linha; nas listas de dados, a linha fina entre as entradas, sem a do fim.
+  há linha; nas listas de dados, a linha fina entre as entradas, sem a do fim. Os rótulos com o valor de uma ficha
+  («Cômodo · Sala», «Origem · Cadastro manual», «Última compra · 28/10») também ficam sem a linha entre eles: a linha fina
+  fica só entre um assunto e outro (o dono: "tirar as linhas exageradas entre esses labels ali, deve ficar somente entre as
+  trocas de 'assuntos'").
 - **Espaçamentos** (o dono: "espaçamentos devem ter um padrão"; "o espaçamento entre procurar e a parte de filtros também
   é um pouco diferente"): entre dois blocos de uma tela, um vão só, 18 px: do título da tela para o primeiro bloco, da
   busca para o cartão do Filtros e do Agrupar por, das abas e de um cartão ou grupo para o seguinte, no celular e no
   computador. A linha sem cartão (a da contagem com o **Selecionar**, a do **Abrir tudo** sozinha, a do mês) tem 40 px e
-  fica com 8 px em cima e embaixo: os botões dela já têm o respiro.
+  fica com 8 px em cima e embaixo: os botões dela já têm o respiro. Dentro de um cartão (o dono: "cade os padroes de
+  espaçamento? tem mais casos assim?"), o título de cada campo (o Horário, o Quem recebe) fica a 7 px do que vem embaixo,
+  em todos os campos do cartão; entre o último campo e o botão de baixo (o **Testar no meu celular**), um vão só.
 - Toda seção começa com o cabeçalho: o ícone num quadrado de 38 px e o título em 23 px, condensado, peso 700. O título de cada tela, grupo e janela (e a lista de uma caixa de
   seleção) também tem o ícone; toda linha com título dentro de uma seção (uma chave, uma escolha, um campo, um
   recolhido) tem um ícone pequeno antes; todo botão com texto tem ícone.
@@ -277,8 +291,16 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   apaga (Apagar, Apagar tudo, Apagar lista…) tem o contorno e o texto vermelhos, com a lixeira. Na confirmação, o
   **Apagar** é o único vermelho; o **Cancelar** fica com contorno. Uma lista que se apaga item por item (as conversas)
   tem também o **Apagar todas** no fim, com a confirmação (o dono: "botão de apagar todos").
+- **O botão que põe também tira** (o dono: "botao de adicionar na lista de compras top, mas dai não deixa tirar pelo
+  mesmo botão"): o botão de uma linha ou de uma ficha que põe a coisa numa lista (a lista de compras, os favoritos, a
+  venda) fica marcado quando ela já está lá (`aria-pressed`, o nome «Tirar da …») e o mesmo toque tira, com o
+  **Desfazer**. Nunca um aviso de que «já está».
 - **Embaixo de uma chave**, uma frase do que o recurso faz (o dono: "em vez de escrever desligado, que é óbvio já que a
   chave está desligada, colocar o que o recurso faz"); nunca «Ligado» nem «Desligado».
+- **O texto de cima diz para que serve** (o dono: "não é melhor dizer acima qual a função da opção?"; "não seria melhor
+  explicar os beneficios de ativar as opções?… parece que elas se justificam"; o modelo é o ResolvIA): cada cartão e cada
+  opção começa com uma frase do que a pessoa ganha («A IA mexe nas luzes… pelo Assist»), não do que o app é por dentro;
+  num campo de escolhas, essa frase vai em cima, e embaixo dele nada (nenhuma dica que repete o campo).
 - Numa janela, o botão do pé (o Salvar, o Adicionar) fica na largura da janela, também no computador (o dono: "deixa
   aquele botão de salvar assim preenchendo a largura da tela que já fica top"). O pé não tem o **Cancelar** (o dono:
   "Tirar o cancelar, se clicar fora ou clicar em voltar no celular já volta então não precisa"): o X, o toque fora e o
@@ -294,7 +316,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - Nas janelas, cada campo fecha pelo título (o aparelho lembra); fechado, o escolhido ou escrito aparece ao lado do
   título («Onde · Casa», «Prazo · Sem prazo»), numa linha só, com «…» no fim; sem nada escolhido nem escrito, «Nenhum»
   («Nenhuma», «Ninguém», «Sem categoria»). O nome do que se cria (Título, Item, Tarefa) não fecha. O que vem logo
-  abaixo de um campo e é dele (um aviso, os botões dele) fecha junto. O título de cada campo da janela é igual em todos os
+  abaixo de um campo e é dele (um aviso, os botões dele, o que muda com a escolha) fica dentro dele e fecha junto (o dono,
+  com a Duração estimada embaixo do Como ajustar: "deve ficar dentro do como ajustar", "e ser retraivel por ele");
+  fechado, o campo diz o escolhido e o que ele dá («Total · até 11/12»). O título de cada campo da janela é igual em todos os
   apps (o dono: "padronizar a fonte"): 14 px, peso 500, na cor secundária, com o ícone de 18 px na cor do app; as
   escolhas em botões também em 14 px.
 - **Campo obrigatório** (o dono: "campos obrigatórios deve ter talvez uma borda diferente, isso vale para todos os apps";
@@ -372,7 +396,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   **Adicionar** do meio sabe onde está ("o sistema precisa ser inteligente"): numa tela que lista o que se cria no app
   (listas, rondas, categorias, blocos), ele cria uma dessas; numa lista de tarefas, uma tarefa nela. Onde o + da barra já
   cria aquilo, a lista não tem o **Nova <coisa>** no fim (o dono: "eliminar o botão de novo bloco ali, já tem o botão
-  padrão lá embaixo"; para todos: "Sim"); ele aparece só com a lista vazia. Onde o + faz outra coisa (a Nova oportunidade
+  padrão lá embaixo"; para todos: "Sim"); ele aparece só com a lista vazia, também com duas listas na tela (o dono, nas
+  categorias de itens e dos consumíveis do InventarIA: "tirar nova categoria daqui, já que está lá em cima já"): aí a
+  janela do + pergunta de qual (o **Tipo**). Onde o + faz outra coisa (a Nova oportunidade
   do GerencIA, o Novo remédio da CronologIA) ou não há a barra (a Nova ronda do CorrerIA), o botão fica no fim, com o +, na
   largura do cartão. O modelo é a **Nova lista** do ResolvIA (o dono: "gostei do padrão do ResolvIA, considera ele como o
   padrão"): um botão cheio em laranja (veja **Nova e Adicionar em laranja**), dentro do cartão da lista; nunca uma linha
@@ -464,6 +490,11 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   `#/relatorio` do InventarIA): a rota dele, com a barra lateral do computador e o alto de toda tela (o ‹ Mais), o
   **Baixar PDF** em cima e o relatório embaixo, sem sair do app nem recarregar a página; o Voltar volta para a tela de
   onde saiu, como em qualquer tela.
+- **Mostrar itens** (o dono: "no relatório do resolvia criar opção para mostrar itens, desmarcado por padrão, igual outros
+  padrões dos apps"; o modelo é o do InventarIA): onde o relatório lista cada item, a chave **Mostrar itens** fica em
+  cima, ao lado do **Baixar PDF**, num botão com contorno (o nome à esquerda, a chave à direita), do mesmo tamanho dele. O
+  aparelho guarda a escolha, e o PDF sai igual à tela; desligado, ficam o cabeçalho, os números e os gráficos. Onde começa
+  desligado, o `AGENTS.md` do app diz.
 
 ## IA
 

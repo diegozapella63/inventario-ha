@@ -37,6 +37,12 @@ async def body(r, p):
         await r.open(pg, f"#/i/{creme['id']}", "dialog.sheet .icompras .clist")
         r.eq((await pg.text_content("dialog.sheet .icompras h3")).strip(), "Compras no EconomIA", f"{tag} o título da seção")
         r.eq(await pg.evaluate(LINHAS), [["Lista de compras", "Fora da lista"], ["Última compra", "28/10/2026 · 2 compras"], ["Reposição", "Não"]], f"{tag} o que o EconomIA sabe")
+        # 1.169.0 (o dono: "tirar as linhas exageradas entre esses labels ali"): sem a linha entre os rótulos
+        bordas = await pg.evaluate("[...document.querySelectorAll('dialog.sheet .icompras .clist, dialog.sheet .icompras .clist li')].map(e => [getComputedStyle(e).borderTopWidth, getComputedStyle(e).borderBottomWidth])")
+        r.check(all(x == ["0px", "0px"] for x in bordas), f"{tag} 1.169.0: os rótulos sem a linha entre eles ({bordas})")
+        props = await pg.evaluate("[...document.querySelectorAll('dialog.sheet .props dt, dialog.sheet .props dd')].map(e => getComputedStyle(e).borderBottomWidth)")
+        bloco = await pg.evaluate("(() => { const s = getComputedStyle(document.querySelector('dialog.sheet .props')); return [s.borderTopWidth, s.borderBottomWidth]; })()")
+        r.check(props and all(x == "0px" for x in props) and bloco == ["1px", "1px"], f"{tag} 1.169.0: o alto da ficha também, com a linha só em cima e embaixo ({props}, {bloco})")
         r.eq(await pg.evaluate(BOTOES), ["Pôr na lista", "Repor a cada 6 meses"], f"{tag} os dois botões")
         hs = await pg.evaluate("[...document.querySelectorAll('dialog.sheet .icompras .cbtns .btn')].map(b => [Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().top)])")
         r.check(abs(hs[0][0] - hs[1][0]) <= 1 and hs[0][1] == hs[1][1], f"{tag} lado a lado, do mesmo tamanho ({hs})")
@@ -74,6 +80,25 @@ async def body(r, p):
         await r.open(pg, f"#/i/{casa['id']}", "dialog.sheet h1")
         r.eq(await pg.locator("dialog.sheet .icompras").count(), 0, f"{tag} um item da casa não tem Compras no EconomIA")
         await ctx.close()
+    # 1.169.0 (o dono: "botao de adicionar na lista de compras top, mas dai não deixa tirar pelo mesmo botão"): o carrinho da
+    # linha liga e desliga, e diz se está na lista
+    EconomiaFalso.estado = {"na_lista": True, "vezes": 1, "ultima": "2026-10-30", "compras": ["2026-10-30"], "reposicao": None}
+    ctx, pg = await r.page(b, "cel", "light")
+    cart = f'[data-act="linha-compra"][data-id="{creme["id"]}"]'
+    await r.open(pg, "#/consumiveis", cart)
+    await pg.click(cart)
+    await pg.locator(".toast", has_text="Creme de mãos saiu da lista de compras.").wait_for(timeout=6000)
+    r.eq(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Creme de mãos", "acao": "tirar_lista"}, "1.169.0: na lista, o carrinho tira")
+    estado = "(s) => { const b = document.querySelector(s); return [b.getAttribute('aria-pressed'), b.classList.contains('na-lista'), b.getAttribute('aria-label')]; }"
+    r.eq(await pg.evaluate(estado, cart), ["false", False, "Pôr na lista de compras"], "1.169.0: fora da lista, o carrinho diz Pôr na lista")
+    await pg.click(cart)
+    await pg.locator(".toast", has_text="Pus Creme de mãos na lista.").wait_for(timeout=6000)
+    r.eq(await pg.evaluate(estado, cart), ["true", True, "Tirar da lista de compras"], "1.169.0: na lista, o carrinho marcado diz Tirar da lista")
+    await r.shot(pg, "carrinho-na-lista")
+    await pg.click(cart)
+    await pg.locator(".toast", has_text="Creme de mãos saiu da lista de compras.").wait_for(timeout=6000)
+    r.eq(await pg.evaluate(estado, cart), ["false", False, "Pôr na lista de compras"], "1.169.0: o mesmo toque tira de novo")
+    await ctx.close()
     await b.close()
     eco.shutdown()
 
