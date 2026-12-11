@@ -91,10 +91,15 @@ async def body(r, p):
     r.eq(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Creme de mãos", "acao": "tirar_lista"}, "1.169.0: na lista, o carrinho tira")
     estado = "(s) => { const b = document.querySelector(s); return [b.getAttribute('aria-pressed'), b.classList.contains('na-lista'), b.getAttribute('aria-label')]; }"
     r.eq(await pg.evaluate(estado, cart), ["false", False, "Pôr na lista de compras"], "1.169.0: fora da lista, o carrinho diz Pôr na lista")
+    # no celular, o carrinho fica na segunda linha (1.168.1), embaixo, e os avisos com o Desfazer (8 s) ficam por cima
+    # dele; no GitHub, com a outra fonte, o clique (8 s também) perdia a corrida. Como a pessoa, espera o aviso sair.
+    sem_aviso = "() => !document.querySelector('.toast')"
+    await pg.wait_for_function(sem_aviso, timeout=12000)
     await pg.click(cart)
     await pg.locator(".toast", has_text="Pus Creme de mãos na lista.").wait_for(timeout=6000)
     r.eq(await pg.evaluate(estado, cart), ["true", True, "Tirar da lista de compras"], "1.169.0: na lista, o carrinho marcado diz Tirar da lista")
     await r.shot(pg, "carrinho-na-lista")
+    await pg.wait_for_function(sem_aviso, timeout=12000)
     await pg.click(cart)
     await pg.locator(".toast", has_text="Creme de mãos saiu da lista de compras.").wait_for(timeout=6000)
     r.eq(await pg.evaluate(estado, cart), ["false", False, "Pôr na lista de compras"], "1.169.0: o mesmo toque tira de novo")

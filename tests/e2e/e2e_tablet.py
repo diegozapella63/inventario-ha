@@ -71,8 +71,12 @@ DIALOG_CHECK = """(kind) => {
   }
   const btns = [...d.querySelectorAll('.btn, button')].filter(b => b.offsetParent && !b.closest('.strip, .wgrid, .seg, .pick-grid'));  // os botões do Cômodo e da Categoria rolam por baixo do rodapé da janela
   for (const b of btns) if (getComputedStyle(b).overflow === 'visible' && b.scrollWidth > b.clientWidth + 2) bad.push('texto do botão cortado: ' + b.textContent.trim().slice(0, 30));
+  // o corpo da janela (.dlg-b) rola e o pé (.dlg-f) fica fora dele: um botão do corpo que passa da borda de baixo está
+  // cortado pela rolagem, não por baixo do pé. Conta só a parte que aparece dentro do corpo.
+  const visto = (e) => { const b = box(e), s = e.closest('.dlg-b'); if (!s) return b; const c = box(s);
+    return { left: b.left, right: b.right, top: Math.max(b.top, c.top), bottom: Math.min(b.bottom, c.bottom) }; };
   for (let i = 0; i < btns.length; i++) for (let j = i + 1; j < btns.length; j++) {
-    const a = box(btns[i]), c = box(btns[j]);
+    const a = visto(btns[i]), c = visto(btns[j]);
     if (btns[i].contains(btns[j]) || btns[j].contains(btns[i])) continue;
     if (Math.min(a.right, c.right) - Math.max(a.left, c.left) > 2 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 2) bad.push('botões um sobre o outro');
   }
