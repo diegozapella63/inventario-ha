@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.171.1
+
+- **Relatório**: as chaves e o **Baixar PDF** ficam num cartão e ocupam a largura toda, como no CorrerIA.
+- Com o **Mostrar itens** desligado, o **Mostrar fotos** fica à vista, só de leitura, em vez de sumir.
+
 ## 1.171.0
 
 - **Novidades** (dos equipamentos e dos apps): buscar de novo não marca mais como **Nova** o que você já tinha lido. A IA escreve o título de outro jeito a cada busca ou cita outra página do mesmo site, e a mesma novidade voltava como nova. Agora o app reconhece a mesma novidade e lembra até onde você já leu: a que é de antes da mais recente que você já viu não vem como Nova. A que você ainda não abriu continua Nova até abrir.

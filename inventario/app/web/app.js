@@ -2923,13 +2923,16 @@ function recusar(campo, win = window) {
       ] : []),
       consRows.length && graf("cons", "drop", "Consumíveis", hbars(consRows, true)),
     ].filter(Boolean);
-    const swBtn = (cls, inp, icon, label, on) => `<label class="btn rep-sw ${cls}"><span class="rep-sw-l">${ic(icon, "sm")}<span>${label}</span></span><span class="switch"><input type="checkbox" role="switch" switch data-input="${inp}"${on ? " checked" : ""}><span class="track"></span></span></label>`;
-    const nTools = 2 + (nc ? 1 : 0) + (withItems || withCons ? 1 : 0);
+    // 1.171.1 (o dono: "não faz o mostrar fotos ficar oculto no inventaria, faz ele só ficar somente leitura"): sem os itens e
+    // sem os consumíveis, o Mostrar fotos fica à vista, com a escolha guardada, só de leitura (`leitura`: o porquê no title)
+    const swBtn = (cls, inp, icon, label, on, leitura = "") => `<label class="btn rep-sw ${cls}${leitura ? " so-leitura" : ""}"${leitura ? ` aria-disabled="true" title="${esc(leitura)}"` : ""}><span class="rep-sw-l">${ic(icon, "sm")}<span>${label}</span></span><span class="switch"><input type="checkbox" role="switch" switch data-input="${inp}"${on ? " checked" : ""}${leitura ? " disabled" : ""}><span class="track"></span></span></label>`;
+    const nTools = 3 + (nc ? 1 : 0);
+    const semFotos = withItems || withCons ? "" : nc ? "Ligue o Mostrar itens ou o Mostrar consumíveis para escolher." : "Ligue o Mostrar itens para escolher.";
     return `
     <div class="rep-tools no-print" style="--n:${nTools}">
       ${swBtn("rep-itens", "rep-items", "package", "Mostrar itens", withItems)}
       ${nc ? swBtn("rep-cons", "rep-cons", "drop", "Mostrar consumíveis", withCons) : ""}
-      ${withItems || withCons ? swBtn("rep-fotos", "rep-photos", "image", "Mostrar fotos", withPhotos) : ""}
+      ${swBtn("rep-fotos", "rep-photos", "image", "Mostrar fotos", withItems || withCons ? withPhotos : LS.get("reportPhotos", true), semFotos)}
       <a class="btn primary rep-pdf" data-act="rep-pdf" href="${esc(reportPdfHref(withPhotos, withItems, withCons))}" download="inventario-${day}.pdf">${ic("download")}Baixar PDF</a>
     </div>
     <article class="report">

@@ -1607,9 +1607,15 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 
 /* ---------- relatório: o padrão dos relatórios dos apps (cabeçalho com a faixa na cor do app; no fim, a marca da CorrerIA Code) */
 /* 1.139.0 / 1.165.0: chaves no padrão .switch (como Configurações) e o Baixar PDF, do mesmo tamanho */
-.rep-tools { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 8px; padding: 14px 0 0; max-width: calc(280px * var(--n, 2) + 8px * (var(--n, 2) - 1)); }
+/* 1.171.1 (o dono, com os prints do Relatório do ResolvIA e do CorrerIA: "veja o relatório do correria os campos se expandem
+   na largura… faz igual do correria que ficou top"): as chaves e o Baixar PDF num cartão, na largura toda dele, sem o
+   limite de 280 px de cada um */
+.rep-tools { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+/* 1.171.1 (o dono: "não faz o mostrar fotos ficar oculto no inventaria, faz ele só ficar somente leitura"): sem os itens
+   e sem os consumíveis, o Mostrar fotos fica, com a escolha guardada, mas não muda */
+.rep-sw.so-leitura { opacity: .55; cursor: default; }
 @media (max-width: 640px) {
-  .rep-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 560px; }
+  .rep-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rep-tools > .rep-pdf { grid-column: 1 / -1; }
   .rep-tools > .btn:nth-child(3):not(.rep-pdf) { grid-column: 1 / -1; }
 }

@@ -3,8 +3,9 @@
 - **Mostrar itens** (com o print da tabela de um cômodo: "criar opção lá em cima para mostrar os equipamentos, marcado por
   padrão"): no alto do relatório, junto do Mostrar fotos e do Baixar PDF, ligado de início; desligado, o relatório fica com
   o cabeçalho, os números e os gráficos, sem as tabelas dos cômodos, na tela e no PDF (o Baixar PDF leva itens=0), e o
-  Mostrar fotos some. O aparelho lembra; o Mais diz o que o relatório tem. Os três botões do mesmo tamanho: lado a lado no
-  computador, com 280 px; no celular, as duas chaves numa linha e o Baixar PDF embaixo, na largura toda.
+  Mostrar fotos fica só de leitura (1.171.1). O aparelho lembra; o Mais diz o que o relatório tem. Os três botões do mesmo
+  tamanho, num cartão: lado a lado no computador, na largura toda dele (1.171.1); no celular, as duas chaves numa linha e o
+  Baixar PDF embaixo, na largura toda.
 - **O mosaico** (com o print dos gráficos no computador: "os bens cabiam abaixo ali no lado esquerdo, pq ele foi para o
   final?"): os cartões em duas colunas, cada um na coluna mais curta, na ordem, logo embaixo do anterior da coluna, sem o
   vão; no fim, as duas colunas terminam juntas. No relatório e nos Gráficos; fechar um cartão refaz o mosaico; no celular,
@@ -56,9 +57,15 @@ async def body(r, p):
     # -- Mostrar itens: ligado de início, ao lado do Mostrar fotos e do Baixar PDF, do mesmo tamanho
     r.check(await pg.is_checked('[data-input="rep-items"]'), "Mostrar itens ligado de início")
     r.eq(" ".join((await pg.inner_text(".rep-tools")).split()), "Mostrar itens Mostrar fotos Baixar PDF", "no alto: Mostrar itens, Mostrar fotos e Baixar PDF")
+    # 1.171.1 (o dono: "veja o relatório do correria os campos se expandem na largura… faz igual do correria"): num cartão,
+    # do mesmo tamanho, na largura toda dele
     bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
-    r.check(all(abs(x["width"] - 280) <= 1.5 and abs(x["height"] - bb[0]["height"]) <= 1 and abs(x["y"] - bb[0]["y"]) <= 1 for x in bb),
-            f"computador: os três lado a lado, com 280 px ({[(round(x['x']), round(x['width'])) for x in bb]})")
+    card = await pg.locator(".rep-tools").bounding_box()
+    r.check(all(abs(x["width"] - bb[0]["width"]) <= 1.5 and abs(x["height"] - bb[0]["height"]) <= 1 and abs(x["y"] - bb[0]["y"]) <= 1 for x in bb)
+            and abs(bb[0]["x"] - card["x"] - 15) <= 1.5 and abs(card["x"] + card["width"] - (bb[2]["x"] + bb[2]["width"]) - 15) <= 1.5 and bb[0]["width"] > 300,
+            f"computador: os três lado a lado, na largura toda do cartão ({[(round(x['x']), round(x['width'])) for x in bb]}, {card})")
+    fundo = await pg.evaluate("getComputedStyle(document.querySelector('.rep-tools')).borderTopWidth")
+    r.eq(fundo, "1px", "as escolhas num cartão, com a borda")
     r.eq(await pg.locator(".rep-room").count(), 7, "as tabelas dos 6 cômodos e a dos bens")
 
     # -- o mosaico dos gráficos: os Bens embaixo das Faixas, à esquerda, sem esperar o fim dos Mais valiosos
@@ -73,12 +80,18 @@ async def body(r, p):
     # -- desligado: sem as tabelas e sem o Mostrar fotos; os números e os gráficos ficam
     await pg.uncheck('[data-input="rep-items"]')
     await pg.wait_for_selector(".rep-room", state="detached")
-    r.eq(await pg.locator(".rep-fotos").count(), 0, "sem os itens, o Mostrar fotos some")
+    # 1.171.1 (o dono: "não faz o mostrar fotos ficar oculto no inventaria, faz ele só ficar somente leitura")
+    r.eq(await pg.locator(".rep-fotos").count(), 1, "sem os itens, o Mostrar fotos fica à vista")
+    r.check(await pg.is_disabled('[data-input="rep-photos"]') and await pg.is_checked('[data-input="rep-photos"]')
+            and await pg.get_attribute(".rep-fotos", "aria-disabled") == "true", "só de leitura, com a escolha guardada")
+    await pg.click(".rep-fotos", force=True)
+    await pg.wait_for_timeout(200)
+    r.check(await pg.is_checked('[data-input="rep-photos"]'), "o toque não muda o Mostrar fotos")
     r.eq(await pg.locator(".rep-g").count(), 5, "os gráficos ficam")
     r.eq(await pg.locator(".rtotal > div").count(), 4, "os números ficam")
     r.eq(await pg.evaluate("document.querySelector('.report').lastElementChild.className"), "marca", "a marca da CorrerIA Code no fim")
-    bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", '[data-act="rep-pdf"]')]
-    r.check(all(abs(x["width"] - 280) <= 1.5 for x in bb) and abs(bb[0]["y"] - bb[1]["y"]) <= 1, "Mostrar itens e Baixar PDF lado a lado, com 280 px")
+    bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
+    r.check(all(abs(x["width"] - bb[0]["width"]) <= 1.5 and abs(x["y"] - bb[0]["y"]) <= 1 for x in bb), "os três lado a lado, do mesmo tamanho")
     href = await pg.get_attribute('[data-act="rep-pdf"]', "href")
     r.check("itens=0" in href and "fotos=0" in href, f"o Baixar PDF leva a escolha ({href})")
     async with pg.expect_download(timeout=30000) as dl:
