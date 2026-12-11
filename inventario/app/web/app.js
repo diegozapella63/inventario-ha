@@ -2524,7 +2524,7 @@ function recusar(campo, win = window) {
       ${buscaAgrupar(q)}
       </div>
     </section>
-    <div id="results" data-resultados>${resultsHtml(q)}</div>`;
+    <div id="results" data-resultados>${resultsHtml(q, itens)}</div>`;
   }
   /** 1.110.0 (PADROES.md): o Filtros fechado diz o que está escolhido (o tipo, o cômodo e a categoria; a ordem não). */
   function filtrosVal(q, TIPOS, tipo, F) {
@@ -2567,7 +2567,9 @@ function recusar(campo, win = window) {
     }[ord] || ((a, b) => vl(b) - vl(a));
     return { list: list.toSorted(cmp), toks };
   }
-  function resultsHtml(q) {
+  // 1.170.0 (o dono, na tela Itens: "botão de por a venda igual o bens ja faz"): na tela Itens (`itens`), as linhas com os
+  // botões da venda, como nos Bens e no cômodo (o `acoes` do itemRow); o Buscar continua só com os links
+  function resultsHtml(q, itens = false) {
     const { list, toks } = searchItems(q);
     const sum = list.reduce((s, i) => s + vl(i), 0);
     if (!list.length) {
@@ -2598,7 +2600,7 @@ function recusar(campo, win = window) {
       // 1.148.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"): o
       // Abrir tudo e o Fechar tudo dos grupos ficam ao lado do Procurar, no alto (saíram da linha da contagem)
       return `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")}${soCons ? "" : ` · <b>${moneyR(sum)}</b>`}</span>${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>` : ""}</div>
-      ${lista((it) => itemRow(it, { toks }))}${more}`;
+      ${lista((it) => itemRow(it, { toks, acoes: itens }))}${more}`;
     }
     const n = SEL.size, all = n > 0 && n === podem.filter((i) => isCons(i.room) === lado).length;
     const selSum = pickable.reduce((s, i) => s + (SEL.has(i.id) ? vl(i) : 0), 0);
@@ -2615,7 +2617,7 @@ function recusar(campo, win = window) {
     if (base.name === "room") { const z = $("#zones"); if (z) z.innerHTML = zonesHtml(base.id); return; } // 1.142.0
     if (base.name === "cons" || base.name === "bens" || base.name === "vendas") { renderView(false); return; } // 1.125.0: o Selecionar dos Consumíveis; 1.139.0: e dos Bens; 1.140.0: e de Vendas
     const el = $("#results");
-    if (el && eBusca(base.name)) el.innerHTML = resultsHtml(base.q);
+    if (el && eBusca(base.name)) el.innerHTML = resultsHtml(base.q, base.name === "itens");
   }
   function selStart(first = null) {
     SEL = new Set(first ? [first] : []);

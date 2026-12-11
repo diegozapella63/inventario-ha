@@ -270,7 +270,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   cor do app, e as duas não se confundem.
 - **Nova e Adicionar em laranja** (o dono: "Botões de novo/adicionar xxxxx deve ter uma cor fixa entre os apps, pode ser
   cor laranja que não temos em nossos temas"): o botão das telas que começa uma coisa nova (**Nova lista**, **Novo
-  cômodo**, **Nova categoria**, **Adicionar item**, **Adicionar na memória**, o Adicionar do alto no computador) é cheio,
+  cômodo**, **Nova categoria**, **Adicionar item**, **Adicionar na memória**, o Adicionar do alto no computador e, no
+  CorrerIA, que não tem a barra, também no celular) é cheio,
   em `#c83c0a` com o texto branco, o mesmo em todos os apps (um laranja queimado, longe do Laranja e do Coral da
   paleta). O + da barra de baixo fica na cor do app; numa janela, o botão que grava (o Salvar, o Adicionar do pé) é o
   verde.
@@ -399,8 +400,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   padrão lá embaixo"; para todos: "Sim"); ele aparece só com a lista vazia, também com duas listas na tela (o dono, nas
   categorias de itens e dos consumíveis do InventarIA: "tirar nova categoria daqui, já que está lá em cima já"): aí a
   janela do + pergunta de qual (o **Tipo**). Onde o + faz outra coisa (a Nova oportunidade
-  do GerencIA, o Novo remédio da CronologIA) ou não há a barra (a Nova ronda do CorrerIA), o botão fica no fim, com o +, na
-  largura do cartão. O modelo é a **Nova lista** do ResolvIA (o dono: "gostei do padrão do ResolvIA, considera ele como o
+  do GerencIA, o Novo remédio da CronologIA), o botão fica no fim, com o +, na largura do cartão. O CorrerIA não tem a
+  barra: o **Adicionar** do alto é o principal (o dono: "se eu estar em rondas, o botão novo ronda deve sumir e o
+  adicionar deve abrir para criar nova ronda"; "mesma coisa o botão novo quadro"): nas Rondas, ele cria a Nova ronda;
+  nos Quadros, o Novo quadro; o botão do fim aparece só com a lista vazia. O modelo é a **Nova lista** do ResolvIA (o dono: "gostei do padrão do ResolvIA, considera ele como o
   padrão"): um botão cheio em laranja (veja **Nova e Adicionar em laranja**), dentro do cartão da lista; nunca uma linha
   da lista.
 - A linha da contagem, logo antes da lista: à esquerda a contagem (e a soma, onde há valor), em 15 px, cinza; à direita o

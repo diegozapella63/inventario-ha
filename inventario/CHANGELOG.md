@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.170.0
+
+- Na tela **Itens**, cada item tem o **Pôr à venda** na linha, como nos Bens e nos cômodos. Um item à venda mostra o **Vendido**, o **Alterar venda** e o **Tirar da venda** (no celular, no ⋯), e o Tirar da venda tem o **Desfazer**.
+
 ## 1.169.0
 
 - **Mais › Categorias**: a **Nova categoria** saiu do fim das listas (aparece só numa lista vazia). O **+** da barra de baixo, a **Nova categoria** do alto no computador e o **F2** criam; com as categorias de itens e as dos consumíveis, a janela pergunta o **Tipo**: **Itens** ou **Consumíveis**.
