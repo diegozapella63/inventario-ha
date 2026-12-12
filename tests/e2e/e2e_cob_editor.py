@@ -33,6 +33,8 @@ async def body(r, p):
       window.erro = (n) => { const e = topo().querySelector('[data-err="' + n + '"]'); return e && !e.hidden ? e.textContent : ''; };
       window.solta = (files) => { const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f)); topo().querySelector('[data-ed-form]').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); };
       window.arq = (n, t) => new File(['x'], n, { type: t });
+      // espera até a conta dar certo (no GitHub, o salvar passa dos 400 ms e o aviso de antes ficava na tela)
+      window.ate = async (f, ms = 4000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await dorme(30); return f(); };
       window.injeta = (a) => { topo().querySelector('.dlg-f').insertAdjacentHTML('beforeend', '<button type="button" data-ed="' + a + '">x</button>'); };
       T.aiCache = { at: Date.now() + 1e9, data: { ready: true, entities: [] } };
       return true""")
@@ -72,7 +74,7 @@ async def body(r, p):
         topo().querySelector('[data-ed-form]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
         campo('name', 'Sabão Exemplo'); campo('dur', 'outra'); await dorme(50); res.push(!!topo().querySelector('#f-dur-n'));
         campo('durN', ''); await ed('save'); res.push(erro('dur'));
-        campo('durN', '2'); campo('durU', '7'); us(sala); await ed('save', 400); res.push(ultimo());
+        campo('durN', '2'); campo('durU', '7'); us(sala); await ed('save', 50); await ate(() => T.D.consItems.some((i) => i.name === 'Sabão Exemplo') && ultimo() === 'Consumível adicionado'); res.push(ultimo());
         const n = T.D.consItems.find((i) => i.name === 'Sabão Exemplo'); res.push(n && n.dur, n && n.cat, n && (n.usedIn || []).join() === sala);
         return res"""), [True, "", True, "", True, "Diga quanto dura, até 10 anos.", "Consumível adicionado", 14, "c-outros", True],
          "um consumível novo: Todos e Nenhum, a Outra duração sem o número e com ele")
@@ -83,13 +85,14 @@ async def body(r, p):
         campo('name', 'Moto Exemplo'); topo().querySelector('[data-ed="tipo"][data-v="veiculos"]').click(); await dorme(30);
         res.push(topo().querySelector('#f-fipe-f').hidden);
         campo('fipe', 'abc'); await ed('save'); res.push(erro('fipe'));
-        campo('fipe', '005340-6 2014'); await ed('save', 400); res.push(ultimo());
+        campo('fipe', '005340-6 2014'); await ed('save', 50); await ate(() => T.D.bensItems.some((i) => i.name === 'Moto Exemplo') && ultimo() === 'Bem adicionado'); res.push(ultimo());
         const m = T.D.bensItems.find((i) => i.name === 'Moto Exemplo'); res.push(m && m.fipe, m && String(m.fipeYear));
         T.openEditor({ dup: { ...m, fipeYear: undefined, source: undefined, name: 'Moto Exemplo 2' } }); await dorme(150);
         res.push(topo().querySelector('#f-fipe-f').classList.contains('shut'), topo().querySelector('#f-fipe').value);
         topo().querySelector('[data-ed="tipo"][data-v=""]').click(); await dorme(30); res.push(topo().querySelector('#f-fipe-f').hidden);
-        await ed('save', 400); res.push(ultimo());
-        T.openEditor({ dup: { ...m, name: 'Moto Exemplo 3', source: 'ia' } }); await dorme(150); await ed('save', 400); res.push(ultimo());
+        await ed('save', 50); await ate(() => T.D.bensItems.some((i) => i.name === 'Moto Exemplo 2') && ultimo() === 'Bem adicionado'); res.push(ultimo());
+        T.openEditor({ dup: { ...m, name: 'Moto Exemplo 3', source: 'ia' } }); await dorme(150); await ed('save', 50);
+        await ate(() => T.D.bensItems.some((i) => i.name === 'Moto Exemplo 3') && ultimo() === 'Bem adicionado'); res.push(ultimo());
         return res"""), [False, "O código e o ano, como 005340-6 2014.", "Bem adicionado", "005340-6", "2014", False, "005340-6", True,
                          "Bem adicionado", "Bem adicionado"],
          "um bem novo: o Tipo, a Tabela FIPE errada e certa; duplicado sem o ano")
@@ -101,11 +104,12 @@ async def body(r, p):
         injeta('delete'); await ed('delete'); res.push(!!topo().querySelector('[data-ed-form]'));
         await ed('web'); res.push(erro('name'));
         campo('value', 'abc'); await ed('save'); res.push(erro('name'), erro('value'));
-        campo('name', 'Vaso Exemplo'); campo('value', '1.200,50'); campo('qty', ''); await ed('save', 400); res.push(ultimo());
+        campo('name', 'Vaso Exemplo'); campo('value', '1.200,50'); campo('qty', ''); await ed('save', 50);
+        await ate(() => T.D.items.some((i) => i.name === 'Vaso Exemplo') && ultimo() === 'Item adicionado'); res.push(ultimo());
         const v = T.D.items.find((i) => i.name === 'Vaso Exemplo'); res.push(v && v.value, v && v.qty, v && v.zone);
         await acao(300); res.push(location.hash.startsWith('#/i/'));
         location.hash = '#/'; await dorme(250);
-        T.openEditor({ room: it('a').room }); await dorme(150); campo('name', 'Copo Exemplo'); injeta('again'); await ed('again', 400);
+        T.openEditor({ room: it('a').room }); await dorme(150); campo('name', 'Copo Exemplo'); injeta('again'); await ed('again', 50); await ate(() => ultimo() === 'Copo Exemplo adicionado');
         res.push(ultimo(), topo().querySelector('#f-name').value); await ed('cancel', 100);
         return res"""), ["Zona Exemplo", True, True, "Escreva o nome do item para buscar a foto.", "Dê um nome ao item.",
                          "Use só números, como 1200 ou 1.200,50.", "Item adicionado", 1200.5, "1", "Zona Exemplo", True,
