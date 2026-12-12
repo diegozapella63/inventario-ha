@@ -1332,7 +1332,15 @@ function recusar(campo, win = window) {
     if (!durNum(it.dur)) return "";
     const ate = durAte(it);
     if (!ate) return `<span class="iv cons"><span class="val">${esc(durText(it.dur))}</span></span>`;
-    return `<span class="iv cons"><span class="val ate${durFim(it) ? " fim" : ""}">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span><span class="qty">${esc(durText(it.dur))}</span></span>`;
+    return `<span class="iv cons"><span class="val ate${durTom(it) ? ` ${durTom(it)}` : ""}">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span><span class="qty">${esc(durText(it.dur))}</span></span>`;
+  };
+  // 1.172.2 (o dono: "vermelho é o que acabou, coloca amarelo o que acaba essa semana, coloca outra cor no que acaba este
+  // mês"): a cor da data: fim (já acabou), semana (até o domingo, o Esta semana do Agrupar por) ou mes (até o fim do mês)
+  const durTom = (it, hoje = new Date()) => {
+    if (durFim(it)) return "fim";
+    if (venceGrupo(it, hoje) === "semana") return "semana";
+    const d = durData(it);
+    return d && d.getFullYear() === hoje.getFullYear() && d.getMonth() === hoje.getMonth() ? "mes" : "";
   };
   const ateCurto = (it) => (durAte(it).slice(6) === String(new Date().getFullYear()) ? durAte(it).slice(0, 5) : durAte(it)); // sem o ano, neste ano
   function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false, editar = acoes } = {}) {
@@ -1875,12 +1883,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
               <button type="button" class="imp-tile" data-sb-imp="arquivos">${ic("images")}<span>Escolher fotos ou PDF</span></button>
               <button type="button" class="imp-tile${camOk ? "" : " no-cam"}" data-sb-imp="camera"${camOk ? "" : " disabled"}>${ic("scan")}<span>Digitalizar com\u00a0IA</span>${camOk ? "" : "<small>Precisa de https</small>"}</button>
             </div>
-            ${camOk ? "" : `<p class="imp-help">Em http a câmera não abre aqui: tire a foto pelo celular e use Escolher fotos ou PDF.</p>`}
             <p class="sb-lendo" data-sb-lendo hidden><span class="spin"></span>Lendo com IA…</p></div>` : ""}
           <div class="field" data-sb-novo><label for="sb-nome">Nome do novo</label><input id="sb-nome" class="input" name="nome" maxlength="200" autocomplete="off" aria-required="true"></div>
           <div class="field" data-sb-fotos hidden><span class="lbl">Fotos do novo</span><div class="sb-fotos" data-slot="sb-fotos"></div></div>
           <div class="field"><span class="lbl" id="sb-dur-l">Duração estimada</span>
-            <div class="chips grid durs sb-dur" role="radiogroup" aria-labelledby="sb-dur-l"><label class="chip"><input type="radio" name="sb-dur" value="" checked>A mesma</label>${DURS.map(([d, t]) => `<label class="chip"><input type="radio" name="sb-dur" value="${d}">${t}</label>`).join("")}<label class="chip sb-dur-outra-c"><input type="radio" name="sb-dur" value="outra">Outra</label></div>
+            <div class="chips grid durs sb-dur" data-sc-grade role="radiogroup" aria-labelledby="sb-dur-l"><label class="chip"><input type="radio" name="sb-dur" value="" checked>A mesma</label>${DURS.map(([d, t]) => `<label class="chip"><input type="radio" name="sb-dur" value="${d}">${t}</label>`).join("")}<label class="chip sb-dur-outra-c"><input type="radio" name="sb-dur" value="outra">Outra</label></div>
             <div class="sub-box dur-outra" data-sb-dur-outra hidden><div class="row2">
               <div class="field"><label for="sb-dur-n">Quanto</label><input id="sb-dur-n" class="input" name="sbDurN" inputmode="numeric" maxlength="4" placeholder="Ex.: 45"></div>
               <div class="field"><label for="sb-dur-u">Unidade</label><select id="sb-dur-u" class="select" name="sbDurU"><option value="1">dias</option><option value="7">semanas</option><option value="30" selected>meses</option><option value="365">anos</option></select></div>
@@ -5845,7 +5852,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (parOn(it)) loadItemPar(it);
     if (newsOn() && it.cat === "eletronicos") loadItemNews(it); // as novidades são só dos eletrônicos
     if (S.resolvia) loadTarefas(it);
-    if (memoriaOn() && !isArea(it.room)) loadAnotacoes(it);
+    if (memoriaOn() && !isCons(it.room)) loadAnotacoes(it); // 1.172.2: também nos bens (o dono: "nos bens não aparece as anotações igual os itens")
     if (S.economia && isCons(it.room)) loadCompras(it);
   }
   // -- Tarefas no ResolvIA (com Usar equipamentos ligado lá): as abertas ligadas ao item e a Nova tarefa, que entra numa
@@ -6166,9 +6173,26 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   /* a janela de cadastro de outro app da família num quadro (o contrato do Adicionar pelo CorrerIA): ela avisa pronto, salvo
      e fechou; o X dela, o Voltar, o Esc e o toque fora daqui mandam o fechar (com uma mudança, ela pergunta se salva). Sem
      o pronto em 10 s, o semResposta. */
+  // 1.173.0 (o dono, com a janela de uma tarefa do ResolvIA: "pq esse espaço gigante aqui?"): a altura do que a janela do
+  // outro app tem dentro (a .sheet dos apps em Lit, que ocupa a página toda): rolando, a altura toda; senão, até o fim do
+  // último filho. 0 quando não dá para medir (outra origem, outra tela): a janela fica como o CSS diz
+  function alturaDentro(quadro) {
+    let doc = null;
+    try { doc = quadro.contentDocument; } catch { /* outra origem */ }
+    if (!doc || !doc.body) return 0;
+    const host = [...doc.body.children].find((e) => e.shadowRoot);
+    const folhas = [...(host ? host.shadowRoot : doc).querySelectorAll(".sheet, .janela-vazia")].filter((e) => e.getClientRects().length);
+    const s = folhas[folhas.length - 1];
+    if (!s) return 0;
+    if (s.scrollHeight > s.clientHeight + 1) return s.scrollHeight;
+    const r = s.getBoundingClientRect(), cs = getComputedStyle(s);
+    let fundo = r.top;
+    for (const k of s.children) { const b = k.getBoundingClientRect(); if (b.height) fundo = Math.max(fundo, b.bottom); }
+    return Math.ceil(fundo - r.top + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0));
+  }
   function janelaDoApp({ url, app, rotulo, fim: aoFim, semResposta }) {
     const est = { pronto: false, fim: false };
-    let entry = null;
+    let entry = null, mede = null;
     const fim = (salvo, nome) => {
       if (est.fim) return;
       est.fim = true;
@@ -6180,12 +6204,20 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       html: `<div class="rv-espera" aria-hidden="true">${ic("hourglass")}<span>Abrindo o ${app}…</span></div><iframe title="${rotulo}" src="${esc(url)}"></iframe>`,
       // fechar por aqui é pedir à janela do outro app (ela fecha e avisa); antes do pronto, fecha direto
       guard: () => { if (!est.pronto || est.fim) return true; quadro.contentWindow.postMessage({ novo: "fechar" }, location.origin); return false; },
-      onClose: () => { est.fim = true; window.removeEventListener("message", ouvir); clearTimeout(tempo); },
+      onClose: () => { est.fim = true; window.removeEventListener("message", ouvir); clearTimeout(tempo); clearInterval(mede); },
     });
     const quadro = $("iframe", entry.dlg);
+    const medir = () => { const h = alturaDentro(quadro); if (h > 0) entry.dlg.style.height = `${h}px`; };
     const ouvir = (e) => {
       if (e.source !== quadro.contentWindow || e.origin !== location.origin || !e.data || typeof e.data.novo !== "string") return;
-      if (e.data.novo === "pronto") { est.pronto = true; entry.dlg.classList.add("pronto"); try { quadro.focus(); } catch { /* ok */ } }
+      if (e.data.novo === "pronto") {
+        est.pronto = true;
+        entry.dlg.classList.add("pronto");
+        try { quadro.focus(); } catch { /* ok */ }
+        medir();
+        clearInterval(mede);
+        mede = setInterval(medir, 250); // o que muda lá dentro (um campo que abre) muda a altura daqui
+      }
       else if (e.data.novo === "salvo") fim(true, typeof e.data.nome === "string" ? e.data.nome.slice(0, 120) : "");
       else if (e.data.novo === "fechou") fim(false);
     };
@@ -6294,7 +6326,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           ${room.kind === "consumiveis"
             ? `<dt>Categoria</dt><dd><a tabindex="-1" href="#/buscar?tipo=consumiveis&amp;cat=${esc(CCAT[it.cat] ? it.cat : "c-outros")}"><span class="rnm">${esc(CCAT[it.cat] || "Outros")}</span></a></dd>
           ${consComodoOn() ? `<dt>Usado em</dt><dd data-slot="usado-em">${usadoEm(it).length ? usadoEm(it).map((r) => `<a tabindex="-1" href="#/c/${encodeURIComponent(r.id)}"><span class="rnm">${esc(r.name)}</span></a>`).join(", ") : "Nenhum cômodo"}</dd>` : ""}
-          ${durAte(it) ? `<dt>Dura até</dt><dd data-slot="dura-ate"${durFim(it) ? ' class="fim"' : ""}>${esc(durAte(it))}${durFim(it) ? " · acabou" : ""}</dd>` : `<dt>Duração estimada</dt><dd>Sem duração</dd>`}`
+          ${durAte(it) ? `<dt>Dura até</dt><dd data-slot="dura-ate"${durTom(it) ? ` class="${durTom(it)}"` : ""}>${esc(durAte(it))}${durFim(it) ? " · acabou" : ""}</dd>` : `<dt>Duração estimada</dt><dd>Sem duração</dd>`}`
             : room.kind === "bens" // 1.105.3: um bem não tem categoria, tem o tipo (como no editor)
               ? `<dt>Tipo</dt><dd><a tabindex="-1" href="#/buscar?tipo=${bensGroup(it) || "outros"}&amp;ord=val"><span class="rnm">${{ imoveis: "Imóvel", veiculos: "Veículo" }[bensGroup(it)] || "Outro bem"}</span></a></dd>
           <dt>Quantidade</dt><dd>${esc(qtyLabel(it.qty))}</dd>`
@@ -6310,7 +6342,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <h3 class="inews-h">${ic("checks")}Tarefas no ResolvIA</h3>
           <div data-slot="tarefas-lista" aria-live="polite">${tarefasHtml(it)}</div>
           <button type="button" class="btn nova" data-act="tarefa-nova" data-id="${esc(it.id)}">${ic("plus")}Nova tarefa</button></div>` : ""}
-        ${memoriaOn() && !room.kind ? `<div class="inews itasks imemo" data-slot="item-anotacoes">
+        ${memoriaOn() && room.kind !== "consumiveis" ? `<div class="inews itasks imemo" data-slot="item-anotacoes">
           <h3 class="inews-h">${ic("book")}Anotações no MemorIA</h3>
           <div data-slot="anotacoes-lista" aria-live="polite">${anotacoesHtml(it)}</div>
           ${S.memoriaTela ? `<button type="button" class="btn nova" data-act="folha-nova" data-id="${esc(it.id)}">${ic("plus")}Nova folha</button>` : ""}</div>` : ""}
@@ -8757,7 +8789,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   if (typeof window.INV_TEST === "function") {
     window.INV_TEST({ esc, norm, numTxt, money, moneyR, plural, pct, pctFmt, ago, parseMoney, moneyInput, qtyClean, qtyNum, qtyLabel, qtyShort,
       splitSpoken, wordsToNumbers, newsDate, moneyK, pctTxt, chatHtml, webFills, siteOf, suggestCode, hl, applyCats, cats: () => CATS,
-      colorOfDay, nearestAccent, dayAccents: () => DAY_ACCENTS, accents: () => ACCENTS.map(([k]) => k), venceGrupo, venceNo,  vence: () => VENCE });
+      colorOfDay, nearestAccent, dayAccents: () => DAY_ACCENTS, accents: () => ACCENTS.map(([k]) => k), venceGrupo, venceNo, durTom, vence: () => VENCE });
   }
   // 1.122.0 (o dono: "fui tentando usar tab… a seta para o lado não mexe", no computador): as setas nas escolhas e o Tab com
   // uma parada por campo, na janela aberta (o teclas.js, o mesmo em todos os apps)

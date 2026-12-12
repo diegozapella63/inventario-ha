@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.173.0
+
+- **Escolhas das janelas no computador**: o Cômodo, a Categoria, os Cômodos onde é usado, a Duração estimada e as escolhas do Alterar ficam com quantos botões couberem em cada linha, do mesmo tamanho, como nos outros apps. No celular, as duas colunas de sempre.
+- **Substituir**: o **Outra** da Duração estimada fica na mesma linha, ao lado do **1 ano**.
+- **Consumíveis**: a data fica **vermelha** quando acabou, **amarela** quando acaba esta semana e **azul** quando acaba este mês, na linha e na ficha. Na linha em duas partes, a data e os botões (−, +, Substituir, lista de compras, Editar) ficam à direita, a data em cima dos botões.
+- **Bens**: a ficha mostra também as **Anotações no MemorIA**, como a dos itens da casa.
+- **Nova tarefa** e **Nova folha** (as janelas do ResolvIA e do MemorIA): no computador, com a largura das outras janelas de adicionar; e a janela fica com a altura do que tem dentro, sem o espaço vazio embaixo.
+- **Digitalizar com IA** em http: saiu a frase embaixo dos botões; o próprio botão já diz **Precisa de https**.
+
 ## 1.172.1
 
 - Na ficha de um item, o **Apagar** saiu do pé: ele fica no **Editar**.

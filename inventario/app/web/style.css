@@ -34,6 +34,8 @@
   --seg-on: var(--surface);
   --bar: #3a4148;
   --danger: #b3261e;
+  --acaba-semana: #8a5a00;
+  --acaba-mes: #0a62c9;
   --danger-soft: #fdecea;
   --ok: #1f6b45;
   --focus: var(--a-text);
@@ -73,6 +75,8 @@
     --seg-on: color-mix(in srgb, var(--surface) 87%, var(--ink));
     --bar: #c9cfd5;
     --danger: #ff8a80;
+    --acaba-semana: #f5c400;
+    --acaba-mes: #6cb6ff;
     --danger-soft: #3a1f1d;
     --ok: #79d39f;
     --focus: var(--a);
@@ -103,6 +107,8 @@
   --seg-on: color-mix(in srgb, var(--surface) 87%, var(--ink));
   --bar: #c9cfd5;
   --danger: #ff8a80;
+  --acaba-semana: #f5c400;
+  --acaba-mes: #6cb6ff;
   --danger-soft: #3a1f1d;
   --ok: #79d39f;
   --focus: var(--a);
@@ -986,7 +992,8 @@ dialog.modal { width: min(660px, calc(100vw - 32px)); max-height: calc(100dvh - 
 dialog.modal.wide { width: min(980px, calc(100vw - 32px)); }
 dialog.modal.narrow { width: min(460px, calc(100vw - 32px)); }
 /* 1.152.0: a janela Novo item do ResolvIA num quadro (a Nova tarefa da ficha); o «Abrindo…» até ela dizer pronto */
-dialog.modal.rv-quadro { width: min(560px, calc(100vw - 32px)); height: min(860px, calc(100dvh - 48px)); max-height: none; padding: 0; overflow: hidden; background: var(--surface); }
+/* 1.173.0 (o dono: "pq esse espaço gigante aqui?"): a altura é a do que há dentro (o janelaDoApp mede), até a da tela */
+dialog.modal.rv-quadro { width: min(560px, calc(100vw - 32px)); height: min(860px, calc(100dvh - 48px)); max-height: calc(100dvh - 48px); padding: 0; overflow: hidden; background: var(--surface); }
 dialog.modal.rv-quadro > iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; }
 dialog.modal.rv-quadro.pronto > iframe { opacity: 1; }
 dialog.modal.rv-quadro > .rv-espera { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
@@ -996,13 +1003,16 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
    1280 px, sem passar da tela ao lado da barra lateral */
 @media (min-width: 1000px) {
   dialog.modal.larga { width: min(1280px, calc(100vw - var(--side-w) - 48px)); }
+  /* 1.173.0 (o dono: "quando clico em nova tarefa ou nova folha dentro do inventaria ele ainda abre em tela pequena"): a
+     janela do ResolvIA e do MemorIA com a largura das outras janelas de adicionar (Janelas largas) */
+  dialog.modal.rv-quadro { width: min(1280px, calc(100vw - var(--side-w) - 48px)); }
 }
 @keyframes pop { from { transform: translateY(10px) scale(0.985); opacity: 0; } }
 @media (max-width: 699px) {
   dialog.sheet { width: 100vw; border-left: 0; }
   dialog.sheet[open] { animation: slideup 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
   dialog.modal, dialog.modal.wide, dialog.modal.narrow, dialog.modal.chat { width: 100vw; max-height: 94dvh; margin: auto 0 0; border-radius: 16px 16px 0 0; }
-  dialog.modal.rv-quadro { width: 100vw; height: 94dvh; margin: auto 0 0; border-radius: 16px 16px 0 0; }
+  dialog.modal.rv-quadro { width: 100vw; height: 94dvh; max-height: 94dvh; margin: auto 0 0; border-radius: 16px 16px 0 0; }
   dialog.modal[open] { animation: slideup 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
 }
 @keyframes slideup { from { transform: translateY(40px); opacity: 0; } }
@@ -2097,6 +2107,10 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 .iacts .iv .val { font: 600 18px/1.05 var(--font-c); white-space: nowrap; }
 .iacts .iv .qty { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .iacts .iv .ate.fim { color: var(--danger, #e5484d); font-weight: 600; }
+/* 1.172.2 (o dono: "vermelho é o que acabou, coloca amarelo o que acaba essa semana, coloca outra cor no que acaba este mês"):
+   a data do consumível no amarelo (escuro no tema claro, para ler) até o domingo e no azul até o fim do mês */
+.iv .ate.semana, .props dd.semana { color: var(--acaba-semana); font-weight: 600; }
+.iv .ate.mes, .props dd.mes { color: var(--acaba-mes); font-weight: 600; }
 .ia-b.ia-dmenu { display: none; }
 .ia-b.ia-subst { margin-left: 2px; }
 .ia-b.ia-compra.na-lista { background: var(--tag-soft); border-color: var(--tag); }
@@ -2106,18 +2120,20 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
   .ilist > li.ia-li:has(.iacts.durs), .ilist > li.ia-li > .sr-main:has(> .iacts.durs) { flex-wrap: wrap; padding-right: 0; }
   .ilist > li.ia-li:has(.iacts.durs) .irow { flex: 1 0 100%; min-height: 0; padding-bottom: 6px; }
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs {
-    flex: 1 0 100%; margin: 0; padding: 0 2px 10px; justify-content: flex-start; gap: 6px;
+    flex: 1 0 100%; margin: 0; padding: 0 2px 10px; justify-content: flex-end; flex-wrap: wrap; gap: 2px 6px;
   }
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs .ia-b { width: 38px; min-width: 38px; height: 38px; }
-  .ilist > li.ia-li:has(.iacts.durs) .iacts.durs .iv { min-width: 96px; justify-items: start; text-align: left; }
-  .ilist > li.ia-li:has(.iacts.durs) .iacts.durs .ia-subst { margin-left: auto; }
+  /* 1.172.2 (o dono: "esses botoes no consumivel devem ficar a direita"; "o texto do acabou ali deve ficar acima dos botões
+     a direita"): a data e o quanto dura numa linha, à direita, e embaixo o −, o + e os outros botões, também à direita */
+  .ilist > li.ia-li:has(.iacts.durs) .iacts.durs > .iv-btn { flex: 1 0 100%; justify-content: flex-end; padding: 2px 6px; }
+  .ilist > li.ia-li:has(.iacts.durs) .iacts.durs .iv { display: flex; align-items: baseline; gap: 8px; min-width: 0; text-align: right; }
+  .ilist > li.ia-li:has(.iacts.durs) .iacts.durs .ia-subst { margin-left: 8px; }
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs.sem-dur { justify-content: flex-end; }
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs.sem-dur .ia-subst { margin-left: 0; }
 }
 @media (max-width: 380px) {
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs { gap: 4px; }
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs .ia-b { width: 34px; min-width: 34px; height: 34px; }
-  .ilist > li.ia-li:has(.iacts.durs) .iacts.durs .iv { min-width: 72px; }
   /* 1.172.1: com o carrinho do EconomIA são seis controles, que não cabem em 320 px (a linha passava da largura): o lápis
      sai (a ficha, no toque na linha, tem o Editar) e os botões ficam com 32 px */
   .ilist > li.ia-li > .iacts.durs:has(> .ia-compra) { gap: 3px; }
@@ -2300,7 +2316,6 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .imp-tile[disabled] { opacity: 0.45; cursor: default; }
 .imp-tile.no-cam { border-style: dotted; color: var(--muted); }
 .imp-tile.no-cam small { font-size: 11.5px; font-weight: 600; color: var(--danger); }
-.imp-help { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 .sb-lendo { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 14px; }
 .sb-lendo[hidden] { display: none; }
 .sb-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
@@ -2407,9 +2422,10 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 }
 @container linha (max-width: 540px) {
   li.ia-li:has(> .iacts.durs) > .irow { flex: 1 0 100%; min-height: 0; padding-bottom: 6px; }
-  li.ia-li > .iacts.durs { flex: 1 0 100%; margin: 0; padding: 0 2px 10px; justify-content: flex-start; gap: 6px; }
-  li.ia-li > .iacts.durs .iv { justify-items: start; text-align: left; }
-  li.ia-li > .iacts.durs .ia-subst { margin-left: auto; }
+  li.ia-li > .iacts.durs { flex: 1 0 100%; margin: 0; padding: 0 2px 10px; justify-content: flex-end; flex-wrap: wrap; gap: 2px 6px; }
+  li.ia-li > .iacts.durs > .iv-btn { flex: 1 0 100%; justify-content: flex-end; padding: 2px 6px; }
+  li.ia-li > .iacts.durs .iv { display: flex; align-items: baseline; gap: 8px; min-width: 0; text-align: right; }
+  li.ia-li > .iacts.durs .ia-subst { margin-left: 8px; }
   li.ia-li > .iacts.durs.sem-dur { justify-content: flex-end; }
   li.ia-li > .iacts.durs.sem-dur .ia-subst { margin-left: 0; }
 }
@@ -2418,4 +2434,17 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .ilist > li.ia-li:not(:has(> .iacts.durs)) .ia-b.ia-edit { display: none; }
   .ilist > li.ia-li:has(> .iacts > .ia-b.ia-edit:only-child) { padding-right: 0; }
   .ilist > li.ia-li > .iacts:has(> .ia-b.ia-edit:only-child) { display: none; }
+}
+
+/* 1.172.2 (o dono, com o Cômodo e a Categoria da janela do item: "poderia ficar mais organizado, igual nos outros apps, cabe
+   mais botoes numa mesma linha"; "no novo consumivel mesma coisa também"): no computador, as escolhas das janelas (o Cômodo,
+   a Categoria, os Cômodos onde é usado, a Duração estimada e as do Alterar) com quantas colunas couberem, do mesmo tamanho,
+   como o .chip-row.grid do ResolvIA e da CronologIA; no celular, as duas colunas de sempre */
+@media (min-width: 1000px) {
+  .pick-grid, .chips.colunas { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5em), 1fr)); }
+  .chips.grid.durs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); }
+  /* o dono, no Substituir: "o outra poderia ficar na mesma linha ao lado do 1 ano": A mesma em cima, os 6 e o Outra numa
+     linha (a grade fica fora da linha só do semcorte.js, data-sc-grade) */
+  .chips.grid.durs.sb-dur { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .chips.grid.sb-dur > .sb-dur-outra-c { grid-column: auto; }
 }

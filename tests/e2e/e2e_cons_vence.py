@@ -42,6 +42,15 @@ async def body(r, p):
         nomes = [txt(t) for t in await pg.locator(".zone", has=pg.locator(".zone-h h3", has_text=g)).first.locator(".irow .nm").all_inner_texts()]
         r.eq(nomes, [n for n, _d, gg in ITENS if gg == g], f"{g}: os dele, o que acaba primeiro no alto")
     await r.shot(pg, "vencimento-pc", full_page=True)
+    # 1.172.2 (o dono: "vermelho é o que acabou, coloca amarelo o que acaba essa semana, coloca outra cor no que acaba este
+    # mês"): a cor da data na linha
+    tons = await pg.evaluate("""(ns) => ns.map((n) => { const li = [...document.querySelectorAll('li.ia-li')].find((l) => (l.querySelector('.nm') || {}).textContent === n);
+      const a = li && li.querySelector('.iacts .ate'); return a ? [[...a.classList].filter((c) => ['fim', 'semana', 'mes'].includes(c)).join(' '), getComputedStyle(a).color] : null; })""",
+                             ["Pilhas velhas", "Detergente", "Sabão em pó", "Amaciante", "Pasta térmica"])
+    r.eq([t[0] for t in tons], ["fim", "semana", "mes", "mes", ""], "a data: acabou, esta semana (com a de hoje), este mês (com a semana que vem no mesmo mês), depois")
+    r.eq(len({t[1] for t in tons}), 4, f"quatro cores diferentes ({[t[1] for t in tons]})")
+    r.eq(await pg.evaluate("[[5, 11], [14, 11], [29, 11], [30, 11], [28, 28], [29, 28]].map(([d, h]) => __f.durTom({ dur: d, durAt: '2026-11-01T08:00:00' }, new Date(2026, 10, h)))"),
+         ["fim", "semana", "mes", "", "semana", "mes"], "o tom de cada data: o último dia do mês é do mês; o 1º do mês que vem, não; num sábado, o domingo é desta semana e a segunda, do mês")
     # as datas de cada grupo, pela regra do app (o venceGrupo), em dias que mudam a conta: o domingo, a segunda e a virada do
     # ano (a duração contada de 1º/11: 60 dias é 31/12, 63 é 03/01, 64 é 04/01)
     casos = [("2026-11-15", 14, "semana"), ("2026-11-15", 15, "semana-vem"), ("2026-11-15", 21, "semana-vem"), ("2026-11-15", 22, "mes"),

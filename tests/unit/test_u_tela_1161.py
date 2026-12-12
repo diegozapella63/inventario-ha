@@ -27,8 +27,11 @@ class Tela1161(unittest.TestCase):
     def test_os_quadrinhos_da_familia_so_com_a_ia(self):
         self.assertIn('${aiOn() ? `<div class="field imp-field" data-sb-ler><span class="lbl">${oti("scan")}Trazer de mensagem ou foto</span>', self.sb)
         for t in ('data-sb-imp="texto">${ic("paste")}<span>Colar mensagem</span>', 'data-sb-imp="arquivos">${ic("images")}<span>Escolher fotos ou PDF</span>',
-                  'data-sb-imp="camera"', "<small>Precisa de https</small>", "Em http a câmera não abre aqui: tire a foto pelo celular e use Escolher fotos ou PDF."):
+                  'data-sb-imp="camera"', "<small>Precisa de https</small>"):
             self.assertIn(t, self.sb)
+        # 1.172.2 (o dono: "pode tirar fora todos esses comentários do app, pq já aparece no botão a informação")
+        self.assertNotIn("imp-help", self.sb)
+        self.assertNotIn("Em http a câmera", self.js)
         self.assertIn('<symbol id="i-paste"', self.html)
 
     def test_le_e_preenche_sem_gravar(self):

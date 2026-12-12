@@ -45,10 +45,15 @@ async def body(r, p):
     r.start(env={"INV_MEMORIA": arq})
     casa = [i for i in r.data()["items"] if not i.get("archived")][:2]
     com, sem = casa[0], casa[1]
+    # 1.172.2 (o dono: "nos bens não aparece as anotações igual os itens"): um bem inventado
+    _st, _h, area = r.app.request("POST", "api/rooms", {"kind": "bens"})
+    _st, _h, criado = r.app.request("POST", "api/items", {"room": area["room"]["id"], "name": "Carro de teste", "cat": "veiculos"})
+    bem = criado.get("item") or criado
     MemoriaFalso.por_item = {com["id"]: [
         {"bloco_id": "b-manut", "bloco": "Manutenção", "cor": "azul", "folhas": 3, "titulo": "Filtro", "texto": "Trocar a cada 6 meses\nAna comprou o refil",
          "atualizada": "2026-11-20T10:00:00-03:00", "papel": "quadriculado", "letra": "normal"},
-        {"bloco_id": "b-ideias", "bloco": "Ideias da Ana", "cor": "rosa", "folhas": 1, "texto": "Pintar de azul", "papel": "liso"}]}
+        {"bloco_id": "b-ideias", "bloco": "Ideias da Ana", "cor": "rosa", "folhas": 1, "texto": "Pintar de azul", "papel": "liso"}],
+        bem["id"]: [{"bloco_id": "b-carros", "bloco": "Carros", "cor": "verde", "folhas": 1, "texto": "Revisão em março", "papel": "pautado"}]}
     b = await r.browser(p)
 
     ctx, pg = await r.page(b, "cel", "light")
@@ -83,6 +88,9 @@ async def body(r, p):
         await pg.keyboard.press("Escape")
         await r.open(pg, f"#/i/{sem['id']}", 'dialog.sheet [data-slot="anotacoes-lista"] p')
         r.check("Nenhum bloco ligado" in await pg.text_content('dialog.sheet [data-slot="anotacoes-lista"]'), f"{tag} sem bloco, diz como ligar")
+        await pg.keyboard.press("Escape")
+        await r.open(pg, f"#/i/{bem['id']}", 'dialog.sheet [data-slot="item-anotacoes"] .anota')
+        r.eq([x[0] for x in await pg.evaluate(BLOCOS)], ["Carros"], f"{tag} 1.172.2: num bem também, os blocos ligados a ele")
         await ctx.close()
     # 1.169.0 (o dono, nas Anotações no MemorIA da ficha: "opção de nova folha aqui"): sem a tela do MemorIA, sem a Nova
     # folha; com ela (MemorIA 1.98.0), a Nova folha abre a janela de lá num quadro, com o id e o nome do item, e a lista vem
@@ -118,11 +126,30 @@ async def body(r, p):
     await quadro.wait_for_load_state()
     await quadro.evaluate("parent.postMessage({novo: 'pronto', tipo: 'folha'}, location.origin)")
     await pg.wait_for_selector("dialog.rv-quadro.pronto")
+    # 1.173.0 (o dono: "pq esse espaço gigante aqui?"): a janela com a altura do que o outro app tem dentro (a .sheet da
+    # página toda dos apps em Lit), e crescendo quando lá dentro cresce
+    await quadro.evaluate("""() => { document.body.innerHTML = '<div class="sheet" style="position:fixed;inset:0;margin:0;overflow-y:auto;padding:18px 20px 22px;box-sizing:border-box">'
+      + '<h2 style="margin:0;height:40px">Nova folha</h2><div id="corpo" style="height:160px"></div></div>'; }""")
+    alt = "() => Math.round(document.querySelector('dialog.rv-quadro').getBoundingClientRect().height)"
+    await pg.wait_for_function(f"() => Math.abs(({alt})() - 240) <= 3", timeout=4000)
+    r.check(True, "1.173.0: a janela fica com a altura do que há dentro (240 px), sem o espaço vazio")
+    await quadro.evaluate("document.getElementById('corpo').style.height = '360px'")
+    await pg.wait_for_function(f"() => Math.abs(({alt})() - 440) <= 3", timeout=4000)
+    r.check(True, "1.173.0: lá dentro cresceu, a janela cresce junto")
     await quadro.evaluate("parent.postMessage({novo: 'salvo', tipo: 'folha', nome: 'Revisão de teste'}, location.origin)")
     await pg.locator(".toast", has_text="Folha criada no MemorIA: Revisão de teste").wait_for(timeout=6000)
     await pg.wait_for_timeout(300)
     r.eq(await pg.locator("dialog.rv-quadro").count(), 0, "1.169.0: salvo, o quadro fecha")
     r.check(len(MemoriaFalso.pedidos) > antes, "1.169.0: e a lista das anotações vem de novo")
+    await ctx.close()
+    # 1.173.0 (o dono: "quando clico em nova tarefa ou nova folha dentro do inventaria ele ainda abre em tela pequena"): no
+    # computador, com a largura das janelas de adicionar
+    ctx, pg = await r.page(b, "pc", "light", sem_csp=True)
+    await r.open(pg, f"#/i/{sem['id']}", 'dialog.sheet [data-act="folha-nova"]')
+    await pg.click('dialog.sheet [data-act="folha-nova"]')
+    await pg.wait_for_selector("dialog.rv-quadro iframe")
+    larg = await pg.evaluate("() => [Math.round(document.querySelector('dialog.rv-quadro').getBoundingClientRect().width), innerWidth]")
+    r.check(larg[0] > 800 and larg[0] <= larg[1], f"1.173.0: no computador, a janela larga ({larg[0]} de {larg[1]} px)")
     await ctx.close()
     r.check(all(c == "Bearer " + CHAVE for _, c in MemoriaFalso.pedidos), "todo pedido ao MemorIA vai com a chave")
     await b.close()
