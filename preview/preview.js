@@ -28,7 +28,7 @@
     if (!v) return null;
     const o = typeof v === "object" ? v : {}, p = money(o.price), n = String(o.note || "").trim().slice(0, 200);
     if (typeof v !== "object" && antes) return antes;
-    return { at: (antes && antes.at) || new Date().toISOString(), ...(p > 0 ? { price: p } : {}), ...(n ? { note: n } : {}) };
+    return { at: (antes && antes.at) || (typeof o.at === "string" && o.at) || new Date().toISOString(), ...(p > 0 ? { price: p } : {}), ...(n ? { note: n } : {}) };
   };
   // 1.114.0: «005340-6 2014» → { fipe, fipeYear } (ou null), como o clean_fipe do servidor
   const fipeDe = (t) => { const m = /(\d{6})\s*-?\s*(\d)(?!\d)(.*)$/.exec(String(t || "")), a = m && /(19[5-9]\d|20\d\d)/.exec(m[3]); return m && a ? { fipe: `${m[1]}-${m[2]}`, fipeYear: +a[1] } : null; };
@@ -229,6 +229,8 @@
         if ("zone" in ch) it.zone = String(ch.zone || "").trim();
         if ("usedIn" in ch) { if (usados(d, ch.usedIn).length) it.usedIn = usados(d, ch.usedIn); else delete it.usedIn; }
         if ("sale" in ch && !isCons(d, it.room)) { const s = vendaDe(ch.sale, it.sale); if (s) it.sale = s; else delete it.sale; }
+        // 1.174.0: o Arquivar do Selecionar dos Consumíveis (false volta a usar)
+        if ("archived" in ch && isCons(d, it.room)) { if (ch.archived) it.archived = it.archived || t; else { delete it.archived; delete it.replacedBy; } }
         it.updatedAt = t;
       }
       return { items: clone(plan.map(([it]) => it)), rev: bump() };

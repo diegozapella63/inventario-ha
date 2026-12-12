@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.174.0
+
+- **Tarefas no ResolvIA** (ficha de um item): uma manutenção ou rotina que vem da **CronologIA** abre o **Editar** da própria CronologIA, numa janela por cima (CronologIA 1.183.0 ou mais nova). Salvar ali atualiza a ficha; sem a CronologIA, abre o Editar do ResolvIA como antes.
+- **Vendas › Selecionar**: o **Tirar da venda** tira vários itens da venda de uma vez, com o **Desfazer**.
+- **Consumíveis › Selecionar**: o **Arquivar** arquiva vários consumíveis de uma vez, com o **Desfazer**.
+- **Categoria** (a janela de uma categoria): as cores ocupam a largura da janela, com 4, 6 ou 12 por linha conforme o espaço, sem o vazio no fim.
+
 ## 1.173.0
 
 - **Escolhas das janelas no computador**: o Cômodo, a Categoria, os Cômodos onde é usado, a Duração estimada e as escolhas do Alterar ficam com quantos botões couberem em cada linha, do mesmo tamanho, como nos outros apps. No celular, as duas colunas de sempre.

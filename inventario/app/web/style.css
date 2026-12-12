@@ -1613,6 +1613,13 @@ summary .ot-ic { margin-right: 2px; } /* os recolhidos também: a seta e o ícon
 .swatches { flex: 1 1 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: -6px -4px 0; min-width: 0; }
 @media (min-width: 520px) { .swatches { grid-template-columns: repeat(6, minmax(0, 76px)); } }
 .opts + .swatches { margin-top: 10px; } /* abaixo da Cor do dia */
+/* 1.174.0 (o dono, com a janela de uma categoria: "as cores podem se adequar ao tamanho da tela para não ficar esse espaço
+   vazio"): na janela da categoria, as 12 cores vão até a borda do campo, 4, 6 ou 12 por linha (as linhas sempre cheias),
+   pela largura do campo */
+.field:has(> .swatches.cn-cores) { container-type: inline-size; }
+.swatches.cn-cores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (min-width: 400px) { .swatches.cn-cores { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container (min-width: 800px) { .swatches.cn-cores { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
 .sw { --sw-bg: var(--surface); /* 1.60.1: a cor do cartão (sem o fundo em cada uma) */ position: relative; display: grid; justify-items: center; gap: 4px; padding: 8px 2px 7px; border-radius: 10px; background: var(--sw-bg); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .sw svg { width: 48px; height: 36px; overflow: visible; }

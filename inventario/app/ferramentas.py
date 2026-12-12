@@ -279,8 +279,10 @@ FERRAMENTAS = [
                       "duracao_dias": _DURACAO}, ["antigo"])},
     {"nome": "arquivar_consumivel", "titulo": "Arquivar consumível (ou voltar a usar)", "grava": True,
      "descricao": "Põe um consumível nos arquivados (deixou de usar, sem outro no lugar) ou, com voltar_a_usar, tira dos "
-                  "arquivados. O parecer fica guardado. Os arquivados aparecem no inventario_buscar_itens com arquivados true.",
-     "entrada": _obj({"id": _ID, "voltar_a_usar": {"type": "boolean"}}, ["id"])},
+                  "arquivados. Vários de uma vez: ids no lugar do id. O parecer fica guardado. Os arquivados aparecem no "
+                  "inventario_buscar_itens com arquivados true.",
+     "entrada": _obj({"id": _ID, "ids": {"type": "array", "minItems": 1, "maxItems": 200, "items": _ID, "description": "Os ids ou os códigos dos consumíveis (vários de uma vez)."},
+                      "voltar_a_usar": {"type": "boolean"}})},
     {"nome": "editar_comodo", "titulo": "Renomear ou apagar cômodo", "grava": True, "apaga": True,
      "descricao": "Muda o nome ou o código de um cômodo (o código novo muda o código dos itens dele), ou apaga um cômodo vazio "
                   "(com itens, mova ou apague os itens antes). Bens e Consumíveis não mudam por aqui.",
@@ -1651,8 +1653,19 @@ def _substituir_por_foto(srv, a, quem, anexo, anexos=None) -> str:
 
 
 def _arquivar(srv, a, quem) -> str:
-    it = _antigo(srv, a.get("id"))
     voltar = a.get("voltar_a_usar") is True
+    if a.get("ids") is not None:  # 1.174.0: vários de uma vez, como o Arquivar do Selecionar dos Consumíveis
+        if not isinstance(a["ids"], list) or not a["ids"]:
+            raise ErroFerramenta("ids: uma lista com os ids ou os códigos dos consumíveis.")
+        its = list({i["id"]: i for i in (_antigo(srv, x) for x in a["ids"])}.values())
+        mudam = [i for i in its if bool(i.get("archived")) == voltar]
+        if mudam:
+            srv.STORE.update_items([{"id": i["id"], "archived": not voltar} for i in mudam], quem)
+        nomes = lambda xs: ", ".join(str(i.get("name") or "") for i in xs)
+        ja = [i for i in its if i not in mudam]
+        txt = (f"Voltaram a ser usados: {nomes(mudam)}." if voltar else f"Foram para os arquivados: {nomes(mudam)} (o parecer de cada um fica guardado).") if mudam else ""
+        return " ".join(x for x in (txt, f"{'Já estavam em uso' if voltar else 'Já estavam nos arquivados'}: {nomes(ja)}." if ja else "") if x)
+    it = _antigo(srv, a.get("id"))
     if voltar and not it.get("archived"):
         return f"{it.get('name')} já está em uso (não está nos arquivados)."
     if not voltar and it.get("archived"):

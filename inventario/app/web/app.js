@@ -471,7 +471,7 @@ function recusar(campo, win = window) {
     Object.assign(S, {
       rooms: d.rooms || [], items: d.items || [], rev: d.rev || 0, updatedAt: d.updatedAt, user: d.user || null,
       version: d.version || "", features: d.features || {}, settings: d.settings || {}, loaded: true, error: null, stale: false,
-      correriaUso: d.correria_uso || null, gerencia: d.gerencia || null, resolvia: d.resolvia === true, resolviaTela: d.resolvia_tela || null, economia: d.economia === true,
+      correriaUso: d.correria_uso || null, gerencia: d.gerencia || null, resolvia: d.resolvia === true, resolviaTela: d.resolvia_tela || null, cronologiaTela: d.cronologia_tela || null, economia: d.economia === true,
       memoria: d.memoria === true, memoriaPainel: d.memoria_painel || null, memoriaTela: d.memoria_tela || null, atalho: d.atalho || null,
       sold: d.sold || [], gerenciaRecebe: d.gerencia_recebe === true, // 1.115.0: Vendas
     });
@@ -1698,7 +1698,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${ns && ns === its.length ? "Nenhum" : "Todos"}</button></div>`
         : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(money(pedido))}` : ""}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
         ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : lista(its)}
-        ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${ns ? "" : " disabled"}>${ic("edit")}${ns ? `Alterar ${plural(ns, "item", "itens")}` : "Alterar"}</button></div>` : ""}`
+        ${sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-tirar-venda"${ns ? "" : " disabled"}>${ic("close")}Tirar da venda</button><button type="button" class="btn primary" data-act="sel-change"${ns ? "" : " disabled"}>${ic("edit")}${ns ? `Alterar ${plural(ns, "item", "itens")}` : "Alterar"}</button></div>` : ""}`
         : `<p class="muted vendas-nada">Nada à venda agora.</p>`}
       ${vendidos.length ? `<details class="news-out vendidos"${document.querySelector(".vendidos[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Vendidos (${int(vendidos.length)})</summary>
         <p class="vend-soma">${esc(money(vendidos.reduce((t, v) => t + (+v.soldValue || 0), 0)))} no total</p><ul class="vend-l">${vendidos.map(linhaV).join("")}</ul></details>` : ""}
@@ -2318,6 +2318,25 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
     dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
   }
+  /* 1.174.0 (o dono: "na seleção em massa de consumiveis e vendas, ter o recurso do caso vendas de tirar do vendas em lote e
+     de consumiveis, arquivar em lote"): no Selecionar, o Tirar da venda (Vendas) e o Arquivar (Consumíveis), de uma vez pelo
+     POST api/items/bulk, com o Desfazer (a venda volta com o preço, a observação e o desde quando de cada um) */
+  async function emLote(its, mudar, volta, aviso) {
+    if (!its.length) return;
+    try {
+      const res = await API.post("api/items/bulk", { items: its.map((i) => ({ id: i.id, ...mudar })) });
+      if (SEL) SEL = new Set(); // feita a mudança, os itens ficam desmarcados (como no Alterar)
+      setRev(res.rev); res.items.forEach(upsertItem); derive(); refreshAll();
+      toast(aviso(res.items.length), { action: "Desfazer", onAction: async () => {
+        try { const back = await API.post("api/items/bulk", { items: its.map(volta) }); setRev(back.rev); back.items.forEach(upsertItem); derive(); refreshAll(); }
+        catch (e) { fail(e); }
+      } });
+    } catch (e) { fail(e); }
+  }
+  const tirarDaVendaLote = (its) => emLote(its, { sale: false }, (i) => ({ id: i.id, sale: i.sale }),
+    (n) => (n === 1 ? "Fora da venda" : `${plural(n, "item", "itens")} fora da venda`));
+  const arquivarLote = (its) => emLote(its, { archived: true }, (i) => ({ id: i.id, archived: false }),
+    (n) => plural(n, "consumível arquivado", "consumíveis arquivados"));
   async function tirarDaVenda(it) {
     const antes = it.sale;
     try {
@@ -2457,7 +2476,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${lista.length ? topo : `<p class="empty-line" data-slot="cons-nada">Nenhum consumível vence nesse período.</p>`}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
         `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : "")).join("")}
-      ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "consumível", "consumíveis")}` : "Alterar"}</button></div>` : arquivadosHtml()}
+      ${sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-arquivar"${n ? "" : " disabled"}>${ic("archive")}Arquivar</button><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "consumível", "consumíveis")}` : "Alterar"}</button></div>` : arquivadosHtml()}
     </div>`;
   }
   function matches(it, toks) {
@@ -5867,9 +5886,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!st.lista.length) return `<p class="muted">Nenhuma tarefa aberta.</p>`;
     // 1.156.0 (o dono: "eu poder clicar ali na tarefa e abrir as alterações dela. e também poder ao lado da tarefa marcar
     // como concluida"): o ✓ à esquerda conclui; o toque no nome abre a janela da tarefa no próprio ResolvIA
-    const abre = !!S.resolviaTela;
-    return `<ul class="tlist">${st.lista.map((t, k) => `<li class="trow"><button type="button" class="tchk" data-act="tarefa-concluir" data-id="${esc(it.id)}" data-k="${k}" aria-label="Concluir: ${esc(t.tarefa)}" title="Concluir">${ic("check")}</button><${abre ? `button type="button" class="tabre" data-act="tarefa-abrir" data-id="${esc(it.id)}" data-k="${k}"` : `div class="tabre"`}><span class="ttx"><b>${esc(t.tarefa)}</b><span>${esc(t.nome_lista)}${t.prazo ? ` · ${esc(prazoCurto(t.prazo))}` : ""}${t.iguais > 1 ? ` · ${int(t.iguais)} iguais na lista` : ""}</span></span>${abre ? `${ic("chev")}</button>` : "</div>"}</li>`).join("")}</ul>`;
+    // 1.174.0: uma manutenção ou rotina da CronologIA (o cal e o ev) abre o Editar de lá, também sem a tela do ResolvIA
+    return `<ul class="tlist">${st.lista.map((t, k) => { const abre = podeAbrir(t); return `<li class="trow"><button type="button" class="tchk" data-act="tarefa-concluir" data-id="${esc(it.id)}" data-k="${k}" aria-label="Concluir: ${esc(t.tarefa)}" title="Concluir">${ic("check")}</button><${abre ? `button type="button" class="tabre" data-act="tarefa-abrir" data-id="${esc(it.id)}" data-k="${k}"` : `div class="tabre"`}><span class="ttx"><b>${esc(t.tarefa)}</b><span>${esc(t.nome_lista)}${t.prazo ? ` · ${esc(prazoCurto(t.prazo))}` : ""}${t.iguais > 1 ? ` · ${int(t.iguais)} iguais na lista` : ""}</span></span>${abre ? `${ic("chev")}</button>` : "</div>"}</li>`; }).join("")}</ul>`;
   }
+  const daCronologia = (t) => !!(t && t.cal && t.ev && S.cronologiaTela);
+  const podeAbrir = (t) => !!S.resolviaTela || daCronologia(t);
   /** 1.156.0: o ✓ de uma tarefa: some na hora, o servidor marca no Home Assistant e a lista vem de novo. */
   async function concluirTarefa(it, k) {
     const st = TAREFAS.id === it.id ? TAREFAS.st : null;
@@ -6158,6 +6179,25 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       semResposta: () => { if (t) toast("O ResolvIA não abriu. Tente de novo."); else openTarefaNova(it); },
     });
   }
+  /* 1.174.0 (o dono, com a janela de uma tarefa da CronologIA: "ele poderia abrir o editar lá do cronologia quando é isso
+     aqui, tanto no resolvia quanto no inventaria"): a manutenção ou a rotina que a CronologIA leva ao ResolvIA abre o Editar
+     dela, num quadro da mesma origem: <tela>/?editar=<cal>|<ev>&janela=1 (CronologIA 1.183.0). O evento que ela não acha
+     (fechou com o erro) ou sem o pronto em 10 s: a janela da tarefa no ResolvIA, ou o aviso. */
+  function abrirTarefa(it, t) {
+    if (!daCronologia(t)) { openNovoResolvia(it, t); return; }
+    const noResolvia = () => { if (S.resolviaTela) openNovoResolvia(it, t); else toast("A CronologIA não abriu. Tente de novo."); };
+    janelaDoApp({
+      url: `${S.cronologiaTela}/?editar=${encodeURIComponent(`${t.cal}|${t.ev}`)}&janela=1`,
+      app: "CronologIA", rotulo: "Tarefa na CronologIA",
+      fim: (salvo, nome, erro) => {
+        if (erro) { noResolvia(); return; }
+        if (!salvo) return;
+        toast(`Salvo na CronologIA: ${nome || t.tarefa}`);
+        loadTarefas(it, true);
+      },
+      semResposta: noResolvia,
+    });
+  }
   /* 1.169.0 (o dono, nas Anotações no MemorIA da ficha: "opção de nova folha aqui"): a janela Nova folha do próprio MemorIA,
      num quadro da mesma origem: <tela>/?novo=folha&janela=1&equipamento=<id>&nome=<nome> (MemorIA 1.98.0: a folha vai para o
      bloco ligado ao item; sem nenhum, ele cria antes o bloco com o nome do item, ligado a ele). Salva ou fechada, a lista
@@ -6193,11 +6233,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function janelaDoApp({ url, app, rotulo, fim: aoFim, semResposta }) {
     const est = { pronto: false, fim: false };
     let entry = null, mede = null;
-    const fim = (salvo, nome) => {
+    const fim = (salvo, nome, erro = "") => {
       if (est.fim) return;
       est.fim = true;
-      requestClose(entry, { force: true });
-      aoFim(salvo, nome);
+      // 1.174.0: o que vem depois (a janela do ResolvIA quando a CronologIA não acha o evento) só depois de esta sair do
+      // histórico: aberta antes, o Voltar desta fechava a nova
+      finalizeThen(entry, () => aoFim(salvo, nome, erro));
     };
     entry = openDialog({
       cls: "modal rv-quadro", label: rotulo,
@@ -6219,7 +6260,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         mede = setInterval(medir, 250); // o que muda lá dentro (um campo que abre) muda a altura daqui
       }
       else if (e.data.novo === "salvo") fim(true, typeof e.data.nome === "string" ? e.data.nome.slice(0, 120) : "");
-      else if (e.data.novo === "fechou") fim(false);
+      // 1.174.0: o fechou com o erro (a CronologIA não achou o evento) vai junto
+      else if (e.data.novo === "fechou") fim(false, "", typeof e.data.erro === "string" ? e.data.erro.slice(0, 40) : "");
     };
     window.addEventListener("message", ouvir);
     const tempo = setTimeout(() => {
@@ -8364,7 +8406,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "tarefa-nova": if (item) { if (S.resolviaTela) openNovoResolvia(item); else openTarefaNova(item); } break;
       case "folha-nova": if (item && S.memoriaTela) openNovaFolha(item); break; // 1.169.0
       case "tarefa-concluir": if (item) concluirTarefa(item, +b.dataset.k); break;
-      case "tarefa-abrir": { const t = item && TAREFAS.id === item.id && TAREFAS.st && TAREFAS.st.lista ? TAREFAS.st.lista[+b.dataset.k] : null; if (t && S.resolviaTela) openNovoResolvia(item, t); break; }
+      case "tarefa-abrir": { const t = item && TAREFAS.id === item.id && TAREFAS.st && TAREFAS.st.lista ? TAREFAS.st.lista[+b.dataset.k] : null; if (t && podeAbrir(t)) abrirTarefa(item, t); break; }
       case "copy-field": copyField(b.dataset.target); break;
       case "item-move": if (item) moveItem(item); break;
       case "item-substituir": if (item) openSubstituir(item); break; // 1.157.0
@@ -8410,6 +8452,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "sel-toggle": { const id = b.dataset.id; if (SEL) { if (SEL.has(id)) SEL.delete(id); else SEL.add(id); selRender(); } break; }
       case "compra-fazer": compraFazer(b); break;
       case "sel-change": if (SEL && SEL.size) selEdit(); break;
+      case "sel-tirar-venda": if (SEL && SEL.size) tirarDaVendaLote([...SEL].map((id) => D.itemById.get(id)).filter((i) => i && i.sale && !isCons(i.room))); break; // 1.174.0
+      case "sel-arquivar": if (SEL && SEL.size) arquivarLote([...SEL].map((id) => D.itemById.get(id)).filter((i) => i && isCons(i.room) && !i.archived)); break; // 1.174.0
       case "sel-venda": if (SEL && SEL.size) openVendaPor([...SEL].map((id) => D.itemById.get(id)).filter((i) => i && !isCons(i.room))); break; // 1.129.0
       case "sel-all": if (SEL && base.name === "room") { // 1.142.0: os do cômodo que aparecem (com a busca, os que casam), ou nenhum
         const ids = [...new Set($$("#zones .ilist > li [data-id]").map((x) => x.dataset.id))];

@@ -41,7 +41,7 @@ class Tela1156(unittest.TestCase):
         self.assertIn('class="tchk" data-act="tarefa-concluir"', t)
         self.assertIn('aria-label="Concluir: ${esc(t.tarefa)}"', t)
         self.assertIn('button type="button" class="tabre" data-act="tarefa-abrir"', t)
-        self.assertIn('const abre = !!S.resolviaTela;', t, "sem a tela do ResolvIA, o nome não abre nada")
+        self.assertIn("const abre = podeAbrir(t);", t, "sem a tela do ResolvIA (nem a da CronologIA), o nome não abre nada")
         c = self.corpo("async function concluirTarefa(it, k) {", 700)
         self.assertIn("st.lista = st.lista.filter((x) => x !== t);", c, "some na hora")
         self.assertIn('API.post("api/resolvia/concluir", { item: it.id, lista: t.lista, uid: t.uid || "", tarefa: t.tarefa })', c)
@@ -50,7 +50,7 @@ class Tela1156(unittest.TestCase):
         self.assertIn("&editar=${encodeURIComponent(t.uid || t.tarefa)}&lista=${encodeURIComponent(t.lista)}", o)
         self.assertIn('if (t) toast("O ResolvIA não abriu. Tente de novo."); else openTarefaNova(it);', o)
         self.assertIn('case "tarefa-concluir": if (item) concluirTarefa(item, +b.dataset.k); break;', self.js)
-        self.assertIn("if (t && S.resolviaTela) openNovoResolvia(item, t);", self.js)
+        self.assertIn("if (t && podeAbrir(t)) abrirTarefa(item, t);", self.js)
         self.assertIn(".tchk {", self.css)
 
     def test_anotacao_como_folha_de_caderno(self):

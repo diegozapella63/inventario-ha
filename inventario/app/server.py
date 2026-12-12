@@ -84,6 +84,9 @@ ECONOMIA_ARQ = os.environ.get("INV_ECONOMIA") or os.path.join(os.path.dirname(SH
 RESOLVIA_ARQ = os.environ.get("INV_RESOLVIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "resolvia", "integracao.json")
 # o do MemorIA (1.153.0): com Usar equipamentos ligado lá (MemorIA 1.86.0), ele publica a rota das anotações de cada item
 MEMORIA_APP_ARQ = os.environ.get("INV_MEMORIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "memoria", "integracao.json")
+# o da CronologIA (1.174.0): a tela dela no navegador e o espelho (as manutenções e as rotinas que ela leva às listas do
+# ResolvIA, com o calendário e o evento de lá, CronologIA 1.183.0), para a ficha abrir o Editar de lá
+CRONOLOGIA_ARQ = os.environ.get("INV_CRONOLOGIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "cronologia", "integracao.json")
 MEDIA_ROOT = os.environ.get("INV_MEDIA", "/media")
 PORT = int(os.environ.get("INV_PORT", "8099"))
 ALLOWED_IPS = {ip.strip() for ip in os.environ.get("INV_ALLOW", "172.30.32.2").split(",") if ip.strip()}
@@ -335,7 +338,9 @@ def clean_sale(v, antes=None):
         return None
     d = v if isinstance(v, dict) else {}
     antes = antes if isinstance(antes, dict) else {}
-    out = {"at": str(antes.get("at") or now_iso())}
+    # 1.174.0: o Desfazer do Tirar da venda (um ou vários) manda o at de antes: o À venda volta com o mesmo desde quando
+    volta = d.get("at") if isinstance(d.get("at"), str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T[0-9:.+\-Z]{5,40}", d["at"]) else ""
+    out = {"at": str(antes.get("at") or volta or now_iso())}
     preco = parse_value(d.get("price")) if "price" in d else antes.get("price") or 0
     if preco:
         out["price"] = preco
@@ -1090,7 +1095,8 @@ class Store:
     def update_items(self, changes, user) -> list[dict]:
         """Vários itens de uma vez (Buscar › Selecionar: o cômodo, a categoria ou a zona, e o Desfazer): [{id, room?, seq?,
         zone?, cat?, usedIn? (só num consumível), sale?, warranty? (a Garantia até de vários bens; "" tira), durMais?, dur?, durAt? (os
-        três, só num consumível: o _dur_lote)}], cada um com o que muda. Tudo ou nada, gravado uma vez. Em outro cômodo, o item ganha o próximo
+        três, só num consumível: o _dur_lote), archived? (1.174.0: o Arquivar do Selecionar dos Consumíveis; false volta a usar)}],
+        cada um com o que muda. Tudo ou nada, gravado uma vez. Em outro cômodo, o item ganha o próximo
         número de lá (ou o seq pedido, no Desfazer, se estiver livre), como no Mover."""
         if not isinstance(changes, list) or not changes:
             raise ApiError(400, "Escolha os itens.")
@@ -1131,6 +1137,8 @@ class Store:
                     new["warranty"] = clean_warranty(ch["warranty"])
                 if self.is_cons(new.get("room", it["room"])):
                     self._dur_lote(it, ch, new)
+                    if "archived" in ch and bool(ch["archived"]) != bool(it.get("archived")):  # 1.174.0: arquivar ou voltar a usar
+                        new["archived"] = bool(ch["archived"])
                 plan.append((it, new, ch.get("seq")))
             t, out = now_iso(), []
             for it, new, want in plan:
@@ -1162,6 +1170,11 @@ class Store:
                         it["warranty"] = new["warranty"]
                     else:
                         it.pop("warranty", None)
+                if "archived" in new:  # como o archive_item: voltar a usar tira também o substituído por
+                    if new["archived"]:
+                        it["archived"] = t
+                    else:
+                        it.pop("archived", None), it.pop("replacedBy", None)
                 if self.is_cons(it["room"]):  # a revisão: como no update_item, um consumível não tem venda nem garantia
                     it.pop("sale", None), it.pop("warranty", None)
                 else:  # e só um consumível fica nos arquivados
@@ -2149,6 +2162,53 @@ def resolvia_tela() -> str | None:
     return t if isinstance(t, str) and re.fullmatch(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}", t) else None
 
 
+_cr = {"mtime": None, "info": None}
+
+
+def cronologia_info() -> dict | None:
+    """1.174.0: o share/cronologia/integracao.json (lido de novo quando o arquivo muda), ou None."""
+    try:
+        mt = os.path.getmtime(CRONOLOGIA_ARQ)
+    except OSError:
+        return None
+    if _cr["mtime"] != mt:
+        try:
+            with open(CRONOLOGIA_ARQ, encoding="utf-8") as f:
+                info = json.load(f)
+        except (OSError, ValueError):
+            info = None
+        # o id ("cronologia") ou o nome, como ela ainda grava
+        ok = isinstance(info, dict) and info.get("app") in ("cronologia", "CronologIA")
+        _cr.update(mtime=mt, info=info if ok else None)
+    return _cr["info"]
+
+
+def cronologia_tela() -> str | None:
+    """1.174.0: o endereço da tela da CronologIA no navegador (a tela do integracao.json de lá, 1.95.0), para a ficha abrir
+    o Editar de lá (<tela>/?editar=<cal>|<ev>&janela=1). Sem ela, None."""
+    t = (cronologia_info() or {}).get("tela")
+    return t if isinstance(t, str) and re.fullmatch(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}", t) else None
+
+
+def cronologia_espelho() -> dict:
+    """1.174.0: as tarefas que a CronologIA leva às listas do ResolvIA e o evento de cada uma lá:
+    {todo.x: {uid: {cal, ev}}} (o espelho, CronologIA 1.183.0). Com as Tarefas do ResolvIA desligadas lá, ou sem a tela, nada."""
+    info = cronologia_info() or {}
+    esp = info.get("espelho")
+    if info.get("resolvia") is False or not isinstance(esp, dict) or not cronologia_tela():
+        return {}
+    out = {}
+    for lista, mapa in esp.items():
+        if not re.fullmatch(r"todo\.[a-z0-9_]+", str(lista)) or not isinstance(mapa, dict):
+            continue
+        for uid, v in mapa.items():
+            cal = v.get("cal") if isinstance(v, dict) else None
+            ev = v.get("ev").strip()[:300] if isinstance(v, dict) and isinstance(v.get("ev"), str) else ""
+            if isinstance(cal, str) and re.fullmatch(r"calendar\.[a-z0-9_]+", cal) and ev:
+                out.setdefault(lista, {})[str(uid)[:300]] = {"cal": cal, "ev": ev}
+    return out
+
+
 def task_key(s) -> str:
     """O nome da tarefa como o ResolvIA guarda (taskKey): sem acentos, minúsculo, um espaço só."""
     t = "".join(ch for ch in unicodedata.normalize("NFD", str(s or "")) if not unicodedata.combining(ch))
@@ -2203,11 +2263,12 @@ def _ligados(eid: str, chave: str) -> list:
 
 
 def resolvia_tarefas(item_id: str) -> list:
-    """As tarefas abertas ligadas ao item no ResolvIA: {lista, nome_lista, tarefa, prazo, iguais?}, as com prazo primeiro.
+    """As tarefas abertas ligadas ao item no ResolvIA: {lista, nome_lista, tarefa, prazo, uid?, iguais?, cal?, ev?}, as com
+    prazo primeiro (cal e ev: uma tarefa que a CronologIA leva ao ResolvIA, 1.174.0).
     No ResolvIA, as tarefas de mesmo nome numa lista são uma só (a taskKey guarda os pontos, o cômodo e os equipamentos):
     aparecem uma vez, com quantas há (iguais) quando há mais de uma, e o prazo mais perto."""
     links = ((resolvia_info() or {}).get("equipamentos") or {}).get("tarefas") or {}
-    nomes, out = None, []
+    nomes, out, espelho = None, [], None
     for eid, mapa in links.items() if isinstance(links, dict) else []:
         if not str(eid).startswith("todo.") or not isinstance(mapa, dict):
             continue
@@ -2232,6 +2293,10 @@ def resolvia_tarefas(item_id: str) -> list:
             uid = str(t.get("uid") or "")
             if uid:  # 1.156.0: o ResolvIA abre a janela da tarefa por ele, e o Concluir a marca por ele
                 vistas[k]["uid"] = uid
+                # 1.174.0: uma manutenção ou rotina da CronologIA: o calendário e o evento de lá, para abrir o Editar dela
+                if espelho is None:
+                    espelho = cronologia_espelho()
+                vistas[k].update((espelho.get(eid) or {}).get(uid) or {})
             out.append(vistas[k])
     return sorted(out, key=lambda x: (not x["prazo"], x["prazo"], fold(x["tarefa"])))
 
@@ -7057,7 +7122,7 @@ def r_data(h, query):
                              "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True,
                              "garantia": garantia_enabled(), "memoria": STORE.settings.get("memoria") is True},
                 "gerencia_recebe": gerencia_recebe() is not None,
-                "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "resolvia_tela": resolvia_tela(), "economia": economia_on(), "atalho": ingress_path(),
+                "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "resolvia_tela": resolvia_tela(), "cronologia_tela": cronologia_tela(), "economia": economia_on(), "atalho": ingress_path(),
                 # 1.153.0: o MemorIA oferece as anotações (o cartão aparece) e o painel dele (o toque abre o bloco lá)
                 "memoria": memoria_info() is not None, "memoria_painel": memoria_painel(), "memoria_tela": memoria_tela(),
                 "correria_uso": correria_uso() if correria_enabled() else None,

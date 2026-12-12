@@ -164,7 +164,9 @@ async def body(r, p):
     await pg.click('.mscreen.cons [data-act="sel-start"]')
     await pg.wait_for_selector(".mscreen.cons .selbar")
     await pg.click('.mscreen.cons [data-act="sel-all"]')
-    r.eq(txt(await pg.text_content(".mscreen.cons .selbar .btn")), "Alterar 2 consumíveis", "Todos marca os dois")
+    r.eq(txt(await pg.text_content('.mscreen.cons .selbar [data-act="sel-change"]')), "Alterar 2 consumíveis", "Todos marca os dois")
+    # 1.174.0: ao lado do Alterar, o Arquivar
+    r.eq([txt(t) for t in await pg.locator(".mscreen.cons .selbar .btn").all_text_contents()], ["Arquivar", "Alterar 2 consumíveis"], "1.174.0: o Arquivar ao lado do Alterar")
     await pg.click('.mscreen.cons .selbar [data-act="sel-change"]')
     await pg.wait_for_selector("dialog.modal [data-bk]")
     await pg.locator("dialog.modal .chip", has=pg.locator('input[name="bk-usado"][value="quarto"]')).click()

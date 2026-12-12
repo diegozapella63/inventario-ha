@@ -168,3 +168,93 @@ class TarefasNoResolvia(UnitBase):
         self.assertEqual(self.ha.calls("POST", "/core/api/services/todo/update_item")[-1]["body"]["item"], "Pilhas", "sem o uid, pelo nome")
         self.assertEqual(S.resolvia_tarefas(iid), [], "nenhuma aberta")
         self.assertApiError(404, S.resolvia_concluir, {"item": iid, "lista": "todo.casa", "uid": "a"})
+
+
+class TarefaDaCronologia(UnitBase):
+    """1.174.0 (o dono: "ele poderia abrir o editar lá do cronologia quando é isso aqui, tanto no resolvia quanto no
+    inventaria"): uma manutenção ou rotina que a CronologIA leva ao ResolvIA vem com o calendário e o evento de lá (o
+    espelho do share/cronologia/integracao.json, CronologIA 1.183.0), e o /api/data leva a tela dela. Tudo inventado."""
+    TELA = "/api/hassio_ingress/CrTeste_12345"
+
+    def setUp(self):
+        super().setUp()
+        pasta = tempfile.mkdtemp(prefix="inv-cr-")
+        self.rv, self.cr = os.path.join(pasta, "resolvia.json"), os.path.join(pasta, "cronologia.json")
+        for nome, arq in (("RESOLVIA_ARQ", self.rv), ("CRONOLOGIA_ARQ", self.cr)):
+            p = mock.patch.object(S, nome, arq)
+            p.start()
+            self.addCleanup(p.stop)
+        S._rv.update(mtime=None, info=None)
+        S._cr.update(mtime=None, info=None)
+        self.iid = next(i for i in self.store.data["items"] if i.get("room"))["id"]
+        self.ha = self.fake_ha()
+        self.ha.states += [dict(x) for x in LISTAS]
+        self.ha.todo_items = {"todo.casa": [{"summary": "Trocar o filtro", "uid": "u-manut", "status": "needs_action"},
+                                            {"summary": "Varrer a garagem", "uid": "u-rv", "status": "needs_action"}]}
+        with open(self.rv, "w", encoding="utf-8") as f:
+            json.dump({"app": "ResolvIA", "equipamentos": {"lista": [], "tarefas": {"todo.casa": {"trocar o filtro": self.iid, "varrer a garagem": self.iid}}}}, f)
+        self.quando = 1000
+
+    def cronologia(self, **mais):
+        self.quando += 1000
+        corpo = {"app": "CronologIA", "nome": "CronologIA", "tela": self.TELA,
+                 "espelho": {"todo.casa": {"u-manut": {"pontos": 5, "tipo": "manutencao", "cal": "calendar.casa", "ev": "ev-123"}}}}
+        corpo.update(mais)
+        with open(self.cr, "w", encoding="utf-8") as f:
+            json.dump(corpo, f)
+        os.utime(self.cr, (self.quando, self.quando))
+
+    def onde(self):
+        return {t["tarefa"]: (t.get("cal"), t.get("ev")) for t in S.resolvia_tarefas(self.iid)}
+
+    def test_sem_a_cronologia_nada_muda(self):
+        self.assertIsNone(S.cronologia_tela())
+        self.assertEqual(S.cronologia_espelho(), {})
+        self.assertEqual(self.onde(), {"Trocar o filtro": (None, None), "Varrer a garagem": (None, None)})
+
+    def test_a_tarefa_da_cronologia_com_o_evento_de_la(self):
+        self.cronologia()
+        self.assertEqual(S.cronologia_tela(), self.TELA)
+        self.assertEqual(self.onde(), {"Trocar o filtro": ("calendar.casa", "ev-123"), "Varrer a garagem": (None, None)},
+                         "só a que a CronologIA leva ao ResolvIA")
+        self.cronologia(app="cronologia")
+        self.assertEqual(S.cronologia_tela(), self.TELA, "o id, como a CronologIA vai gravar")
+
+    def test_so_com_a_tela_e_as_tarefas_do_resolvia_ligadas_la(self):
+        self.cronologia(resolvia=False)
+        self.assertEqual(S.cronologia_espelho(), {}, "as Tarefas do ResolvIA desligadas na CronologIA")
+        self.cronologia(tela=None)
+        self.assertEqual(S.cronologia_espelho(), {}, "sem a tela, nada para abrir")
+        for ruim in ("/app/cronologia", "/api/hassio_ingress/a b", "/api/hassio_ingress/curta", 12):
+            self.cronologia(tela=ruim)
+            self.assertIsNone(S.cronologia_tela(), ruim)
+        self.cronologia(app="OutroApp")
+        self.assertIsNone(S.cronologia_tela(), "outro app no arquivo")
+        self.quando += 1000
+        with open(self.cr, "w", encoding="utf-8") as f:
+            f.write("{quebrado")
+        os.utime(self.cr, (self.quando, self.quando))
+        self.assertIsNone(S.cronologia_info(), "um arquivo que não abre")
+
+    def test_o_espelho_so_com_o_que_vale(self):
+        self.cronologia(espelho={"todo.casa": {"a": {"cal": "calendar.casa", "ev": "  ev-1  "}, "b": {"cal": "Calendar.X", "ev": "e"},
+                                               "c": {"cal": "calendar.casa", "ev": " "}, "d": {"cal": "calendar.casa"}, "e": "x"},
+                                 "sensor.x": {"f": {"cal": "calendar.casa", "ev": "e"}}, "todo.vazia": []})
+        self.assertEqual(S.cronologia_espelho(), {"todo.casa": {"a": {"cal": "calendar.casa", "ev": "ev-1"}}})
+        self.cronologia(espelho=["todo.casa"])
+        self.assertEqual(S.cronologia_espelho(), {})
+
+    def test_o_api_data_leva_a_tela(self):
+        class H:
+            out = None
+
+            def user(self):
+                return None
+
+            def send_json(self, o):
+                H.out = o
+        S.r_data(H(), {})
+        self.assertIsNone(H.out["cronologia_tela"])
+        self.cronologia()
+        S.r_data(H(), {})
+        self.assertEqual(H.out["cronologia_tela"], self.TELA)

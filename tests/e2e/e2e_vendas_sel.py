@@ -45,10 +45,12 @@ async def body(r, p):
     r.eq(txt(await pg.text_content(".mscreen.vendas .ssum.sel .sel-n")), "1 selecionado", "em cima, quantos")
     r.eq(await pg.locator(".mscreen.vendas .iacts").count(), 0, "selecionando, as linhas só marcam")
     await pg.click('.mscreen.vendas [data-act="sel-all"]')
-    r.eq(txt(await pg.text_content(".mscreen.vendas .selbar .btn")), "Alterar 5 itens", "o Todos marca os cinco; embaixo, o Alterar")
+    r.eq([txt(t) for t in await pg.locator(".mscreen.vendas .selbar .btn").all_text_contents()], ["Tirar da venda", "Alterar 5 itens"],
+         "o Todos marca os cinco; embaixo, o Alterar e (1.174.0) o Tirar da venda")
     r.eq(txt(await pg.text_content('.mscreen.vendas [data-act="sel-all"]')), "Nenhum", "com todos marcados, o Nenhum")
     await pg.click('.mscreen.vendas [data-act="sel-all"]')
-    r.check(await pg.is_disabled(".mscreen.vendas .selbar .btn"), "o Nenhum desmarca, e o Alterar desliga")
+    r.check(await pg.is_disabled('.mscreen.vendas .selbar [data-act="sel-change"]') and await pg.is_disabled('.mscreen.vendas .selbar [data-act="sel-tirar-venda"]'),
+            "o Nenhum desmarca, e o Alterar e o Tirar da venda desligam")
     for k in (a, b_, c, vaso):
         await pg.click(f'.mscreen.vendas .irow.selr[data-id="{k}"]')
     await pg.click('.mscreen.vendas .selbar [data-act="sel-change"]')
