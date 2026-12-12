@@ -101,7 +101,7 @@ console.log(JSON.stringify({ r, pc: pc.feito, cel: cel.feito, fora: fora.feito, 
         js = "const vm = require('vm'); const ctx = { window: { requestAnimationFrame: (f) => f() } };\n"
         js += "vm.runInNewContext(require('fs').readFileSync(%s, 'utf8'), ctx);\n" % json.dumps(os.path.join(WEB, "dobrartudo.js"))
         js += """const attrs = {};
-const b = { hidden: true, title: '', innerHTML: '', getAttribute: (k) => (k in attrs ? attrs[k] : null), setAttribute: (k, v) => (attrs[k] = String(v)), hasAttribute: (k) => k in attrs };
+const b = { classList: { contains: () => false }, hidden: true, title: '', innerHTML: '', getAttribute: (k) => (k in attrs ? attrs[k] : null), setAttribute: (k, v) => (attrs[k] = String(v)), hasAttribute: (k) => k in attrs };
 const h = { getAttribute: () => 'true', hasAttribute: () => true, getClientRects: () => [1] };
 ctx.window.dobrarTudo.rotular({ querySelectorAll: (sel) => (sel === '.dobrar-tudo' ? [b] : [h, h]) });
 console.log(JSON.stringify({ tab: attrs.tabindex, hidden: b.hidden }));
