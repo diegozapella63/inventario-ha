@@ -22,15 +22,15 @@
 
    As janelas (o dono: "faltou o abrir tudo e fechar tudo dentro das telas de cadastro"; o modelo é o do CorrerIA): com
    observar(raiz, {janelas: [{janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field > .flabel"}]}), o arquivo põe sozinho
-   o botão no cabeçalho de cada janela aberta, à direita do título, logo antes do X (.dobrar-tudo.dt-cab), que só aparece
-   com dois campos que fecham ou mais (o dono, com as duas linhas no alto de uma janela, a do cabeçalho e a fina do botão:
+   o botão no cabeçalho de cada janela aberta, à direita do título, logo antes do X (.dobrar-tudo.dt-cab), que aparece
+   com um campo que fecha ou mais (o dono, com as duas linhas no alto de uma janela, a do cabeçalho e a fina do botão:
    "gostei da ideia 1, pode seguir"). cabeca: o cabeçalho dentro da janela; topo: o cabeçalho ao lado dela, no mesmo pai
    (observar(document, {janelas: [{janela: ".dlg-b", topo: ".dlg-h", cabecas: …}]})). Sem cabeçalho, a linha fina no começo
    da janela (.dobrar-linha.dt-janela). Uma janela que já tem o botão dela (no cabeçalho, ou a .dobrar-linha > .dobrar-tudo)
    ou o atributo data-sem-dobrar fica como está.
-   O arquivo põe o ícone e o nome: com algum aberto, «Fechar tudo»; com todos fechados, «Abrir tudo». Com menos de dois
-   títulos à vista, o botão fica escondido (data-min="1": com um já aparece, como nos grupos de uma lista; com o data-todas
-   também, porque ele vale para as outras abas: o dono, na aba MCP do CorrerIA, com um cartão só: "A opção de abrir tudo some"). O toque toca em cada título que precisa mudar, e o app fecha, abre e guarda no
+   O arquivo põe o ícone e o nome: com algum aberto, «Fechar tudo»; com todos fechados, «Abrir tudo». Com um título à vista
+   já aparece (o dono, com uma janela de um campo só que fecha: "se tem expandir, o abrir tudo e fechar DEVE APARECER
+   SEMPRE"); sem nenhum, fica escondido. O data-min pede mais títulos para aparecer. O toque toca em cada título que precisa mudar, e o app fecha, abre e guarda no
    aparelho como faria com o toque da pessoa. O Tab não para nele (o dono: "o tab nunca deve focar nestes caras, em todos
    os apps"): o arquivo põe tabindex="-1" em todo botão; o mouse e o dedo continuam iguais. */
 (function () {
@@ -110,8 +110,7 @@
       const hs = cabecas(b, raiz);
       const fechar = hs.some(aberto);
       const nome = fechar ? "Fechar tudo" : "Abrir tudo";
-      // data-todas (as Configurações): o botão vale para todas as abas, então aparece já com um título na aba de agora
-      const esconder = hs.length < (Number(b.getAttribute("data-min")) || (b.hasAttribute("data-todas") ? 1 : 2));
+      const esconder = hs.length < (Number(b.getAttribute("data-min")) || 1);
       if (b.hidden !== esconder) b.hidden = esconder;
       if (b.getAttribute("tabindex") !== "-1") b.setAttribute("tabindex", "-1");
       if (b.getAttribute("data-estado") !== (fechar ? "fechar" : "abrir")) {
@@ -119,8 +118,9 @@
         b.innerHTML = `${fechar ? FECHAR : ABRIR}<span class="dt-l">${nome}</span>`;
       }
       if (b.title !== nome) b.title = nome;
-      // no cabeçalho, numa tela estreita, só o ícone: o nome vai para o leitor de tela
-      if (b.classList.contains("dt-cab") && b.getAttribute("aria-label") !== nome) b.setAttribute("aria-label", nome);
+      // no cabeçalho de uma janela ou no título de um cartão (dt-rot), numa tela estreita, só o ícone: o nome vai para o leitor
+      // de tela
+      if ((b.classList.contains("dt-cab") || b.classList.contains("dt-rot")) && b.getAttribute("aria-label") !== nome) b.setAttribute("aria-label", nome);
     }
   }
   // toca em cada título que precisa mudar; procura de novo a cada toque (um app que desenha a tela de novo troca os títulos).

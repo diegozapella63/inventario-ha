@@ -464,15 +464,16 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Abrir tudo e Fechar tudo** (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO,
   no resolvia isso vale para dentro das listas, vale para o agora, o buscar"; nos Gráficos também; no CorrerIA, "quadros,
   rondas, gráficos, editar rondas, editar quadros"): na cor do app, sem caixa, com o ícone: **Fechar tudo** com algum
-  cartão ou grupo aberto, **Abrir tudo** com todos fechados; com menos de dois, não aparece (nos grupos de uma lista e
-  nos cartões do Agora, já com um; o dono: "opção de abrir e fechar tudo aqui também"). Onde fica: com um campo de
+  cartão ou grupo aberto, **Abrir tudo** com todos fechados; aparece sempre que a tela ou a janela tem um cartão, grupo ou
+  campo que fecha, também um só (o dono: "se tem expandir, o abrir tudo e fechar DEVE APARECER SEMPRE"); sem nenhum, não
+  aparece. Onde fica: com um campo de
   busca na tela, na linha dele, à direita do campo (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e
   abrir ao lado do campo procurar"; "Deixa o abrir e o fechar ao lado da busca"; o campo diz só «Procurar», para caber),
   também numa lista com a linha da contagem e o **Selecionar**; sem busca, numa lista com a linha da contagem, nela, logo à
   esquerda do **Selecionar**; sem as duas, no fim de uma linha fina, à direita, nunca solto (o dono: "não deixa ele avulso, coloca uma linha e na direita
   coloca a opção"); quando ele fecha
   só o que está dentro de um cartão, no título do cartão, à direita (o dono: "O fechar tudo serve para dentro das listas
-  e não para a parte de fora"). Numa janela com dois campos que fecham ou mais (o dono: "faltou o abrir tudo e fechar tudo
+  e não para a parte de fora"). Numa janela com um campo que fecha ou mais (o dono: "faltou o abrir tudo e fechar tudo
   dentro das telas de cadastro"; o modelo é o Novo quadro do CorrerIA), no cabeçalho dela, à direita do título e logo
   antes do X, sem uma linha a mais embaixo do cabeçalho (o dono, com as duas linhas no alto de uma janela, a do cabeçalho
   e a fina do botão: "gostei da ideia 1, pode seguir"); numa tela estreita, só o ícone. Nas Configurações, vale para os cartões de todas as abas (o dono: "vale para todas as abas e não só a aba

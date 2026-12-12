@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.174.3
+
+- O **Abrir tudo** e o **Fechar tudo** aparecem sempre que a tela ou a janela tem algo que fecha, também com um cartão, grupo ou campo só. Antes, com um só, o botão ficava escondido.
+
 ## 1.174.2
 
 - **Consumíveis**: a data («acabou em…», «até…») fica na linha do nome, à direita, e o quanto dura logo abaixo, na linha do código. Os botões ficam embaixo dos dois, no celular e nas duas colunas do computador.
