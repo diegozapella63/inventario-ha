@@ -292,7 +292,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "pc", "light", accent="ouro")
     await r.open(pg, "#/", ".tag")
     nav = await pg.evaluate("[...document.querySelectorAll('#side .nav a')].map(a => a.textContent.replace('/', '').trim())")
-    r.eq(nav, ["Agora", "Buscar", "Itens", "Bens", "Consumíveis", "Relatório", "Mais"], "no computador, a lateral com os três tipos")
+    r.eq(nav, ["Agora", "Buscar", "Itens", "Bens", "Consumíveis", "Gráficos", "Relatório", "Mais"], "no computador, a lateral com os três tipos (1.171.0: os Gráficos antes do Relatório)")
     r.eq(await pg.locator(".tipos .tipo").count(), 3, "e os três quadros no Agora")
     r.check(await pg.evaluate(OVERFLOW), "Agora no computador, sem rolagem para o lado")
     await r.shot(pg, "agora-pc", full_page=True)

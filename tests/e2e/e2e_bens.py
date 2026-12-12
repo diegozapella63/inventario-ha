@@ -218,14 +218,14 @@ async def body(r, p):
     # -- relatório: a casa como antes; Bens numa seção à parte, com o total dele
     ctx, pg = await r.page(b, "pc", "light", accent="verde")
     await r.open(pg, "#/relatorio", ".report")
-    boxes = await pg.evaluate("[...document.querySelectorAll('.rtotal > div')].map(d => [d.querySelector('span').textContent, d.querySelector('b').textContent.replace(/\\s/g, ' ')])")
+    boxes = await pg.evaluate("[...document.querySelectorAll('.rtotal > .kpi')].map(d => [d.querySelector('.kpi-t').textContent, d.querySelector('b').textContent.replace(/\\s/g, ' ')])")
     r.eq([x[0] for x in boxes], ["Na casa", "Itens", "Cômodos", "Bens"], "no alto: na casa, itens, cômodos e bens")
     r.eq(boxes[1][1], str(n_house), "os itens da casa")
     r.eq(txt(boxes[3][1]), "R$ 513.000", "o total dos bens")
     # 1.36: os gráficos da tela Gráficos: os cômodos sem a área Bens (a casa não muda com eles); os bens no gráfico deles
     rooms = txt(await pg.text_content("#rg-rooms"))
     r.check("Bens" not in rooms and "513.000" not in rooms, f"Bens fora do gráfico dos cômodos ({rooms[:80]})")
-    r.check("513.000" not in txt(await pg.text_content(".rtotal > div:first-child")), "o total da casa não muda com os bens")
+    r.check("513.000" not in txt(await pg.text_content(".rtotal > .kpi:first-child b")), "o total da casa não muda com os bens")
     r.check(await pg.locator("#rg-bens .hbar").count() >= 1, "os bens no gráfico deles")
     last = pg.locator(".rep-room").last
     r.eq(await last.get_attribute("class"), "rep-room rep-bens", "a seção Bens é a última")

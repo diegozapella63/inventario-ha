@@ -669,6 +669,11 @@ function recusar(campo, win = window) {
     LS.set("campos", [...shut]);
     dobrarCampos(l.closest("dialog") || document);
   }
+  /** 1.172.0: uma janela «modal» com dois campos ou mais (fora a Conversa, o quadro do ResolvIA e a pergunta de sair). */
+  function janelaLarga(dlg) {
+    return dlg.classList.contains("modal") && !/\b(chat|rv-quadro|sair)\b/.test(dlg.className) && dlg.querySelectorAll(".field").length >= 2;
+  }
+
   function openDialog({ cls = "modal", html, routed = false, guard = null, onClose = null, label = "", over = null, backOver = null }) {
     const dlg = document.createElement("dialog");
     dlg.className = cls;
@@ -677,6 +682,10 @@ function recusar(campo, win = window) {
     dlg.innerHTML = html;
     iconesCampos(dlg);
     dobrarCampos(dlg);
+    // 1.172.0 (o dono: "essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro maior"; o
+    // PADROES.md, «Janelas largas»): a janela de adicionar ou de editar (dois campos ou mais) vai até 1280 px no
+    // computador; as confirmações, as escolhas curtas, a Conversa e o quadro do ResolvIA ficam com a largura delas
+    dlg.classList.toggle("larga", janelaLarga(dlg));
     dlg.addEventListener("click", (e) => { const l = e.target.closest(".field.dobravel > .lbl"); if (l) { if (l.tagName === "LABEL") e.preventDefault(); alternarCampo(l); } });
     dlg.addEventListener("keydown", (e) => { const l = (e.key === "Enter" || e.key === " ") && e.target.closest(".field.dobravel > .lbl"); if (l) { e.preventDefault(); alternarCampo(l); } });
     // what a closed field shows follows what is chosen or written (also by the AI filling the form)
@@ -1326,7 +1335,7 @@ function recusar(campo, win = window) {
     return `<span class="iv cons"><span class="val ate${durFim(it) ? " fim" : ""}">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span><span class="qty">${esc(durText(it.dur))}</span></span>`;
   };
   const ateCurto = (it) => (durAte(it).slice(6) === String(new Date().getFullYear()) ? durAte(it).slice(0, 5) : durAte(it)); // sem o ano, neste ano
-  function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false } = {}) {
+  function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false, editar = acoes } = {}) {
     const ph = it.photos && it.photos[0];
     const room = D.roomById.get(it.room);
     let where;
@@ -1348,24 +1357,28 @@ function recusar(campo, win = window) {
         : `<span class="iv"><span class="val">${money(vl(it))}</span>${qty !== "1" ? `<span class="qty">${esc(qtyShort(it.qty))}</span>` : ""}</span>`;
     if (pick !== null) return `<li><button type="button" class="irow selr" data-act="sel-toggle" data-id="${esc(it.id)}" aria-pressed="${pick === true}"${pick === "off" ? " disabled" : ""}>${head}${iv}</button></li>`;
     const href = `#/i/${encodeURIComponent(it.id)}`;
-    if (!acoes) return `<li><a class="irow" href="${href}">${head}${iv}</a></li>`;
-    // os botões da linha, fora do link (o toque no nome continua abrindo a ficha): num consumível com duração, o − e o + de um
-    // dia; num item da casa ou num bem, o Pôr à venda e, à venda, o Vendido, o Alterar venda e o Tirar da venda (no
-    // celular, os três num menu: o ⋯ da linha)
     const bt = (act, icone, txt, cls = "") => `<button type="button" class="ia-b${cls}" data-act="${act}" data-id="${esc(it.id)}" aria-label="${txt}" title="${txt}">${ic(icone)}<span class="ia-t">${txt}</span></button>`;
+    // 1.172.0 (o dono, com o print das Rotinas da CronologIA: "adicionar lá no canto direito um botão para abrir a edição";
+    // "mesma coisa na aba itens, na aba buscar, na aba bens, e consumíveis"): o lápis no fim da linha abre o Editar do item
+    const lapis = editar ? bt("item-edit", "edit", `Editar ${it.name}`, " ia-edit so-ic") : "";
+    if (!acoes) return lapis ? `<li class="ia-li"><a class="irow" href="${href}">${head}${iv}</a><div class="iacts">${lapis}</div></li>` : `<li><a class="irow" href="${href}">${head}${iv}</a></li>`;
+    // os botões da linha, fora do link (o toque no nome continua abrindo a ficha): num consumível com duração, o Dura até e,
+    // à direita dele, o − e o + de um dia, lado a lado (1.172.0, o dono: "deixa o - ao lado do + e o texto ao lado esquerdo do -");
+    // num item da casa ou num bem, o Pôr à venda e, à venda, o Vendido, o Alterar venda e o Tirar da venda (no celular, os três
+    // num menu: o ⋯ da linha); por último, o lápis
     if (cons) {
       const subst = bt("item-substituir", "swap", "Substituir", " ia-subst so-ic");
       const naL = NA_LISTA.has(it.id); // 1.169.0: o carrinho diz se está na lista (e o toque tira)
       const compra = S.economia ? bt("linha-compra", "cart", naL ? "Tirar da lista de compras" : "Pôr na lista de compras", ` ia-compra so-ic${naL ? " na-lista" : ""}`)
         .replace("<button ", `<button aria-pressed="${naL}" `) : "";
-      if (!durNum(it.dur)) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}</div></li>`;
+      if (!durNum(it.dur)) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}${lapis}</div></li>`;
       const ivBtn = `<button type="button" class="iv-btn" data-act="linha-dur" data-id="${esc(it.id)}" aria-label="Alterar duração de ${esc(it.name)}" title="Alterar duração">${iv}</button>`;
-      return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${ivBtn}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}</div></li>`;
+      return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${ivBtn}${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}${lapis}</div></li>`;
     }
     const acts = it.sale
       ? `${bt("linha-venda", "more", "Venda", " ia-menu so-ic")}${bt("venda-vendido", "check", "Vendido", " ia-lg")}${bt("venda-por", "edit", "Alterar venda", " ia-lg")}${bt("venda-tirar", "close", "Tirar da venda", " ia-lg")}`
       : bt("venda-por", "tag", "Pôr à venda", " ia-venda");
-    return `<li class="ia-li"><a class="irow" href="${href}">${head}${iv}</a><div class="iacts">${acts}</div></li>`;
+    return `<li class="ia-li"><a class="irow" href="${href}">${head}${iv}</a><div class="iacts">${acts}${lapis}</div></li>`;
   }
   function roomRow(r, max) {
     const v = D.roomTotals.get(r.id) || 0;
@@ -1380,6 +1393,15 @@ function recusar(campo, win = window) {
 
   // -- início
   const secIc = (name) => `<span class="sec-ic" aria-hidden="true">${ic(name)}</span>`;
+// 1.172.0 (o dono, com o print do alto do Relatório: "deixar em forma de cards separados com icones"; com os dos Gráficos:
+// "faltou uns icones nesses cards de resumo, de todos os apps"): o cartão de um número do resumo, com o ícone ao lado do nome
+const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div class="kpi${cls ? ` ${cls}` : ""}${roda ? " com-anel" : ""}"><span class="kpi-ic" aria-hidden="true">${ic(icone)}</span><span class="kpi-t">${nome}</span><b>${valor}</b>${roda}${sub ? `<small>${sub}</small>` : ""}</div>`;
+  // 1.172.0 (o dono, com a Rotina da casa da CronologIA: "deixa aquela mesma vibe ali do 3/5 do remédios… isso vale para
+  // todos esses cards que tem quantidade X de X"): o anel dos Remédios de hoje, com «feitos/total» no meio (verde com todos)
+  const anel = (feitos, total, tom = "") => {
+    const c = 2 * Math.PI * 15, v = total ? Math.min(1, feitos / total) : 1, rot = `${int(feitos)}/${int(total)}`;
+    return `<span class="anel${tom ? ` ${tom}` : v >= 1 ? " ok" : ""}${rot.length > 5 ? " longo" : ""}" role="img" aria-label="${int(feitos)} de ${int(total)}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="a-bg" cx="18" cy="18" r="15"/>${v > 0 ? `<circle class="a-fg" cx="18" cy="18" r="15" stroke-dasharray="${(v * c).toFixed(2)} ${c.toFixed(2)}"/>` : ""}</svg><b>${rot}</b></span>`;
+  };
   // 1.59.1: a janela de uma caixa de seleção (selectsheet.js) abre com o ícone do que se escolhe, como as seções
   const SS_IC = { "search-tipo": "layers", "search-room": "rooms", "search-cat": "grid", "search-ord": "sort", "ai-entity": "camera", "ai-search": "search", "ai-chat": "chat",
     "voice-stt": "mic", room: "rooms", cat: "grid", "news-hora": "clock", "news-every": "refresh" };
@@ -2601,7 +2623,7 @@ function recusar(campo, win = window) {
       // 1.148.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"): o
       // Abrir tudo e o Fechar tudo dos grupos ficam ao lado do Procurar, no alto (saíram da linha da contagem)
       return `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")}${soCons ? "" : ` · <b>${moneyR(sum)}</b>`}</span>${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>` : ""}</div>
-      ${lista((it) => itemRow(it, { toks, acoes: itens }))}${more}`;
+      ${lista((it) => itemRow(it, { toks, acoes: itens, editar: true }))}${more}`;
     }
     const n = SEL.size, all = n > 0 && n === podem.filter((i) => isCons(i.room) === lado).length;
     const selSum = pickable.reduce((s, i) => s + (SEL.has(i.id) ? vl(i) : 0), 0);
@@ -2938,12 +2960,12 @@ function recusar(campo, win = window) {
     <article class="report">
       <header class="rcab">${APP_ICON}<div><div class="rapp"><span class="wm">Inventar<b>IA</b></span> · inventário da casa</div>
         <h2 class="rtit">Relatório do inventário</h2><p class="rmeta">${plural(D.houseCount, "item", "itens")} em ${plural(D.rooms.length, "cômodo", "cômodos")}${nc ? ` · ${plural(D.consItems.length, "consumível", "consumíveis")}` : ""}${deprecOn() ? " · valor de hoje" : ""} · ${when}</p></div></header>
-      <div class="rtotal">
-        <div><span>${nb ? "Na casa" : "Patrimônio"}</span><b>${moneyR(D.houseTotal)}</b></div>
-        <div><span>Itens</span><b>${int(D.houseCount)}</b></div>
-        <div><span>Cômodos</span><b>${int(D.rooms.length)}</b></div>
-        ${nb ? `<div><span>Bens</span><b>${moneyR(D.bensTotal)}</b></div>` : ""}
-        ${nc ? `<div><span>Consumíveis</span><b>${int(D.consItems.length)}</b></div>` : ""}
+      <div class="kpis rtotal">
+        ${kpiCard("wallet", nb ? "Na casa" : "Patrimônio", moneyR(D.houseTotal))}
+        ${kpiCard("package", "Itens", int(D.houseCount))}
+        ${kpiCard("rooms", "Cômodos", int(D.rooms.length))}
+        ${nb ? kpiCard("home", "Bens", moneyR(D.bensTotal)) : ""}
+        ${nc ? kpiCard("drop", "Consumíveis", int(D.consItems.length)) : ""}
       </div>
       ${charts.length ? `<div class="rep-graf mosaico">${charts.join("")}</div>` : ""}
       ${[...D.rooms, ...(nb ? [D.bens] : [])].filter((r) => withItems && (D.byRoom.get(r.id) || []).length).map((r) => {
@@ -3145,7 +3167,6 @@ function recusar(campo, win = window) {
     if (!D.pat.length && consChart()) return `<div class="mscreen charts">${consChart()}</div>`;
     if (!D.pat.length) return `<div class="empty"><h2>Nada para mostrar ainda</h2><p>Cadastre itens para ver os gráficos.</p><div class="acts"><button class="btn nova" data-act="item-new">${ic("plus")}Adicionar item</button></div></div>`;
     const c = chartData(), T = c.total;
-    const stat = (label, value, sub = "") => `<div class="kpi"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
     const bmax = Math.max(...c.bands.map((b) => b.n), 1);
     const zero = c.items.length - c.valued.length;
     const nb = c.bens.length, of = nb ? "do que há em casa" : "do patrimônio";
@@ -3161,10 +3182,10 @@ function recusar(campo, win = window) {
     <section class="panel" id="g-kpis">
       <h2>${secIc("gauge")}Resumo</h2>
       <div class="kpis">
-      ${stat("Patrimônio", moneyR(D.total), nb ? `${moneyR(D.bensTotal)} em bens` : "")}
-      ${stat("Itens", int(c.items.length), plural(D.rooms.length, "cômodo", "cômodos"))}
-      ${stat("Valor médio", moneyR(c.valued.length ? T / c.valued.length : 0), "por item com valor")}
-      ${stat("Com foto", pctTxt(c.photos, c.items.length), `${int(c.photos)} de ${int(c.items.length)}`)}
+      ${kpiCard("wallet", "Patrimônio", moneyR(D.total), nb ? `${moneyR(D.bensTotal)} em bens` : "")}
+      ${kpiCard("package", "Itens", int(c.items.length), plural(D.rooms.length, "cômodo", "cômodos"))}
+      ${kpiCard("tag", "Valor médio", moneyR(c.valued.length ? T / c.valued.length : 0), "por item com valor")}
+      ${kpiCard("image", "Com foto", pctTxt(c.photos, c.items.length), "", "", anel(c.photos, c.items.length))}
       </div>
     </section>
     <div class="chart-pair mosaico">

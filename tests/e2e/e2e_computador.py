@@ -43,7 +43,7 @@ async def body(r, p):
         nav = await pg.evaluate("[...document.querySelectorAll('.side .nav a')].map(a => a.textContent.trim())")
         r.check(m["side"]["l"] == 0 and m["side"]["w"] == 272 and m["side"]["h"] == m["vh"] and not m["tabbar"] and not m["brandWord"],
                 f"{tag} barra lateral de 272 px na altura toda, sem a barra de abas embaixo nem o nome no alto")
-        r.eq(nav, ["Agora", "Buscar/", "Itens", "Bens", "Relatório", "Mais"], f"{tag} as seções na barra lateral, com o atalho / do Buscar (1.155.0: Itens no lugar de Cômodos)")
+        r.eq(nav, ["Agora", "Buscar/", "Itens", "Bens", "Gráficos", "Relatório", "Mais"], f"{tag} as seções na barra lateral, com o atalho / do Buscar (1.155.0: Itens no lugar de Cômodos; 1.171.0: os Gráficos)")
         rooms = await pg.evaluate("[...document.querySelectorAll('.side a.side-room')].map(a => [...a.children].map(c => c.textContent.trim()))")
         r.eq(rooms, want_rooms, f"{tag} os cômodos na ordem da casa, com o código e o valor")
         r.check(await pg.text_content(".side-h span") == "6" and (await pg.text_content(".side-foot")).strip() == f"Versão {d['version']}", f"{tag} quantos cômodos e a versão no pé")
@@ -81,14 +81,15 @@ async def body(r, p):
         await pg.wait_for_selector("#f-name")
         await pg.wait_for_timeout(300)
         g = await pg.evaluate(DLG)
-        r.check(g["w"] == 660 and centered(g), f"{tag} Novo item no meio da tela, com 660 px ({g})")
+        larga = min(1280, w - 272 - 48)  # 1.172.0 (o PADROES.md, «Janelas largas»): até 1280 px, sem passar da tela ao lado da barra
+        r.check(abs(g["w"] - larga) <= 1 and centered(g), f"{tag} Novo item no meio da tela, larga, com {larga} px ({g})")
         await r.shot(pg, f"janela-item-{w}")
         await pg.click('[data-ed="cancel"]')
         await pg.click('.side [data-act="room-new"]')
         await pg.wait_for_selector("#rn-name")
         await pg.wait_for_timeout(300)
         g = await pg.evaluate(DLG)
-        r.check(g["w"] == 460 and centered(g), f"{tag} Novo cômodo, pela barra lateral: janela estreita no meio")
+        r.check(abs(g["w"] - larga) <= 1 and centered(g), f"{tag} Novo cômodo, pela barra lateral: a janela de adicionar também larga, no meio ({g})")
         await pg.click("dialog [data-x]")
 
         # -- a ficha do item à direita, com a página atrás

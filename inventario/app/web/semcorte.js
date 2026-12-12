@@ -9,6 +9,12 @@
    Quando a tela muda (o app desenhou de novo), só sobe: o botão novo de uma fileira ajudada fica igual aos outros, e a
    fileira que ainda corta passa ao passo seguinte. Assim nada fica indo e voltando.
 
+   Numa linha quando cabe (o dono: "será que não valeria a pena, em telas maiores, onde esses botões cabem em uma linha
+   só?… isso vale para todos os botões de todos os apps"): com 1000 px ou mais, uma grade de escolhas que quebrou em mais
+   de uma linha (até LINHA_MAX botões, só botões à vista, sem o data-sc-grade) vira uma linha só (.sc-linha, com o
+   --sc-n), se nenhum nome corta nem um botão fica mais alto; senão, fica como estava. A conferida do começo tira e
+   confere de novo.
+
    Uso: semCorte.observar(raiz, { botoes }) com a raiz do app (o document ou o shadowRoot); botoes são os seletores dos
    botões a conferir (de início, o SELETOR). semCorte.conferir(raiz) confere tudo na hora (os testes) e devolve quantas
    fileiras precisaram de ajuda. Um elemento com data-sc-fora (o botão ou o que está em volta) fica de fora. */
@@ -18,7 +24,9 @@
   var SELETOR = ".seg > button, .btn, .chip, .pick, .pk, .escolha";
   var MIN = 0.8, PASSO = 0.05;
   var CLASSES = ["sc-sem-ic", "sc-quebra", "sc-parte"];
-  var CSS = ".sc-sem-ic > svg, .sc-sem-ic > .ic { display: none !important; }\n"
+  var LINHA_MEDIA = "(min-width: 1000px)", LINHA_MAX = 8;
+  var CSS = ".sc-linha { grid-template-columns: repeat(var(--sc-n), minmax(0, 1fr)) !important; }\n"
+    + ".sc-sem-ic > svg, .sc-sem-ic > .ic { display: none !important; }\n"
     + ".sc-quebra { white-space: normal !important; height: auto !important; text-overflow: clip !important; line-height: 1.15 !important; }\n"
     + ".sc-quebra * { white-space: normal !important; text-overflow: clip !important; }\n"
     + ".sc-parte, .sc-parte * { overflow-wrap: anywhere !important; word-break: break-word !important; }\n";
@@ -85,6 +93,46 @@
   function aplicar(f, n, k) { f.forEach(function (b) { por(b, n, k); }); }
   function algum(f) { return f.some(corta); }
 
+  // ------------------------------------------------------------------ numa linha quando cabe
+  function grande() { return typeof window.matchMedia === "function" && window.matchMedia(LINHA_MEDIA).matches; }
+  function tirarLinha(p) {
+    p.classList.remove("sc-linha");
+    p.style.removeProperty("--sc-n");
+  }
+  function alta(f) { return Math.max.apply(null, f.map(function (b) { return b.offsetHeight; })); }
+  // a fileira pode ir para uma linha só: a tela grande, uma grade só de botões à vista, de 2 a LINHA_MAX
+  function podeLinha(p, f) {
+    if (!grande() || f.length < 2 || f.length > LINHA_MAX || !p.classList || p.hasAttribute("data-sc-grade")) return false;
+    var vis = Array.prototype.filter.call(p.children, function (c) { return c.getClientRects().length; });
+    if (vis.length !== f.length || vis.some(function (c) { return f.indexOf(c) < 0; })) return false;
+    var d = getComputedStyle(p).display;
+    return d === "grid" || d === "inline-grid";
+  }
+  /* a fileira está (ou ficou) numa linha só? Já numa linha: continua enquanto pode e nada corta. Senão, tenta só quando
+     ela quebrou em mais de uma linha, e volta se um nome corta ou um botão fica mais alto. */
+  function linha(p, f) {
+    var ja = p.classList && p.classList.contains("sc-linha");
+    if (!podeLinha(p, f)) {
+      if (ja) tirarLinha(p);
+      return false;
+    }
+    if (ja) {
+      p.style.setProperty("--sc-n", String(f.length));
+      if (!algum(f)) return true;
+      tirarLinha(p);
+      return false;
+    }
+    var tops = {};
+    f.forEach(function (b) { tops[Math.round(b.getBoundingClientRect().top)] = 1; });
+    if (Object.keys(tops).length < 2) return false;
+    var antes = alta(f);
+    p.style.setProperty("--sc-n", String(f.length));
+    p.classList.add("sc-linha");
+    if (!algum(f) && alta(f) <= antes + 1) return true;
+    tirarLinha(p);
+    return false;
+  }
+
   // a fileira sobe de passo até nenhum botão cortar (ou até o último)
   function subir(f, n, k) {
     aplicar(f, n, k);
@@ -133,6 +181,7 @@
     if (tudo === undefined) tudo = true;
     var est = estDe(raiz);
     estilo(raiz, est);
+    if (tudo) Array.prototype.forEach.call(raiz.querySelectorAll(".sc-linha"), tirarLinha);
     var fileiras = new Map(); // os botões com o mesmo pai
     Array.prototype.forEach.call(raiz.querySelectorAll(est.botoes), function (b) {
       if (b.closest("[data-sc-fora]") || !temTexto(b)) return limpar(b);
@@ -142,13 +191,14 @@
       fileiras.get(p).push(b);
     });
     var ajudadas = 0;
-    fileiras.forEach(function (f) {
+    fileiras.forEach(function (f, p) {
       var n = 0, k = 1;
       f.forEach(function (b) {
         var e = estado.get(b);
         if (e && e.n > n) n = e.n;
         if (e && e.k < k) k = e.k;
       });
+      if (!n && linha(p, f)) return;
       if (n) subir(f, n, k);
       else if (algum(f)) subir(f, 1, 1);
       else return;

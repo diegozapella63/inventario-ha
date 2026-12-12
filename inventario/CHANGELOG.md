@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.172.0
+
+- **Consumíveis**: na linha, o **−** fica ao lado do **+**, e a data e o tempo ficam à esquerda do **−**.
+- No computador largo (1200 px ou mais), as listas ficam em **duas colunas**, com a linha fina entre elas: Itens, Buscar (também agrupado por cômodo), Bens, Consumíveis, Vendas e os itens de cada cômodo. Numa coluna estreita, os botões da venda vão para o **⋯** e o consumível usa duas linhas, como no celular.
+- No fim de cada linha, o **lápis** abre o **Editar** do item, sem passar pela ficha. No celular estreito, ele fica só nos consumíveis; nos outros, a ficha tem o Editar.
+- **Relatório** e **Gráficos**: os números do alto ficam em cartões separados, cada um com o seu ícone, como nos outros apps. Nos Gráficos, o **Com foto** mostra num anel quantos itens têm foto («12/20»), como os **Remédios de hoje** da CronologIA.
+- No computador, as janelas de adicionar e de editar (o item, o cômodo, a categoria, o Alterar) ficam bem mais largas, até 1280 px, com mais espaço para os campos e os botões.
+- No computador, os botões de uma escolha ficam numa linha só quando cabem, todos do mesmo tamanho.
+
 ## 1.171.1
 
 - **Relatório**: as chaves e o **Baixar PDF** ficam num cartão e ocupam a largura toda, como no CorrerIA.

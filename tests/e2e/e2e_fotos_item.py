@@ -132,6 +132,11 @@ async def body(r, p):
     await r.shot(pg, "nao-imagem")
     r.eq(len(await pg.evaluate(SRCS)), 0, "escolher um .txt não vira foto")
     await pg.evaluate(PASTE, [["estragada.jpg", "image/jpeg", None, "isto não é um JPG"]])
+    # o aviso do JPG estragado vem depois de o navegador tentar abrir; os avisos do PDF e do .txt ainda estão à vista
+    try:
+        await pg.wait_for_selector('.toast .tmsg:has-text("Não deu para abrir")', timeout=8000)
+    except Exception:  # noqa: BLE001
+        pass
     t = await toast_text(pg)
     await pg.wait_for_function("() => !document.querySelector('[data-slot=photos] .ph.loading')", timeout=8000)
     r.check("Não deu para abrir esta imagem" in t and len(await pg.evaluate(SRCS)) == 0, f"JPG estragado: aviso e nenhuma foto ({t})")

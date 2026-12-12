@@ -28,7 +28,7 @@ async def body(r, p):
     await pg.wait_for_selector(".kpis")
     r.check(pg.url.endswith("#/graficos"), "Mais > Gráficos abre a tela")
     r.eq((await pg.text_content(".page-title")).strip(), "Gráficos", "com o título")
-    kpis = await pg.evaluate("[...document.querySelectorAll('.kpi')].map(k => [k.querySelector('span').textContent, k.querySelector('b').textContent.replace(/\\u00a0/g, ' ')])")
+    kpis = await pg.evaluate("[...document.querySelectorAll('.kpi')].map(k => [k.querySelector('.kpi-t').textContent, k.querySelector('b').textContent.replace(/\\u00a0/g, ' ')])")
     r.eq(kpis[0], ["Patrimônio", brl(total)], "o patrimônio no alto")
     r.eq(kpis[1], ["Itens", str(len(items))], "quantos itens")
     com_foto = sum(1 for i in items if i.get("photos"))

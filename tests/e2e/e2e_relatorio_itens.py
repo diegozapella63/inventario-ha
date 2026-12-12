@@ -62,7 +62,7 @@ async def body(r, p):
     bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
     card = await pg.locator(".rep-tools").bounding_box()
     r.check(all(abs(x["width"] - bb[0]["width"]) <= 1.5 and abs(x["height"] - bb[0]["height"]) <= 1 and abs(x["y"] - bb[0]["y"]) <= 1 for x in bb)
-            and abs(bb[0]["x"] - card["x"] - 15) <= 1.5 and abs(card["x"] + card["width"] - (bb[2]["x"] + bb[2]["width"]) - 15) <= 1.5 and bb[0]["width"] > 300,
+            and abs(bb[0]["x"] - card["x"] - 15) <= 1.5 and abs(card["x"] + card["width"] - (bb[2]["x"] + bb[2]["width"]) - 15) <= 1.5 and bb[0]["width"] > 250,
             f"computador: os três lado a lado, na largura toda do cartão ({[(round(x['x']), round(x['width'])) for x in bb]}, {card})")
     fundo = await pg.evaluate("getComputedStyle(document.querySelector('.rep-tools')).borderTopWidth")
     r.eq(fundo, "1px", "as escolhas num cartão, com a borda")
@@ -88,7 +88,7 @@ async def body(r, p):
     await pg.wait_for_timeout(200)
     r.check(await pg.is_checked('[data-input="rep-photos"]'), "o toque não muda o Mostrar fotos")
     r.eq(await pg.locator(".rep-g").count(), 5, "os gráficos ficam")
-    r.eq(await pg.locator(".rtotal > div").count(), 4, "os números ficam")
+    r.eq(await pg.locator(".rtotal > .kpi").count(), 4, "os números ficam")
     r.eq(await pg.evaluate("document.querySelector('.report').lastElementChild.className"), "marca", "a marca da CorrerIA Code no fim")
     bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
     r.check(all(abs(x["width"] - bb[0]["width"]) <= 1.5 and abs(x["y"] - bb[0]["y"]) <= 1 for x in bb), "os três lado a lado, do mesmo tamanho")

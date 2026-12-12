@@ -35,6 +35,7 @@ OLD_ACCENTS = {"amarelo": "ouro", "kraft": "coral", "cinza": "grafite"}  # as co
 
 SIZES = {  # nome: (largura, altura, celular?)
     "cel": (384, 854, True), "estreito": (320, 700, True), "tablet": (820, 1100, True), "pc": (1280, 900, False),
+    "largo": (1920, 1080, False),  # 1.172.0: as listas em duas colunas com os botões da venda com o nome
 }
 
 

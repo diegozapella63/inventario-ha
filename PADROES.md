@@ -84,8 +84,13 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   divisora entre as colunas").
 - **A largura toda** (o dono, com o notebook: "quero que a tela inteira se adeque a tela do notebook, igual o correria
   faz"; "os outros ficam presos e sobram os lados"): no computador, as telas usam a largura da janela, sem um limite
-  no meio que deixa sobrar os lados; o que cresce são as colunas (os cartões em mosaico, as listas em duas colunas). As
-  janelas e a Conversa continuam com a largura delas.
+  no meio que deixa sobrar os lados; o que cresce são as colunas (os cartões em mosaico, as listas em duas colunas). A
+  Conversa continua com a largura dela; as janelas, como diz **Janelas largas**.
+- **Janelas largas** (o dono: "acho que em telas maiores essas telas de adicionar de todos os apps poderiam ter largura
+  pelo menos o dobro maior, até para ter mais espaço para os botões, isso vale para TODOS os APPS"): com 1000 px ou mais,
+  as janelas de adicionar e de editar (as que têm campos) vão até 1280 px, sem passar da tela ao lado da barra lateral
+  (`min(1280px, 100vw - a barra - 48px)`). As confirmações, as escolhas curtas, a Conversa e a câmera ficam com a largura
+  delas. No celular, nada muda.
 - **O alto das telas** (o dono: "os botões de chat e falar… deve ter a mesma característica"): à esquerda, o ícone do app,
   o nome com o IA na cor (21 px, condensado) e «· OLÁ, NOME» (12 px, em maiúsculas, cinza); à direita, o **Conversar**
   (o balão redondo, `message-circle`) e o **Falar** (o microfone): círculos de 44 px, o fundo na cor do app clarinha, o
@@ -259,6 +264,17 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   largura: a ponta de onde há mais some aos poucos, com uma seta.
 - **Inativos no fim, recolhidos**: o que está inativo, cancelado, arquivado ou ignorado de propósito fica numa seção no
   fim da lista, fechada, com o nome e a contagem (**Arquivados (3)**); abre num toque.
+- **Os números do resumo** (o dono: "faltou uns icones nesses cards de resumo, de todos os apps"; "o mesmo vale para
+  resumos dos relatórios, para todos os apps"): cada número do alto dos Gráficos e do Relatório é um cartão só dele: em
+  cima, o ícone num quadrado de 30 px na cor do app (em vermelho no que está atrasado) e o nome; embaixo, o número grande;
+  por último, a linha pequena em cinza, quando há. No PDF, só os números.
+- **Quantos de quantos** (o dono, com a Rotina da casa da CronologIA: "deixa aquela mesma vibe ali do 3/5 do remédios…
+  isso vale para todos esses cards que tem quantidade X de X, pode colocar nos padrões e revisar TODOS os APPS"): onde
+  um cartão conta quantos de um total (os remédios e as rotinas de hoje, a etapa da ronda, as concluídas, os itens com
+  foto, as rondas em dia), ele mostra o anel dos **Remédios de hoje** da CronologIA: um círculo de 44 px, o traço de
+  fundo na cor das linhas e o feito na cor do app, «feitos/total» no meio (13 px, peso 700; 10 px com mais de 5 letras)
+  e «N de M» para o leitor de tela; verde com tudo feito, vermelho com algo atrasado. Num cartão de número, o anel fica
+  à direita do número, na mesma linha, e o nome e a linha de baixo usam a largura toda.
 
 **Campos e botões**
 - Uma altura só, 50 px: botões, campos, caixas de seleção e escolhas em botões (ficam de fora os botões só com ícone, as
@@ -288,6 +304,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   fileira perdem primeiro o ícone, todos juntos; se o nome ainda não cabe, ele vai para a linha de baixo, entre as
   palavras; uma palavra sozinha que não cabe diminui a letra da fileira, até 80%. Nunca «…» nem a letra comida pela
   borda. O `semcorte.js` (igual em todos) confere quando a tela muda e quando a largura muda.
+  **Numa linha quando cabem** (o dono: "será que não valeria a pena, em telas maiores, onde esses botões cabem em uma
+  linha só?… isso vale para todos os botões de todos os apps"): com 1000 px ou mais, uma grade de 2 a 8 botões vai para
+  uma linha só, todos do mesmo tamanho, quando nenhum nome corta e nenhum botão fica mais alto; senão, fica a grade de
+  sempre. O `semcorte.js` faz isso também (`data-sc-grade` deixa uma grade de fora).
 - **Apagar sempre em vermelho** (o dono: "botões de apagar devem ser sempre assim nesse tom vermelho"): todo botão que
   apaga (Apagar, Apagar tudo, Apagar lista…) tem o contorno e o texto vermelhos, com a lixeira. Na confirmação, o
   **Apagar** é o único vermelho; o **Cancelar** fica com contorno. Uma lista que se apaga item por item (as conversas)
@@ -347,7 +367,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   a lado; a marcada fica cheia na cor do app. Nunca a barra cinza com a escolhida em branco (essa é só das **Abas**). A grade estica até a borda do
   campo, sem vão no fim da linha (o dono: "deveriam ter as larguras padrões dos outros apps para ocupar a largura da
   tela"). As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
-  participa… não fica com os botões na largura grande da tela?").
+  participa… não fica com os botões na largura grande da tela?"); no computador, numa linha só quando cabem (veja
+  **Numa linha quando cabem**).
 - Texto livre que pode ficar longo (o que foi, títulos, descrições, nomes) é uma caixa de texto que mostra tudo: cresce com
   o texto (`field-sizing: content`, até 40vh), sem rolagem dentro dela, e aumenta puxando o canto, com o tamanho guardado
   no aparelho (`textareas.js`). O Enter salva quando o campo é de uma linha só. O `data-size="off"` é só para o campo que
@@ -498,6 +519,10 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   cima, ao lado do **Baixar PDF**, num botão com contorno (o nome à esquerda, a chave à direita), do mesmo tamanho dele. O
   aparelho guarda a escolha, e o PDF sai igual à tela; desligado, ficam o cabeçalho, os números e os gráficos. Onde começa
   desligado, o `AGENTS.md` do app diz.
+- **Trocar o filtro não pisca** (o dono: "na aba de gráficos dos apps, conforme eu vou mudando os filtros ele vai
+  pipocando a tela, de um jeito bem feio"): nos Gráficos e no Relatório, ao trocar o período, o calendário ou outro
+  filtro, o que está na tela fica à vista até os números novos chegarem, um pouco apagado se a espera passa de 150 ms
+  (`aria-busy` enquanto isso). O esqueleto de carregando aparece só na primeira vez, sem nada para mostrar.
 
 ## IA
 
