@@ -39,8 +39,9 @@ class Tela1172_2(unittest.TestCase):
         for bloco in (self.css[self.css.index("@media (max-width: 680px) {"):], self.css[self.css.index("@container linha (max-width: 540px) {"):]):
             bloco = bloco[:bloco.index("\n}\n")]
             self.assertRegex(bloco, r"\.iacts\.durs \{[^}]*justify-content: flex-end; flex-wrap: wrap;")
-            self.assertRegex(bloco, r"\.iacts\.durs > \.iv-btn \{ flex: 1 0 100%; justify-content: flex-end;")
-            self.assertRegex(bloco, r"\.iacts\.durs \.iv \{ display: flex; align-items: baseline;")
+            # 1.174.2: a data saiu de cima dos botões (vai na linha do nome, no .dur-li); os botões embaixo, na linha 5
+            self.assertIn(".ilist > li.ia-li.dur-li > .iacts { grid-column: 1 / -1; grid-row: 5; margin: 0; }", bloco)
+            self.assertNotIn("> .iv-btn { flex: 1 0 100%", bloco)
             self.assertNotIn("justify-content: flex-start", bloco)
             self.assertNotIn(".ia-subst { margin-left: auto; }", bloco)
 

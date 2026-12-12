@@ -1381,7 +1381,10 @@ function recusar(campo, win = window) {
         .replace("<button ", `<button aria-pressed="${naL}" `) : "";
       if (!durNum(it.dur)) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}${lapis}</div></li>`;
       const ivBtn = `<button type="button" class="iv-btn" data-act="linha-dur" data-id="${esc(it.id)}" aria-label="Alterar duração de ${esc(it.name)}" title="Alterar duração">${iv}</button>`;
-      return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs">${ivBtn}${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}${lapis}</div></li>`;
+      // 1.174.2 (o dono: "o acabou em dd/mm deve ficar na mesma linha do nome em cima. e o '2 semnas' logo abaixo, mas deve
+      // ficar na mesma linha do nome e do código"): o .iv-btn sai dos botões e fica ao lado do link, na grade da linha
+      // (.dur-li): a data na linha do nome e o quanto dura na linha do código
+      return `<li class="ia-li dur-li"><a class="irow" href="${href}">${head}</a>${ivBtn}<div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}${lapis}</div></li>`;
     }
     const acts = it.sale
       ? `${bt("linha-venda", "more", "Venda", " ia-menu so-ic")}${bt("venda-vendido", "check", "Vendido", " ia-lg")}${bt("venda-por", "edit", "Alterar venda", " ia-lg")}${bt("venda-tirar", "close", "Tirar da venda", " ia-lg")}`
@@ -1871,10 +1874,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const L = { lido: null, fotos: [], lendo: false }; // o que a IA leu e as fotos que vão para o novo
     const arq = D.arqItems.filter((i) => i.id !== it.id).sort(porNome);
     const entry = openDialog({
-      cls: "modal narrow", label: "Substituir",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("swap", "Substituir")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+      // 1.174.2 (o dono: "o nome xxxx deve ficar no titulo, igual quando clica em alterar a duração"): o nome do
+      // consumível no título, como no openLinhaDur; embaixo, só o que acontece com ele
+      cls: "modal narrow", label: `Substituir ${it.name}`,
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("swap", esc(it.name))}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-sb><div class="form">
-          <p class="help sb-antigo"><b>${esc(it.name)}</b> vai para os arquivados. A avaliação dele fica guardada.</p>
+          <p class="help sb-antigo">Vai para os arquivados. A avaliação dele fica guardada.</p>
           ${arq.length ? `<div class="field"><span class="lbl" id="sb-qual-l">No lugar dele</span>
             <div class="chips grid sb-qual" role="radiogroup" aria-labelledby="sb-qual-l"><label class="chip"><input type="radio" name="sb-qual" value="" checked>Um novo</label>${arq.map((a) => `<label class="chip"><input type="radio" name="sb-qual" value="${esc(a.id)}">${esc(a.name)}</label>`).join("")}</div></div>` : ""}
           ${aiOn() ? `<div class="field imp-field" data-sb-ler><span class="lbl">${oti("scan")}Trazer de mensagem ou foto</span>

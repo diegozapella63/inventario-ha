@@ -12,7 +12,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from e2e_lib import OVERFLOW, main  # noqa: E402
 
 DESDE = "2026-11-20T09:00:00-03:00"
-VISIVEIS = "(sel) => [...document.querySelectorAll(sel + ' .iacts .ia-b, ' + sel + ' .iacts .iv-btn')].filter(b => b.offsetParent).map(b => b.dataset.act)"
+# 1.174.2: a data na linha do nome, o quanto dura na linha do código e os botões embaixo dos dois
+LINHAS = """(sel) => { const li = document.querySelector(sel), r = (s) => li.querySelector(s).getBoundingClientRect();
+  const nm = r('.nm'), val = r('.val'), meta = r('.meta'), qty = r('.qty'), bt = r('.iacts');
+  return [Math.abs(val.top - nm.top) < 6, qty.top < meta.bottom && qty.bottom > meta.top, bt.top >= meta.bottom - 1]; }"""
+VISIVEIS = "(sel) => [...document.querySelectorAll(sel + ' .iacts .ia-b, ' + sel + ' > .iv-btn')].filter(b => b.offsetParent).map(b => b.dataset.act)"
 
 
 def txt(s):
@@ -56,6 +60,7 @@ async def body(r, p):
     r.check("até 20/12" in txt(await pg.text_content(f"{linha(det)} .iv")), "e a linha também")
     alt = await pg.evaluate(f"Math.round(document.querySelector('{linha(det)}').getBoundingClientRect().height)")
     r.check(alt < 150, f"duas linhas limpas no celular ({alt} px)")
+    r.eq(await pg.evaluate(LINHAS, linha(det)), [True, True, True], "A: a data na linha do nome, o quanto dura na do código e os botões embaixo")
     await r.shot(pg, "A-consumiveis-384")
     # o Selecionar: sem os botões
     await pg.click('.mscreen.cons [data-act="sel-start"]')
@@ -166,6 +171,7 @@ async def body(r, p):
     await r.shot(pg, "C-comodo-largo")
     await r.open(pg, "#/consumiveis", ".mscreen.cons .ia-li")
     r.eq(await pg.evaluate(VISIVEIS, linha(det)), ["linha-dur", "dur-menos", "dur-mais", "item-substituir", "item-edit"], "A: no computador, o período clicável, o −, o +, o Substituir e o lápis")
+    r.eq((await pg.evaluate(LINHAS, linha(det)))[:2], [True, True], "A: no computador, a data na linha do nome e o quanto dura na do código")
     await r.shot(pg, "A-consumiveis-pc")
     await ctx.close()
     await b.close()

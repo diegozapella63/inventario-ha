@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.174.2
+
+- **Consumíveis**: a data («acabou em…», «até…») fica na linha do nome, à direita, e o quanto dura logo abaixo, na linha do código. Os botões ficam embaixo dos dois, no celular e nas duas colunas do computador.
+- **Substituir**: o nome do consumível fica no título da janela, como na janela da duração.
+
 ## 1.174.1
 
 - **Janelas**: o **Abrir tudo** e o **Fechar tudo** ficam no cabeçalho, ao lado do X, e saiu a linha fina que vinha logo embaixo dele (eram duas linhas seguidas no alto). No celular, só o ícone.
