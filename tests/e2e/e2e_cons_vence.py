@@ -43,9 +43,9 @@ async def body(r, p):
         r.eq(nomes, [n for n, _d, gg in ITENS if gg == g], f"{g}: os dele, o que acaba primeiro no alto")
     await r.shot(pg, "vencimento-pc", full_page=True)
     # 1.172.2 (o dono: "vermelho é o que acabou, coloca amarelo o que acaba essa semana, coloca outra cor no que acaba este
-    # mês"): a cor da data na linha
+    # mês"): a cor da data na linha (1.174.2: a data no `.iv-btn`, na linha do nome, fora dos botões)
     tons = await pg.evaluate("""(ns) => ns.map((n) => { const li = [...document.querySelectorAll('li.ia-li')].find((l) => (l.querySelector('.nm') || {}).textContent === n);
-      const a = li && li.querySelector('.iacts .ate'); return a ? [[...a.classList].filter((c) => ['fim', 'semana', 'mes'].includes(c)).join(' '), getComputedStyle(a).color] : null; })""",
+      const a = li && li.querySelector('.iv-btn .ate'); return a ? [[...a.classList].filter((c) => ['fim', 'semana', 'mes'].includes(c)).join(' '), getComputedStyle(a).color] : null; })""",
                              ["Pilhas velhas", "Detergente", "Sabão em pó", "Amaciante", "Pasta térmica"])
     r.eq([t[0] for t in tons], ["fim", "semana", "mes", "mes", ""], "a data: acabou, esta semana (com a de hoje), este mês (com a semana que vem no mesmo mês), depois")
     r.eq(len({t[1] for t in tons}), 4, f"quatro cores diferentes ({[t[1] for t in tons]})")

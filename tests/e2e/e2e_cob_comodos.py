@@ -169,6 +169,7 @@ async def body(r, p):
          "Catalogar itens com IA", "Novo item"], "o Adicionar: o que a busca diz, cada tela, cada linha do menu e um tipo só")
 
     # -- backups e versões: o servidor que falha, a pasta share que não há, nenhum, restaurar com erro e certo
+    # (1.174.1: o Abrir tudo no cabeçalho da janela, antes do X, e não mais no começo do corpo)
     r.eq(await js("""const res = [];
         const corpo = () => dlgTop().querySelector('.dlg-b').textContent.trim();
         F('GET', '^api/backups$', { __erro: 'Sem a pasta' }); T.openBackups(); await dorme(150); res.push(corpo()); await clica('[data-x]', 150);
@@ -190,8 +191,8 @@ async def body(r, p):
         // criar backup com erro; baixar pela prévia
         const bt = document.createElement('button'); F('POST', '^api/backups$', { __erro: 'Disco cheio' }); await T.createBackup(bt); res.push(ultimo(), bt.disabled);
         window.INV_EXPORT = (k) => 'Na prévia: ' + k; T.download('csv'); res.push(ultimo()); delete window.INV_EXPORT;
-        Flimpa(); return res"""), ["Abrir tudoSem a pasta", "Abrir tudoA pasta share não está disponível.", "Abrir tudoAinda não há backups.",
-         "Backup estragado", "Backup restaurado", True, "Abrir tudoSem versões", "Abrir tudoAinda não há versões anteriores.", True, True,
+        Flimpa(); return res"""), ["Sem a pasta", "A pasta share não está disponível.", "Ainda não há backups.",
+         "Backup estragado", "Backup restaurado", True, "Sem versões", "Ainda não há versões anteriores.", True, True,
          "Versão estragada", "Versão restaurada", True, "Disco cheio", False, "Na prévia: csv"], "backups e versões: o erro, sem a pasta share, nenhum, restaurar com erro e certo, criar com erro")
 
     # -- Apagar tudo: o que sai (cômodos, itens, bens, consumíveis), não, o erro; a cor que não grava
@@ -205,8 +206,8 @@ async def body(r, p):
         T.S.items = it0; T.S.rooms = ro0;
         F('POST', '^api/erase$', { __erro: 'Não apagou' }); await resp('1'); await dorme(150); res.push(ultimo());
         F('PUT', '^api/settings$', { __erro: 'Sem gravar' }); const antes = T.accentOf(); T.setAccent('azul'); await dorme(150); res.push(ultimo(), T.accentOf() === antes);
-        Flimpa(); return res"""), ["Apagar tudo? Abrir tudoSaem 6 cômodos e 38 itens. As categor", "Apagar tudo? Abrir tudoSaem 1 cômodo e 1",
-         "Apagar tudo? Abrir tudoAs cate", "Não apagou", "Sem gravar", True], "Apagar tudo: o que sai, nada, o erro; a cor que não grava volta")
+        Flimpa(); return res"""), ["Apagar tudo?Abrir tudo Saem 6 cômodos e 38 itens. As categor", "Apagar tudo?Abrir tudo Saem 1 cômodo e 1",
+         "Apagar tudo?Abrir tudo As cate", "Não apagou", "Sem gravar", True], "Apagar tudo: o que sai, nada, o erro; a cor que não grava volta")
 
 
 main("e2e_cob_comodos", body)
