@@ -47,6 +47,10 @@ async def body(r, p):
         hs = await pg.evaluate("[...document.querySelectorAll('dialog.sheet .icompras .cbtns .btn')].map(b => [Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().top)])")
         r.check(abs(hs[0][0] - hs[1][0]) <= 1 and hs[0][1] == hs[1][1], f"{tag} lado a lado, do mesmo tamanho ({hs})")
         r.check(await pg.evaluate(OVERFLOW), f"{tag} sem rolagem para o lado")
+        # 1.172.1: a linha do consumível atrás da ficha, com o carrinho, cabe em 320 px (sem o lápis no estreito)
+        vis = await pg.evaluate("[...document.querySelectorAll('.iacts.durs:has(> .ia-compra) > .ia-b')].filter(b => b.offsetWidth).map(b => b.dataset.act)")
+        if size == "estreito":
+            r.check(vis and "item-edit" not in vis and "linha-compra" in vis, f"{tag} 1.172.1: com o carrinho, a linha sem o lápis ({vis})")
         await pg.locator("dialog.sheet .icompras").scroll_into_view_if_needed()
         await r.shot(pg, f"ficha-{size}-{scheme}")
         await pg.locator("dialog.sheet .icompras .btn", has_text="Pôr na lista").click()

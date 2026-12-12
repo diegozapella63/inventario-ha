@@ -88,7 +88,10 @@ async def body(r, p):
     await pg.keyboard.press("Escape")
     await pg.wait_for_selector("#mv-room", state="detached", timeout=4000)
     r.eq(await pg.evaluate(ACTIVE), "item-move", "Esc no Mover: o foco volta para o botão Mover")
-    await pg.focus('dialog.sheet [data-act="item-delete"]')
+    await pg.focus('dialog.sheet [data-act="item-edit"].primary')  # o Apagar fica no Editar
+    await pg.keyboard.press("Enter")
+    await pg.wait_for_selector("#f-name")
+    await pg.focus('[data-ed="delete"]')
     await pg.keyboard.press("Enter")
     await pg.wait_for_selector('[data-r="0"]')
     await pg.wait_for_timeout(100)
@@ -98,7 +101,9 @@ async def body(r, p):
     await pg.focus('[data-r="0"]')
     await pg.keyboard.press("Enter")
     await pg.wait_for_selector('[data-r="0"]', state="detached", timeout=4000)
-    r.check(len(r.data()["items"]) == 38 and await pg.evaluate(ACTIVE) == "item-delete", "Enter em Cancelar não apaga, e o foco volta para Apagar")
+    r.check(len(r.data()["items"]) == 38 and await pg.evaluate(ACTIVE) == "delete", "Enter em Cancelar não apaga, e o foco volta para Apagar")
+    await pg.keyboard.press("Escape")
+    await pg.wait_for_selector("#f-name", state="detached", timeout=4000)
 
     # -- visualizador: setas e Esc
     await pg.click("dialog.sheet .gal-main")

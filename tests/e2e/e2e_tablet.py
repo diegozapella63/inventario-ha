@@ -58,7 +58,11 @@ DIALOG_CHECK = """(kind) => {
   if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) bad.push('janela fora da tela');
   const f = d.querySelector('.dlg-f');
   if (f && box(f).bottom > innerHeight + 1) bad.push('botões de baixo fora da tela');
-  const want = { modal: 660, narrow: 460, wide: Math.min(980, innerWidth - 32) }[kind];
+  // 1.172.0 (o PADROES.md, «Janelas largas»): a partir de 1000 px, a janela de adicionar ou de editar (o .larga) vai até
+  // 1280 px, sem passar da tela ao lado da barra lateral
+  const larga = d.classList.contains('larga') && innerWidth >= 1000;
+  const lado = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side-w')) || 0;
+  const want = { modal: larga ? Math.min(1280, innerWidth - lado - 48) : 660, narrow: 460, wide: Math.min(980, innerWidth - 32) }[kind];
   if (want) {
     if (Math.abs(r.left - (innerWidth - r.right)) > 2) bad.push('janela não centralizada');
     if (Math.abs(r.width - want) > 1) bad.push('largura ' + Math.round(r.width) + ' em vez de ' + want);

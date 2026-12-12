@@ -65,6 +65,11 @@ async def body(r, p):
     await pg.wait_for_selector("#f-name")
 
     # -- as setas para cima e para baixo nas escolhas do Cômodo
+    # 1.172.0: a partir de 1000 px, a janela larga e o semcorte.js põem os 7 cômodos numa linha só (sem linha de baixo);
+    # com 900 px, eles voltam à grade de duas linhas ou mais
+    tam = pg.viewport_size
+    await pg.set_viewport_size({"width": 900, "height": tam["height"]})
+    await pg.wait_for_function("() => !document.querySelector('#f-room-g.sc-linha') && new Set([...document.querySelectorAll('#f-room-g button')].map((b) => Math.round(b.getBoundingClientRect().top))).size > 1", timeout=4000)
     pk = pg.locator("#f-room-g button")
     n = await pk.count()
     # qual opção tem o foco (a posição muda se a janela rola um pouco ao descer)
@@ -99,6 +104,9 @@ async def body(r, p):
     await pg.keyboard.press("ArrowDown")
     r.check(not await pg.evaluate("!!document.activeElement.closest('#f-room-g')") and await pg.evaluate("!!document.activeElement.closest('dialog[open]')"),
             "na última linha, a seta para baixo vai ao campo seguinte, sem sair da janela")
+
+    await pg.set_viewport_size(tam)
+    await pg.wait_for_timeout(300)
 
     # -- F4: o Salvar (e a dica ao passar o mouse)
     await pg.fill("#f-name", "Luminária da Ana")

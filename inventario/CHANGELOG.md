@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.172.1
+
+- Na ficha de um item, o **Apagar** saiu do pé: ele fica no **Editar**.
+- No computador, o Tab para uma vez só em cada campo de escolhas, também nas cores e na **Duração estimada**, e vai para o que vem depois; as setas andam entre as opções.
+- O Tab não para mais no ‹ Voltar de uma janela, no **Ver mais**, nos links das fontes de uma pesquisa nem nos rótulos da ficha (Cômodo, Categoria).
+- No celular estreito, a linha de um consumível com o carrinho do EconomIA não passa mais da largura da tela: ali o lápis sai (o **Editar** fica na ficha).
+
 ## 1.172.0
 
 - **Consumíveis**: na linha, o **−** fica ao lado do **+**, e a data e o tempo ficam à esquerda do **−**.

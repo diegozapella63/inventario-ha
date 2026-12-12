@@ -28,7 +28,7 @@ async def body(r, p):
     r.eq(await js("""
         const acts = ['viewer-item', 'gal', 'item-edit', 'web-photo', 'item-news', 'item-news-del', 'item-rec', 'item-par', 'item-rec-del',
           'item-par-del', 'fipe-usar', 'venda-por', 'venda-tirar', 'venda-vendido', 'linha-venda', 'linha-dur', 'dur-mais', 'dur-menos',
-          'item-dup', 'tarefa-nova', 'item-move', 'item-delete', 'news-open', 'rec-open', 'par-open', 'app-del', 'app-rename', 'app-open'];
+          'item-dup', 'tarefa-nova', 'item-move', 'news-open', 'rec-open', 'par-open', 'app-del', 'app-rename', 'app-open'];
         for (const a of acts) await toca({ 'data-act': a, 'data-id': 'nao-ha' }, 20);
         await toca({ 'data-act': 'viewer-room', 'data-room': 'nao-ha', 'data-i': '0' });
         await toca({ 'data-act': 'sheet-close' }); await toca({ 'data-act': 'nao-existe' });

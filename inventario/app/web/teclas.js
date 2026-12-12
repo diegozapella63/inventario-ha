@@ -13,8 +13,15 @@
      dela, nunca para a tela de trás nem para a barra lateral. Se o foco está fora (na tela de trás), o Tab entra na janela.
    - Os títulos que fecham e abrem (os cartões, os campos, os grupos, Filtros e Agrupar por) ficam fora do Tab: o app põe
      tabindex="-1" neles; aqui o Tab também pula o que tiver data-sem-tab.
-   - Nas escolhas em botões (Onde, Prazo, Quem faz, a cor…), as setas andam entre as opções do campo, e o Enter ou o
-     Espaço escolhe. A tela de trás não se mexe. Para o lado, a opção do lado (no fim da linha, a primeira da linha de
+   - O ‹ Voltar do alto de uma janela (o Esc faz o mesmo) e o Ver mais de uma lista («Ver mais (13)», «Mais 53») também
+     ficam fora do Tab (o dono: "tab nunca deve focar nesse botão de voltar"; "foco no tab nunca deve ir para esses ver mais
+     aqui, em todos os apps"): aqui eles ganham tabindex="-1" a cada Tab; o mouse e o dedo continuam iguais.
+   - Nas escolhas em botões (Onde, Prazo, Quem faz, a cor…), o Tab para uma vez só no campo (na escolhida, ou na
+     primeira) e vai para o que vem depois dele (o dono: "o tab aqui deve ir para o proximo item (no caso o adicionar) e não
+     para cada cor"; "o tab nesses campos deve ir para a proxima parte e não ir para a direita… isso vale para TODOS os
+     APPS"), também nas escolhas que são rádios (a cor, a Duração estimada) e fora de uma janela (lá, as outras opções do
+     campo ganham tabindex="-1"); as setas andam entre as opções do campo, e o Enter ou o
+     Espaço escolhe (num rádio, a seta já escolhe, como no navegador). A tela de trás não se mexe. Para o lado, a opção do lado (no fim da linha, a primeira da linha de
      baixo); para cima e para baixo (o dono: "tecla para cima e para baixo deveria de fato subir e descer a linha"), a opção
      da linha de cima ou de baixo, a mais perto na mesma coluna; sem linha ali, numa janela, o campo de antes ou o seguinte.
    - Busca com lista de resultados (o dono: "quando eu escrevo tipo balança e aperto para seta para baixo, deveria navegar
@@ -55,6 +62,20 @@
   const ABAS = "[data-caminho], [role=tab], .tabs > button, .tabbar > button, #nav button";
   // a barra lateral: a busca dela não é a da tela
   const LATERAL = "nav, aside, .side, #side, #lado";
+  // fora do Tab: o Ver mais de uma lista (o texto do botão) e, numa janela, o ‹ Voltar do alto dela
+  const VER_MAIS = /^\s*(?:(?:ver|mostrar) (?:mais|menos)\b|mais \d+\s*$)/i;
+  const VOLTAR = '[aria-label="Voltar"], [data-voltar]';
+  // a opção escolhida de um campo de escolhas
+  const escolhido = (x) => x.checked === true || x.classList.contains("on") || x.getAttribute("aria-checked") === "true" || x.getAttribute("aria-pressed") === "true" || x.getAttribute("aria-selected") === "true";
+  // o campo de um rádio sem um campo de escolhas em volta: o menor que tem todos os rádios de mesmo nome
+  function radioCasa(el) {
+    if (!el.name) return null;
+    const r = el.getRootNode();
+    const irmaos = [...r.querySelectorAll('input[type="radio"]')].filter((x) => x.name === el.name && x.form === el.form);
+    let g = el.parentElement;
+    while (g && !irmaos.every((x) => g.contains(x))) g = g.parentElement;
+    return g;
+  }
   const computador = () => typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches;
 
   // o elemento com o foco, também dentro do Shadow DOM
@@ -145,11 +166,47 @@
         return true;
       });
     };
-    // fora do Tab: os resultados ganham tabindex=-1 (as setas ainda os alcançam)
+    // fora do Tab: os resultados ganham tabindex=-1 (as setas ainda os alcançam); também o Ver mais e o ‹ Voltar de uma janela
     const tirarDoTab = () => {
       const raiz = o.raiz();
       if (!raiz) return;
       for (const l of raiz.querySelectorAll(o.resultados)) for (const el of nasLinhas(l)) if (el.tabIndex >= 0) { el.tabIndex = -1; el.setAttribute("data-res", ""); }
+      for (const el of raiz.querySelectorAll("button, a[href], [role=button]")) {
+        if (el.tabIndex < 0) continue;
+        if (VER_MAIS.test(el.textContent || "") || (o.janelas && el.matches(VOLTAR) && el.closest(o.janelas))) el.tabIndex = -1;
+      }
+    };
+    // o campo de escolhas de um botão ou de um rádio
+    const grupo = (el) => {
+      if (el.matches('input[type="radio"]')) return el.closest(o.grupos) || radioCasa(el);
+      return el.matches("button, [role=radio]") ? el.closest(o.grupos) : null;
+    };
+    // as opções do campo: os rádios de mesmo nome, ou os botões do campo
+    const membros = (g, a) => (a && a.matches && a.matches('input[type="radio"]')
+      ? [...g.querySelectorAll('input[type="radio"]')].filter((x) => !x.disabled && x.name === a.name && visivel(x))
+      : [...g.querySelectorAll("button:not([disabled]), [role=radio], [role=tab]")].filter((x) => visivel(x) && x.closest(o.grupos) === g));
+    // fora de uma janela, o Tab é o do navegador: em cada campo de escolhas fica uma parada só (a do foco, a escolhida ou a
+    // primeira) e as outras ganham tabindex=-1 (data-rod guarda o de antes); os rádios o navegador já agrupa
+    const rodizio = (a) => {
+      const raiz = o.raiz();
+      if (!raiz) return;
+      for (const g of raiz.querySelectorAll(o.grupos)) {
+        const bts = [...g.querySelectorAll("button, [role=radio]")].filter((x) => x.closest(o.grupos) === g && !x.disabled && (x.tabIndex >= 0 || x.hasAttribute("data-rod")));
+        if (bts.length < 2) continue;
+        const fica = bts.includes(a) ? a : bts.find(escolhido) || bts[0];
+        for (const x of bts) {
+          if (x === fica) {
+            if (!x.hasAttribute("data-rod")) continue;
+            const antes = x.getAttribute("data-rod");
+            if (antes) x.setAttribute("tabindex", antes);
+            else x.removeAttribute("tabindex");
+            x.removeAttribute("data-rod");
+          } else if (!x.hasAttribute("data-rod")) {
+            x.setAttribute("data-rod", x.getAttribute("tabindex") || "");
+            x.tabIndex = -1;
+          }
+        }
+      }
     };
     // o F2: o botão do Adicionar (o que está à vista; senão, o da barra escondida no computador)
     const botaoAdicionar = () => {
@@ -322,7 +379,6 @@
           return;
         }
         // uma parada por campo de escolhas (a escolhida, ou a primeira); dentro dele, as setas
-        const grupo = (el) => (el && el.closest && el.matches("button, [role=radio]") ? el.closest(o.grupos) : null);
         // a próxima parada do Tab na janela (para trás com volta), o mesmo que o Tab; sem a ronda (as setas), não passa
         // do fim para o começo
         const pararEm = (volta, ronda = true, de = a) => {
@@ -334,7 +390,7 @@
             if (vistos.has(g)) continue;
             vistos.add(g);
             const bts = focaveis(g).filter((x) => grupo(x) === g);
-            L.push(bts.find((x) => x.classList.contains("on") || x.getAttribute("aria-checked") === "true" || x.getAttribute("aria-pressed") === "true") || bts[0] || el);
+            L.push(bts.find(escolhido) || bts[0] || el);
           }
           if (!L.length) return null;
           const ga = dentro(caixa, de) ? grupo(de) : null;
@@ -358,7 +414,7 @@
             prox.focus();
             return;
           }
-          if (!caixa) return;
+          if (!caixa) { rodizio(a); return; }
           const prox = pararEm(e.shiftKey);
           if (!prox) return;
           e.preventDefault();
@@ -392,11 +448,13 @@
           return;
         }
         if (a.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable]')) return;
-        const g = a.closest(o.grupos);
+        const g = grupo(a) || a.closest(o.grupos);
         if (!g || (caixa && !dentro(caixa, g))) return;
-        const L = [...g.querySelectorAll("button:not([disabled]), [role=radio], [role=tab]")].filter((x) => visivel(x) && x.closest(o.grupos) === g);
+        const L = membros(g, a);
         const i = L.indexOf(a);
         if (i < 0 || L.length < 2) return;
+        // num rádio, a seta já escolhe (como no navegador)
+        const ir = (x) => { x.focus(); if (x.matches('input[type="radio"]') && !x.checked) x.click(); };
         if (e.key === "ArrowUp" || e.key === "ArrowDown") {
           // a linha de cima ou de baixo: a opção mais perto na mesma coluna
           const baixo = e.key === "ArrowDown";
@@ -411,7 +469,7 @@
             linha.sort((u, v) => Math.abs(u[1] - cx) - Math.abs(v[1] - cx));
             e.preventDefault();
             e.stopPropagation();
-            linha[0][0].focus();
+            ir(linha[0][0]);
             return;
           }
           // sem linha ali: numa janela, o campo de antes ou o seguinte; fora dela, a página rola como sempre
@@ -426,7 +484,7 @@
         e.stopPropagation();
         const d = SETAS[e.key];
         const j = d === -Infinity ? 0 : d === Infinity ? L.length - 1 : Math.max(0, Math.min(L.length - 1, i + d));
-        L[j].focus();
+        ir(L[j]);
       },
       true,
     );

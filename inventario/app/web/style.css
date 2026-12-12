@@ -2118,6 +2118,11 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs { gap: 4px; }
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs .ia-b { width: 34px; min-width: 34px; height: 34px; }
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs .iv { min-width: 72px; }
+  /* 1.172.1: com o carrinho do EconomIA são seis controles, que não cabem em 320 px (a linha passava da largura): o lápis
+     sai (a ficha, no toque na linha, tem o Editar) e os botões ficam com 32 px */
+  .ilist > li.ia-li > .iacts.durs:has(> .ia-compra) { gap: 3px; }
+  .ilist > li.ia-li > .iacts.durs:has(> .ia-compra) > .ia-b { width: 32px; min-width: 32px; height: 32px; }
+  .ilist > li.ia-li > .iacts.durs:has(> .ia-compra) > .ia-edit { display: none; }
 }
 /* a janela da duração de um consumível: padronizada com .form / .field / .dobravel / .chips da família */
 .linha-dur .dur-hero { display: grid; gap: 10px; padding: 14px 12px; border-radius: var(--r); background: var(--paper); border: 1px solid var(--line); }

@@ -5435,7 +5435,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function parBody(p) {
     const lista = (icon, titulo, xs) => xs && xs.length ? `<div class="par-bloco"><b>${ic(icon, "sm")}${titulo}</b><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
     const alts = (p.alternativas || []).length ? `<div class="par-bloco"><b>${ic("layers", "sm")}Outras opções</b><ul>${p.alternativas.map((a) => `<li><span class="par-alt">${esc(a.nome)}</span>${a.porque ? ` · ${esc(a.porque)}` : ""}</li>`).join("")}</ul></div>` : "";
-    const fontes = (p.fontes || []).length ? `<p class="rec-src">Fontes: ${p.fontes.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.site || f.url)}</a>`).join(", ")}</p>` : "";
+    const fontes = (p.fontes || []).length ? `<p class="rec-src">Fontes: ${p.fontes.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener" tabindex="-1">${esc(f.site || f.url)}</a>`).join(", ")}</p>` : "";
     return `<div class="par">
         ${p.nota ? estrelas(p.nota) : ""}
         ${p.resumo ? `<p class="par-resumo">${esc(p.resumo)}</p>` : ""}
@@ -5521,7 +5521,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const IMERC = { id: null, st: null, gen: 0, timer: null };
   function mercBody(m, it) {
     const cur = (it && D.itemById.get(it.id)) || it;
-    const fontes = (m.fontes || []).length ? `<p class="rec-src">Fontes: ${m.fontes.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.site || f.url)}</a>`).join(", ")}</p>` : "";
+    const fontes = (m.fontes || []).length ? `<p class="rec-src">Fontes: ${m.fontes.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener" tabindex="-1">${esc(f.site || f.url)}</a>`).join(", ")}</p>` : "";
     const faixa = m.preco_min && m.preco_max ? `<p class="par-preco">${ic("tag", "sm")}<span>Faixa encontrada: <b>${esc(money(m.preco_min))} a ${esc(money(m.preco_max))}</b></span></p>` : "";
     const usar = cur && m.preco_medio && Math.abs((+cur.value || 0) - m.preco_medio) >= 0.005
       ? `<button type="button" class="btn fipe-usar" data-act="merc-usar" data-id="${esc(cur.id)}" data-v="${esc(String(m.preco_medio))}">${ic("check", "sm")}Usar este valor</button>` : "";
@@ -6289,16 +6289,16 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ${it.details ? `<p class="idet">${esc(it.details)}</p>` : ""}
         ${it.flag ? `<p class="inote">${ic("info")}<span>${esc(it.flag)}</span></p>` : ""}
         <dl class="props">
-          <dt>${room.kind ? "Onde" : "Cômodo"}</dt><dd><a href="${room.kind === "bens" ? "#/bens" : room.kind === "consumiveis" ? "#/consumiveis" : `#/c/${encodeURIComponent(room.id)}`}"><span class="mt soft">${esc(room.code)}</span><span class="rnm">${esc(room.name)}</span></a></dd>
+          <dt>${room.kind ? "Onde" : "Cômodo"}</dt><dd><a tabindex="-1" href="${room.kind === "bens" ? "#/bens" : room.kind === "consumiveis" ? "#/consumiveis" : `#/c/${encodeURIComponent(room.id)}`}"><span class="mt soft">${esc(room.code)}</span><span class="rnm">${esc(room.name)}</span></a></dd>
           ${zonesOn() && room.kind !== "consumiveis" ? `<dt>Zona</dt><dd>${esc(it.zone || "Sem zona")}</dd>` : ""}
           ${room.kind === "consumiveis"
-            ? `<dt>Categoria</dt><dd><a href="#/buscar?tipo=consumiveis&amp;cat=${esc(CCAT[it.cat] ? it.cat : "c-outros")}"><span class="rnm">${esc(CCAT[it.cat] || "Outros")}</span></a></dd>
-          ${consComodoOn() ? `<dt>Usado em</dt><dd data-slot="usado-em">${usadoEm(it).length ? usadoEm(it).map((r) => `<a href="#/c/${encodeURIComponent(r.id)}"><span class="rnm">${esc(r.name)}</span></a>`).join(", ") : "Nenhum cômodo"}</dd>` : ""}
+            ? `<dt>Categoria</dt><dd><a tabindex="-1" href="#/buscar?tipo=consumiveis&amp;cat=${esc(CCAT[it.cat] ? it.cat : "c-outros")}"><span class="rnm">${esc(CCAT[it.cat] || "Outros")}</span></a></dd>
+          ${consComodoOn() ? `<dt>Usado em</dt><dd data-slot="usado-em">${usadoEm(it).length ? usadoEm(it).map((r) => `<a tabindex="-1" href="#/c/${encodeURIComponent(r.id)}"><span class="rnm">${esc(r.name)}</span></a>`).join(", ") : "Nenhum cômodo"}</dd>` : ""}
           ${durAte(it) ? `<dt>Dura até</dt><dd data-slot="dura-ate"${durFim(it) ? ' class="fim"' : ""}>${esc(durAte(it))}${durFim(it) ? " · acabou" : ""}</dd>` : `<dt>Duração estimada</dt><dd>Sem duração</dd>`}`
             : room.kind === "bens" // 1.105.3: um bem não tem categoria, tem o tipo (como no editor)
-              ? `<dt>Tipo</dt><dd><a href="#/buscar?tipo=${bensGroup(it) || "outros"}&amp;ord=val"><span class="rnm">${{ imoveis: "Imóvel", veiculos: "Veículo" }[bensGroup(it)] || "Outro bem"}</span></a></dd>
+              ? `<dt>Tipo</dt><dd><a tabindex="-1" href="#/buscar?tipo=${bensGroup(it) || "outros"}&amp;ord=val"><span class="rnm">${{ imoveis: "Imóvel", veiculos: "Veículo" }[bensGroup(it)] || "Outro bem"}</span></a></dd>
           <dt>Quantidade</dt><dd>${esc(qtyLabel(it.qty))}</dd>`
-              : `<dt>Categoria</dt><dd><a href="#/buscar?cat=${esc(CAT[it.cat] ? it.cat : "outros")}&amp;ord=val"><span class="rnm">${esc(CAT[it.cat] || "Outros")}</span></a></dd>
+              : `<dt>Categoria</dt><dd><a tabindex="-1" href="#/buscar?cat=${esc(CAT[it.cat] ? it.cat : "outros")}&amp;ord=val"><span class="rnm">${esc(CAT[it.cat] || "Outros")}</span></a></dd>
           <dt>Quantidade</dt><dd>${esc(qtyLabel(it.qty))}</dd>`}
           ${room.kind !== "consumiveis" && garTxt(it) ? `<dt>Garantia até</dt><dd data-slot="garantia"${garDias(it) < 0 ? ' class="fim"' : ""}>${esc(garTxt(it))}</dd>` : ""}
 ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${esc(it.fipe)} · ${esc(String(it.fipeYear || ""))}</dd>` : ""}
@@ -6323,7 +6323,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         ${newsOn() && it.cat === "eletronicos" ? `<div class="inews" data-slot="item-news" aria-live="polite">${itemNewsHtml(it)}</div>` : ""}
       </div>
       <div class="dlg-f">
-        <button type="button" class="btn danger" data-act="item-delete" data-id="${esc(it.id)}" aria-label="Apagar">${lbl("trash", "Apagar")}</button>
         <span class="grow"></span>
         <button type="button" class="btn" data-act="item-move" data-id="${esc(it.id)}" aria-label="Mover">${lbl("move", "Mover")}</button>
         <button type="button" class="btn" data-act="item-dup" data-id="${esc(it.id)}" aria-label="Duplicar">${lbl("copy", "Duplicar")}</button>
@@ -8336,7 +8335,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "tarefa-abrir": { const t = item && TAREFAS.id === item.id && TAREFAS.st && TAREFAS.st.lista ? TAREFAS.st.lista[+b.dataset.k] : null; if (t && S.resolviaTela) openNovoResolvia(item, t); break; }
       case "copy-field": copyField(b.dataset.target); break;
       case "item-move": if (item) moveItem(item); break;
-      case "item-delete": if (item) deleteItem(item); break;
       case "item-substituir": if (item) openSubstituir(item); break; // 1.157.0
       case "linha-compra": if (item) linhaCompra(item, b); break; // 1.167.0
       case "item-arquivar": if (item) arquivarItem(item, true); break;

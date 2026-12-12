@@ -170,11 +170,14 @@ async def body(r, p):
     h = fail_with(500, method="DELETE")
     await pg.route("**/api/items/lav-002", h)
     n_err = await pg.locator(".toast.err").count()
-    await pg.click('dialog.sheet [data-act="item-delete"]')
+    await pg.click('dialog.sheet [data-act="item-edit"].primary')  # o Apagar fica no Editar
+    await pg.click('[data-ed="delete"]')
     await pg.click('[data-r="1"]')
     await pg.wait_for_function(f"() => document.querySelectorAll('.toast.err').length > {n_err}", timeout=5000)
     r.check(await pg.locator("dialog.sheet[open]").count() == 1 and any(i["id"] == "lav-002" for i in r.data()["items"]),
             "Excluir com erro: aviso, a ficha fica e o item também")
+    await pg.keyboard.press("Escape")
+    await pg.wait_for_selector("#f-name", state="detached", timeout=4000)
     await pg.unroute("**/api/items/lav-002", h)
     await r.open(pg, "#/comodos", ".ilist.rooms")
     h = fail_with(500, method="POST")

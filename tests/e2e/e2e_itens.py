@@ -138,7 +138,8 @@ async def body(r, p):
 
     # excluir e desfazer
     await r.open(pg, f"#/i/{it['id']}", "dialog.sheet h1")
-    await pg.click('dialog.sheet [data-act="item-delete"]')
+    await pg.click('dialog.sheet [data-act="item-edit"].primary')  # o Apagar fica no Editar
+    await pg.click('[data-ed="delete"]')
     await pg.wait_for_selector('[data-r="1"]')
     await pg.click('[data-r="1"]')
     await pg.wait_for_timeout(700)

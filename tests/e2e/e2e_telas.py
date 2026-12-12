@@ -23,7 +23,7 @@ DIALOGS = [
     ("versoes", "#/config/dados", '[data-act="versions"]', "dialog .dlg-b"),
     ("categoria", "#/categorias", ".tabbar .plus:visible, .top-actions [data-act='cat-new']:visible", "#cn-name"),  # 1.122.1: o + cria
     ("foto-comodo", "#/c/sala", ".strip .ph", "dialog.viewer"),
-    ("excluir-item", "#/i/var-001", 'dialog.sheet [data-act="item-delete"]', '[data-r="1"]'),
+    ("excluir-item", "#/i/var-001", ['dialog.sheet [data-act="item-edit"].primary', '[data-ed="delete"]'], '[data-r="1"]'),
     ("novidades", "#/i/sal-007", 'dialog.sheet [data-act="item-news"]', ".news li"),
     ("conversar", "#/c/sala", ".chat-top", "dialog.chat .chat-ideas"),
     ("selecionar", "#/buscar", ['[data-act="sel-start"]', '[data-act="sel-toggle"]'], ".selbar"),

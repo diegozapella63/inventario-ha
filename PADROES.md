@@ -152,14 +152,20 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
 - **Teclado no computador** (o dono: "fui tentando usar tab, mas o tab foca em expandir/retrair, quando nunca deveria… a
   seta para o lado não mexe… muda da tela atrás, focando nas opções da barra lateral"; o `teclas.js`, igual em todos):
   com uma janela aberta, o Tab fica dentro dela (da última para a primeira e o contrário) e o foco vai para a janela ao
-  abrir; o Tab para uma vez em cada campo de escolhas (no escolhido, ou no primeiro), as setas andam entre as opções e o
-  Enter ou o Espaço escolhe: para o lado, a opção do lado; para cima e para baixo, a da linha de cima ou de baixo, na
+  abrir; o Tab para uma vez em cada campo de escolhas (no escolhido, ou no primeiro) e vai para o que vem depois dele,
+  também nas cores, nos rádios (a Duração estimada) e fora de uma janela (o dono: "o tab aqui deve ir para o proximo item
+  (no caso o adicionar) e não para cada cor"; "o tab nesses campos deve ir para a proxima parte e não ir para a direita, a
+  direita é o teclado seta para direita, esquerda, cima, baixo, isso vale para TODOS os APPS"); as setas andam entre as
+  opções e o Enter ou o Espaço escolhe (num rádio, a seta já escolhe): para o lado, a opção do lado; para cima e para baixo, a da linha de cima ou de baixo, na
   mesma coluna (o dono: "tecla para cima e para baixo deveria de fato subir e descer a linha"), e sem linha ali, o campo
   de antes ou o seguinte; os títulos que fecham e abrem (seções, campos, grupos, Filtros, Agrupar por) ficam fora do
   Tab; também ficam fora o **Abrir tudo** e o **Fechar tudo** (o dono: "o tab nunca deve focar nestes caras, em todos os
   apps"), o X que fecha a janela (o dono: "e nem no X em todos apps, já que o ESC vai esse papel"), a alça de arrastar e
   a lixeira sozinha de uma linha (o dono: "nunca deve focar nesses botões de arrastar e soltar e esses de excluir nunca
-  focar"): `tabindex="-1"` neles; o mouse e o dedo continuam iguais, e o Esc fecha a janela; numa busca com a lista de resultados embaixo (o dono: "quando eu escrevo tipo balança e aperto para seta para
+  focar"), o ‹ Voltar do alto de uma janela (o dono: "tab nunca deve focar nesse botão de voltar"; o Esc faz o mesmo), o
+  **Ver mais** de uma lista (o dono: "foco no tab nunca deve ir para esses ver mais aqui, em todos os apps"), os links das
+  fontes de uma pesquisa e os rótulos de uma ficha que levam a outra tela (o dono: "tab focando nesses campos, não faz
+  sentido"): `tabindex="-1"` neles (o Voltar e o Ver mais, o `teclas.js` põe sozinho); o mouse e o dedo continuam iguais, e o Esc fecha a janela; numa busca com a lista de resultados embaixo (o dono: "quando eu escrevo tipo balança e aperto para seta para
   baixo, deveria navegar entre os itens, o tab não pode navegar dentro deles e sim somente ir para a próxima"), a seta para
   baixo vai do campo ao primeiro resultado, as setas andam entre eles (para cima no primeiro, volta ao campo) e o Tab pula
   a lista (o app marca a lista com `data-resultados`); depois de a tela ser desenhada de novo, o foco volta para o mesmo botão. Atalhos (o dono: "se eu apertar f2 ele

@@ -75,7 +75,7 @@ async def body(r, p):
         ("cadastro", "#/c/garagem", (".tabbar .plus", '[data-go="item"]'), "#f-name", "Novo item"),
         ("fotos do cômodo", None, '[data-ed="roomphotos"]', "dialog .pick", "Fotos do cômodo"),
         ("mover", "#/i/sal-002", 'dialog.sheet [data-act="item-move"]', "#mv-room", "Mover item"),
-        ("excluir", "#/i/sal-002", 'dialog.sheet [data-act="item-delete"]', '[data-r="1"]', "Apagar este item?"),
+        ("excluir", "#/i/sal-002", ('dialog.sheet [data-act="item-edit"].primary', '[data-ed="delete"]'), '[data-r="1"]', "Apagar este item?"),
         ("adicionar", "#/", ".tabbar .plus", "[data-go]", "Adicionar"),
         ("catalogar", "#/c/quarto", (".tabbar .plus", '[data-go="catalog"]'), '[data-ct="upload"]', "Catalogar itens com IA"),
         ("editar cômodo", "#/comodos", '[data-act="room-edit"][data-room="sala"]', "#re-name", "Editar cômodo"),
