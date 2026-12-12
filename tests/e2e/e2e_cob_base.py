@@ -142,7 +142,9 @@ async def body(r, p):
          [None, None, "", "2026-02-10", ""], "garIso e garBr")
     r.eq(await js("""
         const st = Object.assign({}, T.S.settings); T.S.settings.garantia = true;
-        const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10).replace(/-\\d\\d$/, '-' + String(d.getDate()).padStart(2, '0')); };
+        // a data do aparelho (o toISOString é em UTC: perto da meia-noite, o mês de um e o dia do outro davam 51 dias)
+        const p2 = (v) => String(v).padStart(2, '0');
+        const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
         const res = [-3, 0, 1, 20, 200].map((n) => T.garTxt({ warranty: dia(n) }).replace(/^[\\d\\/]+/, ''));
         res.push(T.garDias({}));
         T.S.settings.garantia = false; res.push(T.garDias({ warranty: dia(3) }));
