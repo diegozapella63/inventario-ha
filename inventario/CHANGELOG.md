@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.174.1
+
+- **Janelas**: o **Abrir tudo** e o **Fechar tudo** ficam no cabeçalho, ao lado do X, e saiu a linha fina que vinha logo embaixo dele (eram duas linhas seguidas no alto). No celular, só o ícone.
+
 ## 1.174.0
 
 - **Tarefas no ResolvIA** (ficha de um item): uma manutenção ou rotina que vem da **CronologIA** abre o **Editar** da própria CronologIA, numa janela por cima (CronologIA 1.183.0 ou mais nova). Salvar ali atualiza a ficha; sem a CronologIA, abre o Editar do ResolvIA como antes.

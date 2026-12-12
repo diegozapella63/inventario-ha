@@ -2071,6 +2071,10 @@ dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px 
 .dobrar-linha:has(> .dobrar-tudo[hidden]) { display: none; }
 /* 1.131.0: nas janelas, no alto (o dobrartudo.js põe), mantendo a linha fina à esquerda do botão */
 .dlg-b > .dobrar-linha.dt-janela { margin: -6px 0 10px; }
+/* 1.174.1 (o dono, com as duas linhas no alto de uma janela: "gostei da ideia 1, pode seguir"): o Abrir tudo e o Fechar tudo
+   no cabeçalho, antes do X, sem a linha fina; numa tela estreita, só o ícone */
+.dlg-h > .dobrar-tudo.dt-cab { flex: none; margin-left: auto; }
+@media (max-width: 420px) { .dlg-h > .dobrar-tudo.dt-cab .dt-l { display: none; } }
 .dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--tag-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dobrar-tudo[hidden] { display: none; }
 /* PADROES.md (o dono: "Deixa o abrir e o fechar ao lado da busca"): o Abrir tudo e o Fechar tudo na linha da busca, à direita */

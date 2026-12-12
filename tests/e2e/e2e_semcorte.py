@@ -32,13 +32,14 @@ async def body(r, p):
     r.eq(await pg.evaluate("() => [...document.querySelectorAll('#sc-teste > button')].every(b => b.classList.contains('sc-sem-ic'))"), True,
          "a fileira toda sem o ícone")
     await r.shot(pg, "fileira")
-    # a janela: a linha fina do Abrir tudo aparece à esquerda do botão (PADROES.md)
+    # a janela: 1.174.1 (o dono, com as duas linhas no alto: "gostei da ideia 1, pode seguir"): o Abrir tudo no cabeçalho, logo
+    # antes do X, e nenhuma linha fina embaixo dele
     await r.open(pg, "#/")
     await pg.evaluate("() => document.querySelector('.tab-add').click()")
     await pg.locator("[data-go=\"item\"]").click()
-    await pg.wait_for_selector(".dlg-b > .dobrar-linha.dt-janela", state="visible")
-    cor = await pg.evaluate("() => getComputedStyle(document.querySelector('.dlg-b > .dobrar-linha.dt-janela'), '::before').backgroundColor")
-    r.check(cor not in ("rgba(0, 0, 0, 0)", "transparent"), f"a linha do Abrir tudo visível no alto da janela ({cor})")
+    await pg.wait_for_selector(".dlg-h > .dobrar-tudo.dt-cab", state="visible")
+    onde = await pg.evaluate("() => { const b = document.querySelector('.dlg-h > .dobrar-tudo.dt-cab'); return [!!b.nextElementSibling && b.nextElementSibling.getAttribute('aria-label') === 'Fechar', document.querySelectorAll('dialog[open] .dt-janela').length]; }")
+    r.eq(onde, [True, 0], "o Abrir tudo no cabeçalho, antes do X, sem a linha fina")
     await r.shot(pg, "janela-alto")
     await ctx.close()
     await b.close()

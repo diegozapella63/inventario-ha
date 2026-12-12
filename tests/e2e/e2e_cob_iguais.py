@@ -228,17 +228,18 @@ async def body(r, p):
         D.observar(sr);
         await dorme(80);
         const q = (s) => sr.querySelector(s);
-        res.push(!!q('#j1 > .cab + .dt-janela'), !!q('#j2 .dt-janela'), !!q('#j3 .dt-janela'), q('#k1').firstElementChild.className);
-        res.push(q('#j1 .dt-janela .dobrar-tudo').textContent, q('#geral').textContent, q('#semescopo').hidden, q('#naoacha').hidden);
-        // a linha fora do lugar volta para o lugar dela
-        q('#j1').append(q('#j1 .dt-janela')); q('#k1 .h').append(q('#k1 .dt-janela')); D.rotular(sr);
-        res.push(!!q('#j1 > .cab + .dt-janela'), q('#k1').firstElementChild.className);
+        // 1.174.1 (o dono: "gostei da ideia 1, pode seguir"): o botão no cabeçalho (.dt-cab); sem cabeçalho, a linha no começo
+        res.push(!!q('#j1 > .cab > .dt-cab'), !!q('#j2 .dt-cab'), !!q('#j3 .dt-cab'), q('#k1').firstElementChild.className);
+        res.push(q('#j1 .dt-cab').textContent, q('#geral').textContent, q('#semescopo').hidden, q('#naoacha').hidden);
+        // o botão e a linha fora do lugar: saem, e o lugar ganha os deles
+        q('#j1').append(q('#j1 .dt-cab')); q('#k1 .h').append(q('#k1 .dt-janela')); D.rotular(sr);
+        res.push(!!q('#j1 > .cab > .dt-cab') && sr.querySelectorAll('#j1 .dobrar-tudo').length === 1, q('#k1').firstElementChild.className);
         // fechar tudo numa janela; numa que se desenha de novo a cada toque; numa que some no toque; longe de tudo
-        q('#j1 .dt-janela .dobrar-tudo').click(); await dorme(50);
+        q('#j1 .dt-cab').click(); await dorme(50);
         res.push([...sr.querySelectorAll('#j1 .h')].map((h) => h.getAttribute('aria-expanded')).join());
-        D.rotular(sr); q('#j4 .dt-janela .dobrar-tudo').click(); await dorme(50);
+        D.rotular(sr); q('#j4 .dt-cab').click(); await dorme(50);
         res.push([...sr.querySelectorAll('#j4 .h')].map((h) => h.getAttribute('aria-expanded')).join());
-        q('#j5 .dt-janela .dobrar-tudo').click(); await dorme(50); res.push(!q('#j5'));
+        q('#j5 .dt-cab').click(); await dorme(50); res.push(!q('#j5'));
         await D.alternar(q('#longe'));
         // o geral, duas vezes; o de todas as abas com o app que espera
         q('#geral').click(); await dorme(50); res.push([...sr.querySelectorAll('#k1 .h')].map((h) => h.getAttribute('aria-expanded')).join(), q('#geral').textContent);
@@ -248,7 +249,7 @@ async def body(r, p):
         host.remove(); return res"""),
          [True, True, False, False, "dobrar-linha dt-janela", "Fechar tudo", "Fechar tudo", False, False, True, "dobrar-linha dt-janela",
           "false,false", "false,false", True, "false,false", "Abrir tudo", "true,true", "true,false"],
-         "dobrartudo: de novo, as janelas (a linha, fora do lugar, desenhada de novo, que some), o geral e o de todas as abas")
+         "dobrartudo: de novo, as janelas (o botão no cabeçalho, fora do lugar, desenhada de novo, que some), o geral e o de todas as abas")
 
     # selectsheet.js: numa janela nova, sem o tema do app
     r.eq(await js("""const res = []; try {

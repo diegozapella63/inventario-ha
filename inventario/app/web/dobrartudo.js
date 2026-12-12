@@ -21,10 +21,13 @@
    promessa de quando terminou. Tudo antes de o navegador pintar a tela: ninguém vê as outras abas.
 
    As janelas (o dono: "faltou o abrir tudo e fechar tudo dentro das telas de cadastro"; o modelo é o do CorrerIA): com
-   observar(raiz, {janelas: [{janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field > .flabel"}]}), o arquivo põe sozinho,
-   logo depois do título de cada janela aberta, a linha fina com o botão à direita (.dobrar-linha.dt-janela), que só aparece
-   com dois campos que fecham ou mais. Uma janela que já tem a linha dela (.dobrar-linha > .dobrar-tudo) ou o atributo
-   data-sem-dobrar fica como está.
+   observar(raiz, {janelas: [{janela: ".sheet", cabeca: ".sheet-head", cabecas: ".field > .flabel"}]}), o arquivo põe sozinho
+   o botão no cabeçalho de cada janela aberta, à direita do título, logo antes do X (.dobrar-tudo.dt-cab), que só aparece
+   com dois campos que fecham ou mais (o dono, com as duas linhas no alto de uma janela, a do cabeçalho e a fina do botão:
+   "gostei da ideia 1, pode seguir"). cabeca: o cabeçalho dentro da janela; topo: o cabeçalho ao lado dela, no mesmo pai
+   (observar(document, {janelas: [{janela: ".dlg-b", topo: ".dlg-h", cabecas: …}]})). Sem cabeçalho, a linha fina no começo
+   da janela (.dobrar-linha.dt-janela). Uma janela que já tem o botão dela (no cabeçalho, ou a .dobrar-linha > .dobrar-tudo)
+   ou o atributo data-sem-dobrar fica como está.
    O arquivo põe o ícone e o nome: com algum aberto, «Fechar tudo»; com todos fechados, «Abrir tudo». Com menos de dois
    títulos à vista, o botão fica escondido (data-min="1": com um já aparece, como nos grupos de uma lista; com o data-todas
    também, porque ele vale para as outras abas: o dono, na aba MCP do CorrerIA, com um cartão só: "A opção de abrir tudo some"). O toque toca em cada título que precisa mudar, e o app fecha, abre e guarda no
@@ -38,37 +41,64 @@
   const visivel = (el) => el.getClientRects().length > 0;
   const aberto = (h) => h.getAttribute("aria-expanded") !== "false";
   const raizDe = (b) => b.getRootNode();
+  // «^»: a janela do botão, em volta dele ou, com o botão no cabeçalho ao lado dela, no primeiro pai que a tem
+  function janelaDe(b, sel) {
+    for (let e = b.parentElement; e; e = e.parentElement) {
+      if (e.matches(sel)) return e;
+      const m = e.querySelector(":scope > " + sel);
+      if (m) return m;
+    }
+    return null;
+  }
   function cabecas(b, raiz = raizDe(b), perto = null) {
     const sel = b.getAttribute("data-escopo");
-    const onde = sel && sel[0] === "^" ? perto || b.closest(sel.slice(1)) : (sel && raiz.querySelector && raiz.querySelector(sel)) || raiz;
+    const onde = sel && sel[0] === "^" ? perto || janelaDe(b, sel.slice(1)) : (sel && raiz.querySelector && raiz.querySelector(sel)) || raiz;
     if (!onde || !onde.querySelectorAll) return [];
     return [...onde.querySelectorAll(b.getAttribute("data-cabecas") || "[aria-expanded]")].filter((h) => h !== b && h.hasAttribute("aria-expanded") && visivel(h));
   }
-  // as janelas: a linha logo depois do título, posta de novo quando o app desenha a janela outra vez
+  // o cabeçalho da janela: dentro dela (cabeca) ou ao lado, no mesmo pai (topo)
+  function topoDe(j, r) {
+    if (r.cabeca) return j.querySelector(r.cabeca);
+    if (!r.topo || !j.parentElement) return null;
+    return [...j.parentElement.children].find((e) => e !== j && e.matches(r.topo)) || null;
+  }
+  function botao(r) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "dobrar-tudo";
+    b.tabIndex = -1;
+    b.hidden = true;
+    b.setAttribute("data-cabecas", r.cabecas);
+    b.setAttribute("data-escopo", "^" + r.janela);
+    return b;
+  }
+  // as janelas: o botão no cabeçalho, antes do X (o último botão dele); posto de novo quando o app desenha a janela outra vez
   function janelas(raiz) {
     for (const r of (regras.get(raiz) || [])) {
       for (const j of raiz.querySelectorAll(r.janela)) {
         if (j.hasAttribute("data-sem-dobrar")) continue;
         const tem = j.querySelector(".dobrar-linha > .dobrar-tudo");
         if (tem && !tem.parentElement.classList.contains("dt-janela")) continue;
-        const cab = r.cabeca ? j.querySelector(r.cabeca) : null;
+        const cab = topoDe(j, r);
+        if (cab) {
+          if (tem) tem.parentElement.remove(); // a linha de antes
+          for (const v of j.querySelectorAll(".dobrar-tudo.dt-cab")) if (v.parentElement !== cab) v.remove(); // fora do lugar
+          if (cab.querySelector(":scope > .dobrar-tudo")) continue; // o daqui, ou o que o app pôs
+          const b = botao(r);
+          b.classList.add("dt-cab");
+          const x = cab.children[cab.children.length - 1];
+          if (x && x.tagName === "BUTTON") cab.insertBefore(b, x);
+          else cab.appendChild(b);
+          continue;
+        }
         if (tem) {
-          const linha = tem.parentElement;
-          if (cab ? linha.previousElementSibling === cab : linha.parentElement === j) continue;
-          linha.remove();
+          if (tem.parentElement.parentElement === j) continue;
+          tem.parentElement.remove();
         }
         const linha = document.createElement("div");
         linha.className = "dobrar-linha dt-janela";
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "dobrar-tudo";
-        b.tabIndex = -1;
-        b.hidden = true;
-        b.setAttribute("data-cabecas", r.cabecas);
-        b.setAttribute("data-escopo", "^" + r.janela);
-        linha.appendChild(b);
-        if (cab) cab.after(linha);
-        else j.prepend(linha);
+        linha.appendChild(botao(r));
+        j.prepend(linha);
       }
     }
   }
@@ -89,6 +119,8 @@
         b.innerHTML = `${fechar ? FECHAR : ABRIR}<span class="dt-l">${nome}</span>`;
       }
       if (b.title !== nome) b.title = nome;
+      // no cabeçalho, numa tela estreita, só o ícone: o nome vai para o leitor de tela
+      if (b.classList.contains("dt-cab") && b.getAttribute("aria-label") !== nome) b.setAttribute("aria-label", nome);
     }
   }
   // toca em cada título que precisa mudar; procura de novo a cada toque (um app que desenha a tela de novo troca os títulos).
@@ -99,8 +131,8 @@
     // pela posição entre as iguais
     const sel = b.getAttribute("data-escopo") || "";
     const em = sel[0] === "^" ? sel.slice(1) : "";
-    const pos = em ? [...raiz.querySelectorAll(em)].indexOf(b.closest(em)) : -1;
-    const perto = () => (!em ? null : b.isConnected ? b.closest(em) : raiz.querySelectorAll(em)[pos] || null);
+    const pos = em ? [...raiz.querySelectorAll(em)].indexOf(janelaDe(b, em)) : -1;
+    const perto = () => (!em ? null : b.isConnected ? janelaDe(b, em) : raiz.querySelectorAll(em)[pos] || null);
     const fechar = quer === "fechar" || quer === "abrir" ? quer === "fechar" : cabecas(b, raiz).some(aberto);
     const todas = b.hasAttribute("data-todas");
     if (todas) await avisar(raiz, true);
