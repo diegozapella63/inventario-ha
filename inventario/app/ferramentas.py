@@ -228,10 +228,12 @@ FERRAMENTAS = [
                      ["ids"])},
     {"nome": "conferir_novidades", "titulo": "Conferir novidades agora", "grava": True,
      "descricao": "Confere agora, na internet, com a IA do InventarIA, as novidades dos equipamentos (atualização, modelo novo, recall, fim "
-                  "de suporte): sem id, de todos os que a IA acompanha (o Conferir novidades da tela); com id, de um item. Roda em "
-                  "segundo plano (cerca de um minuto por equipamento) e fica guardado: depois, inventario_novidades mostra. Só com as "
-                  "Novidades ligadas.",
-     "entrada": _obj({"id": _ID})},
+                  "de suporte): sem id, de todos os que a IA acompanha (o Conferir novidades da tela); com id, de um item. o_que apps "
+                  "confere os apps do celular e os do computador; tudo, os equipamentos e os apps. Roda em segundo plano (cerca de um "
+                  "minuto por equipamento) e fica guardado: depois, inventario_novidades mostra (os do computador, "
+                  "inventario_apps_computador). Só com as Novidades ligadas.",
+     "entrada": _obj({"id": _ID, "o_que": {"type": "string", "enum": ["equipamentos", "apps", "tudo"],
+                                           "description": "Sem id: equipamentos (padrão), apps (os do celular e os do computador) ou tudo."}})},
     # 1.113.0 (o dono, às ferramentas que faltavam para o CorrerIA: "pode seguir em todas"): as Tarefas no ResolvIA da ficha
     {"nome": "criar_tarefa_do_item", "titulo": "Criar tarefa do item", "grava": True,
      "descricao": "Cria no ResolvIA uma tarefa ligada a um item daqui (como o Nova tarefa da ficha): vai para a lista escolhida, com "
@@ -369,15 +371,28 @@ FERRAMENTAS = [
      "entrada": _obj({"comodo": {"type": "string"}, "posicao": {"type": "integer", "minimum": 1}}, ["comodo", "posicao"])},
     {"nome": "mudar_opcoes", "titulo": "Mudar opções", "grava": True,
      "descricao": "Muda opções de Mais › Configurações (só o que for mandado): itens_da_casa, bens, consumiveis (pelo menos um fica "
-                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens) e, das "
+                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, apps_do_computador, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens) e, das "
                   "novidades, conferir_a_cada (0, 7, 15 ou 30 dias), avisar_no_celular, horario (HH:MM, de meia em meia hora) e aviso_para (as pessoas).",
      "entrada": _obj({k: {"type": "boolean"} for k in ("itens_da_casa", "bens", "consumiveis", "zonas", "consumiveis_por_comodo", "novidades",
-                                                       "apps_do_celular", "valor_de_hoje", "sensores", "avisar_no_celular", "garantia")} | {
+                                                       "apps_do_celular", "apps_do_computador", "valor_de_hoje", "sensores", "avisar_no_celular",
+                                                       "garantia")} | {
                      "conferir_a_cada": {"type": "integer", "enum": [0, 7, 15, 30]}, "horario": {"type": "string", "description": "HH:MM"},
                      "aviso_para": {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa."}})},
     {"nome": "apps_novidades", "titulo": "Apps do celular nas novidades", "grava": True, "apaga": True,
      "descricao": "Os apps do celular que as Novidades acompanham (Apps detectados): listar, renomear (o nome na tela e nos avisos; vazio volta ao de antes) ou apagar da lista.",
      "entrada": _obj({"acao": {"type": "string", "enum": ["listar", "renomear", "apagar"]}, "app": {"type": "string", "description": "O nome ou o pacote do app."},
+                      "novo_nome": {"type": "string"}}, ["acao"])},
+    # 1.176.0 (o dono: "quero aba com apps do computador, com opção de criar via correria no chat, pesquisar em lote"): a lista
+    # dos apps do computador nas Novidades (Pesquisas da IA › Novidades › Apps do computador)
+    {"nome": "apps_computador", "titulo": "Apps do computador nas novidades", "grava": True, "apaga": True,
+     "descricao": "Os programas do computador que as Novidades acompanham (escritos pela pessoa, não vêm do celular): listar (com as "
+                  "novidades já achadas de cada um), adicionar (nomes: um ou vários), renomear, apagar (sai com as novidades achadas) ou "
+                  "conferir agora na internet (com app, um; com apps, os escolhidos; sem os dois, todos). A conferência roda em segundo "
+                  "plano, cerca de um minuto por app; depois, listar mostra. Só com Apps do computador ligado (opcoes.apps_do_computador).",
+     "entrada": _obj({"acao": {"type": "string", "enum": ["listar", "adicionar", "renomear", "apagar", "conferir"]},
+                      "nomes": {"type": "array", "items": {"type": "string"}, "description": "No adicionar: os nomes dos programas, sem a versão."},
+                      "app": {"type": "string", "description": "O nome ou o id (pc.…) do app."},
+                      "apps": {"type": "array", "items": {"type": "string"}, "description": "No conferir: os nomes ou os ids dos escolhidos."},
                       "novo_nome": {"type": "string"}}, ["acao"])},
     {"nome": "fazer_backup", "titulo": "Fazer backup", "grava": True,
      "descricao": "Salva um backup do InventarIA (os cômodos, os itens e as fotos) na pasta share do Home Assistant (o Backup de Mais › "
@@ -1515,9 +1530,13 @@ def _conferir_novidades(srv, a) -> str:
         return json.dumps({"comecou": True, "item": it.get("name"), "aviso": "Roda em segundo plano, cerca de um minuto. Depois, inventario_novidades mostra."}, ensure_ascii=False)
     if _lote_andando(srv, "lote"):
         raise ErroFerramenta("Já tem uma conferência das Pesquisas da IA andando: espere terminar (Mais › Pesquisas da IA).")
-    srv.news_batch_start(so="itens")
-    return json.dumps({"comecou": True, "aviso": "Roda em segundo plano, cerca de um minuto por equipamento. O que achar fica guardado: "
-                       "inventario_novidades mostra."}, ensure_ascii=False)
+    so = {None: "itens", "equipamentos": "itens", "apps": "apps", "tudo": ""}.get(a.get("o_que"))  # 1.176.0: os apps, os dois tipos
+    if so is None:
+        raise ErroFerramenta("o_que: equipamentos, apps ou tudo.")
+    srv.news_batch_start(so=so)
+    return json.dumps({"comecou": True, "aviso": "Roda em segundo plano, cerca de um minuto por equipamento ou app. O que achar fica guardado: "
+                       "inventario_novidades mostra" + (" (os apps do computador, inventario_apps_computador)." if so != "itens" else ".")},
+                      ensure_ascii=False)
 
 
 def _apagar_pesquisa(srv, a) -> str:
@@ -1850,7 +1869,7 @@ def _ordenar_comodos(srv, a, quem) -> str:
 
 
 OPCOES = (("itens_da_casa", "itens"), ("bens", "bens"), ("consumiveis", "consumiveis"), ("zonas", "zones"),
-          ("consumiveis_por_comodo", "cons_comodo"), ("novidades", "news"), ("apps_do_celular", "news_apps"),
+          ("consumiveis_por_comodo", "cons_comodo"), ("novidades", "news"), ("apps_do_celular", "news_apps"), ("apps_do_computador", "news_pc"),
           ("valor_de_hoje", "deprec"), ("sensores", "ha_sensors"), ("avisar_no_celular", "news_aviso"), ("garantia", "garantia"))
 
 
@@ -1924,6 +1943,63 @@ def _apps_novidades(srv, a) -> str:
     srv.app_rename({"pacote": pkg, "nome": a.get("novo_nome") or ""})
     novo = " ".join(str(a.get("novo_nome") or "").split())
     return f"{nomes[pkg]} agora se chama {novo}." if novo else f"{nomes[pkg]} volta ao nome de antes."
+
+
+def _apps_computador(srv, a) -> str:
+    """1.176.0: os apps do computador pelo CorrerIA: o Novo app, o Renomear, o Apagar e o Conferir da tela."""
+    srv.need_pc_on()
+    acao = a.get("acao")
+    if acao == "adicionar":
+        nomes = a.get("nomes")
+        if isinstance(nomes, str):
+            nomes = [nomes]
+        if not isinstance(nomes, list) or not nomes:
+            raise ErroFerramenta("nomes: a lista dos programas para adicionar.")
+        limpos = [srv.pc_nome(v) for v in nomes]
+        ids = srv._pc_add(limpos, "manual")
+        pcs = srv.pc_read()["apps"]
+        novos = [pcs[i]["nome"] for i in ids]
+        ja = [n for n in limpos if srv.fold(n) not in {srv.fold(x) for x in novos}]
+        return ((f"Adicionado: {', '.join(novos)}." if novos else "Nada novo.") + (f" Já estavam na lista: {', '.join(dict.fromkeys(ja))}." if ja else ""))
+    lista = srv.pc_overview()["lista"]
+    if acao == "listar":
+        if not lista:
+            return "Nenhum app do computador ainda (adicionar põe na lista)."
+        out = []
+        for x in lista:
+            r = x.get("res") or {}
+            nov = (r.get("news") or {}).get("novidades") or []
+            out.append({"id": x["pacote"], "nome": x["nome"], "conferido_em": (r.get("at") or "")[:10] or None,
+                        "novidades": [{k: n.get(k) or "" for k in ("titulo", "resumo", "data", "fonte")} for n in nov[:5]]})
+        return json.dumps({"total": len(out), "apps": out}, ensure_ascii=False)
+    if acao not in ("renomear", "apagar", "conferir"):
+        raise ErroFerramenta("acao: listar, adicionar, renomear, apagar ou conferir.")
+
+    def achar(v):
+        v = str(v or "").strip()
+        a_ = next((x for x in lista if x["pacote"] == v or srv.fold(x["nome"]) == srv.fold(v)), None)
+        if not a_:
+            raise ErroFerramenta(f"App não encontrado: {v or '(vazio)'}. Os apps: {', '.join(x['nome'] for x in lista) or 'nenhum'}.")
+        return a_
+    if acao == "conferir":
+        if _lote_andando(srv, "lote"):
+            raise ErroFerramenta("Já tem uma conferência das Pesquisas da IA andando: espere terminar (Mais › Pesquisas da IA).")
+        if a.get("app"):
+            x = achar(a["app"])
+            srv.app_news_job_start({"pacote": x["pacote"]})
+            return f"Conferindo {x['nome']} em segundo plano, cerca de um minuto. Depois, listar mostra."
+        if not lista:
+            raise ErroFerramenta("Nenhum app do computador para conferir: adicione antes.")
+        esc = [achar(v) for v in a["apps"]] if isinstance(a.get("apps"), list) and a["apps"] else None
+        srv.news_batch_start(so="pc", itens=[x["pacote"] for x in esc] if esc else None)
+        n = len(esc) if esc else len(lista)
+        return f"Conferindo {n} {'app' if n == 1 else 'apps'} do computador em segundo plano, cerca de um minuto cada. Depois, listar mostra."
+    x = achar(a.get("app"))
+    if acao == "apagar":
+        srv.pc_remove(x["pacote"])
+        return f"App tirado da lista: {x['nome']}, com as novidades achadas."
+    srv.pc_rename(x["pacote"], {"nome": a.get("novo_nome")})
+    return f"{x['nome']} agora se chama {' '.join(str(a.get('novo_nome')).split())}."
 
 
 def _fazer_backup(srv, a) -> str:
@@ -2313,10 +2389,10 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
                     "conferir_novidades": _conferir_novidades}[nome](srv, a)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
-    if nome in ("receber_venda", "opcoes", "mudar_opcoes", "apps_novidades", "fazer_backup"):  # 1.116.0: fora da trava do Store
+    if nome in ("receber_venda", "opcoes", "mudar_opcoes", "apps_novidades", "apps_computador", "fazer_backup"):  # 1.116.0: fora da trava do Store
         try:
             return {"receber_venda": _receber_venda, "opcoes": _opcoes, "mudar_opcoes": _mudar_opcoes, "apps_novidades": _apps_novidades,
-                    "fazer_backup": _fazer_backup}[nome](srv, a)
+                    "apps_computador": _apps_computador, "fazer_backup": _fazer_backup}[nome](srv, a)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
     if nome == "marcar_vendido":  # 1.115.0: pode falar com o GerencIA, fora da trava do Store

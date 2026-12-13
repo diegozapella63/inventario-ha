@@ -27,6 +27,8 @@ DIALOGS = [
     ("novidades", "#/i/sal-007", 'dialog.sheet [data-act="item-news"]', ".news li"),
     ("conversar", "#/c/sala", ".chat-top", "dialog.chat .chat-ideas"),
     ("selecionar", "#/buscar", ['[data-act="sel-start"]', '[data-act="sel-toggle"]'], ".selbar"),
+    # 1.176.0: o cartão Apps do computador nas Novidades e a janela Novo app
+    ("app-computador", "#/novidades", '#p-news-pc [data-act="pc-novo"]', "#pn-nome"),
     ("alterar-varios", "#/buscar", ['[data-act="sel-start"]', '[data-act="sel-toggle"]', '.selbar [data-act="sel-change"]'], "dialog.modal [data-bk]"),
 ]
 
@@ -105,7 +107,8 @@ CHECK = """() => {
 async def body(r, p):
     r.start(search=False)
     # 1.78.0: com os três tipos em uso (os quadros do Agora, a tela Consumíveis e as três chaves das Opções)
-    r.api("PUT", "api/settings", {"consumiveis": True})
+    r.api("PUT", "api/settings", {"consumiveis": True, "news_pc": True})  # 1.176.0: e os apps do computador
+    r.api("POST", "api/news/pc", {"nome": "Planilha Lua para controle das contas da casa"})
     con = r.api("POST", "api/rooms", {"kind": "consumiveis"})["room"]["id"]
     r.api("POST", "api/items", {"room": con, "name": "Creme de massagem relaxante de arnica", "details": "Creme para massagem nas costas e nas pernas.", "qty": "2 potes", "value": 1234})
     r.api("POST", "api/items", {"room": con, "name": "Pilhas AA", "cat": "utilidades", "qty": "8"})

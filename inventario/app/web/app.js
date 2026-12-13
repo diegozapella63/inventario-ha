@@ -295,6 +295,9 @@ function recusar(campo, win = window) {
   const garOn = () => S.settings.garantia !== false && (itensOn() || bensOn());
   const newsOn = () => aiOn() && S.settings.news !== false; // Novidades: precisa da IA e pode ser desligada em Opções
   const appsOn = () => newsOn() && S.settings.news_apps === true; // Apps do celular nas Novidades (1.56.0): desligado de início
+  // 1.176.0: os apps do computador nas Novidades (a lista que a pessoa escreve ou que a IA lê dos prints): desligado de início
+  const pcOn = () => newsOn() && S.settings.news_pc === true;
+  const algumApp = () => appsOn() || pcOn();
   // 1.107.0 (o dono: "uma central mesmo de coisas que eu vou buscar de novidades, recursos, avaliações"): Mais › Pesquisas da
   // IA, em abas: Novidades (com as Novidades ligadas), Recursos (os eletrônicos) e Pareceres (com os consumíveis)
   const pesqOn = () => aiOn();
@@ -3549,22 +3552,27 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     ${appsOn() ? `<section class="panel" id="p-news-apps">
       <h2>${secIc("phone")}Apps do celular</h2>
       <div data-slot="news-apps"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:46%"></div><div class="skel-bar" style="width:82%"></div></div></div>
+    </section>` : ""}
+    ${pcOn() ? `<section class="panel" id="p-news-pc">
+      <h2>${secIc("monitor")}Apps do computador</h2>
+      <div data-slot="news-pc"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:46%"></div><div class="skel-bar" style="width:82%"></div></div></div>
     </section>` : ""}`;
   }
+  const appsTxt = () => (appsOn() && pcOn() ? " e dos apps do celular e do computador" : appsOn() ? " e dos apps do celular" : pcOn() ? " e dos apps do computador" : "");
   function pesqNovidades() {
     return `${pesqNovListas()}
     <section class="panel" id="p-news">
       <h2>${secIc("spark")}Conferir novidades</h2>
-      <p class="lead">Atualizações, lançamentos, modelo novo, recalls e fim de suporte dos eletrônicos${appsOn() ? " e dos apps do celular" : ""}.</p>
-      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Todos de uma vez</b><span>${appsOn() ? "A IA escolhe os eletrônicos e os apps que vale conferir, e busca os recursos que faltam." : "A IA escolhe, entre os eletrônicos, os que vale conferir, e busca os recursos que faltam."}</span></div>
+      <p class="lead">Atualizações, lançamentos, modelo novo, recalls e fim de suporte dos eletrônicos${appsTxt()}.</p>
+      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Todos de uma vez</b><span>${algumApp() ? "A IA escolhe os eletrônicos e os apps que vale conferir, e busca os recursos que faltam." : "A IA escolhe, entre os eletrônicos, os que vale conferir, e busca os recursos que faltam."}</span></div>
         <div class="oa news-tres"><button type="button" class="btn primary" data-act="news-all" data-so="">${ic("spark")}Todas as novidades</button>
-          <button type="button" class="btn" data-act="news-all" data-so="itens">${ic("tag")}Só equipamentos</button>${appsOn() ? `<button type="button" class="btn" data-act="news-all" data-so="apps">${ic("phone")}Só apps</button>` : ""}</div></li></ul>
+          <button type="button" class="btn" data-act="news-all" data-so="itens">${ic("tag")}Só equipamentos</button>${algumApp() ? `<button type="button" class="btn" data-act="news-all" data-so="apps">${ic("phone")}Só apps</button>` : ""}</div></li></ul>
       <div data-slot="news-job"></div>
     </section>
     <section class="panel" id="p-news-clear">
       <h2>${secIc("trash")}Limpar</h2>
       <ul class="opts"><li><div class="ot"><b>${oti("trash")}Apagar o que foi achado</b><span>As novidades encontradas e as escolhas da IA.</span></div>
-        ${appsOn() ? `<div class="oa news-tres"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button>
+        ${algumApp() ? `<div class="oa news-tres"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button>
           <button type="button" class="btn danger" data-act="news-clear" data-so="itens">${ic("trash")}Só equipamentos</button><button type="button" class="btn danger" data-act="news-clear" data-so="apps">${ic("trash")}Só apps</button></div>`
           : `<div class="oa"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button></div>`}</li></ul>
     </section>`;
@@ -3721,7 +3729,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const appsVistos = ((ov.apps && ov.apps.lista) || []).filter((a) => a.res);
     newsNums.conferidos += appsVistos.length;
     newsNums.com += appsVistos.filter((a) => newsNew(a.res) > 0).length;
+    const pcVistos = ((ov.pc && ov.pc.lista) || []).filter((a) => a.res);
+    newsNums.conferidos += pcVistos.length;
+    newsNums.com += pcVistos.filter((a) => newsNew(a.res) > 0).length;
     renderNewsApps();
+    renderNewsPc();
     // os deixados de fora no fim, recolhidos (o padrão dos apps para o que fica de fora): abertos, ficam abertos
     // enquanto a tela está aberta (conferir um por um não fecha a lista); ao voltar à tela, recolhidos de novo
     const wasOpen = !!$(".news-out[open]", ls);
@@ -3757,10 +3769,30 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${!chosen.length && !novos ? `<p class="muted">Nenhum app acompanhado. Ligue os apps em Configurações › Opções › Apps detectados.</p>` : ""}`;
     aplicarBuscas();
   }
+  // 1.176.0 (o dono: "quero aba com apps do computador… pesquisar em lote, adicionar através de ia, adicionar manualmente"):
+  // o cartão Apps do computador, ao lado do dos apps do celular: a lista (todos são conferidos), o Conferir todos e o
+  // Escolher quais (a conferência em lote, só deles), o Novo app (o nome escrito) e o Encontrar com IA (os prints)
+  const PC_NENHUM = "Nenhum app do computador ainda.";
+  const pcLista = () => (newsOv && newsOv.pc && newsOv.pc.lista) || [];
+  const pcBotoes = (conferir) => `${conferir ? `<div class="sec-acao dois pc-acoes"><button type="button" class="btn" data-act="news-all" data-so="pc">${ic("spark")}Conferir todos</button>
+      <button type="button" class="btn" data-act="pc-escolher">${ic("checks")}Escolher quais</button></div>` : ""}
+    <div class="sec-acao dois pc-acoes"><button type="button" class="btn nova" data-act="pc-novo">${ic("plus")}Novo app</button>
+      <button type="button" class="btn" data-act="pc-ia">${ic("spark")}Encontrar com IA</button></div>`;
+  function renderNewsPc() {
+    const sl = $('#view [data-slot="news-pc"]');
+    if (!sl || !newsOv || !newsOv.pc) return;
+    const sortA = (x, y) => newsRank(x.res) - newsRank(y.res) || newsNew(y.res) - newsNew(x.res) || newsCount(y.res) - newsCount(x.res) || x.nome.localeCompare(y.nome, "pt-BR");
+    const L = pcLista().toSorted(sortA);
+    sl.innerHTML = `${L.length ? `<ul class="nlist">${L.map(appRow).join("")}</ul>` : `<p class="muted">${PC_NENHUM}</p>`}${pcBotoes(L.length > 0)}`;
+    if (newsJob) for (const btn of $$('[data-act="news-all"], [data-act="pc-escolher"]', sl)) btn.disabled = true;
+    aplicarBuscas();
+  }
+  // o app de uma das duas listas, pelo pacote (no computador, pc.<nome>)
+  const appDe = (id) => ((newsOv && newsOv.apps && newsOv.apps.lista) || []).find((x) => x.pacote === id) || pcLista().find((x) => x.pacote === id);
   function renderNewsJob(st) {
     const js = $('#view [data-slot="news-job"]');
     if (!js) return;
-    for (const btn of $$('#view [data-act="news-all"], #view [data-act="rec-escolher"]')) btn.disabled = !!(st && st.stage === "busy");
+    for (const btn of $$('#view [data-act="news-all"], #view [data-act="rec-escolher"], #view [data-act="pc-escolher"]')) btn.disabled = !!(st && st.stage === "busy");
     if (st && st.stage === "busy") {
       const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
       js.innerHTML = `<div class="njob" aria-live="polite"><p><span class="spin"></span><span>${esc(st.msg || "Conferindo…")}</span></p>
@@ -3875,6 +3907,29 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (e.target.closest("[data-todos]")) { const ls = vis(); const on = ls.some((c) => !c.checked); ls.forEach((c) => { c.checked = on; }); conta(); }
       else if (e.target.closest("[data-faltam]")) { vis().forEach((c) => { c.checked = !c.dataset.tem; }); conta(); }
       else if (e.target.closest("[data-ok]")) { const ids = caixas().filter((c) => c.checked).map((c) => c.value); finalizeThen(entry, () => startNewsAll("recursos", ids)); }
+    });
+    conta();
+  }
+  function escolherPc() {
+    const L = pcLista().toSorted((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
+    if (!L.length) { toast(PC_NENHUM); return; }
+    const entry = openDialog({
+      cls: "modal", label: "Escolher apps",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher apps")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b">${buscaEscolhaHtml("Procurar app", "Nenhum app com esse nome.")}<div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("spark")}Sem conferir</button></div>
+          <ul class="nlist par-esc">${L.map((a) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(a.pacote)}"${a.res ? "" : " checked"} data-tem="${a.res ? 1 : ""}">
+            <span class="nb"><b>${esc(a.nome)}</b><span class="nm">${esc(newsSt(a.res))}</span></span></label></li>`).join("")}</ul></div>
+        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Conferir</span></button></div></div>`,
+    });
+    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg), vis = () => caixas().filter((c) => !c.closest("li").hidden);
+    const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Conferir ${n}` : "Conferir"; };
+    ligarBuscaEscolha(dlg);
+    dlg.addEventListener("change", conta);
+    dlg.addEventListener("click", (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      if (e.target.closest("[data-todos]")) { const ls = vis(); const on = ls.some((c) => !c.checked); ls.forEach((c) => { c.checked = on; }); conta(); }
+      else if (e.target.closest("[data-faltam]")) { vis().forEach((c) => { c.checked = !c.dataset.tem; }); conta(); }
+      else if (e.target.closest("[data-ok]")) { const ids = caixas().filter((c) => c.checked).map((c) => c.value); finalizeThen(entry, () => startNewsAll("pc", ids)); }
     });
     conta();
   }
@@ -4495,7 +4550,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <h2>${secIc("spark")}Novidades</h2>
       <ul class="opts"><li><div class="ot"><b id="news-h">${oti("spark")}Usar novidades</b><span>Atualizações e recalls dos eletrônicos.</span></div>
         <div class="oa">${switchHtml("news-on", on, "news-h")}</div></li>
-      ${on ? `<li${every ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-auto-h">${oti("clock")}Conferir sozinho</b><span>A IA confere os eletrônicos${appsOn() ? " e os apps" : ""} de tempos em tempos.</span></div>
+      ${on ? `<li${every ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-auto-h">${oti("clock")}Conferir sozinho</b><span>A IA confere os eletrônicos${algumApp() ? " e os apps" : ""} de tempos em tempos.</span></div>
         <div class="oa">${switchHtml("news-auto", !!every, "news-auto-h")}</div></li>` : ""}
       ${on && every ? `<li class="sub"><div class="sub-box aviso-quando">
           <div class="field"><label for="news-hora">${oti("clock")}Horário</label><select id="news-hora" class="select" data-input="news-hora">${horas.map((x) => opt(x, x, hora)).join("")}</select></div>
@@ -4511,6 +4566,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <ul class="opts"><li${appsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-apps-h">${oti("phone")}Usar os apps do celular</b><span>A IA confere as novidades dos apps do celular também.</span></div>
         <div class="oa">${switchHtml("news-apps", appsOn(), "news-apps-h")}</div></li>
       ${appsOn() ? `<li class="apps-det-li" data-slot="apps-det">${appsDetHtml()}</li>` : ""}</ul>
+    </section>
+    <section class="panel" id="p-pc">
+      <h2>${secIc("monitor")}Apps do computador</h2>
+      <p class="lead">As novidades dos programas que vocês usam no computador: versões novas, mudanças de plano e fim de suporte.</p>
+      <ul class="opts"><li${pcOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-pc-h">${oti("monitor")}Usar os apps do computador</b><span>A IA confere as novidades dos apps da sua lista também.</span></div>
+        <div class="oa">${switchHtml("news-pc", pcOn(), "news-pc-h")}</div></li>
+      ${pcOn() ? `<li class="apps-det-li" data-slot="pc-det">${pcDetHtml()}</li>` : ""}</ul>
     </section>` : ""}`;
   }
   // Testar no meu celular: o aviso vai para o celular de quem está na tela (como nos outros apps); sem celular, fica inativo
@@ -4583,6 +4645,54 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${inativos.length ? `<details class="news-out apps-inativos"${appsInatAberto || (busca && inativos.some(bate)) ? " open" : ""}${busca && !inativos.some(bate) ? " hidden" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Inativos (${int(inativos.length)})</summary>
         <ul class="app-det-l">${inativos.map(row).join("")}</ul></details>` : ""}</details>`;
   }
+  // 1.176.0: os apps do computador em Opções: cada um com o Ver novidades, o Renomear e o Apagar; embaixo, o Novo app e o
+  // Encontrar com IA. Abertos de início.
+  let pcDetAberto = true;
+  function pcDetHtml() {
+    const P = newsOv && newsOv.pc;
+    if (!P) return `<p class="help">Carregando…</p>`;
+    const L = (P.lista || []).toSorted((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
+    const row = (a) => `<li class="app-det" data-busca="${esc(a.nome)}"><div class="app-det-t"><b>${esc(a.nome)}</b><span class="nm">${esc([a.ia ? "pela IA" : "", newsSt(a.res)].filter(Boolean).join(" · "))}</span></div>
+        <div class="app-det-b"><button type="button" class="btn" data-act="app-open" data-id="${esc(a.pacote)}" aria-label="Ver novidades de ${esc(a.nome)}">${ic("spark", "sm")}Ver novidades</button>
+          <button type="button" class="btn icon" data-act="app-rename" data-id="${esc(a.pacote)}" aria-label="Renomear ${esc(a.nome)}" title="Renomear">${ic("edit")}</button>
+          <button type="button" class="btn icon" data-act="app-del" data-id="${esc(a.pacote)}" tabindex="-1" aria-label="Apagar ${esc(a.nome)}" title="Apagar">${ic("trash")}</button></div></li>`;
+    return `<details class="news-out apps-det pc-det"${pcDetAberto ? " open" : ""}><summary>${ic("chev", "sm")}${oti("monitor")}Seus apps (${int(L.length)})</summary>
+      ${L.length ? `<ul class="app-det-l">${L.map(row).join("")}</ul>` : `<p class="help">${PC_NENHUM}</p>`}${pcBotoes(false)}</details>`;
+  }
+  // o Novo app: o nome, como na loja do computador (no Adicionar pelo CorrerIA, o tipo app_pc)
+  function openPcNovo() {
+    const entry = openDialog({
+      cls: "modal narrow", label: "Novo app",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("monitor", "Novo app")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <form class="dlg-b" data-pn><div class="form">
+          <div class="field"><label for="pn-nome">Nome</label><textarea id="pn-nome" class="input grow" rows="1" name="nome" aria-required="true" maxlength="60" placeholder="Ex.: Editor Fácil" autocomplete="off"></textarea>
+            <p class="help">Um programa do computador. A IA confere as novidades dele com as dos outros.</p></div>
+          <div class="formerr" data-err hidden></div>
+        </div></form>
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
+    });
+    const form = $("[data-pn]", entry.dlg), err = $("[data-err]", entry.dlg);
+    let indo = false;
+    const go = async () => {
+      if (indo) return;
+      const nome = form.nome.value.trim();
+      if (!nome) { err.hidden = false; err.textContent = "Escreva o nome do app."; recusar(form.nome); return; }
+      indo = true;
+      try {
+        const r = await API.post("api/news/pc", { nome });
+        const salvo = r.nome || nome;
+        delete r.id; delete r.nome;
+        newsOv = r;
+        JAN.salvo = salvo;
+        pcDetAberto = true;
+        finalizeThen(entry, () => { paintAppsDet(); renderNews(); toast(`${salvo} adicionado`); });
+      } catch (e) { err.hidden = false; err.textContent = e.message; }
+      finally { indo = false; }
+    };
+    form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
+    guardaCampos(entry);
+    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
+  }
   // 1.66.0: Renomear um app de Apps detectados (vale na tela, nas buscas da IA e nos avisos); vazio volta ao nome de antes
   function openAppName(a) {
     const entry = openDialog({
@@ -4601,7 +4711,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (nome === a.nome) { requestClose(entry, { force: true }); return; }
       try {
         newsOv = await API.put("api/news/app/nome", { pacote: a.pacote, nome });
-        const novo = ((newsOv.apps && newsOv.apps.lista) || []).find((x) => x.pacote === a.pacote);
+        const novo = appDe(a.pacote);
         finalizeThen(entry, () => { paintAppsDet(); renderNews(); toast(`Renomeado: ${novo ? novo.nome : nome}`); });
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
@@ -4611,7 +4721,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // 1.68.0: Apagar um app de Apps detectados (com o que foi achado dele); volta se for usado de novo no celular
   async function removeApp(a) {
-    const ok = await confirmBox({ title: `Apagar ${a.nome}?`, body: "Sai da lista. Volta se for usado de novo no celular.", ok: "Apagar", danger: true });
+    const ok = await confirmBox({ title: `Apagar ${a.nome}?`, body: a.pc ? "Sai da lista, com as novidades achadas dele." : "Sai da lista. Volta se for usado de novo no celular.", ok: "Apagar", danger: true });
     if (!ok) return;
     try {
       newsOv = await API.del(`api/news/app?pacote=${encodeURIComponent(a.pacote)}`);
@@ -4622,8 +4732,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // Encontrar apps com IA (1.59.0): prints da lista de apps do celular ou os nomes colados; a IA lê, a pessoa marca quais
   // entram em Apps detectados (acompanhados). Só com a IA ligada.
   const encontrarBtn = () => (aiOn() ? `<button type="button" class="btn block app-det-ia" data-act="apps-ia">${ic("spark")}Encontrar apps com IA</button>` : "");
-  function openAppsFinder() {
+  function openAppsFinder(pc = false) {
     const F = { fotos: [], texto: "", step: "entrada", lidos: [], erro: "", lendo: false };
+    const rota = pc ? "api/news/pc" : "api/news/apps";
     const entry = openDialog({
       cls: "modal", label: "Encontrar apps com IA",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", `Encontrar apps com IA`)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
@@ -4640,7 +4751,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (F.step === "revisao") {
         const n = F.lidos.filter((x) => x.on).length;
         body.innerHTML = F.lidos.length ? `<ul class="apps-achados">${F.lidos.map((x, i) => `<li><label class="check${x.ja ? " ja" : ""}"><input type="checkbox" data-af="${i}"${x.on ? " checked" : ""}${x.ja ? " disabled" : ""}>
-            <span><b>${esc(x.nome)}</b>${x.ja ? "<small>já está em Apps detectados</small>" : x.sistema ? "<small>do sistema</small>" : ""}</span></label></li>`).join("")}</ul>`
+            <span><b>${esc(x.nome)}</b>${x.ja ? `<small>${pc ? "já está na lista" : "já está em Apps detectados"}</small>` : x.sistema ? "<small>do sistema</small>" : ""}</span></label></li>`).join("")}</ul>`
           : `<p class="muted">A IA não achou apps.</p>`;
         foot.innerHTML = `<button type="button" class="btn" data-af-act="voltar">${ic("back")}Voltar</button><span class="grow"></span>
           <button type="button" class="btn primary" data-af-act="add"${n ? "" : " disabled"}>${ic("plus")}${n === 1 ? "Adicionar 1 app" : n ? `Adicionar ${n} apps` : "Adicionar"}</button>`;
@@ -4649,7 +4760,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       body.innerHTML = `<div class="form">
           ${F.fotos.length ? `<div class="af-fotos">${F.fotos.map((f, i) => `<div class="af-foto"><img src="${f}" alt="Print ${i + 1}" loading="lazy" decoding="async"><button type="button" class="btn ghost icon" data-af-rm="${i}" aria-label="Tirar o print ${i + 1}">${ic("close", "sm")}</button></div>`).join("")}</div>` : ""}
           <button type="button" class="btn block" data-af-act="fotos"${F.fotos.length >= 6 ? " disabled" : ""}>${ic("image")}Escolher fotos</button>
-          <div class="field"><label for="af-txt">${oti("chat")}Colar mensagem</label><textarea id="af-txt" class="input grow" rows="2" data-af-in maxlength="4000" placeholder="Ex.: Banco Lua, Mapa Fácil">${esc(F.texto)}</textarea></div>
+          <div class="field"><label for="af-txt">${oti("chat")}Colar mensagem</label><textarea id="af-txt" class="input grow" rows="2" data-af-in maxlength="4000" placeholder="${pc ? "Ex.: Editor Fácil, Planilha Lua" : "Ex.: Banco Lua, Mapa Fácil"}">${esc(F.texto)}</textarea></div>
           ${F.erro ? `<p class="formerr">${esc(F.erro)}</p>` : ""}</div>`;
       foot.classList.add("so-salvar");
       foot.innerHTML = `<button type="button" class="btn primary" data-af-act="ler"${pode() ? "" : " disabled"}>${ic("spark")}Ler com IA</button>`;
@@ -4668,7 +4779,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     async function ler() {
       F.erro = ""; F.step = "lendo"; render();
       try {
-        const r = await API.post("api/news/apps/ler", { fotos: F.fotos, texto: F.texto.trim() });
+        const r = await API.post(`${rota}/ler`, { fotos: F.fotos, texto: F.texto.trim() });
         F.lidos = (r.apps || []).map((x) => ({ ...x, on: !x.ja && !x.sistema }));
         F.step = "revisao";
       } catch (e) { F.erro = e.message; F.step = "entrada"; }
@@ -4677,13 +4788,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     async function adicionar() {
       const esc_ = F.lidos.filter((x) => x.on).map(({ id, nome, pacote }) => ({ id, nome, pacote }));
       try {
-        const r = await API.post("api/news/apps/adicionar", { apps: esc_ });
+        const r = await API.post(`${rota}/adicionar`, { apps: esc_ });
         const n = r.adicionados || 0;
         delete r.adicionados;
         newsOv = r;
         requestClose(entry, { force: true });
         toast(n === 1 ? "1 app adicionado" : `${n} apps adicionados`);
-        appsDetAberto = true;
+        if (pc) pcDetAberto = true; else appsDetAberto = true;
         paintAppsDet(); renderNews();
       } catch (e) { fail(e); }
     }
@@ -4723,16 +4834,18 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function paintAppsDet() {
     const slot = $('#view [data-slot="apps-det"]');
     if (slot) slot.innerHTML = appsDetHtml();
+    const pc = $('#view [data-slot="pc-det"]');
+    if (pc) pc.innerHTML = pcDetHtml();
   }
   async function loadAppsDet() {
-    if (!appsOn()) return;
-    try { newsOv = await API.get("api/news"); } catch { if (!newsOv) newsOv = { apps: { lista: [], sensores: 0 } }; }
-    const slot = $('#view [data-slot="apps-det"]');
-    if (slot) slot.innerHTML = appsDetHtml();
+    if (!algumApp()) return;
+    try { newsOv = await API.get("api/news"); } catch { if (!newsOv) newsOv = { apps: { lista: [], sensores: 0 }, pc: { lista: [] } }; }
+    paintAppsDet();
   }
   document.addEventListener("toggle", (e) => {
     if (!e.target.classList) return;
-    if (e.target.classList.contains("apps-det")) appsDetAberto = e.target.open;
+    if (e.target.classList.contains("pc-det")) pcDetAberto = e.target.open;
+    else if (e.target.classList.contains("apps-det")) appsDetAberto = e.target.open;
     if (e.target.classList.contains("apps-inativos")) appsInatAberto = e.target.open;
   }, true);
   async function loadNewsTargets() {
@@ -5761,7 +5874,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // a janela de um app do celular (1.56.0): as novidades guardadas (ou a busca, se ainda não foi conferido), Buscar de novo
   // e Deixar de fora; um deixado de fora mostra só o Acompanhar, que volta a conferir
   function openAppNews(a0) {
-    if (!appsOn()) return;
+    if (a0.pc ? !pcOn() : !appsOn()) return;
     let job = null, timer = null, gen = 0, a = a0;
     const entry = openDialog({
       cls: "modal", label: "Novidades",
@@ -5772,7 +5885,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/news/${job}`).catch(() => {}); job = null; },
     });
     const dlg = entry.dlg, slot = $('[data-slot="news"]', dlg), again = $("[data-again]", dlg), fora = $("[data-fora]", dlg), dentro = $("[data-dentro]", dlg);
-    const show = (html, done) => { slot.innerHTML = html; again.hidden = !done; fora.hidden = !done; dentro.hidden = true; };
+    const show = (html, done) => { slot.innerHTML = html; again.hidden = !done; fora.hidden = !done || !!a.pc; dentro.hidden = true; };
     const error = (m) => show(`<p class="formerr">${esc(m)}</p>`, true);
     // 1.70.0: Apagar as novidades do app (como as de um equipamento): não voltam nas próximas conferências
     const render = (r) => {
@@ -5790,7 +5903,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       } catch (e) { fail(e); }
     }
     const update = (fn) => { // o app na lista das Novidades, sem ler tudo de novo
-      const L = (newsOv && newsOv.apps && newsOv.apps.lista) || [];
+      const L = (a.pc ? newsOv && newsOv.pc && newsOv.pc.lista : newsOv && newsOv.apps && newsOv.apps.lista) || [];
       const k = L.findIndex((x) => x.pacote === a.pacote);
       if (k >= 0) { L[k] = a = fn(L[k]); renderNews(); paintAppsDet(); }
     };
@@ -8514,9 +8627,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "merc-cancel": cancelMercLote(); break;
       case "pesq-tab": setPesqTab(b.dataset.tab); break;
       case "apps-ia": openAppsFinder(); break;
-      case "app-del": { const a = ((newsOv && newsOv.apps && newsOv.apps.lista) || []).find((x) => x.pacote === b.dataset.id); if (a) removeApp(a); break; }
-      case "app-rename": { const a = ((newsOv && newsOv.apps && newsOv.apps.lista) || []).find((x) => x.pacote === b.dataset.id); if (a) openAppName(a); break; }
-      case "app-open": { const a = ((newsOv && newsOv.apps && newsOv.apps.lista) || []).find((x) => x.pacote === b.dataset.id); if (a) openAppNews(a); break; }
+      case "pc-ia": openAppsFinder(true); break;
+      case "pc-novo": openPcNovo(); break;
+      case "pc-escolher": escolherPc(); break;
+      case "app-del": { const a = appDe(b.dataset.id); if (a) removeApp(a); break; }
+      case "app-rename": { const a = appDe(b.dataset.id); if (a) openAppName(a); break; }
+      case "app-open": { const a = appDe(b.dataset.id); if (a) openAppNews(a); break; }
       case "import-file": { const inp = $("#pick-import"); inp.multiple = MULTI_PICK; inp.click(); break; }
       case "ai-refresh": { const slot = $('#view [data-slot="ai-panel"]'); if (slot) { slot.innerHTML = `<p class="muted">Verificando…</p>`; renderAiPanel(slot, await aiStatus(true)); paintVoiceLead(); } break; }
       case "theme": setTheme(b.dataset.theme); break;
@@ -8607,6 +8723,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     else if (k === "news-every") saveNews({ news_every: +t.value }, `Conferir a cada ${+t.value} dias`);
     else if (k === "news-hora") saveNews({ news_hora: t.value }, `Conferir às ${t.value}`);
     else if (k === "app-considerar") considerarApp(t);
+    else if (k === "news-pc") { if (await saveNews({ news_pc: t.checked }, t.checked ? "Apps do computador nas novidades" : "Apps do computador desligados") && t.checked) loadAppsDet(); }
     else if (k === "news-apps") { if (await saveNews({ news_apps: t.checked }, t.checked ? "Apps do celular nas novidades" : "Apps do celular desligados") && t.checked) loadAppsDet(); }
     else if (k === "news-auto") saveNews({ news_every: t.checked ? 7 : 0 }, t.checked ? `Conferir sozinho: a cada 7 dias, às ${S.settings.news_hora || "10:00"}` : "Conferir sozinho desligado");
     else if (k === "news-aviso") {
@@ -8796,9 +8913,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // 1.142.0 (o dono: "no correria no adicionar da parte de inventario, opção para adicionar item a venda"): o Pôr à venda de
     // Mais › Vendas (a escolha do item, depois o preço)
     venda: ["#/vendas", () => itensOn() || bensOn(), () => openVendaEscolher()],
+    // 1.176.0: o Novo app dos apps do computador (o nome salvo vem do JAN.salvo)
+    app_pc: ["#/pesquisas", pcOn, () => openPcNovo()],
   };
   const novoDe = (t) => (Object.prototype.hasOwnProperty.call(NOVOS_JANELA, t) && NOVOS_JANELA[t][1]() ? NOVOS_JANELA[t] : null);
-  const JAN = { tipo: JANELA ? new URLSearchParams(location.search).get("novo") || "" : "", aberta: false };
+  const JAN = { tipo: JANELA ? new URLSearchParams(location.search).get("novo") || "" : "", aberta: false, salvo: null };
   function avisarFora(msg) {
     if (window.parent === window) return;
     try { window.parent.postMessage(msg, location.origin); } catch { /* outra origem em volta */ }
@@ -8825,7 +8944,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           if (top && !top.janelaNovo) { acompanhar(top); return; }
           JAN.aberta = false;
           const it = t === "venda" ? S.items.find((i) => i.sale && !aVenda.has(i.id)) : S.items.find((i) => !antes.has("i" + i.id));
-          const novo = t === "comodo" ? S.rooms.find((x) => !antes.has("r" + x.id)) : it;
+          const novo = JAN.salvo != null ? { name: JAN.salvo } : t === "comodo" ? S.rooms.find((x) => !antes.has("r" + x.id)) : it;
           avisarFora(novo ? { novo: "salvo", tipo: t, ...(novo.name ? { nome: String(novo.name) } : {}) } : { novo: "fechou", tipo: t });
         }, 0);
       };

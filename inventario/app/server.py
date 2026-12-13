@@ -104,6 +104,7 @@ PAR_FILE = os.path.join(DATA_DIR, "pareceres.json")  # 1.103.0: o parecer da IA 
 REC_FILE = os.path.join(DATA_DIR, "recursos.json")  # os recursos de cada equipamento, ditos pela IA (não entra no inventário)
 MERC_FILE = os.path.join(DATA_DIR, "precos_mercado.json")  # 1.165.0: preço médio de venda de usados no Brasil, pela IA (não entra no inventário)
 APPS_FILE = os.path.join(DATA_DIR, "apps.json")  # os apps usados nos celulares, pelo sensor Último app usado (não entra no inventário)
+APPS_PC_FILE = os.path.join(DATA_DIR, "apps_pc.json")  # 1.176.0: os apps do computador, escritos pela pessoa ou lidos pela IA (não entra no inventário)
 PHOTOS_DIR = os.path.join(DATA_DIR, "photos")
 THUMBS_DIR = os.path.join(DATA_DIR, "thumbs")
 HISTORY_DIR = os.path.join(DATA_DIR, "history")
@@ -4500,7 +4501,7 @@ def news_clear(so: str = "") -> dict:
     if so not in ("", "itens", "apps"):
         raise ApiError(400, "Escolha o que limpar: todas as novidades, só os equipamentos ou só os apps.")
     for jid, job in web_jobs():
-        if job.get("kind") == "lote" and (not so or (job.get("so") or "") in ("", so)):
+        if job.get("kind") == "lote" and (not so or (job.get("so") or "") in ("", so) or (so == "apps" and job.get("so") == "pc")):
             job.update(cancelled=True, cleared=True)
             WEB_JOBS.pop(jid, None)
     with NEWS_LOCK:
@@ -4645,7 +4646,7 @@ def app_news_dismiss(pkg: str) -> dict:
     """1.70.0: apaga as novidades achadas de um app (como as de um equipamento, 1.63.0): não voltam nas próximas
     conferências; o que sair de novo aparece. Devolve o que a janela mostra ({at, news}, com novidades vazias)."""
     need_news_on()
-    need_apps_on()
+    need_pc_on() if pkg.startswith(APP_PC) else need_apps_on()
     with NEWS_LOCK:
         d = news_read()
         v = d["apps"].get(pkg)
@@ -5502,7 +5503,8 @@ def news_overview() -> dict:
     return {"cats": cats, "triagem": {k: bool(v.get("conferir")) for k, v in tri.items()}, "grupos": grupos,
             "pendentes": sum(1 for i in STORE.data["items"] if i.get("cat") in cats and i["id"] not in tri),
             "itens": {k: {"at": v.get("at"), "news": v.get("news")} for k, v in d["itens"].items() if k in ids and isinstance(v, dict)},
-            "ultima": d.get("ultima"), "job": job, "apps": apps_overview() if apps_enabled() else None}
+            "ultima": d.get("ultima"), "job": job, "apps": apps_overview() if apps_enabled() else None,
+            "pc": pc_overview() if pc_enabled() else None}
 
 
 def triage_prompt(items: list[dict]) -> str:
@@ -5624,23 +5626,34 @@ def _news_batch_run(jid: str):
             sel_apps = apps_selected(d, apps)
             app_at = lambda p: _ts((d["apps"].get(p) or {}).get("at"))  # noqa: E731
             apps_todo = sorted((p for p in sel_apps if app_at(p) < fresh), key=app_at)
+        # 1.176.0: os apps do computador (com a opção ligada), depois dos do celular, com o mesmo intervalo; no Escolher quais
+        # (so "pc" com os ids), os escolhidos, também os conferidos há pouco
+        sel_pc, pc_todo, pcs = [], [], {}
+        if pc_enabled() and so in ("", "apps", "pc"):
+            pcs, dp = pc_read()["apps"], news_read()
+            esc_pc = job.get("itens") if so == "pc" else None
+            sel_pc = [p for p in pcs if esc_pc is None or p in esc_pc]
+            pc_at = lambda p: _ts((dp["apps"].get(p) or {}).get("at"))  # noqa: E731
+            pc_todo = sorted((p for p in sel_pc if esc_pc is not None or pc_at(p) < fresh), key=pc_at)
         escolhidos = job.get("itens")
         rec_todo = (rec_escolhidos(escolhidos) if escolhidos is not None else rec_pending()) if so == "recursos" \
             else rec_pending() if so == "" and not job.get("auto") else []
-        total = len(todo) + len(apps_todo) + len(rec_todo)
+        total = len(todo) + len(apps_todo) + len(pc_todo) + len(rec_todo)
         job["progress"] = {"feitos": 0, "total": total, "atual": ""}
         entity = search_entity()
         novos_apps = []
-        fila = [("item", ms) for ms in todo] + [("app", p) for p in apps_todo] + [("rec", ms) for ms in rec_todo]
+        fila = [("item", ms) for ms in todo] + [("app", p) for p in apps_todo] + [("pc", p) for p in pc_todo] + [("rec", ms) for ms in rec_todo]
         for n, (tipo, alvo) in enumerate(fila):
             if job.get("cancelled"):
                 break
             need_ai_on()
-            if tipo != "app":
+            if tipo in ("item", "rec"):
                 it = min(alvo, key=lambda m: (len(m["name"]), m["name"]))  # o nome mais curto: "Lâmpada", não "Lâmpadas"
                 nome = it["name"]
-            else:
+            elif tipo == "app":
                 nome = app_name(alvo, apps, tri_a, d["apps_nomes"])
+            else:
+                nome = pcs[alvo]["nome"]
             job["progress"] = {"feitos": n, "total": total, "atual": nome}
             job["msg"] = f"Conferindo {n + 1} de {total}: {nome}"
             try:
@@ -5679,8 +5692,9 @@ def _news_batch_run(jid: str):
                 app_news_save(alvo, res, gen["apps"])
             done += 1
             found += 1 if res["novidades"] else 0
-        summary = {"selecionados": len(groups) + len(sel_apps), "conferidos": done, "com_novidades": found,
-                   "em_dia": len(groups) - len(todo) + len(sel_apps) - len(apps_todo), "erros": errors, "novos": len(novos) + len(novos_apps),
+        summary = {"selecionados": len(groups) + len(sel_apps) + len(sel_pc), "conferidos": done, "com_novidades": found,
+                   "em_dia": len(groups) - len(todo) + len(sel_apps) - len(apps_todo) + len(sel_pc) - len(pc_todo), "erros": errors,
+                   "novos": len(novos) + len(novos_apps),
                    "recursos": rec_done, "recursos_total": len(rec_todo)}
         if job.get("cleared"):
             return
@@ -5911,6 +5925,8 @@ def ai_apps_triage(apps: list[tuple[str, str]]) -> dict:
 
 
 def app_news_prompt(nome: str, pacote: str) -> str:
+    if pacote.startswith(APP_PC):
+        return pc_news_prompt(nome)
     return "\n".join([
         "Você acompanha os aplicativos de celular de uma família no Brasil.",
         f"Aplicativo: {nome} (Android{'' if pacote.startswith(APP_IA) else f', pacote {pacote}'})",
@@ -5922,18 +5938,41 @@ def app_news_prompt(nome: str, pacote: str) -> str:
         "- recursos novos e mudanças que a pessoa vai ver no app;",
         "- novidades do serviço do app (planos, preços, o que entra ou sai), mesmo que saiam em outro app ou no site da mesma empresa;",
         "- fim de um recurso, do app ou do suporte a versões antigas do Android.",
+    ] + _app_news_fim("app"))
+
+
+def _app_news_fim(o_que: str) -> list[str]:
+    """O fim do pedido das novidades de um app, o mesmo para o celular e para o computador."""
+    return [
         "Só o que vale no Brasil: deixe de fora o que é só de outro país ou só de teste fechado (beta, acesso antecipado), a não "
         "ser que diga quando chega aqui. Deixe de fora o texto genérico de atualização da loja (correções de erros e melhorias).",
         "Cada novidade precisa de uma fonte que apareceu na busca. Não invente: sem fonte, deixe de fora. "
         "Rumor ou vazamento só entra marcado como boato.",
         "Responda somente com um objeto JSON, sem texto antes ou depois:",
-        '{"produto": "nome do app", "novidades": [{"tipo": "atualizacao, lancamento, suporte ou outro", '
+        f'{{"produto": "nome do {o_que}", "novidades": [{{"tipo": "atualizacao, lancamento, suporte ou outro", '
         '"titulo": "frase curta em português", "resumo": "uma ou duas frases em português", "data": "AAAA-MM-DD, AAAA-MM ou vazio", '
         '"fonte": "endereço da página", "boato": false}]}',
         f"Só as {NEWS_MAX} novidades mais recentes, da mais nova para a mais antiga.",
         'Se não achar nada, responda {"produto": "...", "novidades": []}.',
         'Se não conseguir usar a busca na web, responda apenas {"erro": "sem_busca"}.',
-    ])
+    ]
+
+
+def pc_news_prompt(nome: str) -> str:
+    """1.176.0: as novidades de um app do computador (o site e as notas de versão, não a Google Play)."""
+    return "\n".join([
+        "Você acompanha os programas de computador de uma família no Brasil.",
+        f"Programa: {nome} (no computador: Windows, Mac ou Linux)",
+        f"Hoje é {news_today().isoformat()}.",
+        "",
+        "Use a busca na web agora.",
+        "Procure no site e no blog oficial do programa ou da empresa, nas notas de versão, na loja de apps do sistema e em "
+        "sites de tecnologia e de notícias confiáveis o que mudou nos últimos 12 meses e o que já foi anunciado para os próximos meses:",
+        "- versões novas, recursos novos e mudanças que a pessoa vai ver no programa;",
+        "- novidades do serviço do programa (planos, preços, o que entra ou sai), mesmo que saiam no site ou no app de celular da mesma empresa;",
+        "- fim de um recurso, do programa ou do suporte a uma versão do Windows, do Mac ou do Linux;",
+        "- falhas de segurança corrigidas que pedem atualizar o programa.",
+    ] + _app_news_fim("programa"))
 
 
 def ai_find_app_news(nome: str, pacote: str, entity: str) -> dict:
@@ -5963,7 +6002,11 @@ def app_name(pkg: str, apps: dict | None = None, tri: dict | None = None, nomes:
 
 def app_remove(pkg: str) -> dict:
     """1.68.0: Apagar um app de Apps detectados, com o que foi achado dele, a escolha e o nome dado. Volta se for usado de
-    novo no celular depois de apagar (o sensor) ou adicionado de novo (Encontrar apps com IA)."""
+    novo no celular depois de apagar (o sensor) ou adicionado de novo (Encontrar apps com IA). 1.176.0: um app do
+    computador sai da lista dele."""
+    if pkg.startswith(APP_PC):
+        need_pc_on()
+        return pc_remove(pkg)
     need_apps_on()
     with APPS_LOCK:
         d = apps_read()
@@ -5984,9 +6027,12 @@ def app_remove(pkg: str) -> dict:
 
 def app_rename(body: dict) -> dict:
     """1.66.0: Renomear um app (o nome vale na tela, nas buscas da IA e nos avisos); vazio volta ao nome de antes. Fica
-    mesmo depois de Limpar novidades."""
-    need_apps_on()
+    mesmo depois de Limpar novidades. 1.176.0: um app do computador muda o nome da lista dele."""
     pkg = str(body.get("pacote") or "")
+    if pkg.startswith(APP_PC):
+        need_pc_on()
+        return pc_rename(pkg, body)
+    need_apps_on()
     if pkg not in apps_read()["apps"]:
         raise ApiError(404, "App não encontrado.")
     nome = " ".join(str(body.get("nome") or "").split())
@@ -6130,20 +6176,29 @@ def _app_news_job_run(jid: str, pkg: str, nome: str, entity: str):
 
 
 def app_news_job_start(body: dict) -> dict:
-    """Conferir um app (a janela dele em Mais › Novidades): um deixado de fora conferido passa para a lista."""
-    need_apps_on()
+    """Conferir um app (a janela dele em Mais › Novidades): um deixado de fora conferido passa para a lista. 1.176.0: também
+    um app do computador."""
     pkg = str(body.get("pacote") or "")
-    apps = apps_read()["apps"]
-    if pkg not in apps:
-        raise ApiError(404, "App não encontrado.")
+    if pkg.startswith(APP_PC):
+        need_pc_on()
+        pcs = pc_read()["apps"]
+        if pkg not in pcs:
+            raise ApiError(404, "App não encontrado.")
+        nome = pcs[pkg]["nome"]
+    else:
+        need_apps_on()
+        apps = apps_read()["apps"]
+        if pkg not in apps:
+            raise ApiError(404, "App não encontrado.")
+        d = news_read()
+        nome = app_name(pkg, apps, d["apps_triagem"], d["apps_nomes"])
     if not SUPERVISOR_TOKEN and not AI_MOCK:
         raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
     with WEB_LOCK:
         WEB_JOBS[jid] = {"stage": "busy", "msg": "Procurando novidades…", "results": [], "news": None, "at": time.time(), "kind": "novidades"}
-    d = news_read()
-    threading.Thread(target=_app_news_job_run, args=(jid, pkg, app_name(pkg, apps, d["apps_triagem"], d["apps_nomes"]), search_entity()), daemon=True).start()
+    threading.Thread(target=_app_news_job_run, args=(jid, pkg, nome, search_entity()), daemon=True).start()
     return {"id": jid}
 
 
@@ -6200,6 +6255,13 @@ def apps_ler(body: dict) -> dict:
     need_news_on()
     need_apps_on()
     need_ai_on()
+    res = _ler_apps_com_ia(body, apps_find_prompt, "InventarIA: encontrar apps", {"apps": MOCK_APPS_LIDOS})
+    return {"apps": _apps_lidos(res, apps_read()["apps"])}
+
+
+def _ler_apps_com_ia(body: dict, prompt_de, tarefa: str, simulado: dict):
+    """Os prints (até 6, JPG ou PNG em base64) e o texto colado vão para a IA com o pedido de `prompt_de(texto, fotos)`;
+    devolve o JSON que ela respondeu (no computador, `simulado`). 1.176.0: o mesmo para os apps do computador."""
     texto = text(body.get("texto"), 4000, "texto")
     fotos = body.get("fotos") if isinstance(body.get("fotos"), list) else []
     if len(fotos) > APPS_LER_FOTOS:
@@ -6217,14 +6279,12 @@ def apps_ler(body: dict) -> dict:
         imgs.append((dado, tipo))
     if not imgs and not texto:
         raise ApiError(400, "Escolha os prints ou cole os nomes dos apps.")
-    prompt = apps_find_prompt(texto, len(imgs))
-    existentes = apps_read()["apps"]
+    prompt = prompt_de(texto, len(imgs))
     if AI_MOCK:
         with AiCall("apps", "ai_task.simulado", prompt, images=len(imgs)) as call:
             time.sleep(0.6)
-            res = {"apps": MOCK_APPS_LIDOS}
-            call.answer(res)
-        return {"apps": _apps_lidos(res, existentes)}
+            call.answer(simulado)
+        return simulado
     tmp_dir = os.path.join(MEDIA_ROOT, AI_TMP_REL)
     if imgs and not os.path.isdir(MEDIA_ROOT):
         raise ApiError(500, "A pasta media não está disponível para o app.")
@@ -6239,7 +6299,7 @@ def apps_ler(body: dict) -> dict:
             nomes.append((n, tipo))
         entity = photo_entity()
         with AiCall("apps", entity, prompt, images=len(imgs)) as call:
-            payload = {"task_name": "InventarIA: encontrar apps", "instructions": so_material(prompt)}
+            payload = {"task_name": tarefa, "instructions": so_material(prompt)}
             if nomes:
                 payload["attachments"] = [{"media_content_id": f"media-source://media_source/local/{AI_TMP_REL}/{n}", "media_content_type": t}
                                           for n, t in nomes]
@@ -6262,7 +6322,7 @@ def apps_ler(body: dict) -> dict:
                 os.unlink(os.path.join(tmp_dir, n))
             except OSError:
                 pass
-    return {"apps": _apps_lidos(parsed, existentes)}
+    return parsed
 
 
 def apps_adicionar(body: dict, user_id: str = "") -> dict:
@@ -6299,8 +6359,10 @@ def apps_adicionar(body: dict, user_id: str = "") -> dict:
 
 def app_choice(body: dict) -> dict:
     """Acompanhar ou Deixar de fora um app (a escolha da pessoa vale sobre a da IA). Deixado de fora, sai o que já foi achado."""
-    need_apps_on()
     pkg = str(body.get("pacote") or "")
+    if pkg.startswith(APP_PC):
+        raise ApiError(400, "Para tirar um app do computador, apague ele.")
+    need_apps_on()
     apps = apps_read()["apps"]
     if pkg not in apps:
         raise ApiError(404, "App não encontrado.")
@@ -6313,6 +6375,178 @@ def app_choice(body: dict) -> dict:
             d["apps"].pop(pkg, None)
         write_json_atomic(NEWS_FILE, d)
     return news_overview()
+
+
+# 1.176.0 (o dono: "Na mesma vibe dos apps no inventaria, que são apps do celular, quero aba com apps do computador, com
+# opção de criar via correria no chat, pesquisar em lote, adicionar através de ia, adicionar manualmente"): a lista que a
+# pessoa escreve ou que a IA lê dos prints, em /data/apps_pc.json; as novidades ficam com as dos apps do celular (pc.<nome>)
+APP_PC = "pc."
+PC_LOCK = threading.Lock()
+PC_MAX = 200
+PC_NOME_MAX = 60
+MOCK_PC_LIDOS = [{"nome": "Editor Fácil"}, {"nome": "Planilha Lua"}, {"nome": "Navegador Exemplo"},
+                 {"nome": "Atualizador do sistema", "sistema": True}]
+
+
+def pc_enabled() -> bool:
+    return STORE.settings.get("news_pc") is True and news_enabled() and ai_enabled()
+
+
+def need_pc_on():
+    need_news_on()
+    if not pc_enabled():
+        raise ApiError(409, "Os apps do computador estão desligados. Para usar, ligue em Mais > Configurações > Opções.")
+
+
+def pc_read() -> dict:
+    d = read_json_ok(APPS_PC_FILE, {}) or {}
+    apps = d.get("apps") if isinstance(d, dict) and isinstance(d.get("apps"), dict) else {}
+    return {"apps": {k: v for k, v in apps.items() if isinstance(k, str) and k.startswith(APP_PC) and PKG_RE.fullmatch(k)
+                     and isinstance(v, dict) and isinstance(v.get("nome"), str) and v["nome"].strip()}}
+
+
+def pc_nome(v) -> str:
+    """O nome escrito: sem os espaços sobrando; vazio ou longo demais, 400."""
+    nome = " ".join(v.split()) if isinstance(v, str) else ""
+    if not nome:
+        raise ApiError(400, "Escreva o nome do app.")
+    if len(nome) > PC_NOME_MAX:
+        raise ApiError(400, f"Use um nome de até {PC_NOME_MAX} letras.")
+    return nome
+
+
+def _pc_id(nome: str, usados) -> str:
+    base = APP_PC + (re.sub(r"[^a-z0-9]+", "_", fold(nome)).strip("_") or "app")
+    pid, i = base, 2
+    while pid in usados:
+        pid, i = f"{base}_{i}", i + 1
+    return pid
+
+
+def _pc_add(nomes: list[str], origem: str) -> list[str]:
+    """Põe os apps na lista (um nome que já está, sem acento e sem maiúscula, fica de fora); devolve os ids novos."""
+    agora = now_iso()
+    with PC_LOCK:
+        d = pc_read()
+        vistos = {fold(v["nome"]) for v in d["apps"].values()}
+        novos = []
+        for nome in nomes:
+            if fold(nome) in vistos:
+                continue
+            vistos.add(fold(nome))
+            novos.append(nome)
+        if len(d["apps"]) + len(novos) > PC_MAX:
+            raise ApiError(400, f"A lista vai até {PC_MAX} apps do computador. Apague algum antes.")
+        ids = []
+        for nome in novos:
+            pid = _pc_id(nome, d["apps"])
+            d["apps"][pid] = {"nome": nome, "adicionado": agora, "origem": origem}
+            ids.append(pid)
+        if ids:
+            write_json_atomic(APPS_PC_FILE, d)
+    return ids
+
+
+def pc_novo(body: dict) -> dict:
+    """O Novo app: o nome escrito pela pessoa entra na lista (o mesmo nome de novo, 409)."""
+    need_pc_on()
+    nome = pc_nome(body.get("nome"))
+    ids = _pc_add([nome], "manual")
+    if not ids:
+        raise ApiError(409, "Esse app já está na lista.")
+    return {**news_overview(), "id": ids[0], "nome": nome}
+
+
+def pc_find_prompt(texto: str, fotos: int) -> str:
+    return "\n".join([
+        "Você ajuda a montar a lista dos programas que uma família usa no computador (Windows, Mac ou Linux, no Brasil).",
+        ("Nas imagens anexadas (prints da lista de programas instalados, do menu Iniciar, da barra de tarefas, da área de "
+         "trabalho ou da loja de apps)" + (" e no texto abaixo" if texto else "") if fotos else "No texto abaixo")
+        + ", liste cada programa que aparece.",
+        "- nome: como o programa se chama no site dele (ex.: \"Microsoft Excel\", não \"EXCEL.EXE\"); sem a versão; sem repetir.",
+        "- sistema: true para as partes do sistema e para os drivers, as bibliotecas e os atualizadores (ex.: \"Microsoft "
+        "Visual C++ Redistributable\", \"Driver de vídeo\", \"Windows Update\"); false para o resto.",
+        f"No máximo {APPS_LER_MAX} programas. Não invente: só o que está escrito.",
+        'Responda somente com um objeto JSON, sem texto antes ou depois: {"apps": [{"nome": "...", "sistema": false}]}',
+    ] + (["", "Texto:", "<<<", texto, ">>>"] if texto else []))
+
+
+def _pc_lidos(parsed, existentes: dict) -> list[dict]:
+    """Os apps que a IA leu, limpos (o id é pc.<nome>); os que já estão na lista vêm marcados."""
+    lista = parsed.get("apps") if isinstance(parsed, dict) else parsed
+    nomes = {fold(v["nome"]) for v in existentes.values()}
+    out, vistos = [], set()
+    for x in (lista if isinstance(lista, list) else [])[:APPS_LER_MAX * 2]:
+        if not isinstance(x, dict):
+            continue
+        nome = " ".join(str(x.get("nome") or "").split())[:PC_NOME_MAX]
+        if not nome or fold(nome) in vistos:
+            continue
+        vistos.add(fold(nome))
+        out.append({"id": _pc_id(nome, ()), "nome": nome, "pacote": "", "sistema": x.get("sistema") is True, "ja": fold(nome) in nomes})
+        if len(out) >= APPS_LER_MAX:
+            break
+    return out
+
+
+def pc_ler(body: dict) -> dict:
+    """O Encontrar com IA dos apps do computador: os prints e o texto colado, para a tela escolher quais entram."""
+    need_pc_on()
+    need_ai_on()
+    res = _ler_apps_com_ia(body, pc_find_prompt, "InventarIA: encontrar apps do computador", {"apps": MOCK_PC_LIDOS})
+    return {"apps": _pc_lidos(res, pc_read()["apps"])}
+
+
+def pc_adicionar(body: dict) -> dict:
+    """Os apps escolhidos depois do Encontrar com IA entram na lista; os que já estavam ficam como estão."""
+    need_pc_on()
+    lista = body.get("apps") if isinstance(body.get("apps"), list) else []
+    lidos = _pc_lidos({"apps": lista}, {})
+    if not lidos:
+        raise ApiError(400, "Escolha os apps para adicionar.")
+    ids = _pc_add([x["nome"] for x in lidos], "ia")
+    return {**news_overview(), "adicionados": len(ids)}
+
+
+def pc_rename(pkg: str, body: dict) -> dict:
+    nome = pc_nome(body.get("nome"))
+    with PC_LOCK:
+        d = pc_read()
+        if pkg not in d["apps"]:
+            raise ApiError(404, "App não encontrado.")
+        if any(fold(v["nome"]) == fold(nome) for k, v in d["apps"].items() if k != pkg):
+            raise ApiError(409, "Esse app já está na lista.")
+        d["apps"][pkg]["nome"] = nome
+        write_json_atomic(APPS_PC_FILE, d)
+    return news_overview()
+
+
+def pc_remove(pkg: str) -> dict:
+    """Apagar um app do computador: sai da lista, com as novidades achadas dele."""
+    with PC_LOCK:
+        d = pc_read()
+        if pkg not in d["apps"]:
+            raise ApiError(404, "App não encontrado.")
+        del d["apps"][pkg]
+        write_json_atomic(APPS_PC_FILE, d)
+    with NEWS_LOCK:
+        n = news_read()
+        for k in ("apps", "apps_apagadas"):
+            n[k].pop(pkg, None)
+        write_json_atomic(NEWS_FILE, n)
+    return news_overview()
+
+
+def pc_overview() -> dict:
+    """Os apps do computador para a tela das Novidades, pelo nome: [{pacote (o id), nome, ia?, pc, conferir, manual, res}]."""
+    pcs, d = pc_read()["apps"], news_read()
+    lista = []
+    for pid, v in pcs.items():
+        r = d["apps"].get(pid) if isinstance(d["apps"].get(pid), dict) else None
+        lista.append({"pacote": pid, "nome": v["nome"], **({"ia": True} if v.get("origem") == "ia" else {}), "pc": True,
+                      "conferir": True, "manual": True, "pessoas": [], "res": {"at": r.get("at"), "news": r.get("news")} if r else None})
+    lista.sort(key=lambda a: fold(a["nome"]))
+    return {"lista": lista}
 
 
 def ingress_path() -> str | None:
@@ -6503,25 +6737,29 @@ def news_auto_loop():
 
 
 def news_batch_start(auto: bool = False, so: str = "", itens=None) -> dict:
-    """A conferência de todos (so ""), só dos equipamentos ("itens") ou só dos apps do celular ("apps"); em Recursos
-    ("recursos"), os que faltam ou, com `itens` (ids), os escolhidos."""
+    """A conferência de todos (so ""), só dos equipamentos ("itens") ou só dos apps ("apps", os do celular e os do
+    computador); em Recursos ("recursos"), os que faltam ou, com `itens` (ids), os escolhidos. 1.176.0: só dos apps do
+    computador ("pc"), todos ou, com `itens`, os escolhidos."""
     if so == "recursos":  # 1.107.0: Pesquisas da IA › Recursos, também com as Novidades desligadas
         need_ai_on()
     else:
         need_news_on()
-    if so not in ("", "itens", "apps", "recursos"):
+    if so not in ("", "itens", "apps", "pc", "recursos"):
         raise ApiError(400, "Escolha o que conferir: todas as novidades, só os equipamentos, só os apps ou só os eletrônicos.")
-    if so == "apps" and not apps_enabled():
-        raise ApiError(409, "Ligue Apps do celular em Mais > Configurações > Opções.")
+    if so == "apps" and not apps_enabled() and not pc_enabled():
+        raise ApiError(409, "Ligue Apps do celular ou Apps do computador em Mais > Configurações > Opções.")
+    if so == "pc" and not pc_enabled():
+        raise ApiError(409, "Ligue Apps do computador em Mais > Configurações > Opções.")
     if itens is not None:
-        if so != "recursos":
-            raise ApiError(400, "Escolher quais vale só para os recursos.")
+        rec = so == "recursos"
+        if not rec and so != "pc":
+            raise ApiError(400, "Escolher quais vale só para os recursos e os apps do computador.")
         if not isinstance(itens, list) or not all(isinstance(i, str) for i in itens) or len(itens) > 2000:
-            raise ApiError(400, "Mande os ids dos eletrônicos numa lista.")
-        eletr = {it["id"] for it in STORE.data["items"] if it.get("cat") == REC_LOTE_CAT}
-        itens = [i for i in dict.fromkeys(itens) if i in eletr]
+            raise ApiError(400, "Mande os ids dos eletrônicos numa lista." if rec else "Mande os ids dos apps numa lista.")
+        validos = {it["id"] for it in STORE.data["items"] if it.get("cat") == REC_LOTE_CAT} if rec else set(pc_read()["apps"])
+        itens = [i for i in dict.fromkeys(itens) if i in validos]
         if not itens:
-            raise ApiError(400, "Escolha pelo menos um eletrônico.")
+            raise ApiError(400, "Escolha pelo menos um eletrônico." if rec else "Escolha pelo menos um app.")
     if not SUPERVISOR_TOKEN and not AI_MOCK:
         raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
     with WEB_LOCK:
@@ -7118,7 +7356,7 @@ def r_data(h, query):
                              "voice_stt": STORE.settings.get("voice_stt") or "", "ai": ai_enabled(), "zones": zones_enabled(), "bens": bens_enabled(), "itens": itens_enabled(), "consumiveis": consumiveis_enabled(), "cons_comodo": STORE.settings.get("cons_comodo") is True, "ha_sensors": sensors_enabled(),
                              "news": news_enabled(), "news_every": news_every(), "news_notify": news_notify_target(), "correria": correria_enabled(),
                              "news_hora": news_hora(), "news_aviso": news_aviso(), "news_para": news_para_salvo(),
-                             "news_apps": STORE.settings.get("news_apps") is True,
+                             "news_apps": STORE.settings.get("news_apps") is True, "news_pc": STORE.settings.get("news_pc") is True,
                              "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True,
                              "garantia": garantia_enabled(), "memoria": STORE.settings.get("memoria") is True},
                 "gerencia_recebe": gerencia_recebe() is not None,
@@ -7481,6 +7719,18 @@ def r_news_apps_add(h, query):
     h.send_json(apps_adicionar(h.read_body(), h.headers.get("X-Remote-User-Id") or ""))
 
 
+def r_news_pc_add(h, query):
+    h.send_json(pc_novo(h.read_body()))
+
+
+def r_news_pc_ler(h, query):
+    h.send_json(pc_ler(h.read_body()))
+
+
+def r_news_pc_adicionar(h, query):
+    h.send_json(pc_adicionar(h.read_body()))
+
+
 def r_news_cancel(h, jid, query):
     job = WEB_JOBS.get(jid)
     if job:
@@ -7507,7 +7757,7 @@ def aplicar_ajustes(body) -> dict:
             if e and not re.fullmatch(rx, e):
                 raise ApiError(400, msg)
             upd[key] = e
-    for key in ("ai", "zones", "ha_sensors", "news", "news_apps", "bens", "itens", "consumiveis", "cons_comodo", "correria", "deprec", "garantia", "memoria"):
+    for key in ("ai", "zones", "ha_sensors", "news", "news_apps", "news_pc", "bens", "itens", "consumiveis", "cons_comodo", "correria", "deprec", "garantia", "memoria"):
         if key in body:
             if not isinstance(body[key], bool):
                 raise ApiError(400, "Use verdadeiro ou falso nesta opção.")
@@ -7551,7 +7801,7 @@ def aplicar_ajustes(body) -> dict:
         STORE.save_settings()
     if "voice_stt" in upd:
         _voice_cache["at"] = 0.0
-    if upd.keys() & {"correria", "itens", "bens", "consumiveis"}:  # grava ou apaga share/inventario/correria.json na hora (1.139.0: os novos)
+    if upd.keys() & {"correria", "itens", "bens", "consumiveis", "news", "news_pc", "ai"}:  # grava ou apaga share/inventario/correria.json na hora (1.139.0: os novos; 1.176.0: o App do computador)
         correria_publicar()
     if "ha_sensors" in upd or "ai" in upd or "news" in upd or "bens" in upd or "itens" in upd:  # cria ou tira os sensores na hora
         threading.Thread(target=publish_sensors if sensors_enabled() and ai_enabled() else remove_sensors, daemon=True).start()
@@ -7866,7 +8116,9 @@ INGRESS_PATH = re.compile(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}")
 NOVOS = (("item", "Item", "package", itens_enabled), ("bem", "Bem", "car", bens_enabled),
          ("consumivel", "Consumível", "droplet", consumiveis_enabled), ("comodo", "Cômodo", "door-open", itens_enabled),
          # 1.142.0 (o dono: "no correria no adicionar da parte de inventario, opção para adicionar item a venda"): o Pôr à venda
-         ("venda", "Item à venda", "tag", lambda: itens_enabled() or bens_enabled()))
+         ("venda", "Item à venda", "tag", lambda: itens_enabled() or bens_enabled()),
+         # 1.176.0 (o dono: "com opção de criar via correria no chat"): o Novo app de Opções › Apps do computador
+         ("app_pc", "App do computador", "monitor", lambda: pc_enabled()))
 
 
 def correria_novos() -> list:
@@ -8098,6 +8350,9 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/news/visto", r_news_seen),  # 1.68.0: abriu as novidades: deixam de ser novas
     ("POST", r"/api/news/apps/ler", r_news_apps_ler),
     ("POST", r"/api/news/apps/adicionar", r_news_apps_add),
+    ("POST", r"/api/news/pc", r_news_pc_add),  # 1.176.0: os apps do computador
+    ("POST", r"/api/news/pc/ler", r_news_pc_ler),
+    ("POST", r"/api/news/pc/adicionar", r_news_pc_adicionar),
     ("GET", r"/api/news/people", r_news_people),
     ("POST", r"/api/news/notify-test", r_news_notify_test),
     ("GET", r"/api/fipe", r_fipe),  # 1.114.0: a Tabela FIPE de um veículo

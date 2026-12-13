@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.176.0
+
+- **Apps do computador** nas Novidades: em Mais › Pesquisas da IA › Novidades, o cartão **Apps do computador**, ao lado dos Apps do celular. Adicione com **Novo app** (escreva o nome) ou **Encontrar com IA** (prints da tela ou nomes colados). **Conferir todos** confere todos; **Escolher quais**, só os marcados.
+- Liga em Mais › Configurações › Opções › Novidades › **Usar os apps do computador** (desligado de início). Embaixo da chave, **Seus apps**, com Ver novidades, Renomear e Apagar de cada um.
+- **Todas as novidades** e **Só apps** valem para os apps do celular e do computador.
+- No CorrerIA, o **Adicionar** tem **App do computador**, e a IA lista, adiciona, renomeia, apaga e confere esses apps.
+
 ## 1.175.1
 
 - O **Ir para o começo** fica bem no fim da tela, ou logo acima da barra de baixo do app. Antes ficava mais alto, com um vão embaixo.
