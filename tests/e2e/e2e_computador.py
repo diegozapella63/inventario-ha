@@ -131,6 +131,16 @@ async def body(r, p):
             saem = await pg.evaluate(fora)
             r.check(not saem, f"{tag} Configurações › {aba}: os botões dentro do cartão ({saem})")
             await r.shot(pg, f"config-{aba}-{w}")
+        # 1.176.3 (o dono: "configurações bugadas no inventaria"): todos fechados, cada linha com a altura do cartão e o vão de 18 px
+        # (antes, a grade esticava as linhas até a altura da tela)
+        await r.open(pg, "#/config/integracoes", "#mp")
+        await pg.click("#view .dobrar-tudo")
+        await pg.wait_for_timeout(400)
+        vaos = await pg.evaluate("""() => { const cs = [...document.querySelectorAll('#mp.cfg-pares > *')].filter(c => c.getClientRects().length)
+            .map(c => c.getBoundingClientRect()), ls = [...new Set(cs.map(r => Math.round(r.top)))].sort((a, b) => a - b);
+          return ls.slice(1).map((t, i) => t - Math.round(Math.max(...cs.filter(r => Math.round(r.top) === ls[i]).map(r => r.bottom)))); }""")
+        r.check(len(vaos) >= 1 and all(17 <= v <= 19 for v in vaos), f"{tag} Configurações fechadas: 18 px entre as linhas ({vaos})")
+        await pg.click("#view .dobrar-tudo")
         await ctx.close()
     await b.close()
 

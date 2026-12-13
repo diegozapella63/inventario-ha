@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.176.3
+
+- No computador, com os cartões das **Configurações** fechados, as linhas ficam juntas: antes sobrava um vão grande entre elas.
+
 ## 1.176.2
 
 - No aviso das novidades, saiu o «Escolha quem recebe» embaixo das pessoas: os botões já dizem.

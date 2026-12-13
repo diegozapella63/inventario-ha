@@ -1710,7 +1710,9 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
    em linhas de dois, como as Rondas do CorrerIA: os dois de uma linha com a altura do maior; um fechado fica só com o
    título; um sozinho (a busca) usa a largura toda */
 @media screen and (min-width: 1000px) {
-  .more-panel.cfg-pares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; margin-top: 22px; }
+  /* 1.176.3 (o dono, com o print dos cartões fechados: "configurações bugadas no inventaria"): o .more-panel tem a altura da tela
+     (min-height); sem o align-content, a grade esticava as linhas até ela, e entre os cartões fechados sobrava um vão */
+  .more-panel.cfg-pares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; align-content: start; margin-top: 22px; }
   .more-panel.cfg-pares > .panel, .more-panel.cfg-pares > .panel:first-child { margin: 0; }
   .more-panel.cfg-pares > .fechada { align-self: start; }
   .more-panel.cfg-pares.mos-um > * { grid-column: 1 / -1; }
