@@ -38,9 +38,10 @@ async def body(r, p):
             "Novo item: quantidade 1, valor e categoria vazios")
     r.eq(await pg.input_value("#f-room"), "sala", "sem cômodo usado antes, vem o primeiro da casa")
     await pg.wait_for_function("() => document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)
-    # 1.129.0 (o dono: "Tira esse salvar e adicionar outro"): só o Salvar item
-    r.check(await pg.locator('[data-ed="again"]').count() == 0 and txt(await pg.text_content('[data-ed="save"]')) == "Adicionar",
-            "no computador, o cursor já está no nome; só o botão Adicionar (1.129.0; 1.157.1)")
+    # 1.177.0 (o dono, com o do GerencIA: "Esse adicionar e abrir outro é muito legal, faz para todos os apps"): o item novo
+    # com o Adicionar e abrir outro (com contorno) ao lado do Adicionar
+    r.check(txt(await pg.text_content('[data-ed="again"]')) == "Adicionar e abrir outro" and txt(await pg.text_content('[data-ed="save"]')) == "Adicionar",
+            "no computador, o cursor já está no nome; o Adicionar e abrir outro e o Adicionar (1.177.0; 1.157.1)")
 
     # -- nome obrigatório
     await pg.click('[data-ed="save"]')

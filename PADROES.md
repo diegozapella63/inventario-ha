@@ -342,6 +342,14 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   O verde diz **Adicionar** quando a janela cria uma coisa nova (também a cópia de um Duplicar e o que a IA leu) e
   **Salvar** quando muda uma que já existe (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou
   adicionando, se não deve mostrar SALVAR"); nunca «Criar …», «Cadastrar» nem «Salvar …» numa janela que cria.
+- **Adicionar e abrir outro** (o dono, com o Novo investimento do GerencIA: "Esse adicionar e abrir outro é muito legal, faz
+  para todos os apps"): numa janela que cria uma coisa nova (a tarefa, o evento, o item, o bloco, o investimento, o quadro,
+  a ronda), o pé tem também o **Adicionar e abrir outro**, com contorno, à esquerda do **Adicionar** verde, os dois do mesmo
+  tamanho. Ele adiciona e deixa a janela aberta, limpa, com o que costuma se repetir de um para o outro (a lista, o cômodo,
+  o calendário, o dia, o tipo, o banco), e avisa «Adicionado. Pode adicionar o próximo.». A janela não fecha: nenhuma entrada
+  nova no histórico, e o Voltar continua certo. Não aparece ao editar, no Duplicar nem na janela que outro app abre (o
+  Adicionar do CorrerIA), que fecha ao salvar. Onde já se adiciona um atrás do outro sem janela (a lista do EconomIA, a busca
+  do OdisseIA), não precisa. No lançamento do GerencIA, ele se chama **Adicionar e lançar outro**.
 - Botões de ação na largura do cartão no celular (dois lado a lado dividem a linha); no computador, numa linha embaixo do
   texto, à direita, com 280 px cada (o dono: "Botões devem ter a mesma largura": os do quadro recuado também, alinhados
   pela direita com os do cartão) (o modelo é o **Adicionar na memória** do CorrerIA; o dono: "em nova linha mas à
@@ -499,7 +507,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   backup"): **Salvar**, **Cancelar**, **Apagar**, **Desfazer**, **Fechar**; **Nova <coisa>** (o + no fim da lista);
   **Criar backup**, **Ver backups**, **Ver versões**, **Restaurar**, **Escolher arquivo**, **Baixar CSV**, **Baixar JSON**,
   **Baixar ZIP**, **Apagar tudo**; **Selecionar**, **Alterar**, **Todos**; **Descartar** (sair sem salvar); **Adicionar na memória** (o botão da Memória da
-  IA, com o +); **Adicionar mais** (mais arquivos na Conversa); **Abrir tudo** e **Fechar tudo**. Uma palavra nova que vale em mais de um app entra nesta lista.
+  IA, com o +); **Adicionar mais** (mais arquivos na Conversa); **Adicionar e abrir outro**; **Abrir tudo** e **Fechar tudo**. Uma palavra nova que vale em mais de um app entra nesta lista.
 - O CorrerIA é descrito como os apps «no WhatsApp e em qualquer IA com MCP» (o dono: "serve para WhatsApp e qualquer
   agente com MCP, não só Claude e Gemini"): nada de citar uma IA pelo nome como se fosse a única.
 

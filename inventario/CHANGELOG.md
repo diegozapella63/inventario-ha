@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.177.0
+
+- No **Novo item** (e no novo bem e consumível), o **Adicionar e abrir outro**, com contorno, ao lado do **Adicionar**: adiciona e deixa a janela aberta, limpa, para o próximo, no mesmo cômodo, na mesma zona e na mesma categoria.
+
 ## 1.176.3
 
 - No computador, com os cartões das **Configurações** fechados, as linhas ficam juntas: antes sobrava um vão grande entre elas.

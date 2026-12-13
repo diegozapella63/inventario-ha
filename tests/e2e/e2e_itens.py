@@ -89,10 +89,11 @@ async def body(r, p):
     toast = await pg.text_content(".toast")
     r.check("Item adicionado" in toast, f"aviso com Ver ({toast.strip()})")
 
-    # 1.129.0 (o dono: "Tira esse salvar e adicionar outro"): o item novo só com o Salvar item
+    # 1.177.0 (o dono: "Esse adicionar e abrir outro é muito legal, faz para todos os apps"): o item novo com ele (o que ele
+    # faz, o e2e_cob_editor confere)
     await e2e_lib.adicionar(pg)
     await pg.wait_for_selector("#f-name")
-    r.eq(await pg.locator('[data-ed="again"]').count(), 0, "1.129.0: sem o Salvar e adicionar outro")
+    r.eq(await pg.locator('[data-ed="again"]').count(), 1, "1.177.0: com o Adicionar e abrir outro")
     await pg.fill("#f-name", "rascunho")
     await pg.go_back()
     # 1.121.0 (o PADROES.md, «Mudanças sem salvar»): a pergunta «Salvar as mudanças?», com Descartar e Salvar; tocar fora

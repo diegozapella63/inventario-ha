@@ -109,11 +109,11 @@ async def body(r, p):
         const v = T.D.items.find((i) => i.name === 'Vaso Exemplo'); res.push(v && v.value, v && v.qty, v && v.zone);
         await acao(300); res.push(location.hash.startsWith('#/i/'));
         location.hash = '#/'; await dorme(250);
-        T.openEditor({ room: it('a').room }); await dorme(150); campo('name', 'Copo Exemplo'); injeta('again'); await ed('again', 50); await ate(() => ultimo() === 'Copo Exemplo adicionado');
+        T.openEditor({ room: it('a').room }); await dorme(150); campo('name', 'Copo Exemplo'); await ed('again', 50); await ate(() => ultimo() === 'Adicionado. Pode adicionar o próximo.');
         res.push(ultimo(), topo().querySelector('#f-name').value); await ed('cancel', 100);
         return res"""), ["Zona Exemplo", True, True, "Escreva o nome do item para buscar a foto.", "Dê um nome ao item.",
                          "Use só números, como 1200 ou 1.200,50.", "Item adicionado", 1200.5, "1", "Zona Exemplo", True,
-                         "Copo Exemplo adicionado", ""],
+                         "Adicionado. Pode adicionar o próximo.", ""],
          "um item novo: o cômodo que não há, a zona, os erros, o Ver e o salvar e adicionar outro")
 
     # -- os arquivos que não são foto, as 12 fotos, a leitura da IA e a foto da internet

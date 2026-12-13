@@ -6752,6 +6752,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // 1.157.1 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando, se não deve mostrar
     // SALVAR"): o novo e o duplicado com o Adicionar; o que já existe, com o Salvar (o ícone volta junto depois do Salvando)
     const saveLbl = F.id ? `${ic("check")}Salvar` : `${ic("plus")}Adicionar`;
+    // 1.177.0 (o dono, com o Adicionar e abrir outro do GerencIA: "Esse adicionar e abrir outro é muito legal, faz para todos os
+    // apps"; o «Salvar e adicionar outro» da 1.129.0 tinha saído): no item novo (não no Duplicar nem na janela de outro app, que
+    // fecha ao salvar), o botão com contorno ao lado do Adicionar; o save(true) adiciona e deixa a janela limpa, no mesmo cômodo,
+    // na mesma zona e na mesma categoria
+    const outro = !item && !dup && !JANELA;
     const otherCat = BENS_GROUPS.some(([k]) => k && k === F.cat) ? "outros" : F.cat || "outros"; // Outro guarda a categoria de um item que veio de um cômodo
     const tipoBtns = () => BENS_GROUPS.map(([k, name]) => { const on = (k || "") === bensGroup(F); return `<button type="button" data-ed="tipo" data-v="${k}" aria-pressed="${on}">${ic({ imoveis: "home", veiculos: "car" }[k] || "gem", "sm")}${{ imoveis: "Imóvel", veiculos: "Veículo" }[k] || "Outro"}</button>`; }).join("");
     // 1.82.0: a duração estimada de um consumível: os atalhos (e a de agora, se for outra, como a que veio do CorrerIA)
@@ -6813,9 +6818,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <div class="formerr" data-slot="formerr" hidden></div>
           </div>
         </form>
-        <div class="dlg-f ${F.id ? "pe-apagar" : "so-salvar"}">
+        <div class="dlg-f ${F.id ? "pe-apagar" : outro ? "dois-pe" : "so-salvar"}">
           ${F.id ? `<button type="button" class="btn danger so-ic" data-ed="delete" aria-label="Apagar" title="Apagar">${ic("trash")}</button>`
-            : ""}${"" /* 1.129.0 (o dono: "Tira esse salvar e adicionar outro"): o item novo só com o Salvar, na largura da janela */}
+            : ""}${outro ? `<button type="button" class="btn outro" data-ed="again">${ic("plus")}Adicionar e abrir outro</button>` : ""}
           <button type="button" class="btn primary" data-ed="save">${saveLbl}</button>
         </div></div>`,
       guard: guardaPor(() => F.dirty, () => save(false)),
@@ -7043,10 +7048,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         LS.set("lastRoom", res.item.room); if (zonesOn()) LS.set("lastZone:" + res.item.room, res.item.zone || "");
         refreshAll();
         if (again) {
-          Object.assign(F, { name: "", details: "", qty: "1", value: "", flag: "", warranty: "", photos: [], photoSrc: {}, source: "manual", hint: "", dirty: false });
+          Object.assign(F, { name: "", details: "", qty: "1", value: "", flag: "", warranty: "", fipe: "", photos: [], photoSrc: {}, source: "manual", hint: "", dirty: false });
           fill(); renderPhotos();
+          const corpo = $(".dlg-b", dlg); if (corpo) corpo.scrollTop = 0;
           form.name.focus();
-          toast(`${res.item.name} adicionado`);
+          toast("Adicionado. Pode adicionar o próximo.");
         } else {
           F.dirty = false;
           requestClose(entry, { force: true });

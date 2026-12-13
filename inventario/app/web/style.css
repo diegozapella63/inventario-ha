@@ -978,6 +978,9 @@ dialog[open]::backdrop { opacity: 1; }
 /* 1.150.3 (o dono, na janela da categoria: "não seria o botão de apagar sem label na esquerda e o botão de salvar ocupando a
    largura?"): com o Apagar, só a lixeira à esquerda e o Salvar no resto da largura, como nos outros apps (sem o Cancelar: o X
    e o Voltar fecham) */
+/* 1.177.0: o Adicionar e abrir outro (com contorno) e o Adicionar, do mesmo tamanho, lado a lado */
+.dlg-f.dois-pe { display: grid; grid-template-columns: 1fr 1fr; }
+.dlg-f.dois-pe > .btn { min-width: 0; justify-content: center; }
 .dlg-f.pe-apagar { display: grid; grid-template-columns: 58px 1fr; }
 .dlg-f.pe-apagar > .grow, .dlg-f.pe-apagar > [data-ed="cancel"], .dlg-f.pe-apagar > [data-re="cancel"] { display: none; }
 .dlg-f.pe-apagar > .btn { min-width: 0; justify-content: center; }
