@@ -355,8 +355,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   nova no histórico, e o Voltar continua certo. Não aparece ao editar nem no Duplicar. Na janela que outro app abre (o
   Adicionar do CorrerIA) ele também aparece (o dono: "Cadê os adicionar e abrir outra? Tem um monte de lugar faltando"):
   avisa `adicionado` à página em volta, e a janela fica aberta, limpa; o **Adicionar** fecha como sempre. Vale em toda
-  janela que cria (também a nova categoria, o novo cômodo, a nova pessoa). Onde já se adiciona um atrás do outro sem janela (a lista do EconomIA, a busca
-  do OdisseIA), não precisa. No lançamento do GerencIA, ele se chama **Adicionar e lançar outro**.
+  janela que cria (também a nova categoria, o novo cômodo, a nova pessoa). Onde já se adiciona um atrás do outro sem janela (a busca do
+  OdisseIA, com o Quero ver e o Já vi em cada capa), não precisa. No lançamento do GerencIA, ele se chama **Adicionar e lançar outro**.
 - Botões de ação na largura do cartão no celular (dois lado a lado dividem a linha); no computador, numa linha embaixo do
   texto, à direita, com 280 px cada (o dono: "Botões devem ter a mesma largura": os do quadro recuado também, alinhados
   pela direita com os do cartão) (o modelo é o **Adicionar na memória** do CorrerIA; o dono: "em nova linha mas à
