@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.179.2
+
+- A foto de cada consumível também aparece na **Reposição** do EconomIA (a partir do EconomIA 1.109.0).
+
 ## 1.179.1
 
 - O **App do computador** saiu do **Adicionar** do CorrerIA (pela conversa com a IA, os apps do computador continuam).

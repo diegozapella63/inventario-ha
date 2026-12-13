@@ -8455,7 +8455,8 @@ def r_integracao_consumiveis(h, query):
         # 1.82.0: sem quantidade (um consumível não tem mais); a duração estimada, em dias (0: sem), para o A cada do EconomIA
         out = [{"id": it["id"], "nome": (it.get("name") or "")[:120], "categoria": STORE.cat_of(it),
                 "duracao_dias": clean_dur(it.get("dur")), "duracao": dur_text(it.get("dur")), "dura_ate": dur_until(it), "para_que_serve": " ".join(str(it.get("details") or "").split())[:240],
-                **({"comodo": used_in(it)[0]["name"], "comodos": [r["name"] for r in used_in(it)]} if used_in(it) else {})} for it in items]  # 1.88.0: o cômodo onde se usa
+                **({"comodo": used_in(it)[0]["name"], "comodos": [r["name"] for r in used_in(it)]} if used_in(it) else {}),
+                **({"foto": True} if capa_miniatura(it) else {})} for it in items]  # 1.88.0: o cômodo onde se usa; 1.179.2: tem foto
         # 1.178.0: o Amei e o Odiei, também dos arquivados (o EconomIA mostra na lista de compras e compara o preço)
         com = [it for it in STORE.data["items"] if room and it.get("room") == room["id"] and it.get("id") and clean_gosto(it.get("gosto"))]
         com.sort(key=lambda it: (bool(it.get("archived")), (it.get("name") or "").lower()))
@@ -8466,6 +8467,28 @@ def r_integracao_consumiveis(h, query):
                    for o in STORE.odiados()] if consumiveis_enabled() else []
     # desligado, nada para os outros apps (nem os gostos)
     h.send_json({"versao": VERSION, "ligado": consumiveis_enabled(), "consumiveis": out[:500], **({"gostos": gostos[:500], "odiados": odiados} if consumiveis_enabled() else {})})
+
+
+def capa_miniatura(it):
+    """1.179.2: o arquivo da miniatura da capa (a primeira foto, a da linha) de um item, em thumbs/ ou, sem ela, a foto; só JPEG.
+    None sem foto."""
+    f = ((it or {}).get("photos") or [None])[0]
+    if not (isinstance(f, str) and SAFE_FILE.fullmatch(f) and f.lower().endswith((".jpg", ".jpeg"))):
+        return None
+    return next((p for p in (os.path.join(THUMBS_DIR, f), os.path.join(PHOTOS_DIR, f)) if os.path.isfile(p)), None)
+
+
+def r_integracao_consumivel_foto(h, iid, query):
+    """1.179.2 (o dono, na Reposição do EconomIA: "Se tem a foto você mostra aqui?"): a miniatura da capa de um consumível (o
+    `foto: true` da lista), para a linha da Reposição. O EconomIA pede com a chave, guarda e mostra pela rota dele: o navegador
+    nunca chega aqui. Só leitura; só com Usar consumíveis ligado; sem foto (ou outro item), 404."""
+    with STORE.lock:
+        room = STORE.consumiveis_room() if consumiveis_enabled() else None
+        it = next((i for i in STORE.data["items"] if room and i.get("room") == room["id"] and i.get("id") == iid), None)
+        p = capa_miniatura(it)
+    if not p:
+        raise ApiError(404, "Consumível sem foto.")
+    h.send_file(p, ctype="image/jpeg", cache="private, max-age=3600")
 
 
 def r_integracao_comprado(h, query):
@@ -8507,6 +8530,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/integracao/itens", r_integracao_itens),
     ("GET", r"/api/integracao/consumiveis", r_integracao_consumiveis),
     ("POST", r"/api/integracao/consumiveis/comprado", r_integracao_comprado),
+    ("GET", r"/api/integracao/consumiveis/([A-Za-z0-9_-]+)/foto", r_integracao_consumivel_foto),  # 1.179.2: a foto na Reposição do EconomIA
     ("GET", r"/api/integracao/ferramentas", r_ferramentas_lista),
     ("POST", r"/api/integracao/ferramentas", r_ferramentas_usar),
     ("POST", r"/api/items", r_item_create),

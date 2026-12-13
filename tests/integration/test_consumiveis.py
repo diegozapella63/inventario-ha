@@ -2,9 +2,10 @@
 consumível nela, a leitura por IA (simulada), o que os outros apps leem (nunca os consumíveis; sem os itens da casa, só
 os bens), o relatório em PDF e a regra de pelo menos um tipo ligado."""
 import json
+import os
 import unittest
 
-from _boot import ServerCase
+from _boot import ServerCase, b64, helpers
 
 
 class Consumiveis(ServerCase):
@@ -94,6 +95,37 @@ class Consumiveis(ServerCase):
         self.assertIn(it["id"], [i["id"] for i in self.app.data()["items"]], "desligado: continua guardado")
         self.assertEqual(self.app.get("api/integracao/consumiveis", headers=self.chave())[2], {"versao": self.app.get("api/health")[2]["version"], "ligado": False, "consumiveis": []}, "desligado: nenhum para os outros apps")
         self.assertEqual(self.app.post("api/rooms", {"kind": "consumiveis"})[0], 409)
+
+    def test_a_foto_do_consumivel_para_o_economia(self):
+        """1.179.2 (o dono, na Reposição do EconomIA: "Se tem a foto você mostra aqui?"): a lista diz `foto: true` e a rota dá
+        a miniatura da capa, com a chave, só dos consumíveis. Fotos da casa de teste (ilustradas); nomes inventados."""
+        self.app.ok("PUT", "api/settings", {"consumiveis": True})
+        self.app.ok("POST", "api/rooms", {"kind": "consumiveis"})
+        mini, cheia = helpers.jpeg(), helpers.fixture_photo("sala-1.jpg")
+        self.assertNotEqual(mini, cheia)
+        foto = self.app.ok("POST", "api/photos", {"full": b64(cheia), "thumb": b64(mini)})["file"]
+        com = self.app.ok("POST", "api/items", {"room": "consumiveis", "name": "Sabão Coral", "photos": [foto]})["item"]
+        sem = self.app.ok("POST", "api/items", {"room": "consumiveis", "name": "Ração Rex"})["item"]
+        self.addCleanup(lambda: [self.app.ok("DELETE", f"api/items/{i['id']}") for i in (com, sem)])  # o servidor é da classe
+        lista = {c["nome"]: c for c in self.app.get("api/integracao/consumiveis", headers=self.chave())[2]["consumiveis"]}
+        self.assertEqual((lista["Sabão Coral"].get("foto"), "foto" in lista["Ração Rex"]), (True, False), "o foto: true só com foto")
+        url = lambda it: f"api/integracao/consumiveis/{it['id']}/foto"
+        st, hd, corpo = self.app.get(url(com), headers=self.chave())
+        self.assertEqual((st, hd["Content-Type"], corpo), (200, "image/jpeg", mini), "a miniatura, não a foto cheia")
+        self.assertEqual(self.app.get(url(com))[0], 401, "só com a chave")
+        self.assertEqual(self.app.post(url(com), {}, headers=self.chave())[0], 404, "só leitura")
+        self.assertEqual(self.app.get(url(sem), headers=self.chave())[0], 404, "sem foto")
+        comum = next(i for i in self.app.data()["items"] if i.get("photos") and i.get("room") != "consumiveis")
+        self.assertEqual(self.app.get(url(comum), headers=self.chave())[0], 404, "um item da casa não sai por aqui")
+        # sem a miniatura no disco, a foto; uma foto que não é JPEG não vai
+        os.remove(self.app.path("data", "thumbs", foto))
+        self.assertEqual(self.app.get(url(com), headers=self.chave())[2], cheia)
+        helpers.write_file(self.app.path("data", "photos", "imagem.png"), b"\x89PNG" + b"0" * 200)
+        self.app.ok("PUT", f"api/items/{com['id']}", {"photos": ["imagem.png"]})
+        self.assertEqual(self.app.get(url(com), headers=self.chave())[0], 404)
+        self.app.ok("PUT", f"api/items/{com['id']}", {"photos": [foto]})
+        self.app.ok("PUT", "api/settings", {"consumiveis": False})
+        self.assertEqual(self.app.get(url(com), headers=self.chave())[0], 404, "desligado: nada para os outros apps")
 
     def test_substituir_pela_mensagem_ou_pela_foto(self):
         """1.161.0: o Substituir lê o produto novo (a IA simulada), sem gravar nada, e o Substituir leva o que ela leu."""
