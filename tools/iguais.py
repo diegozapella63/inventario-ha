@@ -87,7 +87,7 @@ GRUPOS = [
     ("o PDF do relatório, com os ícones da tela (Node)", _lib("pdf.js")),
     ("o teste dos ícones no PDF (Node)", [f"{r}/tests/pdf-icones.test.mjs" for r in LIT]),
     ("o PDF do relatório, com os ícones da tela (Python)", ["correria-ha/correria/app/pdf.py", "gerencia-ha/gerencia/app/pdf.py",
-                                                         "inventario-ha/inventario/app/pdf.py"]),
+                                                         "inventario-ha/inventario/app/pdf.py", "odisseia/odisseia/app/pdf.py"]),
     ("a fala para texto do Home Assistant (Python, a do CorrerIA)", ["correria-ha/correria/app/fala.py", "odisseia/odisseia/app/fala.py"]),
     ("o Uso da IA (Python, o do CorrerIA)", ["correria-ha/correria/app/uso.py", "odisseia/odisseia/app/uso.py"]),
     ("o Falar e o WebSocket do Home Assistant (Python)", ["gerencia-ha/gerencia/app/voz.py", "economia-ha/economia/app/voz.py"]),
