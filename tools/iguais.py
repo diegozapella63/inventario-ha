@@ -70,6 +70,8 @@ GRUPOS = [
     ("a API do Home Assistant (Node)", _lib("ha.js")),
     ("o Uso da IA (o servidor)", _lib("usage.js")),
     ("os celulares de cada pessoa", _lib("phones.js", ("resolvia-ha", "cronologia-ha"))),
+    ("os feriados nacionais, a conta sem internet (Node)", _lib("feriados.js", ("resolvia-ha", "cronologia-ha"))),
+    ("os feriados nacionais da BrasilAPI, guardados por ano (Node)", _lib("feriados-api.js", ("resolvia-ha", "cronologia-ha"))),
     ("a ligação com o CorrerIA e o integracao.json (Node)", _lib("correria.js")),
     ("as fotos e o PDF que vão para a IA (Node)", _lib("anexos.js")),
     ("a Memória da IA, de todos os apps (Node)", _lib("memoria-ia.js")),
