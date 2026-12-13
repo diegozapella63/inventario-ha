@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.178.0
+
+- Nos **Consumíveis**, o **Amei** e o **Odiei**: o coração na linha marca o que vocês amam; na ficha, **Vocês gostaram?** tem o **Amei** e o **Odiei** e pergunta o porquê. Outro toque tira, com o **Desfazer**. O filtro ganhou **Amados** e **Odiados**.
+- **Mais › Amados e odiados**: os consumíveis amados e os odiados por categoria, também os arquivados, cada um com o porquê. Nos **Odiados**, também as **marcas e os produtos** que vocês odeiam e não estão no inventário: o EconomIA nunca sugere uma oferta com eles, e a IA também não.
+- No **Substituir**, o porquê do amado ou do odiado aparece antes da troca, e os arquivados amados têm o coração.
+- Pelo CorrerIA: marcar um consumível como amado ou odiado, odiar uma marca ou um produto e ver os amados e os odiados.
+
 ## 1.177.0
 
 - No **Novo item** (e no novo bem e consumível), o **Adicionar e abrir outro**, com contorno, ao lado do **Adicionar**: adiciona e deixa a janela aberta, limpa, para o próximo, no mesmo cômodo, na mesma zona e na mesma categoria.

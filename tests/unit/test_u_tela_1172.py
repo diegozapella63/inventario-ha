@@ -19,7 +19,7 @@ class Tela1172(unittest.TestCase):
     def setUp(self):
         self.js = ler("app.js")
         self.css = ler("style.css")
-        self.row = self.js[self.js.index("function itemRow"):self.js.index("function itemRow") + 6000]
+        self.row = self.js[self.js.index("function itemRow"):self.js.index("function itemRow") + 9000]
 
     def test_texto_menos_e_mais_lado_a_lado(self):
         # 1.174.2: a data (o ivBtn) vai para a linha do nome; o − e o + continuam lado a lado, nos botões de baixo

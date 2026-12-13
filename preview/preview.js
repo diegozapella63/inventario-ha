@@ -169,6 +169,37 @@
       d.sold = (d.sold || []).filter((x) => x.id !== v.id).concat([v]);
       return { sold: clone(v), recebido: false, erro_gerencia: "", rev: bump() };
     }
+    // 1.178.0: o Amei e o Odiei de um consumível, e as marcas e os produtos odiados, como o servidor
+    if ((m = path.match(/^api\/items\/([^/]+)\/gosto$/)) && method === "POST") {
+      const it = d.items.find((i) => i.id === decodeURIComponent(m[1]));
+      if (!it) fail("Este item não existe mais.", 404);
+      if (!isCons(d, it.room)) fail("Só um consumível tem o Amei e o Odiei.");
+      const v = body.gosto, antes = it.gosto || {};
+      if (!v) delete it.gosto;
+      else if (v !== "amei" && v !== "odiei") fail('gosto vale "amei", "odiei" ou "" (tira).');
+      else {
+        const por = "porque" in body ? String(body.porque || "").trim() : antes.v === v ? antes.por || "" : "";
+        it.gosto = { v, at: body.at || (antes.v === v && antes.at) || now(), ...(por ? { por } : {}), ...(body.by ? { by: body.by } : {}) };
+      }
+      it.updatedAt = now();
+      return { item: clone(it), rev: bump() };
+    }
+    if (path === "api/odiados" && method === "POST") {
+      if (body.tipo !== "marca" && body.tipo !== "produto") fail('tipo vale "marca" ou "produto".');
+      const nome = String(body.nome || "").replace(/\s+/g, " ").trim();
+      if (!nome) fail("Preencha o campo nome.");
+      d.odiados = d.odiados || [];
+      let o = d.odiados.find((x) => x.tipo === body.tipo && foldName(x.nome) === foldName(nome));
+      if (!o) { o = { id: body.id || `od-${Math.random().toString(16).slice(2, 10)}`, tipo: body.tipo, nome, at: body.at || now(), ...(body.by ? { by: body.by } : {}) }; d.odiados.push(o); }
+      if ("porque" in body) { if (String(body.porque || "").trim()) o.por = String(body.porque).trim(); else delete o.por; }
+      return { odiado: clone(o), rev: bump() };
+    }
+    if ((m = path.match(/^api\/odiados\/([^/]+)$/)) && method === "DELETE") {
+      const o = (d.odiados || []).find((x) => x.id === decodeURIComponent(m[1]));
+      if (!o) fail("Esta marca ou produto não está mais nos odiados.", 404);
+      d.odiados = d.odiados.filter((x) => x !== o);
+      return { odiado: clone(o), rev: bump() };
+    }
     // 1.157.0: Arquivar e Substituir (os consumíveis), como o servidor
     if ((m = path.match(/^api\/items\/([^/]+)\/(archive|substitute)$/)) && method === "POST") {
       const consDe = (id) => { const x = d.items.find((i) => i.id === id); if (!x) fail("Este item não existe mais.", 404); if (!isCons(d, x.room)) fail("Só os consumíveis vão para os arquivados."); return x; };

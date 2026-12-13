@@ -77,9 +77,17 @@ if (JANELA) {
   // 1.155.0 (o dono, nos Consumíveis: "criar parte de filtros e adicionar: Vencendo esta semana, vencendo este mês, vencendo
   // mês que vem"): de hoje até o domingo, de hoje até o fim do mês (com esta semana) e o mês que vem inteiro; o que já acabou
   // fica fora dos três
-  const VENCE_FILTRO = [["", "Todos", "drop"], ["semana", "Vence esta semana", "clock"], ["mes", "Vence este mês", "calendar"], ["proximo", "Vence mês que vem", "calendar"]];
+  // 1.178.0: e os Amados e os Odiados (o coração da linha e o Vocês gostaram? da ficha)
+  const VENCE_FILTRO = [["", "Todos", "drop"], ["semana", "Vence esta semana", "clock"], ["mes", "Vence este mês", "calendar"], ["proximo", "Vence mês que vem", "calendar"],
+    ["amei", "Amados", "heart"], ["odiei", "Odiados", "thumbs-down"]];
+  // 1.178.0 (o dono: "Nos consumíveis poder indicar com amei em um consumível… e também poder registrar porque gostamos"):
+  // o gosto de um consumível, {v: "amei" ou "odiei", por, at, by}
+  const GOSTO_NOME = { amei: "Amei", odiei: "Odiei" };
+  const amadosVer = () => (LS.get("amados-ver", "amei") === "odiei" ? "odiei" : "amei"); // o que a tela Amados e odiados mostra
+  const gostoDe = (it) => (it && it.gosto && GOSTO_NOME[it.gosto.v] ? it.gosto : null);
   function venceNo(it, f, hoje = new Date()) {
     if (!f) return true;
+    if (GOSTO_NOME[f]) return (gostoDe(it) || {}).v === f;
     const d = durData(it);
     if (!d) return false;
     const h = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
@@ -249,7 +257,7 @@ function recusar(campo, win = window) {
   const ALL_TABS = [["integracoes", "Integrações", "plug"], ["dados", "Dados", "archive"], ["aparencia", "Aparência", "palette"], ["opcoes", "Opções", "toggle"]];
   const moreTabs = () => ALL_TABS;
   const moreTab = (t) => (ALL_TABS.some(([k]) => k === t) ? t : ALL_TABS[0][0]);
-  const IN_MORE = ["menu", "rooms", "itens", "bens", "cons", "vendas", "charts", "news", "cats", "data", "report", "about"]; // telas que ficam embaixo de Mais
+  const IN_MORE = ["menu", "rooms", "itens", "bens", "cons", "amados", "vendas", "charts", "news", "cats", "data", "report", "about"]; // telas que ficam embaixo de Mais
   function applyAccent(a) {
     if (a === ACCENT0) delete document.documentElement.dataset.accent;
     else document.documentElement.dataset.accent = a;
@@ -477,6 +485,7 @@ function recusar(campo, win = window) {
       correriaUso: d.correria_uso || null, gerencia: d.gerencia || null, resolvia: d.resolvia === true, resolviaTela: d.resolvia_tela || null, cronologiaTela: d.cronologia_tela || null, economia: d.economia === true,
       memoria: d.memoria === true, memoriaPainel: d.memoria_painel || null, memoriaTela: d.memoria_tela || null, atalho: d.atalho || null,
       sold: d.sold || [], gerenciaRecebe: d.gerencia_recebe === true, // 1.115.0: Vendas
+      odiados: Array.isArray(d.odiados) ? d.odiados : [], // 1.178.0: as marcas e os produtos odiados
     });
     applyCats(d.cats, d.consCats || null);
     derive();
@@ -974,6 +983,7 @@ function recusar(campo, win = window) {
       case "bens": return bensOn() ? { name: "bens", q } : { name: "menu" }; // bens desligados: o menu Mais
       case "consumiveis": return consOn() ? { name: "cons", q } : { name: "menu" };
       case "vendas": return { name: "vendas", q }; // 1.115.0
+      case "amados": return consOn() ? { name: "amados", q } : { name: "menu" }; // 1.178.0
       case "i": return { name: "item", id: parts[1], q };
       case "buscar": return { name: "search", q };
       case "itens": return itensOn() ? { name: "itens", q: { ...q, tipo: "casa" } } : { name: mainTab(), q }; // 1.155.0
@@ -1017,6 +1027,7 @@ function recusar(campo, win = window) {
       case "bens": return "#/bens";
       case "cons": return "#/consumiveis";
       case "vendas": return "#/vendas";
+      case "amados": return "#/amados";
       case "about": return "#/sobre";
       case "data": { const t = moreTab(r.tab); return t === ALL_TABS[0][0] ? "#/config" : `#/config/${t}`; }
       default: return "#/";
@@ -1102,13 +1113,13 @@ function recusar(campo, win = window) {
 
   function viewTitle(r) {
     if (r.name === "room") return D.roomById.get(r.id)?.name || "Cômodo";
-    return { home: "Agora", search: "Buscar", itens: "Itens", rooms: "Cômodos", report: "Relatório do inventário", menu: "Mais", bens: "Bens", cons: "Consumíveis", vendas: "Vendas", charts: "Gráficos", news: "Pesquisas da IA", cats: "Categorias", data: "Configurações", about: "Sobre" }[r.name] || "InventarIA";
+    return { home: "Agora", search: "Buscar", itens: "Itens", rooms: "Cômodos", report: "Relatório do inventário", menu: "Mais", bens: "Bens", cons: "Consumíveis", amados: "Amados e odiados", vendas: "Vendas", charts: "Gráficos", news: "Pesquisas da IA", cats: "Categorias", data: "Configurações", about: "Sobre" }[r.name] || "InventarIA";
   }
   // Topo de cada tela, igual nos apps da família (EconomIA, ResolvIA): nome do app com "IA" na cor
   // do app, saudação ao usuário do Home Assistant e o título grande da tela.
   // 1.59.1: o título de cada tela com o ícone (o mesmo da linha do Mais ou da aba de baixo), como as seções
-  const PAGE_IC = { home: "clock", search: "search", itens: "package", rooms: "rooms", menu: "more", bens: "home", cons: "drop", vendas: "tag", charts: "bars", news: "spark", cats: "grid", data: "gear", about: "info", report: "report" };
-  const TAB_OF = { home: "home", search: "search", itens: "data", rooms: "rooms", room: "rooms", menu: "data", bens: "data", cons: "data", vendas: "data", charts: "data", news: "data", cats: "data", data: "data", report: "data", about: "data" };
+  const PAGE_IC = { home: "clock", search: "search", itens: "package", rooms: "rooms", menu: "more", bens: "home", cons: "drop", amados: "heart", vendas: "tag", charts: "bars", news: "spark", cats: "grid", data: "gear", about: "info", report: "report" };
+  const TAB_OF = { home: "home", search: "search", itens: "data", rooms: "rooms", room: "rooms", menu: "data", bens: "data", cons: "data", amados: "data", vendas: "data", charts: "data", news: "data", cats: "data", data: "data", report: "data", about: "data" };
   const inMore = (name) => IN_MORE.includes(name) && name !== mainTab(); // a tela do tipo que está na aba não fica embaixo do Mais
   function renderTop() {
     const el = $("#topbar");
@@ -1124,7 +1135,8 @@ function recusar(campo, win = window) {
     // categoria; em Cômodos, um cômodo; em Vendas, pôr à venda. No computador não há o + da barra, e desde a 1.122.1 a lista
     // da casa não tem o Nova categoria no fim: sem isto, não havia como criar uma categoria com o mouse
     const topAdd = r.name === "cats" ? ["cat-new", "Nova categoria", itensOn() || bensOn() ? "" : "consumiveis"]
-      : r.name === "rooms" && itensOn() ? ["room-new", "Novo cômodo", ""] : r.name === "vendas" ? ["venda-escolher", "Pôr à venda", ""] : null;
+      : r.name === "rooms" && itensOn() ? ["room-new", "Novo cômodo", ""] : r.name === "vendas" ? ["venda-escolher", "Pôr à venda", ""]
+      : r.name === "amados" ? (amadosVer() === "odiei" ? ["odiar-nova", "Odiar marca ou produto", ""] : ["add-menu", "Adicionar consumível", ""]) : null; // 1.178.0
     // 1.122.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): sem a linha
     // embaixo do título
     el.innerHTML = `
@@ -1150,7 +1162,7 @@ function recusar(campo, win = window) {
       if (a.dataset.tab === cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     const add = $(".tabbar .tab-add");
-    if (add) add.setAttribute("aria-label", r.name === "rooms" && itensOn() ? "Novo cômodo" : r.name === "cats" ? "Nova categoria" : r.name === "vendas" ? "Pôr à venda" : "Adicionar");
+    if (add) add.setAttribute("aria-label", r.name === "rooms" && itensOn() ? "Novo cômodo" : r.name === "cats" ? "Nova categoria" : r.name === "vendas" ? "Pôr à venda" : r.name === "amados" && amadosVer() === "odiei" ? "Odiar marca ou produto" : "Adicionar");
   }
 
   // ------------------------------------------------------------------ renderização das telas
@@ -1252,6 +1264,7 @@ function recusar(campo, win = window) {
         case "bens": html = viewBens(); break;
         case "cons": html = viewCons(); break;
         case "vendas": html = viewVendas(); break;
+        case "amados": html = viewAmados(); break; // 1.178.0
         case "data": html = viewData(); break;
         case "about": html = viewAbout(); break;
         default: html = viewHome();
@@ -1356,12 +1369,18 @@ function recusar(campo, win = window) {
     else if (mode === "cons" || (mode === "bens" && isCons(it.room))) where = `${pontoCat(CCAT[it.cat] ? it.cat : "c-outros")}${esc([CCAT[it.cat] || "Outros", usadoNomes(it)].filter(Boolean).join(" · "))}`;
     else if (mode === "bens") where = `${pontoCat(CAT[it.cat] ? it.cat : "outros")}${esc(CAT[it.cat] || "Outros")}`;
     else if (mode === "venda") where = esc([room?.name, (it.sale || {}).note].filter(Boolean).join(" · "));
+    else if (mode === "gosto") where = ""; // 1.178.0: Mais › Amados: o porquê numa linha dele, embaixo (no celular, o .z some)
     else where = hl([room?.name, zonesOn() ? it.zone : ""].filter(Boolean).join(", "), toks);
     const qty = qtyClean(it.qty);
+    // 1.178.0: a etiqueta do Odiei; a do Amei, onde a linha não tem o coração (os arquivados, a busca)
+    const g = isCons(it.room) && mode !== "gosto" ? gostoDe(it) : null;
+    const gTag = (g && !(acoes && g.v === "amei" && pick === null) ? `<span class="gosto-tag ${g.v}">${ic(g.v === "amei" ? "heart" : "thumbs-down", "sm")}${GOSTO_NOME[g.v]}</span>` : "")
+      + (mode === "gosto" && it.archived ? `<span class="arq-tag">Arquivado</span>` : "");
+    const porL = mode === "gosto" && (gostoDe(it) || {}).por ? `<span class="gosto-por-l">${esc(gostoDe(it).por)}</span>` : "";
     const thumb = ph ? `<img class="thumb" src="${esc(src(ph))}" alt="" loading="lazy" decoding="async" width="56" height="56">` : `<span class="thumb">${ic("tag")}</span>`;
     const head = `${pick === null ? thumb : `<span class="tw">${thumb}<span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span>`}
       <span class="ib"><span class="nm">${hl(it.name, toks)}</span>
-        <span class="meta"><span class="mt soft">${esc(tagOf(it))}</span>${it.sale && mode !== "venda" ? `<span class="venda-tag">À venda</span>` : ""}${where ? `<span class="z">${where}</span>` : ""}</span></span>`;
+        <span class="meta"><span class="mt soft">${esc(tagOf(it))}</span>${it.sale && mode !== "venda" ? `<span class="venda-tag">À venda</span>` : ""}${gTag}${where ? `<span class="z">${where}</span>` : ""}</span>${porL}</span>`;
     const cons = isCons(it.room);
     const iv = cons ? durIv(it) // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
       : mode === "venda" // 1.115.0: em Vendas, o preço pedido (sem ele, o valor gravado)
@@ -1381,8 +1400,10 @@ function recusar(campo, win = window) {
     if (cons) {
       const subst = bt("item-substituir", "swap", "Substituir", " ia-subst so-ic");
       const naL = NA_LISTA.has(it.id); // 1.169.0: o carrinho diz se está na lista (e o toque tira)
-      const compra = S.economia ? bt("linha-compra", "cart", naL ? "Tirar da lista de compras" : "Pôr na lista de compras", ` ia-compra so-ic${naL ? " na-lista" : ""}`)
-        .replace("<button ", `<button aria-pressed="${naL}" `) : "";
+      const compra = (S.economia ? bt("linha-compra", "cart", naL ? "Tirar da lista de compras" : "Pôr na lista de compras", ` ia-compra so-ic${naL ? " na-lista" : ""}`)
+        .replace("<button ", `<button aria-pressed="${naL}" `) : "")
+        // 1.178.0: o coração, depois do carrinho: um toque marca o Amei, outro tira (com o Desfazer)
+        + bt("linha-amei", "heart", g && g.v === "amei" ? "Tirar o Amei" : "Amei", ` ia-amei so-ic${g && g.v === "amei" ? " on" : ""}`).replace("<button ", `<button aria-pressed="${!!(g && g.v === "amei")}" `);
       if (!durNum(it.dur)) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}${lapis}</div></li>`;
       const ivBtn = `<button type="button" class="iv-btn" data-act="linha-dur" data-id="${esc(it.id)}" aria-label="Alterar duração de ${esc(it.name)}" title="Alterar duração">${iv}</button>`;
       // 1.174.2 (o dono: "o acabou em dd/mm deve ficar na mesma linha do nome em cima. e o '2 semnas' logo abaixo, mas deve
@@ -1848,6 +1869,168 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `<h3 class="inews-h">${ic("swap")}Trocar de produto</h3>
       <div class="venda-b">${bt("item-substituir", "swap", "Substituir") + bt("item-arquivar", "archive", "Arquivar")}</div>`;
   }
+  // -- 1.178.0: o Amei e o Odiei. Na ficha, Vocês gostaram?, os dois botões (um toque marca e pergunta o porquê; o
+  // marcado, outro toque tira) e o porquê, com quem marcou e quando; na linha, o coração. Tudo com o Desfazer.
+  function gostoHtml(it) {
+    const g = gostoDe(it);
+    const bt = (v, icone) => `<button type="button" class="btn gosto-b ${v}" data-act="item-gosto" data-v="${v}" data-id="${esc(it.id)}" aria-pressed="${!!(g && g.v === v)}">${ic(icone)}${GOSTO_NOME[v]}</button>`;
+    const quem = g ? [g.by, g.at ? dataCurta(g.at) : ""].filter(Boolean).join(", ") : "";
+    return `<h3 class="inews-h">${ic("heart")}Vocês gostaram?</h3>
+      <div class="venda-b gosto-bs">${bt("amei", "heart")}${bt("odiei", "thumbs-down")}</div>
+      ${g ? `<p class="venda-l gosto-l" data-slot="gosto-l">${g.por ? `<b>Por quê:</b> ${esc(g.por)}` : "Sem o porquê."}${quem ? `<small> · ${esc(quem)}</small>` : ""}</p>
+      <div class="venda-b"><button type="button" class="btn" data-act="gosto-por" data-id="${esc(it.id)}">${ic("edit")}${g.por ? "Mudar o porquê" : "Escrever o porquê"}</button></div>` : ""}`;
+  }
+  // o Desfazer volta o gosto de antes (com o porquê, o quando e o quem) ou tira
+  function desfazGosto(it, antes, msg) {
+    toast(msg, { action: "Desfazer", onAction: async () => {
+      try {
+        const r = await API.post(`api/items/${encodeURIComponent(it.id)}/gosto`, antes ? { gosto: antes.v, porque: antes.por || "", at: antes.at, by: antes.by } : { gosto: "" });
+        setRev(r.rev); upsertItem(r.item); derive(); refreshAll();
+      } catch (e) { fail(e); }
+    } });
+  }
+  async function mudarGosto(it, v, { perguntar = false } = {}) {
+    const antes = gostoDe(it) ? { ...it.gosto } : null;
+    const msg = v ? (v === "amei" ? "Amado" : "Odiado: o EconomIA não sugere mais") : antes && antes.v === "amei" ? "Sem o Amei" : "Sem o Odiei";
+    try {
+      const res = await API.post(`api/items/${encodeURIComponent(it.id)}/gosto`, { gosto: v });
+      setRev(res.rev); upsertItem(res.item); derive(); refreshAll();
+      // da ficha, marcado, pergunta o porquê; o aviso com o Desfazer vem quando a janela fecha (aberto junto, cobria o campo)
+      if (perguntar && v) abrirPorque(res.item, () => desfazGosto(it, antes, msg));
+      else desfazGosto(it, antes, msg);
+    } catch (e) { fail(e); }
+  }
+  function abrirPorque(it, fim = null) {
+    const g = gostoDe(it);
+    if (!g) return;
+    const antes = { ...g };
+    let salvo = false;
+    const amei = g.v === "amei", titulo = amei ? "Por que vocês amam?" : "Por que vocês odeiam?";
+    const entry = openDialog({
+      cls: "modal narrow", label: titulo, onClose: () => { if (!salvo && fim) fim(); },
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(amei ? "heart" : "thumbs-down", titulo)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <form class="dlg-b" data-gp><div class="form">
+          <p class="help gosto-nome">${esc(it.name)}</p>
+          <div class="field"><label for="gp-por">Por quê</label><textarea id="gp-por" class="input grow" rows="2" name="por" maxlength="300" autocomplete="off"
+            placeholder="${amei ? "Ex.: não resseca a pele, cheiro suave, rende bem" : "Ex.: cheiro forte demais, acaba rápido"}">${esc(g.por || "")}</textarea></div>
+          <div class="formerr" data-err hidden></div>
+        </div></form>
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}Salvar</button></div></div>`,
+    });
+    const form = $("[data-gp]", entry.dlg), err = $("[data-err]", entry.dlg);
+    const go = async () => {
+      try {
+        const res = await API.post(`api/items/${encodeURIComponent(it.id)}/gosto`, { gosto: g.v, porque: form.por.value.trim() });
+        setRev(res.rev); upsertItem(res.item); derive();
+        salvo = true;
+        finalizeThen(entry, () => { refreshAll(); if (fim) fim(); else desfazGosto(it, antes, "Porquê guardado"); });
+      } catch (e) { err.hidden = false; err.textContent = e.message; }
+    };
+    form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
+    guardaCampos(entry);
+    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
+  }
+  // 1.178.0 (o dono: "tinha que ter algum lugar como consultar os produtos que amei separados pela categoria"; "Amados e
+  // odiados… numa aba nova também e eu poder odiar uma marca um produto para nunca sugerir"): Mais › Amados e odiados. Os
+  // consumíveis amados (ou, no seletor, os odiados), também os arquivados, por categoria, cada um com o porquê; nos Odiados,
+  // também as marcas e os produtos odiados (fora do inventário), com o Odiar marca ou produto
+  function viewAmados() {
+    const todos = D.consItems.concat(D.arqItems || []).filter((it) => gostoDe(it));
+    const odiados = S.odiados || [];
+    if (!todos.length && !odiados.length) {
+      return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nada amado nem odiado ainda</h2>
+        <p>Toque no coração de um consumível, ou em Amei e Odiei na ficha dele, e escreva o porquê. Uma marca ou um produto que vocês odeiam o EconomIA nunca sugere.</p>
+        <div class="acts"><a class="btn" href="#/consumiveis">${ic("drop")}Ver os consumíveis</a><button type="button" class="btn nova" data-act="odiar-nova">${ic("thumbs-down")}Odiar marca ou produto</button></div></div></div>`;
+    }
+    const n = (k) => todos.filter((it) => gostoDe(it).v === k).length + (k === "odiei" ? odiados.length : 0);
+    const v = amadosVer();
+    const lista = todos.filter((it) => gostoDe(it).v === v);
+    const porNome = (a, b) => a.name.localeCompare(b.name, "pt-BR");
+    const groups = CCATS.map(([k, name]) => [`c:${k}`, name, lista.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k)]).filter((x) => x[2].length);
+    const seg = [["amei", "Amados", "heart"], ["odiei", "Odiados", "thumbs-down"]].map(([k, t, i]) =>
+      `<button type="button" data-act="amados-ver" data-v="${k}" aria-pressed="${k === v}">${ic(i, "sm")}<span>${t} (${int(n(k))})</span></button>`).join("");
+    const marcas = v === "odiei" ? grupoHtml("amados-fechados", "marcas", "Marcas e produtos", "thumbs-down", plural(odiados.length, "odiado", "odiados"),
+      // o PADROES.md («Nova coisa no fim da lista»): o + da barra (e o do alto no computador) já odeia uma; o botão, só vazio
+      odiados.length ? `<ul class="ilist odlist">${odiados.toSorted((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map(odiadoRow).join("")}</ul>`
+        : `<p class="help od-vazio">Nenhuma marca nem produto odiado.</p><button type="button" class="btn nova od-nova" data-act="odiar-nova">${ic("plus")}Odiar marca ou produto</button>`) : "";
+    return `<div class="mscreen amados">
+      ${campoBusca("amados", "Procurar", "Nenhum com esse nome.", dobrarGrupos(".mscreen.amados"))}
+      <div class="alto-lista"><div class="seg agrupar-seg amados-seg" role="group" aria-label="Ver" style="--n:2">${seg}</div></div>
+      ${lista.length ? `<div class="ssum"><span class="ssum-n">${plural(lista.length, "consumível", "consumíveis")}</span></div>`
+        : `<p class="empty-line">${v === "amei" ? "Nenhum consumível amado ainda." : "Nenhum consumível odiado."}</p>`}
+      ${groups.map(([key, name, its]) => grupoHtml("amados-fechados", key, name, "drop", plural(its.length, "consumível", "consumíveis"),
+        `<ul class="ilist">${its.sort(porNome).map((it) => itemRow(it, { mode: "gosto" })).join("")}</ul>`, "", corCat(key.slice(2)))).join("")}
+      ${marcas}
+    </div>`;
+  }
+  const TIPO_ODIADO = { marca: ["Marca", "tag"], produto: ["Produto", "package"] };
+  function odiadoRow(o) {
+    const [tipo, icone] = TIPO_ODIADO[o.tipo] || TIPO_ODIADO.marca;
+    return `<li class="od-li"><span class="od-ic" aria-hidden="true">${ic(icone)}</span>
+      <span class="od-b"><b class="od-n">${esc(o.nome)}</b><span class="od-m">${tipo}${o.por ? ` · ${esc(o.por)}` : ""}</span></span>
+      <button type="button" class="btn icon od-tirar" data-act="odiado-tirar" data-id="${esc(o.id)}" tabindex="-1" aria-label="Tirar ${esc(o.nome)} dos odiados" title="Tirar dos odiados">${ic("trash")}</button></li>`;
+  }
+  // o Desfazer: o que saiu volta com o mesmo id, o porquê, o quando e o quem; o que mudou só o porquê volta ao de antes
+  async function voltaOdiado(o) {
+    try {
+      const r = await API.post("api/odiados", { id: o.id, tipo: o.tipo, nome: o.nome, porque: o.por || "", at: o.at, by: o.by });
+      setRev(r.rev); S.odiados = (S.odiados || []).filter((x) => x.id !== r.odiado.id).concat([r.odiado]); refreshAll();
+    } catch (e) { fail(e); }
+  }
+  async function tirarOdiado(id) {
+    const o = (S.odiados || []).find((x) => x.id === id);
+    if (!o) return;
+    try {
+      const r = await API.del(`api/odiados/${encodeURIComponent(id)}`);
+      setRev(r.rev); S.odiados = (S.odiados || []).filter((x) => x.id !== id); refreshAll();
+      toast(`${o.nome} saiu dos odiados`, { action: "Desfazer", onAction: () => voltaOdiado(o) });
+    } catch (e) { fail(e); }
+  }
+  function openOdiar() {
+    let tipo = "marca";
+    const titulo = "Odiar marca ou produto";
+    const entry = openDialog({
+      cls: "modal narrow", label: titulo,
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("thumbs-down", titulo)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <form class="dlg-b" data-od><div class="form">
+          <p class="help">O EconomIA nunca sugere uma oferta com ela, e a IA também não.</p>
+          <div class="field" data-f="tipo"><span class="lbl" id="od-tipo-l">Tipo</span><div class="seg agrupar-seg od-tipo" role="group" aria-labelledby="od-tipo-l" style="--n:2">
+            ${Object.entries(TIPO_ODIADO).map(([k, [t, i]]) => `<button type="button" data-od-tipo="${k}" aria-pressed="${k === tipo}">${ic(i, "sm")}${t}</button>`).join("")}</div></div>
+          <div class="field" data-sem-dobra><label for="od-nome">Nome</label><input id="od-nome" class="input" name="nome" maxlength="80" autocomplete="off" aria-required="true" placeholder="Ex.: Rex"></div>
+          <div class="field" data-f="por"><label for="od-por">Por quê</label><textarea id="od-por" class="input grow" rows="2" name="por" maxlength="300" autocomplete="off" placeholder="Ex.: cheiro forte demais, acaba rápido"></textarea></div>
+          <div class="formerr" data-err hidden></div>
+        </div></form>
+        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
+    });
+    const form = $("[data-od]", entry.dlg), err = $("[data-err]", entry.dlg);
+    const go = async () => {
+      const nome = form.nome.value.trim();
+      if (!nome) { err.hidden = false; err.textContent = "Escreva o nome da marca ou do produto."; recusar(form.nome); return; }
+      const antes = (S.odiados || []).find((x) => x.tipo === tipo && dobra(x.nome) === dobra(nome));
+      try {
+        const r = await API.post("api/odiados", { tipo, nome, porque: form.por.value.trim() });
+        setRev(r.rev); S.odiados = (S.odiados || []).filter((x) => x.id !== r.odiado.id).concat([r.odiado]);
+        finalizeThen(entry, () => {
+          if (amadosVer() !== "odiei" && base.name === "amados") LS.set("amados-ver", "odiei");
+          refreshAll();
+          toast(`${r.odiado.nome}: odiado. O EconomIA não sugere mais.`, { action: "Desfazer", onAction: () => (antes ? voltaOdiado(antes) : tirarOdiado(r.odiado.id)) });
+        });
+      } catch (e) { err.hidden = false; err.textContent = e.message; }
+    };
+    form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
+    form.nome.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); go(); } });
+    guardaCampos(entry);
+    entry.dlg.addEventListener("click", (e) => {
+      const tb = e.target.closest("[data-od-tipo]");
+      if (tb) {
+        tipo = tb.dataset.odTipo;
+        $$("[data-od-tipo]", entry.dlg).forEach((x) => x.setAttribute("aria-pressed", String(x === tb)));
+        form.nome.placeholder = tipo === "marca" ? "Ex.: Rex" : "Ex.: Sabão Rex 1 kg";
+      }
+      if (e.target.closest("[data-x]")) requestClose(entry);
+      if (e.target.closest("[data-ok]")) go();
+    });
+  }
   const irPara = (id) => { if (sheet) location.replace(`#/i/${encodeURIComponent(id)}`); }; // a ficha aberta passa para o outro, sem entrada nova
   async function arquivarItem(it, on) {
     try {
@@ -1884,8 +2067,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("swap", esc(it.name))}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-sb><div class="form">
           <p class="help sb-antigo">Vai para os arquivados. A avaliação dele fica guardada.</p>
+          ${/* 1.178.0: trocar um amado (ou um odiado) mostra o porquê antes */ gostoDe(it) ? `<p class="sb-gosto ${gostoDe(it).v}">${ic(gostoDe(it).v === "amei" ? "heart" : "thumbs-down", "sm")}<span><b>${gostoDe(it).v === "amei" ? "Vocês amam este" : "Vocês odeiam este"}</b>${gostoDe(it).por ? `: ${esc(gostoDe(it).por)}` : "."}</span></p>` : ""}
           ${arq.length ? `<div class="field"><span class="lbl" id="sb-qual-l">No lugar dele</span>
-            <div class="chips grid sb-qual" role="radiogroup" aria-labelledby="sb-qual-l"><label class="chip"><input type="radio" name="sb-qual" value="" checked>Um novo</label>${arq.map((a) => `<label class="chip"><input type="radio" name="sb-qual" value="${esc(a.id)}">${esc(a.name)}</label>`).join("")}</div></div>` : ""}
+            <div class="chips grid sb-qual" role="radiogroup" aria-labelledby="sb-qual-l"><label class="chip"><input type="radio" name="sb-qual" value="" checked>Um novo</label>${arq.map((a) => `<label class="chip"><input type="radio" name="sb-qual" value="${esc(a.id)}">${(gostoDe(a) || {}).v === "amei" ? `${ic("heart", "sm amei-ic")}<span class="sr">Amado: </span>` : ""}${esc(a.name)}</label>`).join("")}</div></div>` : ""}
           ${aiOn() ? `<div class="field imp-field" data-sb-ler><span class="lbl">${oti("scan")}Trazer de mensagem ou foto</span>
             <div class="imp-tiles">
               <button type="button" class="imp-tile" data-sb-imp="texto">${ic("paste")}<span>Colar mensagem</span></button>
@@ -2482,7 +2666,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `<div class="mscreen cons">
       ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.", dobrarGrupos(".mscreen.cons"))}
       <div class="alto-lista">${consFiltrosHtml(filtro)}${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar", true)}</div>
-      ${lista.length ? topo : `<p class="empty-line" data-slot="cons-nada">Nenhum consumível vence nesse período.</p>`}
+      ${lista.length ? topo : `<p class="empty-line" data-slot="cons-nada">${filtro === "amei" ? "Nenhum consumível amado em uso. Os arquivados ficam em Mais › Amados." : filtro === "odiei" ? "Nenhum consumível odiado em uso." : "Nenhum consumível vence nesse período."}</p>`}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
         `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : "")).join("")}
       ${sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-arquivar"${n ? "" : " disabled"}>${ic("archive")}Arquivar</button><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "consumível", "consumíveis")}` : "Alterar"}</button></div>` : arquivadosHtml()}
@@ -2490,7 +2674,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   function matches(it, toks) {
     const room = D.roomById.get(it.room);
-    const hay = norm(`${it.name} ${it.details} ${zonesOn() ? it.zone : ""} ${room?.name || ""} ${tagOf(it)} ${(isCons(it.room) ? CCAT[it.cat] : CAT[it.cat]) || ""}`);
+    const hay = norm(`${it.name} ${it.details} ${zonesOn() ? it.zone : ""} ${room?.name || ""} ${tagOf(it)} ${(isCons(it.room) ? CCAT[it.cat] : CAT[it.cat]) || ""} ${(gostoDe(it) || {}).por || ""}`); // 1.178.0: e o porquê do Amei
     return toks.every((t) => hay.includes(t));
   }
 
@@ -3075,6 +3259,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       itensOn() && ["#/comodos", "rooms", "Cômodos", "Os cômodos e o que há neles."], // 1.126.0; 1.155.0: sempre no Mais
       bensOn() && mainTab() !== "bens" && ["#/bens", "home", "Bens", "Casa, terreno, carro: o que fica fora de casa."],
       consOn() && mainTab() !== "cons" && ["#/consumiveis", "drop", "Consumíveis", "Pasta térmica, creme, pilhas: o que se gasta."],
+      consOn() && ["#/amados", "heart", "Amados e odiados", "O que vocês amam e o que odeiam: consumíveis, marcas e produtos."], // 1.178.0
       ["#/vendas", "tag", "Vendas", "O que está à venda e o que já foi vendido."], // 1.149.1: a linha diz o que é a tela, não quantos
       ["#/graficos", "bars", "Gráficos", "Cômodos, categorias e itens que mais valem."],
       pesqOn() && ["#/pesquisas", "spark", "Pesquisas da IA", pesqDesc()],
@@ -3406,7 +3591,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         if (nada) nada.hidden = !q || algum;
         continue;
       }
-      if (k === "bens" || k === "cons" || k === "vendas") {
+      if (k === "bens" || k === "cons" || k === "vendas" || k === "amados") {
         let algum = false;
         for (const li of $$("#view .mscreen .ilist > li, #view .mscreen .vend-l > li")) { const v = !q || dobra(li.textContent).includes(q); li.hidden = !v; if (v) algum = true; }
         for (const z of $$("#view .mscreen .zone.dobra-z")) {
@@ -5981,9 +6166,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function showItemSheet(it) {
     const html = itemSheetHtml(it);
     if (sheet) {
+      // 1.178.0: o mesmo item desenhado de novo (o Amei, o Arquivar) fica onde estava, e não volta para o alto
+      const corpo = sheet.itemId === it.id && sheet.dlg.querySelector(".dlg-b"), y = corpo ? corpo.scrollTop : 0;
       const box = sheet.dlg.querySelector("#toasts");
       sheet.dlg.innerHTML = html;
       if (box) sheet.dlg.append(box);
+      if (y) { const c = sheet.dlg.querySelector(".dlg-b"); if (c) c.scrollTop = y; }
       sheet.dlg.setAttribute("aria-label", it.name); sheet.itemId = it.id; sheet.closing = false;
     } else {
       sheet = openDialog({ cls: "sheet", html, routed: true, label: it.name });
@@ -6504,6 +6692,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
 ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${esc(it.fipe)} · ${esc(String(it.fipeYear || ""))}</dd>` : ""}
           <dt>Origem</dt><dd>${esc(SOURCES[it.source] || "Cadastro manual")}</dd>
         </dl>
+        ${room.kind === "consumiveis" ? `<div class="inews igosto" data-slot="item-gosto">${gostoHtml(it)}</div>` : ""}
         ${room.kind === "consumiveis" ? `<div class="inews iarq" data-slot="item-arq">${arqHtml(it)}</div>` : ""}
         ${room.kind !== "consumiveis" ? `<div class="inews ivenda" data-slot="item-venda">${vendaHtml(it)}</div>` : ""}
         ${S.resolvia && room.kind !== "consumiveis" ? `<div class="inews itasks" data-slot="item-tarefas">
@@ -8185,6 +8374,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (base.name === "rooms" && itensOn()) { openRoomNew(); return; }
     if (base.name === "cats") { openCatName(null, itensOn() || bensOn() ? "" : "consumiveis"); return; }
     if (base.name === "vendas") { openVendaEscolher(); return; } // 1.123.0: em Vendas, pôr um item à venda
+    if (base.name === "amados") { if (amadosVer() === "odiei") openOdiar(); else openEditor({ room: consId() }); return; } // 1.178.0
     if (addMenuOpening) return;
     // com o Falar, a linha diz quem separa os itens: a IA, se houver uma pronta, ou o app (o mesmo teste do openCatalog)
     let st = null;
@@ -8558,6 +8748,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
       case "cons-agrupar": LS.set("cons-agrupar", b.dataset.v); renderView(false); break;
       case "cons-filtro": LS.set("cons-filtro", b.dataset.v); renderView(false); break; // 1.155.0
+      case "amados-ver": LS.set("amados-ver", b.dataset.v); renderView(false); break; // 1.178.0
+      case "odiar-nova": openOdiar(); break;
+      case "odiado-tirar": tirarOdiado(b.dataset.id); break;
+      case "linha-amei": if (item) mudarGosto(item, (gostoDe(item) || {}).v === "amei" ? "" : "amei"); break; // 1.178.0
+      case "item-gosto": if (item) mudarGosto(item, (gostoDe(item) || {}).v === b.dataset.v ? "" : b.dataset.v, { perguntar: true }); break;
+      case "gosto-por": if (item) abrirPorque(item); break;
       case "cons-filtros": { // 1.155.0: os Filtros dos Consumíveis fecham pelo título (o aparelho lembra), com o escolhido ao lado
         const shut = !LS.get("cons-filtros-fechado", false);
         LS.set("cons-filtros-fechado", shut);

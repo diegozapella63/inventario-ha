@@ -90,7 +90,7 @@ class Correria(ServerCase):
         self.assertTrue(esperar_arquivo(app2.path("share", "correria.json")))
         st, _, out = app2.get("api/integracao/ferramentas", headers=self.h(app2))
         self.assertEqual(st, 200)
-        self.assertEqual(len(out["ferramentas"]), 45)
+        self.assertEqual(len(out["ferramentas"]), 48)
 
     # -- a lista
     def test_lista_no_formato_do_contrato(self):
@@ -99,7 +99,7 @@ class Correria(ServerCase):
         self.assertIn("inventario_resumo", out["instrucoes"])
         self.assertRegex(out["versao"], r"^\d+\.\d+\.\d+$")
         nomes = [f["nome"] for f in out["ferramentas"]]
-        self.assertEqual(nomes, ["resumo", "agora", "buscar_itens", "novidades", "ver_item", "ler_arquivo", "avaliar", "pareceres", "recursos", "fipe", "tarefas_do_item", "vendas", "opcoes", "buscar_recursos", "avaliar_varios", "cadastrar_itens", "editar_item", "mover_itens", "alterar_itens", "conferir_novidades", "criar_tarefa_do_item", "concluir_tarefa_do_item", "apagar_item", "novo_comodo", "comprei", "substituir_consumivel", "substituir_por_foto", "arquivar_consumivel", "editar_comodo", "categoria", "cadastrar_por_foto", "anexar_foto", "apagar_pesquisa", "por_a_venda", "marcar_vendido", "desfazer_venda", "receber_venda", "apagar_vendido", "duplicar_item", "tirar_fotos", "ordenar_comodos", "mudar_opcoes", "apps_novidades", "apps_computador", "fazer_backup"])
+        self.assertEqual(nomes, ["resumo", "agora", "buscar_itens", "novidades", "ver_item", "ler_arquivo", "avaliar", "pareceres", "recursos", "fipe", "tarefas_do_item", "vendas", "amados_e_odiados", "opcoes", "buscar_recursos", "avaliar_varios", "cadastrar_itens", "editar_item", "mover_itens", "alterar_itens", "conferir_novidades", "criar_tarefa_do_item", "concluir_tarefa_do_item", "apagar_item", "novo_comodo", "comprei", "substituir_consumivel", "substituir_por_foto", "arquivar_consumivel", "gosto_consumivel", "odiar_marca", "editar_comodo", "categoria", "cadastrar_por_foto", "anexar_foto", "apagar_pesquisa", "por_a_venda", "marcar_vendido", "desfazer_venda", "receber_venda", "apagar_vendido", "duplicar_item", "tirar_fotos", "ordenar_comodos", "mudar_opcoes", "apps_novidades", "apps_computador", "fazer_backup"])
         for f in out["ferramentas"]:
             self.assertTrue(re.fullmatch(r"[a-z0-9_]{1,40}", f["nome"]))
             self.assertEqual(f["entrada"]["type"], "object")

@@ -103,6 +103,9 @@ FERRAMENTAS = [
                       "sem_foto": {"type": "boolean", "description": "true: só os itens que ainda não têm foto (1.99.0)."},
                       "a_venda": {"type": "boolean", "description": "true: só os itens marcados como À venda (1.115.0)."},
                       "arquivados": {"type": "boolean", "description": "true: só os consumíveis arquivados (os que foram substituídos ou que a pessoa deixou de usar; 1.157.0)."},
+                      "gosto": {"type": "string", "enum": ["amei", "odiei"],
+                                "description": "Só os consumíveis amados (amei) ou odiados (odiei), também os arquivados "
+                                               "(arquivados false os deixa de fora); cada um traz a categoria e o porquê (1.178.0)."},
                       "garantia_em_dias": {"type": "integer", "minimum": 0, "maximum": 3650,
                                            "description": "Só os itens com a Garantia até que acaba de hoje até daqui a N dias (60 é os próximos dois meses), a que acaba antes primeiro (1.113.0)."},
                       "acaba_em_dias": {"type": "integer", "minimum": 0, "maximum": 3650,
@@ -172,6 +175,12 @@ FERRAMENTAS = [
      "descricao": "O que está à venda (com o preço pedido e o valor gravado) e os últimos vendidos (com o valor, o dia e se o "
                   "recebimento já foi para o GerencIA), como a tela Mais › Vendas.",
      "entrada": _obj({})},
+    # 1.178.0 (o dono: "Amados e odiados… eu poder odiar uma marca um produto para nunca sugerir"): leitura, antes das gravações
+    {"nome": "amados_e_odiados", "titulo": "Amados e odiados", "grava": False,
+     "descricao": "O que a tela Mais › Amados e odiados mostra: os consumíveis amados e os odiados (também os arquivados), cada um "
+                  "com a categoria e o porquê, e as marcas e os produtos odiados (fora do inventário). Nunca sugira nem "
+                  "recomende um odiado. Para comparar com os preços da lista de compras, o EconomIA recebe isso sozinho.",
+     "entrada": _obj({}, [])},
     {"nome": "opcoes", "titulo": "Opções do app", "grava": False,
      "descricao": "As opções de agora do InventarIA (Mais › Configurações): os tipos (itens da casa, bens, consumíveis), as zonas, os "
                   "consumíveis por cômodo, as novidades (e de quanto em quanto tempo, o aviso e quem recebe), os apps do celular, o "
@@ -285,6 +294,26 @@ FERRAMENTAS = [
                   "inventario_buscar_itens com arquivados true.",
      "entrada": _obj({"id": _ID, "ids": {"type": "array", "minItems": 1, "maxItems": 200, "items": _ID, "description": "Os ids ou os códigos dos consumíveis (vários de uma vez)."},
                       "voltar_a_usar": {"type": "boolean"}})},
+    # 1.178.0 (o dono: "Nos consumíveis poder indicar com amei… e também poder registrar porque gostamos")
+    {"nome": "gosto_consumivel", "titulo": "Amei ou Odiei (consumível)", "grava": True,
+     "descricao": "Marca um consumível (em uso ou arquivado) como amado (gosto amei) ou odiado (odiei: o EconomIA não sugere mais), com o "
+                  "porquê em por_que (o que a pessoa disse: não resseca a pele, cheiro forte demais), ou tira a marca (tirar). "
+                  "Vários de uma vez: ids no lugar do id. Só o por_que, com o mesmo gosto, troca o porquê. Para ver os amados ou os "
+                  "odiados, por categoria: amados_e_odiados (ou inventario_buscar_itens com gosto).",
+     "entrada": _obj({"id": _ID, "ids": {"type": "array", "minItems": 1, "maxItems": 200, "items": _ID, "description": "Os ids ou os códigos dos consumíveis (vários de uma vez)."},
+                      "gosto": {"type": "string", "enum": ["amei", "odiei", "tirar"]},
+                      "por_que": {"type": "string", "maxLength": 300, "description": "Por que amam ou odeiam (opcional; vazio apaga o de antes)."}},
+                     ["gosto"])},
+    # 1.178.0 (o dono: "Amados e odiados… eu poder odiar uma marca um produto para nunca sugerir")
+    {"nome": "odiar_marca", "titulo": "Odiar uma marca ou produto", "grava": True, "apaga": True,
+     "descricao": "Põe uma marca ou um produto que não está no inventário nos odiados, com o porquê (o EconomIA nunca sugere uma "
+                  "oferta com ele, e a IA também não), ou tira (tirar, pelo nome ou pelo id). O mesmo nome de novo só troca o "
+                  "porquê. Um consumível do inventário se odeia com gosto_consumivel.",
+     "entrada": _obj({"nome": {"type": "string", "maxLength": 80, "description": "A marca (Rex) ou o produto (Sabão Rex 1 kg)."},
+                      "tipo": {"type": "string", "enum": ["marca", "produto"], "description": "marca (padrão) ou produto."},
+                      "por_que": {"type": "string", "maxLength": 300, "description": "Por que odeiam (opcional)."},
+                      "id": {"type": "string", "description": "O id de um odiado (para tirar)."},
+                      "tirar": {"type": "boolean", "description": "true: tira dos odiados."}})},
     {"nome": "editar_comodo", "titulo": "Renomear ou apagar cômodo", "grava": True, "apaga": True,
      "descricao": "Muda o nome ou o código de um cômodo (o código novo muda o código dos itens dele), ou apaga um cômodo vazio "
                   "(com itens, mova ou apague os itens antes). Bens e Consumíveis não mudam por aqui.",
@@ -617,6 +646,11 @@ def _linha(srv, it, cats=None, taxas=None) -> dict:
             out["para_que_serve"] = d[:240]
         if it.get("archived"):  # 1.157.0
             out["arquivado_em"] = str(it["archived"])[:10]
+        g = srv.clean_gosto(it.get("gosto"))
+        if g:  # 1.178.0: o Amei ou o Odiei, com o porquê
+            out["gosto"] = g["v"]
+            if g.get("por"):
+                out["por_que"] = g["por"]
         return out
     out["categoria"] = cats.get(it.get("cat"), cats.get("outros", "Outros"))
     if str(it.get("qty") or "1") != "1":
@@ -870,7 +904,12 @@ def _buscar(srv, a) -> str:
     arq = a.get("arquivados")
     if arq not in (None, "", True, False):
         raise ErroFerramenta("arquivados é true ou false.")
-    rooms, items = srv.visible_data(arquivados=arq is True)
+    gosto = {"amei": "amei", "odiei": "odiei"}.get(a.get("gosto")) if a.get("gosto") not in (None, "") else None
+    if a.get("gosto") not in (None, "") and not gosto:
+        raise ErroFerramenta("gosto: amei ou odiei.")
+    rooms, items = srv.visible_data(arquivados=arq is True or (gosto is not None and arq is None))  # 1.178.0: o amado arquivado também
+    if gosto:
+        items = [i for i in items if (srv.clean_gosto(i.get("gosto")) or {}).get("v") == gosto]
     if arq is True:  # 1.157.0: só os consumíveis arquivados
         items = [i for i in items if i.get("archived")]
     cats = srv.STORE.cat_map()
@@ -1694,6 +1733,78 @@ def _arquivar(srv, a, quem) -> str:
             else f"{novo.get('name')} foi para os arquivados (o parecer dele fica guardado; volta com voltar_a_usar).")
 
 
+# -- 1.178.0: o Amei e o Odiei (o que o coração da linha e o Vocês gostaram? da ficha fazem)
+def _gosto(srv, a, quem) -> str:
+    g = {"amei": "amei", "odiei": "odiei", "tirar": ""}.get(a.get("gosto"))
+    if g is None:
+        raise ErroFerramenta("gosto: amei, odiei ou tirar.")
+    if a.get("ids") is not None:
+        if not isinstance(a["ids"], list) or not a["ids"]:
+            raise ErroFerramenta("ids: uma lista com os ids ou os códigos dos consumíveis.")
+        its = list({i["id"]: i for i in (_antigo(srv, x) for x in a["ids"])}.values())
+    else:
+        its = [_antigo(srv, a.get("id"))]
+    corpo = {"gosto": g}
+    if a.get("por_que") is not None and g:
+        corpo["porque"] = " ".join(str(a["por_que"]).split())
+    feitos = [srv.STORE.set_gosto(i["id"], corpo, quem) for i in its]
+    nomes = ", ".join(str(i.get("name") or "") for i in feitos)
+    if not g:
+        return f"Sem o Amei e sem o Odiei: {nomes}."
+    por = (feitos[0].get("gosto") or {}).get("por") if len(feitos) == 1 else corpo.get("porque")
+    return (f"{'Amados' if g == 'amei' else 'Odiados (o EconomIA não sugere mais)'}: {nomes}" + (f" (por quê: {por})" if por else "") + "."
+            + ("" if por or len(feitos) > 1 else " Se a pessoa disser por quê, guarde em por_que."))
+
+
+# -- 1.178.0: as marcas e os produtos odiados (Mais › Amados e odiados)
+def _cons_ligados(srv):
+    if not srv.consumiveis_enabled():
+        raise ErroFerramenta("Os consumíveis estão desligados (Mais › Configurações › Opções › Usar consumíveis). Diga isso à pessoa.")
+
+
+def _amados_e_odiados(srv) -> str:
+    _cons_ligados(srv)
+    cats = {}
+    for it in srv.STORE.sorted_items():
+        g = srv.clean_gosto(it.get("gosto"))
+        if not g or not _eh_cons(srv, it):
+            continue
+        linha = {"id": it["id"], "codigo": srv.STORE.tag(it), "nome": it.get("name") or "", "categoria": srv.STORE.cat_of(it)}
+        if g.get("por"):
+            linha["por_que"] = g["por"]
+        if it.get("archived"):
+            linha["arquivado"] = True
+        cats.setdefault("amados" if g["v"] == "amei" else "odiados", []).append(linha)
+    marcas = [{"id": o["id"], "tipo": o["tipo"], "nome": o["nome"], **({"por_que": o["por"]} if o.get("por") else {})}
+              for o in srv.STORE.odiados()]
+    return _json({"amados": cats.get("amados", []), "odiados": cats.get("odiados", []), "marcas_e_produtos_odiados": marcas})
+
+
+def _odiar_marca(srv, a, quem) -> str:
+    _cons_ligados(srv)
+    tipo = a.get("tipo") or "marca"
+    if tipo not in srv.TIPOS_ODIADO:
+        raise ErroFerramenta("tipo: marca ou produto.")
+    nome = " ".join(str(a.get("nome") or "").split())
+    if a.get("tirar") is True:
+        lista = srv.STORE.odiados()
+        o = next((x for x in lista if a.get("id") and x["id"] == a["id"]), None) or next(
+            (x for x in lista if nome and srv.fold(x["nome"]) == srv.fold(nome) and (not a.get("tipo") or x["tipo"] == tipo)), None)
+        if not o:
+            nomes = "; ".join(f"{x['nome']} ({x['tipo']}, id {x['id']})" for x in lista) or "nenhum"
+            raise ErroFerramenta(f"Não achei esse nos odiados. Os odiados: {nomes}.")
+        srv.STORE.remove_odiado(o["id"])
+        return f"{o['nome']} saiu dos odiados: o EconomIA pode sugerir de novo."
+    if not nome:
+        raise ErroFerramenta("nome: a marca ou o produto que odeiam.")
+    corpo = {"tipo": tipo, "nome": nome}
+    if a.get("por_que") is not None:
+        corpo["porque"] = a["por_que"]
+    o = srv.STORE.add_odiado(corpo, quem)
+    return (f"{'A marca' if o['tipo'] == 'marca' else 'O produto'} {o['nome']} está nos odiados" + (f" (por quê: {o['por']})" if o.get("por") else "")
+            + ": o EconomIA não sugere mais." + ("" if o.get("por") else " Se a pessoa disser por quê, guarde em por_que."))
+
+
 # -- 1.115.0: Vendas (o que a tela Mais › Vendas faz)
 def _vendas(srv) -> str:
     _, items = srv.visible_data(consumiveis=False)
@@ -2435,8 +2546,10 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
                 return _novidades(srv, a)
             if nome == "vendas":
                 return _vendas(srv)
+            if nome == "amados_e_odiados":
+                return _amados_e_odiados(srv)
             faz = {"cadastrar_itens": _cadastrar, "editar_item": _editar, "mover_itens": _mover, "apagar_item": _apagar,
-                   "alterar_itens": _alterar_itens, "novo_comodo": _novo_comodo, "comprei": _comprei, "substituir_consumivel": _substituir, "arquivar_consumivel": _arquivar, "editar_comodo": _editar_comodo, "categoria": _categoria,
+                   "alterar_itens": _alterar_itens, "novo_comodo": _novo_comodo, "comprei": _comprei, "substituir_consumivel": _substituir, "arquivar_consumivel": _arquivar, "gosto_consumivel": _gosto, "odiar_marca": _odiar_marca, "editar_comodo": _editar_comodo, "categoria": _categoria,
                    "por_a_venda": _por_a_venda, "desfazer_venda": _desfazer_venda, "apagar_vendido": _apagar_vendido,
                    "duplicar_item": _duplicar_item, "tirar_fotos": _tirar_fotos, "ordenar_comodos": _ordenar_comodos}[nome]
             return faz(srv, a, quem)

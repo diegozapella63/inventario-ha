@@ -334,7 +334,7 @@ class Consultas(UnitBase):
         self.store.data["segredo"] = "não vai"
         self.store.settings["ai_entity"] = "ai_task.x"
         out = self.store.public()
-        self.assertEqual(set(out), {"rev", "updatedAt", "rooms", "items", "cats", "consCats", "sold"})
+        self.assertEqual(set(out), {"rev", "updatedAt", "rooms", "items", "cats", "consCats", "sold", "odiados"})
         self.assertEqual((out["rev"], len(out["rooms"]), len(out["items"]), len(out["cats"])), (self.store.data["rev"], 6, 38, 15))
 
     def test_publico_sem_data_de_atualizacao(self):

@@ -37,11 +37,11 @@ async def body(r, p):
     await r.open(pg, "#/consumiveis", ".irow")
     r.eq(await pg.locator(".alto-lista #cons-filtros-h + .seg.cons-vence + .agrupar").count(), 1, "o Filtros e o Agrupar por no mesmo cartão, o Filtros em cima")
     r.eq([txt(t) for t in await pg.locator(".seg.cons-vence button").all_inner_texts()],
-         ["Todos", "Vence esta semana", "Vence este mês", "Vence mês que vem"], "as escolhas do Filtros")
+         ["Todos", "Vence esta semana", "Vence este mês", "Vence mês que vem", "Amados", "Odiados"], "as escolhas do Filtros (1.178.0: com os Amados e os Odiados)")
     r.eq(await pg.get_attribute('.seg.cons-vence [data-v=""]', "aria-pressed"), "true", "de início, Todos")
     r.eq(await nomes(pg), ESPERA[""], "Todos: a lista inteira")
     larg = await pg.evaluate("[...document.querySelectorAll('.seg.cons-vence button')].map(b => [Math.round(b.getBoundingClientRect().top), Math.round(b.getBoundingClientRect().width)])")
-    r.check(len({t for t, _w in larg}) == 1 and len({w for _t, w in larg}) == 1, f"no computador, os quatro numa linha, do mesmo tamanho ({larg})")
+    r.check(len({t for t, _w in larg}) <= 2 and len({w for _t, w in larg}) == 1, f"no computador, os seis do mesmo tamanho, em duas linhas no máximo ({larg})")
     for k in ("semana", "mes", "proximo"):
         await pg.click(f'.seg.cons-vence [data-v="{k}"]')
         await pg.wait_for_selector(f'.seg.cons-vence [data-v="{k}"][aria-pressed="true"]')
@@ -87,7 +87,8 @@ async def body(r, p):
     await r.open(pg, "#/consumiveis", ".irow")
     larg = await pg.evaluate("[...document.querySelectorAll('.seg.cons-vence button')].map(b => Math.round(b.getBoundingClientRect().width))")
     r.check(len(set(larg)) == 1, f"no celular, os botões do mesmo tamanho ({larg})")
-    r.eq(await pg.evaluate("new Set([...document.querySelectorAll('.seg.cons-vence button')].map(b => Math.round(b.getBoundingClientRect().top))).size"), 2, "dois por linha")
+    linhas = await pg.evaluate("Object.values([...document.querySelectorAll('.seg.cons-vence button')].reduce((m, b) => { const t = Math.round(b.getBoundingClientRect().top); m[t] = (m[t] || 0) + 1; return m; }, {}))")
+    r.eq(linhas, [2, 2, 2], "dois por linha (as seis escolhas, com os Amados e os Odiados, em três linhas)")
     await pg.click('.seg.cons-vence [data-v="semana"]')
     await pg.wait_for_selector('[data-slot="cons-nada"]')
     r.eq(txt(await pg.text_content('[data-slot="cons-nada"]')), "Nenhum consumível vence nesse período.", "nada no período: o aviso")
