@@ -4590,7 +4590,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       h += `<div class="quem" role="group" aria-labelledby="quem-l">${P.map((p) => `<button type="button" class="quem-p${para.has(p.id) ? " on" : ""}${p.phone ? "" : " sem"}" data-act="news-pessoa" data-id="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic("user", "sm")}<b>${esc(p.name)}</b>${p.phone ? "" : "<span>sem celular</span>"}</button>`).join("")}</div>`;
       const sem = P.filter((p) => para.has(p.id) && !p.phone).map((p) => p.name);
       if (sem.length) h += `<p class="help">Sem celular para ${esc(joinE(sem))}: ligue o celular à pessoa no Home Assistant (Configurações > Pessoas).</p>`;
-      else if (!para.size) h += `<p class="help">Escolha quem recebe.</p>`;
     }
     const why = newsTestWhy();
     return `${h}</div><button type="button" class="btn block aviso-testar" data-act="news-notify-test"${why ? " disabled" : ""}>${ic("send")}Testar no meu celular</button>${why ? `<p class="help">${esc(why)}</p>` : ""}`;

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.176.2
+
+- No aviso das novidades, saiu o «Escolha quem recebe» embaixo das pessoas: os botões já dizem.
+
 ## 1.176.1
 
 - Nos **Consumíveis**, a data da linha («até 20/12») tem uma linha embaixo: um toque nela abre a duração.

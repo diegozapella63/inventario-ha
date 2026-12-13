@@ -56,7 +56,7 @@ async def body(r, p):
         T.newsPeople = [{ id: 'person.ana', name: 'Ana', phone: true, eu: true }, { id: 'person.beto', name: 'Beto', phone: false }];
         res.push(T.newsPara().join(), T.newsTestWhy());
         T.S.settings.news_para = ['person.beto']; res.push(T.quemRecebe().includes('Sem celular para Beto'));
-        T.S.settings.news_para = []; res.push(T.quemRecebe().includes('Escolha quem recebe'));
+        T.S.settings.news_para = []; res.push(!T.quemRecebe().includes('Escolha quem recebe'));
         T.newsPeople = [{ id: 'person.beto', name: 'Beto', phone: false, eu: true }]; res.push(T.newsTestWhy());
         T.S.settings.news_every = 7; T.S.settings.news_hora = '10:15'; T.S.settings.news_aviso = true;
         res.push(T.moreNewsOptions().includes('10:15'));
