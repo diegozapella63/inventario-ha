@@ -199,11 +199,7 @@ class Conferir(Base):
         server.news_clear(so="apps")
         self.assertNotIn("x", server.WEB_JOBS)
 
-    def test_adicionar_pelo_correria(self):
-        tipos = [n[0] for n in server.NOVOS]
-        self.assertIn("app_pc", tipos)
-        app_pc = next(n for n in server.NOVOS if n[0] == "app_pc")
-        self.assertEqual(app_pc[1:3], ("App do computador", "monitor"))
-        self.assertTrue(app_pc[3]())
-        self.store.settings["news_pc"] = False
-        self.assertFalse(app_pc[3]())
+    def test_fora_do_adicionar_do_correria(self):
+        # 1.179.1 (o dono: "Tirar app do computador aqui do menu"): o Novo app não aparece no Adicionar do CorrerIA
+        self.assertNotIn("app_pc", [n[0] for n in server.NOVOS])
+        self.assertNotIn("app_pc", [n["tipo"] for n in server.correria_novos()])

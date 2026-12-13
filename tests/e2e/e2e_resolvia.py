@@ -101,6 +101,21 @@ async def body(r, p):
     await dlg.locator("#tn-nome").press("Enter")
     await pg.locator(".toast", has_text="Tarefa criada em Mercado").wait_for(timeout=8000)
     r.eq(ha.todo_items["todo.mercado"][-1].get("due"), None, "sem prazo")
+    # 1.179.1 (o dono: "Já falei 200x que vale pra tudo"): o Adicionar e abrir outro adiciona e deixa a janela aberta,
+    # limpa, com a mesma lista
+    await sec.locator('[data-act="tarefa-nova"]').click()
+    await chips.first.wait_for(timeout=8000)
+    outro = dlg.locator("[data-outro]")
+    bx = await dlg.locator(".dlg-f .btn").evaluate_all("es => es.map(e => [e.textContent.trim(), Math.round(e.getBoundingClientRect().width), !!e.querySelector('svg')])")
+    r.check([b[0] for b in bx] == ["Adicionar e abrir outro", "Adicionar"] and abs(bx[0][1] - bx[1][1]) <= 1 and all(b[2] for b in bx),
+            f"o Adicionar e abrir outro à esquerda do Adicionar, do mesmo tamanho, com o ícone ({bx})")
+    await dlg.locator("#tn-nome").fill("Comprar velas")
+    await outro.click()
+    await pg.locator(".toast", has_text="Adicionado. Pode adicionar o próximo.").wait_for(timeout=8000)
+    r.check(ha.todo_items["todo.mercado"][-1]["summary"] == "Comprar velas" and await dlg.is_visible() and await dlg.locator("#tn-nome").input_value() == ""
+            and await dlg.locator('input[name="lista"]:checked').input_value() == "todo.mercado", "gravou, e a janela fica aberta, limpa, com a mesma lista")
+    await dlg.locator("[data-x]").click()
+    await dlg.wait_for(state="hidden", timeout=8000)
     # 1.48.1: o mesmo nome de uma aberta na lista: não cria outra igual, liga este item a ela junto dos que já estavam
     n = len(ha.todo_items["todo.casa"])
     await sec.locator('[data-act="tarefa-nova"]').click()

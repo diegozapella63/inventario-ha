@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.179.1
+
+- O **App do computador** saiu do **Adicionar** do CorrerIA (pela conversa com a IA, os apps do computador continuam).
+- O **Adicionar e abrir outro** também na **Nova tarefa** do ResolvIA (a da ficha do item) e no **Catalogar** e no **Falar**: adiciona os marcados e volta para a foto (ou para o microfone), no mesmo cômodo. O **Outra foto** e o **Falar de novo** ficam só com o ícone.
+
 ## 1.179.0
 
 - O **Adicionar e abrir outro** também no **Novo cômodo**, na **Nova categoria**, no **Odiar uma marca ou produto**, no **Novo app** e na janela que o CorrerIA abre: cada um adicionado avisa o CorrerIA, e a janela fica aberta, limpa, para o próximo.

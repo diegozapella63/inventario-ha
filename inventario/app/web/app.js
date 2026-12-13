@@ -4872,7 +4872,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `<details class="news-out apps-det pc-det"${pcDetAberto ? " open" : ""}><summary>${ic("chev", "sm")}${oti("monitor")}Seus apps (${int(L.length)})</summary>
       ${L.length ? `<ul class="app-det-l">${L.map(row).join("")}</ul>` : `<p class="help">${PC_NENHUM}</p>`}${pcBotoes(false)}</details>`;
   }
-  // o Novo app: o nome, como na loja do computador (no Adicionar pelo CorrerIA, o tipo app_pc)
+  // o Novo app: o nome, como na loja do computador
   function openPcNovo() {
     const entry = openDialog({
       cls: "modal narrow", label: "Novo app",
@@ -6647,9 +6647,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <p class="muted tn-app" data-tn-app hidden>${ic("info", "sm")}<span>Guardado no ResolvIA: a lista não aceita data.</span></p></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("plus")}Adicionar</button></div></div>`,
+        <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro disabled>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok disabled>${ic("plus")}Adicionar</button></div></div>`,
     });
-    const form = $("[data-tn]", entry.dlg), err = $("[data-err]", entry.dlg), ok = $("[data-ok]", entry.dlg);
+    // 1.179.1 (o dono: "Já falei 200x que vale pra tudo"): o Adicionar e abrir outro também aqui
+    const form = $("[data-tn]", entry.dlg), err = $("[data-err]", entry.dlg), ok = $("[data-ok]", entry.dlg), outroBt = $("[data-outro]", entry.dlg);
     // as listas como no Nova tarefa do ResolvIA: todas à vista, cada uma com a cor de lá; o prazo só numa lista que aceita
     // prazo, com Controlar prazos ligado lá (o servidor já diz isso em "prazo")
     let listas = [];
@@ -6661,7 +6662,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (!listas.length) { err.hidden = false; err.textContent = "Nenhuma lista do ResolvIA aceita tarefa nova."; slot.replaceChildren(); return; }
       const last = listas.some((l) => l.id === LS.get("resolviaLista", "")) ? LS.get("resolviaLista", "") : listas[0].id;
       slot.innerHTML = listas.map((l) => `<label class="chip lchip"${l.cor ? ` style="--c:${esc(l.cor)}"` : ""}><input type="radio" name="lista" value="${esc(l.id)}"${l.id === last ? " checked" : ""}><span class="dot"></span><span>${esc(l.nome)}</span></label>`).join("");
-      ok.disabled = false; prazoOk();
+      ok.disabled = false; outroBt.disabled = false; prazoOk();
     }).catch((e) => { err.hidden = false; err.textContent = e.message; slot.replaceChildren(); });
     slot.addEventListener("change", prazoOk);
     // Outra data: o mês abre embaixo; escolhido o dia, ele fica no botão e o mês fecha (tocar de novo reabre)
@@ -6670,7 +6671,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     $("[data-outra]", entry.dlg).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && !cal.aberto && cal.valor) cal.abrir(); });
     form.tarefa.addEventListener("input", () => { err.hidden = true; });
     setTimeout(() => form.tarefa.focus(), 50);
-    const go = async () => {
+    // o outro adiciona e deixa a janela aberta, limpa, com a mesma lista e o mesmo prazo
+    const go = async (outro = false) => {
       const tarefa = form.tarefa.value.trim();
       if (!tarefa) { err.hidden = false; err.textContent = "Dê um nome à tarefa."; recusar(form.tarefa); return; }
       if (ok.disabled) return;
@@ -6678,18 +6680,24 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const lista = escolhida(), l = listas.find((x) => x.id === lista);
       const comPrazo = pv !== "" && l && l.prazo;
       if (comPrazo && pv === "outra" && !cal.valor) { err.hidden = false; err.textContent = "Escolha a data."; cal.abrir(); return; }
-      ok.disabled = true;
+      ok.disabled = true; outroBt.disabled = true;
       try {
         const r = await API.post("api/resolvia/tarefa", { item: it.id, lista, tarefa, prazo: comPrazo ? (pv === "outra" ? cal.valor : diaMais(+pv)) : "" });
         LS.set("resolviaLista", lista);
         const msg = r.ja_existia ? `${r.tarefa} já estava em ${r.nome_lista}: ${r.ligada === false ? "não consegui ligar a este item" : "agora ligada a este item também"}`
           : r.ligada === false ? `Tarefa criada em ${r.nome_lista}, sem a ligação com o item` : `Tarefa criada em ${r.nome_lista}`;
+        if (outro) {
+          form.tarefa.value = ""; err.hidden = true; ok.disabled = false; outroBt.disabled = false;
+          loadTarefas(it, true);
+          toast(r.ja_existia ? msg : "Adicionado. Pode adicionar o próximo.");
+          return;
+        }
         finalizeThen(entry, () => { toast(msg); loadTarefas(it, true); });
-      } catch (e) { err.hidden = false; err.textContent = e.message; ok.disabled = false; }
+      } catch (e) { err.hidden = false; err.textContent = e.message; ok.disabled = false; outroBt.disabled = false; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
     form.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input[type=text], input:not([type])") && !e.isComposing) { e.preventDefault(); go(); } });
-    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); if (e.target.closest("[data-ok]")) go(); });
+    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); if (e.target.closest("[data-ok]")) go(); if (e.target.closest("[data-outro]")) go(true); });
   }
   function leaveItem() {
     if (inAppNavs > 0) history.back();
@@ -7916,7 +7924,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             </div></li>`).join("")}</ul>
           ${!C.file || !house(all) || (D.roomById.get(all)?.photos || []).some((p) => p.file === C.file) ? "" : `<label class="check" style="margin-top:16px"><input type="checkbox" data-ct-in="keep"${C.keep ? " checked" : ""}> Guardar esta foto nas fotos de ${esc(roomName(all))}</label>`}`
           : `<p class="muted">${C.voice ? "Não achei itens no que você falou." : "Nenhum objeto encontrado. Tente uma foto mais próxima ou uma dica."}</p>`}`;
-        foot.innerHTML = `<button type="button" class="btn" data-ct="back">${ic(C.voice ? "mic" : "back", "sm")}${C.voice ? "Falar de novo" : "Outra foto"}</button>
+        // 1.179.1 (o dono: "Já falei 200x que vale pra tudo"): o Adicionar e abrir outro, com contorno, antes do Adicionar; o
+        // Outra foto (e o Falar de novo) fica só com o ícone, à esquerda, para os dois do mesmo tamanho caberem
+        const volta = C.voice ? "Falar de novo" : "Outra foto";
+        foot.innerHTML = `<button type="button" class="btn so-ic" data-ct="back" aria-label="${volta}" title="${volta}">${ic(C.voice ? "mic" : "back", "sm")}</button>
+          <button type="button" class="btn outro" data-ct="outro"${on ? "" : " disabled"}>${ic("plus")}Adicionar e abrir outro</button>
           <button type="button" class="btn primary" data-ct="add"${on ? "" : " disabled"}>${ic("plus")}${on > 1 ? `Adicionar ${on} itens` : on === 1 ? "Adicionar 1 item" : "Adicionar"}</button>`;
       }
       // 1.134.0 (o dono, com o print do Catalogar itens com IA: "opção para abrir tudo e fechar tudo"): o corpo é desenhado
@@ -8011,7 +8023,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
       if (document.contains(dlg)) render();
     }
-    async function add() {
+    async function add(outro = false) {
       const chosen = C.results.filter((r) => r.on);
       if (!chosen.length || C.busy) return;
       const bad = chosen.find((r) => !String(r.name).trim() || Number.isNaN(parseMoney(r.value)));
@@ -8024,7 +8036,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
       const one = new Set(chosen.map((r) => r.room)).size === 1 ? chosen[0].room : "";
       C.busy = true;
-      const btn = $('[data-ct="add"]', dlg);
+      const btn = $(outro ? '[data-ct="outro"]' : '[data-ct="add"]', dlg);
       btn.disabled = true; btn.innerHTML = `<span class="spin"></span>Adicionando`;
       try {
         const res = await API.post("api/items/batch", {
@@ -8036,6 +8048,15 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         if (res.rooms) S.rooms = res.rooms;
         derive();
         C.results = [];
+        if (outro) {
+          // a janela fica, de novo na foto (ou no Falar), com o mesmo cômodo e a mesma zona
+          C.busy = false; C.file = null; C.hint = ""; C.heard = ""; C.raw = ""; C.error = null; C.note = ""; C.keep = true;
+          C.step = C.voice ? "voice" : "photo"; C.rec = "off";
+          refreshAll();
+          if (document.contains(dlg)) render();
+          toast("Adicionado. Pode adicionar o próximo.");
+          return;
+        }
         requestClose(entry, { force: true });
         refreshAll();
         const n = plural(res.items.length, "item adicionado", "itens adicionados");
@@ -8067,6 +8088,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         else { C.step = C.file ? "ready" : "photo"; render(); }
       }
       else if (act === "add") add();
+      else if (act === "outro") add(true);
     });
     dlg.addEventListener("input", (e) => {
       const t = e.target;
@@ -9173,8 +9195,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // 1.142.0 (o dono: "no correria no adicionar da parte de inventario, opção para adicionar item a venda"): o Pôr à venda de
     // Mais › Vendas (a escolha do item, depois o preço)
     venda: ["#/vendas", () => itensOn() || bensOn(), () => openVendaEscolher()],
-    // 1.176.0: o Novo app dos apps do computador (o nome salvo vem do JAN.salvo)
-    app_pc: ["#/pesquisas", pcOn, () => openPcNovo()],
+    // 1.179.1 (o dono: "Tirar app do computador aqui do menu"): sem o app_pc da 1.176.0
   };
   const novoDe = (t) => (Object.prototype.hasOwnProperty.call(NOVOS_JANELA, t) && NOVOS_JANELA[t][1]() ? NOVOS_JANELA[t] : null);
   const JAN = { tipo: JANELA ? new URLSearchParams(location.search).get("novo") || "" : "", aberta: false, salvo: null, vistos: new Set() };

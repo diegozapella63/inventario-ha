@@ -980,6 +980,9 @@ dialog[open]::backdrop { opacity: 1; }
    sem o Cancelar no pé, o botão principal na largura da janela; no Catalogar, o Outra foto e o Adicionar dividem a linha */
 .dlg-f > .btn.primary:only-child { flex: 1 1 auto; justify-content: center; }
 .dlg-f:has(> [data-ct="back"]):has(> [data-ct="add"]) { display: grid; grid-template-columns: 1fr 1fr; }
+/* 1.179.1: com o Adicionar e abrir outro, o Outra foto só com o ícone (58 px) e os dois do mesmo tamanho */
+.dlg-f:has(> [data-ct="outro"]) { grid-template-columns: 58px 1fr 1fr; }
+.dlg-f:has(> [data-ct="outro"]) > .btn.so-ic { padding: 0; }
 .dlg-f:has(> [data-ct="back"]):has(> [data-ct="add"]) > .btn { min-width: 0; justify-content: center; }
 /* 1.150.3 (o dono, na janela da categoria: "não seria o botão de apagar sem label na esquerda e o botão de salvar ocupando a
    largura?"): com o Apagar, só a lixeira à esquerda e o Salvar no resto da largura, como nos outros apps (sem o Cancelar: o X

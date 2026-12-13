@@ -3,7 +3,7 @@ pesquisar em lote, adicionar através de ia, adicionar manualmente"): a opção 
 início), o Novo app (o nome recusado vazio), o Encontrar com IA (o que já está e o do sistema), o Renomear, o cartão em
 Pesquisas da IA › Novidades ao lado do dos apps do celular, o Conferir todos e o Escolher quais (a conferência em lote,
 só deles), a janela de um app (sem o Acompanhar e o Deixar de fora), o Apagar, em 320 px sem rolar para o lado, e o
-Adicionar pelo CorrerIA (?novo=app_pc&janela=1: só a janela do Novo app, o salvo com o nome)."""
+Adicionar pelo CorrerIA (1.179.1, o dono: "Tirar app do computador aqui do menu": o ?novo=app_pc&janela=1 não vale mais)."""
 from e2e_lib import OVERFLOW, TEXTS, main
 
 MOLDURA = """<!doctype html><meta charset="utf-8"><title>Moldura</title>
@@ -146,18 +146,7 @@ async def body(r, p):
     await pg.goto(r.base + "moldura.html")
     await pg.evaluate("abrir('./?novo=app_pc&janela=1')")
     await pg.wait_for_function("() => msgs.some((m) => m.novo === 'pronto' || m.novo === 'fechou')", timeout=15000)
-    r.eq(await pg.evaluate("msgs"), [{"novo": "pronto", "tipo": "app_pc"}], "a janela abre")
-    q = next(f for f in pg.frames if "janela=1" in f.url)
-    r.eq((await q.text_content("dialog[open] .dlg-h h2")).strip(), "Novo app", "o Novo app de sempre")
-    await q.fill("#pn-nome", "Planilha Sol")
-    await q.click("dialog[open] [data-ok]")
-    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'salvo')", timeout=8000)
-    r.eq([m for m in await pg.evaluate("msgs") if m["novo"] != "pronto"], [{"novo": "salvo", "tipo": "app_pc", "nome": "Planilha Sol"}], "salvo, com o nome")
-    r.check(any(a["nome"] == "Planilha Sol" for a in r.api("GET", "api/news")["pc"]["lista"]), "gravado de verdade")
-    r.api("PUT", "api/settings", {"news_pc": False})
-    await pg.evaluate("abrir('./?novo=app_pc&janela=1')")
-    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'fechou')", timeout=15000)
-    r.eq(await pg.evaluate("msgs"), [{"novo": "fechou", "tipo": "app_pc", "erro": "tipo"}], "desligado: o tipo não vale")
+    r.eq(await pg.evaluate("msgs"), [{"novo": "fechou", "tipo": "app_pc", "erro": "tipo"}], "1.179.1: o App do computador fora do Adicionar do CorrerIA")
     await ctx.close()
 
 

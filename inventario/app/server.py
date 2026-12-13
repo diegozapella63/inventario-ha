@@ -8312,9 +8312,9 @@ INGRESS_PATH = re.compile(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}")
 NOVOS = (("item", "Item", "package", itens_enabled), ("bem", "Bem", "car", bens_enabled),
          ("consumivel", "Consumível", "droplet", consumiveis_enabled), ("comodo", "Cômodo", "door-open", itens_enabled),
          # 1.142.0 (o dono: "no correria no adicionar da parte de inventario, opção para adicionar item a venda"): o Pôr à venda
-         ("venda", "Item à venda", "tag", lambda: itens_enabled() or bens_enabled()),
-         # 1.176.0 (o dono: "com opção de criar via correria no chat"): o Novo app de Opções › Apps do computador
-         ("app_pc", "App do computador", "monitor", lambda: pc_enabled()))
+         ("venda", "Item à venda", "tag", lambda: itens_enabled() or bens_enabled()))
+# 1.179.1 (o dono, com o print do Adicionar do CorrerIA: "Tirar app do computador aqui do menu"): o Novo app dos apps do
+# computador saiu do menu (era da 1.176.0); pelo chat, a ferramenta continua
 
 
 def correria_novos() -> list:

@@ -91,8 +91,19 @@ async def body(r, p):
     await pg.click('[data-ct="read"]')
     await pg.wait_for_selector(".found li", timeout=15000)
     r.eq(await pg.locator('[data-ct-in="keep"]').count(), 0, "foto que já é do cômodo: sem Guardar esta foto")
+    # 1.179.1 (o dono: "Já falei 200x que vale pra tudo"): o Adicionar e abrir outro grava os marcados e volta para a foto,
+    # no mesmo cômodo, sem fechar; o Outra foto fica só com o ícone
+    pe = await pg.evaluate("[...document.querySelectorAll('dialog[open] .dlg-f .btn')].map(b => [b.dataset.ct, b.textContent.trim(), b.getAttribute('aria-label'), Math.round(b.getBoundingClientRect().width)])")
+    r.check([x[:3] for x in pe[:2]] == [["back", "", "Outra foto"], ["outro", "Adicionar e abrir outro", None]] and pe[2][0] == "add" and abs(pe[1][3] - pe[2][3]) <= 1,
+            f"o Outra foto com o ícone, o outro e o Adicionar do mesmo tamanho ({pe})")
+    n0, marcados = len(r.data()["items"]), await pg.locator(".found .fcheck:checked").count()
+    await pg.click('[data-ct="outro"]')
+    await pg.locator(".toast", has_text="Adicionado. Pode adicionar o próximo.").wait_for(timeout=6000)
+    await pg.wait_for_selector('[data-ct="roomphoto"]')
+    r.check(marcados > 0 and len(r.data()["items"]) == n0 + marcados and await pg.input_value("#c-room") == "escritorio" and await pg.locator(".found li").count() == 0,
+            "gravou os marcados e a janela fica, de novo na foto, no mesmo cômodo")
     await pg.click('.dlg-h [data-ct="cancel"]')
-    await pg.click('[data-r="1"]')
+    await pg.wait_for_selector("dialog[open] .dlg-h", state="detached", timeout=4000)
     await ctx.close()
 
     # -- Catalogar, celular estreito: o aviso de pouca certeza quebra dentro da borda
