@@ -583,10 +583,10 @@
     const st = document.createElement("style");
     st.id = "mwg-rolagem-css";
     const mkSvg = (t) => (document.createElementNS ? document.createElementNS("http://www.w3.org/2000/svg", t) : document.createElement(t));
-    const botao = (fundo, texto) => `.mwg-topo{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:25;width:44px;height:44px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 16%,${fundo});background:${fundo};color:${texto};box-shadow:0 4px 16px rgba(0,0,0,.16);display:grid;place-items:center;cursor:pointer;visibility:hidden;opacity:0;pointer-events:none;translate:0 12px;transition:visibility .22s,opacity .22s ease,translate .22s ease}`;
+    const botao = (fundo, texto) => `.mwg-topo{position:fixed;right:16px;bottom:var(--mwg-baixo,calc(16px + env(safe-area-inset-bottom,0px)));z-index:25;width:44px;height:44px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 16%,${fundo});background:${fundo};color:${texto};box-shadow:0 4px 16px rgba(0,0,0,.16);display:grid;place-items:center;cursor:pointer;visibility:hidden;opacity:0;pointer-events:none;translate:0 12px;transition:visibility .22s,opacity .22s ease,translate .22s ease}`;
     const comum = [
       ".mwg-topo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}",
-      "@media (min-width:900px){.mwg-topo{bottom:24px;right:24px}}",
+      "@media (min-width:900px){.mwg-topo{bottom:var(--mwg-baixo,24px);right:24px}}",
       "@media (prefers-reduced-motion:reduce){.mwg-topo{transition:none}}",
     ];
     // na Conversa: o lugar (no meio da lista, acima da caixa de escrever) e só longe do fim
@@ -663,7 +663,33 @@
       const topo = ehShadow ? el.scrollTop || 0 : window.scrollY || 0;
       return (el.scrollHeight || 0) - topo - ((ehShadow ? el.clientHeight : window.innerHeight) || 0);
     };
+    // o lugar embaixo (o dono: "O voltar proctop sempre deve ficar bem no finalzinho"): logo acima da barra de baixo do app
+    // (nos apps em Lit, a barra vem depois do <main> que rola: o que sobra embaixo dele; nos outros, o elemento fixo que
+    // encosta no fim da tela, no meio dela); sem barra, 0, e o botão fica no fim da tela
+    const barraDeBaixo = () => {
+      const h = window.innerHeight || 0;
+      const w = window.innerWidth || 0;
+      if (!h || !w) return 0;
+      if (ehShadow) {
+        const r = scroller.getBoundingClientRect?.();
+        return r && r.height ? Math.max(0, Math.round(h - r.bottom)) : 0;
+      }
+      if (typeof getComputedStyle !== "function") return 0;
+      for (let n = document.elementFromPoint?.(Math.round(w / 2), h - 2); n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+        if (!/fixed|sticky/.test(String(getComputedStyle(n).position))) continue;
+        const r = n.getBoundingClientRect();
+        if (r.height > 0 && r.height < h * 0.4 && r.bottom >= h - 4) return Math.max(0, Math.round(h - r.top));
+      }
+      return 0;
+    };
+    let baixoAntes = null;
     const olhar = () => {
+      const baixo = barraDeBaixo();
+      if (baixo !== baixoAntes) {
+        baixoAntes = baixo;
+        if (baixo > 0) btn.style.setProperty("--mwg-baixo", baixo + 12 + "px");
+        else btn.style.removeProperty("--mwg-baixo");
+      }
       // o Lit, ao trocar a tela, limpa o <main> depois da marca dele: o que foi posto aqui volta para o começo do <main>
       if (hostParent.isConnected !== false && !(btn.parentNode && sent.parentNode && prog.parentNode)) {
         hostParent.insertBefore(btn, hostParent.firstChild || null);

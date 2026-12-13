@@ -144,7 +144,8 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   menu. O Relatório é uma tela do app como as outras: o Voltar volta para a tela de onde saiu.
 - **Ir para o começo** (o dono, sobre o botão e a barra da rolagem: "Manter e ajustar"): depois de rolar a tela, aparece
   embaixo, à direita, o botão redondo com a seta para cima (44 px, «Ir para o começo» no `aria-label`, a cor do cartão,
-  sem transparência). O toque leva ao começo e põe o foco no título da tela. Ele some com uma janela, a Conversa ou uma
+  sem transparência), bem no fim da tela: 16 px da borda (24 no computador) ou, com a barra de baixo do app, 12 px acima
+  dela (o dono: "O voltar proctop sempre deve ficar bem no finalzinho"). O toque leva ao começo e põe o foco no título da tela. Ele some com uma janela, a Conversa ou uma
   confirmação aberta. No alto, uma barra fina mostra quanto a tela já rolou. O `teclas.js` (igual em todos) faz os dois.
   Na Conversa com a IA, ao contrário (o dono: "não faz sentido a seta de subir em conversas com a IA… sempre vale para
   baixo se eu subi"): o **Ir para o fim**, com a seta para baixo, aparece quando a pessoa sobe e leva à última mensagem;

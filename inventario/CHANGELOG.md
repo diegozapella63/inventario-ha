@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.175.1
+
+- O **Ir para o começo** fica bem no fim da tela, ou logo acima da barra de baixo do app. Antes ficava mais alto, com um vão embaixo.
+
 ## 1.175.0
 
 - **Configurações em duas colunas** no computador: os cartões de cada aba ficam lado a lado, em linhas de dois. Os dois de cada linha têm a altura do maior e terminam juntos. Procurando, um cartão sozinho usa a largura toda. No celular, nada muda.
