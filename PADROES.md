@@ -1,7 +1,8 @@
 # Padrões da família de apps
 
 O que vale em todos os apps do Diego (pessoas ou IAs). Este arquivo é **igual nos 8 repositórios** (o `tools/iguais.py`
-confere a cada push); o `AGENTS.md` de cada app diz como cada regra é feita ali (os nomes das funções e dos arquivos).
+confere a cada push); o `AGENTS.md` de cada app diz o que vale só ali e como cada regra é feita ali (os nomes das
+funções e dos arquivos); o `HISTORICO.md` dele, o que mudou em cada versão, com o pedido do dono.
 
 Uma regra nova que o dono pede para todos ("igual aos outros apps", "vale em todos", "isso era nosso padrão") entra aqui,
 é feita em todos os apps e este arquivo é copiado para os outros 7. Quando o dono pede "igual ao ResolvIA" ou "como no
@@ -43,7 +44,8 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
    (1.2.3 → 1.2.4); novidade = minor (1.2.x → 1.3.0).
 5. `CHANGELOG.md`: começa com `# Mudanças`; a seção nova no topo, em português, do ponto de vista de quem usa.
 6. `DOCS.md` quando muda o comportamento; `README.md` (e as capturas, pelo `tools/` do app, com uma casa inventada)
-   quando muda a lista do que o app tem; no `AGENTS.md`, uma linha da versão com o pedido do dono entre aspas e os nomes.
+   quando muda a lista do que o app tem; no fim do `HISTORICO.md`, um parágrafo da versão com o pedido do dono entre
+   aspas e os nomes. Uma regra nova que vale só no app entra também no `AGENTS.md`, numa linha: ele diz o que vale hoje.
 7. Commit em `main`, em português ("ResolvIA 2.94.0: …"), `git pull --rebase` e push. O GitHub roda todos os testes.
 8. Arquivos iguais (abaixo): mudou um, copie para os outros do grupo e publique todos.
 9. **Navegadores e WebView do Home Assistant** (padrão web moderno): o piso da família é o **Baseline Widely Available**
@@ -598,7 +600,7 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
 - `share/<app>/integracao.json` começa igual em todos: `app` (o id, como no `correria.json`), `nome`, `versao` e
   `gravado_em` (ISO 8601 com o fuso), depois os campos de cada app. O ResolvIA e o CronologIA ainda gravam o nome em
   `app` e quem lê aceita os dois.
-- **CorrerIA** (o contrato no `AGENTS.md` dele): com a opção **CorrerIA** ligada no app (desligada de início, sem depender
+- **CorrerIA** (o contrato no `CONTRATO.md` dele): com a opção **CorrerIA** ligada no app (desligada de início, sem depender
   do Usar IA), o app grava `share/<app>/correria.json` (600) com a chave própria e responde em
   `/api/integracao/ferramentas` (`GET` a lista, com `grava`, `apaga` e `anexo`; `POST {nome, argumentos, pessoa, cliente}`
   → `{texto}`; 400 `{erro}` que diz o que vale; desligado, 401). As ferramentas usam as mesmas regras e funções da tela.
@@ -620,7 +622,8 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
 A lista fica em `tools/iguais.py` (também igual em todos): `python3 tools/iguais.py` confere os daqui com os dos apps ao
 lado (`../resolvia-ha`, …) e o GitHub confere a cada push (job **Arquivos iguais aos dos outros apps**, que baixa os
 outros apps). Mudou um arquivo da lista? Copie para os outros do grupo e publique todos. Um arquivo que passa a ser igual
-entra em `GRUPOS`, aqui e nas cópias. Hoje: este `PADROES.md`, as caixas de seleção (`selectsheet.js`), os campos que
+entra em `GRUPOS`, aqui e nas cópias. Hoje: este `PADROES.md`, o que o Claude usa para gastar menos tokens (em `.claude/`: as
+skills, as regras por pasta, o subagente `investigador`, o hook que lê por partes e o `settings.json`), as caixas de seleção (`selectsheet.js`), os campos que
 aumentam (`textareas.js`), o tema do Home Assistant (`hatema.js`), o teclado no computador (`teclas.js`), o Abrir tudo
 e o Fechar tudo (`dobrartudo.js`), a aba nova pela barra lateral (`abanova.js`), o texto dos botões que nunca corta
 (`semcorte.js`), a Memória da IA (`memoria_ia.py`, `memoria-ia.js`), o

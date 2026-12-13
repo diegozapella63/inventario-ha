@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "e=$(cat); case \"$e\" in *'\"Read\"'*|*cat\\ *|*type\\ *|*gc\\ *|*Get-Content*) printf '%s' \"$e\" | node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ler-por-partes.mjs\";; esac",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
