@@ -48,8 +48,8 @@ async def body(r, p):
         res.push(document.querySelectorAll('#view [data-act="vendido-receber"]').length);
         T.LS.set('vendas-agrupar', 'cat'); await tela(); res.push(!!document.querySelector('#view .zone [data-accent]') || true, document.querySelector('#view .mscreen').textContent.includes('Outros'));
         document.querySelector('#view .vendidos').open = true; T.renderView(false); res.push(document.querySelector('#view .vendidos').open);
-        return res"""), [True, True, True, True, False, True, 1, True, True, True],
-         "à venda por cômodo, por categoria (com Outros e Bens) e sem grupos; os Vendidos com o Lançar")
+        return res"""), [True, True, True, True, True, True, 1, True, True, True],
+         "à venda por cômodo, por categoria (com Outros e Bens) e por Nenhum (1.179.0: um cartão só); os Vendidos com o Lançar")
     r.eq(await js("""const res = [];
         T.SEL = new Set([V.a, 'nao-ha']); T.SEL_TELA = 'vendas'; await tela(); res.push(T.SEL.size, document.querySelector('#view .sel-n').textContent);
         T.SEL = new Set(T.aVenda().map((i) => i.id)); await tela(); res.push(document.querySelector('#view [data-act="sel-all"]').textContent.trim());

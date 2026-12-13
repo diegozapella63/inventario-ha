@@ -56,7 +56,9 @@ async def body(r, p):
     await pg.wait_for_timeout(300)
     await r.open(pg, "#/buscar", ".sbar")
     await pg.focus('[data-input="search-q"]')
-    await swipe(pg, 300, 100, int(await pg.evaluate("document.querySelector('[data-input=search-q]').getBoundingClientRect().top + 10")))
+    # dentro do campo (1.179.0: com o Agrupar por Nenhum, o Abrir tudo fica à direita dele, na mesma linha)
+    x0, y0 = await pg.evaluate("(() => { const r = document.querySelector('[data-input=search-q]').getBoundingClientRect(); return [Math.round(r.right - 12), Math.round(r.top + 10)]; })()")
+    await swipe(pg, x0, x0 - 200, y0)
     r.eq(hash_(pg), "#/buscar", "arrastar num campo de texto: nada")
 
     # Voltar
