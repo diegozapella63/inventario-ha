@@ -1818,7 +1818,7 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 /* 1.118.0: Criar backup e Ver backups lado a lado, do mesmo tamanho (a linha toda no celular; 250 px cada no computador) */
 .sec-acao.dois { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sec-acao.dois > .btn { width: auto; min-width: 0; white-space: nowrap; padding: 0 10px; }
-@media (max-width: 359px) { .sec-acao.dois > .btn svg { display: none; } }
+/* 1.179.0 (o dono: "Botões devem ter ícone"): o Criar backup e o Ver backups ficam com o ícone; o semcorte.js quebra o nome antes */
 @media (min-width: 1000px) { .sec-acao.dois { grid-template-columns: 280px 280px; justify-content: end; } }
 /* cada backup como no ResolvIA: a data e a hora, embaixo o tamanho e o nome do arquivo (cortado com …, inteiro ao segurar o
    dedo), e o Restaurar ao lado, do tamanho do texto */
@@ -2530,3 +2530,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .chips.grid.durs.sb-dur { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .chips.grid.sb-dur > .sb-dur-outra-c { grid-column: auto; }
 }
+
+/* 1.179.0 (o dono: "se é uma aba o amados e odiados deixa no padrão das configs as abas"; "E os espaçamentos estão fora
+   do padrão"): a barra de abas das Configurações; embaixo dela, a linha da contagem (ou a do «Nenhum…») com 8 px em cima e
+   embaixo; no cartão das marcas vazio, o botão com o mesmo respiro do lado até a borda de baixo */
+#am-painel > .ssum:first-child { margin-top: 8px; }
+.zone .od-nova { margin-bottom: 12px; }

@@ -271,7 +271,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   do Agrupar por, dos grupos, das etiquetas, dos campos das janelas, do Alterar e dos relatórios; ligada de novo, volta.
 - **Abas** (as das Configurações e as de outras telas; o dono: "Padronizar em todos os apps da tela de config o padrão ali
   do correria"): uma barra só, como no CorrerIA: o fundo cinza, a borda fina e os cantos arredondados; as abas sem borda e
-  a escolhida um tom acima, com a letra mais forte, sem a cor do app. Abas não são escolhas em botões. As que não cabem na
+  a escolhida um tom acima, com a letra mais forte, sem a cor do app. Abas não são escolhas em botões: uma tela que mostra
+  uma parte ou outra (os Amados e os Odiados) usa as abas (o dono: "se é uma aba o amados e odiados deixa no padrão das
+  configs as abas"). As que não cabem na
   largura: a ponta de onde há mais some aos poucos, com uma seta.
 - **Inativos no fim, recolhidos**: o que está inativo, cancelado, arquivado ou ignorado de propósito fica numa seção no
   fim da lista, fechada, com o nome e a contagem (**Arquivados (3)**); abre num toque.
@@ -313,10 +315,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   é fina, sem as setas, a barra na cor do texto bem clara e o fundo transparente, no claro e no escuro; no celular, a do
   aparelho. O que rola sem barra de propósito (as abas, a Tela cheia) continua sem ela.
 - **O texto de um botão nunca é cortado** (o dono, com o print do Lançamentos e do Recebimento: "os textos nunca devem
-  cortar nos botões, em todos os apps, coloca no padrão"): com a letra maior do celular ou a tela estreita, os botões da
-  fileira perdem primeiro o ícone, todos juntos; se o nome ainda não cabe, ele vai para a linha de baixo, entre as
-  palavras; uma palavra sozinha que não cabe diminui a letra da fileira, até 80%. Nunca «…» nem a letra comida pela
-  borda. O `semcorte.js` (igual em todos) confere quando a tela muda e quando a largura muda.
+  cortar nos botões, em todos os apps, coloca no padrão"): com a letra maior do celular ou a tela estreita, o nome vai
+  primeiro para a linha de baixo, entre as palavras; se ainda não cabe, a letra da fileira diminui, até 80%; só então os
+  botões da fileira perdem o ícone, todos juntos; por último, a palavra quebra. Nunca «…» nem a letra comida pela borda.
+  **Todo botão com texto tem o ícone** (o dono: "Cadê os ícones no botão adicionar? Todo. Botões devem ter ícone"):
+  nenhum CSS esconde o ícone de um botão por falta de lugar; só o `semcorte.js` tira, e só no fim. O `semcorte.js` (igual em todos) confere quando a tela muda e quando a largura muda.
   **Numa linha quando cabem** (o dono: "será que não valeria a pena, em telas maiores, onde esses botões cabem em uma
   linha só?… isso vale para todos os botões de todos os apps"): com 1000 px ou mais, uma grade de 2 a 8 botões vai para
   uma linha só, todos do mesmo tamanho, quando nenhum nome corta e nenhum botão fica mais alto; senão, fica a grade de
@@ -347,8 +350,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   a ronda), o pé tem também o **Adicionar e abrir outro**, com contorno, à esquerda do **Adicionar** verde, os dois do mesmo
   tamanho. Ele adiciona e deixa a janela aberta, limpa, com o que costuma se repetir de um para o outro (a lista, o cômodo,
   o calendário, o dia, o tipo, o banco), e avisa «Adicionado. Pode adicionar o próximo.». A janela não fecha: nenhuma entrada
-  nova no histórico, e o Voltar continua certo. Não aparece ao editar, no Duplicar nem na janela que outro app abre (o
-  Adicionar do CorrerIA), que fecha ao salvar. Onde já se adiciona um atrás do outro sem janela (a lista do EconomIA, a busca
+  nova no histórico, e o Voltar continua certo. Não aparece ao editar nem no Duplicar. Na janela que outro app abre (o
+  Adicionar do CorrerIA) ele também aparece (o dono: "Cadê os adicionar e abrir outra? Tem um monte de lugar faltando"):
+  avisa `adicionado` à página em volta, e a janela fica aberta, limpa; o **Adicionar** fecha como sempre. Vale em toda
+  janela que cria (também a nova categoria, o novo cômodo, a nova pessoa). Onde já se adiciona um atrás do outro sem janela (a lista do EconomIA, a busca
   do OdisseIA), não precisa. No lançamento do GerencIA, ele se chama **Adicionar e lançar outro**.
 - Botões de ação na largura do cartão no celular (dois lado a lado dividem a linha); no computador, numa linha embaixo do
   texto, à direita, com 280 px cada (o dono: "Botões devem ter a mesma largura": os do quadro recuado também, alinhados
@@ -481,7 +486,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   rondas, gráficos, editar rondas, editar quadros"): na cor do app, sem caixa, com o ícone: **Fechar tudo** com algum
   cartão ou grupo aberto, **Abrir tudo** com todos fechados; aparece sempre que a tela ou a janela tem um cartão, grupo ou
   campo que fecha, também um só (o dono: "se tem expandir, o abrir tudo e fechar DEVE APARECER SEMPRE"); sem nenhum, não
-  aparece. Onde fica: com um campo de
+  aparece. Com o Agrupar por **Nenhum**, a lista fica num cartão só, com o nome do que ela tem (Itens, Títulos, Blocos),
+  que fecha como um grupo, e o botão aparece (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado
+  nenhum, padrão, todos os apps"). Onde fica: com um campo de
   busca na tela, na linha dele, à direita do campo (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e
   abrir ao lado do campo procurar"; "Deixa o abrir e o fechar ao lado da busca"; o campo diz só «Procurar», para caber),
   também numa lista com a linha da contagem e o **Selecionar**; sem busca, numa lista com a linha da contagem, nela, logo à

@@ -70,14 +70,20 @@ async def body(r, p):
     r.check("Amados e odiados" in txt(await pg.inner_text(".menu-list")), "a linha no Mais")
     await r.open(pg, "#/amados", ".mscreen.amados")
     r.eq(txt(await pg.inner_text(".page-title")), "Amados e odiados", "o título")
-    r.eq([txt(t) for t in await pg.locator('[data-act="amados-ver"]').all_inner_texts()], ["Amados (2)", "Odiados (1)"], "o seletor com as contagens")
+    r.eq([txt(t) for t in await pg.locator('[data-act="amados-ver"]').all_inner_texts()], ["Amados (2)", "Odiados (1)"], "as abas com as contagens")
+    # 1.179.0 (o dono: "se é uma aba o amados e odiados deixa no padrão das configs as abas"): a barra das Configurações
+    r.eq(await pg.locator('.mscreen.amados .tabs-wrap > .more-tabs[role="tablist"] > [role="tab"]').count(), 2, "a barra de abas das Configurações")
+    r.eq(await pg.locator(".mscreen.amados .seg").count(), 0, "não as escolhas em botões")
+    r.eq(await pg.get_attribute("#am-painel", "aria-labelledby"), "am-amei", "o painel da aba")
     r.eq(sorted(txt(t) for t in await pg.locator(".mscreen.amados .irow .nm").all_inner_texts()), ["Creme Mimi", "Sabonete Aurora"], "os amados, também o arquivado")
     r.check("Cheiro suave" in txt(await pg.inner_text(".mscreen.amados")), "com o porquê")
     r.eq(await pg.locator(".mscreen.amados .arq-tag").count(), 1, "o arquivado com a etiqueta")
 
     # os Odiados: o consumível e as marcas e os produtos
-    await pg.click('[data-act="amados-ver"][data-v="odiei"]')
-    await pg.wait_for_selector('[data-act="amados-ver"][data-v="odiei"][aria-pressed="true"]')
+    await pg.focus("#am-amei")
+    await pg.keyboard.press("ArrowRight")
+    await pg.wait_for_selector('[data-act="amados-ver"][data-v="odiei"][aria-selected="true"]')
+    r.eq(await pg.evaluate("document.activeElement.id"), "am-odiei", "a seta para o lado troca a aba, e o foco vai junto")
     r.eq([txt(t) for t in await pg.locator(".mscreen.amados .irow .nm").all_inner_texts()], ["Pilhas Rex"], "o consumível odiado")
     r.eq(await pg.locator(".mscreen.amados .od-vazio").count(), 1, "sem marcas nem produtos ainda")
     r.check(await pg.locator(".top-actions [data-act='odiar-nova']").is_visible(), "no computador, o Odiar marca ou produto no alto")

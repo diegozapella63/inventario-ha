@@ -84,6 +84,18 @@ if (JANELA) {
   // o gosto de um consumível, {v: "amei" ou "odiei", por, at, by}
   const GOSTO_NOME = { amei: "Amei", odiei: "Odiei" };
   const amadosVer = () => (LS.get("amados-ver", "amei") === "odiei" ? "odiei" : "amei"); // o que a tela Amados e odiados mostra
+  const AMADOS_ABAS = [["amei", "Amados", "heart"], ["odiei", "Odiados", "thumbs-down"]];
+  // 1.179.0: trocar de aba mantém as abas no alto e o foco na aba (como o setMoreTab das Configurações)
+  function setAmadosVer(k) {
+    k = k === "odiei" ? "odiei" : "amei";
+    if (amadosVer() === k) return;
+    const y = window.scrollY, anchor = $("#view .more-anchor"), tabs = $("#view .more-tabs");
+    const natural = anchor && tabs ? anchor.getBoundingClientRect().top + window.scrollY + (parseFloat(getComputedStyle(tabs).marginTop) || 0) : 0;
+    LS.set("amados-ver", k);
+    renderView(false);
+    window.scrollTo(0, Math.min(y, natural));
+    $(`#am-${k}`)?.focus({ preventScroll: true });
+  }
   const gostoDe = (it) => (it && it.gosto && GOSTO_NOME[it.gosto.v] ? it.gosto : null);
   function venceNo(it, f, hoje = new Date()) {
     if (!f) return true;
@@ -1607,7 +1619,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       : `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")} · <b>${moneyR(list.reduce((t, i) => t + vl(i), 0))}</b></span>${all.length > 6 ? "" : dobrarGrupos("#zones")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     const pe = sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-venda"${n ? "" : " disabled"}>${ic("tag")}Pôr à venda</button><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "item", "itens")}` : "Alterar"}</button></div>` : "";
     const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { toks, mode: "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`;
-    if (!como) return `${topo}<section class="zone">${linhas(list)}</section>${pe}`;
+    // 1.179.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum, padrão, todos os apps"): o Nenhum é um grupo só, Itens, que fecha, com o Abrir tudo
+    if (!como) return `${topo}${grupoHtml("comodo-fechados", `${id}::todos`, "Itens", "grid", `${plural(list.length, "item", "itens")}<b>${moneyR(list.reduce((s, i) => s + vl(i), 0))}</b>`, linhas(list))}${pe}`;
     const groups = new Map();
     for (const it of list) {
       const k = como === "zona" ? it.zone || "Sem zona" : CAT[it.cat] ? it.cat : "outros";
@@ -1657,7 +1670,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${topo}
       ${como ? cheios.map(([name, its, cls]) => grupoHtml("bens-fechados", name, name, como === "garantia" ? "calendar" : { "Imóveis": "home", "Veículos": "car" }[name] || "gem",
         `${plural(its.length, "bem", "bens")}<b>${moneyR(its.reduce((t, i) => t + vl(i), 0))}</b>`, linhas(its), cls || "")).join("")
-        : linhas(D.bensItems.toSorted(porValor))}
+        : grupoHtml("bens-fechados", "-", "Bens", "gem", `${plural(D.bensItems.length, "bem", "bens")}<b>${moneyR(D.bensItems.reduce((t, i) => t + vl(i), 0))}</b>`, linhas(D.bensItems.toSorted(porValor)))}
       ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "bem", "bens")}` : "Alterar"}</button></div>` : ""}
     </div>`;
   }
@@ -1725,7 +1738,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <span class="sel-n">${ns ? plural(ns, "selecionado", "selecionados") : "Selecionar"}</span>
           <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${ns && ns === its.length ? "Nenhum" : "Todos"}</button></div>`
         : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(money(pedido))}` : ""}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
-        ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : lista(its)}
+        ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : grupoHtml("vendas-fechados", "-", "À venda", "tag", plural(its.length, "item", "itens"), lista(its))}
         ${sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-tirar-venda"${ns ? "" : " disabled"}>${ic("close")}Tirar da venda</button><button type="button" class="btn primary" data-act="sel-change"${ns ? "" : " disabled"}>${ic("edit")}${ns ? `Alterar ${plural(ns, "item", "itens")}` : "Alterar"}</button></div>` : ""}`
         : `<p class="muted vendas-nada">Nada à venda agora.</p>`}
       ${vendidos.length ? `<details class="news-out vendidos"${document.querySelector(".vendidos[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Vendidos (${int(vendidos.length)})</summary>
@@ -1947,21 +1960,26 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const lista = todos.filter((it) => gostoDe(it).v === v);
     const porNome = (a, b) => a.name.localeCompare(b.name, "pt-BR");
     const groups = CCATS.map(([k, name]) => [`c:${k}`, name, lista.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k)]).filter((x) => x[2].length);
-    const seg = [["amei", "Amados", "heart"], ["odiei", "Odiados", "thumbs-down"]].map(([k, t, i]) =>
-      `<button type="button" data-act="amados-ver" data-v="${k}" aria-pressed="${k === v}">${ic(i, "sm")}<span>${t} (${int(n(k))})</span></button>`).join("");
+    // 1.179.0 (o dono, com o print: "se é uma aba o amados e odiados deixa no padrão das configs as abas"): a barra de abas
+    // das Configurações (.more-tabs, role tab), não as escolhas em botões
+    const abas = AMADOS_ABAS.map(([k, t, i]) =>
+      `<button type="button" role="tab" id="am-${k}" aria-controls="am-painel" aria-selected="${k === v}" tabindex="${k === v ? 0 : -1}" data-act="amados-ver" data-v="${k}" data-tab="${k}">${ic(i, "sm")}<span>${t} (${int(n(k))})</span></button>`).join("");
     const marcas = v === "odiei" ? grupoHtml("amados-fechados", "marcas", "Marcas e produtos", "thumbs-down", plural(odiados.length, "odiado", "odiados"),
       // o PADROES.md («Nova coisa no fim da lista»): o + da barra (e o do alto no computador) já odeia uma; o botão, só vazio
       odiados.length ? `<ul class="ilist odlist">${odiados.toSorted((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map(odiadoRow).join("")}</ul>`
         : `<p class="help od-vazio">Nenhuma marca nem produto odiado.</p><button type="button" class="btn nova od-nova" data-act="odiar-nova">${ic("plus")}Odiar marca ou produto</button>`) : "";
     return `<div class="mscreen amados">
+      <div class="more-anchor" aria-hidden="true"></div>
       ${campoBusca("amados", "Procurar", "Nenhum com esse nome.", dobrarGrupos(".mscreen.amados"))}
-      <div class="alto-lista"><div class="seg agrupar-seg amados-seg" role="group" aria-label="Ver" style="--n:2">${seg}</div></div>
+      <div class="tabs-wrap"><div class="more-tabs amados-abas" role="tablist" aria-label="Amados e odiados">${abas}</div></div>
+      <div class="more-panel" id="am-painel" role="tabpanel" aria-labelledby="am-${v}">
       ${lista.length ? `<div class="ssum"><span class="ssum-n">${plural(lista.length, "consumível", "consumíveis")}</span></div>`
-        : `<p class="empty-line">${v === "amei" ? "Nenhum consumível amado ainda." : "Nenhum consumível odiado."}</p>`}
+        // 1.179.0 (o dono: "E os espaçamentos estão fora do padrão"): sem nenhum, a mesma linha da contagem (40 px, 8 em cima e embaixo)
+        : `<div class="ssum am-nada"><span class="ssum-n">${v === "amei" ? "Nenhum consumível amado ainda." : "Nenhum consumível odiado."}</span></div>`}
       ${groups.map(([key, name, its]) => grupoHtml("amados-fechados", key, name, "drop", plural(its.length, "consumível", "consumíveis"),
         `<ul class="ilist">${its.sort(porNome).map((it) => itemRow(it, { mode: "gosto" })).join("")}</ul>`, "", corCat(key.slice(2)))).join("")}
       ${marcas}
-    </div>`;
+    </div></div>`;
   }
   const TIPO_ODIADO = { marca: ["Marca", "tag"], produto: ["Produto", "package"] };
   function odiadoRow(o) {
@@ -2000,16 +2018,23 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <div class="field" data-f="por"><label for="od-por">Por quê</label><textarea id="od-por" class="input grow" rows="2" name="por" maxlength="300" autocomplete="off" placeholder="Ex.: cheiro forte demais, acaba rápido"></textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
+        <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
     });
     const form = $("[data-od]", entry.dlg), err = $("[data-err]", entry.dlg);
-    const go = async () => {
+    // 1.179.0: o outro odeia e deixa a janela limpa, com o mesmo tipo (marca ou produto)
+    const go = async (outro = false) => {
       const nome = form.nome.value.trim();
       if (!nome) { err.hidden = false; err.textContent = "Escreva o nome da marca ou do produto."; recusar(form.nome); return; }
       const antes = (S.odiados || []).find((x) => x.tipo === tipo && dobra(x.nome) === dobra(nome));
       try {
         const r = await API.post("api/odiados", { tipo, nome, porque: form.por.value.trim() });
         setRev(r.rev); S.odiados = (S.odiados || []).filter((x) => x.id !== r.odiado.id).concat([r.odiado]);
+        if (outro) {
+          refreshAll();
+          form.nome.value = ""; form.por.value = ""; err.hidden = true;
+          toast("Adicionado. Pode adicionar o próximo.");
+          return;
+        }
         finalizeThen(entry, () => {
           if (amadosVer() !== "odiei" && base.name === "amados") LS.set("amados-ver", "odiei");
           refreshAll();
@@ -2029,6 +2054,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       }
       if (e.target.closest("[data-x]")) requestClose(entry);
       if (e.target.closest("[data-ok]")) go();
+      if (e.target.closest("[data-outro]")) go(true);
     });
   }
   const irPara = (id) => { if (sheet) location.replace(`#/i/${encodeURIComponent(id)}`); }; // a ficha aberta passa para o outro, sem entrada nova
@@ -2832,7 +2858,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // 1.108.0: com o Agrupar por, um grupo por cômodo, categoria ou tipo, cada um com a contagem (e a soma) e que fecha
     const lista = (row) => {
       const gs = buscaComo(q) ? gruposDaBusca(q, shown) : null;
-      if (!gs) return `<ul class="ilist">${shown.map(row).join("")}</ul>`;
+      const ul = `<ul class="ilist">${shown.map(row).join("")}</ul>`;
+      // 1.179.0: com o Agrupar por Nenhum, um grupo só, que fecha, com o Abrir tudo (sem o Agrupar por, a lista solta)
+      if (!gs) return shown.length && buscaOpcoes(q).length > 1 ? grupoHtml("busca-fechados", "-", "Resultados", "search",
+        shown.every((i) => isCons(i.room)) ? plural(shown.length, "consumível", "consumíveis") : `${plural(shown.length, "item", "itens")}<b>${moneyR(shown.reduce((t, i) => t + vl(i), 0))}</b>`, ul, "busca-g") : ul;
       return gs.map((g) => grupoHtml("busca-fechados", g.k, g.nome, g.icone,
         g.its.every((i) => isCons(i.room)) ? plural(g.its.length, "consumível", "consumíveis") : `${plural(g.its.length, "item", "itens")}<b>${moneyR(g.its.reduce((t, i) => t + vl(i), 0))}</b>`,
         `<ul class="ilist">${g.its.map(row).join("")}</ul>`, "busca-g", g.cor)).join("");
@@ -4853,11 +4882,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <p class="help">Um programa do computador. A IA confere as novidades dele com as dos outros.</p></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
+        <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
     });
     const form = $("[data-pn]", entry.dlg), err = $("[data-err]", entry.dlg);
     let indo = false;
-    const go = async () => {
+    // 1.179.0: o outro adiciona e deixa a janela limpa (na janela do CorrerIA, o adicionado)
+    const go = async (outro = false) => {
       if (indo) return;
       const nome = form.nome.value.trim();
       if (!nome) { err.hidden = false; err.textContent = "Escreva o nome do app."; recusar(form.nome); return; }
@@ -4867,15 +4897,22 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         const salvo = r.nome || nome;
         delete r.id; delete r.nome;
         newsOv = r;
-        JAN.salvo = salvo;
         pcDetAberto = true;
+        if (outro) {
+          paintAppsDet(); renderNews();
+          form.nome.value = ""; err.hidden = true;
+          janelaAdicionou(salvo);
+          toast("Adicionado. Pode adicionar o próximo.");
+          return;
+        }
+        JAN.salvo = salvo;
         finalizeThen(entry, () => { paintAppsDet(); renderNews(); toast(`${salvo} adicionado`); });
       } catch (e) { err.hidden = false; err.textContent = e.message; }
       finally { indo = false; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
     guardaCampos(entry);
-    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
+    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); if (e.target.closest("[data-outro]")) go(true); });
   }
   // 1.66.0: Renomear um app de Apps detectados (vale na tela, nas buscas da IA e nos avisos); vazio volta ao nome de antes
   function openAppName(a) {
@@ -5149,11 +5186,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <div class="field"><span class="lbl" id="cn-cor-l">Cor</span><div class="swatches cn-cores" role="radiogroup" aria-labelledby="cn-cor-l">${ACCENTS.map(([k, v]) => `<label class="sw" data-accent="${k}"><input type="radio" name="cor" value="${k}"${k === cor0 ? " checked" : ""}>${SWATCH}<span>${v}</span></label>`).join("")}</div></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f ${id && !fixa && !outros ? "pe-apagar" : "so-salvar"}">${id && !fixa && !outros ? `<button class="btn danger so-ic" data-del aria-label="Apagar" title="Apagar">${ic("trash")}</button>` : ""}<button class="btn primary" data-ok>${ic(id ? "check" : "plus")}${id ? "Salvar" : "Adicionar"}</button></div></div>`,
+        <div class="dlg-f ${id && !fixa && !outros ? "pe-apagar" : id ? "so-salvar" : "dois-pe"}">${id && !fixa && !outros ? `<button class="btn danger so-ic" data-del aria-label="Apagar" title="Apagar">${ic("trash")}</button>` : ""}${id ? "" : `<button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button>`}<button class="btn primary" data-ok>${ic(id ? "check" : "plus")}${id ? "Salvar" : "Adicionar"}</button></div></div>`,
     });
     const form = $("[data-cn]", entry.dlg), err = $("[data-err]", entry.dlg);
     if (!fixa) setTimeout(() => { form.name.focus(); if (!id) form.name.select(); }, 50);
-    const go = async () => {
+    // 1.179.0 (o dono: "Cadê os adicionar e abrir outra?"): na nova, o outro grava e deixa a janela limpa, com a próxima cor livre
+    const go = async (outro = false) => {
       const name = form.name.value.trim(), cor = (form.querySelector("input[name=cor]:checked") || {}).value || cor0;
       if (!name) { err.hidden = false; err.textContent = "Dê um nome à categoria."; recusar(form.name); return; }
       if (id && name === old && cor === cor0) { requestClose(entry, { force: true }); return; }
@@ -5161,6 +5199,15 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         const corpo = fixa ? { cor } : { name, cor };
         const res = id ? await API.put(`api/cats/${encodeURIComponent(id)}`, corpo) : await API.post("api/cats", { ...corpo, ...(cons ? { kind: "consumiveis" } : {}) });
         setRev(res.rev); applyCats(res.cats, res.consCats || null); derive();
+        if (outro && !id) {
+          refreshAll();
+          form.name.value = ""; err.hidden = true;
+          const livre = form.querySelector(`input[name=cor][value="${corLivre(cons)}"]`);
+          if (livre) livre.checked = true;
+          janelaAdicionou(res.cat.name);
+          toast("Adicionado. Pode adicionar o próximo.");
+          return;
+        }
         finalizeThen(entry, () => { refreshAll(); toast(!id ? `${res.cat.name} criada` : name !== old ? "Categoria renomeada" : "Categoria salva"); });
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
@@ -5180,6 +5227,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       }
       if (e.target.closest("[data-x]")) requestClose(entry);
       if (e.target.closest("[data-ok]")) go();
+      if (e.target.closest("[data-outro]")) go(true);
       if (e.target.closest("[data-del]")) finalizeThen(entry, () => deleteCat(id));
     });
   }
@@ -6945,7 +6993,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // apps"; o «Salvar e adicionar outro» da 1.129.0 tinha saído): no item novo (não no Duplicar nem na janela de outro app, que
     // fecha ao salvar), o botão com contorno ao lado do Adicionar; o save(true) adiciona e deixa a janela limpa, no mesmo cômodo,
     // na mesma zona e na mesma categoria
-    const outro = !item && !dup && !JANELA;
+    // 1.179.0 (o dono: "Cadê os adicionar e abrir outra? Tem um monte de lugar faltando"): também na janela do CorrerIA, que
+    // fica aberta e recebe o adicionado (o janelaAdicionou)
+    const outro = !item && !dup;
     const otherCat = BENS_GROUPS.some(([k]) => k && k === F.cat) ? "outros" : F.cat || "outros"; // Outro guarda a categoria de um item que veio de um cômodo
     const tipoBtns = () => BENS_GROUPS.map(([k, name]) => { const on = (k || "") === bensGroup(F); return `<button type="button" data-ed="tipo" data-v="${k}" aria-pressed="${on}">${ic({ imoveis: "home", veiculos: "car" }[k] || "gem", "sm")}${{ imoveis: "Imóvel", veiculos: "Veículo" }[k] || "Outro"}</button>`; }).join("");
     // 1.82.0: a duração estimada de um consumível: os atalhos (e a de agora, se for outra, como a que veio do CorrerIA)
@@ -7241,6 +7291,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           fill(); renderPhotos();
           const corpo = $(".dlg-b", dlg); if (corpo) corpo.scrollTop = 0;
           form.name.focus();
+          janelaAdicionou(res.item.name, res.item.id);
           toast("Adicionado. Pode adicionar o próximo.");
         } else {
           F.dirty = false;
@@ -8136,7 +8187,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <p class="help">De 1 a 4 letras. Vira o começo do código dos itens, como GAR-001.</p></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
+        <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
     });
     const form = $("[data-rn]", entry.dlg);
     let touched = false;
@@ -8144,18 +8195,26 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     form.code.addEventListener("input", () => { touched = true; });
     form.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input") && !e.isComposing) { e.preventDefault(); go(); } }); // Enter cria, em qualquer campo
     setTimeout(() => form.name.focus(), 50);
-    const go = async () => {
+    // 1.179.0: o outro cria o cômodo e deixa a janela limpa para o próximo (sem entrada nova no histórico)
+    const go = async (outro = false) => {
       const name = form.name.value.trim();
       const err = $("[data-err]", entry.dlg);
       if (!name) { err.hidden = false; err.textContent = "Dê um nome ao cômodo."; recusar(form.name); return; }
       try {
         const res = await API.post("api/rooms", { name, code: form.code.value.trim() || suggestCode(name) });
         setRev(res.rev); S.rooms = res.rooms; derive();
+        if (outro) {
+          refreshAll();
+          form.name.value = ""; form.code.value = ""; touched = false; err.hidden = true;
+          janelaAdicionou(res.room.name, res.room.id);
+          toast("Adicionado. Pode adicionar o próximo.");
+          return;
+        }
         finalizeThen(entry, () => { nav(`#/c/${encodeURIComponent(res.room.id)}`); toast(`${res.room.name} criado`); });
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
-    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); if (e.target.closest("[data-ok]")) go(); });
+    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); if (e.target.closest("[data-ok]")) go(); if (e.target.closest("[data-outro]")) go(true); });
   }
 
   function openRoomEdit(id) {
@@ -8748,7 +8807,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
       case "cons-agrupar": LS.set("cons-agrupar", b.dataset.v); renderView(false); break;
       case "cons-filtro": LS.set("cons-filtro", b.dataset.v); renderView(false); break; // 1.155.0
-      case "amados-ver": LS.set("amados-ver", b.dataset.v); renderView(false); break; // 1.178.0
+      case "amados-ver": setAmadosVer(b.dataset.v); break; // 1.178.0; 1.179.0: as abas
       case "odiar-nova": openOdiar(); break;
       case "odiado-tirar": tirarOdiado(b.dataset.id); break;
       case "linha-amei": if (item) mudarGosto(item, (gostoDe(item) || {}).v === "amei" ? "" : "amei"); break; // 1.178.0
@@ -8970,10 +9029,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const tabBtn = e.target.closest && e.target.closest('.more-tabs [role="tab"]');
     if (tabBtn && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
       e.preventDefault();
-      const pesq = tabBtn.dataset.act === "pesq-tab";
-      const keys = (pesq ? pesqTabs() : moreTabs()).map(([k]) => k), i = keys.indexOf(tabBtn.dataset.tab);
+      const pesq = tabBtn.dataset.act === "pesq-tab", amados = tabBtn.dataset.act === "amados-ver";
+      const keys = (amados ? AMADOS_ABAS : pesq ? pesqTabs() : moreTabs()).map(([k]) => k), i = keys.indexOf(tabBtn.dataset.tab);
       const j = e.key === "Home" ? 0 : e.key === "End" ? keys.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + keys.length) % keys.length;
-      (pesq ? setPesqTab : setMoreTab)(keys[j]);
+      (amados ? setAmadosVer : pesq ? setPesqTab : setMoreTab)(keys[j]);
       return;
     }
     if (stack.length) {
@@ -9118,7 +9177,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     app_pc: ["#/pesquisas", pcOn, () => openPcNovo()],
   };
   const novoDe = (t) => (Object.prototype.hasOwnProperty.call(NOVOS_JANELA, t) && NOVOS_JANELA[t][1]() ? NOVOS_JANELA[t] : null);
-  const JAN = { tipo: JANELA ? new URLSearchParams(location.search).get("novo") || "" : "", aberta: false, salvo: null };
+  const JAN = { tipo: JANELA ? new URLSearchParams(location.search).get("novo") || "" : "", aberta: false, salvo: null, vistos: new Set() };
+  // 1.179.0: o Adicionar e abrir outro na janela do CorrerIA: cada um gravado avisa o adicionado (a janela fica); o que já
+  // foi avisado não vira o salvo quando ela fecha
+  function janelaAdicionou(nome, id) {
+    if (!JANELA || !JAN.aberta) return;
+    if (id) JAN.vistos.add(id);
+    avisarFora({ novo: "adicionado", tipo: JAN.tipo, ...(nome ? { nome: String(nome).slice(0, 80) } : {}) });
+  }
   function avisarFora(msg) {
     if (window.parent === window) return;
     try { window.parent.postMessage(msg, location.origin); } catch { /* outra origem em volta */ }
@@ -9144,8 +9210,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           const top = stack[stack.length - 1];
           if (top && !top.janelaNovo) { acompanhar(top); return; }
           JAN.aberta = false;
-          const it = t === "venda" ? S.items.find((i) => i.sale && !aVenda.has(i.id)) : S.items.find((i) => !antes.has("i" + i.id));
-          const novo = JAN.salvo != null ? { name: JAN.salvo } : t === "comodo" ? S.rooms.find((x) => !antes.has("r" + x.id)) : it;
+          const it = t === "venda" ? S.items.find((i) => i.sale && !aVenda.has(i.id)) : S.items.find((i) => !antes.has("i" + i.id) && !JAN.vistos.has(i.id));
+          const novo = JAN.salvo != null ? { name: JAN.salvo } : t === "comodo" ? S.rooms.find((x) => !antes.has("r" + x.id) && !JAN.vistos.has(x.id)) : it;
           avisarFora(novo ? { novo: "salvo", tipo: t, ...(novo.name ? { nome: String(novo.name) } : {}) } : { novo: "fechou", tipo: t });
         }, 0);
       };

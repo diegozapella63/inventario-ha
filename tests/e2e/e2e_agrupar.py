@@ -27,7 +27,9 @@ async def body(r, p):
     r.eq(await pg.evaluate(OPCOES), [["Cômodo", "false"], ["Tipo", "false"], ["Nenhum", "true"]], "Todos os tipos: Cômodo, Tipo e Nenhum (de início, por último; sem Categoria)")
     r.check(await pg.evaluate("() => { const a = document.querySelector('.agrupar'), f = document.querySelector('.sfilters'); return !f.contains(a) && f.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING; }"),
             "um bloco dele, depois dos Filtros")
-    r.eq(await pg.locator("#results .zone").count(), 0, "Nenhum: a lista de sempre")
+    # 1.179.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): o Nenhum num grupo só
+    r.eq([g[0] for g in await pg.evaluate(GRUPOS)], ["Resultados"], "Nenhum: um grupo só, Resultados")
+    r.check(await pg.locator(".busca-linha .dobrar-tudo:not([hidden])").count() == 1, "Nenhum: o Abrir tudo à vista")
     n_todos = await pg.locator("#results .irow").count()
     await pg.click('.agrupar [data-v="comodo"]')
     await pg.wait_for_selector("#results .zone .zone-h", timeout=6000)
@@ -98,7 +100,7 @@ async def body(r, p):
     await z0.locator(".zone-h").click()
     await pg.click('#view .agrupar-seg [data-v=""]')
     await pg.wait_for_timeout(200)
-    r.eq((await pg.locator("#zones .zone-h").count(), await pg.locator("#zones .irow").count()), (0, n_itens), "Nenhum: a lista de sempre, com os mesmos itens")
+    r.eq((await pg.locator("#zones .zone-h").count(), await pg.locator("#zones .irow").count()), (1, n_itens), "Nenhum: um grupo só (1.179.0), com os mesmos itens")
     await pg.click('#view .agrupar-seg [data-v="cat"]')
     await pg.wait_for_timeout(200)
     # os grupos dos Bens também fecham pelo título

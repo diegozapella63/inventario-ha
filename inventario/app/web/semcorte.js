@@ -1,9 +1,11 @@
 /* semcorte.js: igual em todos os apps (tools/iguais.py; o PADROES.md, «O texto de um botão nunca é cortado»).
    O dono, com os prints do Lançamentos e do Recebimento cortados no celular: "os textos nunca devem cortar nos botões,
-   em todos os apps, coloca no padrão". Numa fileira de botões (os do mesmo pai) em que um nome não cabe:
-     1. os botões da fileira perdem o ícone, todos juntos (ficam iguais);
-     2. se ainda não cabe, o nome vai para a linha de baixo, entre as palavras;
-     3. se ainda não cabe (uma palavra sozinha), a letra da fileira diminui aos poucos, até 80%;
+   em todos os apps, coloca no padrão". E (o dono, com o print do Adicionar e abrir outro sem o ícone: "Botões devem ter
+   ícone"): o ícone fica até o fim. Numa fileira de botões (os do mesmo pai) em que um nome não cabe:
+     1. o nome vai para a linha de baixo, entre as palavras, com o ícone, na altura de antes;
+     2. se ainda não cabe (uma palavra sozinha, ou mais linhas do que a altura), a letra da fileira diminui aos poucos,
+        até 80%;
+     3. se ainda não cabe, os botões da fileira perdem o ícone, todos juntos (ficam iguais);
      4. e, se nem assim, a palavra quebra: nunca o «…» nem a letra comida pela borda.
    Quando a largura muda (a tela girou, o zoom), confere tudo do começo: o botão que voltou a caber volta ao de sempre.
    Quando a tela muda (o app desenhou de novo), só sobe: o botão novo de uma fileira ajudada fica igual aos outros, e a
@@ -32,14 +34,17 @@
     + ".sc-parte, .sc-parte * { overflow-wrap: anywhere !important; word-break: break-word !important; }\n";
   var ests = new WeakMap(); // a raiz → { botoes, pedido, tudo, mo, folha, tag, largura } (também a conferida sem observar)
   var raizes = new WeakSet(); // as raízes observadas
-  var estado = new WeakMap(); // o botão → { n: o passo (1 a 4), k: a letra, letra: a de antes, antes: o estilo de antes }
+  var estado = new WeakMap(); // o botão → { n: o passo (1 a 4), k: a letra, letra: a de antes, antes: o estilo de antes, alto: a altura de antes }
 
   function temTexto(b) { return !!(b.textContent || "").trim(); }
 
-  // o nome passa da borda do botão (ou de uma parte dele que corta, como o «…»)?
+  // o nome passa da borda do botão (ou de uma parte dele que corta, como o «…»)? Na linha de baixo, também quando o nome
+  // pede mais linhas do que cabem na altura de antes (o botão cresceria)
   function corta(b) {
     if (!b.getClientRects().length) return false; // escondido
     if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 2) return true;
+    var e = estado.get(b);
+    if (e && e.alto && b.classList.contains("sc-quebra") && b.offsetHeight > e.alto + 1) return true;
     var dentro = b.querySelectorAll("*");
     for (var i = 0; i < dentro.length; i++) {
       var e = dentro[i];
@@ -66,31 +71,41 @@
     estado.delete(b);
   }
 
-  // põe o botão no passo n (com a letra k no passo 3 em diante): só o que falta
-  function por(b, n, k) {
+  // põe o botão no passo n (com a letra k no passo 3 em diante): só o que falta; h0 é a altura de antes, medida pelo
+  // aplicar antes de a fileira mudar
+  function por(b, n, k, h0) {
     var e = estado.get(b);
     if (!e) {
       e = { n: 0, k: 1, letra: 0, antes: null };
       estado.set(b, e);
     }
-    if (n >= 1 && !b.classList.contains("sc-sem-ic")) b.classList.add("sc-sem-ic");
-    if (n >= 2 && !b.classList.contains("sc-quebra")) {
+    if (n >= 1 && !b.classList.contains("sc-quebra")) {
       guardar(b, e);
-      var h = b.offsetHeight;
-      if (h) b.style.setProperty("min-height", h + "px", "important");
+      var h = h0 || b.offsetHeight;
+      if (h) {
+        b.style.setProperty("min-height", h + "px", "important");
+        e.alto = h;
+      }
       b.classList.add("sc-quebra");
     }
-    if (n >= 3 && e.k !== k) {
+    if (n >= 2 && e.k !== k) {
       guardar(b, e);
       if (!e.letra) e.letra = parseFloat(getComputedStyle(b).fontSize) || 0;
       if (e.letra) b.style.setProperty("font-size", (e.letra * k).toFixed(2) + "px", "important");
       e.k = k;
     }
+    if (n >= 3 && !b.classList.contains("sc-sem-ic")) b.classList.add("sc-sem-ic");
     if (n >= 4 && !b.classList.contains("sc-parte")) b.classList.add("sc-parte");
     if (n > e.n) e.n = n;
   }
 
-  function aplicar(f, n, k) { f.forEach(function (b) { por(b, n, k); }); }
+  // as alturas de antes, todas medidas antes de mudar um botão: numa fileira esticada, o primeiro que vai para a linha de
+  // baixo cresce os outros, e o seguinte guardava a altura já crescida (a fileira ficava presa nela e perdia o ícone e a
+  // palavra à toa)
+  function aplicar(f, n, k) {
+    var hs = f.map(function (b) { return n >= 1 && !b.classList.contains("sc-quebra") ? b.offsetHeight : 0; });
+    f.forEach(function (b, i) { por(b, n, k, hs[i]); });
+  }
   function algum(f) { return f.some(corta); }
 
   // ------------------------------------------------------------------ numa linha quando cabe
@@ -133,14 +148,16 @@
     return false;
   }
 
-  // a fileira sobe de passo até nenhum botão cortar (ou até o último)
+  // a fileira sobe de passo até nenhum botão cortar (ou até o último): a linha de baixo, a letra até 80%, sem o ícone e a
+  // palavra que quebra
   function subir(f, n, k) {
     aplicar(f, n, k);
     while (n < 4 && algum(f)) {
-      if (n < 3) n++;
-      else if (k - PASSO >= MIN - 1e-9) k = Math.round((k - PASSO) * 100) / 100;
-      else n = 4;
-      if (n === 3 && k === 1) k = 1 - PASSO;
+      if (n === 1) {
+        n = 2;
+        if (k === 1) k = 1 - PASSO;
+      } else if (n === 2 && k - PASSO >= MIN - 1e-9) k = Math.round((k - PASSO) * 100) / 100;
+      else n++;
       aplicar(f, n, k);
     }
   }

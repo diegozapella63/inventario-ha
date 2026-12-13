@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.179.0
+
+- O **Adicionar e abrir outro** também no **Novo cômodo**, na **Nova categoria**, no **Odiar uma marca ou produto**, no **Novo app** e na janela que o CorrerIA abre: cada um adicionado avisa o CorrerIA, e a janela fica aberta, limpa, para o próximo.
+- Com o **Agrupar por Nenhum** (no Buscar, no cômodo, nos Bens e nas Vendas), a lista fica num cartão só, que fecha, com o **Abrir tudo** e o **Fechar tudo**.
+- Os botões não perdem mais o ícone no celular estreito: o nome quebra a linha antes. Numa fileira em que um botão quebra a linha, os outros não perdem mais o ícone e a palavra à toa.
+- Em **Amados e odiados**, o **Amados** e o **Odiados** são abas, iguais às das Configurações.
+
 ## 1.178.0
 
 - Nos **Consumíveis**, o **Amei** e o **Odiei**: o coração na linha marca o que vocês amam; na ficha, **Vocês gostaram?** tem o **Amei** e o **Odiei** e pergunta o porquê. Outro toque tira, com o **Desfazer**. O filtro ganhou **Amados** e **Odiados**.

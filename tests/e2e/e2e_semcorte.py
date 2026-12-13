@@ -1,7 +1,7 @@
 """1.164.0 (o dono, com os prints do Lançamentos e do Recebimento cortados no celular: "os textos nunca devem cortar nos
 botões, em todos os apps, coloca no padrão"): o semcorte.js (o mesmo arquivo dos outros apps) confere os botões quando a
-tela muda. Uma fileira de botões que não cabe (a letra maior do celular) perde o ícone, leva o nome para a linha de baixo
-e, se preciso, diminui a letra: nenhum botão corta o texto. Com a letra normal, nada muda. E as janelas sem a linha dobrada
+tela muda. Uma fileira de botões que não cabe (a letra maior do celular) leva o nome para a linha de baixo, diminui a
+letra e, só então (1.179.0, o dono: "Botões devem ter ícone"), perde o ícone: nenhum botão corta o texto. Com a letra normal, nada muda. E as janelas sem a linha dobrada
 no alto (o dono: "E essas linhas duplicadas no topo da tela?"). A casa de teste."""
 from e2e_lib import main
 
