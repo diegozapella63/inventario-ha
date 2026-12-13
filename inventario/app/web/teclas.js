@@ -665,8 +665,16 @@
     };
     // o lugar embaixo (o dono: "O voltar proctop sempre deve ficar bem no finalzinho"): logo acima da barra de baixo do app
     // (nos apps em Lit, a barra vem depois do <main> que rola: o que sobra embaixo dele; nos outros, o elemento fixo que
-    // encosta no fim da tela, no meio dela); sem barra, 0, e o botão fica no fim da tela
+    // encosta no fim da tela, no meio dela); sem barra, 0, e o botão fica no fim da tela; a conta que dá erro (uma página
+    // que troca o elementFromPoint ou o getComputedStyle), null: o botão fica onde estava
     const barraDeBaixo = () => {
+      try {
+        return medirBarra();
+      } catch {
+        return null;
+      }
+    };
+    const medirBarra = () => {
       const h = window.innerHeight || 0;
       const w = window.innerWidth || 0;
       if (!h || !w) return 0;
@@ -685,7 +693,7 @@
     let baixoAntes = null;
     const olhar = () => {
       const baixo = barraDeBaixo();
-      if (baixo !== baixoAntes) {
+      if (baixo !== null && baixo !== baixoAntes) {
         baixoAntes = baixo;
         if (baixo > 0) btn.style.setProperty("--mwg-baixo", baixo + 12 + "px");
         else btn.style.removeProperty("--mwg-baixo");
