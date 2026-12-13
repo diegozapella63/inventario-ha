@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.175.0
+
+- **Configurações em duas colunas** no computador: os cartões de cada aba ficam lado a lado, em linhas de dois. Os dois de cada linha têm a altura do maior e terminam juntos. Procurando, um cartão sozinho usa a largura toda. No celular, nada muda.
+- **Relatório em PDF** com os ícones da tela: cada número tem o ícone num quadrado na cor do app, e cada gráfico começa com o ícone dele, como no Relatório do app.
+
 ## 1.174.3
 
 - O **Abrir tudo** e o **Fechar tudo** aparecem sempre que a tela ou a janela tem algo que fecha, também com um cartão, grupo ou campo só. Antes, com um só, o botão ficava escondido.

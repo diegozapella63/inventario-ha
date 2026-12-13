@@ -1317,6 +1317,7 @@ function recusar(campo, win = window) {
     if (base.name === "news") loadPesq();
     if (base.name === "charts") drawArea();
     if (base.name === "charts" || base.name === "report") mosaico();
+    if (base.name === "data") cfgPares(); // 1.175.0
     if (navigated && slideFrom) { // a tela nova entra pelo lado para onde o dedo foi
       const dir = slideFrom;
       slideFrom = 0;
@@ -3334,6 +3335,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       });
     }
   }
+  /* 1.175.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."; "deixar os cards sempre
+     alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): as Configurações (o #mp, .cfg-pares) em linhas de dois,
+     como as Rondas do CorrerIA (o CSS: os dois de uma linha com a altura do maior); aqui só o .mos-um, o cartão que a busca
+     deixou sozinho usa a largura toda. */
+  function cfgPares() {
+    for (const g of $$("#view .cfg-pares")) g.classList.toggle("mos-um", [...g.children].filter((c) => !c.hidden).length < 2);
+  }
   let mosaicoAgendado = false;
   function mosaicoDepois() {
     if (mosaicoAgendado) return;
@@ -3440,6 +3448,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const nada = $(`#view [data-busca-nada="${k}"]`);
       if (nada) nada.hidden = !q || algum;
     }
+    cfgPares(); // 1.175.0: o cartão que a busca deixou sozinho, na largura toda
   }
   document.addEventListener("input", (e) => {
     const inp = e.target.closest && e.target.closest("#view input[data-busca]");
@@ -3461,13 +3470,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // 1.121.0: com algo escrito no campo, os cartões de todas as abas, um embaixo do outro, sem as abas
     if (temBusca("config") || CFG_TODAS) return `<div class="more-anchor" aria-hidden="true"></div>
     ${campoBusca("config", "Procurar", "Nenhuma configuração com isso.", DOBRAR_CONFIG)}
-    <div class="more-panel config-tudo" id="mp">${ALL_TABS.map(([k]) => bodies[k]()).join("")}</div>`;
+    <div class="more-panel config-tudo cfg-pares" id="mp">${ALL_TABS.map(([k]) => bodies[k]()).join("")}</div>`;
     return `<div class="more-anchor" aria-hidden="true"></div>
     ${campoBusca("config", "Procurar", "Nenhuma configuração com isso.", DOBRAR_CONFIG)}
     <div class="tabs-wrap"><div class="more-tabs" role="tablist" aria-label="Seções de Configurações">
       ${moreTabs().map(([k, l, i]) => `<button type="button" role="tab" id="mt-${k}" aria-controls="mp" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-act="more-tab" data-tab="${k}">${ic(i, "sm")}<span>${l}</span></button>`).join("")}
     </div><span class="tabs-fim esq" aria-hidden="true">${ic("back", "sm")}</span><span class="tabs-fim dir" aria-hidden="true">${ic("chev", "sm")}</span></div>
-    <div class="more-panel" id="mp" role="tabpanel" aria-labelledby="mt-${tab}" aria-label="${label}">${bodies[tab]()}</div>`;
+    <div class="more-panel cfg-pares" id="mp" role="tabpanel" aria-labelledby="mt-${tab}" aria-label="${label}">${bodies[tab]()}</div>`;
   }
   function moreExport() {
     return `

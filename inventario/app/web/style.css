@@ -1705,6 +1705,18 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
      medida pegaria o vão e as margens de antes) */
   .mosaico, .mosaico > * { transition: none !important; }
 }
+/* 1.175.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."; "deixar os cards sempre
+   alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): no computador, os cartões de cada aba das Configurações
+   em linhas de dois, como as Rondas do CorrerIA: os dois de uma linha com a altura do maior; um fechado fica só com o
+   título; um sozinho (a busca) usa a largura toda */
+@media screen and (min-width: 1000px) {
+  .more-panel.cfg-pares { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; margin-top: 22px; }
+  .more-panel.cfg-pares > .panel, .more-panel.cfg-pares > .panel:first-child { margin: 0; }
+  .more-panel.cfg-pares > .fechada { align-self: start; }
+  .more-panel.cfg-pares.mos-um > * { grid-column: 1 / -1; }
+  .more-panel.cfg-pares .sec-acao.dois { grid-template-columns: repeat(2, minmax(0, 280px)); }
+  .more-panel.cfg-pares #p-export .opts .oa { margin-left: auto; max-width: 100%; }
+}
 .rep-g h2 { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; font: 600 22px/1.2 var(--font-c); }
 .marca { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); }
 .marca .raio { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 11px; background: var(--a); transform: rotate(-8deg); box-shadow: 0 8px 18px -10px var(--a); }

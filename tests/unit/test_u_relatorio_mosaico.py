@@ -19,7 +19,8 @@ from test_u_relatorio import AGORA, CASA, CATS, textos, thumb
 
 M, ALTO = 40, pdf.A4[1]
 FIM, INICIO = ALTO - 64, M + 26  # o pé e o começo de uma página nova, como no gerar_pdf
-ESQ, DIR = M + 12, M + 12 + (pdf.A4[0] - 2 * M - 12) / 2 + 12  # onde começa o título do cartão em cada coluna
+# onde começa o título do cartão em cada coluna (depois do ícone num quadrado, desde os ícones no PDF: 24 a mais)
+ESQ, DIR = M + 12 + 24, M + 12 + (pdf.A4[0] - 2 * M - 12) / 2 + 12 + 24
 
 
 def paginas(raw):

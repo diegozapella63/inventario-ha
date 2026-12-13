@@ -108,6 +108,29 @@ async def body(r, p):
         v = await pg.evaluate("['.vimg', '.vside'].map(s => { const r = document.querySelector('dialog.viewer ' + s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width)]; })")
         r.check(v[1][2] == 340 and v[1][0] >= v[0][1] - 1, f"{tag} visualizador: o painel de 340 px ao lado da foto ({v})")
         await r.shot(pg, f"visualizador-{w}")
+        await pg.keyboard.press("Escape")
+
+        # -- 1.175.0 (o dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config."; "deixar os cards sempre
+        # alinhados igual fizemos no ronda… eles sempre 'encerram' junto"): os cartões de cada aba das Configurações em linhas de
+        # dois: as colunas, no máximo dois por linha, os dois de cada linha (abertos) terminando juntos e uma linha de dois
+        mede = """() => { const g = document.querySelector('#mp.cfg-pares'), cs = [...g.children].filter(c => c.getClientRects().length)
+            .map(c => ({r: c.getBoundingClientRect(), f: c.classList.contains('fechada')}));
+          const xs = new Set(cs.map(c => Math.round(c.r.left))).size, ls = {};
+          cs.forEach(c => (ls[Math.round(c.r.top)] = ls[Math.round(c.r.top)] || []).push(c));
+          const ps = Object.values(ls).filter(l => l.length === 2);
+          return [xs, Object.values(ls).every(l => l.length <= 2), ps.filter(l => !l[0].f && !l[1].f).every(l => Math.abs(l[0].r.bottom - l[1].r.bottom) <= 1), ps.length > 0]; }"""
+        # no cartão de meia largura, nenhum botão passa da borda dele (o Criar backup, os Baixar)
+        fora = """() => [...document.querySelectorAll('#mp.cfg-pares > .panel')].flatMap(p => { const c = p.getBoundingClientRect();
+          return [...p.querySelectorAll('.btn')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect())
+            .filter(r => r.left < c.left - 1 || r.right > c.right + 1).map(() => p.id); })"""
+        for aba in ("dados", "integracoes", "opcoes"):
+            await r.open(pg, f"#/config/{aba}", "#mp")
+            await pg.wait_for_timeout(600)
+            mos = await pg.evaluate(mede)
+            r.check(mos == [2, True, True, True], f"{tag} Configurações › {aba}: em linhas de dois, cada par terminando junto ({mos})")
+            saem = await pg.evaluate(fora)
+            r.check(not saem, f"{tag} Configurações › {aba}: os botões dentro do cartão ({saem})")
+            await r.shot(pg, f"config-{aba}-{w}")
         await ctx.close()
     await b.close()
 

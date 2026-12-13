@@ -5,6 +5,8 @@ PDF pela página. O mesmo arquivo no GerencIA e no InventarIA: ao mudar um, copi
 
 Acentos do português entram pela codificação WinAnsi (cp1252); o que não couber nela vira "?"."""
 import hashlib
+import math
+import re
 import unicodedata
 import zlib
 
@@ -101,6 +103,176 @@ def cor_rgb(hexa):
 def _texto_pdf(s):
     b = str(s).translate(_TROCAS).encode("cp1252", "replace")
     return b.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+
+
+# ---------- os ícones da tela no PDF (o dono: "nos relatórios pdf não tem os icones, igual da tela mesmo,
+# pq? isso vale para todos os apps"): um ícone de traço de 24 x 24 (os mesmos do app) em curvas do PDF. Vale path (com os
+# arcos), circle, ellipse, rect (com os cantos), line, polyline e polygon; a forma com fill fica cheia, com stroke="none" sem
+# o traço.
+_SVG_NUM = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+_SVG_CMD = re.compile(r"([MmLlHhVvCcSsQqTtAaZz])([^MmLlHhVvCcSsQqTtAaZz]*)")
+_SVG_ATR = re.compile(r'([a-zA-Z][\w-]*)\s*=\s*"([^"]*)"')
+_SVG_TAG = re.compile(r"<(path|circle|rect|line|polyline|polygon|ellipse)\b([^>]*)/?>")
+
+
+def _arco_svg(x1, y1, rx, ry, rot, grande, horario, x2, y2):
+    """Um arco elíptico do SVG em curvas de Bézier cúbicas: [(c1x, c1y, c2x, c2y, x, y)]."""
+    if (x1, y1) == (x2, y2):
+        return []
+    if rx == 0 or ry == 0:
+        return [(x1, y1, x2, y2, x2, y2)]
+    rx, ry = abs(rx), abs(ry)
+    fi = math.radians(rot % 360)
+    cf, sf = math.cos(fi), math.sin(fi)
+    dx, dy = (x1 - x2) / 2, (y1 - y2) / 2
+    x1p, y1p = cf * dx + sf * dy, -sf * dx + cf * dy
+    lam = x1p * x1p / (rx * rx) + y1p * y1p / (ry * ry)
+    if lam > 1:
+        k = math.sqrt(lam)
+        rx, ry = rx * k, ry * k
+    num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p
+    den = rx * rx * y1p * y1p + ry * ry * x1p * x1p
+    co = math.sqrt(max(0.0, num / den)) if den else 0.0
+    if grande == horario:
+        co = -co
+    cxp, cyp = co * rx * y1p / ry, -co * ry * x1p / rx
+    cx, cy = cf * cxp - sf * cyp + (x1 + x2) / 2, sf * cxp + cf * cyp + (y1 + y2) / 2
+
+    def ang(ux, uy, vx, vy):
+        a = math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
+        return a
+
+    t1 = ang(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry)
+    dt = ang((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry)
+    if not horario and dt > 0:
+        dt -= 2 * math.pi
+    elif horario and dt < 0:
+        dt += 2 * math.pi
+    n = max(1, math.ceil(abs(dt) / (math.pi / 2) - 1e-9))
+    passo = dt / n
+    k = 4 / 3 * math.tan(passo / 4)
+    out = []
+    t = t1
+    for _ in range(n):
+        c1, s1 = math.cos(t), math.sin(t)
+        c2, s2 = math.cos(t + passo), math.sin(t + passo)
+        p = [(c1 - k * s1, s1 + k * c1), (c2 + k * s2, s2 - k * c2), (c2, s2)]
+        pts = []
+        for ex, ey in p:
+            ex, ey = ex * rx, ey * ry
+            pts += [cf * ex - sf * ey + cx, sf * ex + cf * ey + cy]
+        out.append(tuple(pts))
+        t += passo
+    return out
+
+
+def caminho_svg(d):
+    """O d de um path do SVG em [('m'|'l'|'c'|'h', números)], tudo absoluto (Q, T, S, H, V e A viram C e L)."""
+    ops, x, y, sx, sy = [], 0.0, 0.0, 0.0, 0.0
+    lc = None  # o último ponto de controle (para o S e o T) e de que tipo
+    for cmd, resto in _SVG_CMD.findall(d):
+        nums = [float(n) for n in _SVG_NUM.findall(resto)]
+        rel = cmd.islower()
+        C = cmd.upper()
+        if C == "Z":
+            ops.append(("h", ()))
+            x, y, lc = sx, sy, None
+            continue
+        tam = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "T": 2, "A": 7}[C]
+        prim = True
+        while len(nums) >= tam:
+            a, nums = nums[:tam], nums[tam:]
+            if C == "M":
+                nx, ny = (x + a[0], y + a[1]) if rel else (a[0], a[1])
+                if prim:
+                    ops.append(("m", (nx, ny)))
+                    sx, sy = nx, ny
+                else:
+                    ops.append(("l", (nx, ny)))
+                x, y, lc = nx, ny, None
+            elif C in ("L", "H", "V"):
+                if C == "L":
+                    nx, ny = (x + a[0], y + a[1]) if rel else (a[0], a[1])
+                elif C == "H":
+                    nx, ny = (x + a[0] if rel else a[0]), y
+                else:
+                    nx, ny = x, (y + a[0] if rel else a[0])
+                ops.append(("l", (nx, ny)))
+                x, y, lc = nx, ny, None
+            elif C in ("C", "S"):
+                if C == "C":
+                    p = [a[i] + (x if i % 2 == 0 else y) if rel else a[i] for i in range(6)]
+                    c1 = (p[0], p[1])
+                else:
+                    p = [a[i] + (x if i % 2 == 0 else y) if rel else a[i] for i in range(4)]
+                    c1 = (2 * x - lc[1][0], 2 * y - lc[1][1]) if lc and lc[0] == "c" else (x, y)
+                    p = [c1[0], c1[1]] + p
+                ops.append(("c", (p[0], p[1], p[2], p[3], p[4], p[5])))
+                lc = ("c", (p[2], p[3]))
+                x, y = p[4], p[5]
+            elif C in ("Q", "T"):
+                if C == "Q":
+                    q = [a[i] + (x if i % 2 == 0 else y) if rel else a[i] for i in range(4)]
+                    qc, fim = (q[0], q[1]), (q[2], q[3])
+                else:
+                    fim = (x + a[0], y + a[1]) if rel else (a[0], a[1])
+                    qc = (2 * x - lc[1][0], 2 * y - lc[1][1]) if lc and lc[0] == "q" else (x, y)
+                c1 = (x + 2 / 3 * (qc[0] - x), y + 2 / 3 * (qc[1] - y))
+                c2 = (fim[0] + 2 / 3 * (qc[0] - fim[0]), fim[1] + 2 / 3 * (qc[1] - fim[1]))
+                ops.append(("c", (c1[0], c1[1], c2[0], c2[1], fim[0], fim[1])))
+                lc = ("q", qc)
+                x, y = fim
+            else:  # A
+                fx, fy = (x + a[5], y + a[6]) if rel else (a[5], a[6])
+                for seg in _arco_svg(x, y, a[0], a[1], a[2], bool(a[3]), bool(a[4]), fx, fy):
+                    ops.append(("c", seg))
+                x, y, lc = fx, fy, None
+            prim = False
+            if C == "M":
+                C = "L"  # os pares depois do primeiro de um M são linhas
+                tam = 2
+    return ops
+
+
+def _circulo_svg(cx, cy, rx, ry):
+    k = 0.5523
+    return [("m", (cx + rx, cy)), ("c", (cx + rx, cy + k * ry, cx + k * rx, cy + ry, cx, cy + ry)),
+            ("c", (cx - k * rx, cy + ry, cx - rx, cy + k * ry, cx - rx, cy)), ("c", (cx - rx, cy - k * ry, cx - k * rx, cy - ry, cx, cy - ry)),
+            ("c", (cx + k * rx, cy - ry, cx + rx, cy - k * ry, cx + rx, cy)), ("h", ())]
+
+
+def formas_svg(svg):
+    """As formas de dentro de um ícone (o miolo do <svg>, ou o <svg> inteiro), na ordem: [(operações, cheia, com traço)]."""
+    lista = []
+    for tag, atrs in _SVG_TAG.findall(svg):
+        a = {k: v for k, v in _SVG_ATR.findall(atrs)}
+        f = lambda k, p=0.0: float(a.get(k, p))
+        out = []
+        if tag == "path":
+            out += caminho_svg(a.get("d", ""))
+        elif tag == "circle":
+            out += _circulo_svg(f("cx"), f("cy"), f("r"), f("r"))
+        elif tag == "ellipse":
+            out += _circulo_svg(f("cx"), f("cy"), f("rx"), f("ry"))
+        elif tag == "line":
+            out += [("m", (f("x1"), f("y1"))), ("l", (f("x2"), f("y2")))]
+        elif tag in ("polyline", "polygon"):
+            p = [float(n) for n in _SVG_NUM.findall(a.get("points", ""))]
+            pts = list(zip(p[0::2], p[1::2]))
+            if pts:
+                out += [("m", pts[0])] + [("l", q) for q in pts[1:]] + ([("h", ())] if tag == "polygon" else [])
+        else:  # rect
+            x, y, w, h = f("x"), f("y"), f("width"), f("height")
+            r = f("rx", f("ry", 0))
+            if r:
+                d = (f"M{x + r} {y}H{x + w - r}A{r} {r} 0 0 1 {x + w} {y + r}V{y + h - r}A{r} {r} 0 0 1 {x + w - r} {y + h}"
+                     f"H{x + r}A{r} {r} 0 0 1 {x} {y + h - r}V{y + r}A{r} {r} 0 0 1 {x + r} {y}Z")
+                out += caminho_svg(d)
+            else:
+                out += [("m", (x, y)), ("l", (x + w, y)), ("l", (x + w, y + h)), ("l", (x, y + h)), ("h", ())]
+        cheia = a.get("fill", "none") not in ("none", "")
+        lista.append((out, cheia, a.get("stroke", "") != "none"))
+    return lista
 
 
 class Documento:
@@ -215,6 +387,24 @@ class Documento:
         alt = self.tamanho[1]
         caminho = " ".join(f"{x:.2f} {alt - y:.2f} {'m' if k == 0 else 'l'}" for k, (x, y) in enumerate(pontos))
         self._op("{:.3f} {:.3f} {:.3f} rg ".format(*fundo) + caminho + " h f")
+
+    def icone(self, x, y, tam, svg, cor=(0, 0, 0), esp=2.0):
+        """Um ícone de 24 x 24 (o miolo do <svg>, como o da tela) na caixa (x, y, tam, tam), com o traço de esp (na escala
+        do ícone, como o stroke-width), as pontas e as juntas redondas."""
+        s, (r, g, b) = tam / 24, cor
+        partes = [f"q {s:.4f} 0 0 {-s:.4f} {x:.2f} {self.tamanho[1] - y:.2f} cm {r:.3f} {g:.3f} {b:.3f} RG {r:.3f} {g:.3f} {b:.3f} rg {esp:.2f} w 1 J 1 j"]
+        for ops, cheia, traco in formas_svg(svg):
+            if not ops or not (cheia or traco):
+                continue
+            for op, v in ops:
+                partes.append("h" if op == "h" else " ".join(f"{n:.3f}".rstrip("0").rstrip(".") for n in v) + " " + op)
+            partes.append("B" if cheia and traco else "f" if cheia else "S")
+        self._op(" ".join(partes + ["Q"]))
+
+    def icone_quadro(self, x, y, lado, svg, cor, fundo):
+        """O ícone num quadrado de cantos redondos (o dos cartões e das seções da tela): o fundo claro e o ícone na cor."""
+        self.retangulo(x, y, lado, lado, fundo=fundo, raio=lado * 0.27)
+        self.icone(x + lado * 0.2, y + lado * 0.2, lado * 0.6, svg, cor, 2.2)
 
     def bytes(self):
         objs = []  # objetos na ordem: 1 catálogo, 2 páginas, 3 e 4 fontes, depois (página, conteúdo) de cada página

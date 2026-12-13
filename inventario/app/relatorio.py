@@ -195,6 +195,27 @@ def _tom(cor, k):
 
 LIN_G = 24  # a altura de cada linha de um gráfico de barras
 
+# os ícones da tela do relatório (os do index.html), para o PDF ficar igual à tela (o dono: "nos relatórios pdf não tem os
+# icones, igual da tela mesmo, pq? isso vale para todos os apps")
+ICONES = {
+    "wallet": '<path d="M17.5 7.5V5a1 1 0 0 0-1-1h-11A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20h13a1 1 0 0 0 1-1V8.5a1 1 0 0 0-1-1h-13A1.5 1.5 0 0 1 4 6"/><path d="M19.5 11.5H16a2 2 0 0 0 0 4h3.5"/>',
+    "package": '<path d="M12 3.8 4 8v8l8 4.2 8-4.2V8z"/><path d="m4 8 8 4.2L20 8M12 12.2v8M8 5.9l8 4.2"/>',
+    "rooms": '<rect x="3.5" y="4" width="17" height="16" rx="1.6"/><path d="M10.5 4v8.5M10.5 16v4M10.5 11h3M17 11h3.5"/>',
+    "home": '<path d="M4 10.5 12 4l8 6.5V19.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
+    "drop": '<path d="M12 3.6c3.4 4 5.6 6.9 5.6 10a5.6 5.6 0 0 1-11.2 0c0-3.1 2.2-6 5.6-10z"/><path d="M9.4 14.2a2.7 2.7 0 0 0 2.2 2.6"/>',
+    "grid": '<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>',
+    "bars": '<path d="M4 20.5h16"/><rect x="5.6" y="12" width="3.2" height="5.5" rx="1"/><rect x="10.4" y="5.5" width="3.2" height="12" rx="1"/><rect x="15.2" y="9" width="3.2" height="8.5" rx="1"/>',
+    "gem": '<path d="M6.8 4.5h10.4l3.3 4.8L12 19.8 3.5 9.3z"/><path d="M3.5 9.3h17M9.6 4.5 8.4 9.3 12 19.8l3.6-10.5-1.2-4.8"/>',
+}
+# o ícone de cada número e de cada gráfico, como no viewReport do app.js (o kpiCard e o graf)
+IC_NUMERO = {"Na casa": "wallet", "Patrimônio": "wallet", "Itens": "package", "Cômodos": "rooms", "Bens": "home", "Consumíveis": "drop"}
+IC_GRAFICO = {"Cômodos": "rooms", "Categorias": "grid", "Faixas de valor": "bars", "Itens mais valiosos": "gem", "Bens": "home", "Consumíveis": "drop"}
+
+
+def icone_de(titulo, mapa):
+    """O ícone de um número ou de um gráfico pelo título (sem o «(continuação)»); um título de fora, o pacote."""
+    return ICONES[mapa.get(re.sub(r"\s*\(continuação\)$", "", titulo), "package")]
+
 
 def altura(g):
     """A altura do cartão de um gráfico no PDF: o título e as linhas (ou as colunas das faixas)."""
@@ -296,18 +317,22 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
     n = len(d["numeros"])
     gap = 10
     tw = (W - gap * (n - 1)) / n
+    claro = _tom(A, 0.16)
     for k, (rot, val) in enumerate(d["numeros"]):
         x = M + k * (tw + gap)
-        doc.retangulo(x, y[0], tw, 50, borda=LIN, raio=8)
-        doc.texto(x + 12, y[0] + 18, rot, 9, False, MUT)
-        doc.texto(x + 12, y[0] + 40, pdf.cortar(val, tw - 24, 17, True), 17, True, FG)
-    y[0] += 64
+        # como na tela: o ícone num quadrado na cor do app e o nome em cima, o número embaixo
+        doc.retangulo(x, y[0], tw, 60, borda=LIN, raio=8)
+        doc.icone_quadro(x + 10, y[0] + 9, 17, icone_de(rot, IC_NUMERO), T, claro)
+        doc.texto(x + 33, y[0] + 21, pdf.cortar(rot, tw - 43, 9), 9, False, MUT)
+        doc.texto(x + 12, y[0] + 47, pdf.cortar(val, tw - 24, 17, True), 17, True, FG)
+    y[0] += 74
 
     # os gráficos em duas colunas, cada um num cartão (como na tela Gráficos), no mosaico: cada um na coluna mais curta
     def grafico(g, x, top, w, h):
         doc.retangulo(x, top, w, h, borda=LIN, raio=8)
         ix, iw = x + 12, w - 24
-        doc.texto(ix, top + 20, g["titulo"], 12.5, True, FG)
+        doc.icone_quadro(ix, top + 7, 17, icone_de(g["titulo"], IC_GRAFICO), T, claro)
+        doc.texto(ix + 24, top + 20, pdf.cortar(g["titulo"], iw - 24, 12.5, True), 12.5, True, FG)
         cy = top + 32
         if "faixas" in g:
             fx = g["faixas"]
