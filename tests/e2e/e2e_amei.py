@@ -115,10 +115,24 @@ async def body(r, p):
     await r.shot(pg, "amados-odiados-pc", full_page=True)
     await ctx.close()
 
+    # 1.179.3 (o dono, no Escolher a marca do EconomIA: "Sim", marcar ali): o produto amado lá aparece nos Amados, em Marcas
+    # e produtos, «pelo EconomIA», com o tirar e o Desfazer
+    leite = "Leite Integral Vaca Feliz 1 L"
+    r.app.request("POST", "api/amados", {"tipo": "produto", "nome": leite, "by": "EconomIA"})
     ctx, pg = await r.page(b, "cel", "dark")
     await r.open(pg, "#/amados", ".mscreen.amados")
+    r.eq([txt(t) for t in await pg.locator('[data-act="amados-ver"]').all_inner_texts()], ["Amados (3)", "Odiados (2)"], "o amado do EconomIA conta")
+    await pg.wait_for_selector('.od-li [data-lista="amados"]')
+    r.eq(txt(await pg.inner_text(".od-li")), f"{leite} Produto · pelo EconomIA", "a linha do amado, pelo EconomIA")
     r.check(await pg.evaluate(OVERFLOW), "no celular, sem rolagem para o lado")
     await r.shot(pg, "amados-odiados-cel", full_page=True)
+    await pg.click('[data-act="odiado-tirar"][data-lista="amados"]')
+    await pg.wait_for_selector(f'.toast:has-text("{leite} saiu dos amados")')
+    esperar(lambda: not r.data().get("amados"), "tirado dos amados")
+    await pg.locator(".toast", has_text="saiu dos amados").locator("button", has_text="Desfazer").click()
+    volta = esperar(lambda: r.data().get("amados"), "o Desfazer volta")
+    r.eq((volta[0]["nome"], volta[0]["by"]), (leite, "EconomIA"), "volta igual, pelo EconomIA")
+    await pg.wait_for_selector('.od-li [data-lista="amados"]')
     await ctx.close()
 
 

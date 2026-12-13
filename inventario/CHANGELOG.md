@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.179.3
+
+- O **Escolher a marca** do EconomIA (1.110.0 ou mais novo) marca ali mesmo o que vocês amam e o que odeiam, e grava aqui: um consumível com o mesmo nome ganha o **Amei** ou o **Odiei** dele; os outros produtos e marcas entram em **Mais › Amados e odiados**, nas **Marcas e produtos** dos **Amados** (novo) ou dos **Odiados**, com «pelo EconomIA». A lixeira tira, com o **Desfazer**. Só vão o nome e a marcação.
+
 ## 1.179.2
 
 - A foto de cada consumível também aparece na **Reposição** do EconomIA (a partir do EconomIA 1.109.0).

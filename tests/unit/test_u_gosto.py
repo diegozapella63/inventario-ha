@@ -259,6 +259,116 @@ class Odiados(Base):
 
     def test_a_ia_da_conversa_sabe(self):
         self.store.add_odiado({"tipo": "marca", "nome": "Rex"}, "Ana")
+        self.store.add_odiado({"tipo": "produto", "nome": "Leite Vaca Feliz 1 L"}, "EconomIA", "amados")
         with mock.patch.object(S, "STORE", self.store):
             ctx = S.chat_context({})
         self.assertIn("nunca sugira nem recomende nenhum deles): a marca Rex.", ctx)
+        self.assertIn("Marcas e produtos amados (fora do inventário): o produto Leite Vaca Feliz 1 L.", ctx)
+
+
+class DeFora(Base):
+    """1.179.3 (o dono, no Escolher a marca do EconomIA 1.110.0: "Sim", marcar ali o amado e o odiado): o POST
+    /api/integracao/gostos. O consumível com o nome recebe o Amei ou o Odiei; senão, a marca ou o produto vai para os amados
+    ou os odiados daqui, e sai da outra lista. Marcas inventadas (Vaca Feliz, Campo Verde)."""
+    LEITE = "Leite Integral Vaca Feliz 1 L"
+
+    def test_amar_odiar_repetir_e_tirar_um_produto_de_fora(self):
+        r = self.store.gosto_de_fora({"nome": f"  {self.LEITE} ", "gosto": "amei"}, "EconomIA")
+        self.assertEqual(r, {"nome": self.LEITE, "tipo": "produto", "gosto": "amei", "antes": {"gosto": ""}, "mudou": True})
+        a = self.store.amados()[0]
+        self.assertEqual((a["tipo"], a["nome"], a["by"]), ("produto", self.LEITE, "EconomIA"))
+        self.assertTrue(a["id"].startswith("am-") and a["at"])
+        self.assertEqual(self.store.public()["amados"], [a])
+        # o mesmo de novo (sem acento nem maiúscula): nada muda, nem a revisão
+        rev = self.store.data["rev"]
+        r = self.store.gosto_de_fora({"nome": self.LEITE.upper(), "gosto": "amei"}, "EconomIA")
+        self.assertEqual((r["mudou"], r["antes"]["gosto"], r["antes"]["by"]), (False, "amei", "EconomIA"))
+        self.assertEqual((self.store.data["rev"], self.store.amados()), (rev, [a]))
+        # odiar: sai dos amados e entra nos odiados
+        r = self.store.gosto_de_fora({"nome": self.LEITE, "gosto": "odiei"}, "EconomIA")
+        self.assertEqual((r["antes"]["gosto"], r["mudou"]), ("amei", True))
+        self.assertEqual(([x["nome"] for x in self.store.odiados()], self.store.amados()), ([self.LEITE], []))
+        self.assertNotIn("amados", self.store.data, "sem nenhum, a chave sai")
+        # tirar: sai de tudo; o Desfazer volta com o quando e o quem de antes
+        o = self.store.odiados()[0]
+        r = self.store.gosto_de_fora({"nome": self.LEITE, "gosto": ""}, "EconomIA")
+        self.assertEqual((r["antes"], self.store.odiados()), ({"gosto": "odiei", "at": o["at"], "by": "EconomIA"}, []))
+        self.store.gosto_de_fora({"nome": self.LEITE, "gosto": "odiei", "at": "2026-01-02T03:04:05", "by": "Ana", "porque": "azedo"}, "EconomIA")
+        o = self.store.odiados()[0]
+        self.assertEqual((o["at"], o["by"], o["por"]), ("2026-01-02T03:04:05", "Ana", "azedo"))
+        # tirar o que não está marcado: nada muda
+        self.assertFalse(self.store.gosto_de_fora({"nome": "Leite Campo Verde", "gosto": ""}, "EconomIA")["mudou"])
+        # a marca é outra coisa que o produto com o mesmo nome
+        self.store.gosto_de_fora({"nome": "Campo Verde", "tipo": "marca", "gosto": "odiei"}, "EconomIA")
+        self.assertEqual(sorted((x["tipo"], x["nome"]) for x in self.store.odiados()), [("marca", "Campo Verde"), ("produto", self.LEITE)])
+
+    def test_o_consumivel_recebe_o_gosto_dele(self):
+        self.store.add_odiado({"tipo": "produto", "nome": "Sabonete Aurora"}, "Ana", "amados")  # um de antes, com o mesmo nome
+        r = self.store.gosto_de_fora({"nome": "sabonete aurora", "gosto": "amei"}, "EconomIA")
+        self.assertEqual((r["antes"]["gosto"], r["mudou"]), ("amei", True), "o de antes vinha da lista")
+        g = self.store.item(self.sab["id"])["gosto"]
+        self.assertEqual((g["v"], g["by"]), ("amei", "EconomIA"))
+        self.assertEqual(self.store.amados(), [], "o consumível manda: a lista não repete")
+        self.store.set_gosto(self.sab["id"], {"gosto": "amei", "porque": "macio"}, "Ana")
+        r = self.store.gosto_de_fora({"nome": "Sabonete Aurora", "gosto": ""}, "EconomIA")
+        self.assertEqual((r["antes"]["gosto"], r["antes"]["porque"]), ("amei", "macio"))
+        self.assertNotIn("gosto", self.store.item(self.sab["id"]))
+        # o Desfazer devolve o porquê
+        self.store.gosto_de_fora({"nome": "Sabonete Aurora", "gosto": "amei", "porque": "macio"}, "EconomIA")
+        self.assertEqual(self.store.item(self.sab["id"])["gosto"]["por"], "macio")
+        self.assertFalse(self.store.gosto_de_fora({"nome": "Creme Mimi", "gosto": ""}, "EconomIA")["mudou"], "sem gosto, nada a tirar")
+
+    def test_erros(self):
+        for body, parte in (({"nome": "X", "gosto": "talvez"}, "gosto vale"), ({"nome": "X", "gosto": "amei", "tipo": "loja"}, "tipo vale"),
+                            ({"nome": " ", "gosto": "amei"}, "nome"), ({"gosto": "amei"}, "nome"), ("x", "Mande")):
+            with self.assertRaises(S.ApiError) as cm:
+                self.store.gosto_de_fora(body, "EconomIA")
+            self.assertEqual(cm.exception.status, 400)
+            self.assertIn(parte, str(cm.exception))
+
+    def test_a_rota_e_o_que_vai_ao_economia(self):
+        h = mock.Mock()
+        h.read_body.return_value = {"nome": self.LEITE, "gosto": "amei"}
+        with mock.patch.object(S, "STORE", self.store):
+            S.r_integracao_gostos(h, {})
+            out = h.send_json.call_args[0][0]
+            self.assertEqual((out["gosto"], out["mudou"], out["versao"]), ("amei", True, S.VERSION))
+            S.r_integracao_consumiveis(h, {})
+            self.assertEqual(h.send_json.call_args[0][0]["amados"], [{"tipo": "produto", "nome": self.LEITE}])
+            self.store.settings["consumiveis"] = False
+            with self.assertRaises(S.ApiError) as cm:
+                S.r_integracao_gostos(h, {})
+            self.assertEqual(cm.exception.status, 409)
+            S.r_integracao_consumiveis(h, {})
+            self.assertNotIn("amados", h.send_json.call_args[0][0], "desligados, nada vai")
+        self.assertTrue(any(m == "POST" and p.pattern == r"/api/integracao/gostos" for m, p, _ in S.ROUTES))
+
+    def test_tirar_dos_amados_pela_tela_e_o_desfazer(self):
+        self.store.gosto_de_fora({"nome": self.LEITE, "gosto": "amei"}, "EconomIA")
+        a = self.store.amados()[0]
+        h = mock.Mock()
+        h.user.return_value = "Ana"
+        with mock.patch.object(S, "STORE", self.store):
+            S.r_amado_del(h, a["id"], {})
+            self.assertEqual(h.send_json.call_args[0][0]["amado"]["id"], a["id"])
+            with self.assertRaises(S.ApiError) as cm:
+                S.r_amado_del(h, a["id"], {})
+            self.assertIn("amados", str(cm.exception))
+            h.read_body.return_value = {**a, "porque": ""}
+            S.r_amado_add(h, {})
+        v = h.send_json.call_args[0][0]["amado"]
+        self.assertEqual((v["id"], v["at"], v["by"]), (a["id"], a["at"], "EconomIA"), "o Desfazer volta igual")
+        self.assertTrue(any(m == "DELETE" and "amados" in p.pattern for m, p, _ in S.ROUTES))
+
+    def test_limpos_ao_carregar_no_comecar_do_zero_e_na_ia(self):
+        data = {"rooms": [], "items": [], "rev": 1, "amados": [{"id": "am-1", "tipo": "produto", "nome": "Leite"}, "x"]}
+        self.assertEqual(self.store.check_inventory(data)["amados"], [{"id": "am-1", "tipo": "produto", "nome": "Leite"}])
+        self.assertNotIn("amados", self.store.check_inventory({"rooms": [], "items": [], "rev": 1, "amados": ["x"]}))
+        self.store.gosto_de_fora({"nome": self.LEITE, "gosto": "amei"}, "EconomIA")
+        tudo = json.loads(self.chamar("amados_e_odiados", {}))
+        self.assertEqual([(m["tipo"], m["nome"]) for m in tudo["marcas_e_produtos_amados"]], [("produto", self.LEITE)])
+        h = mock.Mock()
+        h.read_body.return_value = {"confirm": True}
+        with mock.patch.object(S, "STORE", self.store):
+            S.r_erase(h, {})
+        self.assertEqual(self.store.amados(), [])

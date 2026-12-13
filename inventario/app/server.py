@@ -389,6 +389,12 @@ def clean_odiados(v) -> list:
     return out[:MAX_ODIADOS]
 
 
+# 1.179.3 (o dono, no Escolher a marca do EconomIA 1.110.0: "Sim", marcar ali o amado e o odiado): as marcas e os produtos
+# amados que não são um consumível daqui (data["amados"], o mesmo formato e as mesmas regras dos odiados). Chegam pelo
+# POST /api/integracao/gostos do EconomIA; aparecem em Mais › Amados e odiados › Amados, em Marcas e produtos.
+GOSTO_LISTA = {"amei": "amados", "odiei": "odiados"}
+
+
 def odiado_txt(o) -> str:
     """«a marca Rex (cheiro forte)», para a IA."""
     return f"{'a marca' if o['tipo'] == 'marca' else 'o produto'} {o['nome']}" + (f" ({o['por']})" if o.get("por") else "")
@@ -857,7 +863,7 @@ class Store:
         return {
             "rev": self.data["rev"], "updatedAt": self.data.get("updatedAt"),
             "rooms": self.data["rooms"], "items": self.data["items"], "cats": self.cats(), "consCats": self.cons_cats(),
-            "sold": self.sold(), "odiados": self.odiados(),
+            "sold": self.sold(), "odiados": self.odiados(), "amados": self.amados(),  # 1.179.3: os amados de fora do inventário
         }
 
     # -- categorias: a lista padrão até alguém editar; editada, fica no inventário (entra no backup e nas versões)
@@ -1443,26 +1449,29 @@ class Store:
             self.save()
             return it
 
-    # -- 1.178.0: as marcas e os produtos odiados (Mais › Amados e odiados › Odiados)
+    # -- 1.178.0: as marcas e os produtos odiados (Mais › Amados e odiados › Odiados); 1.179.3: e os amados de fora do inventário
     def odiados(self) -> list:
         return clean_odiados(self.data.get("odiados"))
 
-    def add_odiado(self, body: dict, user) -> dict:
+    def amados(self) -> list:
+        return clean_odiados(self.data.get("amados"))
+
+    def add_odiado(self, body: dict, user, chave="odiados") -> dict:
         """body {tipo: marca ou produto, nome, porque?; id, at e by no Desfazer}. O mesmo tipo e nome (sem acento nem
-        maiúscula) não repete: o porquê novo, se veio, troca o de antes. Devolve o odiado."""
+        maiúscula) não repete: o porquê novo, se veio, troca o de antes. Devolve o odiado. chave "amados": a lista dos amados."""
         if not isinstance(body, dict) or body.get("tipo") not in TIPOS_ODIADO:
             raise ApiError(400, 'tipo vale "marca" ou "produto".')
         nome = " ".join(text(body.get("nome"), MAX_NOME_ODIADO, "nome", required=True).split())
         por = " ".join(text(body.get("porque"), MAX_PORQUE, "por quê").split()) if "porque" in body else None
         with self.lock:
-            lista = self.odiados()
+            lista = clean_odiados(self.data.get(chave))
             o = next((x for x in lista if x["tipo"] == body["tipo"] and fold(x["nome"]) == fold(nome)), None)
             if o is None:
                 if len(lista) >= MAX_ODIADOS:
-                    raise ApiError(409, f"Já são {MAX_ODIADOS} marcas e produtos odiados: tire algum antes.")
+                    raise ApiError(409, f"Já são {MAX_ODIADOS} marcas e produtos {'amados' if chave == 'amados' else 'odiados'}: tire algum antes.")
                 oid = str(body.get("id") or "")
                 if not ID_ODIADO.fullmatch(oid) or any(x["id"] == oid for x in lista):
-                    oid = f"od-{secrets.token_hex(4)}"
+                    oid = f"{'am' if chave == 'amados' else 'od'}-{secrets.token_hex(4)}"
                 o = {"id": oid, "tipo": body["tipo"], "nome": nome, "at": now_iso()}
                 if user:
                     o["by"] = str(user)[:40]
@@ -1475,21 +1484,61 @@ class Store:
                     o["por"] = por
                 else:
                     o.pop("por", None)
-            self.data["odiados"] = lista
+            self.data[chave] = lista
             self.save()
             return dict(o)
 
-    def remove_odiado(self, oid: str) -> dict:
+    def remove_odiado(self, oid: str, chave="odiados") -> dict:
         with self.lock:
-            lista = self.odiados()
+            lista = clean_odiados(self.data.get(chave))
             o = next((x for x in lista if x["id"] == oid), None)
             if o is None:
-                raise ApiError(404, "Esta marca ou produto não está mais nos odiados.")
-            self.data["odiados"] = [x for x in lista if x is not o]
-            if not self.data["odiados"]:
-                self.data.pop("odiados", None)
+                raise ApiError(404, f"Esta marca ou produto não está mais nos {chave}.")
+            self.data[chave] = [x for x in lista if x is not o]
+            if not self.data[chave]:
+                self.data.pop(chave, None)
             self.save()
             return o
+
+    def gosto_de_fora(self, body: dict, user) -> dict:
+        """1.179.3: o Amar e o Odiar do Escolher a marca do EconomIA (POST /api/integracao/gostos): body {nome, tipo: produto
+        (de início) ou marca, gosto: "amei", "odiei" ou "" (tira), porque?, at?, by? (o Desfazer)}. Um consumível daqui com
+        esse nome (sem acento nem maiúscula; o em uso primeiro) recebe o Amei ou o Odiei dele (set_gosto); senão, a marca ou
+        o produto vai para os amados ou os odiados (add_odiado), e sai da outra lista. O mesmo gosto de novo não muda nada.
+        Devolve {nome, tipo, gosto, antes: {gosto, porque?, at?, by?}, mudou}."""
+        if not isinstance(body, dict):
+            raise ApiError(400, "Mande {nome, gosto}.")
+        tipo = body.get("tipo") or "produto"
+        if tipo not in TIPOS_ODIADO:
+            raise ApiError(400, 'tipo vale "marca" ou "produto".')
+        v = body.get("gosto")
+        if v not in ("amei", "odiei", ""):
+            raise ApiError(400, 'gosto vale "amei", "odiei" ou "" (tira).')
+        nome = " ".join(text(body.get("nome"), MAX_NOME_ODIADO, "nome", required=True).split())
+        volta = {k: body[k] for k in ("porque", "at", "by") if isinstance(body.get(k), str)}
+        with self.lock:
+            room = self.consumiveis_room()
+            achados = [i for i in self.data["items"] if room and i.get("room") == room["id"] and fold(" ".join(str(i.get("name") or "").split())) == fold(nome)]
+            it = next((i for i in achados if not i.get("archived")), achados[0] if achados else None)
+            nas = {g: next((x for x in clean_odiados(self.data.get(ch)) if x["tipo"] == tipo and fold(x["nome"]) == fold(nome)), None)
+                   for g, ch in GOSTO_LISTA.items()}
+            g0 = clean_gosto(it.get("gosto")) if it else None
+            if g0:
+                antes = {"gosto": g0["v"], **{k2: g0[k1] for k1, k2 in (("por", "porque"), ("at", "at"), ("by", "by")) if g0.get(k1)}}
+            else:
+                o = nas["amei"] or nas["odiei"]
+                antes = {"gosto": "amei" if nas["amei"] else "odiei", **{k2: o[k1] for k1, k2 in (("por", "porque"), ("at", "at"), ("by", "by")) if o.get(k1)}} if o else {"gosto": ""}
+            soltos = [g for g, o in nas.items() if o and (it is not None or g != v)]  # o que fica na lista errada (ou repetido no consumível)
+            mudou = antes["gosto"] != v or bool(soltos) or ("porque" in volta and volta["porque"] != antes.get("porque", ""))
+            if not mudou:
+                return {"nome": nome, "tipo": tipo, "gosto": v, "antes": antes, "mudou": False}
+            for g in soltos:
+                self.remove_odiado(nas[g]["id"], GOSTO_LISTA[g])
+            if it is not None and (v or g0):
+                self.set_gosto(it["id"], {"gosto": v, **volta}, user)
+            elif v:
+                self.add_odiado({"tipo": tipo, "nome": nome, **volta}, user, GOSTO_LISTA[v])
+            return {"nome": nome, "tipo": tipo, "gosto": v, "antes": antes, "mudou": True}
 
     def substitute(self, old_id: str, body: dict, user) -> dict:
         """Substituir um consumível em uso: body {id} (outro consumível; um arquivado volta a ser usado) ou {name, details?,
@@ -1744,11 +1793,12 @@ class Store:
             data["sold"] = sold
         else:
             data.pop("sold", None)
-        odiados = clean_odiados(data.get("odiados"))  # 1.178.0: as marcas e os produtos odiados
-        if odiados:
-            data["odiados"] = odiados
-        else:
-            data.pop("odiados", None)
+        for chave in ("odiados", "amados"):  # 1.178.0: as marcas e os produtos odiados; 1.179.3: e os amados
+            lista = clean_odiados(data.get(chave))
+            if lista:
+                data[chave] = lista
+            else:
+                data.pop(chave, None)
         ccats = clean_cons_cats(data.get("consCats"))  # 1.82.0
         if ccats:
             data["consCats"] = ccats
@@ -2250,6 +2300,22 @@ def r_odiado_del(h, oid, query):
     """1.178.0: DELETE /api/odiados/<id>: tira dos odiados (devolve o que saiu, para o Desfazer)."""
     with STORE.lock:
         out = {"odiado": STORE.remove_odiado(oid), "rev": STORE.data["rev"]}
+    h.send_json(out)
+
+
+def r_amado_add(h, query):
+    """1.179.3: POST /api/amados {tipo, nome, porque?, id?, at?, by?}: o Desfazer do Tirar dos amados (a marca ou o produto
+    amado no EconomIA)."""
+    body = h.read_body() or {}
+    with STORE.lock:
+        out = {"amado": STORE.add_odiado(body, h.user(), "amados"), "rev": STORE.data["rev"]}
+    h.send_json(out)
+
+
+def r_amado_del(h, oid, query):
+    """1.179.3: DELETE /api/amados/<id>: tira dos amados (devolve o que saiu, para o Desfazer)."""
+    with STORE.lock:
+        out = {"amado": STORE.remove_odiado(oid, "amados"), "rev": STORE.data["rev"]}
     h.send_json(out)
 
 
@@ -7148,6 +7214,8 @@ def chat_context(screen: dict) -> str:
                                                      f"usado em {used_in_text(i)}" if used_in(i) else "",
                                                      gosto_txt(i),
                                                      " ".join(str(i.get("details") or "").split())[:200]) if b))
+    if consumiveis_enabled() and STORE.amados():  # 1.179.3: os amados de fora do inventário (marcados no EconomIA)
+        lines.append("Marcas e produtos amados (fora do inventário): " + "; ".join(odiado_txt(o) for o in STORE.amados()) + ".")
     if consumiveis_enabled() and STORE.odiados():  # 1.178.0: nunca sugerir
         lines.append("Marcas e produtos odiados (nunca sugira nem recomende nenhum deles): "
                      + "; ".join(odiado_txt(o) for o in STORE.odiados()) + ".")
@@ -8190,6 +8258,7 @@ def r_erase(h, query):
         STORE.data["items"] = []
         STORE.data.pop("sold", None)
         STORE.data.pop("odiados", None)  # 1.178.0
+        STORE.data.pop("amados", None)  # 1.179.3
         STORE.save()
         rev = STORE.data["rev"]
     log.info("Começar do zero: cômodos e itens apagados (a versão de antes ficou em Versões anteriores)")
@@ -8465,8 +8534,26 @@ def r_integracao_consumiveis(h, query):
         # e as marcas e os produtos odiados (o EconomIA nunca sugere uma oferta com eles)
         odiados = [{"tipo": o["tipo"], "nome": o["nome"], **({"porque": o["por"]} if o.get("por") else {})}
                    for o in STORE.odiados()] if consumiveis_enabled() else []
+        # 1.179.3: e as marcas e os produtos amados de fora do inventário (marcados no Escolher a marca do EconomIA)
+        amados = [{"tipo": o["tipo"], "nome": o["nome"], **({"porque": o["por"]} if o.get("por") else {})}
+                  for o in STORE.amados()] if consumiveis_enabled() else []
     # desligado, nada para os outros apps (nem os gostos)
-    h.send_json({"versao": VERSION, "ligado": consumiveis_enabled(), "consumiveis": out[:500], **({"gostos": gostos[:500], "odiados": odiados} if consumiveis_enabled() else {})})
+    h.send_json({"versao": VERSION, "ligado": consumiveis_enabled(), "consumiveis": out[:500],
+                 **({"gostos": gostos[:500], "odiados": odiados, "amados": amados} if consumiveis_enabled() else {})})
+
+
+def r_integracao_gostos(h, query):
+    """1.179.3 (o dono, no Escolher a marca do EconomIA 1.110.0: "Sim", marcar ali o amado e o odiado): POST
+    {nome, tipo?, gosto: amei | odiei | "", porque?, at?, by?} → {versao, nome, tipo, gosto, antes, mudou}. O consumível com
+    esse nome recebe o Amei ou o Odiei; senão, a marca ou o produto entra nos amados ou nos odiados (Store.gosto_de_fora).
+    Daqui só chega o nome e a marca (o Desfazer manda de volta o porquê, o quando e o quem de antes); quem marcou é o
+    EconomIA. A segunda rota de /api/integracao que grava; só com Usar consumíveis ligado (409)."""
+    body = h.read_body() or {}
+    if not consumiveis_enabled():
+        raise ApiError(409, "Ligue Usar consumíveis no InventarIA.")
+    with STORE.lock:
+        out = STORE.gosto_de_fora(body, "EconomIA")
+    h.send_json(dict(out, versao=VERSION))
 
 
 def capa_miniatura(it):
@@ -8494,7 +8581,7 @@ def r_integracao_consumivel_foto(h, iid, query):
 def r_integracao_comprado(h, query):
     """1.87.0: o Comprei hoje do EconomIA num item que é um consumível daqui: o Dura até volta a contar de hoje e, se a
     pessoa disse lá por quanto tempo vai ter, a Duração estimada muda. Pelo nome (o que o EconomIA leu em
-    /api/integracao/consumiveis); só com Usar consumíveis ligado. É a única rota de /api/integracao que grava, e só isso."""
+    /api/integracao/consumiveis); só com Usar consumíveis ligado. Com o /api/integracao/gostos (1.179.3), as que gravam."""
     body = h.read_body() or {}
     nome = fold(" ".join(str(body.get("nome") or "").split()))
     with STORE.lock:
@@ -8531,6 +8618,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/integracao/consumiveis", r_integracao_consumiveis),
     ("POST", r"/api/integracao/consumiveis/comprado", r_integracao_comprado),
     ("GET", r"/api/integracao/consumiveis/([A-Za-z0-9_-]+)/foto", r_integracao_consumivel_foto),  # 1.179.2: a foto na Reposição do EconomIA
+    ("POST", r"/api/integracao/gostos", r_integracao_gostos),  # 1.179.3: o Amar e o Odiar do Escolher a marca do EconomIA
     ("GET", r"/api/integracao/ferramentas", r_ferramentas_lista),
     ("POST", r"/api/integracao/ferramentas", r_ferramentas_usar),
     ("POST", r"/api/items", r_item_create),
@@ -8541,6 +8629,8 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/gosto", r_item_gosto),  # 1.178.0: o Amei e o Odiei
     ("POST", r"/api/odiados", r_odiado_add),  # 1.178.0: as marcas e os produtos odiados
     ("DELETE", r"/api/odiados/([A-Za-z0-9_-]+)", r_odiado_del),
+    ("POST", r"/api/amados", r_amado_add),  # 1.179.3: os amados de fora do inventário (o Desfazer)
+    ("DELETE", r"/api/amados/([A-Za-z0-9_-]+)", r_amado_del),
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/substitute", r_item_substitute),
     ("POST", r"/api/sold/([A-Za-z0-9_-]+)/restore", r_sold_restore),
     ("POST", r"/api/sold/([A-Za-z0-9_-]+)/receber", r_sold_receber),

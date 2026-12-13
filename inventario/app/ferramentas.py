@@ -178,7 +178,7 @@ FERRAMENTAS = [
     # 1.178.0 (o dono: "Amados e odiados… eu poder odiar uma marca um produto para nunca sugerir"): leitura, antes das gravações
     {"nome": "amados_e_odiados", "titulo": "Amados e odiados", "grava": False,
      "descricao": "O que a tela Mais › Amados e odiados mostra: os consumíveis amados e os odiados (também os arquivados), cada um "
-                  "com a categoria e o porquê, e as marcas e os produtos odiados (fora do inventário). Nunca sugira nem "
+                  "com a categoria e o porquê, e as marcas e os produtos amados e odiados (fora do inventário). Nunca sugira nem "
                   "recomende um odiado. Para comparar com os preços da lista de compras, o EconomIA recebe isso sozinho.",
      "entrada": _obj({}, [])},
     {"nome": "opcoes", "titulo": "Opções do app", "grava": False,
@@ -1775,9 +1775,11 @@ def _amados_e_odiados(srv) -> str:
         if it.get("archived"):
             linha["arquivado"] = True
         cats.setdefault("amados" if g["v"] == "amei" else "odiados", []).append(linha)
-    marcas = [{"id": o["id"], "tipo": o["tipo"], "nome": o["nome"], **({"por_que": o["por"]} if o.get("por") else {})}
-              for o in srv.STORE.odiados()]
-    return _json({"amados": cats.get("amados", []), "odiados": cats.get("odiados", []), "marcas_e_produtos_odiados": marcas})
+    marcas = lambda lista: [{"id": o["id"], "tipo": o["tipo"], "nome": o["nome"], **({"por_que": o["por"]} if o.get("por") else {})}  # noqa: E731
+                            for o in lista]
+    # 1.179.3: e as marcas e os produtos amados de fora do inventário (marcados no Escolher a marca do EconomIA)
+    return _json({"amados": cats.get("amados", []), "odiados": cats.get("odiados", []), "marcas_e_produtos_amados": marcas(srv.STORE.amados()),
+                  "marcas_e_produtos_odiados": marcas(srv.STORE.odiados())})
 
 
 def _odiar_marca(srv, a, quem) -> str:

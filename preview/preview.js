@@ -184,21 +184,24 @@
       it.updatedAt = now();
       return { item: clone(it), rev: bump() };
     }
-    if (path === "api/odiados" && method === "POST") {
+    // 1.179.3: e os amados de fora do inventário (marcados no EconomIA), o mesmo jeito
+    if ((m = path.match(/^api\/(odiados|amados)$/)) && method === "POST") {
+      const k = m[1], um = k === "amados" ? "amado" : "odiado";
       if (body.tipo !== "marca" && body.tipo !== "produto") fail('tipo vale "marca" ou "produto".');
       const nome = String(body.nome || "").replace(/\s+/g, " ").trim();
       if (!nome) fail("Preencha o campo nome.");
-      d.odiados = d.odiados || [];
-      let o = d.odiados.find((x) => x.tipo === body.tipo && foldName(x.nome) === foldName(nome));
-      if (!o) { o = { id: body.id || `od-${Math.random().toString(16).slice(2, 10)}`, tipo: body.tipo, nome, at: body.at || now(), ...(body.by ? { by: body.by } : {}) }; d.odiados.push(o); }
+      d[k] = d[k] || [];
+      let o = d[k].find((x) => x.tipo === body.tipo && foldName(x.nome) === foldName(nome));
+      if (!o) { o = { id: body.id || `${k.slice(0, 2)}-${Math.random().toString(16).slice(2, 10)}`, tipo: body.tipo, nome, at: body.at || now(), ...(body.by ? { by: body.by } : {}) }; d[k].push(o); }
       if ("porque" in body) { if (String(body.porque || "").trim()) o.por = String(body.porque).trim(); else delete o.por; }
-      return { odiado: clone(o), rev: bump() };
+      return { [um]: clone(o), rev: bump() };
     }
-    if ((m = path.match(/^api\/odiados\/([^/]+)$/)) && method === "DELETE") {
-      const o = (d.odiados || []).find((x) => x.id === decodeURIComponent(m[1]));
-      if (!o) fail("Esta marca ou produto não está mais nos odiados.", 404);
-      d.odiados = d.odiados.filter((x) => x !== o);
-      return { odiado: clone(o), rev: bump() };
+    if ((m = path.match(/^api\/(odiados|amados)\/([^/]+)$/)) && method === "DELETE") {
+      const k = m[1], um = k === "amados" ? "amado" : "odiado";
+      const o = (d[k] || []).find((x) => x.id === decodeURIComponent(m[2]));
+      if (!o) fail(`Esta marca ou produto não está mais nos ${k}.`, 404);
+      d[k] = d[k].filter((x) => x !== o);
+      return { [um]: clone(o), rev: bump() };
     }
     // 1.157.0: Arquivar e Substituir (os consumíveis), como o servidor
     if ((m = path.match(/^api\/items\/([^/]+)\/(archive|substitute)$/)) && method === "POST") {

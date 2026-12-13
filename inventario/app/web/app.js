@@ -498,6 +498,7 @@ function recusar(campo, win = window) {
       memoria: d.memoria === true, memoriaPainel: d.memoria_painel || null, memoriaTela: d.memoria_tela || null, atalho: d.atalho || null,
       sold: d.sold || [], gerenciaRecebe: d.gerencia_recebe === true, // 1.115.0: Vendas
       odiados: Array.isArray(d.odiados) ? d.odiados : [], // 1.178.0: as marcas e os produtos odiados
+      amados: Array.isArray(d.amados) ? d.amados : [], // 1.179.3: e os amados de fora do inventário (do EconomIA)
     });
     applyCats(d.cats, d.consCats || null);
     derive();
@@ -1950,12 +1951,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function viewAmados() {
     const todos = D.consItems.concat(D.arqItems || []).filter((it) => gostoDe(it));
     const odiados = S.odiados || [];
-    if (!todos.length && !odiados.length) {
+    const amados = S.amados || []; // 1.179.3: as marcas e os produtos amados no Escolher a marca do EconomIA
+    if (!todos.length && !odiados.length && !amados.length) {
       return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nada amado nem odiado ainda</h2>
         <p>Toque no coração de um consumível, ou em Amei e Odiei na ficha dele, e escreva o porquê. Uma marca ou um produto que vocês odeiam o EconomIA nunca sugere.</p>
         <div class="acts"><a class="btn" href="#/consumiveis">${ic("drop")}Ver os consumíveis</a><button type="button" class="btn nova" data-act="odiar-nova">${ic("thumbs-down")}Odiar marca ou produto</button></div></div></div>`;
     }
-    const n = (k) => todos.filter((it) => gostoDe(it).v === k).length + (k === "odiei" ? odiados.length : 0);
+    const n = (k) => todos.filter((it) => gostoDe(it).v === k).length + (k === "odiei" ? odiados.length : amados.length);
     const v = amadosVer();
     const lista = todos.filter((it) => gostoDe(it).v === v);
     const porNome = (a, b) => a.name.localeCompare(b.name, "pt-BR");
@@ -1967,7 +1969,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const marcas = v === "odiei" ? grupoHtml("amados-fechados", "marcas", "Marcas e produtos", "thumbs-down", plural(odiados.length, "odiado", "odiados"),
       // o PADROES.md («Nova coisa no fim da lista»): o + da barra (e o do alto no computador) já odeia uma; o botão, só vazio
       odiados.length ? `<ul class="ilist odlist">${odiados.toSorted((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map(odiadoRow).join("")}</ul>`
-        : `<p class="help od-vazio">Nenhuma marca nem produto odiado.</p><button type="button" class="btn nova od-nova" data-act="odiar-nova">${ic("plus")}Odiar marca ou produto</button>`) : "";
+        : `<p class="help od-vazio">Nenhuma marca nem produto odiado.</p><button type="button" class="btn nova od-nova" data-act="odiar-nova">${ic("plus")}Odiar marca ou produto</button>`)
+      // 1.179.3: nos Amados, as marcas e os produtos amados no EconomIA (o grupo só aparece com algum)
+      : amados.length ? grupoHtml("amados-fechados", "marcas-amadas", "Marcas e produtos", "heart", plural(amados.length, "amado", "amados"),
+        `<ul class="ilist odlist">${amados.toSorted((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((o) => odiadoRow(o, "amados")).join("")}</ul>`) : "";
     return `<div class="mscreen amados">
       <div class="more-anchor" aria-hidden="true"></div>
       ${campoBusca("amados", "Procurar", "Nenhum com esse nome.", dobrarGrupos(".mscreen.amados"))}
@@ -1982,26 +1987,28 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </div></div>`;
   }
   const TIPO_ODIADO = { marca: ["Marca", "tag"], produto: ["Produto", "package"] };
-  function odiadoRow(o) {
+  // 1.179.3: a mesma linha para os amados de fora do inventário (lista "amados"); «pelo EconomIA» quando veio de lá
+  function odiadoRow(o, lista = "odiados") {
     const [tipo, icone] = TIPO_ODIADO[o.tipo] || TIPO_ODIADO.marca;
     return `<li class="od-li"><span class="od-ic" aria-hidden="true">${ic(icone)}</span>
-      <span class="od-b"><b class="od-n">${esc(o.nome)}</b><span class="od-m">${tipo}${o.por ? ` · ${esc(o.por)}` : ""}</span></span>
-      <button type="button" class="btn icon od-tirar" data-act="odiado-tirar" data-id="${esc(o.id)}" tabindex="-1" aria-label="Tirar ${esc(o.nome)} dos odiados" title="Tirar dos odiados">${ic("trash")}</button></li>`;
+      <span class="od-b"><b class="od-n">${esc(o.nome)}</b><span class="od-m">${tipo}${o.by === "EconomIA" ? " · pelo EconomIA" : ""}${o.por ? ` · ${esc(o.por)}` : ""}</span></span>
+      <button type="button" class="btn icon od-tirar" data-act="odiado-tirar" data-lista="${lista}" data-id="${esc(o.id)}" tabindex="-1" aria-label="Tirar ${esc(o.nome)} dos ${lista}" title="Tirar dos ${lista}">${ic("trash")}</button></li>`;
   }
   // o Desfazer: o que saiu volta com o mesmo id, o porquê, o quando e o quem; o que mudou só o porquê volta ao de antes
-  async function voltaOdiado(o) {
+  async function voltaOdiado(o, lista = "odiados") {
     try {
-      const r = await API.post("api/odiados", { id: o.id, tipo: o.tipo, nome: o.nome, porque: o.por || "", at: o.at, by: o.by });
-      setRev(r.rev); S.odiados = (S.odiados || []).filter((x) => x.id !== r.odiado.id).concat([r.odiado]); refreshAll();
+      const r = await API.post(`api/${lista}`, { id: o.id, tipo: o.tipo, nome: o.nome, porque: o.por || "", at: o.at, by: o.by });
+      const v = r.odiado || r.amado;
+      setRev(r.rev); S[lista] = (S[lista] || []).filter((x) => x.id !== v.id).concat([v]); refreshAll();
     } catch (e) { fail(e); }
   }
-  async function tirarOdiado(id) {
-    const o = (S.odiados || []).find((x) => x.id === id);
+  async function tirarOdiado(id, lista = "odiados") {
+    const o = (S[lista] || []).find((x) => x.id === id);
     if (!o) return;
     try {
-      const r = await API.del(`api/odiados/${encodeURIComponent(id)}`);
-      setRev(r.rev); S.odiados = (S.odiados || []).filter((x) => x.id !== id); refreshAll();
-      toast(`${o.nome} saiu dos odiados`, { action: "Desfazer", onAction: () => voltaOdiado(o) });
+      const r = await API.del(`api/${lista}/${encodeURIComponent(id)}`);
+      setRev(r.rev); S[lista] = (S[lista] || []).filter((x) => x.id !== id); refreshAll();
+      toast(`${o.nome} saiu dos ${lista}`, { action: "Desfazer", onAction: () => voltaOdiado(o, lista) });
     } catch (e) { fail(e); }
   }
   function openOdiar() {
@@ -8831,7 +8838,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "cons-filtro": LS.set("cons-filtro", b.dataset.v); renderView(false); break; // 1.155.0
       case "amados-ver": setAmadosVer(b.dataset.v); break; // 1.178.0; 1.179.0: as abas
       case "odiar-nova": openOdiar(); break;
-      case "odiado-tirar": tirarOdiado(b.dataset.id); break;
+      case "odiado-tirar": tirarOdiado(b.dataset.id, b.dataset.lista === "amados" ? "amados" : "odiados"); break; // 1.179.3: e os amados
       case "linha-amei": if (item) mudarGosto(item, (gostoDe(item) || {}).v === "amei" ? "" : "amei"); break; // 1.178.0
       case "item-gosto": if (item) mudarGosto(item, (gostoDe(item) || {}).v === b.dataset.v ? "" : b.dataset.v, { perguntar: true }); break;
       case "gosto-por": if (item) abrirPorque(item); break;

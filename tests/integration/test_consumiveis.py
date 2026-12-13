@@ -127,6 +127,31 @@ class Consumiveis(ServerCase):
         self.app.ok("PUT", "api/settings", {"consumiveis": False})
         self.assertEqual(self.app.get(url(com), headers=self.chave())[0], 404, "desligado: nada para os outros apps")
 
+    def test_o_amar_e_o_odiar_do_escolher_a_marca_do_economia(self):
+        """1.179.3 (o dono, no Escolher a marca do EconomIA 1.110.0: "Sim", marcar ali o amado e o odiado): POST
+        /api/integracao/gostos, com a chave. Marcas inventadas."""
+        self.app.ok("PUT", "api/settings", {"consumiveis": True})
+        self.app.ok("POST", "api/rooms", {"kind": "consumiveis"})
+        url, leite = "api/integracao/gostos", "Leite Integral Vaca Feliz 1 L"
+        self.assertEqual(self.app.post(url, {"nome": leite, "gosto": "amei"})[0], 401, "só com a chave")
+        st, _, out = self.app.post(url, {"nome": leite, "gosto": "amei"}, headers=self.chave())
+        self.assertEqual((st, out["gosto"], out["antes"], out["mudou"]), (200, "amei", {"gosto": ""}, True))
+        self.addCleanup(lambda: self.app.post(url, {"nome": leite, "gosto": ""}, headers=self.chave()))  # o servidor é da classe
+        self.assertFalse(self.app.post(url, {"nome": leite, "gosto": "amei"}, headers=self.chave())[2]["mudou"], "de novo: nada muda")
+        self.assertEqual([(a["nome"], a["by"]) for a in self.app.data()["amados"]], [(leite, "EconomIA")], "a tela vê, pelo EconomIA")
+        lido = self.app.get("api/integracao/consumiveis", headers=self.chave())[2]
+        self.assertEqual(lido["amados"], [{"tipo": "produto", "nome": leite}])
+        st, _, out = self.app.post(url, {"nome": leite, "gosto": "odiei"}, headers=self.chave())
+        self.assertEqual((st, out["antes"]["gosto"]), (200, "amei"))
+        lido = self.app.get("api/integracao/consumiveis", headers=self.chave())[2]
+        self.assertEqual((lido["amados"], lido["odiados"][-1]), ([], {"tipo": "produto", "nome": leite}))
+        st, _, out = self.app.post(url, {"nome": leite, "gosto": "talvez"}, headers=self.chave())
+        self.assertEqual(st, 400)
+        self.assertIn("gosto vale", out["error"])
+        self.app.ok("PUT", "api/settings", {"consumiveis": False})
+        self.assertEqual(self.app.post(url, {"nome": leite, "gosto": ""}, headers=self.chave())[0], 409, "desligado: nada muda")
+        self.app.ok("PUT", "api/settings", {"consumiveis": True})
+
     def test_substituir_pela_mensagem_ou_pela_foto(self):
         """1.161.0: o Substituir lê o produto novo (a IA simulada), sem gravar nada, e o Substituir leva o que ela leu."""
         self.app.ok("PUT", "api/settings", {"consumiveis": True})
