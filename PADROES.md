@@ -73,12 +73,16 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   barra lateral da família no lugar da de baixo e as janelas no meio. Tema claro e escuro.
 - **Tela grande** (1000 px ou mais; o dono, com o computador): cada seção continua um cartão; a barra lateral tem também
   as telas mais usadas do Mais (os Gráficos e o Relatório; no CorrerIA, as Rondas: a escolha da ronda); os cartões que se
-  repetem numa tela (os do Agora, os gráficos, as rondas) ficam em duas colunas, na ordem de sempre, em mosaico (o dono:
+  repetem numa tela (os do Agora e os gráficos) ficam em duas colunas, na ordem de sempre, em mosaico (o dono:
   "veja o espaço vazio do lado do energia agora… inteligente para saber como montar"; "os bens cabiam abaixo ali no lado
   esquerdo, pq ele foi para o final?"): cada cartão entra na coluna mais curta, sem buraco embaixo de um cartão baixo, e no
   fim o último de cada coluna estica até o mais comprido (o dono: "sempre respeitando quem é maior para deixar mais
   harmonioso"), com os botões ancorados embaixo (o dono: "para que entre as linhas os botões fiquem alinhados"); um
-  fechado fica só com o título. Quando só uma coluna tem cartões (nas férias, só os remédios), ela usa a largura toda,
+  fechado fica só com o título; um cartão sozinho (a busca que deixou um) usa a largura toda. As rondas e os cartões de cada aba das **Configurações** (o
+  dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config.") ficam em linhas de dois, na ordem de
+  sempre (o dono: "deixar os cards sempre alinhados igual fizemos no ronda lá e no agora onde os cards nunca ficam
+  desalinhados entre si um do lado do outro, eles sempre 'encerram' junto seus cards"): os dois de uma linha começam e
+  terminam juntos, com a altura do maior; um fechado fica só com o título; um cartão sozinho usa a largura toda. Quando só uma coluna tem cartões (nas férias, só os remédios), ela usa a largura toda,
   e a lista dela vai em duas colunas (o dono: "se a unica coisa disponivel é os remédios de hoje, coloca em 2 colunas
   dai"). Os itens de uma lista em duas colunas têm a linha fina em pé entre as colunas (o dono: "Faltou uma linha
   divisora entre as colunas").
@@ -273,7 +277,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Os números do resumo** (o dono: "faltou uns icones nesses cards de resumo, de todos os apps"; "o mesmo vale para
   resumos dos relatórios, para todos os apps"): cada número do alto dos Gráficos e do Relatório é um cartão só dele: em
   cima, o ícone num quadrado de 30 px na cor do app (em vermelho no que está atrasado) e o nome; embaixo, o número grande;
-  por último, a linha pequena em cinza, quando há. No PDF, só os números.
+  por último, a linha pequena em cinza, quando há. No PDF, o mesmo (o dono: "nos relatórios pdf não tem os icones, igual
+  da tela mesmo, pq? isso vale para todos os apps"): cada número, cada gráfico e cada seção com o ícone da tela num
+  quadrado, na cor do app (o atrasado em vermelho), pelo `pdf.py` ou pelo `lib/pdf.js`, iguais em cada grupo.
 - **Quantos de quantos** (o dono, com a Rotina da casa da CronologIA: "deixa aquela mesma vibe ali do 3/5 do remédios…
   isso vale para todos esses cards que tem quantidade X de X, pode colocar nos padrões e revisar TODOS os APPS"): onde
   um cartão conta quantos de um total (os remédios e as rotinas de hoje, a etapa da ronda, as concluídas, os itens com
@@ -471,7 +477,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   abrir ao lado do campo procurar"; "Deixa o abrir e o fechar ao lado da busca"; o campo diz só «Procurar», para caber),
   também numa lista com a linha da contagem e o **Selecionar**; sem busca, numa lista com a linha da contagem, nela, logo à
   esquerda do **Selecionar**; sem as duas, no fim de uma linha fina, à direita, nunca solto (o dono: "não deixa ele avulso, coloca uma linha e na direita
-  coloca a opção"); quando ele fecha
+  coloca a opção"), e essa linha vem antes do cartão do **Filtros**, quando a tela tem um (o dono, com os Gráficos do
+  GerencIA: "abrir e fechar tudo acima dos filtros, que é o padrão dos outros apps"); quando ele fecha
   só o que está dentro de um cartão, no título do cartão, à direita (o dono: "O fechar tudo serve para dentro das listas
   e não para a parte de fora"). Numa janela com um campo que fecha ou mais (o dono: "faltou o abrir tudo e fechar tudo
   dentro das telas de cadastro"; o modelo é o Novo quadro do CorrerIA), no cabeçalho dela, à direita do título e logo
