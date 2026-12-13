@@ -49,6 +49,12 @@ async def body(r, p):
                              ["Pilhas velhas", "Detergente", "Sabão em pó", "Amaciante", "Pasta térmica"])
     r.eq([t[0] for t in tons], ["fim", "semana", "mes", "mes", ""], "a data: acabou, esta semana (com a de hoje), este mês (com a semana que vem no mesmo mês), depois")
     r.eq(len({t[1] for t in tons}), 4, f"quatro cores diferentes ({[t[1] for t in tons]})")
+    # 1.176.1 (o dono: "Faz o até a data ali ficar com uma linha embaixo para ficar claro que dá para clicar nele"): cada data
+    # sublinhada, na cor dela; o quanto dura, não
+    linhas = await pg.evaluate("""() => [...document.querySelectorAll('li.dur-li > .iv-btn')].filter((b) => b.offsetParent).map((b) => {
+      const v = getComputedStyle(b.querySelector('.val')), q = b.querySelector('.qty');
+      return [v.textDecorationLine, v.textDecorationColor === v.color, q ? getComputedStyle(q).textDecorationLine : 'none']; })""")
+    r.check(linhas and all(t[0] == "underline" and t[1] and t[2] == "none" for t in linhas), f"a data de cada linha sublinhada, na cor dela, e o quanto dura sem a linha ({linhas[:3]})")
     r.eq(await pg.evaluate("[[5, 11], [14, 11], [29, 11], [30, 11], [28, 28], [29, 28]].map(([d, h]) => __f.durTom({ dur: d, durAt: '2026-11-01T08:00:00' }, new Date(2026, 10, h)))"),
          ["fim", "semana", "mes", "", "semana", "mes"], "o tom de cada data: o último dia do mês é do mês; o 1º do mês que vem, não; num sábado, o domingo é desta semana e a segunda, do mês")
     # as datas de cada grupo, pela regra do app (o venceGrupo), em dias que mudam a conta: o domingo, a segunda e a virada do

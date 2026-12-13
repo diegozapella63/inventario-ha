@@ -2130,6 +2130,9 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 .iacts .iv .val, .dur-li > .iv-btn .val { font: 600 18px/1.05 var(--font-c); white-space: nowrap; }
 .iacts .iv .qty, .dur-li > .iv-btn .qty { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .iacts .iv .ate.fim, .dur-li > .iv-btn .ate.fim { color: var(--danger, #e5484d); font-weight: 600; }
+/* 1.176.1 (o dono, com o print dos Consumíveis: "Faz o até a data ali ficar com uma linha embaixo para ficar claro que dá para
+   clicar nele"): a data da linha (o .iv-btn, que abre a Duração) sublinhada, na cor dela; o quanto dura, embaixo, não */
+.dur-li > .iv-btn .val { text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 /* 1.172.2 (o dono: "vermelho é o que acabou, coloca amarelo o que acaba essa semana, coloca outra cor no que acaba este mês"):
    a data do consumível no amarelo (escuro no tema claro, para ler) até o domingo e no azul até o fim do mês */
 .iv .ate.semana, .props dd.semana { color: var(--acaba-semana); font-weight: 600; }

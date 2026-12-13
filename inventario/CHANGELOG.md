@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.176.1
+
+- Nos **Consumíveis**, a data da linha («até 20/12») tem uma linha embaixo: um toque nela abre a duração.
+
 ## 1.176.0
 
 - **Apps do computador** nas Novidades: em Mais › Pesquisas da IA › Novidades, o cartão **Apps do computador**, ao lado dos Apps do celular. Adicione com **Novo app** (escreva o nome) ou **Encontrar com IA** (prints da tela ou nomes colados). **Conferir todos** confere todos; **Escolher quais**, só os marcados.
