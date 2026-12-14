@@ -8,6 +8,7 @@ Arquivo igual nos apps em Python (tools/iguais.py); nos apps em Node, lib/memori
 O arquivo: {versao: 1, gravado_em, lista: [{id, texto, em, app, quem?}]} (até 60 frases de 240 letras; só do dono).
 """
 import contextlib
+import errno
 import json
 import os
 import secrets
@@ -26,30 +27,47 @@ class ErroMemoria(ValueError):
     """O que dizer à pessoa."""
 
 
-ESPERA_SEG, VELHA_SEG = 3.0, 10.0   # quanto esperar a vez de gravar; uma trava mais velha que isto ficou de um app que caiu
+ESPERA_SEG = 3.0    # quanto esperar pela mesma trava (o outro app parado no meio da gravação)
+VELHA_SEG = 10.0    # uma trava mais velha que isto ficou de um app que caiu
+LIMITE_SEG = 30.0   # e a espera toda, com vários apps gravando em fila
+
+
+def _ocupada(e):
+    """A trava de outro app: ela existe ou, no Windows, a que ele acabou de tirar ainda está saindo (acesso negado, em
+    uso). O mesmo do OCUPADA do memoria-ia.js."""
+    return isinstance(e, (FileExistsError, PermissionError)) or e.errno == errno.EBUSY or getattr(e, "winerror", None) == 170
 
 
 @contextlib.contextmanager
 def _vez(arquivo):
     """A vez de gravar entre os apps: uma pasta ao lado do arquivo (criar a pasta é um passo só, também entre os apps que
     dividem a pasta share). Sem ela, dois apps gravando no mesmo instante liam a mesma lista e um apagava a frase do outro.
-    Se a vez não vem (a pasta share não deixa criar, ou outro app demora), grava assim mesmo: melhor que não guardar."""
-    trava, tenho, fim = arquivo + ".trava", False, time.monotonic() + ESPERA_SEG
+    Se a vez não vem (a pasta share não deixa criar, ou outro app demora), grava assim mesmo: melhor que não guardar.
+    A espera de ESPERA_SEG conta para a mesma trava: com vários apps gravando em fila, cada um põe e tira a sua, e quem
+    espera recomeça a conta a cada trava nova, até LIMITE_SEG (antes, no Windows, a trava que saía dava «acesso negado»,
+    o app gravava sem a vez e uma frase se perdia)."""
+    trava, tenho, vista = arquivo + ".trava", False, None
+    limite = time.monotonic() + LIMITE_SEG
+    fim = min(time.monotonic() + ESPERA_SEG, limite)
     while True:
         try:
             os.makedirs(os.path.dirname(arquivo), exist_ok=True)
             os.mkdir(trava)
             tenho = True
             break
-        except FileExistsError:
+        except OSError as e:
+            if not _ocupada(e):
+                break
             try:
-                if time.time() - os.stat(trava).st_mtime > VELHA_SEG:
+                st = os.stat(trava)
+                if time.time() - st.st_mtime > VELHA_SEG:
                     os.rmdir(trava)
                     continue
+                esta = (st.st_ino, st.st_mtime_ns)   # outra trava: o app de antes gravou e soltou, e outro pegou a vez
+                if esta != vista:
+                    vista, fim = esta, min(time.monotonic() + ESPERA_SEG, limite)
             except OSError:
                 pass   # sumiu agora, ou o caminho não é uma pasta: tenta de novo, até o prazo
-        except OSError:
-            break
         if time.monotonic() >= fim:
             break
         time.sleep(0.01 + secrets.randbelow(20) / 1000)
@@ -117,17 +135,31 @@ def _ler_para_gravar(arquivo):
     return [dict(x) for x in lista]
 
 
+def _trocar(tmp, arquivo, vezes=50):
+    """os.replace, de novo por um instante (até 1 s) quando o Windows nega: outro app está lendo o arquivo agora."""
+    for falta in range(vezes - 1, -1, -1):
+        try:
+            os.replace(tmp, arquivo)
+            return
+        except PermissionError:
+            if not falta:
+                raise
+            time.sleep(0.02)
+
+
 def _gravar(arquivo, lista):
+    tmp = f"{arquivo}.{os.getpid()}.{secrets.token_hex(3)}.tmp"
     try:
         os.makedirs(os.path.dirname(arquivo), exist_ok=True)
-        tmp = f"{arquivo}.{os.getpid()}.{secrets.token_hex(3)}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"versao": 1, "gravado_em": _agora_iso(), "lista": lista}, f, ensure_ascii=False)
             f.flush()
             os.fsync(f.fileno())
         os.chmod(tmp, 0o600)
-        os.replace(tmp, arquivo)
+        _trocar(tmp, arquivo)
     except OSError as e:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)   # o temporário não fica para trás
         raise ErroMemoria(f"Não consegui gravar a memória na pasta share ({e.strerror or e}).") from None
     _GUARDADO[arquivo] = (time.time(), lista)
 

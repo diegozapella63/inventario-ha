@@ -60,7 +60,10 @@ async def main():
         await pg.route("**/api/ai/identify", fake_ai)
         await pg.goto(BASE + "#/c/escritorio")
         await pg.wait_for_selector(".rhead")
-        await pg.click('.top-actions [data-act="catalog"]')  # 1.138.0: o Catalogar fica no alto, no .top-actions
+        # 1.165.0: o Catalogar itens com IA fica no menu Adicionar (o + da barra no celular; o Adicionar item do alto no computador)
+        topo = pg.locator('.top-actions [data-act="add-menu"]')
+        await (topo.first if await topo.count() and await topo.first.is_visible() else pg.locator(".tabbar .plus")).click()
+        await pg.click('[data-go="catalog"]')
         await pg.wait_for_selector('[data-ct="roomphoto"]')
         await pg.click('[data-ct="roomphoto"]')
         await pg.wait_for_selector(".pick label")

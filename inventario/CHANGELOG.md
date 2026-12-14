@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.185.1
+
+- A **Memória da IA** não perde frase quando vários apps gravam ao mesmo tempo no Windows. A vez de gravar que outro app acabava de soltar dava «Acesso negado», e o app gravava sem esperar a vez; agora ele espera (até 30 segundos, com vários apps na fila) e, se outro app está lendo o arquivo naquele instante, tenta de novo.
+- As imagens do README mostram as telas de agora (o Agora com o Resumo, a sala com o Agrupar por e o Catalogar itens com IA com o Adicionar e abrir outro).
+
 ## 1.185.0
 
 - Novo gráfico **Valiosos sem foto ou nota** (Mais › Gráficos, no Relatório e no PDF): os itens da casa de R$ 1 mil ou mais que ainda estão sem foto ou sem a nota fiscal anexada, o mais caro primeiro, com o que falta em cada um. Tocar na linha abre o item. Sem os **Anexos**, ele vira **Valiosos sem foto**.

@@ -128,10 +128,82 @@ class TestMemoria(unittest.TestCase):
             self.assertEqual(len(M.lembrar("sem a vez, grava assim mesmo", "CorrerIA", arquivo=self.arq)), 60)
         self.assertTrue(os.path.isdir(trava), "a trava de outro app não é tirada por quem não a pôs")
         os.rmdir(trava)
-        # a pasta share que não deixa criar a trava: grava do mesmo jeito
+        # a pasta share que não deixa criar a trava (acesso negado conta como trava ocupada): espera a vez e grava assim mesmo
         M.esquecer(M.ler(self.arq, fresco=True)[0]["id"], self.arq)
-        with mock.patch.object(M.os, "mkdir", side_effect=PermissionError("não pode")):
+        with mock.patch.object(M.os, "mkdir", side_effect=PermissionError("não pode")), mock.patch.object(M, "ESPERA_SEG", 0.05):
             self.assertEqual(len(M.lembrar("sem poder criar a trava", "CorrerIA", arquivo=self.arq)), 60)
+        # um erro que não é de trava ocupada (a pasta share só para leitura): nem espera
+        M.esquecer(M.ler(self.arq, fresco=True)[0]["id"], self.arq)
+        t0 = time.monotonic()
+        with mock.patch.object(M.os, "mkdir", side_effect=OSError(30, "só leitura")):
+            self.assertEqual(len(M.lembrar("na pasta só para leitura", "CorrerIA", arquivo=self.arq)), 60)
+        self.assertLess(time.monotonic() - t0, 2)
+
+    def test_a_fila_de_apps_e_a_trava_que_sai_no_windows(self):
+        """Vários apps gravando em fila: quem espera recomeça a conta a cada trava nova (até 30 s no todo) e não grava sem
+        a vez. No Windows, a trava que outro app acabou de tirar dá «acesso negado» por um instante, e o arquivo que outro
+        app está lendo não deixa trocar: os dois contam como «espere um pouco», e não como erro (antes, uma frase se perdia)."""
+        import threading
+        import time
+        M.lembrar("a primeira frase", "CorrerIA", arquivo=self.arq)
+        trava, segura, pronto = self.arq + ".trava", [False], threading.Event()
+
+        def outro_app():   # pega e solta a vez 8 vezes seguidas, 0,1 s cada: 0,8 s no todo, mais que a espera (0,5 s)
+            for _ in range(8):
+                while True:
+                    try:
+                        os.mkdir(trava)
+                        break
+                    except (FileExistsError, PermissionError):
+                        time.sleep(0.001)
+                segura[0] = True
+                pronto.set()
+                time.sleep(0.1)
+                segura[0] = False
+                os.rmdir(trava)
+
+        gravar, viu = M._gravar, []
+
+        def espia(arquivo, lista):
+            viu.append(segura[0])
+            gravar(arquivo, lista)
+        outro = threading.Thread(target=outro_app)
+        outro.start()
+        self.assertTrue(pronto.wait(10))
+        with mock.patch.object(M, "ESPERA_SEG", 0.5), mock.patch.object(M, "_gravar", espia):
+            self.assertEqual(len(M.lembrar("depois da fila", "CorrerIA", arquivo=self.arq)), 2)
+        outro.join(10)
+        self.assertEqual(viu, [False], "gravou só com a vez, nunca com a trava do outro app")
+        # a trava saindo (acesso negado) duas vezes: espera e pega a vez
+        mkdir, tentou = os.mkdir, []
+
+        def saindo(caminho, *a):
+            if caminho == trava:
+                tentou.append(caminho)
+                if len(tentou) <= 2:
+                    raise PermissionError(13, "Acesso negado")
+            return mkdir(caminho, *a)
+        with mock.patch.object(M.os, "mkdir", saindo):
+            self.assertEqual(len(M.lembrar("depois da trava saindo", "CorrerIA", arquivo=self.arq)), 3)
+        self.assertEqual(len(tentou), 3)
+        self.assertFalse(os.path.exists(trava))
+        # o arquivo aberto por outro app na hora de trocar: tenta de novo por um instante
+        replace, trocou = os.replace, []
+
+        def lendo(de, para):
+            trocou.append(para)
+            if len(trocou) <= 2:
+                raise PermissionError(13, "Acesso negado")
+            return replace(de, para)
+        with mock.patch.object(M.os, "replace", lendo):
+            self.assertEqual(len(M.lembrar("depois do arquivo aberto", "CorrerIA", arquivo=self.arq)), 4)
+        self.assertEqual(len(trocou), 3)
+        # aberto o tempo todo: diz que não gravou, e o temporário não fica para trás
+        with mock.patch.object(M.os, "replace", side_effect=PermissionError(13, "Acesso negado")), \
+                mock.patch.object(M.time, "sleep"), self.assertRaisesRegex(M.ErroMemoria, "Não consegui gravar"):
+            M.lembrar("nunca troca", "CorrerIA", arquivo=self.arq)
+        self.assertEqual(sorted(os.listdir(os.path.dirname(self.arq))), ["memoria_ia.json"])
+        self.assertEqual(len(M.ler(self.arq, fresco=True)), 4)
 
 
 if __name__ == "__main__":
