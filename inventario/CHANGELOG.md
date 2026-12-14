@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.183.1
+
+- Em Mais › Configurações › Integrações, o cartão **Busca com fonte (Gemini)** fica depois do **Uso da IA**, e os cartões da IA (IA, Memória da IA, Falar, Uso da IA) voltam a ficar juntos.
+
 ## 1.183.0
 
 - **Manual e recall** na ficha de um item da casa ou de um bem com marca e modelo (o campo novo **Marca e modelo** do Editar): o Gemini, com a busca do Google, acha o manual oficial e os recalls desse modelo no Brasil e mostra uma resposta curta, com as fontes. **Guardar o link do manual** grava o link na ficha, só com o seu toque.

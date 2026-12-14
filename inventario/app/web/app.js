@@ -4850,11 +4850,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <div class="oa">${switchHtml("ai-on", on, "ai-on-h")}</div></li></ul>
       ${on ? `<div class="sub-op"><div class="sub-box" data-slot="ai-panel"><p class="muted">Verificando…</p></div></div>` : ""}
     </section>
-    ${on ? `<section class="panel" id="p-busca">
-      <h2>${secIc("search")}Busca com fonte (Gemini)</h2>
-      <p class="lead">O Gemini procura na web com a busca do Google e mostra as fontes: o Manual e recall na ficha de um item com marca e modelo.</p>
-      <div data-slot="busca-panel">${buscaPanel()}</div>
-    </section>` : ""}
     ${on ? `<section class="panel" id="p-memoria">
       <h2>${secIc("spark")}Memória da IA</h2>
       <p class="lead">Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.</p>
@@ -4869,6 +4864,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <h2>${secIc("bars")}Uso da IA</h2>
       <p class="lead">As chamadas do app para a IA. Os tokens são estimados.</p>
       <div data-slot="usage"><p class="muted">Carregando…</p></div>
+    </section>
+    <section class="panel" id="p-busca">
+      <h2>${secIc("search")}Busca com fonte (Gemini)</h2>
+      <p class="lead">O Gemini procura na web com a busca do Google e mostra as fontes: o Manual e recall na ficha de um item com marca e modelo.</p>
+      <div data-slot="busca-panel">${buscaPanel()}</div>
     </section>
     <section class="panel" id="p-sensors">
       <h2>${secIc("gauge")}Sensores no Home Assistant</h2>
