@@ -50,7 +50,9 @@ class Dados(ServerCase):
                                          # 1.124.0: a Garantia até tem a sua chave; sem ela gravada (a casa de teste já usava), ligada
                                          "garantia": True,
                                          # 1.153.0: as Anotações no MemorIA, desligadas de início
-                                         "memoria": False})
+                                         "memoria": False,
+                                         # 1.180.0: os Anexos, desligados de início (De início, o básico)
+                                         "anexos": False})
         self.assertIsNone(d["correria_uso"], "CorrerIA desligado: sem o último uso")
         self.assertIsNone(d["gerencia"], "sem o GerencIA: sem a depreciação")
         self.assertIsNone(d["atalho"], "fora do Home Assistant: sem o caminho do Atalho no celular")

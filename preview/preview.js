@@ -141,10 +141,12 @@
     if (method === "GET" && path === "api/data") {
       const st = ST.settings;
       return { ...clone(d), rev: ST.rev, version: "%%V%%", user: null, features: { ai: true, share: false },
-        settings: { ai_entity: st.ai_entity, ai_search: st.ai_search, ai_chat: st.ai_chat || "", voice_stt: st.voice_stt, ai: st.ai !== false, zones: st.zones === true, ha_sensors: st.ha_sensors === true, news: st.news !== false, news_every: st.news_every || 0, news_notify: st.news_notify || "", bens: st.bens !== false, itens: st.itens !== false, consumiveis: st.consumiveis === true, cons_comodo: st.cons_comodo === true, correria: st.correria === true, accent: st.accent ?? null, accent_daily: st.accent_daily ?? null, news_hora: st.news_hora || "10:00", news_aviso: st.news_aviso === true, news_para: st.news_para || [], news_apps: st.news_apps === true }, correria_uso: null,
+        settings: { ai_entity: st.ai_entity, ai_search: st.ai_search, ai_chat: st.ai_chat || "", voice_stt: st.voice_stt, ai: st.ai !== false, zones: st.zones === true, ha_sensors: st.ha_sensors === true, news: st.news !== false, news_every: st.news_every || 0, news_notify: st.news_notify || "", bens: st.bens !== false, itens: st.itens !== false, consumiveis: st.consumiveis === true, cons_comodo: st.cons_comodo === true, correria: st.correria === true, accent: st.accent ?? null, accent_daily: st.accent_daily ?? null, news_hora: st.news_hora || "10:00", news_aviso: st.news_aviso === true, news_para: st.news_para || [], news_apps: st.news_apps === true, anexos: st.anexos === true }, correria_uso: null,
+        notebook: { conectado: false, envios: {} }, // 1.180.0: sem o CorrerIA na prévia, o Mandar ao Gemini Notebook não aparece
         // 1.179.5: sem o GerencIA e o EconomIA na prévia, o porquê no lugar do que depende deles (como no servidor)
         motivos: { valor_hoje: "O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps.", receber: "O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps.",
-          ...(st.consumiveis === true ? { compras: "O EconomIA não está compartilhando: ligue em EconomIA › Opções › Reposição › Consumíveis do InventarIA." } : {}) } };
+          ...(st.consumiveis === true ? { compras: "O EconomIA não está compartilhando: ligue em EconomIA › Opções › Reposição › Consumíveis do InventarIA." } : {}),
+          memoria: "O MemorIA não está compartilhando: ligue em MemorIA › Integrações › InventarIA › Equipamentos do InventarIA." } };
     }
     if (method === "GET" && path === "api/rev") return { rev: ST.rev, correria_uso: null };
     if (method === "POST" && path === "api/items") {
@@ -937,6 +939,38 @@
     }
     if (method === "GET" && path === "api/news/people") return { people: [{ id: "person.ana", name: "Ana", phone: true, eu: true }, { id: "person.beto", name: "Beto", phone: true, eu: false }] };
     if (method === "POST" && path === "api/news/notify-test") return { ok: true, sent: body.who === "todos" ? 2 : 1, example: true };
+    // 1.180.0: os anexos, na memória (o arquivo não sai da prévia); o tipo pelos primeiros bytes, como no servidor
+    if (method === "POST" && (m = /^api\/items\/([^/?]+)\/anexos(?:\?nome=(.*))?$/.exec(path))) {
+      const id = decodeURIComponent(m[1]), it = d.items.find((x) => x.id === id) || (d.sold || []).find((x) => x.id === id);
+      if (!it) fail("Este item não existe mais. Atualize a página.", 404);
+      if (ST.settings.anexos !== true) fail("Os anexos estão desligados. Para usar, ligue Anexos em Mais > Configurações > Opções.", 409);
+      if ((it.anexos || []).length >= 6) fail("Cada item tem até 6 anexos. Apague um antes.");
+      const blob = body instanceof Blob ? body : null;
+      const h = blob ? new Uint8Array(await blob.slice(0, 12).arrayBuffer()) : new Uint8Array(0);
+      const tipo = h[0] === 0x25 && h[1] === 0x50 && h[2] === 0x44 && h[3] === 0x46 ? "application/pdf" : h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff ? "image/jpeg"
+        : h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e ? "image/png" : h[0] === 0x52 && h[8] === 0x57 && h[9] === 0x45 ? "image/webp" : "";
+      if (!tipo) fail("Use um PDF ou uma foto (JPG, PNG ou WebP).");
+      if (blob.size > 15 * 1048576) fail("Cada anexo vai até 15 MB.", 413);
+      const file = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join("") + "." + { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[tipo];
+      it.anexos = (it.anexos || []).concat([{ file, nome: String(decodeURIComponent(m[2] || "")).replace(/[\x00-\x1f/\\]+/g, " ").trim().slice(0, 80) || "documento", tipo, tam: blob.size, em: now() }]);
+      return { item: clone(it), rev: bump() };
+    }
+    if ((m = /^api\/items\/([^/]+)\/anexos\/([a-f0-9]{24}\.[a-z]{3,4})(\/ler|\/notebook)?$/.exec(path))) {
+      const id = decodeURIComponent(m[1]), it = d.items.find((x) => x.id === id) || (d.sold || []).find((x) => x.id === id);
+      const a = it && (it.anexos || []).find((x) => x.file === m[2]);
+      if (!a) fail("Este anexo não existe mais. Atualize a página.", 404);
+      if (method === "DELETE" && !m[3]) {
+        it.anexos = it.anexos.filter((x) => x !== a);
+        if (!it.anexos.length) delete it.anexos;
+        return { item: clone(it), rev: bump() };
+      }
+      if (method === "POST" && m[3] === "/ler") {
+        await wait(500);
+        return { sugestoes: { comprado_em: "2026-03-14", valor: 1899.9, loja: "Loja Exemplo", garantia_ate: "2027-03-14" }, entity: "ai_task.exemplo", example: true };
+      }
+      if (m[3] === "/notebook") fail(OFF + "o arquivo vai ao Gemini Notebook pelo CorrerIA, quando ele está conectado.");
+    }
+    if (method === "GET" && path === "api/notebook") return { conectado: false, envios: {} };
     if (path === "api/settings") {
       if (method === "PUT") {
         const t = { itens: ST.settings.itens !== false, bens: ST.settings.bens !== false, consumiveis: ST.settings.consumiveis === true, ...body };

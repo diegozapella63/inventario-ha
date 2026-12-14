@@ -8,6 +8,7 @@ Cada ferramenta: {nome, titulo, descricao, entrada (JSON Schema), grava, apaga}.
 (srv), para não importar o servidor daqui, e devolve o texto para a IA; um argumento ruim levanta ErroFerramenta (400)."""
 from __future__ import annotations
 
+import base64
 import os
 import json
 import re
@@ -80,7 +81,7 @@ def vence_grupo(fim, hoje) -> str:
 # depois da revisão: «Sim, todos»): as descrições que dependem das chaves daqui. Com tudo ligado (TODOS), o texto de sempre
 # (o da lista sem o servidor); com uma chave desligada, sem o que ela liga, como o toolList(on) do ResolvIA.
 TODOS = {k: True for k in ("ia", "areas", "bens", "consumiveis", "patrimonio", "novidades", "zonas", "garantia", "consumiveis_por_comodo",
-                           "agora", "resolvia", "gerencia", "apps", "pc", "valor_hoje")}
+                           "agora", "resolvia", "gerencia", "apps", "pc", "valor_hoje", "anexos")}
 
 
 def _e(partes) -> str:
@@ -214,7 +215,13 @@ FERRAMENTAS = [
      "descricao": _d_ver(TODOS),
      "entrada": _obj({"id": _ID}, ["id"])},
     # 1.93.0: o Digitalizar com IA de várias coisas numa foto, pelo CorrerIA (leitura: fica com as outras leituras)
-    {"nome": "ler_arquivo", "titulo": "Ler a foto", "grava": False, "anexo": ["image/jpeg"],
+    # 1.180.0: os anexos de um item (só os nomes); o conteúdo nunca sai por aqui
+    {"nome": "anexos", "titulo": "Ver os anexos", "grava": False,
+     "descricao": "Os anexos de um item da casa, de um bem ou de um vendido (a nota fiscal, a garantia, o manual, a escritura, o IPVA, "
+                  "o seguro, o CRLV, o recibo da venda): só o nome, o tipo, o tamanho e a data de cada um. Não lê o que há nos arquivos "
+                  "(a pessoa abre na ficha do item, e o Ler com a IA fica lá).",
+     "entrada": _obj({"id": _ID}, ["id"])},
+    {"nome": "ler_arquivo", "titulo": "Ler a foto", "grava": False, "anexo": ["image/jpeg", "image/png", "application/pdf"],
      "descricao": "Lê com a IA do InventarIA as fotos que a pessoa acabou de mandar na conversa e devolve as coisas que há em cada "
                   "uma (Foto 1, Foto 2…: o nome, a categoria e o que é cada coisa). Não cadastra nada. Depois, para cadastrar com as "
                   "fotos nos itens, use inventario_cadastrar_por_foto (com itens, um por coisa, cada um com fotos [o número da "
@@ -466,11 +473,11 @@ FERRAMENTAS = [
      "entrada": _obj({"comodo": {"type": "string"}, "posicao": {"type": "integer", "minimum": 1}}, ["comodo", "posicao"])},
     {"nome": "mudar_opcoes", "titulo": "Mudar opções", "grava": True,
      "descricao": "Muda opções de Mais › Configurações (só o que for mandado): itens_da_casa, bens, consumiveis (pelo menos um fica "
-                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, apps_do_computador, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens) e, das "
+                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, apps_do_computador, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens), anexos (os arquivos dos itens e dos bens) e, das "
                   "novidades, conferir_a_cada (0, 7, 15 ou 30 dias), avisar_no_celular, horario (HH:MM, de meia em meia hora) e aviso_para (as pessoas).",
      "entrada": _obj({k: {"type": "boolean"} for k in ("itens_da_casa", "bens", "consumiveis", "zonas", "consumiveis_por_comodo", "novidades",
                                                        "apps_do_celular", "apps_do_computador", "valor_de_hoje", "sensores", "avisar_no_celular",
-                                                       "garantia")} | {
+                                                       "garantia", "anexos")} | {
                      "conferir_a_cada": {"type": "integer", "enum": [0, 7, 15, 30]}, "horario": {"type": "string", "description": "HH:MM"},
                      "aviso_para": {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa."}})},
     {"nome": "apps_novidades", "titulo": "Apps do celular nas novidades", "grava": True, "apaga": True,
@@ -516,12 +523,13 @@ PRECISA = {
     "vendas": ("patrimonio",), "por_a_venda": ("patrimonio",), "marcar_vendido": ("patrimonio",), "desfazer_venda": ("patrimonio",),
     "apagar_vendido": ("patrimonio",), "receber_venda": ("patrimonio", "gerencia"),
     "tarefas_do_item": ("resolvia",), "criar_tarefa_do_item": ("resolvia",), "concluir_tarefa_do_item": ("resolvia",),
+    "anexos": ("anexos",),
 }
 SO_COM = {**dict.fromkeys(("novidades", "conferir_novidades", "apps_novidades", "apps_computador"), "novidades"),
           **dict.fromkeys(("ler_arquivo", "apagar_pesquisa", "recursos", "buscar_recursos"), "ia"),
           **dict.fromkeys(("avaliar", "pareceres", "avaliar_varios", "amados_e_odiados", "comprei", "substituir_consumivel",
                            "substituir_por_foto", "arquivar_consumivel", "gosto_consumivel", "odiar_marca"), "consumiveis"),
-          "fipe": "bens", **dict.fromkeys(("novo_comodo", "editar_comodo", "ordenar_comodos"), "areas")}
+          "fipe": "bens", **dict.fromkeys(("novo_comodo", "editar_comodo", "ordenar_comodos"), "areas"), "anexos": "anexos"}
 GERENCIA_NAO_COMPARTILHA = "O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps."
 DESLIGADO = {
     "ia": "A IA do InventarIA está desligada (Mais › Configurações › Integrações › Usar IA). Diga isso à pessoa.",
@@ -535,6 +543,7 @@ DESLIGADO = {
     "pc": "Os apps do computador estão desligados no InventarIA (Mais › Configurações › Opções › Novidades).",
     "resolvia": "Ligue Usar equipamentos no ResolvIA (Mais › Configurações › Integrações › InventarIA) para ver e criar tarefas dos itens.",
     "gerencia": GERENCIA_NAO_COMPARTILHA,
+    "anexos": "Os anexos estão desligados no InventarIA (Mais › Configurações › Opções › Anexos).",
 }
 # os campos de cada chave: desligada, saem das ferramentas que ficam (o mudar_opcoes fica inteiro: é ele que liga)
 PODA = (("consumiveis", {"duracao_dias", "usado_em", "arquivados", "gosto", "acaba_em_dias", "vencimento", "mais_dias", "consumiveis"}),
@@ -552,7 +561,7 @@ def ligados(srv) -> dict:
             "novidades": srv.news_enabled(), "zonas": srv.zones_enabled() and itens, "garantia": gar,
             "consumiveis_por_comodo": srv.cons_comodo_enabled(), "agora": cons or gar, "resolvia": srv.resolvia_on(),
             "gerencia": srv.gerencia_recebe() is not None, "apps": srv.apps_enabled(), "pc": srv.pc_enabled(),
-            "valor_hoje": srv.deprec_enabled()}
+            "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled()}
 
 
 def _podar(nome, entrada, on) -> dict:
@@ -2143,7 +2152,8 @@ def _ordenar_comodos(srv, a, quem) -> str:
 
 OPCOES = (("itens_da_casa", "itens"), ("bens", "bens"), ("consumiveis", "consumiveis"), ("zonas", "zones"),
           ("consumiveis_por_comodo", "cons_comodo"), ("novidades", "news"), ("apps_do_celular", "news_apps"), ("apps_do_computador", "news_pc"),
-          ("valor_de_hoje", "deprec"), ("sensores", "ha_sensors"), ("avisar_no_celular", "news_aviso"), ("garantia", "garantia"))
+          ("valor_de_hoje", "deprec"), ("sensores", "ha_sensors"), ("avisar_no_celular", "news_aviso"), ("garantia", "garantia"),
+          ("anexos", "anexos"))
 
 
 def _opcoes(srv, a) -> str:
@@ -2400,7 +2410,7 @@ def _ler_fotos(srv, arquivos, corpo) -> list:
 
     def ler(arquivo):
         try:
-            return srv.ai_identify(dict(corpo, file=arquivo)).get("items") or []
+            return srv.ai_identify(dict(corpo, file=arquivo) if isinstance(arquivo, str) else dict(corpo, _arquivo=arquivo)).get("items") or []
         except srv.ApiError as e:
             return e
     if len(arquivos) == 1:
@@ -2411,6 +2421,8 @@ def _ler_fotos(srv, arquivos, corpo) -> list:
 
 def _sem_arquivos(srv, arquivos):
     for arquivo in arquivos:
+        if not isinstance(arquivo, str):  # um PNG ou um PDF (1.180.0): não foi guardado
+            continue
         for pasta in (srv.PHOTOS_DIR, srv.THUMBS_DIR):
             try:
                 os.unlink(os.path.join(pasta, arquivo))
@@ -2576,6 +2588,41 @@ def _anexar_foto(srv, a, quem, anexo, anexos=None) -> str:
                 + (f" {sobra} não {'coube' if sobra == 1 else 'couberam'} (até {MAX_FOTOS_ITEM} por item)." if sobra > 0 else ""))
 
 
+def _arquivo_do_anexo(srv, anexo):
+    """1.180.0: uma foto JPG é guardada como as outras (o nome); um PNG ou um PDF vai para a IA como veio: (bytes, tipo)."""
+    b64 = anexo.get("b64") if isinstance(anexo, dict) and isinstance(anexo.get("b64"), str) else ""
+    b64 = b64.split(",", 1)[1] if b64.startswith("data:") and "," in b64 else b64
+    try:
+        dado = base64.b64decode(b64[:96], validate=False) if b64 else b""
+    except (ValueError, TypeError):
+        dado = b""
+    tipo = srv.tipo_do_arquivo(dado)
+    if tipo in ("", "image/jpeg", "image/webp"):
+        return _foto_do_anexo(srv, anexo)
+    try:
+        dado = base64.b64decode(b64, validate=True)
+    except (ValueError, TypeError):
+        raise ErroFerramenta("O arquivo chegou estragado. Peça para a pessoa mandar de novo.") from None
+    if len(dado) > srv.ANEXO_MAX:
+        raise ErroFerramenta("O arquivo passa de 15 MB: peça uma foto ou um PDF menor.")
+    return (dado, tipo)
+
+
+def _anexos(srv, a) -> str:
+    """1.180.0: os anexos de um item, de um bem ou de um vendido: o nome, o tipo, o tamanho e a data (nunca o conteúdo)."""
+    s = str(a.get("id") or "").strip()
+    vend = next((v for v in srv.STORE.sold() if s and str(v.get("id") or "").lower() == s.lower()), None)
+    it = vend or _achar_item(srv, s)
+    if _eh_cons(srv, it) and not vend:
+        raise ErroFerramenta(f"{it.get('name')} é um consumível: consumíveis não têm anexos.")
+    tipos = {"application/pdf": "PDF", "image/jpeg": "foto JPG", "image/png": "foto PNG", "image/webp": "foto WebP"}
+    lista = [{"nome": x["nome"], "tipo": tipos[x["tipo"]], "tamanho_kb": max(1, round(x["tam"] / 1024)), "em": x["em"][:10]}
+             for x in srv.clean_anexos(it.get("anexos"))]
+    return json.dumps({"id": it["id"], "nome": it.get("name") or "", "vendido": bool(vend), "total": len(lista), "anexos": lista,
+                       **({} if lista else {"obs": "Este item não tem anexos. A pessoa põe pela ficha do item, em Anexos."})},
+                      ensure_ascii=False)
+
+
 def _ler_arquivo(srv, a, anexo, anexos=None) -> str:
     """1.93.0: o Digitalizar com IA de várias coisas numa foto, pelo CorrerIA: a IA daqui lê e devolve o que há; nada é
     cadastrado e a foto não fica guardada. 1.160.0: cada foto da mensagem, com o número dela (Foto 1, Foto 2…)."""
@@ -2594,7 +2641,7 @@ def _ler_arquivo(srv, a, anexo, anexos=None) -> str:
         room = _achar_comodo(srv, a.get("comodo"))
         if not isinstance(room, str) and not _area(room):
             corpo["room"] = room["id"]
-    arquivos = [_foto_do_anexo(srv, x) for x in vieram]
+    arquivos = [_arquivo_do_anexo(srv, x) for x in vieram]
     try:
         lidas = _ler_fotos(srv, arquivos, corpo)
     finally:
@@ -2707,6 +2754,8 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
                 return _buscar(srv, a)
             if nome == "ver_item":
                 return _ver(srv, a)
+            if nome == "anexos":
+                return _anexos(srv, a)
             if nome == "novidades":
                 return _novidades(srv, a)
             if nome == "vendas":

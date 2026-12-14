@@ -220,13 +220,14 @@ Tudo fica em arquivos abertos, dentro da pasta de dados do app:
 
 - `inventario.json`: cômodos e itens (texto legível, abre em qualquer editor).
 - `photos/` e `thumbs/`: fotos em JPG (tamanho cheio e miniatura).
+- `anexos/`: os anexos dos itens (PDF e fotos), cada um com um nome sorteado; o nome que você vê fica no `inventario.json`.
 - `history/`: cópias do inventário, uma a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero (ficam as 3
   automáticas e as 3 de antes mais recentes).
 
 Formas de guardar uma cópia:
 
 - **Backups do Home Assistant**: incluem o app e os dados dele.
-- **Mais > Configurações > Dados > Backup na pasta share**: o **Criar backup** cria um `.zip` completo (JSON, CSV e fotos) em `share/inventario`, que você acessa pela rede (por exemplo `\\homeassistant.local\share\inventario` com o app Samba); o **Ver backups** abre a lista, com o **Restaurar** de cada um.
+- **Mais > Configurações > Dados > Backup na pasta share**: o **Criar backup** cria um `.zip` completo (JSON, CSV, fotos e anexos) em `share/inventario`, que você acessa pela rede (por exemplo `\\homeassistant.local\share\inventario` com o app Samba); o **Ver backups** abre a lista, com o **Restaurar** de cada um.
 - **Mais > Configurações > Dados > Exportar**: CSV (abre no Excel), JSON ou ZIP com fotos, direto para o seu computador ou celular.
 
 Para restaurar, use **Mais > Configurações > Dados**: escolha um backup da pasta share (**Ver backups**), volte para uma versão anterior (**Versões anteriores > Ver versões**, com a data, quantos itens cada uma tem e por que foi guardada) ou importe um arquivo (`.zip` de backup ou `.json`) do computador ou do celular. Antes de restaurar ou importar, o app guarda uma cópia do que existe naquele momento.
@@ -239,7 +240,7 @@ A ligação é automática, sem nada para configurar aqui: o InventarIA grava `s
 - **CronologIA**: recebe os cômodos e os itens pelo ResolvIA. As tarefas mostram o cômodo e o equipamento, e o **Novo > Tarefa** pede os dois.
 - **Bens** aparece para os outros apps ao lado dos cômodos, com os bens como itens: no ResolvIA e na CronologIA, uma tarefa pode ser ligada ao carro ou à casa da praia.
 - **Tarefas no ResolvIA**: com **Usar equipamentos** ligado lá, a ficha de cada item daqui tem **Tarefas no ResolvIA** (acima das Novidades): as tarefas abertas ligadas ao item (com a lista e o prazo) e **Nova tarefa**. Com o ResolvIA 2.139.0 ou mais novo (aberto uma vez depois de atualizar), a **Nova tarefa** abre a própria janela **Novo item** do ResolvIA, já com este item escolhido: o que ela tem (a lista, o prazo, o Repetir, Quem faz, os pontos) é o mesmo de lá; o X, o toque fora e o Voltar do celular fecham. Num ResolvIA de antes, abre a janela daqui: escreva o que fazer, toque na lista (todas à vista, com os nomes e as cores do ResolvIA, sem as desmarcadas lá; com o ResolvIA 2.57.0 ou mais novo) e escolha o prazo (**Sem prazo**, **Hoje**, **Amanhã**, **Em 7 dias**, **Em 30 dias** ou **Outra data**, que abre o mês para escolher o dia; ele só aparece com **Controlar prazos** ligado no ResolvIA e numa lista que aceita prazo) e toque em **Criar tarefa**. Se a lista já tem uma tarefa aberta com esse nome, o app não cria outra igual: liga este item a ela, junto dos que já estavam (no ResolvIA, tarefas de mesmo nome numa lista são uma só). Assim dá para ter uma tarefa para vários equipamentos: crie em um e repita o nome nos outros. Tarefas iguais repetidas na lista aparecem uma vez, com **n iguais na lista**. Nas listas que não aceitam data (as da Alexa), o prazo fica guardado no ResolvIA (2.59.0 ou mais novo), com o aviso "Guardado no ResolvIA: a lista não aceita data." A tarefa entra na lista e fica ligada ao item e ao cômodo no ResolvIA, como se tivesse sido criada lá. O ✓ ao lado de cada tarefa conclui a tarefa (no Home Assistant, e o ResolvIA vê na hora: a repetição e os pontos seguem as regras de lá). Com o ResolvIA 2.140.0 ou mais novo, tocar no nome da tarefa abre a janela **Editar item** dela no próprio ResolvIA; salvar ou apagar ali atualiza a ficha. Uma manutenção ou rotina que a **CronologIA** leva às listas do ResolvIA (CronologIA 1.183.0 ou mais nova) abre, no toque, o **Editar** da própria CronologIA, numa janela por cima; salvar ali atualiza a ficha. Pelo CorrerIA também: ver as tarefas de um item, criar uma e concluir uma.
-- **MemorIA** (1.86.0 ou mais novo): com **Usar equipamentos** ligado lá (Mais › Configurações › Integrações › InventarIA), um bloco de anotações pode ser de um ou mais itens daqui (a área Bens fica de fora). Aqui, ligue **Mais › Configurações › Integrações › MemorIA › Anotações na ficha** (o cartão só aparece com o MemorIA oferecendo): a ficha de cada item da casa ganha **Anotações no MemorIA**, com os blocos ligados a ele e a última folha de cada um, como uma folha de caderno (as pautas, a margem na cor do bloco, o título e o texto com as linhas; com o MemorIA 1.88.0 ou mais novo, a folha inteira; com o 1.89.0, no papel e na letra do bloco: pautado, quadriculado, pontilhado ou liso, à mão ou normal). Uma folha longa mostra o começo, e o **Ler tudo** abre o resto. Um toque abre o bloco no MemorIA. Com o MemorIA 1.98.0 ou mais novo (aberto uma vez depois de atualizar), a **Nova folha** abre a janela de folha nova do próprio MemorIA por cima da ficha: a folha vai para o bloco ligado ao item; sem nenhum, a janela cria antes o bloco, com o nome do item e ligado a ele. Salva a folha, a lista daqui vem de novo. Daqui só vai o id do item; nada fica guardado aqui.
+- **MemorIA** (1.86.0 ou mais novo): com **Usar equipamentos** ligado lá (Mais › Configurações › Integrações › InventarIA), um bloco de anotações pode ser de um ou mais itens daqui (a área Bens fica de fora). Aqui, ligue **Mais › Configurações › Integrações › MemorIA › Anotações na ficha** (sem o MemorIA compartilhando, o cartão diz por quê no lugar da chave: «O MemorIA não está compartilhando: ligue em MemorIA › Integrações › InventarIA › Equipamentos do InventarIA.»): a ficha de cada item da casa ganha **Anotações no MemorIA**, com os blocos ligados a ele e a última folha de cada um, como uma folha de caderno (as pautas, a margem na cor do bloco, o título e o texto com as linhas; com o MemorIA 1.88.0 ou mais novo, a folha inteira; com o 1.89.0, no papel e na letra do bloco: pautado, quadriculado, pontilhado ou liso, à mão ou normal). Uma folha longa mostra o começo, e o **Ler tudo** abre o resto. Um toque abre o bloco no MemorIA. Com o MemorIA 1.98.0 ou mais novo (aberto uma vez depois de atualizar), a **Nova folha** abre a janela de folha nova do próprio MemorIA por cima da ficha: a folha vai para o bloco ligado ao item; sem nenhum, a janela cria antes o bloco, com o nome do item e ligado a ele. Salva a folha, a lista daqui vem de novo. Daqui só vai o id do item; nada fica guardado aqui.
 - **GerencIA** (1.19.0 ou mais novo): soma os valores dos itens e dos bens no patrimônio, como **Bens da casa** (imóveis não perdem valor; veículos perdem 15% ao ano, e dá para mudar lá). Lê o valor e a data em que ele mudou e deprecia por categoria (eletrônicos perdem mais rápido que móveis, por exemplo). Dá para desligar lá, em **Mais > Integrações > Bens no InventarIA**.
 
 ## Valor de hoje (GerencIA)
@@ -282,6 +283,7 @@ Restaurar, importar e Começar do zero não passam pelo CorrerIA. O item cadastr
 | `ia` | **Usar IA** (Integrações › IA) |
 | `zonas` | **Usar zonas** (Opções), com os itens da casa ligados |
 | `garantia` | **Controlar garantia** (Opções), com os itens da casa ou os bens ligados |
+| `anexos` | **Usar anexos** (Opções › Anexos), com os itens da casa ou os bens ligados (1.180.0: a ferramenta `anexos`, só os nomes) |
 
 ## Memória da IA
 
@@ -299,6 +301,21 @@ Quando sai uma versão nova, o Home Assistant mostra **Atualizar** na página do
 - **A IA aparece como não configurada**: confira se a integração de IA tem uma tarefa de IA criada e se o modelo lê imagens; depois toque em "Verificar de novo".
 - **A IA demora**: modelos locais podem levar mais de um minuto por foto. Modelos na nuvem costumam responder em 5 a 20 segundos.
 - **Ver o que está acontecendo**: aba **Registro** do app.
+
+## Anexos
+
+Com **Usar anexos** ligado (Mais › Configurações › Opções › **Anexos**; desligado de início), a ficha de um item da casa ou de um bem ganha a seção **Anexos**, logo depois da Garantia até: a nota fiscal, o certificado de garantia e o manual de um item; a escritura, o IPVA, o seguro e o CRLV de um bem. **Adicionar arquivo** escolhe um PDF ou uma foto (JPG, PNG ou WebP); no celular, **Tirar foto** fotografa o documento. Cada item guarda até 6 anexos, de até 15 MB cada; o app confere o tipo pelo conteúdo do arquivo, não pelo nome (um Word, por exemplo, não entra). O **Editar** tem a mesma seção (num item novo, os arquivos vão quando você salva), com o aviso: «O arquivo pode ter o número de série; o app não lê nem guarda esse número.»
+
+Cada anexo mostra o nome, o tipo, o tamanho e a data, com:
+
+- **Baixar**: o arquivo, com o nome que ele tinha.
+- **Ler com a IA** (só com **Usar IA**): a IA lê o arquivo e sugere a **data da compra**, o **valor**, a **loja** e o fim da **garantia**. Nada muda sozinho: você marca o que usar e toca em **Usar os marcados** (com o **Desfazer**). A data da compra vira a data do valor (o **Valor de hoje** desconta a partir dela), a garantia vai para a **Garantia até** (e para o **Acaba em breve**) e a loja entra nos Detalhes. A IA não devolve número de série, IMEI, telefone, CPF, CNPJ, cartão, conta nem linha de boleto, e o app apaga o que vier parecido.
+- **Mandar ao Gemini Notebook** (só com a opção **CorrerIA** ligada aqui e o Gemini Notebook conectado no CorrerIA): o arquivo vai pelo CorrerIA para o seu notebook, nos servidores do Google, como está (se tiver o número de série, ele vai junto; o app pergunta antes). A linha mostra **Na fila**, **Enviado em 13/12**, **Já estava no Gemini Notebook** ou o motivo do erro.
+- **Apagar**, com a confirmação: o arquivo sai de vez.
+
+Em **Mais › Vendas**, cada vendido tem **Anexos**, para o recibo da venda. Cômodos, zonas, consumíveis, categorias, Novidades e a lista de desejos não têm anexos.
+
+Apagar um item (ou um vendido) solta os anexos dele: os arquivos ficam 30 dias (para o **Desfazer** e as **Versões anteriores**) e depois saem. Os anexos entram no **Exportar › ZIP** e no backup, na pasta `anexos/`, e voltam no **Importar** e no **Restaurar**. O CSV, os sensores, a Conversa e os outros apps nunca recebem o conteúdo de um anexo: o CorrerIA vê só os nomes (a ferramenta `anexos`).
 
 ## Vendas
 

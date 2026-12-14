@@ -685,7 +685,7 @@ class PelaFoto(Base):
     def test_ler_arquivo_varias_coisas_numa_foto_sem_cadastrar(self):
         """1.93.0: o Digitalizar com IA de várias coisas, pelo CorrerIA: devolve o que há; nada muda e a foto não fica."""
         f = F.POR_NOME["ler_arquivo"]
-        self.assertEqual((f["anexo"], f["grava"]), (["image/jpeg"], False))
+        self.assertEqual((f["anexo"], f["grava"]), (["image/jpeg", "image/png", "application/pdf"], False), "1.180.0: também um PDF ou PNG (um anexo)")
         antes = (len(self.store.data["items"]), set(os.listdir(S.PHOTOS_DIR)))
         lido = {"items": [{"name": "Abajur", "details": "Abajur de mesa\ncom cúpula.", "cat": "decoracao", "existing": ""}, {"name": "Sofá", "details": "", "cat": "moveis", "existing": "Sofá de 3 lugares"}]}
         with mock.patch.object(S, "ai_identify", return_value=lido) as ia:

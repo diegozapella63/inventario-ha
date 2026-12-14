@@ -2546,3 +2546,26 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
    (o Buscar de novo de um app do computador, sem o Deixar de fora) ocupa a largura toda */
 .dlg-f.app-news-f:not(:has(> .btn:not([hidden]) ~ .btn:not([hidden]))) > .grow { display: none; }
 .dlg-f.app-news-f:not(:has(> .btn:not([hidden]) ~ .btn:not([hidden]))) > .btn { flex: 1 1 auto; justify-content: center; }
+
+/* 1.180.0: Anexos (a ficha do item e do bem, o Editar e os vendidos): cada arquivo numa linha, com o nome, o tipo, o
+   tamanho e a data; os botões embaixo, que quebram linha sem cortar o texto */
+.anx-l { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.anx { display: grid; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.anx-t { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.anx-t > .ic { flex: none; margin-top: 2px; color: var(--tag-text); }
+.anx-n { display: grid; gap: 2px; min-width: 0; }
+.anx-n b { font-weight: 600; overflow-wrap: anywhere; }
+.anx-n > span { color: var(--muted); font-size: 13.5px; }
+.anx-n > .anx-nb.fim { color: var(--danger, #e5484d); }
+.anx-b, .anx-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.anx-b .btn { white-space: nowrap; }
+.anx-add { margin-top: 10px; }
+.anx-vazio { margin: 8px 0 0; }
+.anx-nota { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.anx-form .anx-l, .anx-form .anx-vazio { margin-top: 4px; }
+.anx-vend > .inews-h { margin-top: 0; }
+.anx-sug .nrow { min-height: 56px; }
+.anx-sug-t { display: grid; gap: 2px; min-width: 0; }
+.anx-sug-t > span { font-weight: 600; }
+.anx-sug-t > small { color: var(--muted); font-size: 13px; }
+.anx-lendo { display: flex; align-items: center; gap: 10px; }

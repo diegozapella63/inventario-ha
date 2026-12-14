@@ -13,7 +13,7 @@ from _boot import UnitBase, server as S
 import ferramentas as F
 
 ANA = {"id": "person.ana", "nome": "Ana"}
-RECURSOS = {"consumiveis", "bens", "areas", "novidades", "valor_hoje", "compras_economia", "ia", "zonas", "garantia"}
+RECURSOS = {"consumiveis", "bens", "areas", "novidades", "valor_hoje", "compras_economia", "ia", "zonas", "garantia", "anexos"}
 
 
 def props(sch, pre=""):
@@ -31,7 +31,9 @@ class Base(UnitBase):
         pasta = tempfile.mkdtemp(prefix="inv-chaves-")
         self.ger = os.path.join(pasta, "gerencia.json")
         self.eco = os.path.join(pasta, "economia.json")
-        for nome, arq in (("GERENCIA_ARQ", self.ger), ("ECONOMIA_ARQ", self.eco), ("RESOLVIA_ARQ", os.path.join(pasta, "resolvia.json"))):
+        self.mem = os.path.join(pasta, "memoria.json")
+        for nome, arq in (("GERENCIA_ARQ", self.ger), ("ECONOMIA_ARQ", self.eco), ("RESOLVIA_ARQ", os.path.join(pasta, "resolvia.json")),
+                          ("MEMORIA_APP_ARQ", self.mem)):
             if hasattr(S, nome):
                 p = mock.patch.object(S, nome, arq)
                 p.start()
@@ -214,7 +216,12 @@ class Recursos(Base):
 
 class Motivos(Base):
     def test_sem_os_outros_apps_diz_por_que(self):
-        self.assertEqual(S.motivos(), {"valor_hoje": S.GERENCIA_NAO_COMPARTILHA, "receber": S.GERENCIA_NAO_COMPARTILHA})
+        self.assertEqual(S.motivos(), {"valor_hoje": S.GERENCIA_NAO_COMPARTILHA, "receber": S.GERENCIA_NAO_COMPARTILHA, "memoria": S.MEMORIA_NAO_COMPARTILHA})
+        self.assertEqual(S.MEMORIA_NAO_COMPARTILHA, "O MemorIA não está compartilhando: ligue em MemorIA › Integrações › InventarIA › Equipamentos do InventarIA.")
+        self.grava(self.mem, {"url": "http://127.0.0.1:9", "chave": "z" * 40})
+        self.assertIn("memoria", S.motivos(), "o MemorIA sem as anotações (Equipamentos do InventarIA desligado lá)")
+        self.grava(self.mem, {"url": "http://127.0.0.1:9", "chave": "z" * 40, "anotacoes": "/api/integracao/anotacoes"})
+        self.assertNotIn("memoria", S.motivos())
         self.liga(consumiveis=True)
         self.assertEqual(S.motivos()["compras"], "O EconomIA não está compartilhando: ligue em EconomIA › Opções › Reposição › Consumíveis do InventarIA.")
         self.grava(self.ger, {"url": "http://127.0.0.1:9", "chave": "x" * 40, "recebimentos": "/api/integracao/nova"})

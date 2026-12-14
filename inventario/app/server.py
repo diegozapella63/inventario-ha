@@ -107,6 +107,7 @@ APPS_FILE = os.path.join(DATA_DIR, "apps.json")  # os apps usados nos celulares,
 APPS_PC_FILE = os.path.join(DATA_DIR, "apps_pc.json")  # 1.176.0: os apps do computador, escritos pela pessoa ou lidos pela IA (não entra no inventário)
 PHOTOS_DIR = os.path.join(DATA_DIR, "photos")
 THUMBS_DIR = os.path.join(DATA_DIR, "thumbs")
+ANEXOS_DIR = os.path.join(DATA_DIR, "anexos")  # 1.180.0: os anexos dos itens e dos bens (nota fiscal, garantia, manual, recibo)
 HISTORY_DIR = os.path.join(DATA_DIR, "history")
 TMP_DIR = os.path.join(DATA_DIR, "tmp")
 AI_TMP_REL = "inventario/ia-temp"  # relativo a /media (fonte de mídia "local" do HA)
@@ -144,6 +145,12 @@ REC_CATS = ("eletronicos", "utilidades", "veiculos")
 MERC_CATS = FIXED_CATS  # 1.165.0: categorias fixas da lista em lote de Pesquisas da IA › Preços de mercado
 SAFE_CAT = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")
 SAFE_FILE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(?:jpe?g|png|webp)")
+# 1.180.0: o nome de um anexo no disco é só o sorteado (nada do que a pessoa escreveu): 24 letras de 0 a f e o tipo
+ANEXO_FILE = re.compile(r"[a-f0-9]{24}\.(?:pdf|jpg|png|webp)")
+ANEXO_MAX = 15 * 1024 * 1024  # cada anexo, como os arquivos da Conversa (chat_anexos)
+ANEXOS_MAX = 6  # por item
+ANEXO_EXT = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+ANEXO_SOLTO_DIAS = 30  # um anexo sem item (o item foi apagado ou vendido e apagado) sai depois disso
 SAFE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,80}")
 ID_SEQ = re.compile(r"([a-z0-9]{1,8})-(\d{1,6})")  # o id de um item: o código do cômodo de quando nasceu e o número (sal-003)
 BACKUP_NAME = re.compile(r"[^/\\\x00-\x1f.][^/\\\x00-\x1f]{0,150}\.zip", re.I)  # "inventario (1).zip", "- Cópia.zip"; sem barra nem ponto no começo
@@ -655,7 +662,7 @@ class Store:
 
     # -- carga e gravação
     def load(self):
-        for d in (DATA_DIR, PHOTOS_DIR, THUMBS_DIR, HISTORY_DIR, TMP_DIR):
+        for d in (DATA_DIR, PHOTOS_DIR, THUMBS_DIR, HISTORY_DIR, TMP_DIR, ANEXOS_DIR):
             os.makedirs(d, exist_ok=True)
         if not os.path.exists(DATA_FILE):
             self.seed()
@@ -1043,6 +1050,8 @@ class Store:
                     it[k] = body[k]
             if not body.get("valueAt"):
                 it["valueAt"] = it["createdAt"]  # item de antes da data do valor: vale a de criação, como para os outros apps
+            if room.get("kind") != "consumiveis" and clean_anexos(body.get("anexos")):  # 1.180.0: os anexos voltam junto
+                it["anexos"] = clean_anexos(body["anexos"])
             if room.get("kind") == "consumiveis" and clean_gosto(body.get("gosto")):  # 1.178.0: o Amei ou o Odiei volta junto
                 it["gosto"] = clean_gosto(body["gosto"])
             if room.get("kind") == "consumiveis" and isinstance(body.get("archived"), str) and body["archived"]:  # 1.157.0: arquivado
@@ -1129,6 +1138,11 @@ class Store:
                 new["value"] = parse_value(body["value"])
                 if new["value"] != it.get("value"):
                     new["valueAt"] = now_iso()  # quando o valor mudou (o GerencIA deprecia a partir daqui)
+            if "valueAt" in body and not cons:  # 1.180.0: a data da compra (o Ler com a IA de um anexo): o valor é desse dia
+                dia = anexo_dia(body["valueAt"])
+                if not dia or dia > news_today().isoformat():
+                    raise ApiError(400, "A data da compra: uma data até hoje, como 14/03/2026.")
+                new["valueAt"] = datetime.combine(date.fromisoformat(dia), datetime.min.time()).astimezone().isoformat(timespec="seconds")
             if "photos" in body:
                 new["photos"] = clean_photos(body["photos"])
             if "photos" in body or "photoSrc" in body:
@@ -1365,6 +1379,7 @@ class Store:
                 raise ApiError(404, "Este item não está mais nos vendidos.")
             self.data["sold"] = [i for i in self.sold() if i is not vend]
             self.save()
+            anexos_soltos(vend)  # 1.180.0: o recibo da venda sai depois de 30 dias
             return vend
 
     def reserve_receive(self, iid: str) -> dict:
@@ -1588,7 +1603,57 @@ class Store:
             self.data["items"].remove(it)
             self._retire_seq(it)
             self.save()
+            anexos_soltos(it)  # 1.180.0: os arquivos ficam 30 dias (o Desfazer, as Versões anteriores) e saem
             return it
+
+    # -- anexos (1.180.0)
+    def anexo_dono(self, iid: str) -> dict:
+        """O item, o bem ou o vendido (o recibo da venda) dos anexos; um consumível não tem."""
+        it = self.item(iid)
+        if it is None:
+            it = self.sold_item(iid)
+        if not it:
+            raise ApiError(404, "Este item não existe mais. Atualize a página.")
+        if self.is_cons(it.get("room")) and not it.get("soldAt"):
+            raise ApiError(400, "Um consumível não tem anexos.")
+        return it
+
+    def anexos_em_uso(self) -> set:
+        return {a["file"] for i in self.data["items"] + self.sold() for a in clean_anexos(i.get("anexos"))}
+
+    def add_anexo(self, iid: str, meta: dict) -> dict:
+        with self.lock:
+            it = self.anexo_dono(iid)
+            lista = clean_anexos(it.get("anexos"))
+            if len(lista) >= ANEXOS_MAX:
+                raise ApiError(400, f"Cada item tem até {ANEXOS_MAX} anexos. Apague um antes.")
+            it["anexos"] = lista + [meta]
+            self.save()  # o updatedAt do item fica: o Editar aberto ao lado salva sem dar conflito
+            return it
+
+    def del_anexo(self, iid: str, file: str) -> dict:
+        with self.lock:
+            it = self.anexo_dono(iid)
+            lista = clean_anexos(it.get("anexos"))
+            if not any(a["file"] == file for a in lista):
+                raise ApiError(404, "Este anexo não existe mais. Atualize a página.")
+            lista = [a for a in lista if a["file"] != file]
+            if lista:
+                it["anexos"] = lista
+            else:
+                it.pop("anexos", None)
+            self.save()
+            return it
+
+    def marca_nb(self, iid: str, file: str, quando: str) -> None:
+        with self.lock:
+            it = self.anexo_dono(iid)
+            lista = clean_anexos(it.get("anexos"))
+            for a in lista:
+                if a["file"] == file:
+                    a["nb"] = quando
+            it["anexos"] = lista
+            self.save()
 
     # -- cômodos
     def _unique_code(self, wanted: str, skip_id=None) -> str:
@@ -1790,8 +1855,11 @@ class Store:
                 i["value"] = parse_value(i.get("value"))  # "1.200,50" num .json feito à mão vira número (planilha e backup contam)
             except ApiError:
                 i["value"] = 0
+            _anexos_do_arquivo(i)
         sold = clean_sold(data.get("sold"))  # 1.115.0: os Vendidos
         if sold:
+            for v in sold:
+                _anexos_do_arquivo(v)
             data["sold"] = sold
         else:
             data.pop("sold", None)
@@ -1836,12 +1904,14 @@ class Store:
             data.setdefault("schema", 1)
             self._normalize_order(data)
             antes = self.data
+            uso = self.anexos_em_uso()
             self.data = data
             try:
                 self.save()
             except Exception:
                 self.data = antes
                 raise
+            anexos_soltos(None, uso - self.anexos_em_uso())  # 1.180.0: os que o arquivo novo não usa contam 30 dias de hoje
 
 
 STORE = Store()
@@ -1892,6 +1962,7 @@ def write_zip(fileobj) -> None:
         used = sorted(p for p in {p for i in STORE.data["items"] for p in i.get("photos") or []} |
                       {p.get("file") for r in STORE.data["rooms"] for p in r.get("photos") or [] if isinstance(p, dict)}
                       if isinstance(p, str) and SAFE_FILE.fullmatch(p))  # nada de fora de photos/ (nome vindo de um .json importado)
+        anexos = sorted(STORE.anexos_em_uso())  # 1.180.0
     csv_bytes = export_csv_bytes()
     with zipfile.ZipFile(fileobj, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("inventario.json", data)
@@ -1902,6 +1973,10 @@ def write_zip(fileobj) -> None:
                 p = os.path.join(d, name)
                 if os.path.isfile(p):
                     z.write(p, f"{sub}/{name}", compress_type=zipfile.ZIP_STORED)
+        for name in anexos:
+            p = os.path.join(ANEXOS_DIR, name)
+            if os.path.isfile(p):
+                z.write(p, f"anexos/{name}", compress_type=zipfile.ZIP_DEFLATED if name.endswith(".pdf") else zipfile.ZIP_STORED)
 
 
 def backups_list():
@@ -1955,13 +2030,15 @@ def safety_backup(prefix):
 
 
 def _media_entries(z: zipfile.ZipFile):
-    """Fotos e miniaturas dentro do zip (pastas photos/ e thumbs/, em qualquer nível)."""
+    """Fotos e miniaturas dentro do zip (pastas photos/ e thumbs/, em qualquer nível); 1.180.0: e os anexos (anexos/)."""
     for info in z.infolist():
         if info.is_dir() or "__MACOSX" in info.filename:
             continue
         parts = info.filename.split("/")
         if len(parts) >= 2 and parts[-2] in ("photos", "thumbs") and SAFE_FILE.fullmatch(parts[-1]):
             yield info, parts[-2], parts[-1]
+        elif len(parts) >= 2 and parts[-2] == "anexos" and ANEXO_FILE.fullmatch(parts[-1]):
+            yield info, "anexos", parts[-1]
 
 
 def _zip_inventory(z: zipfile.ZipFile):
@@ -1984,6 +2061,8 @@ def _extract_media(z: zipfile.ZipFile) -> int:
         if total > 8 * 1024 ** 3:
             raise ApiError(400, "O .zip é grande demais para restaurar.")
         dst = os.path.join(DATA_DIR, kind, name)
+        if kind == "anexos":
+            os.makedirs(ANEXOS_DIR, exist_ok=True)
         if not os.path.exists(dst):
             try:
                 with z.open(info) as src, open(dst + ".tmp", "wb") as out:
@@ -1993,7 +2072,9 @@ def _extract_media(z: zipfile.ZipFile) -> int:
                     os.unlink(dst + ".tmp")
                 except OSError:
                     pass
-                raise ApiError(400, f"O backup está corrompido: a foto {name} não abre.") from None
+                raise ApiError(400, f"O backup está corrompido: {'o anexo' if kind == 'anexos' else 'a foto'} {name} não abre.") from None
+            if kind == "anexos":
+                os.chmod(dst + ".tmp", 0o600)
             os.replace(dst + ".tmp", dst)
             if kind == "photos":
                 added += 1
@@ -2648,10 +2729,11 @@ def economia_on() -> bool:
 GERENCIA_NAO_COMPARTILHA = ferramentas.GERENCIA_NAO_COMPARTILHA
 GERENCIA_SEM_DEPRECIACAO = "O GerencIA não está compartilhando a depreciação: ligue Somar os bens no GerencIA."
 ECONOMIA_NAO_COMPARTILHA = "O EconomIA não está compartilhando: ligue em EconomIA › Opções › Reposição › Consumíveis do InventarIA."
+MEMORIA_NAO_COMPARTILHA = "O MemorIA não está compartilhando: ligue em MemorIA › Integrações › InventarIA › Equipamentos do InventarIA."  # 1.180.0: o cartão MemorIA diz por quê, como o do GerencIA
 
 
 def motivos() -> dict:
-    """{valor_hoje, receber, compras}: só os que faltam, cada um com o porquê."""
+    """{valor_hoje, receber, compras, memoria}: só os que faltam, cada um com o porquê."""
     out = {}
     if gerencia_taxas() is None:
         out["valor_hoje"] = GERENCIA_SEM_DEPRECIACAO if gerencia_recebe() else GERENCIA_NAO_COMPARTILHA
@@ -2659,6 +2741,8 @@ def motivos() -> dict:
         out["receber"] = GERENCIA_NAO_COMPARTILHA
     if consumiveis_enabled() and economia_info() is None:
         out["compras"] = ECONOMIA_NAO_COMPARTILHA
+    if memoria_info() is None:
+        out["memoria"] = MEMORIA_NAO_COMPARTILHA
     return out
 
 
@@ -3468,7 +3552,8 @@ def ai_fixed_room(body: dict) -> dict | None:
 def ai_identify(body: dict) -> dict:
     need_ai_on()
     file = body.get("file") or ""
-    if not photo_exists(file):
+    arq = body.get("_arquivo") if isinstance(body.get("_arquivo"), tuple) else None  # 1.180.0: (bytes, tipo), o PNG ou o PDF do CorrerIA
+    if not arq and not photo_exists(file):
         raise ApiError(400, "Envie uma foto antes de pedir a leitura por IA.")
     mode = "single" if body.get("mode") == "single" else "multi"
     room = ai_fixed_room(body)
@@ -3494,16 +3579,20 @@ def ai_identify(body: dict) -> dict:
     if not os.path.isdir(MEDIA_ROOT):
         raise ApiError(500, "A pasta media não está disponível para o app.")
     os.makedirs(tmp_dir, exist_ok=True)
-    tmp_name = f"{secrets.token_hex(8)}.jpg"
+    tmp_name = f"{secrets.token_hex(8)}.{ANEXO_EXT.get(arq[1], 'jpg') if arq else 'jpg'}"
     tmp_path = os.path.join(tmp_dir, tmp_name)
-    shutil.copyfile(os.path.join(PHOTOS_DIR, file), tmp_path)
+    if arq:
+        with open(tmp_path, "wb") as fh:
+            fh.write(arq[0])
+    else:
+        shutil.copyfile(os.path.join(PHOTOS_DIR, file), tmp_path)
     with AiCall(kind, entity, prompt, images=1) as call:
         try:
             payload = {
                 "task_name": "InventarIA: ler foto",
                 "instructions": so_material(prompt),
                 "attachments": [{"media_content_id": f"media-source://media_source/local/{AI_TMP_REL}/{tmp_name}",
-                                 "media_content_type": "image/jpeg"}],
+                                 "media_content_type": arq[1] if arq else "image/jpeg"}],
             }
             if entity:
                 payload["entity_id"] = entity
@@ -7079,8 +7168,7 @@ def chat_anexos(body: dict) -> list:
             dado = base64.b64decode(raw.split(",", 1)[1] if raw.startswith("data:") else raw, validate=True)
         except (ValueError, TypeError):
             dado = b""
-        tipo = ("image/jpeg" if dado[:3] == b"\xff\xd8\xff" else "image/png" if dado[:8] == b"\x89PNG\r\n\x1a\n"
-                else "image/webp" if dado[:4] == b"RIFF" and dado[8:12] == b"WEBP" else "application/pdf" if dado[:5] == b"%PDF-" else "")
+        tipo = tipo_do_arquivo(dado)
         if not tipo or len(dado) > 15 * 1024 * 1024:
             raise ApiError(400, "Um dos arquivos não abriu. Use uma foto (JPG ou PNG) ou um PDF, até 15 MB.")
         nome = " ".join(str(a.get("nome") or "").split())[:80] or ("arquivo.pdf" if tipo == "application/pdf" else "foto.jpg")
@@ -7345,6 +7433,362 @@ def ai_chat(body: dict, user: str | None) -> dict:
 
 # ---------------------------------------------------------------------------
 # HTTP
+
+
+# ---- Anexos (1.180.0; o dono: «Pode fazer conforme todas suas sugestões»): a nota fiscal, a garantia e o manual de um
+# item da casa ou de um bem; a escritura, o IPVA, o seguro e o CRLV de um bem; o recibo de um vendido. Até 6 por item, de
+# até 15 MB cada, PDF ou foto (JPG, PNG, WebP), conferidos pelos primeiros bytes. O arquivo fica em /data/anexos com um
+# nome sorteado (600); o item guarda {file, nome, tipo, tam, em} (e nb: quando foi mandado ao Gemini Notebook). Com a opção
+# Anexos (Opções), desligada de início. O app não lê o número de série do arquivo nem o guarda (o AGENTS.md).
+
+
+def anexos_enabled() -> bool:
+    """A opção Anexos (Mais › Configurações › Opções), desligada de início; só vale com os itens da casa ou os bens."""
+    return STORE.settings.get("anexos") is True and (itens_enabled() or bens_enabled())
+
+
+def tipo_do_arquivo(dado: bytes) -> str:
+    """O tipo pelos primeiros bytes (não pelo nome): PDF, JPG, PNG ou WebP; outro, vazio."""
+    if dado[:5] == b"%PDF-":
+        return "application/pdf"
+    if dado[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if dado[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if dado[:4] == b"RIFF" and dado[8:12] == b"WEBP":
+        return "image/webp"
+    return ""
+
+
+def anexo_nome(v, tipo="") -> str:
+    """O nome que a pessoa vê (o do arquivo dela): uma linha, sem barras nem caracteres de controle, até 80."""
+    s = re.sub(r"[\x00-\x1f\x7f/\\\\]+", " ", str(v or ""))
+    s = " ".join(s.split())[:80].strip(" .")
+    return s or ("documento.pdf" if tipo == "application/pdf" else "foto." + ANEXO_EXT.get(tipo, "jpg"))
+
+
+def clean_anexos(v) -> list:
+    """Os anexos de um item como o app grava (de um .json importado também): só os de nome sorteado e tipo conhecido."""
+    out, vistos = [], set()
+    for a in v if isinstance(v, list) else []:
+        f = str(a.get("file") or "") if isinstance(a, dict) else ""
+        tipo = a.get("tipo") if isinstance(a, dict) and isinstance(a.get("tipo"), str) else ""
+        if not ANEXO_FILE.fullmatch(f) or f in vistos or ANEXO_EXT.get(tipo) != f.rsplit(".", 1)[1]:
+            continue
+        vistos.add(f)
+        try:
+            tam = max(0, min(ANEXO_MAX, int(a.get("tam") or 0)))
+        except (TypeError, ValueError):
+            tam = 0
+        x = {"file": f, "nome": anexo_nome(a.get("nome"), tipo), "tipo": tipo, "tam": tam, "em": str(a.get("em") or "")[:40]}
+        if isinstance(a.get("nb"), str) and a["nb"]:
+            x["nb"] = a["nb"][:40]
+        out.append(x)
+    return out[:ANEXOS_MAX]
+
+
+def _anexos_do_arquivo(i: dict) -> None:
+    lista = clean_anexos(i.get("anexos"))
+    if lista:
+        i["anexos"] = lista
+    else:
+        i.pop("anexos", None)
+
+
+def anexo_dia(v) -> str:
+    """Uma data lida (AAAA-MM-DD ou DD/MM/AAAA), de 2000 a 2100; outra coisa, vazio."""
+    s = str(v or "").strip()[:10] if re.match(r"\d{4}-", str(v or "").strip()) else str(v or "").strip()
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
+    if m:
+        s = f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}"
+    try:
+        d = date.fromisoformat(s)
+    except ValueError:
+        return ""
+    return d.isoformat() if 2000 <= d.year <= 2100 else ""
+
+
+def anexos_soltos(it, files=None) -> None:
+    """Os arquivos que ficaram sem item: a data deles vira hoje, e a varredura os tira depois de ANEXO_SOLTO_DIAS. Nunca
+    derruba o pedido."""
+    nomes = set(files or ()) | {a["file"] for a in clean_anexos((it or {}).get("anexos"))}
+    if not nomes:
+        return
+    uso = STORE.anexos_em_uso()
+    for f in nomes - uso:
+        try:
+            os.utime(os.path.join(ANEXOS_DIR, f))
+        except OSError:
+            pass
+
+
+def anexos_varrer(agora=None) -> int:
+    """Tira os anexos que nenhum item usa há mais de ANEXO_SOLTO_DIAS (como o sweepPhotos do ResolvIA). Devolve quantos."""
+    try:
+        nomes = os.listdir(ANEXOS_DIR)
+    except OSError:
+        return 0
+    with STORE.lock:
+        uso = STORE.anexos_em_uso()
+    limite = (agora or time.time()) - ANEXO_SOLTO_DIAS * 86400
+    n = 0
+    for f in nomes:
+        p = os.path.join(ANEXOS_DIR, f)
+        try:
+            if (ANEXO_FILE.fullmatch(f) and f not in uso or f.endswith(".tmp")) and os.path.getmtime(p) < limite:
+                os.unlink(p)
+                n += 1
+        except OSError:
+            pass
+    return n
+
+
+def anexo_guardar(iid: str, dado: bytes, nome: str) -> dict:
+    """POST /api/items/<id>/anexos (o arquivo cru no corpo; o nome na ?nome=): confere e guarda. Devolve o item."""
+    if not anexos_enabled():
+        raise ApiError(409, "Os anexos estão desligados. Para usar, ligue Anexos em Mais > Configurações > Opções.")
+    tipo = tipo_do_arquivo(dado)
+    if not tipo:
+        raise ApiError(400, "Use um PDF ou uma foto (JPG, PNG ou WebP).")
+    if len(dado) > ANEXO_MAX:
+        raise ApiError(413, "Cada anexo vai até 15 MB.")
+    with STORE.lock:
+        it = STORE.anexo_dono(iid)
+        if len(clean_anexos(it.get("anexos"))) >= ANEXOS_MAX:
+            raise ApiError(400, f"Cada item tem até {ANEXOS_MAX} anexos. Apague um antes.")
+    os.makedirs(ANEXOS_DIR, exist_ok=True)
+    f = f"{secrets.token_hex(12)}.{ANEXO_EXT[tipo]}"
+    p = os.path.join(ANEXOS_DIR, f)
+    fd = os.open(p + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as out:
+        out.write(dado)
+    os.replace(p + ".tmp", p)
+    meta = {"file": f, "nome": anexo_nome(nome, tipo), "tipo": tipo, "tam": len(dado), "em": now_iso()}
+    try:
+        return STORE.add_anexo(iid, meta)
+    except BaseException:
+        try:
+            os.unlink(p)
+        except OSError:
+            pass
+        raise
+
+
+def anexo_achar(iid: str, file: str) -> tuple:
+    """(o item, o anexo) de um pedido; 404 se não há."""
+    if not ANEXO_FILE.fullmatch(file or ""):
+        raise ApiError(404, "Este anexo não existe mais. Atualize a página.")
+    with STORE.lock:
+        it = STORE.anexo_dono(iid)
+        a = next((x for x in clean_anexos(it.get("anexos")) if x["file"] == file), None)
+    if not a or not os.path.isfile(os.path.join(ANEXOS_DIR, file)):
+        raise ApiError(404, "Este anexo não existe mais. Atualize a página.")
+    return it, a
+
+
+def anexo_apagar(iid: str, file: str) -> dict:
+    with STORE.lock:
+        it = STORE.del_anexo(iid, file)
+        usado = file in STORE.anexos_em_uso()
+    if not usado:  # o Apagar do anexo pede a confirmação antes: o arquivo sai na hora
+        try:
+            os.unlink(os.path.join(ANEXOS_DIR, file))
+        except OSError:
+            pass
+    return it
+
+
+# -- Ler com a IA: sugestões (a data da compra, o valor, a loja e o fim da garantia) que a pessoa confere campo a campo
+ANEXO_SUG = ("comprado_em", "valor", "loja", "garantia_ate")
+NUM_LONGO = re.compile(r"\d(?:[\s.\-/]?\d){6,}")  # 7 dígitos ou mais (série, IMEI, telefone, CPF, CNPJ, conta, boleto): saem
+PALAVRA_PROIBIDA = re.compile(r"\b(?:imei|s[eé]rie|serial|sn|cpf|cnpj|tel(?:efone)?|fone|celular|cart[aã]o|conta|ag[eê]ncia|boleto)\b", re.I)
+MOCK_ANEXO = {"comprado_em": "2026-03-14", "valor": "1.899,90", "loja": "Loja Exemplo CNPJ 12.345.678/0001-90",
+              "garantia_ate": "14/03/2027", "numero_serie": "SN4455667788", "imei": "111111111111111",
+              "observacao": "Série ABC123456789"}
+
+
+def anexo_prompt(it: dict, room: dict | None) -> str:
+    bem = bool(room and room.get("kind") == "bens")
+    return "\n".join([
+        f"Leia o arquivo anexado ao {'bem' if bem else 'item'} «{it.get('name', '')}» do inventário da casa (uma nota fiscal, "
+        "um cupom, um certificado de garantia, um manual, um recibo ou um documento do bem).",
+        "Devolva só um JSON, com o que estiver escrito no arquivo:",
+        '{"comprado_em": "AAAA-MM-DD", "valor": 0, "loja": "", "garantia_ate": "AAAA-MM-DD"}',
+        "- comprado_em: a data da compra (a da emissão da nota).",
+        "- valor: o valor pago por este item, em reais (só o número).",
+        "- loja: só o nome da loja, sem CNPJ, endereço ou telefone.",
+        "- garantia_ate: o último dia da garantia, se o arquivo disser (a data, ou a da compra mais o prazo, como 12 meses).",
+        "O que não estiver no arquivo fica vazio (ou 0): não invente.",
+        "Nunca extraia nem devolva número de série, IMEI, telefone, CPF, CNPJ, número de cartão ou de conta, nem a linha "
+        "digitável de um boleto. Só as quatro chaves acima.",
+    ])
+
+
+def anexo_sugestoes(obj) -> dict:
+    """Só as quatro chaves, limpas: o resto (série, IMEI, observações) sai; números longos saem da loja."""
+    obj = obj if isinstance(obj, dict) else {}
+    out = {}
+    hoje = news_today().isoformat()
+    d = anexo_dia(obj.get("comprado_em"))
+    if d and d <= hoje:
+        out["comprado_em"] = d
+    d = anexo_dia(obj.get("garantia_ate"))
+    if d:
+        out["garantia_ate"] = d
+    v = obj.get("valor")
+    try:
+        v = 0 if isinstance(v, bool) else parse_value(v) if isinstance(v, str) else float(v or 0)
+    except (ApiError, TypeError, ValueError):
+        v = 0
+    if 0 < v <= 1e9:
+        out["valor"] = round(v, 2)
+    loja = PALAVRA_PROIBIDA.split(NUM_LONGO.sub(" ", str(obj.get("loja") or "")))[0]
+    loja = " ".join(re.sub(r"[\x00-\x1f]+", " ", loja).split()).strip(" -–—,.;:/")[:60]
+    if loja and re.search(r"[A-Za-zÀ-ÿ]", loja):
+        out["loja"] = loja
+    return out
+
+
+def ai_ler_anexo(iid: str, file: str) -> dict:
+    """POST /api/items/<id>/anexos/<file>/ler: a IA lê o anexo e devolve {sugestoes}; nada é gravado (a pessoa confere)."""
+    need_ai_on()
+    if not anexos_enabled():
+        raise ApiError(409, "Os anexos estão desligados. Para usar, ligue Anexos em Mais > Configurações > Opções.")
+    it, a = anexo_achar(iid, file)
+    room = STORE.room(it.get("room"))
+    prompt = anexo_prompt(it, room)
+    if AI_MOCK:
+        with AiCall("anexo", "ai_task.simulado", prompt, images=1) as call:
+            time.sleep(0.4)
+            call.answer(MOCK_ANEXO)
+        return {"sugestoes": anexo_sugestoes(MOCK_ANEXO), "entity": "ai_task.simulado", "example": True}
+    if not SUPERVISOR_TOKEN:
+        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+    with open(os.path.join(ANEXOS_DIR, file), "rb") as fh:
+        dado = fh.read()
+    entity = photo_entity()
+    with AiCall("anexo", entity, prompt, images=1) as call:
+        res = chat_com_arquivos(prompt, entity, [(dado, a["tipo"], a["nome"])], tarefa="InventarIA: ler anexo")
+        if res is None:
+            call.result = "formato"
+            raise ApiError(502, "A IA não devolveu resposta.")
+        call.answer(res)
+        try:
+            parsed = extract_json(res)
+        except ApiError:
+            call.result = "formato"
+            raise
+    return {"sugestoes": anexo_sugestoes(parsed), "entity": entity or "padrão do Home Assistant"}
+
+
+# -- Mandar ao Gemini Notebook: o CorrerIA, conectado (o estado.json dele), leva o que fica na pasta de entrada daqui
+NB_ESTADO_ARQ = os.environ.get("INV_NOTEBOOK") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "correria", "notebook", "estado.json")
+NB_ENTRADA = os.path.join(SHARE_DIR, "notebook", "entrada")
+_nb_cache = {"mtime": None, "valor": {}}
+
+
+def nb_estado() -> dict:
+    """O estado.json do CorrerIA, lido de novo só quando muda; sem ele (ou estragado), {}."""
+    try:
+        mt = os.path.getmtime(NB_ESTADO_ARQ)
+    except OSError:
+        _nb_cache.update(mtime=None, valor={})
+        return {}
+    if mt != _nb_cache["mtime"]:
+        v = read_json_ok(NB_ESTADO_ARQ, {})
+        _nb_cache.update(mtime=mt, valor=v if isinstance(v, dict) else {})
+    return _nb_cache["valor"]
+
+
+def nb_conectado() -> bool:
+    return correria_enabled() and nb_estado().get("conectado") is True
+
+
+def nb_status(file: str) -> dict | None:
+    """Como foi o envio do anexo: {estado: fila|enviado|repetido|erro, em, motivo}; None: nunca mandado."""
+    slug = file.rsplit(".", 1)[0]
+    if os.path.exists(os.path.join(NB_ENTRADA, file)):
+        return {"estado": "fila"}
+    u = (nb_estado().get("ultimo") or {}) if isinstance(nb_estado().get("ultimo"), dict) else {}
+    st = u.get(f"inventario/{slug}")
+    if isinstance(st, dict) and st.get("estado") in ("enviado", "repetido", "erro"):
+        return {"estado": st["estado"], "em": str(st.get("em") or "")[:40], "motivo": " ".join(str(st.get("motivo") or "").split())[:200]}
+    return None
+
+
+def nb_info() -> dict:
+    """Para a tela: conectado e o status de cada anexo já mandado."""
+    if not anexos_enabled():
+        return {"conectado": False, "envios": {}}
+    with STORE.lock:
+        mandados = [a["file"] for i in STORE.data["items"] + STORE.sold() for a in clean_anexos(i.get("anexos")) if a.get("nb")]
+    return {"conectado": nb_conectado(), "envios": {f: s for f in mandados if (s := nb_status(f))}}
+
+
+def nb_mandar(iid: str, file: str) -> dict:
+    """POST /api/items/<id>/anexos/<file>/notebook: copia o anexo para share/inventario/notebook/entrada/<slug>.<ext> com o
+    <slug>.json ({titulo, app, pedido_em}); o CorrerIA manda, apaga e diz como foi no estado.json dele."""
+    if not anexos_enabled():
+        raise ApiError(409, "Os anexos estão desligados. Para usar, ligue Anexos em Mais > Configurações > Opções.")
+    if not nb_conectado():
+        raise ApiError(409, "O Gemini Notebook não está conectado: ligue o CorrerIA aqui e conecte em CorrerIA › Integrações › Gemini Notebook.")
+    it, a = anexo_achar(iid, file)
+    if not share_available():
+        raise ApiError(500, "A pasta share não está disponível para o app.")
+    os.makedirs(NB_ENTRADA, exist_ok=True)
+    slug = file.rsplit(".", 1)[0]
+    quando = now_iso()
+    titulo = f"{' '.join(str(it.get('name') or '').split())[:120]} — {a['nome']}"
+    write_json_atomic(os.path.join(NB_ENTRADA, f"{slug}.json"), {"titulo": titulo, "app": "inventario", "pedido_em": quando})
+    alvo = os.path.join(NB_ENTRADA, file)  # o .json antes do arquivo: quando ele aparece, o título já está lá
+    shutil.copyfile(os.path.join(ANEXOS_DIR, file), alvo + ".tmp")
+    os.replace(alvo + ".tmp", alvo)
+    STORE.marca_nb(iid, file, quando)
+    return {"status": {"estado": "fila"}, "rev": STORE.data["rev"]}
+
+
+def r_anexo_novo(h, iid, query):
+    nome = str((query.get("nome") or [""])[0])
+    try:
+        dado = h.read_raw(ANEXO_MAX)
+    except ApiError as e:
+        if e.status == 413:
+            raise ApiError(413, "Cada anexo vai até 15 MB.") from None
+        raise
+    it = anexo_guardar(iid, dado, nome)
+    h.send_json({"item": it, "rev": STORE.data["rev"]}, 201)
+
+
+def r_anexo_baixar(h, iid, file, query):
+    _, a = anexo_achar(iid, file)
+    with open(os.path.join(ANEXOS_DIR, file), "rb") as fh:
+        body = fh.read()
+    nome = a["nome"]
+    ascii_nome = re.sub(r'[^A-Za-z0-9._ -]+', "_", nome) or f"anexo.{ANEXO_EXT[a['tipo']]}"
+    disp = f"attachment; filename=\"{ascii_nome}\"; filename*=UTF-8''{urllib.parse.quote(nome)}"
+    h.send_bytes(200, body, a["tipo"], {"Content-Disposition": disp, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+def r_anexo_apagar(h, iid, file, query):
+    h.read_body()
+    if not ANEXO_FILE.fullmatch(file or ""):
+        raise ApiError(404, "Este anexo não existe mais. Atualize a página.")
+    it = anexo_apagar(iid, file)
+    h.send_json({"item": it, "rev": STORE.data["rev"]})
+
+
+def r_anexo_ler(h, iid, file, query):
+    h.read_body()
+    h.send_json(ai_ler_anexo(iid, file))
+
+
+def r_anexo_notebook(h, iid, file, query):
+    h.read_body()
+    h.send_json(nb_mandar(iid, file))
+
+
+def r_notebook(h, query):
+    h.send_json(nb_info())
 
 
 def save_photo(body: dict) -> dict:
@@ -7645,7 +8089,9 @@ def r_data(h, query):
                              "news_hora": news_hora(), "news_aviso": news_aviso(), "news_para": news_para_salvo(),
                              "news_apps": STORE.settings.get("news_apps") is True, "news_pc": STORE.settings.get("news_pc") is True,
                              "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True,
-                             "garantia": garantia_enabled(), "memoria": STORE.settings.get("memoria") is True},
+                             "garantia": garantia_enabled(), "memoria": STORE.settings.get("memoria") is True,
+                             "anexos": STORE.settings.get("anexos") is True},
+                "notebook": nb_info(),  # 1.180.0: o Mandar ao Gemini Notebook dos anexos (o CorrerIA conectado) e como foi
                 "gerencia_recebe": gerencia_recebe() is not None, "motivos": motivos(),  # 1.179.5: o porquê do que depende de outro app
                 "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "resolvia_tela": resolvia_tela(), "cronologia_tela": cronologia_tela(), "economia": economia_on(), "atalho": ingress_path(),
                 # 1.153.0: o MemorIA oferece as anotações (o cartão aparece) e o painel dele (o toque abre o bloco lá)
@@ -8044,7 +8490,7 @@ def aplicar_ajustes(body) -> dict:
             if e and not re.fullmatch(rx, e):
                 raise ApiError(400, msg)
             upd[key] = e
-    for key in ("ai", "zones", "ha_sensors", "news", "news_apps", "news_pc", "bens", "itens", "consumiveis", "cons_comodo", "correria", "deprec", "garantia", "memoria"):
+    for key in ("ai", "zones", "ha_sensors", "news", "news_apps", "news_pc", "bens", "itens", "consumiveis", "cons_comodo", "correria", "deprec", "garantia", "memoria", "anexos"):
         if key in body:
             if not isinstance(body[key], bool):
                 raise ApiError(400, "Use verdadeiro ou falso nesta opção.")
@@ -8089,7 +8535,7 @@ def aplicar_ajustes(body) -> dict:
     if "voice_stt" in upd:
         _voice_cache["at"] = 0.0
     # grava ou apaga share/inventario/correria.json na hora (1.139.0: os novos; 1.176.0: o App do computador; 1.179.5: o recursos)
-    if upd.keys() & {"correria", "itens", "bens", "consumiveis", "news", "news_pc", "ai", "deprec", "zones", "garantia"}:
+    if upd.keys() & {"correria", "itens", "bens", "consumiveis", "news", "news_pc", "ai", "deprec", "zones", "garantia", "anexos"}:
         correria_publicar()
     if "ha_sensors" in upd or "ai" in upd or "news" in upd or "bens" in upd or "itens" in upd:  # cria ou tira os sensores na hora
         threading.Thread(target=publish_sensors if sensors_enabled() and ai_enabled() else remove_sensors, daemon=True).start()
@@ -8485,7 +8931,7 @@ def correria_recursos() -> dict:
     itens, bens = itens_enabled(), bens_enabled()
     return {"consumiveis": consumiveis_enabled(), "bens": bens, "areas": itens, "novidades": news_enabled() and ai_enabled(),
             "valor_hoje": deprec_enabled(), "compras_economia": economia_on(), "ia": ai_enabled(),
-            "zonas": zones_enabled() and itens, "garantia": garantia_enabled() and (itens or bens)}
+            "zonas": zones_enabled() and itens, "garantia": garantia_enabled() and (itens or bens), "anexos": anexos_enabled()}
 
 
 def correria_conferir():
@@ -8681,6 +9127,12 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/sold/([A-Za-z0-9_-]+)/receber", r_sold_receber),
     ("DELETE", r"/api/sold/([A-Za-z0-9_-]+)", r_sold_delete),
     ("PUT", r"/api/items/([A-Za-z0-9_-]+)", r_item_update),
+    ("POST", r"/api/items/([A-Za-z0-9_-]+)/anexos", r_anexo_novo),  # 1.180.0: Anexos
+    ("GET", r"/api/items/([A-Za-z0-9_-]+)/anexos/([a-f0-9]{24}\.[a-z]{3,4})", r_anexo_baixar),
+    ("DELETE", r"/api/items/([A-Za-z0-9_-]+)/anexos/([a-f0-9]{24}\.[a-z]{3,4})", r_anexo_apagar),
+    ("POST", r"/api/items/([A-Za-z0-9_-]+)/anexos/([a-f0-9]{24}\.[a-z]{3,4})/ler", r_anexo_ler),
+    ("POST", r"/api/items/([A-Za-z0-9_-]+)/anexos/([a-f0-9]{24}\.[a-z]{3,4})/notebook", r_anexo_notebook),
+    ("GET", r"/api/notebook", r_notebook),
     ("DELETE", r"/api/items/([A-Za-z0-9_-]+)", r_item_delete),
     ("POST", r"/api/cats", r_cat_create),
     ("PUT", r"/api/cats/([a-z0-9_-]+)", r_cat_update),
@@ -8775,6 +9227,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
     STORE.load()
     cleanup_uploads()
+    anexos_varrer()  # 1.180.0: os anexos sem item há mais de 30 dias
     web_jobs_cleanup(max_age=0)
     threading.Thread(target=usage_sensor_loop, daemon=True).start()
     threading.Thread(target=news_auto_loop, daemon=True).start()

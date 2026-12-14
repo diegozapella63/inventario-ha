@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.180.0
+
+- **Anexos** (ligue em Mais › Configurações › Opções › **Anexos**): a ficha de um item da casa ou de um bem guarda a nota fiscal, o certificado de garantia, o manual, a escritura, o IPVA ou o seguro, em PDF ou foto (até 6 por item, de até 15 MB cada). No celular, o **Tirar foto** fotografa o documento.
+- Cada anexo tem **Baixar**, **Apagar** e, com a IA ligada, **Ler com a IA**: a IA sugere a data da compra, o valor, a loja e o fim da garantia, e você escolhe o que usar. Ela nunca lê nem guarda o número de série.
+- Com o CorrerIA conectado ao Gemini Notebook, **Mandar ao Gemini Notebook** leva o arquivo para o seu notebook.
+- Em **Vendas**, cada vendido guarda o recibo da venda.
+- Os anexos entram no backup e no ZIP do Exportar; apagar um item guarda os anexos dele por 30 dias, para o Desfazer.
+- O cartão **MemorIA** das Integrações diz por quê quando o MemorIA não compartilha, em vez de sumir.
+
 ## 1.179.5
 
 - O que depende de outro app diz por quê quando ele não compartilha, em vez de sumir: o cartão **GerencIA** das Integrações mostra «O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps.» no lugar da chave do **Valor de hoje**; a janela do **Vendido** diz o mesmo no lugar da pergunta do recebimento; e a ficha de um consumível mostra, em **Compras no EconomIA**, «O EconomIA não está compartilhando: ligue em EconomIA › Opções › Reposição › Consumíveis do InventarIA.»

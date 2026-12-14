@@ -313,6 +313,8 @@ function recusar(campo, win = window) {
   // 1.124.0 (o dono: "Criar na tela de config a opção de controlar garantia"): desligada, a Garantia até some da ficha e do
   // editor; a data gravada fica guardada
   const garOn = () => S.settings.garantia !== false && (itensOn() || bensOn());
+  // 1.180.0: Anexos (Opções), desligados de início: os arquivos dos itens da casa, dos bens e dos vendidos
+  const anxOn = () => S.settings.anexos === true && (itensOn() || bensOn());
   const newsOn = () => aiOn() && S.settings.news !== false; // Novidades: precisa da IA e pode ser desligada em Opções
   const appsOn = () => newsOn() && S.settings.news_apps === true; // Apps do celular nas Novidades (1.56.0): desligado de início
   // 1.176.0: os apps do computador nas Novidades (a lista que a pessoa escreve ou que a IA lê dos prints): desligado de início
@@ -498,6 +500,7 @@ function recusar(campo, win = window) {
       memoria: d.memoria === true, memoriaPainel: d.memoria_painel || null, memoriaTela: d.memoria_tela || null, atalho: d.atalho || null,
       sold: d.sold || [], gerenciaRecebe: d.gerencia_recebe === true, // 1.115.0: Vendas
       motivos: d.motivos || {}, // 1.179.5: por que o que depende de outro app não aparece (valor_hoje, receber, compras)
+      notebook: d.notebook || { conectado: false, envios: {} }, // 1.180.0: o Mandar ao Gemini Notebook dos anexos
       odiados: Array.isArray(d.odiados) ? d.odiados : [], // 1.178.0: as marcas e os produtos odiados
       amados: Array.isArray(d.amados) ? d.amados : [], // 1.179.3: e os amados de fora do inventário (do EconomIA)
     });
@@ -1702,6 +1705,183 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // "Ao marcar como vendido solicitar se quer adicionar este recebido"): Mais › Vendas. O que está à venda (agrupado, com
   // o preço pedido) e, no fim, recolhidos, os Vendidos (com o Desfazer, o recebimento no GerencIA e o Apagar).
   const aVenda = () => D.items.concat(D.bensItems || []).filter((it, i, a) => it.sale && a.findIndex((x) => x.id === it.id) === i);
+  // ------------------------------------------------------------------ Anexos (1.180.0)
+  // o dono: «Pode fazer conforme todas suas sugestões»: a nota fiscal, a garantia e o manual de um item da casa ou de um
+  // bem; a escritura, o IPVA, o seguro e o CRLV de um bem; o recibo de um vendido. PDF ou foto, até 6 por item, até 15 MB
+  // cada. Cada um: Baixar, Ler com a IA (só com Usar IA: sugestões que a pessoa confere), Mandar ao Gemini Notebook (só com o
+  // CorrerIA conectado) e Apagar. O número de série do arquivo não é lido nem guardado.
+  const ANX_MAX = 6, ANX_MB = 15;
+  const ANX_NOTA = "O arquivo pode ter o número de série; o app não lê nem guarda esse número.";
+  const anxTipo = (t) => ({ "application/pdf": "PDF", "image/jpeg": "JPG", "image/png": "PNG", "image/webp": "WebP" }[t] || "Arquivo");
+  const anxTam = (n) => (n >= 1048576 ? `${nf1.format(n / 1048576)} MB` : `${int(Math.max(1, Math.round((+n || 0) / 1024)))} KB`);
+  const anxUrl = (id, a) => `api/items/${encodeURIComponent(id)}/anexos/${encodeURIComponent(a.file)}`;
+  const anxDono = (id) => D.itemById.get(id) || (S.sold || []).find((v) => v.id === id) || null;
+  const anxDe = (id, file) => ((anxDono(id) || {}).anexos || []).find((a) => a.file === file) || null;
+  function anxStatus(a) {
+    const s = ((S.notebook || {}).envios || {})[a.file];
+    if (!s) return a.nb ? { txt: "Na fila para o Gemini Notebook" } : null;
+    if (s.estado === "enviado") return { txt: `Enviado ao Gemini Notebook em ${dataCurta(s.em).slice(0, 5) || "?"}` };
+    if (s.estado === "repetido") return { txt: "Já estava no Gemini Notebook" };
+    if (s.estado === "erro") return { txt: `Não foi ao Gemini Notebook${s.motivo ? `: ${s.motivo}` : ""}`, erro: true };
+    return { txt: "Na fila para o Gemini Notebook" };
+  }
+  function anexoLinha(it, a, vendido) {
+    const st = anxStatus(a), fid = esc(it.id), ff = esc(a.file);
+    return `<li class="anx" data-file="${ff}"><div class="anx-t">${ic(a.tipo === "application/pdf" ? "file" : "image")}<span class="anx-n"><b>${esc(a.nome)}</b>
+        <span>${anxTipo(a.tipo)} · ${anxTam(a.tam)}${a.em ? ` · ${esc(dataCurta(a.em))}` : ""}</span>${st ? `<span class="anx-nb${st.erro ? " fim" : ""}">${esc(st.txt)}</span>` : ""}</span></div>
+      <div class="anx-b"><a class="btn sm" data-act="anexo-baixar" href="${esc(anxUrl(it.id, a))}" download="${esc(a.nome)}">${ic("download", "sm")}Baixar</a>
+        ${aiOn() && !vendido ? `<button type="button" class="btn sm tema" data-act="anexo-ler" data-id="${fid}" data-file="${ff}">${ic("spark", "sm")}Ler com a IA</button>` : ""}
+        ${(S.notebook || {}).conectado ? `<button type="button" class="btn sm" data-act="anexo-nb" data-id="${fid}" data-file="${ff}">${ic("send", "sm")}Mandar ao Gemini Notebook</button>` : ""}
+        <button type="button" class="btn sm danger" data-act="anexo-apagar" data-id="${fid}" data-file="${ff}">${ic("trash", "sm")}Apagar</button></div></li>`;
+  }
+  // o miolo da seção (a ficha, o Editar e os vendidos usam o mesmo; o data-anexos é redesenhado a cada mudança)
+  function anexosMiolo(it, { vendido = false } = {}) {
+    const ls = it.anexos || [], fid = esc(it.id);
+    const dica = vendido ? "O recibo da venda, em PDF ou foto." : isBens(it.room) ? "A escritura, o IPVA, o seguro, o CRLV: em PDF ou foto."
+      : "A nota fiscal, a garantia, o manual: em PDF ou foto.";
+    return `${ls.length ? `<ul class="anx-l">${ls.map((a) => anexoLinha(it, a, vendido)).join("")}</ul>` : `<p class="muted anx-vazio">${dica}</p>`}
+      ${ls.length < ANX_MAX ? `<div class="anx-add"><button type="button" class="btn nova sm" data-act="anexo-add" data-id="${fid}">${ic("plus", "sm")}Adicionar arquivo</button>
+        ${CAMERA ? `<button type="button" class="btn sm" data-act="anexo-cam" data-id="${fid}">${ic("camera", "sm")}Tirar foto</button>` : ""}</div>`
+        : `<p class="muted anx-vazio">Já são ${ANX_MAX} anexos, o máximo. Apague um para pôr outro.</p>`}
+      <p class="help anx-nota">${ANX_NOTA}</p>`;
+  }
+  function anexosHtml(it, opts = {}) {
+    const n = (it.anexos || []).length;
+    return `<h3 class="inews-h">${ic("clip")}Anexos${n ? ` (${int(n)})` : ""}</h3><div data-anexos="${esc(it.id)}"${opts.vendido ? " data-vendido" : ""}>${anexosMiolo(it, opts)}</div>`;
+  }
+  function anxRedesenhar(id) {
+    const it = anxDono(id);
+    for (const el of $$(`[data-anexos="${CSS.escape(id)}"]`)) {
+      if (!it) { el.innerHTML = ""; continue; }
+      el.innerHTML = anexosMiolo(it, { vendido: el.hasAttribute("data-vendido") });
+      const h = el.previousElementSibling;
+      if (h && h.matches(".inews-h")) h.innerHTML = `${ic("clip")}Anexos${(it.anexos || []).length ? ` (${int(it.anexos.length)})` : ""}`;
+    }
+  }
+  function anxGuardar(it, rev) {
+    setRev(rev);
+    if (it.soldAt) S.sold = (S.sold || []).map((v) => (v.id === it.id ? it : v));
+    else { upsertItem(it); derive(); }
+    refreshAll();
+    anxRedesenhar(it.id);
+  }
+  function anexoEscolher(id, foto = false) {
+    const it = anxDono(id);
+    if (!it) return;
+    const cabem = ANX_MAX - (it.anexos || []).length;
+    if (cabem <= 0) { toast(`Já são ${ANX_MAX} anexos, o máximo.`); return; }
+    if (foto) { camera((fs) => anexoEnviar(id, fs), { max: 1, title: "Foto do documento" }); return; }
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "application/pdf,image/jpeg,image/png,image/webp"; inp.multiple = MULTI_PICK && cabem > 1; inp.hidden = true;
+    inp.addEventListener("change", () => { const fs = [...(inp.files || [])]; inp.remove(); if (fs.length) anexoEnviar(id, fs); });
+    inp.addEventListener("cancel", () => inp.remove());
+    document.body.appendChild(inp); inp.click();
+  }
+  async function anexoEnviar(id, files) {
+    const it = anxDono(id);
+    if (!it) return;
+    const cabem = ANX_MAX - (it.anexos || []).length;
+    if (files.length > cabem) toast(cabem > 0 ? `Cabem mais ${plural(cabem, "anexo", "anexos")}: os outros ficaram de fora.` : `Já são ${ANX_MAX} anexos, o máximo.`);
+    let foram = 0;
+    for (const f of files.slice(0, Math.max(0, cabem))) {
+      if (f.size > ANX_MB * 1048576) { toast(`${f.name || "O arquivo"} passa de ${ANX_MB} MB.`, { error: true }); continue; }
+      try {
+        const res = await API.raw("POST", `api/items/${encodeURIComponent(id)}/anexos?nome=${encodeURIComponent(f.name || "")}`, f);
+        anxGuardar(res.item, res.rev); foram++;
+      } catch (e) { fail(e); }
+    }
+    if (foram) toast(foram === 1 ? "Anexo guardado" : `${int(foram)} anexos guardados`);
+  }
+  async function anexoApagar(id, file) {
+    const a = anxDe(id, file);
+    if (!a) return;
+    const ok = await confirmBox({ title: "Apagar o anexo?", body: `<b>${esc(a.nome)}</b> sai do item e o arquivo é apagado de vez.`, ok: "Apagar", danger: true });
+    if (!ok) return;
+    try { const res = await API.del(anxUrl(id, a)); anxGuardar(res.item, res.rev); toast("Anexo apagado"); }
+    catch (e) { fail(e); }
+  }
+  async function anexoNotebook(id, file) {
+    const a = anxDe(id, file);
+    if (!a) return;
+    const ok = await confirmBox({ title: "Mandar ao Gemini Notebook?", ok: "Mandar",
+      body: `<b>${esc(a.nome)}</b> vai pelo CorrerIA para o Gemini Notebook, nos servidores do Google. O arquivo vai como está: se tiver o número de série, ele vai junto.` });
+    if (!ok) return;
+    try {
+      const res = await API.post(`${anxUrl(id, a)}/notebook`);
+      setRev(res.rev); a.nb = new Date().toISOString();
+      S.notebook = { ...(S.notebook || {}), envios: { ...((S.notebook || {}).envios || {}), [file]: res.status } };
+      anxRedesenhar(id);
+      toast("Na fila: o CorrerIA manda ao Gemini Notebook");
+    } catch (e) { fail(e); }
+  }
+  // o status dos que foram mandados, de novo ao abrir a ficha (o CorrerIA escreve como foi)
+  async function loadNotebook(id) {
+    try { S.notebook = await API.get("api/notebook"); anxRedesenhar(id); } catch { /* fica o de antes */ }
+  }
+  // Ler com a IA: a data da compra, o valor, a loja e o fim da garantia; a pessoa marca o que usar (nada é gravado sozinho)
+  function anexoLer(id, file) {
+    const it0 = D.itemById.get(id), a = anxDe(id, file);
+    if (!it0 || !a || !aiOn()) return;
+    let sug = null;
+    const entry = openDialog({
+      cls: "modal", label: "Ler com a IA",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", "Ler com a IA")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b"><p class="muted anx-lendo" data-slot="anx-ler" aria-live="polite"><span class="spin"></span>Lendo ${esc(a.nome)}…</p></div>
+        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok disabled>${ic("check")}Usar os marcados</button></div></div>`,
+    });
+    const slot = $('[data-slot="anx-ler"]', entry.dlg), okB = $("[data-ok]", entry.dlg);
+    const atual = (k) => (k === "comprado_em" ? (+it0.value ? `o valor é de ${dataCurta(it0.valueAt || it0.createdAt)}` : "")
+      : k === "valor" ? (+it0.value ? `agora ${money(+it0.value)}` : "agora sem valor")
+      : k === "garantia_ate" ? (it0.warranty ? `agora ${dataCurta(it0.warranty)}` : "agora sem garantia") : "vai para os Detalhes");
+    const mostra = (k, v) => (k === "valor" ? money(v) : k === "loja" ? v : dataCurta(v));
+    const NOMES = [["comprado_em", "Comprado em"], ["valor", "Valor"], ["loja", "Loja"], ...(garOn() ? [["garantia_ate", "Garantia até"]] : [])];
+    API.post(`${anxUrl(id, a)}/ler`).then((r) => {
+      if (!document.contains(slot)) return;
+      sug = r.sugestoes || {};
+      const ks = NOMES.filter(([k]) => sug[k] !== undefined && sug[k] !== "");
+      slot.classList.remove("muted");
+      slot.outerHTML = ks.length
+        ? `<div data-slot="anx-ler"><p class="help">Marque o que usar no item. Nada muda sem o Usar.</p>
+          <ul class="nlist anx-sug">${ks.map(([k, t]) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${k}" checked>
+            <span class="anx-sug-t"><b>${t}</b><span>${esc(mostra(k, sug[k]))}</span><small>${esc(atual(k))}</small></span></label></li>`).join("")}</ul></div>`
+        : `<p class="muted" data-slot="anx-ler">A IA não achou a data da compra, o valor, a loja nem a garantia neste arquivo.</p>`;
+      okB.disabled = !ks.length;
+    }).catch((e) => { if (document.contains(slot)) { slot.className = "formerr"; slot.textContent = e.message; } });
+    entry.dlg.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      if (!e.target.closest("[data-ok]") || !sug) return;
+      const marcados = $$("input.fcheck:checked", entry.dlg).map((x) => x.value);
+      if (!marcados.length) { requestClose(entry, { force: true }); return; }
+      const it = D.itemById.get(id) || it0, body = { _base: it.updatedAt }, antes = { value: +it.value || 0, valueAt: it.valueAt || it.createdAt, warranty: it.warranty || "", details: it.details || "" };
+      if (marcados.includes("valor")) body.value = sug.valor;
+      if (marcados.includes("comprado_em")) body.valueAt = sug.comprado_em;
+      if (marcados.includes("garantia_ate")) body.warranty = sug.garantia_ate;
+      if (marcados.includes("loja")) body.details = [antes.details, `Loja: ${sug.loja}`].filter(Boolean).join("\n");
+      okB.disabled = true;
+      try {
+        const res = await API.put(`api/items/${encodeURIComponent(id)}`, body);
+        setRev(res.rev); upsertItem(res.item); derive(); refreshAll();
+        requestClose(entry, { force: true });
+        toast("Item atualizado com o anexo", { action: "Desfazer", onAction: async () => {
+          const volta = { _base: res.item.updatedAt, value: antes.value, details: antes.details, ...(garOn() ? { warranty: antes.warranty } : {}) };
+          if (marcados.includes("comprado_em") || marcados.includes("valor")) volta.valueAt = String(antes.valueAt || "").slice(0, 10);
+          try { const r2 = await API.put(`api/items/${encodeURIComponent(id)}`, volta); setRev(r2.rev); upsertItem(r2.item); derive(); refreshAll(); toast("Desfeito"); }
+          catch (er) { fail(er); }
+        } });
+      } catch (er) { okB.disabled = false; fail(er); }
+    });
+  }
+  // os vendidos: o recibo da venda numa janela (a linha não tem ficha)
+  function openAnexosVendido(id) {
+    const v = (S.sold || []).find((x) => x.id === id);
+    if (!v) return;
+    const entry = openDialog({
+      cls: "modal", label: `Anexos de ${v.name}`,
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("clip", esc(v.name))}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b"><div class="inews anx-vend">${anexosHtml(v, { vendido: true })}</div></div></div>`,
+    });
+    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); });
+  }
   function vendaHtml(it) {
     const s = it.sale, bt = (act, icone, txt, cls = "") => `<button type="button" class="btn${cls}" data-act="${act}" data-id="${esc(it.id)}">${ic(icone)}${txt}</button>`;
     return `<h3 class="inews-h">${ic("tag")}Venda</h3>
@@ -1732,6 +1912,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <span>${esc(money(v.soldValue || 0))} · ${esc(dataCurta(v.soldAt))}${v.soldRoom ? ` · ${esc(v.soldRoom)}` : ""}${v.soldReceived ? " · no GerencIA" : ""}</span></div>
       <div class="vend-b"><button type="button" class="btn sm" data-act="vendido-desfazer" data-id="${esc(v.id)}">${ic("history", "sm")}Desfazer</button>
         ${S.gerenciaRecebe && !v.soldReceived && +v.soldValue ? `<button type="button" class="btn sm" data-act="vendido-receber" data-id="${esc(v.id)}">${ic("wallet", "sm")}Lançar no GerencIA</button>` : ""}
+        ${anxOn() ? `<button type="button" class="btn sm" data-act="vendido-anexos" data-id="${esc(v.id)}">${ic("clip", "sm")}Anexos${(v.anexos || []).length ? ` (${int(v.anexos.length)})` : ""}</button>` : ""}
         <button type="button" class="btn sm danger" data-act="vendido-apagar" data-id="${esc(v.id)}">${ic("trash", "sm")}Apagar</button></div></li>`;
     return `<div class="mscreen vendas">
       ${campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.", dobrarGrupos(".mscreen.vendas"))}
@@ -4569,10 +4750,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <ul class="opts"><li><div class="ot"><b id="deprec-h">${oti("wallet")}Valor de hoje</b><span${taxas ? "" : ' class="motivo"'}>${taxas ? "Os valores perdem, por ano, a taxa de cada categoria do GerencIA." : esc(semGer)}</span></div>
         ${taxas ? `<div class="oa">${switchHtml("deprec-on", deprecOn(), "deprec-h")}</div>` : ""}</li></ul>
     </section>` : ""}
-    ${S.memoria ? `<section class="panel" id="p-memoria-app">
+    ${S.memoria || (S.motivos || {}).memoria ? `<section class="panel" id="p-memoria-app">
       <h2>${secIc("book")}MemorIA</h2>
-      <ul class="opts"><li><div class="ot"><b id="memoria-h">${oti("book")}Anotações na ficha</b><span>A ficha de um item mostra os blocos do MemorIA ligados a ele.</span></div>
-        <div class="oa">${switchHtml("memoria-on", memoriaOn(), "memoria-h")}</div></li></ul>
+      <ul class="opts"><li><div class="ot"><b id="memoria-h">${oti("book")}Anotações na ficha</b><span${S.memoria ? "" : ' class="motivo"'}>${S.memoria ? "A ficha de um item mostra os blocos do MemorIA ligados a ele." : esc(S.motivos.memoria)}</span></div>
+        ${S.memoria ? `<div class="oa">${switchHtml("memoria-on", memoriaOn(), "memoria-h")}</div>` : ""}</li></ul>
     </section>` : ""}
     <section class="panel" id="p-correria">
       <h2>${secIc("flash")}CorrerIA</h2>
@@ -5124,6 +5305,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <h2>${secIc("calendar")}Garantia</h2>
       <ul class="opts"><li><div class="ot"><b id="gar-h">${oti("calendar")}Controlar garantia</b><span>Cada item ou bem guarda até quando vale a garantia.</span></div>
         <div class="oa">${switchHtml("gar-on", garOn(), "gar-h")}</div></li></ul>
+    </section>
+    <section class="panel" id="p-anexos">
+      <h2>${secIc("clip")}Anexos</h2>
+      <ul class="opts"><li><div class="ot"><b id="anx-h">${oti("clip")}Usar anexos</b><span>Cada item ou bem guarda a nota fiscal, a garantia, o manual ou os documentos, em PDF ou foto.</span></div>
+        <div class="oa">${switchHtml("anx-on", S.settings.anexos === true, "anx-h")}</div></li></ul>
     </section>` : ""}
     ${moreShortcut()}`;
   }
@@ -6246,6 +6432,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (S.resolvia) loadTarefas(it);
     if (memoriaOn() && !isCons(it.room)) loadAnotacoes(it); // 1.172.2: também nos bens (o dono: "nos bens não aparece as anotações igual os itens")
     if (S.economia && isCons(it.room)) loadCompras(it);
+    if (anxOn() && (S.notebook || {}).conectado && (it.anexos || []).some((a) => a.nb)) loadNotebook(it.id); // 1.180.0
   }
   // -- Tarefas no ResolvIA (com Usar equipamentos ligado lá): as abertas ligadas ao item e a Nova tarefa, que entra numa
   // lista do Home Assistant e fica ligada ao item (e ao cômodo) no ResolvIA. O servidor faz as duas coisas.
@@ -6759,6 +6946,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
 ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${esc(it.fipe)} · ${esc(String(it.fipeYear || ""))}</dd>` : ""}
           <dt>Origem</dt><dd>${esc(SOURCES[it.source] || "Cadastro manual")}</dd>
         </dl>
+        ${anxOn() && room.kind !== "consumiveis" ? `<div class="inews ianx" data-slot="item-anexos">${anexosHtml(it)}</div>` : ""}
         ${room.kind === "consumiveis" ? `<div class="inews igosto" data-slot="item-gosto">${gostoHtml(it)}</div>` : ""}
         ${room.kind === "consumiveis" ? `<div class="inews iarq" data-slot="item-arq">${arqHtml(it)}</div>` : ""}
         ${room.kind !== "consumiveis" ? `<div class="inews ivenda" data-slot="item-venda">${vendaHtml(it)}</div>` : ""}
@@ -7000,12 +7188,19 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       fipe: from.fipe ? `${from.fipe} ${from.fipeYear || ""}`.trim() : "", // 1.114.0: o código da Tabela FIPE e o ano (um veículo)
       source: item ? item.source || "manual" : dup ? dup.source || "manual" : "manual",
       dirty: !!(dup || (photos && photos.length)), busy: false, uploading: 0, aiBusy: false, hint: "",
+      anxNovos: [], // 1.180.0: os anexos de um item novo, que vão depois de ele ser salvo
     };
     // um bem (casa, terreno, carro) não tem cômodo, zona nem a lista de categorias da casa: só o tipo (Imóvel, Veículo
     // ou Outro, os grupos de Mais > Bens). Para levar um bem a um cômodo, Mover.
     // 1.78.0: um consumível (pasta térmica, creme de massagem) também não tem cômodo nem zona: tem a categoria, a
     // quantidade e, no lugar dos detalhes, o que é e para que serve (é por aí que se acha depois)
     const bem = isBens(rid), cons = isCons(rid), what = bem ? "bem" : cons ? "consumível" : "item";
+    const anxNovosHtml = () => `${F.anxNovos.length ? `<ul class="anx-l">${F.anxNovos.map((f, i) => `<li class="anx"><div class="anx-t">${ic(f.type === "application/pdf" ? "file" : "image")}<span class="anx-n"><b>${esc(f.name || "arquivo")}</b>
+        <span>${anxTam(f.size)} · vai junto ao salvar</span></span></div><div class="anx-b"><button type="button" class="btn sm" data-ed="anx-tirar" data-i="${i}">${ic("close", "sm")}Tirar</button></div></li>`).join("")}</ul>`
+        : `<p class="muted anx-vazio">${bem ? "A escritura, o IPVA, o seguro, o CRLV: em PDF ou foto." : "A nota fiscal, a garantia, o manual: em PDF ou foto."}</p>`}
+      ${F.anxNovos.length < ANX_MAX ? `<div class="anx-add"><button type="button" class="btn nova sm" data-ed="anx-add">${ic("plus", "sm")}Adicionar arquivo</button>
+        ${CAMERA ? `<button type="button" class="btn sm" data-ed="anx-cam">${ic("camera", "sm")}Tirar foto</button>` : ""}</div>` : ""}
+      <p class="help anx-nota">${ANX_NOTA}</p>`;
     const title = item ? `Editar ${what}` : dup ? `Duplicar ${what}` : `Novo ${what}`;
     // 1.157.1 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando, se não deve mostrar
     // SALVAR"): o novo e o duplicado com o Adicionar; o que já existe, com o Salvar (o ícone volta junto depois do Salvando)
@@ -7074,6 +7269,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             ${cons || !garOn() ? "" : `<div class="field dobravel${F.warranty ? "" : " shut"}" data-lembra="nao" data-f="warranty" id="f-gar-f"><span class="lbl" id="f-gar-l">Garantia até</span>
               <div class="chips grid" role="radiogroup" aria-labelledby="f-gar-l">${GARANTIAS.map(([v, t, i]) => `<label class="chip"${v === "outra" ? " data-gar-outra" : ""}><input type="radio" name="garEsc" value="${v}">${ic(i, "sm")}<span${v === "outra" ? " data-gar-l" : ""}>${t}</span></label>`).join("")}</div>
               <div data-gar-cal hidden></div><input type="hidden" id="f-gar" name="warranty" value="${esc(F.warranty)}"><p class="err" data-err="warranty" hidden></p></div>`}
+            ${cons || !anxOn() ? "" : `<div class="field dobravel anx-form${(item && (item.anexos || []).length) ? "" : " shut"}" data-lembra="nao" data-f="anexos"><span class="lbl" id="f-anx-l">${oti("clip")}Anexos</span>
+              ${F.id ? `<div data-anexos="${esc(F.id)}">${anexosMiolo(D.itemById.get(F.id) || item)}</div>` : `<div data-slot="anx-novos">${anxNovosHtml()}</div>`}</div>`}
             <div class="field dobravel${F.flag ? "" : " shut"}" data-lembra="nao" data-f="flag"><span class="lbl" id="f-flag-l">Observação</span><textarea id="f-flag" class="input grow" rows="1" name="flag" maxlength="200" aria-labelledby="f-flag-l" placeholder="Algo para lembrar sobre este item">${esc(F.flag)}</textarea></div>
             <div class="formerr" data-slot="formerr" hidden></div>
           </div>
@@ -7307,6 +7504,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         setRev(res.rev); upsertItem(res.item); derive();
         LS.set("lastRoom", res.item.room); if (zonesOn()) LS.set("lastZone:" + res.item.room, res.item.zone || "");
         refreshAll();
+        if (!F.id && F.anxNovos.length) { // 1.180.0: os anexos do item novo vão depois de ele existir
+          anexoEnviar(res.item.id, F.anxNovos.splice(0));
+          const s = slot("anx-novos"); if (s) s.innerHTML = anxNovosHtml();
+        }
         if (again) {
           Object.assign(F, { name: "", details: "", qty: "1", value: "", flag: "", warranty: "", fipe: "", photos: [], photoSrc: {}, source: "manual", hint: "", dirty: false });
           fill(); renderPhotos();
@@ -7347,6 +7548,25 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       else if (act === "again") save(true);
       else if (act === "upload") pickFiles(addFiles);
       else if (act === "camera") camera(addFiles, { max: 12 - F.photos.length, title: "Fotos do item" });
+      else if (act === "anx-add" || act === "anx-cam") { // 1.180.0: os anexos de um item novo, guardados aqui até salvar
+        const pega = (fs) => {
+          for (const f of fs) {
+            if (F.anxNovos.length >= ANX_MAX) { toast(`Até ${ANX_MAX} anexos por item.`); break; }
+            if (f.size > ANX_MB * 1048576) { toast(`${f.name || "O arquivo"} passa de ${ANX_MB} MB.`, { error: true }); continue; }
+            F.anxNovos.push(f);
+          }
+          F.dirty = true; const s = slot("anx-novos"); if (s) s.innerHTML = anxNovosHtml();
+        };
+        if (act === "anx-cam") camera(pega, { max: 1, title: "Foto do documento" });
+        else {
+          const inp = document.createElement("input");
+          inp.type = "file"; inp.accept = "application/pdf,image/jpeg,image/png,image/webp"; inp.multiple = MULTI_PICK; inp.hidden = true;
+          inp.addEventListener("change", () => { const fs = [...(inp.files || [])]; inp.remove(); if (fs.length) pega(fs); });
+          inp.addEventListener("cancel", () => inp.remove());
+          document.body.appendChild(inp); inp.click();
+        }
+      }
+      else if (act === "anx-tirar") { F.anxNovos.splice(+b.dataset.i, 1); const s = slot("anx-novos"); if (s) s.innerHTML = anxNovosHtml(); }
       else if (act === "roomphotos") { const chosen = await roomPhotoPicker(F.room, F.photos); if (chosen.length) { F.photos.push(...chosen.slice(0, 12 - F.photos.length)); F.dirty = true; renderPhotos(); } }
       else if (act === "web") {
         const q = F.name.trim();
@@ -8814,6 +9034,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "vendido-desfazer": desfazerVenda(b.dataset.id); break;
       case "vendido-receber": receberVenda(b.dataset.id); break;
       case "vendido-apagar": apagarVendido(b.dataset.id); break;
+      case "vendido-anexos": openAnexosVendido(b.dataset.id); break; // 1.180.0: Anexos
+      case "anexo-add": anexoEscolher(b.dataset.id); break;
+      case "anexo-cam": anexoEscolher(b.dataset.id, true); break;
+      case "anexo-apagar": anexoApagar(b.dataset.id, b.dataset.file); break;
+      case "anexo-ler": anexoLer(b.dataset.id, b.dataset.file); break;
+      case "anexo-nb": anexoNotebook(b.dataset.id, b.dataset.file); break;
       case "vendas-agrupar": LS.set("vendas-agrupar", b.dataset.v); renderView(false); break;
       case "bens-agrupar": LS.set("bens-agrupar", b.dataset.v); renderView(false); break;
       case "item-dup": if (item) openEditor({ dup: item }); break;
@@ -8950,6 +9176,17 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         } catch { /* outra origem */ }
         break;
       }
+      case "anexo-baixar": { // como o PDF do relatório: pela página de cima (o app do Home Assistant no Android só baixa o que ela pede)
+        if (window.INV_EXPORT) { e.preventDefault(); toast(window.INV_EXPORT("anexo")); break; }
+        try {
+          const d = window.top.document, a = d.createElement("a");
+          a.href = b.href; a.download = b.getAttribute("download") || ""; a.target = "_blank"; a.style.display = "none";
+          d.body.appendChild(a); a.dispatchEvent(new MouseEvent("click")); d.body.removeChild(a);
+          e.preventDefault();
+          toast("Baixando…");
+        } catch { /* outra origem */ }
+        break;
+      }
       case "retry": boot(); break;
       default: break;
     }
@@ -9027,8 +9264,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (t.checked && !newsPara().length && me) patch.news_para = [me.id];
       saveNews(patch, t.checked ? "Aviso no celular ligado" : "Aviso no celular desligado");
     }
-    else if (k === "ai-on" || k === "zones-on" || k === "sensors-on" || k === "news-on" || k === "bens-on" || k === "itens-on" || k === "cons-on" || k === "consc-on" || k === "correria-on" || k === "deprec-on" || k === "gar-on" || k === "memoria-on") {
-      const key = { "ai-on": "ai", "zones-on": "zones", "news-on": "news", "bens-on": "bens", "itens-on": "itens", "cons-on": "consumiveis", "consc-on": "cons_comodo", "correria-on": "correria", "deprec-on": "deprec", "gar-on": "garantia", "memoria-on": "memoria" }[k] || "ha_sensors", on = t.checked;
+    else if (k === "ai-on" || k === "zones-on" || k === "sensors-on" || k === "news-on" || k === "bens-on" || k === "itens-on" || k === "cons-on" || k === "consc-on" || k === "correria-on" || k === "deprec-on" || k === "gar-on" || k === "memoria-on" || k === "anx-on") {
+      const key = { "ai-on": "ai", "zones-on": "zones", "news-on": "news", "bens-on": "bens", "itens-on": "itens", "cons-on": "consumiveis", "consc-on": "cons_comodo", "correria-on": "correria", "deprec-on": "deprec", "gar-on": "garantia", "memoria-on": "memoria", "anx-on": "anexos" }[k] || "ha_sensors", on = t.checked;
       t.disabled = true;
       try {
         await API.put("api/settings", { [key]: on });
@@ -9047,6 +9284,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           : key === "deprec" ? (on ? "Valor de hoje ligado" : "Valor de hoje desligado")
           : key === "garantia" ? (on ? "Garantia ligada" : "Garantia desligada")
           : key === "memoria" ? (on ? "Anotações na ficha ligadas" : "Anotações na ficha desligadas")
+          : key === "anexos" ? (on ? "Anexos ligados" : "Anexos desligados")
           : on ? "Zonas ligadas" : "Zonas desligadas");
       } catch (er) { t.checked = !on; fail(er); }
       finally { t.disabled = false; }
