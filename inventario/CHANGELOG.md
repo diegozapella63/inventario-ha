@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.182.0
+
+- **Gráficos** mostra primeiro o que pede uma ação (o que acaba, as garantias, os amados × odiados e a depreciação) e, depois do patrimônio mês a mês, um bloco **Onde está o valor**, fechado de início, com os cômodos, as categorias, os itens mais valiosos e os bens. Toque no título para abrir; o aparelho lembra.
+- Saiu o gráfico **Faixas de valor**, que só contava.
+- O **Relatório** e o PDF seguem a mesma ordem, com o **Onde está o valor** aberto.
+- O CorrerIA recebe mais números do InventarIA: as garantias que acabam nos próximos 30 dias e quantos consumíveis foram comprados este mês, contra a média dos meses de antes. O mês a mês agora vem das datas dos itens (o fim da garantia, a data da compra), com os últimos 12 meses desde o primeiro dia; o registro de cada mês fica só para o que não tem data.
+
 ## 1.181.0
 
 - **Gráficos** começa pelo que pede uma ação, e cada gráfico diz numa frase se a notícia é boa (em verde) ou ruim (em vermelho):

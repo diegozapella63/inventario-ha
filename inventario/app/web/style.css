@@ -1498,23 +1498,19 @@ html[data-foco="teclado"] .hbar:focus-visible .hb-bar i { background: var(--tag-
 .hbar[data-accent] .hb-bar i { background: var(--a); }
 html[data-foco="teclado"] .hbar[data-accent]:focus-visible .hb-bar i { background: var(--a-hover); }
 .hb-t > .cat-dot { align-self: center; }
-.bands { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; margin-top: 6px; border-bottom: 1px solid var(--line); }
-.band { position: relative; display: grid; justify-items: center; align-content: end; gap: 4px; min-width: 0; height: 196px; padding: 0 2px 8px; border: 0; background: none; color: inherit; font: inherit; cursor: default; border-radius: 6px; }
-html[data-foco="teclado"] .band:focus-visible { background: var(--surface-2); }
-.bd-n { font: 600 16px/1 var(--font-c); margin-bottom: 6px; }
-.bd-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 100%; height: 140px; }
-.bd-bar i { display: block; width: 24px; max-width: 70%; background: var(--tag); border-radius: 4px 4px 0 0; }
-html[data-foco="teclado"] .band:focus-visible .bd-bar i { background: var(--tag-hover); }
-.bd-l { font-size: 12.5px; line-height: 1.2; text-align: center; color: var(--ink-2); white-space: nowrap; }
-.bd-v { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bands-cap { margin: 10px 0 0; font-size: 13px; }
-/* 1.83.1: dentro do cartão, no celular estreito, as faixas usam a margem do cartão e a letra menor, para o rótulo caber */
-@media (max-width: 380px) {
-  .chart-pair > .panel .bands { margin-left: -10px; margin-right: -10px; }
-  .chart-pair > .panel .band { padding: 0 0 8px; }
-  .chart-pair > .panel .bd-l { font-size: 11px; letter-spacing: -0.02em; }
-  .chart-pair > .panel .bd-v { font-size: 10.5px; letter-spacing: -0.02em; }
-}
+/* 1.182.0: «Onde está o valor» (os cômodos, as categorias, os mais valiosos e os bens), no fim dos Gráficos (fechado de início)
+   e do Relatório: uma parte embaixo da outra; no computador, em duas colunas, no mosaico (o mosaico() do app.js) */
+.valor-partes { display: grid; gap: 22px; }
+.valor-parte { min-width: 0; }
+.valor-parte > h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font: 600 19px/1.2 var(--font-c); }
+.valor-parte > h3 > .sec-ic { width: 32px; height: 32px; border-radius: 9px; }
+.valor-parte > h3 > .sec-ic .ic { width: 18px; height: 18px; }
+.valor-parte > p.lead { margin: 0 0 10px; color: var(--muted); max-width: 64ch; }
+.panel.valor > h2 { margin-bottom: 16px; }
+@media (min-width: 1000px) { .panel .valor-partes { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; --mos-vao: 22px; } }
+.rep-valor { margin-top: 10px; }
+@media (min-width: 900px) { .rep-valor .valor-partes { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; --mos-vao: 22px; } }
 .area { position: relative; margin-top: 4px; touch-action: pan-y; }
 .area svg { display: block; overflow: visible; }
 .area .g, .area .base { stroke: var(--line); stroke-width: 1; }
@@ -2151,7 +2147,7 @@ dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px 
    os cantos do próprio elemento; nas linhas de uma lista, por dentro. Com o mouse e o dedo, e no foco que o app põe de
    volta depois de desenhar a tela (o restoreFocus), nada: o campo de texto fica só com a borda dele. */
 .irow:focus-visible, .rrow:focus-visible, .menu-row:focus-visible, .catrow:focus-visible, .ab-row:focus-visible, .zone-h:focus-visible,
-.nav a:focus-visible, .side-room:focus-visible, .viewer .vlist a:focus-visible, .hbar:focus-visible, .band:focus-visible { outline-offset: -2px; }
+.nav a:focus-visible, .side-room:focus-visible, .viewer .vlist a:focus-visible, .hbar:focus-visible { outline-offset: -2px; }
 html:not([data-foco="teclado"]) :focus-visible,
 html:not([data-foco="teclado"]) .switch input:focus-visible + .track,
 html:not([data-foco="teclado"]) .chip:has(input:focus-visible),
@@ -2457,7 +2453,7 @@ p, .lead, .help, .hint { text-wrap: pretty; }
 ::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--a, var(--tag)) 28%, var(--surface)); color: inherit; text-decoration: underline 2px var(--a, var(--tag)); text-underline-offset: 2px; }
 input[type="checkbox"][switch] { accent-color: var(--a, var(--tag)); }
 input[type="checkbox"][switch]:focus-visible { outline: 3px solid var(--focus, var(--a)); outline-offset: 3px; }
-.area svg, .bands { content-visibility: auto; contain-intrinsic-size: auto none auto 200px; }
+.area svg { content-visibility: auto; contain-intrinsic-size: auto none auto 200px; }
 [data-offscreen="true"], [data-offscreen="true"] * { animation-play-state: paused !important; }
 /* A janela aberta não rola a tela de trás */
 dialog:modal { overscroll-behavior: contain; }

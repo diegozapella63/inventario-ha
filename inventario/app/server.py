@@ -8557,7 +8557,8 @@ _indicadores_em = [0.0]
 
 
 def graficos_ctx(hoje=None) -> dict:
-    """{acaba, garantias, gostos, deprec}: cada um None quando a chave dele está desligada ou não há o que mostrar."""
+    """{acaba, garantias, gostos, deprec, consumo}: cada um None quando a chave dele está desligada ou não há o que mostrar
+    (1.182.0: consumo, os consumíveis comprados este mês, só para o indicadores)."""
     hoje = hoje or news_today()
     with STORE.lock:
         cons_on, itens, bens = consumiveis_enabled(), itens_enabled(), bens_enabled()
@@ -8579,6 +8580,7 @@ def graficos_ctx(hoje=None) -> dict:
         "gostos": graficos.gostos(todos, amados, odiados, cats) if cons_on else None,
         "deprec": graficos.depreciacao([i for i in pat if bens_room and i.get("room") == bens_room["id"]], hoje=hoje, valor_hoje=valor_hoje,
                                        taxa_de=lambda it: taxas.get(it.get("cat") or "outros", 10)) if taxas and bens_room else None,
+        "consumo": graficos.consumo([i for i in todos if not i.get("archived")], hoje) if cons_on else None,
     }
 
 

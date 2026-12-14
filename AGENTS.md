@@ -144,7 +144,7 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - **Apps do computador** (cartão ao lado dos Apps do celular, chave `news_pc`, desligada de início): o Conferir novidades olha os dois tipos (1.176.0)
 - Consumíveis no **Agrupar por vencimento**: Já acabou em vermelho, Esta semana em amarelo, Este mês em outra cor (1.102.0, 1.139.0, 1.173.0)
 - No **Buscar**, a categoria e o cômodo mudam com o tipo marcado: itens da casa, consumíveis (cômodo só com Consumíveis por cômodo), bens sem filtro; sem categoria para mostrar, o campo some (1.106.0)
-- **Gráficos**: só os que levam a uma ação, cada um com a frase que diz se a notícia é boa ou ruim (na cor do sinal); contagem parada não entra. As contas no `graficos.py` (o app.js espelha; o Relatório e o PDF mostram os mesmos; a ferramenta `indicadores` do CorrerIA lê delas) (1.181.0)
+- **Gráficos**: só os que levam a uma ação, cada um com a frase que diz se a notícia é boa ou ruim (na cor do sinal); contagem parada não entra. As contas no `graficos.py` (o app.js espelha; o Relatório e o PDF mostram os mesmos; a ferramenta `indicadores` do CorrerIA lê delas) (1.181.0). O que só reparte o valor (cômodos, categorias, mais valiosos, bens) fica no fim, em «Onde está o valor», fechado na tela (`data-recolhida`) e aberto no Relatório e no PDF; no `mensal` do `indicadores`, o que tem data sai das datas dos itens (`graficos.DATADOS`) e o log só guarda o resto (1.182.0)
 - **Relatório**: **Mostrar itens** ligado de início; o **Mostrar fotos** fica sempre à vista, só de leitura quando não há itens nem consumíveis (1.139.0, 1.171.1)
 
 ## Conversa com o dono

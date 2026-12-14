@@ -233,13 +233,14 @@ async def body(r, p):
     r.check("Total dos bens" in tf and "513.000" in tf, f"com o total dos bens ({tf})")
     await r.shot(pg, "relatorio", full_page=True)
 
-    # -- gráficos: a casa de um lado (cômodos, categorias, faixas, mais valiosos), os bens no gráfico deles
+    # -- gráficos: a casa de um lado (cômodos, categorias, mais valiosos), os bens no gráfico deles (1.182.0: em «Onde está o valor»)
     await r.open(pg, "#/graficos", ".kpis")
-    r.eq(txt(await pg.text_content("#g-rooms h2")), "Cômodos", "Cômodos só com os cômodos")
+    await pg.click("#g-valor > h2")
+    r.eq(txt(await pg.text_content("#g-rooms h3")), "Cômodos", "Cômodos só com os cômodos")
     r.check("Bens" not in txt(await pg.text_content("#g-rooms")), "sem Bens entre os cômodos")
     r.check("do que há em casa" in txt(await pg.text_content("#g-rooms .lead")), "a parte de cada cômodo é do que há em casa")
     r.check("Veículos" not in txt(await pg.text_content("#g-cats")) and "Barco" not in txt(await pg.text_content("#g-top")), "categorias e mais valiosos só da casa")
-    r.eq(txt(await pg.text_content("#g-bens h2")), "Bens", "o gráfico exclusivo dos bens")
+    r.eq(txt(await pg.text_content("#g-bens h3")), "Bens", "o gráfico exclusivo dos bens")
     hrefs = await pg.evaluate("[...document.querySelectorAll('#g-bens a')].map(a => a.getAttribute('href'))")
     r.eq(hrefs, [f"#/i/{apto['id']}"] + [f"#/i/{i['id']}" for i in sorted([x for x in r.data()["items"] if x["room"] == ben and x["id"] != apto["id"]], key=lambda x: -x["value"])],
          "cada bem, do maior para o menor, abre a ficha")

@@ -106,14 +106,14 @@ def _d_agora(on) -> str:
 
 def _d_indicadores(on) -> str:
     """1.181.0: a fonte das análises do CorrerIA; só o que está ligado."""
-    o_que = _e([x for x, k in (("os consumíveis que já acabaram e os que acabam nos próximos 14 dias, os amados e os odiados (e os "
-                                "odiados ainda em uso)", "consumiveis"),
-                               ("as garantias que acabam nos próximos 90 dias", "garantia"),
+    o_que = _e([x for x, k in (("os consumíveis que já acabaram e os que acabam nos próximos 14 dias, quantos foram comprados este "
+                                "mês (contra a média), os amados e os odiados (e os odiados ainda em uso)", "consumiveis"),
+                               ("as garantias que acabam nos próximos 30 e 90 dias", "garantia"),
                                ("o valor dos bens hoje e quanto eles perdem nos próximos 12 meses (a depreciação do GerencIA)", "valor_hoje"))
                 if on[k]])
     return ("A fonte para os pedidos de análise, «como estamos», «o que piorou» e «o que melhorou» no inventário da casa, sem IA, "
             f"em JSON: os números que importam agora, cada um com o sinal (ruim, bom ou neutro): {o_que}; o mensal (os mesmos "
-            "números, um por mês, até 12 meses). Com graficos: true, também os números de cada gráfico da tela Gráficos, com a "
+            "números nos últimos 12 meses; o de agora com parcial). Com graficos: true, também os números de cada gráfico da tela Gráficos, com a "
             "frase de cada um, para escrever a análise.")
 
 

@@ -1,7 +1,8 @@
 """1.181.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»; «Gostei de todas as sugestões, faça
 todas»): as contas do graficos.py (o que acaba e quando, as garantias vencendo, os amados × odiados e a depreciação dos bens),
 cada uma com a frase do sinal; o PDF com os mesmos; a ferramenta indicadores do CorrerIA (só o que está ligado, o mensal do
-log, o graficos compacto); o log de cada mês. Casa e nomes inventados."""
+log, o graficos compacto); o log de cada mês. 1.182.0: as garantias de 30 dias, o consumo do mês contra a média e o mensal
+dos 12 meses tirado das datas dos itens (o log só para o que não tem data). Casa e nomes inventados."""
 import json
 import os
 import re
@@ -74,6 +75,17 @@ class Garantias(unittest.TestCase):
         self.assertEqual((g["linhas"], g["frase"], g["sinal"]), ([], "Nenhuma garantia acaba nos próximos 90 dias.", "bom"))
         self.assertIsNone(G.garantias(self.ITENS[4:], HOJE, dias))
 
+    def test_o_mensal_pelas_datas(self):
+        """1.182.0: no fim de cada um dos 11 meses de antes, quantas acabavam em 30 e em 90 dias."""
+        g = G.garantias(self.ITENS, HOJE, dias)
+        self.assertEqual(list(g["mensal"]), [f"2026-{m:02d}" for m in range(1, 12)])
+        # 30/11: a Geladeira (09/12) e o Ventilador (01/12) em 30 dias; a TV (08/01) em 90
+        self.assertEqual(g["mensal"]["2026-11"], {"garantias_30_dias": 2, "garantias_90_dias": 3})
+        # 31/08: nenhuma (o Ventilador, o mais perto, a 92 dias); 30/09: o Ventilador e a Geladeira em 90 dias
+        self.assertEqual(g["mensal"]["2026-08"], {"garantias_30_dias": 0, "garantias_90_dias": 0})
+        self.assertEqual(g["mensal"]["2026-09"], {"garantias_30_dias": 0, "garantias_90_dias": 2})
+        self.assertEqual(G.meses_antes(date(2026, 3, 31), 2), [("2026-01", date(2026, 1, 31)), ("2026-02", date(2026, 2, 28))])
+
 
 class Gostos(unittest.TestCase):
     CATS = {"c-limpeza": "Limpeza", "c-higiene": "Higiene e cuidados", "c-outros": "Outros"}
@@ -117,6 +129,12 @@ class Depreciacao(unittest.TestCase):
         self.assertTrue(d["frase"].startswith("Os bens ganham R$ "))
         d = G.depreciacao(bens[:1], lambda it: 0, HOJE, S.valor_hoje)
         self.assertEqual((d["frase"], d["sinal"]), ("Os bens não perdem valor nos próximos 12 meses.", "neutro"))
+        # 1.182.0: o mensal pelas datas: do mês do valor em diante, o valor no fim do mês e quanto perdia em 12 meses
+        d = G.depreciacao(bens, lambda it: 10, HOJE, S.valor_hoje)
+        self.assertEqual(list(d["mensal"]), [f"2026-{m:02d}" for m in range(6, 12)], "antes do dia do valor, o mês fica de fora")
+        fim = date(2026, 8, 31)
+        v, v12 = S.valor_hoje(50000, "2026-06-09", 10, fim), S.valor_hoje(50000, "2026-06-09", 10, date(2027, 8, 31))
+        self.assertEqual(d["mensal"]["2026-08"], {"bens_valor_hoje": round(v), "bens_12_meses": round(v12 - v)})
         self.assertIsNone(G.depreciacao(bens[1:], lambda it: 10, HOJE, S.valor_hoje))
 
     def test_mes_mais(self):
@@ -125,13 +143,27 @@ class Depreciacao(unittest.TestCase):
         self.assertEqual(G.mes_mais(date(2026, 12, 31), 2), date(2027, 2, 28))
 
 
+class Consumo(unittest.TestCase):
+    def test_comprados_no_mes(self):
+        """1.182.0: os consumíveis comprados este mês (novos ou repostos: o dia de onde o Dura até conta; sem ele, o cadastro)."""
+        cs = [cons("Sabão Sol", durAt="2026-12-02T10:00:00-03:00", createdAt="2026-01-05T10:00:00-03:00"), cons("Café", createdAt="2026-12-08T09:00:00-03:00"),
+              cons("Pilhas", durAt="2026-11-30T22:00:00-03:00"), cons("Vela"), cons("Amanhã", durAt="2026-12-10T08:00:00-03:00")]
+        c = G.consumo(cs, HOJE)
+        self.assertEqual(c, {"n": 2, "nomes": ["Café", "Sabão Sol"]}, "o mais recente primeiro; o de amanhã e o do mês passado, não")
+        self.assertEqual(G.comprado_em(cs[0]), date(2026, 12, 2))
+        self.assertIsNone(G.comprado_em(cs[3]))
+        self.assertEqual(G.consumo([cons("Vela")], HOJE), {"n": 0, "nomes": []})
+        self.assertIsNone(G.consumo([], HOJE), "sem consumível, sem o número")
+
+
 def ctx_cheio():
     a = G.acaba([cons("Pilhas", "2026-12-01"), cons("Sabonete", "2026-12-12"), cons("Detergente", "2026-12-20"), cons("Filtro", "2027-03-01")], HOJE, fim_de)
     g = G.garantias(Garantias.ITENS, HOJE, dias, lambda it: (it.get("anexos") or [None])[0])
     s = G.gostos([cons("Sabão Sol", cat="c-limpeza", gosto={"v": "amei"}), cons("Detergente Lua", cat="c-limpeza", gosto={"v": "odiei"})],
                  [], [{"tipo": "marca", "nome": "Marca Azul"}], Gostos.CATS)
     d = G.depreciacao([{"id": "carro", "cat": "veiculos", "value": 50000, "valueAt": "2025-01-09"}], lambda it: 10, HOJE, S.valor_hoje)
-    return {"acaba": a, "garantias": g, "gostos": s, "deprec": d}
+    c = G.consumo([cons("Sabão Sol", durAt="2026-12-02"), cons("Café", durAt="2026-12-08"), cons("Sal", durAt="2026-10-01")], HOJE)
+    return {"acaba": a, "garantias": g, "gostos": s, "deprec": d, "consumo": c}
 
 
 class Pdf(unittest.TestCase):
@@ -168,25 +200,55 @@ class Pdf(unittest.TestCase):
 class Indicadores(unittest.TestCase):
     def test_itens_mensal_e_graficos(self):
         ctx = ctx_cheio()
-        log = {"meses": {f"2026-{m:02d}": {"acabam_14_dias": m} for m in range(1, 12)} | {"2025-01": {"acabam_14_dias": 9}, "2024-12": {"x": 1}}}
+        log = {"meses": {f"2026-{m:02d}": {"acabam_14_dias": m, "garantias_90_dias": 99, "zz_desligado": 1, "ok": True} for m in range(1, 12)}
+               | {"2025-01": {"acabam_14_dias": 9}, "2024-12": {"x": 1}, "2026-05": "estragado"}}
         out = G.indicadores(ctx, HOJE, log)
         self.assertEqual((out["app"], out["em"]), ("inventario", "2026-12-09"))
         ids = {x["id"]: x for x in out["itens"]}
-        self.assertEqual(list(ids), ["consumiveis_acabaram", "acabam_14_dias", "garantias_90_dias", "odiados_em_uso", "amados", "odiados",
-                                     "bens_valor_hoje", "bens_12_meses"])
+        self.assertEqual(list(ids), ["consumiveis_acabaram", "acabam_14_dias", "consumo_mes", "garantias_30_dias", "garantias_90_dias", "odiados_em_uso",
+                                     "amados", "odiados", "bens_valor_hoje", "bens_12_meses"])
         self.assertEqual((ids["acabam_14_dias"]["valor"], ids["acabam_14_dias"]["detalhe"], ids["acabam_14_dias"]["sinal"]), (2, "Sabonete, Detergente", "ruim"))
         self.assertEqual(ids["garantias_90_dias"]["detalhe"], "Geladeira em 09/12; TV da sala em 08/01")
+        # 1.182.0: as de 30 dias
+        self.assertEqual({k: ids["garantias_30_dias"][k] for k in ("valor", "unidade", "sinal", "detalhe")},
+                         {"valor": 2, "unidade": "garantias", "sinal": "ruim", "detalhe": "Geladeira em 09/12; TV da sala em 08/01"})
         self.assertEqual((ids["odiados_em_uso"]["valor"], ids["bens_12_meses"]["sinal"]), (1, "ruim"))
         self.assertTrue(all(x["sinal"] in ("bom", "ruim", "neutro") for x in out["itens"]))
-        self.assertEqual([m["mes"] for m in out["mensal"]], ["2025-01"] + [f"2026-{m:02d}" for m in range(1, 12)], "os últimos 12 meses com registro")
+        # o mensal: os 12 meses, o de hoje por último (parcial, os números de agora)
+        self.assertEqual([m["mes"] for m in out["mensal"]], [f"2026-{m:02d}" for m in range(1, 13)], "os 12 meses (o 2025-01 ficou de fora)")
+        nov, dez = out["mensal"][-2], out["mensal"][-1]
+        self.assertEqual((dez.get("parcial"), dez["acabam_14_dias"], dez["garantias_30_dias"]), (True, 2, 2))
+        self.assertNotIn("parcial", nov)
+        self.assertEqual(nov["acabam_14_dias"], 11, "o que não tem data, do log")
+        self.assertEqual((nov["garantias_30_dias"], nov["garantias_90_dias"]), (2, 3), "as garantias pelas datas, não pelo log (99)")
+        self.assertIn("bens_valor_hoje", nov, "o valor dos bens pelas datas")
+        self.assertNotIn("zz_desligado", nov, "o que não está ligado agora fica de fora")
+        self.assertNotIn("ok", nov, "só números")
+        self.assertEqual(set(out["mensal"][4]) - {"mes"}, {"garantias_30_dias", "garantias_90_dias", "bens_valor_hoje", "bens_12_meses"}, "um registro estragado: só as datas")
+        # o consumo do mês: sem nenhum mês de antes no log, sem a média (neutro)
+        self.assertEqual((ids["consumo_mes"]["valor"], ids["consumo_mes"]["sinal"]), (2, "neutro"))
+        self.assertEqual(ids["consumo_mes"]["detalhe"], "Café, Sabão Sol; ainda sem a média dos meses de antes")
         self.assertNotIn("graficos", out)
         out = G.indicadores(ctx, HOJE, None, True)
         self.assertEqual([g["id"] for g in out["graficos"]], ["o_que_acaba", "garantias_vencendo", "amados_odiados", "depreciacao"])
         self.assertTrue(all(len(g["serie"]) <= 24 and g["frase"] and g["pergunta"] for g in out["graficos"]))
         self.assertLess(len(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode()), 6000, "pequeno")
-        self.assertEqual(out["mensal"], [])
+        self.assertEqual(len(out["mensal"]), 12, "sem o log, o mensal sai das datas")
         vazio = G.indicadores({"acaba": None, "garantias": None, "gostos": None, "deprec": None}, HOJE)
         self.assertEqual((vazio["itens"], vazio["mensal"]), ([], []))
+
+    def test_o_consumo_contra_a_media(self):
+        """1.182.0: o consumo_mes contra a média dos 3 meses fechados de antes (o log): acima de 10% a mais, ruim."""
+        ctx = {"consumo": G.consumo([cons("A", durAt="2026-12-01"), cons("B", durAt="2026-12-02"), cons("C", durAt="2026-12-03")], HOJE)}
+        log = {"meses": {"2026-07": {"consumo_mes": 40}, "2026-09": {"consumo_mes": 2}, "2026-10": {"consumo_mes": 1}, "2026-11": {"consumo_mes": 2}}}
+        x = G.indicadores(ctx, HOJE, log)["itens"][0]
+        self.assertEqual((x["id"], x["valor"], x["sinal"]), ("consumo_mes", 3, "ruim"))
+        self.assertEqual(x["detalhe"], "C, B, A; média de 1,7 por mês (3 meses de antes)")
+        log["meses"]["2026-11"]["consumo_mes"] = 6
+        x = G.indicadores(ctx, HOJE, log)["itens"][0]
+        self.assertEqual((x["sinal"], x["detalhe"]), ("bom", "C, B, A; média de 3 por mês (3 meses de antes)"))
+        x = G.indicadores(ctx, HOJE, {"meses": {"2026-11": {"consumo_mes": 1}}})["itens"][0]
+        self.assertEqual((x["sinal"], x["detalhe"]), ("ruim", "C, B, A; média de 1 por mês (1 mês de antes)"))
 
     def test_nomes_curtos(self):
         a = G.acaba([cons(f"Item {k}", "2026-12-01") for k in range(5)], HOJE, fim_de)
@@ -196,6 +258,8 @@ class Indicadores(unittest.TestCase):
         log = {}
         self.assertTrue(G.registrar(log, ctx_cheio(), HOJE))
         self.assertEqual(log["meses"]["2026-12"]["acabam_14_dias"], 2)
+        self.assertEqual(log["meses"]["2026-12"]["consumo_mes"], 2)
+        self.assertFalse(set(log["meses"]["2026-12"]) & G.DATADOS, "1.182.0: o que tem data não vai para o log")
         self.assertFalse(G.registrar(log, ctx_cheio(), HOJE), "os mesmos números: nada muda")
         log = {"meses": {f"{2020 + k // 12}-{k % 12 + 1:02d}": {"x": 1} for k in range(40)}}
         self.assertTrue(G.registrar(log, {"acaba": None}, date(2023, 4, 1)))
@@ -236,8 +300,13 @@ class NoServidor(UnitBase):
         self.assertIsNone(c["deprec"], "sem o Valor de hoje")
         self.taxas()
         self.assertEqual(S.graficos_ctx()["deprec"]["n"], 1)
+        self.assertEqual(c["consumo"], {"n": 1, "nomes": ["Sabão Sol"]}, "comprado no mês de hoje (novembro)")
+        next(i for i in S.STORE.data["items"] if i["id"] == "con-1")["durAt"] = "2026-11-02T10:00:00-03:00"
+        S.STORE.data["items"].append({"id": "con-3", "room": "cons", "seq": 3, "name": "Vela", "cat": "c-limpeza", "createdAt": "2026-11-01T10:00:00-03:00",
+                                      "archived": True})
+        self.assertEqual(S.graficos_ctx()["consumo"], {"n": 2, "nomes": ["Pilhas", "Sabão Sol"]}, "reposto conta; o arquivado não")
         S.STORE.settings.update(consumiveis=False, garantia=False, bens=False)
-        self.assertEqual(S.graficos_ctx(), {"acaba": None, "garantias": None, "gostos": None, "deprec": None})
+        self.assertEqual(S.graficos_ctx(), {"acaba": None, "garantias": None, "gostos": None, "deprec": None, "consumo": None})
 
     def test_a_ferramenta(self):
         self.assertIn("indicadores", {f["nome"] for f in F.lista(S)})
@@ -263,7 +332,9 @@ class NoServidor(UnitBase):
         self.assertEqual(log["meses"]["2026-11"]["consumiveis_acabaram"], 1)
         if os.name == "posix":
             self.assertEqual(os.stat(S.INDICADORES_ARQ).st_mode & 0o777, 0o600)
-        self.assertEqual(json.loads(F.chamar(S, "indicadores", {}, None, "CorrerIA"))["mensal"][0]["mes"], "2026-11")
+        mensal = json.loads(F.chamar(S, "indicadores", {}, None, "CorrerIA"))["mensal"]
+        self.assertEqual((mensal[-1]["mes"], mensal[-1]["parcial"], mensal[-1]["consumiveis_acabaram"]), ("2026-11", True, 1))
+        self.assertEqual([m["mes"] for m in mensal[:2]], ["2025-12", "2026-01"], "as garantias pelas datas: os 12 meses")
         with mock.patch.object(S.graficos, "registrar", side_effect=RuntimeError("x")):
             S.indicadores_registrar()  # o log nunca derruba nada
         S._indicadores_em[0] = 0.0

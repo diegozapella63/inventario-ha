@@ -32,8 +32,11 @@ class Tela1156(unittest.TestCase):
         self.assertLess(linha, cartao, "o Abrir tudo logo abaixo do título, antes do Resumo")
         self.assertIn('<h2>${secIc("gauge")}Resumo</h2>', v)
         self.assertLess(cartao, v.index('<div class="kpis">'), "os números dentro do cartão")
-        # 1.181.0: sem itens com valor, só os gráficos novos (um chart-pair antes do Resumo, num return só deles)
-        self.assertLess(v.index("</section>", cartao), v.index('<div class="chart-pair mosaico">', cartao))
+        # 1.181.0: sem itens com valor, só os gráficos novos (um chart-pair antes do Resumo, num return só deles); 1.182.0: o
+        # mesmo chart-pair (o par) depois do Resumo e, no fim, Onde está o valor
+        self.assertIn('const par = novos ? `<div class="chart-pair mosaico">${novos}</div>` : "";', v)
+        self.assertLess(v.index("</section>", cartao), v.index("${par}", cartao))
+        self.assertLess(v.index("${par}", cartao), v.index('<section class="panel valor" id="g-valor" data-recolhida>', cartao))
         self.assertIn("#view .mscreen > section.panel", self.js, "o foldPanels fecha o cartão")
         self.assertIn(".mscreen > .dobrar-linha + #g-kpis { margin-top: 0; }", self.css)
 

@@ -127,7 +127,7 @@ class TestNoRelatorio(unittest.TestCase):
         finally:
             pdf.Documento.icone = orig
         I = relatorio.ICONES
-        for nome in ("wallet", "package", "rooms", "grid", "bars", "gem"):
+        for nome in ("wallet", "package", "rooms", "grid", "gem"):
             self.assertIn(I[nome], desenhos, nome)
         self.assertEqual(relatorio.icone_de("Cômodos (continuação)", relatorio.IC_GRAFICO), I["rooms"])
         self.assertEqual(relatorio.icone_de("Outro", relatorio.IC_NUMERO), I["package"], "um título de fora")

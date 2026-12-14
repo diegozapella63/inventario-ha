@@ -2,7 +2,9 @@
 todas»): os Gráficos e o Relatório (390 e 1280 px) com os gráficos que levam a uma ação, no começo: O que acaba e quando,
 Garantias vencendo (com o Baixar do anexo), Amados × odiados e Depreciação dos bens (com o Valor de hoje, a previsão
 tracejada). Cada um com a frase do sinal, a mesma do graficos.py (a ferramenta indicadores do CorrerIA), na cor dele; o
-Categorias dos consumíveis saiu; o PDF com os mesmos; cada chave desligada tira o gráfico dela. Casa e nomes inventados."""
+Categorias dos consumíveis saiu; o PDF com os mesmos; cada chave desligada tira o gráfico dela. 1.182.0: os quatro primeiro e,
+no fim, «Onde está o valor» (fechado de início; no Relatório e no PDF, aberto); no indicadores, as garantias de 30 dias, o
+consumo do mês e o mensal dos 12 meses. Casa e nomes inventados."""
 import json
 import os
 import re
@@ -56,6 +58,13 @@ async def body(r, p):
         return {g["id"]: g for g in json.loads(res["texto"])["graficos"]}
     ind = indicadores()
     r.eq(list(ind), ["o_que_acaba", "garantias_vencendo", "amados_odiados", "depreciacao"], "o indicadores com os quatro")
+    sem = json.loads(r.app.ok("POST", "api/integracao/ferramentas", {"nome": "indicadores", "argumentos": {}, "pessoa": {"id": "person.ana", "nome": "Ana"},
+                                                                     "cliente": "CorrerIA"}, headers=chave)["texto"])
+    its = {x["id"]: x for x in sem["itens"]}
+    r.eq((its["garantias_30_dias"]["valor"], its["garantias_30_dias"]["sinal"]), (1, "ruim"), "1.182.0: a garantia de 20 dias entre as de 30")
+    r.eq((its["consumo_mes"]["valor"], its["consumo_mes"]["sinal"]), (3, "neutro"), "os 3 consumíveis comprados hoje, ainda sem a média")
+    r.check(len(sem["mensal"]) == 12 and sem["mensal"][-1]["mes"] == hoje.isoformat()[:7] and sem["mensal"][-1]["parcial"]
+            and "garantias_30_dias" in sem["mensal"][0], f"o mensal: 12 meses pelas datas, o de agora parcial ({[m['mes'] for m in sem['mensal']]})")
     par = {"g-acaba": "o_que_acaba", "g-garantias": "garantias_vencendo", "g-gostos": "amados_odiados", "g-deprec": "depreciacao"}
 
     b = await r.browser(p)
@@ -68,6 +77,10 @@ async def body(r, p):
         ordem = await pg.evaluate("[...document.querySelectorAll('.charts .mosaico > section.panel')].map(s => s.id)")
         r.eq(ordem[:3], IDS, f"{tag} os novos no começo do mosaico")
         r.eq(await pg.locator("#g-cons").count(), 0, f"{tag} sem o Categorias dos consumíveis")
+        tela = await pg.evaluate("[...document.querySelectorAll('.charts section.panel')].map(s => s.id)")
+        r.eq([i for i in tela if i != "g-time"], ["g-kpis", *IDS, "g-deprec", "g-valor"], f"{tag} os quatro primeiro; Onde está o valor no fim")
+        r.check("fechada" in (await pg.get_attribute("#g-valor", "class")).split() and await pg.locator("#g-bands").count() == 0,
+                f"{tag} Onde está o valor fechado de início; sem as Faixas de valor")
         for gid, iid in par.items():
             lead = pg.locator(f"#{gid} > p.lead")
             r.eq(txt(await lead.text_content()), ind[iid]["frase"], f"{tag} {gid}: a frase do graficos.py")
@@ -96,6 +109,9 @@ async def body(r, p):
         for gid, iid in par.items():
             r.eq(txt(await pg.text_content(f"#r{gid} > p.lead")), ind[iid]["frase"], f"{tag} Relatório {gid}")
         r.eq(await pg.locator("#rg-cons").count(), 0, f"{tag} Relatório sem o Consumíveis")
+        rep = await pg.evaluate("[...document.querySelectorAll('.report .rep-g')].map(s => s.id)")
+        r.eq(rep, ["rg-acaba", "rg-garantias", "rg-gostos", "rg-deprec", "rg-valor"], f"{tag} Relatório: os mesmos, na mesma ordem")
+        r.check(await pg.locator("#rg-rooms").is_visible(), f"{tag} Relatório: Onde está o valor aberto")
         r.check(await pg.evaluate(OVERFLOW), f"{tag} Relatório: nada passa da largura")
         await r.shot(pg, f"relatorio-{w}")
         await ctx.close()
@@ -104,6 +120,8 @@ async def body(r, p):
     st, _, raw = r.app.get("api/relatorio.pdf?fotos=0")
     t = b"\n".join(zlib.decompress(m.group(1)) for m in re.finditer(rb"stream\n(.*?)\nendstream", raw, re.S))
     r.check(st == 200 and all(x in t for x in (b"O que acaba e quando", b"Garantias vencendo", b"Deprecia", b"com anexo")), "o PDF com os gráficos novos (a garantia com anexo)")
+    r.check(t.index(b"Deprecia") < t.index(b"Onde est") < t.index(b"Itens mais valiosos") and b"Faixas de valor" not in t,
+            "o PDF: os quatro primeiro, depois Onde está o valor; sem as Faixas de valor")
 
     # cada chave desligada tira o gráfico dela
     ctx, pg = await r.page(b, "pc", "light")

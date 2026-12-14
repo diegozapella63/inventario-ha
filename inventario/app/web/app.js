@@ -1186,13 +1186,16 @@ function recusar(campo, win = window) {
   // 1.61.0 (padrão da família): toda seção (cartão) contrai e expande num toque no cabeçalho, com a seta no canto; o
   // aparelho lembra as que ficaram fechadas (pela seção: o id dela ou o título)
   const foldKey = (sec) => sec.id || ((sec.querySelector(":scope > h2") || {}).textContent || "").trim();
+  // 1.182.0: um cartão com data-recolhida (o «Onde está o valor» dos Gráficos) começa fechado; aberto, o aparelho lembra (na
+  // mesma lista, pela chave com «:aberta»)
+  const fechadaDe = (sec, shut) => (sec.hasAttribute("data-recolhida") ? !shut.has(`${foldKey(sec)}:aberta`) : shut.has(foldKey(sec)));
   function foldPanels() {
     const shut = new Set(LS.get("fechadas", []));
     $$("#view .more-panel > section.panel, #view .mscreen > section.panel, #view .mscreen .chart-pair > section.panel").forEach((sec) => {
       const h = sec.querySelector(":scope > h2");
       if (!h) return;
       if (!h.querySelector(".fold-ic")) h.insertAdjacentHTML("beforeend", `<span class="fold-ic" aria-hidden="true">${ic("chev", "sm")}</span>`);
-      const closed = shut.has(foldKey(sec));
+      const closed = fechadaDe(sec, shut);
       sec.classList.add("dobra");
       sec.classList.toggle("fechada", closed);
       h.setAttribute("role", "button");
@@ -1228,11 +1231,13 @@ function recusar(campo, win = window) {
   function toggleFold(h) {
     const sec = h.closest("section.panel"), key = foldKey(sec), shut = new Set(LS.get("fechadas", []));
     const closed = !sec.classList.contains("fechada");
-    if (closed) shut.add(key); else shut.delete(key);
+    if (sec.hasAttribute("data-recolhida")) { if (closed) shut.delete(`${key}:aberta`); else shut.add(`${key}:aberta`); }
+    else if (closed) shut.add(key); else shut.delete(key);
     LS.set("fechadas", [...shut]);
     sec.classList.toggle("fechada", closed);
     h.setAttribute("aria-expanded", String(!closed));
-    if (sec.parentElement && sec.parentElement.classList.contains("mosaico")) mosaicoDepois(); // a altura dele mudou
+    // a altura dele mudou (num mosaico) ou o mosaico de dentro (o do «Onde está o valor») apareceu
+    if ((sec.parentElement && sec.parentElement.classList.contains("mosaico")) || sec.querySelector(".mosaico")) mosaicoDepois();
   }
   document.addEventListener("click", (e) => {
     const h = e.target.closest && e.target.closest("section.panel.dobra > h2");
@@ -3363,24 +3368,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const p2 = (n) => String(n).padStart(2, "0");
     const when = `${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()} às ${p2(now.getHours())}:${p2(now.getMinutes())}`;
     const day = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
-    // os gráficos da tela Gráficos: o que acaba, as garantias, os amados e odiados, a depreciação (1.181.0), cômodos, categorias, faixas de valor, os mais valiosos e os bens
-    const c = D.pat.length ? chartData() : null, T = D.houseTotal;
-    const bmax = c ? Math.max(...c.bands.map((b) => b.n), 1) : 1;
+    // os gráficos da tela Gráficos: os que levam a uma ação (1.181.0) e, no fim, «Onde está o valor» (1.182.0; aberto: o
+    // relatório é para ler e imprimir, e o PDF sai igual)
     const graf = (id, icon, title, body) => `<section class="rep-g" id="rg-${id}"><h2>${secIc(icon)}${title}</h2>${body}</section>`;
-    const charts = [
-      ...graficosNovos(false).map((g) => graf(g.id, g.icon, g.title, leadSinal(g) + g.body)), // 1.181.0
-      ...(c ? [
-        c.rooms.length && graf("rooms", "rooms", "Cômodos", hbars(c.rooms.map((x) => ({ href: `#/c/${encodeURIComponent(x.r.id)}`, tag: `<span class="mt soft">${esc(x.r.code)}</span>`, name: x.r.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))),
-        c.cats.length && graf("cats", "grid", "Categorias", hbars(c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, cor: corCat(x.k), name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))),
-        c.valued.length && graf("bands", "bars", "Faixas de valor", `<div class="bands" role="list" aria-label="Itens por faixa de valor, em reais">
-          ${c.bands.map((b) => `<div class="band" role="listitem" aria-label="${esc(`${b.label} reais: ${plural(b.n, "item", "itens")}, ${moneyR(b.v)} no total`)}">
-            <span class="bd-bar"><span class="bd-n">${int(b.n)}</span><i style="height:${b.n ? Math.max(3, (b.n / bmax) * 100).toFixed(1) : 0}%"></i></span>
-            <span class="bd-l">${esc(b.label)}</span><span class="bd-v">${b.n ? moneyK(b.v) : "–"}</span></div>`).join("")}</div>
-          ${c.items.length - c.valued.length ? `<p class="muted bands-cap">${plural(c.items.length - c.valued.length, "item está", "itens estão")} sem valor.</p>` : ""}`),
-        c.valued.length && graf("top", "gem", "Itens mais valiosos", hbars(c.valued.slice(0, 10).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: D.roomById.get(i.room)?.name || "", v: vl(i), share: pctTxt(vl(i), T) })))),
-        nb && graf("bens", "home", "Bens", hbars(c.bens.slice(0, 10).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: { imoveis: "Imóvel", veiculos: "Veículo" }[i.cat] || CAT[i.cat] || "Outro", v: vl(i), share: pctTxt(vl(i), D.bensTotal) })))),
-      ] : []),
-    ].filter(Boolean);
+    const charts = graficosNovos(false).map((g) => graf(g.id, g.icon, g.title, leadSinal(g) + g.body));
+    const partes = D.pat.length ? ondeValor(chartData(), "rg", false) : "";
     // 1.171.1 (o dono: "não faz o mostrar fotos ficar oculto no inventaria, faz ele só ficar somente leitura"): sem os itens e
     // sem os consumíveis, o Mostrar fotos fica à vista, com a escolha guardada, só de leitura (`leitura`: o porquê no title)
     const swBtn = (cls, inp, icon, label, on, leitura = "") => `<label class="btn rep-sw ${cls}${leitura ? " so-leitura" : ""}"${leitura ? ` aria-disabled="true" title="${esc(leitura)}"` : ""}><span class="rep-sw-l">${ic(icon, "sm")}<span>${label}</span></span><span class="switch"><input type="checkbox" role="switch" switch data-input="${inp}"${on ? " checked" : ""}${leitura ? " disabled" : ""}><span class="track"></span></span></label>`;
@@ -3404,6 +3396,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ${nc ? kpiCard("drop", "Consumíveis", int(D.consItems.length)) : ""}
       </div>
       ${charts.length ? `<div class="rep-graf mosaico">${charts.join("")}</div>` : ""}
+      ${partes ? `<section class="rep-g rep-valor" id="rg-valor"><h2>${secIc("wallet")}Onde está o valor</h2><div class="valor-partes mosaico">${partes}</div></section>` : ""}
       ${[...D.rooms, ...(nb ? [D.bens] : [])].filter((r) => withItems && (D.byRoom.get(r.id) || []).length).map((r) => {
         const its = D.byRoom.get(r.id) || [];
         const bens = r === D.bens, zc = zonesOn() && !bens;
@@ -3478,7 +3471,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       consOn() && mainTab() !== "cons" && ["#/consumiveis", "drop", "Consumíveis", "Pasta térmica, creme, pilhas: o que se gasta."],
       consOn() && ["#/amados", "heart", "Amados e odiados", "O que vocês amam e o que odeiam: consumíveis, marcas e produtos."], // 1.178.0
       ["#/vendas", "tag", "Vendas", "O que está à venda e o que já foi vendido."], // 1.149.1: a linha diz o que é a tela, não quantos
-      ["#/graficos", "bars", "Gráficos", "Cômodos, categorias e itens que mais valem."],
+      ["#/graficos", "bars", "Gráficos", "O que pede atenção e onde está o valor."], // 1.182.0
       pesqOn() && ["#/pesquisas", "spark", "Pesquisas da IA", pesqDesc()],
       ["#/categorias", "grid", "Categorias", "Para agrupar os itens, cada uma com a sua cor."],
       ["#/relatorio", "report", "Relatório do inventário", repItens() ? `Por cômodo, com ${LS.get("reportPhotos", true) ? "fotos e " : ""}gráficos. Baixa em PDF.` : "Os números e os gráficos. Baixa em PDF."], // sem Mostrar fotos, não promete fotos; sem Mostrar itens, nem os cômodos
@@ -3528,8 +3521,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     ${outLink(GITHUB, `${ic("external")}Meu GitHub`, "btn primary ab-github")}
     </div>`;
   }
-  // -- Gráficos: onde está o valor da casa. Barras de uma cor só (a do app), da maior para a menor, com o valor
-  // escrito (o gráfico não depende do toque); faixas de valor em colunas e o patrimônio mês a mês.
+  // -- Gráficos: os que levam a uma ação (o graficosNovos) e onde está o valor da casa. Barras de uma cor só (a do app), da
+  // maior para a menor, com o valor escrito (o gráfico não depende do toque), e o patrimônio mês a mês.
   const MES_C = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   const moneyK = (v) => { // eixo e colunas: R$ 900, R$ 12 mil, R$ 1,2 mi
     v = Math.round(+v || 0);
@@ -3539,9 +3532,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `R$ ${int(v)}`;
   };
   const pctTxt = (v, t) => { const p = pct(v, t); return `${p >= 10 || p === 0 ? int(Math.round(p)) : nf1.format(p)}%`; };
-  const BANDS = [[0, 100, "até 100"], [100, 500, "100–500"], [500, 1000, "500–1 mil"], [1000, 5000, "1–5 mil"], [5000, Infinity, "5 mil+"]];
-  // os gráficos da casa (cômodos, categorias, faixas, mais valiosos) são só dos itens da casa; os bens (fora de casa) têm
-  // o gráfico deles. O patrimônio (o número do alto e o mês a mês) soma tudo.
+  // os gráficos da casa (cômodos, categorias, mais valiosos) são só dos itens da casa; os bens (fora de casa) têm o deles.
+  // O patrimônio (o número do alto e o mês a mês) soma tudo.
   function chartData() {
     const total = D.houseTotal;
     const house = D.pat.filter((i) => !isBens(i.room)); // o patrimônio: sem os consumíveis
@@ -3551,10 +3543,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const cats = [...ct].map(([k, t]) => ({ k, name: CAT[k] || "Outros", v: t.value, n: t.count })).sort((a, b) => b.v - a.v || b.n - a.n);
     const items = house.toSorted((a, b) => vl(b) - vl(a));
     const valued = items.filter((i) => vl(i) > 0);
-    const bands = BANDS.map(([lo, hi, label]) => {
-      const list = valued.filter((i) => vl(i) >= lo && vl(i) < hi);
-      return { label, n: list.length, v: list.reduce((s, i) => s + vl(i), 0) };
-    });
     const top10 = items.slice(0, 10).reduce((s, i) => s + vl(i), 0);
     let acc = 0, half = 0; // quantos cômodos somam metade
     for (const x of rooms) { if (acc * 2 >= total) break; acc += x.v; half++; }
@@ -3577,7 +3565,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }
     const bens = D.bensItems.toSorted((a, b) => vl(b) - vl(a));
     const groups = BENS_GROUPS.map(([k, name]) => ({ k, name, v: bens.filter((i) => bensGroup(i) === k).reduce((s, i) => s + vl(i), 0) })).filter((g) => g.v > 0).sort((a, b) => b.v - a.v);
-    return { total, rooms, cats, items, valued, bands, top10, half, series, bens, groups, photos: house.filter((i) => (i.photos || []).length).length };
+    return { total, rooms, cats, items, valued, top10, half, series, bens, groups, photos: house.filter((i) => (i.photos || []).length).length };
   }
   // x.vt: o texto no lugar do valor (a data de uma garantia); x.extra: o que vai ao lado da linha (o Baixar do anexo); max: a escala
   function hbars(rows, conta = false, max = Math.max(...rows.map((x) => x.v), 1)) { // barras de uma cor, da maior para a menor; cada linha leva a algum lugar (conta: quantos, não reais)
@@ -3700,24 +3688,38 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   const leadSinal = (g) => `<p class="lead ${g.d.sinal}">${esc(g.d.frase)}</p>`;
   const painelNovo = (g) => `<section class="panel" id="g-${g.id}"><h2>${secIc(g.icon)}${g.title}</h2>${leadSinal(g)}${g.body}</section>`;
+  /* 1.182.0 (o estudo dos gráficos; o dono: «pode fazer o 1, 2, 3, 4, 5, 6»): os gráficos que só repartem o valor (os cômodos,
+     as categorias, os mais valiosos e os bens) não dizem se a notícia é boa ou ruim nem levam a uma ação: ficam juntos em
+     «Onde está o valor», no fim, fechado de início nos Gráficos (data-recolhida; o Relatório e o PDF mostram aberto). As
+     Faixas de valor saíram. pre: o começo dos ids (g nos Gráficos, rg no Relatório); leads: a frase de cada um (só nos
+     Gráficos, como antes). */
+  function ondeValor(c, pre, leads) {
+    const T = c.total, nb = c.bens.length, of = nb ? "do que há em casa" : "do patrimônio";
+    const lead = (t) => (leads ? `<p class="lead">${t}</p>` : "");
+    const parte = (id, icon, title, body) => `<div class="valor-parte" id="${pre}-${id}"><h3>${secIc(icon)}${title}</h3>${body}</div>`;
+    const top = c.valued.slice(0, 10);
+    return [
+      c.rooms.length ? parte("rooms", "rooms", "Cômodos", (c.rooms.length > 1 ? lead(c.half === 1 ? `${esc(c.rooms[0].r.name)} tem ${pctTxt(c.rooms[0].v, T)} ${of}.` : `${int(c.half)} cômodos somam metade ${of}.`) : "")
+        + hbars(c.rooms.map((x) => ({ href: `#/c/${encodeURIComponent(x.r.id)}`, tag: `<span class="mt soft">${esc(x.r.code)}</span>`, name: x.r.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))) : "",
+      c.cats.length ? parte("cats", "grid", "Categorias", (c.cats.length > 1 ? lead(`${esc(c.cats[0].name)} vale ${pctTxt(c.cats[0].v, T)} do total.`) : "")
+        + hbars(c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, cor: corCat(x.k), name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))) : "",
+      top.length ? parte("top", "gem", "Itens mais valiosos", (c.items.length >= 10 ? lead(`Os 10 itens mais caros somam ${pctTxt(c.top10, T)} ${of}.`) : "")
+        + hbars(top.map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: D.roomById.get(i.room)?.name || "", v: vl(i), share: pctTxt(vl(i), T) })))) : "",
+      nb ? parte("bens", "home", "Bens", lead(c.groups.length > 1 ? `${esc(c.groups[0].name)} são ${pctTxt(c.groups[0].v, D.bensTotal)} dos bens.` : `${plural(nb, "bem", "bens")} fora de casa, ${moneyR(D.bensTotal)}.`)
+        + hbars(c.bens.slice(0, 10).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: { imoveis: "Imóvel", veiculos: "Veículo" }[i.cat] || CAT[i.cat] || "Outro", v: vl(i), share: pctTxt(vl(i), D.bensTotal) })))) : "",
+    ].join("");
+  }
   function viewCharts() {
     const nv = graficosNovos(), novos = nv.filter((g) => g.id !== "deprec").map(painelNovo).join(""), dep = nv.find((g) => g.id === "deprec");
     const dobrar = `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>`;
-    if (!D.pat.length && novos) return `<div class="mscreen charts">${dobrar}<div class="chart-pair mosaico">${novos}</div></div>`;
+    const par = novos ? `<div class="chart-pair mosaico">${novos}</div>` : "";
+    if (!D.pat.length && novos) return `<div class="mscreen charts">${dobrar}${par}</div>`;
     if (!D.pat.length) return `<div class="empty"><h2>Nada para mostrar ainda</h2><p>Cadastre itens para ver os gráficos.</p><div class="acts"><button class="btn nova" data-act="item-new">${ic("plus")}Adicionar item</button></div></div>`;
-    const c = chartData(), T = c.total;
-    const bmax = Math.max(...c.bands.map((b) => b.n), 1);
-    const zero = c.items.length - c.valued.length;
-    const nb = c.bens.length, of = nb ? "do que há em casa" : "do patrimônio";
-    const roomRows = c.rooms.map((x) => ({ href: `#/c/${encodeURIComponent(x.r.id)}`, tag: `<span class="mt soft">${esc(x.r.code)}</span>`, name: x.r.name,
-      sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) }));
-    const bensRows = c.bens.slice(0, 10).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: { imoveis: "Imóvel", veiculos: "Veículo" }[i.cat] || CAT[i.cat] || "Outro", v: vl(i), share: pctTxt(vl(i), D.bensTotal) }));
-    const catRows = c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, cor: corCat(x.k), name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) }));
-    const topRows = c.items.slice(0, 10).filter((i) => vl(i) > 0).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: D.roomById.get(i.room)?.name || "", v: vl(i), share: pctTxt(vl(i), T) }));
+    const c = chartData(), T = c.total, nb = c.bens.length;
     const lead = (t) => `<p class="lead">${t}</p>`;
     // 1.156.0 (o dono: os números do alto num cartão que fecha, com o Abrir tudo logo abaixo do título da tela)
     return `<div class="mscreen charts">
-    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>
+    ${dobrar}
     <section class="panel" id="g-kpis">
       <h2>${secIc("gauge")}Resumo</h2>
       <div class="kpis">
@@ -3727,38 +3729,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${kpiCard("image", "Com foto", pctTxt(c.photos, c.items.length), "", "", anel(c.photos, c.items.length))}
       </div>
     </section>
-    <div class="chart-pair mosaico">
-    ${novos}
-    <section class="panel" id="g-rooms">
-      <h2>${secIc("rooms")}Cômodos</h2>
-      ${c.rooms.length > 1 ? lead(c.half === 1 ? `${esc(c.rooms[0].r.name)} tem ${pctTxt(c.rooms[0].v, T)} ${of}.` : `${int(c.half)} cômodos somam metade ${of}.`) : ""}
-      ${hbars(roomRows)}
-    </section>
-    <section class="panel" id="g-cats">
-      <h2>${secIc("grid")}Categorias de itens</h2>
-      ${c.cats.length > 1 ? lead(`${esc(c.cats[0].name)} vale ${pctTxt(c.cats[0].v, T)} do total.`) : ""}
-      ${hbars(catRows)}
-    </section>
-    ${nb ? `<section class="panel" id="g-bens">
-      <h2>${secIc("home")}Bens</h2>
-      ${lead(c.groups.length > 1 ? `${esc(c.groups[0].name)} são ${pctTxt(c.groups[0].v, D.bensTotal)} dos bens.` : `${plural(nb, "bem", "bens")} fora de casa, ${moneyR(D.bensTotal)}.`)}
-      ${hbars(bensRows)}
-    </section>` : ""}
-    <section class="panel" id="g-bands">
-      <h2>${secIc("bars")}Faixas de valor</h2>
-      ${c.items.length >= 10 ? lead(`Os 10 itens mais caros somam ${pctTxt(c.top10, T)} ${of}.`) : ""}
-      <div class="bands" role="list" aria-label="Itens por faixa de valor, em reais">
-        ${c.bands.map((b) => `<button type="button" class="band" role="listitem" aria-label="${esc(`${b.label} reais: ${plural(b.n, "item", "itens")}, ${moneyR(b.v)} no total`)}">
-          <span class="bd-bar"><span class="bd-n">${int(b.n)}</span><i style="height:${b.n ? Math.max(3, (b.n / bmax) * 100).toFixed(1) : 0}%"></i></span>
-          <span class="bd-l">${esc(b.label)}</span><span class="bd-v">${b.n ? moneyK(b.v) : "–"}</span></button>`).join("")}
-      </div>
-      <p class="muted bands-cap">Quantos itens em cada faixa, em reais, e quanto somam.${zero ? ` ${plural(zero, "item está", "itens estão")} sem valor.` : ""}</p>
-    </section>
-    <section class="panel" id="g-top">
-      <h2>${secIc("gem")}Itens mais valiosos</h2>
-      ${hbars(topRows)}
-    </section>
-    </div>
+    ${par}
     ${dep ? painelNovo(dep) : ""}
     ${c.series.length >= 2 ? `<section class="panel" id="g-time">
       <h2>${secIc("history")}Patrimônio mês a mês</h2>
@@ -3768,6 +3739,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <table><thead><tr><th>Mês</th><th>Cadastrado</th><th>Total</th></tr></thead><tbody>
         ${c.series.map((x) => `<tr><td>${esc(x.label)}</td><td>${moneyR(x.add)}</td><td>${moneyR(x.v)}</td></tr>`).join("")}</tbody></table></details>
     </section>` : ""}
+    <section class="panel valor" id="g-valor" data-recolhida>
+      <h2>${secIc("wallet")}Onde está o valor</h2>
+      <div class="valor-partes mosaico">${ondeValor(c, "g", true)}</div>
+    </section>
     </div>`;
   }
   // a área do patrimônio: desenhada depois, com a largura de verdade; a linha vertical segue o dedo ou o mouse
@@ -3829,7 +3804,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const cards = [...g.children];
       cards.forEach((c) => c.style.removeProperty("--mos"));
       g.classList.remove("mos-on");
-      if (getComputedStyle(g).gridTemplateColumns.split(" ").length < 2) continue;
+      // escondido (o «Onde está o valor» fechado) não tem altura: mede quando abrir
+      if (!g.getClientRects().length || getComputedStyle(g).gridTemplateColumns.split(" ").length < 2) continue;
       g.classList.add("mos-on", "medindo"); // as alturas sem esticar
       const vao = parseFloat(getComputedStyle(g).getPropertyValue("--mos-vao")) || 0;
       const span = cards.map((c) => Math.max(1, Math.ceil((c.getBoundingClientRect().height + vao) / MOSAICO_LINHA)));

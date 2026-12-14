@@ -1,7 +1,7 @@
 """Relatório do inventário em PDF (Mais > Relatório > Baixar PDF): o app do Home Assistant no Android não imprime a página,
 então o arquivo é feito aqui e baixado. O mesmo relatório da tela: o cabeçalho dos relatórios dos apps (o do ResolvIA e do
-GerencIA), os números, os gráficos da tela Gráficos (cômodos, categorias, faixas de valor, os mais valiosos e os bens) e um
-cômodo depois do outro, com a foto, o código, o item, a zona (com as zonas ligadas), a quantidade e o valor (sem o Mostrar
+GerencIA), os números, os gráficos da tela Gráficos (os que levam a uma ação e, no fim, Onde está o valor: os cômodos, as
+categorias, os mais valiosos e os bens; 1.182.0, sem as faixas de valor) e um cômodo depois do outro, com a foto, o código, o item, a zona (com as zonas ligadas), a quantidade e o valor (sem o Mostrar
 itens da tela, sem os cômodos); no pé de cada página, a marca da CorrerIA Code (como no Mais > Sobre) e o número da página.
 Os gráficos em duas colunas, no mosaico (cada um na coluna mais curta, nenhum cortado entre as páginas). Sempre claro, A4
 em pé.
@@ -13,7 +13,6 @@ from datetime import datetime
 
 import pdf
 
-BANDS = [(0, 100, "até 100"), (100, 500, "100–500"), (500, 1000, "500–1 mil"), (1000, 5000, "1–5 mil"), (5000, math.inf, "5 mil+")]
 BENS_GROUPS = [("imoveis", "Imóveis"), ("veiculos", "Veículos"), ("", "Outros")]
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
 TOP = 10  # os mais valiosos, como na tela Gráficos
@@ -94,7 +93,8 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
     tela desligado, sem as tabelas de cada cômodo (ficam o cabeçalho, os números e os gráficos); consumiveis: lista de
     consumíveis ativos quando Mostrar consumíveis está ligado; novos: os gráficos que levam a uma ação (1.181.0, o
     graficos.para_pdf), no começo.
-    Devolve o cabeçalho, os números, os gráficos e as seções (os cômodos na ordem da casa; os bens e consumíveis por último)."""
+    Devolve o cabeçalho, os números, os gráficos (os novos), o valor (1.182.0: Onde está o valor, os cômodos, as categorias,
+    os mais valiosos e os bens, depois dos gráficos) e as seções (os cômodos na ordem da casa; os bens e consumíveis por último)."""
     agora = agora or datetime.now()
     ordem = sorted(rooms, key=lambda r: r.get("order") or 0)
     area = next((r for r in ordem if r.get("kind") == "bens"), None)
@@ -113,7 +113,7 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
     cons_lista = sorted(list(consumiveis or []), key=lambda i: i.get("seq") or 0)
     ccats = cons_cats or {}
 
-    # os gráficos, como na tela Gráficos
+    # Onde está o valor, como na tela Gráficos
     g_comodos = sorted(({"nome": r["name"], "tag": r.get("code") or "", "sub": plural(len(por.get(r["id"], [])), "item", "itens"),
                          "v": tot.get(r["id"], 0), "n": len(por.get(r["id"], []))} for r in comodos if por.get(r["id"])),
                        key=lambda x: (-x["v"], -x["n"]))
@@ -129,8 +129,6 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
                     key=lambda x: (-x["v"], -x["n"]))
     valor = sorted(casa, key=lambda i: -_num(i.get("value")))
     com_valor = [i for i in valor if _num(i.get("value")) > 0]
-    faixas = [{"rotulo": rot, "n": len(fx), "v": sum(_num(i.get("value")) for i in fx)}
-              for lo, hi, rot in BANDS for fx in [[i for i in com_valor if lo <= _num(i.get("value")) < hi]]]
     nomes = {r["id"]: r["name"] for r in ordem}
     g_top = [{"nome": i.get("name", ""), "sub": nomes.get(i.get("room"), ""), "v": _num(i.get("value"))} for i in com_valor[:TOP]]
     g_bens = [{"nome": i.get("name", ""), "sub": {"imoveis": "Imóvel", "veiculos": "Veículo"}.get(i.get("cat")) or cats.get(i.get("cat")) or "Outro",
@@ -167,10 +165,10 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
         "numeros": [("Na casa" if bens else "Patrimônio", brl(casa_total, False)), ("Itens", _milhar(len(casa))),
                     ("Cômodos", _milhar(len(comodos)))] + ([("Bens", brl(bens_total, False))] if bens else []) + ([("Consumíveis", _milhar(len(cons_lista)))] if cons_lista else []),
         "casa_total": casa_total, "bens_total": bens_total, "fotos": fotos, "vazio": not secoes and not secao_cons,
-        "graficos": list(novos or []) + [g for g in [
+        "graficos": list(novos or []),
+        "valor": [g for g in [
             {"titulo": "Cômodos", "linhas": g_comodos, "total": casa_total} if g_comodos else None,
             {"titulo": "Categorias", "linhas": g_cats, "total": casa_total} if g_cats else None,
-            {"titulo": "Faixas de valor", "faixas": faixas, "sem_valor": len(casa) - len(com_valor)} if com_valor else None,
             {"titulo": "Itens mais valiosos", "linhas": g_top, "total": casa_total} if g_top else None,
             {"titulo": "Bens", "linhas": g_bens, "total": bens_total} if g_bens else None,
         ] if g],
@@ -202,12 +200,11 @@ ICONES = {
     "clock": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     "drop": '<path d="M12 3.6c3.4 4 5.6 6.9 5.6 10a5.6 5.6 0 0 1-11.2 0c0-3.1 2.2-6 5.6-10z"/><path d="M9.4 14.2a2.7 2.7 0 0 0 2.2 2.6"/>',
     "grid": '<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>',
-    "bars": '<path d="M4 20.5h16"/><rect x="5.6" y="12" width="3.2" height="5.5" rx="1"/><rect x="10.4" y="5.5" width="3.2" height="12" rx="1"/><rect x="15.2" y="9" width="3.2" height="8.5" rx="1"/>',
     "gem": '<path d="M6.8 4.5h10.4l3.3 4.8L12 19.8 3.5 9.3z"/><path d="M3.5 9.3h17M9.6 4.5 8.4 9.3 12 19.8l3.6-10.5-1.2-4.8"/>',
 }
 # o ícone de cada número e de cada gráfico, como no viewReport do app.js (o kpiCard e o graf)
 IC_NUMERO = {"Na casa": "wallet", "Patrimônio": "wallet", "Itens": "package", "Cômodos": "rooms", "Bens": "home", "Consumíveis": "drop"}
-IC_GRAFICO = {"Cômodos": "rooms", "Categorias": "grid", "Faixas de valor": "bars", "Itens mais valiosos": "gem", "Bens": "home", "Consumíveis": "drop",
+IC_GRAFICO = {"Cômodos": "rooms", "Categorias": "grid", "Itens mais valiosos": "gem", "Bens": "home", "Consumíveis": "drop", "Onde está o valor": "wallet",
               "O que acaba e quando": "hourglass", "Garantias vencendo": "receipt", "Amados × odiados": "heart", "Depreciação dos bens": "clock"}
 
 
@@ -227,10 +224,8 @@ def frase_linhas(g) -> list:
 
 
 def altura(g):
-    """A altura do cartão de um gráfico no PDF: o título, a frase e as linhas (ou as colunas das faixas, ou a série)."""
+    """A altura do cartão de um gráfico no PDF: o título, a frase e as linhas (ou a série, ou as duplas)."""
     f = len(frase_linhas(g)) * 12 + (4 if g.get("frase") else 0)
-    if "faixas" in g:
-        return 34 + f + 104 + (14 if g["sem_valor"] else 0) + 6
     if "serie" in g:
         return 34 + f + SERIE_H + 6
     if "duplas" in g:
@@ -386,24 +381,6 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
                     doc.retangulo(ix + wa + (1.5 if wa else 0), cy + 13.5, max(2, wo), 4, fundo=_tom(OD, 0.75), raio=2)
                 cy += LIN_G
             return
-        if "faixas" in g:
-            fx = g["faixas"]
-            mx = max([f["n"] for f in fx] + [1])
-            cw = iw / len(fx)
-            base = cy + 70
-            for k, f in enumerate(fx):
-                bx = ix + k * cw + cw * 0.2
-                bw = cw * 0.6
-                bh = (f["n"] / mx) * 56 if f["n"] else 0
-                doc.retangulo(bx, cy + 14, bw, 56, fundo=LIN2, raio=3)
-                if bh:
-                    doc.retangulo(bx, base - bh, bw, bh, fundo=A, raio=3)
-                doc.texto(bx + bw / 2, cy + 9, _milhar(f["n"]), 9.5, True, FG, "centro")
-                doc.texto(bx + bw / 2, base + 12, f["rotulo"], 7.5, False, MUT, "centro")
-                doc.texto(bx + bw / 2, base + 23, brl_k(f["v"]) if f["n"] else "–", 7.5, True, FG, "centro")
-            if g["sem_valor"]:
-                doc.texto(ix, base + 38, f"{plural(g['sem_valor'], 'item está', 'itens estão')} sem valor.", 8.5, False, MUT)
-            return
         mx = g.get("mx") or max([l["v"] for l in g["linhas"]] + [1])
         for l in g["linhas"]:
             val = l["txt"] if "txt" in l else _milhar(int(l["v"])) if g.get("conta") else brl(l["v"], False)
@@ -424,17 +401,28 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
             cy += LIN_G
 
     INICIO = M + 26  # numa página nova, depois do título do alto (o novo())
-    gs = [p for g in d["graficos"] for p in partes(g, FIM - INICIO)]
-    cw = (W - 12) / 2
-    pag, fundo = 0, y[0]
-    for g, (p, c, top, h) in zip(gs, mosaico([altura(g) for g in gs], y[0], FIM, INICIO)):
-        while pag < p:
-            novo()
-            pag, fundo = pag + 1, y[0]
-        grafico(g, M + c * (cw + 12), top, cw, h)
-        fundo = max(fundo, top + h + 12)
-    if gs:
-        y[0] = fundo + 6
+
+    def em_mosaico(lista):
+        gs = [p for g in lista for p in partes(g, FIM - INICIO)]
+        cw = (W - 12) / 2
+        pag, fundo = 0, y[0]
+        for g, (p, c, top, h) in zip(gs, mosaico([altura(g) for g in gs], y[0], FIM, INICIO)):
+            while pag < p:
+                novo()
+                pag, fundo = pag + 1, y[0]
+            grafico(g, M + c * (cw + 12), top, cw, h)
+            fundo = max(fundo, top + h + 12)
+        if gs:
+            y[0] = fundo + 6
+    em_mosaico(d["graficos"])
+    # 1.182.0: Onde está o valor, como no fim da tela Gráficos (lá fechado de início; aqui aberto): o título na largura toda e
+    # os cômodos, as categorias, os mais valiosos e os bens no mosaico, embaixo (o título nunca fica sozinho no pé da página)
+    if d.get("valor"):
+        cabe(34 + altura(partes(d["valor"][0], FIM - INICIO)[0]))
+        doc.icone_quadro(M, y[0] + 2, 20, ICONES["wallet"], T, claro)
+        doc.texto(M + 28, y[0] + 17, "Onde está o valor", 15, True, FG)
+        y[0] += 34
+        em_mosaico(d["valor"])
 
     # os cômodos, um depois do outro
     FOTO = 30

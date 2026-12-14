@@ -54,7 +54,7 @@ class Dados(unittest.TestCase):
     def test_categorias_na_cor_delas(self):
         """O PADROES.md ("Categorias com cor"): no gráfico das Categorias, a barra de cada uma na cor dela; sem a cor, a do app."""
         d = relatorio.dados(CASA["rooms"], CASA["items"], CATS, agora=AGORA, cores={"moveis": "#62b5ff", "eletronicos": "#ff77a9"})
-        cats = {l["nome"]: l.get("cor") for l in next(g for g in d["graficos"] if g["titulo"] == "Categorias")["linhas"]}
+        cats = {l["nome"]: l.get("cor") for l in next(g for g in d["valor"] if g["titulo"] == "Categorias")["linhas"]}
         self.assertEqual((cats["Móveis"], cats["Eletrônicos"]), ("#62b5ff", "#ff77a9"))
         self.assertTrue(any(v is None for v in cats.values()), "sem a cor, a do app")
         raw = relatorio.gerar_pdf(d, cor="#f5c400", ler_foto=thumb)
@@ -64,13 +64,15 @@ class Dados(unittest.TestCase):
         self.assertIn("1.000 0.467 0.663 rg", conteudo, "a rosa de Eletrônicos")
 
     def test_graficos_como_na_tela(self):
-        g = {x["titulo"]: x for x in self.d["graficos"]}
-        self.assertEqual(list(g), ["Cômodos", "Categorias", "Faixas de valor", "Itens mais valiosos"])
+        """1.182.0: os que só repartem o valor em Onde está o valor (d["valor"]), depois dos que levam a uma ação (d["graficos"],
+        os novos); as Faixas de valor saíram."""
+        self.assertEqual(self.d["graficos"], [], "sem os novos (o graficos.para_pdf), nenhum")
+        g = {x["titulo"]: x for x in self.d["valor"]}
+        self.assertEqual(list(g), ["Cômodos", "Categorias", "Itens mais valiosos"])
         vs = [l["v"] for l in g["Cômodos"]["linhas"]]
         self.assertEqual(vs, sorted(vs, reverse=True), "do maior para o menor")
         self.assertEqual(sum(vs), self.d["casa_total"])
         self.assertEqual(g["Cômodos"]["linhas"][0]["sub"], "12 itens")
-        self.assertEqual(sum(f["n"] for f in g["Faixas de valor"]["faixas"]), 38 - g["Faixas de valor"]["sem_valor"])
         self.assertEqual(len(g["Itens mais valiosos"]["linhas"]), 10)
         self.assertEqual(g["Itens mais valiosos"]["linhas"][0]["nome"], max(CASA["items"], key=lambda i: i["value"])["name"])
 
@@ -89,7 +91,7 @@ class Dados(unittest.TestCase):
         self.assertTrue(d["secoes"][-1]["bens"])
         self.assertEqual(d["numeros"][0][0], "Na casa")
         self.assertEqual(d["numeros"][-1], ("Bens", "R$ 90.000"))
-        self.assertEqual(d["graficos"][-1]["titulo"], "Bens")
+        self.assertEqual(d["valor"][-1]["titulo"], "Bens")
         self.assertTrue(all(i["foto"] is None for s in d["secoes"] for i in s["itens"]), "sem fotos")
 
     def test_formatos(self):
@@ -112,10 +114,12 @@ class Pdf(unittest.TestCase):
         self.assertTrue(raw.startswith(b"%PDF-1.4") and raw.rstrip().endswith(b"%%EOF"))
         t = textos(raw)
         for s in ("(Inventar) Tj", "(IA) Tj", "(Relat\xf3rio do invent\xe1rio) Tj", "(38 itens em 6 c\xf4modos \xb7 07/11/2026 \xe0s 17:05) Tj",
-                  "(Faixas de valor) Tj", "(Itens mais valiosos) Tj", "(Sala de estar) Tj", "(SAL-001) Tj", "(Subtotal) Tj",
+                  "(Onde est\xe1 o valor) Tj", "(Itens mais valiosos) Tj", "(Sala de estar) Tj", "(SAL-001) Tj", "(Subtotal) Tj",
                   "(Correr) Tj", "( Code) Tj", "(DESENVOLVIMENTO DE SOFTWARES) Tj", "0.90 Tc"):
             self.assertIn(s, t)
         self.assertNotIn("(Bens) Tj", t)
+        self.assertNotIn("(Faixas de valor) Tj", t, "1.182.0: as Faixas de valor saíram")
+        self.assertLess(t.index("(Onde est\xe1 o valor) Tj"), t.index("(Itens mais valiosos) Tj"), "o título antes das partes (o Cômodos de cima é o número)")
         paginas = int(re.search(rb"/Count (\d+)", raw).group(1))
         self.assertGreaterEqual(paginas, 2)
         self.assertIn(f"(p\xe1gina {paginas} de {paginas}) Tj", t)

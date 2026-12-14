@@ -9,7 +9,12 @@ boa ou ruim (sinal: bom, ruim ou neutro).
 - Depreciação dos bens: o valor dos bens de 11 meses atrás a daqui a 12 meses, com o Valor de hoje (a taxa do GerencIA).
 
 Também o registro do log dos indicadores (/data/indicadores.json, gravado pelo server.py): um por mês, 36 meses, para o
-mensal do indicadores."""
+mensal do indicadores.
+
+1.182.0 (o estudo dos dados para o CorrerIA; o dono: «pode fazer o 1, 2, 3, 4, 5, 6»): no indicadores, as garantias que acabam
+em 30 dias (garantias_30_dias) e os consumíveis comprados este mês (consumo_mes, contra a média dos 3 meses de antes; o
+InventarIA não guarda o preço de um consumível desde a 1.82.0, então a conta é de quantos); o mensal dos 12 meses tira das
+datas dos itens o que tem data (DATADOS: a garantia de cada um e o dia do valor dos bens), e o log fica para o resto."""
 from __future__ import annotations
 
 import calendar
@@ -18,12 +23,16 @@ from datetime import date, timedelta
 from relatorio import brl, parte, plural
 
 GAR_JANELA = 90  # as garantias que acabam nos próximos 90 dias
+GAR_LOGO = 30  # 1.182.0: as que acabam nos próximos 30 dias (o garantias_30_dias)
 ACABA_DIAS = 14  # o que acaba nos próximos 14 dias (o do CorrerIA)
 VENCE = (("acabou", "Já acabou"), ("esta_semana", "Esta semana"), ("semana_que_vem", "Semana que vem"),
          ("este_mes", "Este mês"), ("mes_que_vem", "Mês que vem"), ("depois", "Depois"))
 MES_C = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 LOG_MESES = 36
 MENSAL = 12
+CONSUMO_MESES = 3  # 1.182.0: a média do consumo_mes, dos 3 meses fechados de antes (como o Orçamento × realizado do CorrerIA)
+# 1.182.0: os números do mensal que saem das datas dos itens, nos 12 meses (o log só começa na instalação)
+DATADOS = frozenset({"garantias_30_dias", "garantias_90_dias", "bens_valor_hoje", "bens_12_meses"})
 
 
 def _dia(s):
@@ -42,6 +51,16 @@ def mes_mais(hoje, k) -> date:
     y, m = divmod(hoje.month - 1 + k, 12)
     ano, mes = hoje.year + y, m + 1
     return date(ano, mes, min(hoje.day, calendar.monthrange(ano, mes)[1]))
+
+
+def fim_mes(d) -> date:
+    return date(d.year, d.month, calendar.monthrange(d.year, d.month)[1])
+
+
+def meses_antes(hoje, n=MENSAL - 1) -> list:
+    """1.182.0: os n meses antes do de hoje, do mais antigo ao mais novo: [(AAAA-MM, o último dia dele)]."""
+    um = date(hoje.year, hoje.month, 1)
+    return [(m.isoformat()[:7], fim_mes(m)) for k in range(-n, 0) for m in [mes_mais(um, k)]]
 
 
 def vence_grupo(fim, hoje) -> str:
@@ -91,7 +110,12 @@ def garantias(items, hoje, dias_de, anexo_de=lambda it: None):
         sinal = "ruim"
     else:
         frase, sinal = f"Nenhuma garantia acaba nos próximos {GAR_JANELA} dias.", "bom"
-    return {"linhas": linhas, "total": len(com), "com_anexo": sum(1 for x in linhas if "anexo" in x), "frase": frase, "sinal": sinal}
+    # 1.182.0: no fim de cada um dos 11 meses de antes, quantas acabavam em 30 e em 90 dias (pela data de cada garantia)
+    mensal = {ym: {"garantias_30_dias": sum(1 for _it, n in com if 0 <= n + (hoje - fim).days <= GAR_LOGO),
+                   "garantias_90_dias": sum(1 for _it, n in com if 0 <= n + (hoje - fim).days <= GAR_JANELA)}
+              for ym, fim in meses_antes(hoje)}
+    return {"linhas": linhas, "total": len(com), "com_anexo": sum(1 for x in linhas if "anexo" in x), "frase": frase, "sinal": sinal,
+            "mensal": mensal}
 
 
 def _gosto(it):
@@ -146,7 +170,31 @@ def depreciacao(bens, taxa_de, hoje, valor_hoje):
         frase, sinal = f"Os bens ganham {brl(dif, False)} ({parte(dif, agora)}) nos próximos 12 meses: de {brl(agora, False)} para {brl(ano, False)}.", "bom"
     else:
         frase, sinal = "Os bens não perdem valor nos próximos 12 meses.", "neutro"
-    return {"serie": serie, "hoje": agora, "ano": ano, "dif": round(dif, 2), "n": len(com), "frase": frase, "sinal": sinal}
+    # 1.182.0: no fim de cada um dos 11 meses de antes, o valor dos bens que já eram da casa e quanto eles perdiam em 12 meses
+    mensal = {}
+    for ym, fim in meses_antes(hoje):
+        tem = [it for it, d0 in com if fim >= d0]
+        if tem:
+            v = sum(valor_hoje(float(it["value"]), it.get("valueAt") or it.get("createdAt"), taxa_de(it), fim) for it in tem)
+            v12 = sum(valor_hoje(float(it["value"]), it.get("valueAt") or it.get("createdAt"), taxa_de(it), mes_mais(fim, 12)) for it in tem)
+            mensal[ym] = {"bens_valor_hoje": round(v), "bens_12_meses": round(v12 - v)}
+    return {"serie": serie, "hoje": agora, "ano": ano, "dif": round(dif, 2), "n": len(com), "frase": frase, "sinal": sinal, "mensal": mensal}
+
+
+def comprado_em(it):
+    """1.182.0: o dia da última compra de um consumível: o dia de onde o Dura até conta (o cadastro, o Comprei, o Comprei hoje
+    do EconomIA, o Substituir) ou, sem ele, o do cadastro. None sem data."""
+    return _dia(it.get("durAt") or it.get("createdAt"))
+
+
+def consumo(cons, hoje, comprado=comprado_em):
+    """1.182.0: os consumíveis em uso comprados no mês de hoje (novos ou repostos), o mais recente primeiro. None sem nenhum
+    consumível."""
+    if not cons:
+        return None
+    um = date(hoje.year, hoje.month, 1)
+    com = sorted(((d, it.get("name") or "") for it in cons for d in [comprado(it)] if d and um <= d <= hoje), key=lambda x: (-x[0].toordinal(), x[1]))
+    return {"n": len(com), "nomes": [n for _d, n in com]}
 
 
 # ---------------------------------------------------------------- o PDF: os mesmos gráficos, no formato do relatorio.py
@@ -180,6 +228,14 @@ def _nomes(lista, n=3) -> str:
     return ", ".join(lista[:n]) + (f" e mais {len(lista) - n}" if len(lista) > n else "")
 
 
+def _gar_nomes(linhas) -> str:
+    return "; ".join(f"{x['nome'][:40]} em {dm(_dia(x['ate']))}" for x in linhas[:3]) or "nenhuma"
+
+
+def _um(v) -> str:
+    return f"{v:.1f}".replace(".", ",").removesuffix(",0")
+
+
 def itens(ctx) -> list:
     out = []
     a = ctx.get("acaba")
@@ -188,10 +244,17 @@ def itens(ctx) -> list:
                     "sinal": "ruim" if a["acabou"] else "bom", "detalhe": _nomes(a["grupos"][0]["itens"]) or "nenhum"})
         out.append({"id": "acabam_14_dias", "titulo": "Acabam nos próximos 14 dias", "valor": len(a["em14"]), "unidade": "consumíveis",
                     "sinal": "ruim" if a["em14"] else "bom", "detalhe": _nomes(a["em14"]) or "nenhum"})
+    c = ctx.get("consumo")
+    if c:  # 1.182.0: o sinal, contra a média dos meses de antes, vem no indicadores (_consumo_sinal), que tem o mensal
+        out.append({"id": "consumo_mes", "titulo": "Consumíveis comprados este mês", "valor": c["n"], "unidade": "consumíveis", "sinal": "neutro",
+                    "detalhe": _nomes(c["nomes"]) or "nenhum"})
     g = ctx.get("garantias")
     if g:
+        g30 = [x for x in g["linhas"] if x["dias"] <= GAR_LOGO]
+        out.append({"id": "garantias_30_dias", "titulo": "Garantias que acabam em 30 dias", "valor": len(g30), "unidade": "garantias",
+                    "sinal": "ruim" if g30 else "bom", "detalhe": _gar_nomes(g30)})
         out.append({"id": "garantias_90_dias", "titulo": "Garantias que acabam em 90 dias", "valor": len(g["linhas"]), "unidade": "garantias",
-                    "sinal": g["sinal"], "detalhe": "; ".join(f"{x['nome'][:40]} em {dm(_dia(x['ate']))}" for x in g["linhas"][:3]) or "nenhuma"})
+                    "sinal": g["sinal"], "detalhe": _gar_nomes(g["linhas"])})
     s = ctx.get("gostos")
     if s:
         out.append({"id": "odiados_em_uso", "titulo": "Odiados ainda em uso", "valor": len(s["em_uso"]), "unidade": "consumíveis",
@@ -232,11 +295,49 @@ def graficos_compactos(ctx) -> list:
     return out
 
 
-def indicadores(ctx, hoje, log=None, com_graficos=False) -> dict:
-    """A ferramenta indicadores: {app, em, itens, mensal[, graficos]}; o mensal vem do log (os últimos 12 meses com registro)."""
+def mensal(ctx, its, hoje, log=None) -> list:
+    """1.182.0: os 12 meses, o de hoje por último, com parcial (os números de agora). Nos 11 de antes, o que tem data sai das
+    datas dos itens (DATADOS: as garantias, o valor dos bens); o resto, do log (desde a instalação). Só os números do que
+    está ligado agora (os de its); um mês sem nenhum fica de fora."""
+    vivos = {x["id"]: x["valor"] for x in its if isinstance(x["valor"], (int, float))}
     meses = (log or {}).get("meses") if isinstance((log or {}).get("meses"), dict) else {}
-    mensal = [{"mes": m, **v} for m, v in sorted(meses.items())[-MENSAL:] if isinstance(v, dict)]
-    out = {"app": "inventario", "em": hoje.isoformat(), "itens": itens(ctx), "mensal": mensal}
+    datados = {}
+    for k in ("garantias", "deprec"):
+        for ym, v in ((ctx.get(k) or {}).get("mensal") or {}).items():
+            datados.setdefault(ym, {}).update(v)
+    out = []
+    for ym, _fim in meses_antes(hoje):
+        reg = meses.get(ym) if isinstance(meses.get(ym), dict) else {}
+        v = {k: n for k, n in reg.items() if k in vivos and k not in DATADOS and isinstance(n, (int, float)) and not isinstance(n, bool)}
+        v.update({k: n for k, n in datados.get(ym, {}).items() if k in vivos})
+        if v:
+            out.append({"mes": ym, **v})
+    if vivos:
+        out.append({"mes": hoje.isoformat()[:7], "parcial": True, **vivos})
+    return out
+
+
+def _consumo_sinal(its, mens) -> None:
+    """1.182.0: o consumo_mes contra a média dos meses fechados de antes (até 3): acima de 10% a mais, ruim; senão, bom; sem
+    nenhum mês de antes no log, neutro."""
+    x = next((x for x in its if x["id"] == "consumo_mes"), None)
+    if not x:
+        return
+    base = [m["consumo_mes"] for m in mens if not m.get("parcial") and "consumo_mes" in m][-CONSUMO_MESES:]
+    if not base:
+        x["detalhe"] += "; ainda sem a média dos meses de antes"
+        return
+    media = sum(base) / len(base)
+    x["sinal"] = "ruim" if x["valor"] > media * 1.1 else "bom"
+    x["detalhe"] += f"; média de {_um(media)} por mês ({plural(len(base), 'mês', 'meses')} de antes)"
+
+
+def indicadores(ctx, hoje, log=None, com_graficos=False) -> dict:
+    """A ferramenta indicadores: {app, em, itens, mensal[, graficos]}; o mensal: os 12 meses (o mensal())."""
+    its = itens(ctx)
+    mens = mensal(ctx, its, hoje, log)
+    _consumo_sinal(its, mens)
+    out = {"app": "inventario", "em": hoje.isoformat(), "itens": its, "mensal": mens}
     if com_graficos:
         out["graficos"] = graficos_compactos(ctx)
     return out
@@ -245,11 +346,12 @@ def indicadores(ctx, hoje, log=None, com_graficos=False) -> dict:
 # ---------------------------------------------------------------- o log (/data/indicadores.json)
 
 def registrar(log, ctx, hoje) -> bool:
-    """Guarda os números de hoje no mês de hoje (o último do mês fica); 36 meses. True se mudou."""
+    """Guarda os números de hoje no mês de hoje (o último do mês fica); 36 meses. True se mudou. 1.182.0: só os que não têm
+    data (os DATADOS saem das datas dos itens)."""
     if not isinstance(log.get("meses"), dict):
         log["meses"] = {}
     meses = log["meses"]
-    novo = {x["id"]: x["valor"] for x in itens(ctx) if isinstance(x["valor"], (int, float))}
+    novo = {x["id"]: x["valor"] for x in itens(ctx) if isinstance(x["valor"], (int, float)) and x["id"] not in DATADOS}
     ym, mudou = hoje.isoformat()[:7], False
     if novo and meses.get(ym) != novo:
         meses[ym] = novo

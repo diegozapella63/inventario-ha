@@ -149,6 +149,7 @@ async def body(r, p):
     await r.shot(pg, "comodo-inexistente")
     # categoria pelos Gráficos
     await r.open(pg, "#/graficos", ".kpis")
+    await pg.click("#g-valor > h2")  # 1.182.0: as categorias em «Onde está o valor», fechado de início
     await pg.click('#g-cats .hbar[href*="cat=eletronicos"]')
     await pg.wait_for_selector(".ssum")
     await pg.wait_for_timeout(250)

@@ -47,11 +47,15 @@ def linhas(n, nome="Coisa"):
     return [{"nome": f"{nome} {k}", "sub": "", "v": 1000 - k} for k in range(n)]
 
 
-def com_graficos(graficos):
-    """O relatório da casa de teste com estes gráficos."""
+def com_graficos(graficos, valor=()):
+    """O relatório da casa de teste com estes gráficos (e, 1.182.0, estas partes do Onde está o valor)."""
     d = relatorio.dados(CASA["rooms"], CASA["items"], CATS, agora=AGORA)
-    d["graficos"] = graficos
+    d["graficos"], d["valor"] = graficos, list(valor)
     return d
+
+
+def serie(n=24):
+    return [{"v": 1000 + k, "rotulo": f"m{k}"} for k in range(n)]
 
 
 class MostrarItens(unittest.TestCase):
@@ -60,12 +64,12 @@ class MostrarItens(unittest.TestCase):
         self.assertEqual(d["secoes"], [], "sem as seções dos cômodos")
         self.assertFalse(d["vazio"], "a casa tem itens")
         todos = relatorio.dados(CASA["rooms"], CASA["items"], CATS, agora=AGORA)
-        self.assertEqual((d["contagem"], d["numeros"], d["graficos"]), (todos["contagem"], todos["numeros"], todos["graficos"]),
+        self.assertEqual((d["contagem"], d["numeros"], d["graficos"], d["valor"]), (todos["contagem"], todos["numeros"], todos["graficos"], todos["valor"]),
                          "o cabeçalho, os números e os gráficos ficam iguais")
         raw = relatorio.gerar_pdf(d, ler_foto=thumb)
         t = textos(raw)
         for s in ("(Relat\xf3rio do invent\xe1rio) Tj", "(38 itens em 6 c\xf4modos \xb7 07/11/2026 \xe0s 17:05) Tj", "(Patrim\xf4nio) Tj",
-                  "(C\xf4modos) Tj", "(Categorias) Tj", "(Faixas de valor) Tj", "(Itens mais valiosos) Tj", "(DESENVOLVIMENTO DE SOFTWARES) Tj"):
+                  "(Onde est\xe1 o valor) Tj", "(C\xf4modos) Tj", "(Categorias) Tj", "(Itens mais valiosos) Tj", "(DESENVOLVIMENTO DE SOFTWARES) Tj"):
             self.assertIn(s, t)
         # 14 pt: o nome de cada cômodo no alto da tabela dele
         for s in ("(SAL-001) Tj", "(Subtotal) Tj", "(C\xd3DIGO) Tj", "(ITEM) Tj", "(Nenhum item cadastrado.) Tj", "BT /F2 14.00 Tf"):
@@ -122,28 +126,48 @@ class Mosaico(unittest.TestCase):
         self.assertEqual([p["titulo"] for p in ps[:2]], ["Cômodos", "Cômodos (continuação)"])
         self.assertTrue(all(relatorio.altura(p) <= FIM - INICIO for p in ps), "cada parte cabe numa página")
         self.assertTrue(all(p["mx"] == 1000 for p in ps), "as barras na escala do gráfico todo")
-        self.assertEqual(relatorio.partes({"titulo": "Faixas de valor", "faixas": [], "sem_valor": 0}, 10), [{"titulo": "Faixas de valor", "faixas": [], "sem_valor": 0}])
+        self.assertEqual(relatorio.partes({"titulo": "Valor no tempo", "serie": []}, 10), [{"titulo": "Valor no tempo", "serie": []}], "sem linhas, inteiro")
         curto = {"titulo": "Bens", "linhas": linhas(3)}
         self.assertEqual(relatorio.partes(curto, FIM - INICIO), [curto])
 
 
 class MosaicoNoPdf(unittest.TestCase):
-    def test_os_bens_embaixo_das_faixas(self):
-        faixas = relatorio.dados(CASA["rooms"], CASA["items"], CATS, agora=AGORA)["graficos"][2]
-        self.assertEqual(faixas["titulo"], "Faixas de valor")
+    def test_os_bens_embaixo_do_curto(self):
+        curto = {"titulo": "Valor no tempo", "serie": serie()}
+        self.assertEqual(relatorio.altura(curto), 152)
         d = com_graficos([{"titulo": "Cômodos", "linhas": linhas(3, "Cômodo"), "total": 3000},
                           {"titulo": "Categorias", "linhas": linhas(3, "Categoria"), "total": 3000},
-                          dict(faixas, sem_valor=0),
+                          curto,
                           {"titulo": "Itens mais valiosos", "linhas": linhas(10, "Item"), "total": 10000},
                           {"titulo": "Bens", "linhas": linhas(2, "Terreno"), "total": 2000}])
         t = titulos(relatorio.gerar_pdf(d, ler_foto=thumb))
         x = {k: round(v[1]) for k, v in t.items()}
-        self.assertEqual((x["C\xf4modos"], x["Faixas de valor"], x["Bens"]), (ESQ, ESQ, ESQ), "à esquerda: os Cômodos, as Faixas e os Bens")
+        self.assertEqual((x["C\xf4modos"], x["Valor no tempo"], x["Bens"]), (ESQ, ESQ, ESQ), "à esquerda: os Cômodos, o curto e os Bens")
         self.assertEqual((x["Categorias"], x["Itens mais valiosos"]), (round(DIR),) * 2, "à direita: as Categorias e os Mais valiosos")
         self.assertEqual({v[0] for v in t.values()}, {0}, "os cinco na primeira página")
         y = {k: v[2] for k, v in t.items()}
         self.assertLess(y["Bens"], y["Itens mais valiosos"] + 278, "os Bens começam antes do fim dos Mais valiosos, sem o vão")
-        self.assertAlmostEqual(y["Bens"] - y["Faixas de valor"], 144 + 12, delta=0.05, msg="logo embaixo das Faixas, com o vão de sempre")
+        self.assertAlmostEqual(y["Bens"] - y["Valor no tempo"], 152 + 12, delta=0.05, msg="logo embaixo do curto, com o vão de sempre")
+
+    def test_onde_esta_o_valor_depois_dos_graficos(self):
+        """1.182.0: o título na largura toda, depois dos gráficos que levam a uma ação, e as partes no mosaico, embaixo; sem
+        espaço para o título e a primeira parte, os dois vão juntos para a página seguinte."""
+        partes_ = [{"titulo": "Cômodos", "linhas": linhas(3, "Cômodo"), "total": 3000}, {"titulo": "Bens", "linhas": linhas(2, "Terreno"), "total": 2000}]
+        d = com_graficos([{"titulo": "Valor no tempo", "serie": serie()}], partes_)
+        raw = relatorio.gerar_pdf(d, ler_foto=thumb)
+        t, pg = titulos(raw), paginas(raw)
+        cab = re.search(r"BT /F2 15\.00 Tf [\d. ]+ rg ([\d.]+) ([\d.]+) Td \(Onde est\xe1 o valor\) Tj ET", pg[0])
+        self.assertTrue(cab, "o título, 15 pt")
+        y_cab = ALTO - float(cab.group(2))
+        self.assertLess(t["Valor no tempo"][2], y_cab, "depois dos gráficos")
+        self.assertEqual((t["C\xf4modos"][1], round(t["Bens"][1])), (ESQ, round(DIR)), "as partes lado a lado, no mosaico")
+        self.assertGreater(min(t["C\xf4modos"][2], t["Bens"][2]), y_cab, "embaixo do título")
+        alto = com_graficos([{"titulo": "Comprido", "linhas": linhas(21, "Linha"), "total": 21000}], partes_)
+        raw = relatorio.gerar_pdf(alto, ler_foto=thumb)
+        t, pg = titulos(raw), paginas(raw)
+        cab = [k for k, p in enumerate(pg) if "(Onde est\xe1 o valor) Tj" in p]
+        self.assertEqual((cab, t["C\xf4modos"][0]), ([1], 1), "sem lugar no fim da página: o título e as partes na seguinte")
+        self.assertNotIn("(Onde est\xe1 o valor) Tj", textos(relatorio.gerar_pdf(com_graficos([]), ler_foto=thumb)), "sem partes, sem o título")
 
     def test_nenhum_cartao_cortado_entre_paginas(self):
         d = com_graficos([{"titulo": "Cômodos", "linhas": linhas(70, "Cômodo"), "total": 70000},

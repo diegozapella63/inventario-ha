@@ -8,8 +8,8 @@
   Baixar PDF embaixo, na largura toda.
 - **O mosaico** (com o print dos gráficos no computador: "os bens cabiam abaixo ali no lado esquerdo, pq ele foi para o
   final?"): os cartões em duas colunas, cada um na coluna mais curta, na ordem, logo embaixo do anterior da coluna, sem o
-  vão; no fim, as duas colunas terminam juntas. No relatório e nos Gráficos; fechar um cartão refaz o mosaico; no celular,
-  uma coluna. A casa de teste, com um bem inventado."""
+  vão; no fim, as duas colunas terminam juntas. No relatório e nos Gráficos (1.182.0: as partes de «Onde está o valor», que
+  nos Gráficos começa fechado; abrir refaz o mosaico); no celular, uma coluna. A casa de teste, com um bem inventado."""
 import re
 import zlib
 
@@ -68,13 +68,10 @@ async def body(r, p):
     r.eq(fundo, "1px", "as escolhas num cartão, com a borda")
     r.eq(await pg.locator(".rep-room").count(), 7, "as tabelas dos 6 cômodos e a dos bens")
 
-    # -- o mosaico dos gráficos: os Bens embaixo das Faixas, à esquerda, sem esperar o fim dos Mais valiosos
-    cs = await pg.evaluate(CARTOES, ".rep-graf > .rep-g")
-    r.eq([c["id"] for c in cs], ["rg-rooms", "rg-cats", "rg-bands", "rg-top", "rg-bens"], "os gráficos na ordem de sempre")
-    confere_mosaico(r, cs, 8, "relatório")
-    g = {c["id"]: c for c in cs}
-    r.check(g["rg-bens"]["x"] == g["rg-bands"]["x"] and g["rg-bens"]["top"] < g["rg-top"]["bottom"],
-            f"os Bens logo embaixo das Faixas, antes do fim dos Mais valiosos ({g['rg-bens']['top']:.0f} e {g['rg-top']['bottom']:.0f})")
+    # -- o mosaico de «Onde está o valor»: cada parte na coluna mais curta
+    cs = await pg.evaluate(CARTOES, "#rg-valor .valor-parte")
+    r.eq([c["id"] for c in cs], ["rg-rooms", "rg-cats", "rg-top", "rg-bens"], "as partes na ordem de sempre")
+    confere_mosaico(r, cs, 22, "relatório")
     await r.shot(pg, "relatorio-mosaico", full_page=True)
 
     # -- desligado: sem as tabelas e sem o Mostrar fotos; os números e os gráficos ficam
@@ -87,7 +84,7 @@ async def body(r, p):
     await pg.click(".rep-fotos", force=True)
     await pg.wait_for_timeout(200)
     r.check(await pg.is_checked('[data-input="rep-photos"]'), "o toque não muda o Mostrar fotos")
-    r.eq(await pg.locator(".rep-g").count(), 5, "os gráficos ficam")
+    r.eq(await pg.locator("#rg-valor .valor-parte").count(), 4, "os gráficos ficam")
     r.eq(await pg.locator(".rtotal > .kpi").count(), 4, "os números ficam")
     r.eq(await pg.evaluate("document.querySelector('.report').lastElementChild.className"), "marca", "a marca da CorrerIA Code no fim")
     bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
@@ -115,33 +112,35 @@ async def body(r, p):
     r.check(await pg.is_checked('[data-input="rep-photos"]') and await pg.locator(".rep-room td.t img").count() > 0, "ligado de novo: as tabelas, com as fotos")
     r.check("itens=0" not in await pg.get_attribute('[data-act="rep-pdf"]', "href"), "o PDF com as tabelas de novo")
 
-    # -- os Gráficos: o mesmo mosaico (os Cômodos, as Categorias, os Bens, as Faixas e os Mais valiosos)
+    # -- os Gráficos: o mesmo mosaico, dentro de «Onde está o valor» (fechado de início; abrir refaz o mosaico)
     await r.open(pg, "#/graficos", ".kpis")
-    cs = await pg.evaluate(CARTOES, ".chart-pair > section.panel")
-    r.eq([c["id"] for c in cs], ["g-rooms", "g-cats", "g-bens", "g-bands", "g-top"], "os cartões na ordem de sempre")
-    confere_mosaico(r, cs, 18, "Gráficos")
-    r.eq(await pg.locator("#g-time").count(), 1, "o mês a mês continua embaixo")
+    valor = (await pg.evaluate(CARTOES, "#g-valor"))[0]
+    r.check(valor["fechada"] and valor["bottom"] - valor["top"] < 90, "Onde está o valor começa fechado, só com o título")
+    await pg.click("#g-valor > h2")
+    await pg.wait_for_timeout(300)
+    cs = await pg.evaluate(CARTOES, "#g-valor .valor-parte")
+    r.eq([c["id"] for c in cs], ["g-rooms", "g-cats", "g-top", "g-bens"], "as partes na ordem de sempre")
+    confere_mosaico(r, cs, 22, "Gráficos")
+    r.eq(await pg.locator("#g-time").count(), 1, "o mês a mês continua")
     tempo = (await pg.evaluate(CARTOES, "#g-time"))[0]
     largura = await pg.evaluate("document.querySelector('#g-time').getBoundingClientRect().width")
-    r.check(largura > 900 and tempo["top"] + 1 >= max(c["bottom"] for c in cs), f"o mês a mês na largura toda, depois dos cartões ({largura:.0f})")
+    r.check(largura > 900 and tempo["bottom"] <= min(c["top"] for c in cs), f"o mês a mês na largura toda, antes de Onde está o valor ({largura:.0f})")
     await r.shot(pg, "graficos-mosaico", full_page=True)
-    # fechar um cartão refaz o mosaico: os de baixo sobem
-    await pg.click("#g-rooms > h2")
+    # fechar e abrir de novo: o mosaico volta igual
+    await pg.click("#g-valor > h2")
     await pg.wait_for_timeout(300)
-    cs = await pg.evaluate(CARTOES, ".chart-pair > section.panel")
-    fechado = next(c for c in cs if c["id"] == "g-rooms")
-    r.check(fechado["fechada"] and fechado["bottom"] - fechado["top"] < 90, "o cartão fechado fica só com o título")
-    abaixo = [c for c in cs if c["x"] == fechado["x"] and c["top"] > fechado["top"]]
-    r.check(abaixo and abs(abaixo[0]["top"] - fechado["bottom"] - 18) <= 2.5, "o de baixo sobe para junto do fechado")
-    await pg.click("#g-rooms > h2")
+    r.check((await pg.evaluate(CARTOES, "#g-valor"))[0]["fechada"], "fecha num toque")
+    await pg.click("#g-valor > h2")
+    await pg.wait_for_timeout(300)
+    confere_mosaico(r, await pg.evaluate(CARTOES, "#g-valor .valor-parte"), 22, "Gráficos, aberto de novo")
     await ctx.close()
 
     # -- celular: uma coluna, na ordem; as chaves lado a lado e o Baixar PDF embaixo, na largura toda
     for tam in ("cel", "estreito"):
         ctx, pg = await r.page(b, tam, "dark")
         await r.open(pg, "#/relatorio", ".report")
-        cs = await pg.evaluate(CARTOES, ".rep-graf > .rep-g")
-        r.check(len({c["x"] for c in cs}) == 1 and [c["top"] for c in cs] == sorted(c["top"] for c in cs), f"{tam}: os gráficos numa coluna, na ordem")
+        cs = await pg.evaluate(CARTOES, "#rg-valor .valor-parte")
+        r.check(len(cs) == 4 and len({c["x"] for c in cs}) == 1 and [c["top"] for c in cs] == sorted(c["top"] for c in cs), f"{tam}: os gráficos numa coluna, na ordem")
         bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
         r.check(abs(bb[0]["y"] - bb[1]["y"]) <= 1 and abs(bb[0]["width"] - bb[1]["width"]) <= 1 and bb[2]["y"] > bb[0]["y"] + 10
                 and abs(bb[2]["width"] - (bb[1]["x"] + bb[1]["width"] - bb[0]["x"])) <= 1.5, f"{tam}: as chaves lado a lado e o Baixar PDF embaixo, na largura toda")
@@ -150,8 +149,10 @@ async def body(r, p):
         r.check(await pg.evaluate(OVERFLOW), f"{tam}: sem rolagem para o lado")
         await r.shot(pg, f"relatorio-{tam}")
         await r.open(pg, "#/graficos", ".kpis")
-        cs = await pg.evaluate(CARTOES, ".chart-pair > section.panel")
-        r.check(len({c["x"] for c in cs}) == 1, f"{tam}: os Gráficos numa coluna")
+        await pg.click("#g-valor > h2")
+        await pg.wait_for_timeout(300)
+        cs = await pg.evaluate(CARTOES, "#g-valor .valor-parte")
+        r.check(len(cs) == 4 and len({c["x"] for c in cs}) == 1, f"{tam}: os Gráficos numa coluna")
         await ctx.close()
     await b.close()
 
