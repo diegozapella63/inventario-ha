@@ -94,6 +94,9 @@ GRUPOS = [
     ("a fala para texto do Home Assistant (Python, a do CorrerIA)", ["correria-ha/correria/app/fala.py", "odisseia/odisseia/app/fala.py"]),
     ("o Uso da IA (Python, o do CorrerIA)", ["correria-ha/correria/app/uso.py", "odisseia/odisseia/app/uso.py"]),
     ("o Falar e o WebSocket do Home Assistant (Python)", ["gerencia-ha/gerencia/app/voz.py", "economia-ha/economia/app/voz.py"]),
+    # o Claude e o Gemini do CorrerIA nas caixas das IAs, como o correria.js dos apps em Node; os outros apps em Python entram
+    # aqui quando copiarem o arquivo
+    ("a central do CorrerIA: o Claude e o Gemini de lá nas caixas das IAs (Python)", ["gerencia-ha/gerencia/app/central_ia.py"]),
     ("esta conferência", [f"{r}/tools/iguais.py" for r in REPOS]),
 ]
 
