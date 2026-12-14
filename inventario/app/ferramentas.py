@@ -81,7 +81,7 @@ def vence_grupo(fim, hoje) -> str:
 # depois da revisão: «Sim, todos»): as descrições que dependem das chaves daqui. Com tudo ligado (TODOS), o texto de sempre
 # (o da lista sem o servidor); com uma chave desligada, sem o que ela liga, como o toolList(on) do ResolvIA.
 TODOS = {k: True for k in ("ia", "areas", "bens", "consumiveis", "patrimonio", "novidades", "zonas", "garantia", "consumiveis_por_comodo",
-                           "agora", "resolvia", "gerencia", "apps", "pc", "valor_hoje", "anexos", "indicadores")}
+                           "agora", "resolvia", "gerencia", "apps", "pc", "valor_hoje", "anexos", "indicadores", "recalls")}
 
 
 def _e(partes) -> str:
@@ -109,7 +109,8 @@ def _d_indicadores(on) -> str:
     o_que = _e([x for x, k in (("os consumíveis que já acabaram e os que acabam nos próximos 14 dias, quantos foram comprados este "
                                 "mês (contra a média), os amados e os odiados (e os odiados ainda em uso)", "consumiveis"),
                                ("as garantias que acabam nos próximos 30 e 90 dias", "garantia"),
-                               ("o valor dos bens hoje e quanto eles perdem nos próximos 12 meses (a depreciação do GerencIA)", "valor_hoje"))
+                               ("o valor dos bens hoje e quanto eles perdem nos próximos 12 meses (a depreciação do GerencIA)", "valor_hoje"),
+                               ("os itens com recall aberto (recalls, a conferência do mês pela busca com fonte)", "recalls"))
                 if on[k]])
     return ("A fonte para os pedidos de análise, «como estamos», «o que piorou» e «o que melhorou» no inventário da casa, sem IA, "
             f"em JSON: os números que importam agora, cada um com o sinal (ruim, bom ou neutro): {o_que}; o mensal (os mesmos "
@@ -556,7 +557,7 @@ DESLIGADO = {
     "bens": "Os bens estão desligados no InventarIA (Mais › Configurações › Opções › Usar bens).",
     "patrimonio": "Os itens da casa e os bens estão desligados no InventarIA (Mais › Configurações › Opções): as vendas são deles.",
     "agora": "Os consumíveis e a garantia estão desligados no InventarIA (Mais › Configurações › Opções): não há o que mostrar agora.",
-    "indicadores": "Os consumíveis, a garantia e o Valor de hoje estão desligados no InventarIA (Mais › Configurações): não há indicadores.",
+    "indicadores": "Os consumíveis, a garantia, o Valor de hoje e a conferência de recall estão desligados no InventarIA (Mais › Configurações): não há indicadores.",
     "apps": "Os apps do celular estão desligados no InventarIA (Mais › Configurações › Opções › Novidades).",
     "pc": "Os apps do computador estão desligados no InventarIA (Mais › Configurações › Opções › Novidades).",
     "resolvia": "Ligue Usar equipamentos no ResolvIA (Mais › Configurações › Integrações › InventarIA) para ver e criar tarefas dos itens.",
@@ -579,8 +580,8 @@ def ligados(srv) -> dict:
             "novidades": srv.news_enabled(), "zonas": srv.zones_enabled() and itens, "garantia": gar,
             "consumiveis_por_comodo": srv.cons_comodo_enabled(), "agora": cons or gar, "resolvia": srv.resolvia_on(),
             "gerencia": srv.gerencia_recebe() is not None, "apps": srv.apps_enabled(), "pc": srv.pc_enabled(),
-            "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled(),
-            "indicadores": cons or gar or (srv.deprec_enabled() and bens)}
+            "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled(), "recalls": srv.recall_mensal(),
+            "indicadores": cons or gar or (srv.deprec_enabled() and bens) or srv.recall_mensal()}
 
 
 def _podar(nome, entrada, on) -> dict:

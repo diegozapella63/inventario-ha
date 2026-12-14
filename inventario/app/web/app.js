@@ -496,7 +496,7 @@ function recusar(campo, win = window) {
     Object.assign(S, {
       rooms: d.rooms || [], items: d.items || [], rev: d.rev || 0, updatedAt: d.updatedAt, user: d.user || null,
       version: d.version || "", features: d.features || {}, settings: d.settings || {}, loaded: true, error: null, stale: false,
-      correriaUso: d.correria_uso || null, gerencia: d.gerencia || null, resolvia: d.resolvia === true, resolviaTela: d.resolvia_tela || null, cronologiaTela: d.cronologia_tela || null, economia: d.economia === true,
+      correriaUso: d.correria_uso || null, busca: d.busca || null, gerencia: d.gerencia || null, resolvia: d.resolvia === true, resolviaTela: d.resolvia_tela || null, cronologiaTela: d.cronologia_tela || null, economia: d.economia === true,
       memoria: d.memoria === true, memoriaPainel: d.memoria_painel || null, memoriaTela: d.memoria_tela || null, atalho: d.atalho || null,
       sold: d.sold || [], gerenciaRecebe: d.gerencia_recebe === true, // 1.115.0: Vendas
       motivos: d.motivos || {}, // 1.179.5: por que o que depende de outro app não aparece (valor_hoje, receber, compras)
@@ -2895,7 +2895,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   function matches(it, toks) {
     const room = D.roomById.get(it.room);
-    const hay = norm(`${it.name} ${it.details} ${zonesOn() ? it.zone : ""} ${room?.name || ""} ${tagOf(it)} ${(isCons(it.room) ? CCAT[it.cat] : CAT[it.cat]) || ""} ${(gostoDe(it) || {}).por || ""}`); // 1.178.0: e o porquê do Amei
+    const hay = norm(`${it.name} ${it.details} ${it.brand || ""} ${it.model || ""} ${zonesOn() ? it.zone : ""} ${room?.name || ""} ${tagOf(it)} ${(isCons(it.room) ? CCAT[it.cat] : CAT[it.cat]) || ""} ${(gostoDe(it) || {}).por || ""}`); // 1.178.0: e o porquê do Amei
     return toks.every((t) => hay.includes(t));
   }
 
@@ -4850,6 +4850,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <div class="oa">${switchHtml("ai-on", on, "ai-on-h")}</div></li></ul>
       ${on ? `<div class="sub-op"><div class="sub-box" data-slot="ai-panel"><p class="muted">Verificando…</p></div></div>` : ""}
     </section>
+    ${on ? `<section class="panel" id="p-busca">
+      <h2>${secIc("search")}Busca com fonte (Gemini)</h2>
+      <p class="lead">O Gemini procura na web com a busca do Google e mostra as fontes: o Manual e recall na ficha de um item com marca e modelo.</p>
+      <div data-slot="busca-panel">${buscaPanel()}</div>
+    </section>` : ""}
     ${on ? `<section class="panel" id="p-memoria">
       <h2>${secIc("spark")}Memória da IA</h2>
       <p class="lead">Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.</p>
@@ -4878,6 +4883,50 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>` : ""}
 `;
   }
+  /* 1.183.0 (o dono aprovou o «Manual e recall»): de onde vem a chave do Gemini da busca com fonte. Pelo CorrerIA (a central
+     dele; só aparece quando ele oferece a busca e o Usar com o CorrerIA está ligado aqui), Chave própria (só o fim, ••••1234,
+     volta para a tela) ou Desligado. Com a busca valendo, a conferência de recall do mês (desligada de início). */
+  const BUSCA_OPC = [["correria", "Pelo CorrerIA", "flash"], ["propria", "Chave própria", "user"], ["desligado", "Desligado", "close"]];
+  function buscaPanel() {
+    const b = S.busca || {}, esc0 = b.escolha || "desligado";
+    const opcs = BUSCA_OPC.filter(([k]) => k !== "correria" || b.central || esc0 === "correria");
+    const seg = `<div class="seg agrupar-seg busca-seg" role="group" aria-label="De onde vem a chave do Gemini" style="--n:${opcs.length}">${opcs.map(([k, v, i]) => `<button type="button" data-act="busca-modo" data-v="${k}" aria-pressed="${esc0 === k}">${ic(i, "sm")}<span>${v}</span></button>`).join("")}</div>`;
+    let sub = "";
+    if (esc0 === "correria") sub = b.central ? `<p class="muted busca-nota">A chave do Gemini fica no CorrerIA: o pedido vai a ele, com a chave do InventarIA.</p>` : `<p class="muted busca-nota">${esc(b.motivo || "")}</p>`;
+    else if (esc0 === "propria") {
+      sub = b.chave
+        ? `<ul class="opts"><li><div class="ot"><b id="busca-chave-h">${oti("user")}Chave do Gemini</b><span data-slot="busca-chave">${esc(b.chave)}</span></div>
+            <div class="oa"><button type="button" class="btn sm danger" data-act="busca-chave-apagar">${ic("trash", "sm")}Apagar</button></div></li></ul>`
+        : `<ol class="busca-passos"><li>Abra <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a> e entre com a sua conta Google.</li>
+            <li>Toque em <b>Create API key</b> (Criar chave de API) e copie a chave.</li><li>Cole aqui e toque em <b>Salvar</b>. A chave fica só neste app; aqui aparece só o fim dela.</li></ol>
+          <div class="busca-chave"><input type="password" class="input" data-busca-chave autocomplete="off" spellcheck="false" aria-label="Chave do Gemini" placeholder="Cole a chave do Gemini">
+            <button type="button" class="btn primary" data-act="busca-chave-salvar">${ic("check")}Salvar</button></div>`;
+    }
+    const recall = b.modo && b.modo !== "desligado" ? `<ul class="opts"><li${b.recall_mensal ? ' class="tem-sub"' : ""}><div class="ot"><b id="recall-h">${oti("alert")}Conferir recalls todo mês</b><span>Os itens com marca e modelo, sem passar do limite do mês.</span></div>
+        <div class="oa">${switchHtml("recall-on", !!b.recall_mensal, "recall-h")}</div></li>
+        ${b.recall_mensal ? `<li class="sub"><div class="sub-box"><div class="field"><label for="recall-max">${oti("calendar")}Até</label><select id="recall-max" class="select" data-input="recall-max">${[5, 10, 20, 50].map((n) => `<option value="${n}"${n === b.recall_max ? " selected" : ""}>${n} itens por mês</option>`).join("")}</select></div>
+          <p class="muted busca-nota" data-slot="recall-mes">${b.recall_mes ? `${plural(b.recall_mes, "busca", "buscas")} este mês.` : "Nenhuma busca este mês ainda."}</p></div></li>` : ""}</ul>` : "";
+    return seg + sub + recall;
+  }
+  function paintBusca() {
+    const slot = $('#view [data-slot="busca-panel"]');
+    if (slot) slot.innerHTML = buscaPanel();
+  }
+  async function saveBusca(fazer, msg) {
+    try {
+      await fazer();
+      S.busca = await API.get("api/busca");
+      paintBusca(); // só o cartão: a tela fica onde estava
+      if (msg) toast(msg(S.busca));
+      return true;
+    } catch (e) { fail(e); paintBusca(); return false; }
+  }
+  const BUSCA_TXT = { correria: "Busca com fonte pelo CorrerIA", propria: "Busca com fonte pela chave própria", desligado: "Busca com fonte desligada" };
+  async function salvarChave() {
+    const inp = $("#view [data-busca-chave]"), k = inp ? inp.value.trim() : "";
+    if (!k) { toast("Cole a chave do Gemini."); if (inp) inp.focus(); return; }
+    await saveBusca(() => API.post("api/busca/chave", { chave: k }), () => "Chave do Gemini salva");
+  }
   // CorrerIA (o WhatsApp e qualquer IA com MCP) usa as ferramentas do servidor (ferramentas.py),
   // sem a IA daqui: não depende do Usar IA. A linha diz quem usou por último (o cliente do último pedido) e quando.
   function correriaUsoTxt() {
@@ -4889,7 +4938,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
 
   // -- uso da IA (igual ao do EconomIA): hoje, 7 dias e o mês, gráfico por dia e as últimas chamadas
   let usageData = null, usageSel = null;
-  const USAGE_KIND = { foto: "Digitalizar com IA", identificar: "Identificar item", catalogo: "Catalogar itens", busca: "Buscar foto na internet", parecer: "Avaliar com IA", mercado: "Preço de mercado", fala: "Falar", novidades: "Novidades", triagem: "Escolher equipamentos", chat: "Conversar", recursos: "Recursos", apps: "Encontrar apps" };
+  const USAGE_KIND = { foto: "Digitalizar com IA", identificar: "Identificar item", catalogo: "Catalogar itens", busca: "Buscar foto na internet", parecer: "Avaliar com IA", mercado: "Preço de mercado", fala: "Falar", novidades: "Novidades", triagem: "Escolher equipamentos", chat: "Conversar", recursos: "Recursos", apps: "Encontrar apps", manual: "Manual e recall" };
   const USAGE_RES = { ok: "", cota: "cota excedida", formato: "fora do formato", sem_busca: "sem busca na web", erro: "erro" };
   const WEEKDAY = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -6022,6 +6071,73 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // servidor se a ficha fechar, e o resultado fica guardado.
   // -- Recursos (1.54.0): a IA diz o que o equipamento tem (funções, modos, conexões), em Eletrônicos, Utilidades e Veículos,
   // só com a IA ligada. Fica guardado no servidor até o item mudar; Ver de novo pergunta outra vez.
+  // -- Manual e recall (1.183.0): a busca com fonte (o Gemini com a busca do Google) acha o manual oficial e os recalls no
+  // Brasil de um item da casa ou de um bem com a marca e o modelo, com as fontes. A resposta fica 30 dias no servidor (por marca
+  // e modelo); «Guardar o link do manual» grava na ficha só com o toque (nada é guardado sozinho).
+  const buscaOn = () => aiOn() && !!S.busca && S.busca.modo !== "desligado";
+  const manualOn = (it) => buscaOn() && !isCons(it.room);
+  const IMAN = { id: null, st: null, gen: 0 };
+  const linkFora = (url, txt, icone = "") => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icone ? ic(icone, "sm") : ""}${esc(txt || siteOf(url))}</a>`;
+  function itemManualHtml(it) {
+    const head = `<h3 class="inews-h">${ic("book")}Manual e recall</h3>`;
+    if (!(it.brand && it.model)) return `${head}<p class="muted">Escreva a marca e o modelo no Editar para achar o manual oficial e os recalls no Brasil.</p>`;
+    const btn = (icone, rot, novo) => `<button type="button" class="btn" data-act="item-manual"${novo ? ' data-novo="1"' : ""} data-id="${esc(it.id)}">${ic(icone)}${rot}</button>`;
+    const tirar = it.manual ? `<button type="button" class="btn" data-act="item-manual-tirar" data-id="${esc(it.id)}">${ic("close")}Tirar o link</button>` : "";
+    const st = IMAN.id === it.id ? IMAN.st : null;
+    if (!st) return `${head}<p class="muted">O manual oficial e os recalls no Brasil, com as fontes.</p><div class="inews-acts">${btn("search", "Manual e recall")}${tirar}</div>`;
+    if (st.busy) return `${head}<div class="wbusy"><span class="spin"></span><p><b>Procurando o manual e os recalls…</b><span>Pode levar até um minuto.</span></p></div>`;
+    if (st.error) return `${head}<p class="formerr">${esc(st.error)}</p><div class="inews-acts">${btn("refresh", "Buscar de novo", true)}${tirar}</div>`;
+    const r = st.r || {}, rec = r.recall || {}, man = r.manual;
+    const guardado = !!(man && it.manual && it.manual.url === man.url);
+    const recTxt = rec.ha ? `<b>Recall:</b> ${esc(rec.resumo || "há um aviso de recall deste modelo.")}${rec.url ? ` ${linkFora(rec.url, "Ver o aviso")}` : ""}`
+      : rec.ha === false ? "Nenhum recall deste modelo no Brasil." : "A busca não disse se há recall deste modelo.";
+    return `${head}${r.resumo ? `<p class="man-resumo">${esc(r.resumo)}</p>` : ""}
+      <p class="man-rec${rec.ha ? " ruim" : ""}">${ic(rec.ha ? "alert" : "check", "sm")}<span>${recTxt}</span></p>
+      ${man ? `<div class="man-link">${linkFora(man.url, man.titulo, "file")}${guardado ? `<span class="pill">Guardado na ficha</span>`
+        : `<button type="button" class="btn sm" data-act="item-manual-guardar" data-id="${esc(it.id)}">${ic("check", "sm")}Guardar o link do manual</button>`}</div>`
+        : `<p class="muted">Nenhum manual oficial apareceu na busca.</p>`}
+      ${(r.fontes || []).length ? `<p class="man-fontes-h">Fontes</p><ul class="man-fontes">${r.fontes.map((f) => `<li>${linkFora(f.url, f.titulo)}</li>`).join("")}</ul>` : ""}
+      <p class="muted news-foot">Pelo Gemini com a busca do Google, ${esc(whenShort(st.em))}${st.cache ? " (guardado)" : ""}.</p>
+      <div class="inews-acts">${btn("refresh", "Buscar de novo", true)}${tirar}</div>`;
+  }
+  function paintItemManual() {
+    const slot = sheet && sheet.itemId === IMAN.id && $('[data-slot="item-manual"]', sheet.dlg);
+    const it = IMAN.id && D.itemById.get(IMAN.id);
+    if (slot && it) slot.innerHTML = itemManualHtml(it);
+  }
+  function loadItemManual(it) {
+    if (IMAN.id === it.id) { paintItemManual(); return; } // a ficha foi redesenhada: fica como estava
+    const my = ++IMAN.gen;
+    Object.assign(IMAN, { id: it.id, st: null });
+    paintItemManual();
+    if (!(it.brand && it.model)) return;
+    API.get(`api/manual?item=${encodeURIComponent(it.id)}`).then((r) => {
+      if (my !== IMAN.gen || !r || !r.r) return;
+      IMAN.st = r;
+      paintItemManual();
+    }).catch(() => {});
+  }
+  async function searchItemManual(it, novo) {
+    const my = ++IMAN.gen;
+    Object.assign(IMAN, { id: it.id, st: { busy: true } });
+    paintItemManual();
+    let st;
+    try { st = await API.post("api/manual", { item: it.id, de_novo: !!novo }); }
+    catch (e) { st = { error: e.message }; }
+    if (my !== IMAN.gen) return;
+    IMAN.st = st;
+    paintItemManual();
+  }
+  async function guardarManual(it, tirar) {
+    const m = IMAN.id === it.id && IMAN.st && IMAN.st.r && IMAN.st.r.manual;
+    if (!tirar && !m) return;
+    try {
+      const res = await API.post("api/manual/guardar", tirar ? { item: it.id, url: "" } : { item: it.id, url: m.url, titulo: m.titulo });
+      setRev(res.rev); upsertItem(res.item); derive();
+      refreshAll();
+      toast(tirar ? "Link do manual tirado da ficha." : "Link do manual guardado na ficha.");
+    } catch (e) { fail(e); }
+  }
   const REC_CATS = "eletronicos utilidades veiculos".split(" ");
   const FIXED_CATS = REC_CATS;
   const recOn = (it) => aiOn() && REC_CATS.includes(it.cat);
@@ -6503,8 +6619,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       sheet = openDialog({ cls: "sheet", html, routed: true, label: it.name });
       sheet.itemId = it.id;
       sheet.onRouteClose = leaveItem;
-      sheet.onClose = () => { sheet = null; stopItemNews(); INEWS.id = null; stopItemRec(); IREC.id = null; stopItemPar(); IPAR.id = null; stopItemMerc(); IMERC.id = null; };
+      sheet.onClose = () => { sheet = null; stopItemNews(); INEWS.id = null; stopItemRec(); IREC.id = null; stopItemPar(); IPAR.id = null; stopItemMerc(); IMERC.id = null; IMAN.gen++; IMAN.id = null; };
     }
+    if (manualOn(it)) loadItemManual(it);
     if (recOn(it)) loadItemRec(it);
     if (mercOn(it)) loadItemMerc(it);
     if (it.fipe && isBens(it.room)) loadItemFipe(it);
@@ -7024,6 +7141,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
               : `<dt>Categoria</dt><dd><a tabindex="-1" href="#/buscar?cat=${esc(CAT[it.cat] ? it.cat : "outros")}&amp;ord=val"><span class="rnm">${esc(CAT[it.cat] || "Outros")}</span></a></dd>
           <dt>Quantidade</dt><dd>${esc(qtyLabel(it.qty))}</dd>`}
           ${room.kind !== "consumiveis" && garTxt(it) ? `<dt>Garantia até</dt><dd data-slot="garantia"${garDias(it) < 0 ? ' class="fim"' : ""}>${esc(garTxt(it))}</dd>` : ""}
+${manualOn(it) && (it.brand || it.model) ? `<dt>Marca e modelo</dt><dd data-slot="marca-modelo">${esc([it.brand, it.model].filter(Boolean).join(" · "))}</dd>` : ""}
+${manualOn(it) && it.manual ? `<dt>Manual</dt><dd data-slot="manual">${linkFora(it.manual.url, it.manual.titulo, "file")}</dd>` : ""}
 ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${esc(it.fipe)} · ${esc(String(it.fipeYear || ""))}</dd>` : ""}
           <dt>Origem</dt><dd>${esc(SOURCES[it.source] || "Cadastro manual")}</dd>
         </dl>
@@ -7046,6 +7165,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <h3 class="inews-h">${ic("receipt")}Compras no EconomIA</h3><p class="help motivo">${esc(S.motivos.compras)}</p></div>` : ""}
         ${parOn(it) ? `<div class="inews ipar" data-slot="item-par" aria-live="polite">${itemParHtml(it)}</div>` : ""}
         ${mercOn(it) ? `<div class="inews imerc" data-slot="item-merc" aria-live="polite">${itemMercHtml(it)}</div>` : ""}
+        ${manualOn(it) ? `<div class="inews iman" data-slot="item-manual" aria-live="polite">${itemManualHtml(it)}</div>` : ""}
         ${recOn(it) ? `<div class="inews irec" data-slot="item-rec" aria-live="polite">${itemRecHtml(it)}</div>` : ""}
         ${newsOn() && it.cat === "eletronicos" ? `<div class="inews" data-slot="item-news" aria-live="polite">${itemNewsHtml(it)}</div>` : ""}
       </div>
@@ -7266,6 +7386,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       usedIn: usadoIds(from), // 1.88.0: onde se usa (Consumíveis por cômodo); 1.91.0: um ou vários
       flag: from.flag || "", photos: [...(from.photos || photos || [])], photoSrc: { ...(from.photoSrc || {}) },
       warranty: garBr(from.warranty), // 1.113.0: a Garantia até, DD/MM/AAAA
+      brand: from.brand || "", model: from.model || "", // 1.183.0: a marca e o modelo (o Manual e recall)
       fipe: from.fipe ? `${from.fipe} ${from.fipeYear || ""}`.trim() : "", // 1.114.0: o código da Tabela FIPE e o ano (um veículo)
       source: item ? item.source || "manual" : dup ? dup.source || "manual" : "manual",
       dirty: !!(dup || (photos && photos.length)), busy: false, uploading: 0, aiBusy: false, hint: "",
@@ -7350,6 +7471,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             ${cons || !garOn() ? "" : `<div class="field dobravel${F.warranty ? "" : " shut"}" data-lembra="nao" data-f="warranty" id="f-gar-f"><span class="lbl" id="f-gar-l">Garantia até</span>
               <div class="chips grid" role="radiogroup" aria-labelledby="f-gar-l">${GARANTIAS.map(([v, t, i]) => `<label class="chip"${v === "outra" ? " data-gar-outra" : ""}><input type="radio" name="garEsc" value="${v}">${ic(i, "sm")}<span${v === "outra" ? " data-gar-l" : ""}>${t}</span></label>`).join("")}</div>
               <div data-gar-cal hidden></div><input type="hidden" id="f-gar" name="warranty" value="${esc(F.warranty)}"><p class="err" data-err="warranty" hidden></p></div>`}
+            ${cons || !buscaOn() ? "" : `<div class="field dobravel${F.brand || F.model ? "" : " shut"}" data-lembra="nao" data-f="marca" id="f-marca-f"><span class="lbl" id="f-marca-l">Marca e modelo</span>
+              <div class="row2"><div class="field"><label for="f-brand">Marca</label><input id="f-brand" class="input" name="brand" maxlength="60" autocomplete="off" value="${esc(F.brand)}" placeholder="Ex.: Marca X"></div>
+                <div class="field"><label for="f-model">Modelo</label><input id="f-model" class="input" name="model" maxlength="60" autocomplete="off" value="${esc(F.model)}" placeholder="Ex.: AB123"></div></div>
+              <p class="help">Para o Manual e recall. Nunca o número de série ou o IMEI.</p><p class="err" data-err="brand" hidden></p></div>`}
             ${cons || !anxOn() ? "" : `<div class="field dobravel anx-form${(item && (item.anexos || []).length) ? "" : " shut"}" data-lembra="nao" data-f="anexos"><span class="lbl" id="f-anx-l">${oti("clip")}Anexos</span>
               ${F.id ? `<div data-anexos="${esc(F.id)}">${anexosMiolo(D.itemById.get(F.id) || item)}</div>` : `<div data-slot="anx-novos">${anxNovosHtml()}</div>`}</div>`}
             <div class="field dobravel${F.flag ? "" : " shut"}" data-lembra="nao" data-f="flag"><span class="lbl" id="f-flag-l">Observação</span><textarea id="f-flag" class="input grow" rows="1" name="flag" maxlength="200" aria-labelledby="f-flag-l" placeholder="Algo para lembrar sobre este item">${esc(F.flag)}</textarea></div>
@@ -7570,6 +7695,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const zone = cons ? "" : zonesOn() ? F.zone.trim() : item && F.room === item.room ? item.zone || "" : "";
       const body = { name, details: F.details.trim(), room: F.room, zone, cat: F.cat || "outros", qty: F.qty.trim() || "1", value, photos: F.photos, photoSrc: F.photoSrc, flag: F.flag.trim(), source: F.source };
       if (!cons && garOn()) body.warranty = gar; // 1.124.0: desligada, a data gravada fica como está
+      if (!cons && buscaOn()) { body.brand = F.brand.trim(); body.model = F.model.trim(); } // 1.183.0: desligada, as gravadas ficam
       if (bem) {
         const fp = F.cat === "veiculos" ? String(F.fipe || "").trim() : "";
         if (fp && !/\d{6}\s*-?\s*\d(?!\d).*(19[5-9]\d|20\d\d)/.test(fp)) { $("#f-fipe-f", dlg).classList.remove("shut"); fieldErr("fipe", "O código e o ano, como 005340-6 2014."); form.fipe.focus(); return; }
@@ -7590,7 +7716,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           const s = slot("anx-novos"); if (s) s.innerHTML = anxNovosHtml();
         }
         if (again) {
-          Object.assign(F, { name: "", details: "", qty: "1", value: "", flag: "", warranty: "", fipe: "", photos: [], photoSrc: {}, source: "manual", hint: "", dirty: false });
+          Object.assign(F, { name: "", details: "", qty: "1", value: "", flag: "", warranty: "", fipe: "", brand: "", model: "", photos: [], photoSrc: {}, source: "manual", hint: "", dirty: false });
           fill(); renderPhotos();
           const corpo = $(".dlg-b", dlg); if (corpo) corpo.scrollTop = 0;
           form.name.focus();
@@ -9098,6 +9224,16 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-news": if (item) searchItemNews(item); break;
       case "item-news-del": if (item) dismissNews(item); break;
       case "item-rec": if (item) searchItemRec(item); break;
+      case "item-manual": if (item) searchItemManual(item, b.dataset.novo === "1"); break;
+      case "item-manual-guardar": if (item) guardarManual(item, false); break;
+      case "item-manual-tirar": if (item) guardarManual(item, true); break;
+      case "busca-modo": if (b.getAttribute("aria-pressed") !== "true") saveBusca(() => API.put("api/settings", { busca: b.dataset.v }), (x) => BUSCA_TXT[x.escolha]); break;
+      case "busca-chave-salvar": salvarChave(); break;
+      case "busca-chave-apagar": {
+        confirmBox({ title: "Apagar a chave do Gemini?", body: "A busca com fonte fica desligada até você colar outra.", ok: "Apagar", danger: true })
+          .then((ok) => { if (ok) saveBusca(() => API.del("api/busca/chave"), () => "Chave do Gemini apagada"); });
+        break;
+      }
       case "item-par": if (item) avaliarItem(item); break;
       case "item-merc": if (item) searchItemMerc(item); break;
       case "item-rec-del": if (item) dismissRec(item); break;
@@ -9334,6 +9470,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       catch (er) { fail(er); }
     }
     else if (k === "news-every") saveNews({ news_every: +t.value }, `Conferir a cada ${+t.value} dias`);
+    else if (k === "recall-on") saveBusca(() => API.put("api/settings", { recall_mensal: t.checked }), (x) => (x.recall_mensal ? "Conferir recalls todo mês ligado" : "Conferir recalls todo mês desligado"));
+    else if (k === "recall-max") saveBusca(() => API.put("api/settings", { recall_max: +t.value }), (x) => `Até ${x.recall_max} itens por mês`);
     else if (k === "news-hora") saveNews({ news_hora: t.value }, `Conferir às ${t.value}`);
     else if (k === "app-considerar") considerarApp(t);
     else if (k === "news-pc") { if (await saveNews({ news_pc: t.checked }, t.checked ? "Apps do computador nas novidades" : "Apps do computador desligados") && t.checked) loadAppsDet(); }
@@ -9352,6 +9490,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         await API.put("api/settings", { [key]: on });
         S.settings[key] = on;
         aiCache.at = 0;
+        if (key === "ai" || key === "correria") S.busca = await API.get("api/busca").catch(() => S.busca); // 1.183.0: a busca com fonte depende das duas
         if (key === "bens" || key === "deprec" || key === "itens" || key === "consumiveis") derive(); // os bens (ou o valor de hoje) entram ou saem de tudo (patrimônio, busca, gráficos, relatório)
         renderView(false);
         toast(key === "ai" ? (on ? "IA ligada" : "IA desligada")
@@ -9370,6 +9509,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       } catch (er) { t.checked = !on; fail(er); }
       finally { t.disabled = false; }
     }
+  });
+  // 1.183.0: o Enter na chave do Gemini salva
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.isComposing && e.target.matches && e.target.matches("[data-busca-chave]")) { e.preventDefault(); salvarChave(); }
   });
   // 1.53.0: a text of one line in a box that shows all of it (textarea.grow): Enter doesn't break the line; inside a form
   // it sends the form, as the field of one line did (a field with its own Enter, like the hint for the AI, goes first)

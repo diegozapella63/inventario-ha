@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.183.0
+
+- **Manual e recall** na ficha de um item da casa ou de um bem com marca e modelo (o campo novo **Marca e modelo** do Editar): o Gemini, com a busca do Google, acha o manual oficial e os recalls desse modelo no Brasil e mostra uma resposta curta, com as fontes. **Guardar o link do manual** grava o link na ficha, só com o seu toque.
+- Em Mais › Configurações › Integrações, o cartão **Busca com fonte (Gemini)**: **Pelo CorrerIA** (a chave do Gemini fica nele), **Chave própria** (com os passos para criar a chave; aqui aparece só o fim dela) ou **Desligado**.
+- Só a marca, o modelo e a categoria saem do app: nunca o número de série, o IMEI, o telefone, o cômodo, o valor ou quem cadastrou. A marca e o modelo não aceitam número de série nem IMEI.
+- A resposta de cada marca e modelo fica guardada 30 dias, e cada busca conta no **Uso da IA**.
+- **Conferir recalls todo mês** (desligado de início): o app confere os itens com marca e modelo, até o limite do mês que você escolher, e o CorrerIA fica sabendo quantos itens têm recall aberto.
+
 ## 1.182.0
 
 - **Gráficos** mostra primeiro o que pede uma ação (o que acaba, as garantias, os amados × odiados e a depreciação) e, depois do patrimônio mês a mês, um bloco **Onde está o valor**, fechado de início, com os cômodos, as categorias, os itens mais valiosos e os bens. Toque no título para abrir; o aparelho lembra.

@@ -1252,6 +1252,21 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .rec-list b { font-weight: 600; }
 .rec-list span { color: var(--muted); font-size: 14.5px; line-height: 1.4; }
 .rec-src { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+/* 1.183.0: o Manual e recall na ficha e a chave do Gemini nas Integrações (Busca com fonte) */
+.man-resumo { margin: 10px 0 0; line-height: 1.45; }
+.man-rec { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: 14.5px; line-height: 1.4; }
+.man-rec > .ic { flex: none; margin-top: 2px; color: var(--ok); }
+.man-rec.ruim { color: var(--danger); }
+.man-rec.ruim > .ic { color: var(--danger); }
+.man-link { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 12px 0 0; }
+.man-link a, .man-fontes a, dd[data-slot="manual"] a { overflow-wrap: anywhere; }
+.man-link a > .ic, dd[data-slot="manual"] a > .ic { margin-right: 6px; vertical-align: -2px; }
+.man-fontes-h { margin: 14px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.man-fontes { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.busca-nota { margin: 12px 0 0; font-size: 14.5px; line-height: 1.4; }
+.busca-passos { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.4; }
+.busca-chave { display: flex; gap: 8px; margin: 12px 0 0; }
+.busca-chave > .input { flex: 1; min-width: 0; }
 /* 1.103.0: o Parecer da IA de um consumível */
 .par { display: grid; gap: 10px; margin: 10px 0 12px; }
 .par-nota { display: inline-flex; align-items: center; gap: 2px; color: color-mix(in srgb, var(--muted) 55%, transparent); }

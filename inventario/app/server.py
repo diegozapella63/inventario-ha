@@ -51,6 +51,7 @@ import memoria_ia
 import seguranca
 import relatorio
 import graficos
+import busca
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -88,6 +89,8 @@ MEMORIA_APP_ARQ = os.environ.get("INV_MEMORIA") or os.path.join(os.path.dirname(
 # o da CronologIA (1.174.0): a tela dela no navegador e o espelho (as manutenções e as rotinas que ela leva às listas do
 # ResolvIA, com o calendário e o evento de lá, CronologIA 1.183.0), para a ficha abrir o Editar de lá
 CRONOLOGIA_ARQ = os.environ.get("INV_CRONOLOGIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "cronologia", "integracao.json")
+# o central.json do CorrerIA (1.183.0): a central da chave do Gemini, sem segredo; com o `buscar`, a busca com fonte vai por ele
+CENTRAL_ARQ = os.environ.get("INV_CENTRAL") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "correria", "central.json")
 MEDIA_ROOT = os.environ.get("INV_MEDIA", "/media")
 PORT = int(os.environ.get("INV_PORT", "8099"))
 ALLOWED_IPS = {ip.strip() for ip in os.environ.get("INV_ALLOW", "172.30.32.2").split(",") if ip.strip()}
@@ -1034,6 +1037,12 @@ class Store:
                 it["qty"], it["value"] = "1", 0
         elif clean_warranty(body.get("warranty")):  # 1.113.0: a Garantia até (os itens da casa e os bens)
             it["warranty"] = clean_warranty(body["warranty"])
+        if room.get("kind") != "consumiveis":  # 1.183.0: a marca e o modelo (o Manual e recall); o manual guardado volta no Desfazer
+            for k, campo in (("brand", "A marca"), ("model", "O modelo")):
+                if marca_modelo(body.get(k), campo):
+                    it[k] = marca_modelo(body[k], campo)
+            if restore and clean_manual(body.get("manual")):
+                it["manual"] = clean_manual(body["manual"])
         if room.get("kind") != "consumiveis" and clean_sale(body.get("sale")):  # 1.115.0: à venda (um consumível não)
             it["sale"] = clean_sale(body["sale"], body["sale"] if restore else None)
         if room.get("kind") != "consumiveis" and it["cat"] == "veiculos" and body.get("fipe"):  # 1.114.0: a Tabela FIPE de um veículo
@@ -1169,6 +1178,18 @@ class Store:
                     new["warranty"] = clean_warranty(body["warranty"])
                 else:
                     new.pop("warranty", None)
+            if cons:  # 1.183.0: um consumível não tem marca, modelo nem manual
+                new.pop("brand", None), new.pop("model", None), new.pop("manual", None)
+            else:
+                for k, campo in (("brand", "A marca"), ("model", "O modelo")):
+                    if k in body:
+                        v = marca_modelo(body[k], campo)
+                        if v:
+                            new[k] = v
+                        else:
+                            new.pop(k, None)
+                if busca.chave_de(new.get("brand"), new.get("model")) != busca.chave_de(it.get("brand"), it.get("model")):
+                    new.pop("manual", None)  # o manual guardado era da marca e do modelo de antes
             if cons or new.get("cat") != "veiculos":  # 1.114.0: a Tabela FIPE é só de um veículo
                 new.pop("fipe", None), new.pop("fipeYear", None)
             elif "fipe" in body:
@@ -3074,7 +3095,7 @@ def news_para() -> list[str]:
 USAGE_LOCK = threading.Lock()
 USAGE_DAYS = 120
 USAGE_SENSOR = "sensor.inventaria_ia_hoje"
-USAGE_KINDS = ("foto", "catalogo", "busca", "fala")  # Preencher com IA, Catalogar itens, Buscar foto na internet, Falar
+USAGE_KINDS = ("foto", "catalogo", "busca", "fala", "manual")  # Preencher com IA, Catalogar itens, Buscar foto na internet, Falar, Manual e recall
 _usage_sensor = {"day": None, "checked": 0.0}
 
 
@@ -8099,6 +8120,7 @@ def r_data(h, query):
                 # 1.153.0: o MemorIA oferece as anotações (o cartão aparece) e o painel dele (o toque abre o bloco lá)
                 "memoria": memoria_info() is not None, "memoria_painel": memoria_painel(), "memoria_tela": memoria_tela(),
                 "correria_uso": correria_uso() if correria_enabled() else None,
+                "busca": busca_info(),  # 1.183.0: a busca com fonte (o Manual e recall)
                 "features": {"ai": bool(SUPERVISOR_TOKEN) or AI_MOCK, "share": share_available()}})
     h.send_json(out)
 
@@ -8523,6 +8545,20 @@ def aplicar_ajustes(body) -> dict:
         if not isinstance(v, list) or len(v) > 50 or not all(isinstance(x, str) and PERSON_RE.fullmatch(x) for x in v):
             raise ApiError(400, "Escolha quem recebe entre as pessoas da casa.")
         upd["news_para"] = list(dict.fromkeys(v))
+    if "busca" in body:  # 1.183.0: de onde vem a chave do Gemini da busca com fonte
+        if body["busca"] not in BUSCA_MODOS:
+            raise ApiError(400, "Escolha Pelo CorrerIA, Chave própria ou Desligado.")
+        if body["busca"] == "correria" and not busca_central():
+            raise ApiError(409, BUSCA_SEM_CENTRAL)
+        upd["busca"] = body["busca"]
+    if "recall_mensal" in body:
+        if not isinstance(body["recall_mensal"], bool):
+            raise ApiError(400, "Use verdadeiro ou falso nesta opção.")
+        upd["recall_mensal"] = body["recall_mensal"]
+    if "recall_max" in body:
+        if isinstance(body["recall_max"], bool) or body["recall_max"] not in RECALL_MAX:
+            raise ApiError(400, "Escolha quantos itens por mês: 5, 10, 20 ou 50.")
+        upd["recall_max"] = int(body["recall_max"])
     if "accent" in body:
         if body["accent"] not in ACCENTS:
             raise ApiError(400, "Escolha uma das cores do app.")
@@ -8581,6 +8617,7 @@ def graficos_ctx(hoje=None) -> dict:
         "deprec": graficos.depreciacao([i for i in pat if bens_room and i.get("room") == bens_room["id"]], hoje=hoje, valor_hoje=valor_hoje,
                                        taxa_de=lambda it: taxas.get(it.get("cat") or "outros", 10)) if taxas and bens_room else None,
         "consumo": graficos.consumo([i for i in todos if not i.get("archived")], hoje) if cons_on else None,
+        "recalls": busca.recalls([i for i in pat if i.get("model")], busca_estado()) if recall_mensal() else None,  # 1.183.0
     }
 
 
@@ -8609,6 +8646,257 @@ def indicadores_talvez() -> None:
         return
     _indicadores_em[0] = agora
     threading.Thread(target=indicadores_registrar, daemon=True).start()
+
+
+# ---- 1.183.0 (o dono aprovou o «Manual e recall»: o Gemini com a busca do Google, para a resposta de hoje vir com as fontes):
+# a busca com fonte (busca.py). A chave vem do CorrerIA (a central dele, share/correria/central.json, com o Usar com o CorrerIA
+# ligado aqui) ou é a chave própria (/data/gemini.key, 600; na tela só ••••1234). Daqui só saem a marca, o modelo e a categoria.
+# A resposta fica 30 dias por marca e modelo em /data/busca.json, com as conferências de recall de cada mês (desligadas de início).
+GEMINI_KEY_ARQ = os.path.join(DATA_DIR, "gemini.key")
+BUSCA_ARQ = os.path.join(DATA_DIR, "busca.json")
+GEMINI_BASE = os.environ.get("INV_GEMINI_URL") or busca.GEMINI_URL
+GEMINI_MODELO = os.environ.get("INV_GEMINI_MODELO") or busca.MODELO_PADRAO
+BUSCA_MODOS = ("correria", "propria", "desligado")
+RECALL_MAX = (5, 10, 20, 50)
+RECALL_TICK = 3600
+BUSCA_LOCK = threading.Lock()
+BUSCA_SEM_CENTRAL = "O CorrerIA não oferece a busca agora: ligue o Usar com o CorrerIA aqui e a central do Gemini no CorrerIA."
+_recall_dia = [""]
+
+
+def marca_modelo(v, campo: str) -> str:
+    """A marca ou o modelo do item: uma linha, até 60 letras; nunca um número de série, um IMEI ou um telefone."""
+    if busca.proibido(v):
+        raise ApiError(400, f"{campo} não pode ter número de série, IMEI ou telefone.")
+    return busca.limpo(v)
+
+
+def clean_manual(v) -> dict | None:
+    """O link do manual guardado no item ({url, titulo, em}), só http ou https."""
+    if not isinstance(v, dict):
+        return None
+    url = str(v.get("url") or "").strip()
+    if not re.fullmatch(r"https?://[^\s<>\"']{4,600}", url):
+        return None
+    return {"url": url, "titulo": " ".join(str(v.get("titulo") or "").split())[:160] or busca.site_de(url), "em": str(v.get("em") or "")[:40]}
+
+
+def busca_central() -> dict | None:
+    """A central do CorrerIA oferece a busca (e o Usar com o CorrerIA está ligado aqui)?"""
+    return busca.central(CENTRAL_ARQ) if correria_enabled() else None
+
+
+def gemini_chave() -> str:
+    try:
+        with open(GEMINI_KEY_ARQ, encoding="utf-8") as f:
+            k = f.read().strip()
+    except OSError:
+        return ""
+    return k if busca.CHAVE_RE.fullmatch(k) else ""
+
+
+def busca_escolha() -> str:
+    """A escolha (sem escolha: Pelo CorrerIA quando ele oferece; senão, Desligado)."""
+    m = STORE.settings.get("busca")
+    if m in BUSCA_MODOS:
+        return m
+    return "correria" if busca_central() else "desligado"
+
+
+def busca_modo() -> str:
+    """O que vale agora: correria, propria ou desligado (sem a IA, sem a central ou sem a chave, desligado)."""
+    m = busca_escolha()
+    if not ai_enabled() or (m == "correria" and not busca_central()) or (m == "propria" and not gemini_chave()):
+        return "desligado"
+    return m
+
+
+def recall_max() -> int:
+    v = STORE.settings.get("recall_max")
+    return v if v in RECALL_MAX and not isinstance(v, bool) else 10
+
+
+def recall_mensal() -> bool:
+    return STORE.settings.get("recall_mensal") is True and busca_modo() != "desligado"
+
+
+def busca_estado() -> dict:
+    e = read_json_ok(BUSCA_ARQ, {})
+    return e if isinstance(e, dict) else {}
+
+
+def busca_info() -> dict:
+    """Para a tela: o que vale, a escolha, se a central oferece, o fim da chave própria e a conferência do mês."""
+    k, esc = gemini_chave(), busca_escolha()
+    mes = news_today().isoformat()[:7]
+    return {"modo": busca_modo(), "escolha": esc, "central": busca_central() is not None, "chave": f"••••{k[-4:]}" if k else "",
+            "motivo": BUSCA_SEM_CENTRAL if esc == "correria" and not busca_central() else "",
+            "recall_mensal": STORE.settings.get("recall_mensal") is True, "recall_max": recall_max(),
+            "recall_mes": int(((busca_estado().get("meses") or {}).get(mes)) or 0)}
+
+
+def busca_categoria(it: dict) -> str:
+    with STORE.lock:
+        room = STORE.room(it.get("room")) or {}
+        if room.get("kind") == "bens":
+            return {"imoveis": "Imóvel", "veiculos": "Veículo"}.get(it.get("cat"), "Bem")
+        return STORE.cat_map().get(it.get("cat")) or ""
+
+
+def buscar_manual(it: dict, de_novo: bool = False) -> dict:
+    """O Manual e recall de um item: a resposta guardada (menos de 30 dias) ou uma busca nova. {em, r, fonte, cache}."""
+    modo = busca_modo()
+    if modo == "desligado":
+        raise ApiError(409, "A busca com fonte está desligada (Configurações › Integrações › Busca com fonte).")
+    marca, modelo = busca.limpo(it.get("brand")), busca.limpo(it.get("model"))
+    k = busca.chave_de(marca, modelo)
+    if not marca or not k:
+        raise ApiError(400, "Escreva a marca e o modelo do item (no Editar) para buscar o manual e os recalls.")
+    agora = datetime.now()
+    if not de_novo:
+        with BUSCA_LOCK:
+            e = busca.do_cache(busca_estado(), k, agora)
+        if e:
+            return {**e, "cache": True}
+    perg, instr = busca.pergunta(marca, modelo, busca_categoria(it), IA_SO_MATERIAL)
+    with AiCall("manual", "Gemini (pelo CorrerIA)" if modo == "correria" else "Gemini (chave própria)", perg + instr) as call:
+        try:
+            raw = (busca.pela_central(busca_central(), CORRERIA.chave(), perg, instr) if modo == "correria"
+                   else busca.pelo_gemini(gemini_chave(), GEMINI_MODELO, perg, instr, GEMINI_BASE))
+        except busca.Erro as e:
+            call.result = "cota" if e.status == 429 else "erro"
+            raise ApiError(e.status, e.msg) from None
+        call.answer(raw["texto"])
+    r = busca.resposta(raw["texto"], raw.get("dados"), raw.get("fontes"))
+    with BUSCA_LOCK:
+        est = busca_estado()
+        e = busca.guardar(est, k, r, modo, agora)
+        write_json_atomic(BUSCA_ARQ, est)
+    return {**e, "cache": False}
+
+
+def busca_item(iid) -> dict:
+    with STORE.lock:
+        it = STORE.item(str(iid or ""))
+        if not it:
+            raise ApiError(404, "Este item não existe mais. Atualize a página.")
+        if STORE.is_cons(it["room"]):
+            raise ApiError(400, "O Manual e recall é dos itens da casa e dos bens.")
+        return json.loads(json.dumps(it))
+
+
+def r_manual_get(h, query):
+    """A resposta guardada do item (sem buscar): {em, r, fonte, cache} ou {r: None}."""
+    it = busca_item((query.get("item") or [""])[0])
+    k = busca.chave_de(it.get("brand"), it.get("model"))
+    with BUSCA_LOCK:
+        e = busca.do_cache(busca_estado(), k, datetime.now()) if k and busca_modo() != "desligado" else None
+    h.send_json({**e, "cache": True} if e else {"r": None})
+
+
+def r_manual_post(h, query):
+    body = h.read_body()
+    h.send_json(buscar_manual(busca_item(body.get("item")), de_novo=body.get("de_novo") is True))
+
+
+def r_manual_guardar(h, query):
+    """«Guardar o link do manual»: só um link que a busca deste item trouxe; url vazia tira."""
+    body = h.read_body()
+    it = busca_item(body.get("item"))
+    url = str(body.get("url") or "").strip()
+    manual = None
+    if url:
+        k = busca.chave_de(it.get("brand"), it.get("model"))
+        with BUSCA_LOCK:
+            e = (busca_estado().get("cache") or {}).get(k) if k else None
+        if not isinstance(e, dict) or url not in busca.links(e.get("r") or {}):
+            raise ApiError(400, "Este link não veio da busca deste item. Busque de novo.")
+        manual = clean_manual({"url": url, "titulo": body.get("titulo"), "em": now_iso()})
+    with STORE.lock:
+        cur = STORE.item(it["id"])
+        if manual:
+            cur["manual"] = manual
+        else:
+            cur.pop("manual", None)
+        cur["updatedAt"] = now_iso()
+        if h.user():
+            cur["updatedBy"] = h.user()
+        STORE.save()
+        h.send_json({"item": cur, "rev": STORE.data["rev"]})
+
+
+def r_busca_get(h, query):
+    h.send_json(busca_info())
+
+
+def r_busca_chave(h, query):
+    """A chave própria do Gemini: só em /data (600); volta só o fim."""
+    k = str(h.read_body().get("chave") or "").strip()
+    if not busca.CHAVE_RE.fullmatch(k):
+        raise ApiError(400, "Cole a chave do Gemini inteira, como ela aparece no Google AI Studio.")
+    os.makedirs(DATA_DIR, exist_ok=True)
+    write_private(GEMINI_KEY_ARQ, k)
+    with STORE.lock:
+        if STORE.settings.get("busca") != "propria":
+            STORE.settings["busca"] = "propria"
+            STORE.save_settings()
+    h.send_json(busca_info())
+
+
+def r_busca_chave_del(h, query):
+    try:
+        os.unlink(GEMINI_KEY_ARQ)
+    except OSError:
+        pass
+    h.send_json(busca_info())
+
+
+def recall_conferir(agora: datetime | None = None) -> int:
+    """A conferência de recall do mês (desligada de início): os itens com marca e modelo cuja resposta passou de 30 dias,
+    até N buscas por mês (as que deram erro também contam). Devolve quantas deram certo."""
+    if not recall_mensal():
+        return 0
+    agora = agora or datetime.now()
+    mes = agora.strftime("%Y-%m")
+    with BUSCA_LOCK:
+        est = busca_estado()
+    feitos = int(((est.get("meses") or {}).get(mes)) or 0)
+    with STORE.lock:
+        _rooms, pat = visible_data(consumiveis=False)
+        pat = json.loads(json.dumps([i for i in pat if i.get("brand") and i.get("model")]))
+    certos = 0
+    for it in busca.a_conferir(pat, est, agora, recall_max() - feitos):
+        with BUSCA_LOCK:
+            est = busca_estado()
+            meses = est.setdefault("meses", {})
+            meses[mes] = int(meses.get(mes) or 0) + 1
+            for velho in sorted(meses)[:-12]:
+                del meses[velho]
+            write_json_atomic(BUSCA_ARQ, est)
+        try:
+            buscar_manual(it, de_novo=True)
+        except ApiError as e:
+            log.info("recall do mês: %s", e.msg)
+            break  # a cota, a chave ou a central: no mês que vem, ou amanhã
+        certos += 1
+    return certos
+
+
+def recall_tick(hoje: str) -> int:
+    """Uma vez por dia: a conferência do mês, se está ligada."""
+    if not recall_mensal() or _recall_dia[0] == hoje:
+        return 0
+    _recall_dia[0] = hoje
+    return recall_conferir()
+
+
+def recall_loop():
+    while True:
+        time.sleep(RECALL_TICK)
+        try:
+            recall_tick(news_today().isoformat())
+        except Exception:  # noqa: BLE001
+            log.exception("recall do mês")
 
 
 def r_relatorio_pdf(h, query):
@@ -9255,6 +9543,12 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("DELETE", r"/api/mercado", r_merc_del),
     ("GET", r"/api/mercado/([a-f0-9]{16})", r_merc_status),
     ("DELETE", r"/api/mercado/([a-f0-9]{16})", r_news_cancel),
+    ("GET", r"/api/manual", r_manual_get),  # 1.183.0: o Manual e recall
+    ("POST", r"/api/manual", r_manual_post),
+    ("POST", r"/api/manual/guardar", r_manual_guardar),
+    ("GET", r"/api/busca", r_busca_get),
+    ("POST", r"/api/busca/chave", r_busca_chave),
+    ("DELETE", r"/api/busca/chave", r_busca_chave_del),
     ("GET", r"/api/recursos", r_rec_get),
     ("GET", r"/api/recursos/todos", r_rec_all_get),  # 1.65.0: Novidades › Eletrônicos
     ("POST", r"/api/recursos", r_rec_start),
@@ -9299,6 +9593,7 @@ def main():
     threading.Thread(target=usage_sensor_loop, daemon=True).start()
     threading.Thread(target=news_auto_loop, daemon=True).start()
     threading.Thread(target=conexao_loop, daemon=True).start()
+    threading.Thread(target=recall_loop, daemon=True).start()  # 1.183.0
     srv = Servidor(("0.0.0.0", PORT), Handler)
     log.info("InventarIA %s ouvindo na porta %d%s", VERSION, PORT, " (modo dev)" if DEV else "")
     try:

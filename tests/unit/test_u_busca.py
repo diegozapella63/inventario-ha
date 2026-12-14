@@ -1,0 +1,466 @@
+"""1.183.0: o Manual e recall (busca.py e o server.py), com a central do CorrerIA e o Gemini de mentira, sem rede. Só itens
+inventados (a Geladeira Marca X modelo AB123); o número de série, o IMEI, o telefone, o cômodo, o valor e quem cadastrou
+nunca chegam ao pedido."""
+from __future__ import annotations
+
+import json
+import os
+import threading
+import unittest
+from datetime import datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
+
+from _boot import UnitBase, server as S
+
+import busca as B
+
+MANUAL = "https://marcax.example/manuais/ab123.pdf"
+AVISO = "https://recall.example/avisos/geladeira-ab123"
+DADOS = {"resumo": "A Marca X publica o manual do AB123 em PDF. Há um recall do lote de 2025.",
+         "manual": {"url": MANUAL, "titulo": "Manual da geladeira AB123"},
+         "recall": {"ha": True, "resumo": "Risco no compressor: a Marca X troca de graça.", "url": AVISO}}
+FONTES = [{"titulo": "marcax.example", "url": MANUAL}, {"titulo": "recall.example", "url": AVISO}]
+CHAVE = "AIzaFalsaDeTeste_0123456789abcdefghijklm"
+
+
+def gemini_ok(texto=None, chunks=True):
+    return {"candidates": [{"content": {"parts": [{"text": texto if texto is not None else "```json\n" + json.dumps(DADOS) + "\n```"}]},
+                            **({"groundingMetadata": {"groundingChunks": [{"web": {"uri": f["url"], "title": f["titulo"]}} for f in FONTES]
+                                                      + [{"retrievedContext": {}}]}} if chunks else {})}]}
+
+
+class Falso:
+    """Um servidor de mentira (a central do CorrerIA ou o Gemini): guarda os pedidos e responde o que o teste pôs na fila."""
+
+    def __init__(self):
+        self.pedidos, self.respostas = [], []
+        dono = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                corpo = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                dono.pedidos.append({"path": self.path, "headers": {k.lower(): v for k, v in self.headers.items()}, "corpo": corpo.decode("utf-8")})
+                st, out = dono.respostas.pop(0) if dono.respostas else (200, {})
+                raw = out if isinstance(out, bytes) else json.dumps(out).encode()
+                self.send_response(st)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        self.t = threading.Thread(target=self.srv.serve_forever, daemon=True)
+        self.t.start()
+
+    def stop(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.t.join(5)
+
+    def tudo(self) -> str:
+        """Tudo o que chegou (o caminho, os cabeçalhos e o corpo), para procurar o que não podia chegar."""
+        return json.dumps(self.pedidos, ensure_ascii=False)
+
+
+class H:
+    """O pedido de mentira para as rotas (read_body, send_json, user)."""
+
+    def __init__(self, body=None, user="Carla"):
+        self.body, self.out, self.st, self._user = body or {}, None, None, user
+
+    def read_body(self):
+        return self.body
+
+    def send_json(self, obj, status=200):
+        self.out, self.st = obj, status
+
+    def user(self):
+        return self._user
+
+
+# ---------------------------------------------------------------------------- o busca.py sozinho
+class Modulo(unittest.TestCase):
+    def test_limpo_e_proibido(self):
+        self.assertEqual(B.limpo("  Marca   X "), "Marca X")
+        self.assertEqual(B.limpo("AB123"), "AB123")
+        for ruim in ("IMEI 111111111111111", "111111111111111", "(00) 90000-0000", "SN ABC123", "serial XK-12", "número de série 12AB", "CPF 1"):
+            self.assertEqual(B.limpo(ruim), "", ruim)
+            self.assertTrue(B.proibido(ruim), ruim)
+        self.assertFalse(B.proibido(""))
+        self.assertFalse(B.proibido("Série 8"), "a linha de um produto não é o número de série")
+        self.assertEqual(len(B.limpo("x" * 99)), 60)
+
+    def test_a_chave_do_cache(self):
+        self.assertEqual(B.chave_de("Marca X", "AB-123"), "marca x|ab123")
+        self.assertEqual(B.chave_de(" Marça  X", "ab 123"), "marca x|ab123", "sem acento, maiúscula nem pontuação")
+        self.assertEqual(B.chave_de("Marca X", ""), "", "sem modelo, sem chave")
+
+    def test_a_pergunta_so_com_marca_modelo_e_categoria(self):
+        p, instr = B.pergunta("Marca X", "AB123", "Utilidades", "GUARDA")
+        self.assertEqual(p, "Marca: Marca X\nModelo: AB123\nCategoria: Utilidades")
+        self.assertTrue(instr.startswith("GUARDA\n") and "Senacon" in instr and '"recall"' in instr)
+        p, _ = B.pergunta("", "AB123 IMEI 111111111111111", "")
+        self.assertEqual(p, "Marca: não informada\nModelo: \nCategoria: não informada", "o que parece IMEI não sai")
+
+    def test_a_resposta_sempre_do_mesmo_jeito(self):
+        r = B.resposta("Aqui está:\n```json\n" + json.dumps(DADOS) + "\n```", None, FONTES + FONTES + [{"titulo": "x", "url": "javascript:alert(1)"}, "lixo"])
+        self.assertEqual(r["manual"], {"url": MANUAL, "titulo": "Manual da geladeira AB123"})
+        self.assertEqual((r["recall"]["ha"], r["recall"]["url"]), (True, AVISO))
+        self.assertEqual([f["url"] for f in r["fontes"]], [MANUAL, AVISO], "sem repetir e só http")
+        self.assertEqual(B.links(r), {MANUAL, AVISO})
+        r = B.resposta("", {"resumo": "Sem recall.", "manual": {"url": "ftp://x"}, "recall": {"ha": False, "resumo": "nada", "url": AVISO}},
+                       [{"title": "", "uri": "https://www.site.example/a"}] * 1 + [{"url": f"https://s{k}.example/"} for k in range(12)])
+        self.assertEqual((r["manual"], r["recall"]), (None, {"ha": False, "resumo": "", "url": ""}))
+        self.assertEqual((r["fontes"][0]["titulo"], len(r["fontes"])), ("site.example", 8))
+        r = B.resposta("Não achei nada sobre este modelo.")
+        self.assertEqual((r["resumo"], r["recall"]["ha"], r["fontes"]), ("Não achei nada sobre este modelo.", None, []))
+        self.assertEqual(B.resposta('{"resumo": "ok", "manual": "x", "recall": 3}')["recall"]["ha"], None)
+        self.assertEqual(B.links({"fontes": ["x", {"url": ""}], "manual": None}), set())
+
+    def test_ler_json(self):
+        self.assertEqual(B.ler_json('lixo {quebrado e depois {"a": 1} fim'), {"a": 1})
+        self.assertIsNone(B.ler_json("[1, 2] sem objeto"))
+        self.assertIsNone(B.ler_json(None))
+
+    def test_a_central(self):
+        arq = os.path.join(S.DATA_DIR, "central-teste.json")
+        os.makedirs(S.DATA_DIR, exist_ok=True)
+        self.assertIsNone(B.central(arq), "sem o arquivo")
+
+        def grava(corpo):
+            with open(arq, "w", encoding="utf-8") as f:
+                f.write(corpo if isinstance(corpo, str) else json.dumps(corpo))
+        for ruim in ("{meio", [], {"versao": 1, "url": "http://correria:8097"}, {"url": "http://c", "buscar": "sim"},
+                     {"url": "http://c", "buscar": {"rota": "/fora"}}, {"url": "correria:8097", "buscar": {"rota": "/api/central/buscar"}}):
+            grava(ruim)
+            self.assertIsNone(B.central(arq), ruim)
+        grava({"versao": 1, "url": "http://correria:8097/", "ip_url": "http://172.30.33.5:8097", "buscar": {"modelo": "gemini-2.5-flash", "rota": "/api/central/buscar"}})
+        self.assertEqual(B.central(arq), {"urls": ["http://correria:8097", "http://172.30.33.5:8097"], "rota": "/api/central/buscar", "modelo": "gemini-2.5-flash"})
+
+    def test_o_cache_e_o_mes(self):
+        agora, est = datetime(2026, 11, 4, 10), {}
+        B.guardar(est, "marca x|ab123", {"recall": {"ha": True}}, "correria", agora - timedelta(days=29))
+        self.assertTrue(B.do_cache(est, "marca x|ab123", agora))
+        self.assertIsNone(B.do_cache(est, "marca x|ab123", agora + timedelta(days=2)), "passou de 30 dias")
+        self.assertIsNone(B.do_cache({"cache": {"k": {"em": "ontem", "r": {}}}}, "k", agora))
+        self.assertIsNone(B.do_cache({"cache": {"k": "lixo"}}, "k", agora))
+        self.assertIsNone(B.do_cache(None, "k", agora))
+        with mock.patch.object(B, "CACHE_MAX", 2):
+            for k in range(4):
+                B.guardar(est, f"m|{k}", {}, "propria", agora + timedelta(minutes=k))
+        self.assertEqual(sorted(est["cache"]), ["m|2", "m|3"], "os mais antigos saem")
+        itens = [{"name": "A", "brand": "Marca X", "model": "AB1"}, {"name": "A2", "brand": "marca x", "model": "ab-1"},
+                 {"name": "B", "brand": "Marca Y", "model": "CD2"}, {"name": "C", "brand": "Marca Z", "model": "EF3"}, {"name": "Sem modelo"}]
+        est = {}
+        B.guardar(est, "marca y|cd2", {"recall": {"ha": True}}, "correria", agora - timedelta(days=40))
+        B.guardar(est, "marca z|ef3", {"recall": {"ha": False}}, "correria", agora - timedelta(days=3))
+        self.assertEqual([i["name"] for i in B.a_conferir(itens, est, agora, 5)], ["A", "B"], "um por marca e modelo; o que nunca foi conferido primeiro; o recente não")
+        self.assertEqual([i["name"] for i in B.a_conferir(itens, est, agora, 1)], ["A"])
+        self.assertEqual(B.a_conferir(itens, est, agora, -3), [])
+        self.assertEqual(B.recalls(itens, est), {"n": 1, "nomes": ["B"]})
+        self.assertEqual(B.recalls(itens, {"cache": {"marca y|cd2": {"r": {"recall": None}}}}), {"n": 0, "nomes": []})
+
+
+# ---------------------------------------------------------------------------- no servidor
+class Base(UnitBase):
+    def setUp(self):
+        super().setUp()
+        self.fake = Falso()
+        self.addCleanup(self.fake.stop)
+        self.central = os.path.join(S.DATA_DIR, "central.json")
+        self.grava_central()
+        for p in (mock.patch.object(S, "CENTRAL_ARQ", self.central), mock.patch.object(S, "GEMINI_BASE", self.fake.url)):
+            p.start()
+            self.addCleanup(p.stop)
+        S._recall_dia[0] = ""
+        self.store.settings["correria"] = True
+        self.it = self.store.create_items([{"room": "cozinha", "name": "Geladeira Marca X modelo AB123", "cat": "utilidades", "brand": "Marca X",
+                                            "model": "AB123", "value": 3217, "flag": "Presente do Beto",
+                                            "details": "Número de série SN998877665544, IMEI 111111111111111, assistência 00 90000-0000"}], "Carla")[0]
+
+    def grava_central(self, urls=None, buscar=True):
+        os.makedirs(S.DATA_DIR, exist_ok=True)
+        u = urls or [self.fake.url]
+        with open(self.central, "w", encoding="utf-8") as f:
+            json.dump({"versao": 1, "url": u[0], "ip_url": u[1] if len(u) > 1 else None,
+                       **({"buscar": {"modelo": "gemini-2.5-flash", "rota": "/api/central/buscar"}} if buscar else {})}, f)
+
+    def resposta_central(self, st=200, out=None):
+        self.fake.respostas.append((st, out if out is not None else {"texto": json.dumps(DADOS), "dados": DADOS, "fontes": FONTES, "modelo": "gemini-2.5-flash"}))
+
+
+class AEscolha(Base):
+    def test_pelo_correria_quando_ele_oferece(self):
+        info = S.busca_info()
+        self.assertEqual((info["escolha"], info["modo"], info["central"], info["motivo"]), ("correria", "correria", True, ""))
+        self.store.settings["correria"] = False
+        self.assertEqual((S.busca_escolha(), S.busca_modo()), ("desligado", "desligado"), "sem o CorrerIA ligado aqui, não oferece")
+        self.store.settings["correria"] = True
+        self.grava_central(buscar=False)
+        self.assertEqual(S.busca_modo(), "desligado")
+        self.store.settings["busca"] = "correria"
+        self.assertEqual((S.busca_info()["modo"], S.busca_info()["motivo"]), ("desligado", S.BUSCA_SEM_CENTRAL), "escolhido e sem a central: diz por quê")
+        self.assertApiError(409, S.aplicar_ajustes, {"busca": "correria"})
+        self.grava_central()
+        self.store.settings["ai"] = False
+        self.assertEqual(S.busca_modo(), "desligado", "sem a IA, nada da IA")
+
+    def test_as_opcoes(self):
+        self.assertApiError(400, S.aplicar_ajustes, {"busca": "outra"})
+        self.assertApiError(400, S.aplicar_ajustes, {"recall_mensal": "sim"})
+        self.assertApiError(400, S.aplicar_ajustes, {"recall_max": 7})
+        self.assertApiError(400, S.aplicar_ajustes, {"recall_max": True})
+        S.aplicar_ajustes({"busca": "desligado", "recall_mensal": True, "recall_max": 20})
+        self.assertEqual((S.busca_modo(), S.recall_max(), S.recall_mensal()), ("desligado", 20, False), "desligada, a conferência do mês não roda")
+        S.aplicar_ajustes({"busca": "propria"})
+        self.assertEqual(S.busca_modo(), "desligado", "chave própria sem a chave")
+        self.store.settings["recall_max"] = "9"
+        self.assertEqual(S.recall_max(), 10)
+
+    def test_a_chave_propria(self):
+        self.assertApiError(400, S.r_busca_chave, H({"chave": "curta"}), {})
+        S.r_busca_chave(H({"chave": "  " + CHAVE + " "}), {})
+        with open(S.GEMINI_KEY_ARQ, encoding="utf-8") as f:
+            self.assertEqual(f.read(), CHAVE)
+        if os.name != "nt":
+            self.assertEqual(os.stat(S.GEMINI_KEY_ARQ).st_mode & 0o777, 0o600)
+        h = H()
+        S.r_busca_get(h, {})
+        self.assertEqual((h.out["chave"], h.out["escolha"], h.out["modo"]), ("••••" + CHAVE[-4:], "propria", "propria"))
+        self.assertNotIn(CHAVE[:-4], json.dumps(h.out), "a chave não volta para a tela")
+        self.assertNotIn(CHAVE, json.dumps(S.STORE.settings), "nem fica nas opções")
+        S.r_busca_chave(H({"chave": CHAVE}), {})  # de novo: a escolha já era a própria
+        S.r_busca_chave_del(h, {})
+        S.r_busca_chave_del(h, {})  # já apagada
+        self.assertEqual((h.out["chave"], h.out["modo"]), ("", "desligado"))
+        with open(S.GEMINI_KEY_ARQ, "w", encoding="utf-8") as f:
+            f.write("lixo")
+        self.assertEqual(S.gemini_chave(), "")
+
+
+class PelaCentral(Base):
+    def test_o_pedido_a_resposta_e_o_cache(self):
+        self.resposta_central()
+        out = S.buscar_manual(self.it)
+        self.assertEqual((out["cache"], out["fonte"], out["r"]["manual"]["url"], out["r"]["recall"]["ha"]), (False, "correria", MANUAL, True))
+        ped = self.fake.pedidos[0]
+        self.assertEqual(ped["path"], "/api/central/buscar")
+        self.assertEqual((ped["headers"]["authorization"], ped["headers"]["x-app"]), ("Bearer " + S.CORRERIA.chave(), "inventario"))
+        corpo = json.loads(ped["corpo"])
+        self.assertEqual((sorted(corpo), corpo["formato"]), (["formato", "instrucoes", "pergunta"], "json"))
+        self.assertEqual(corpo["pergunta"], "Marca: Marca X\nModelo: AB123\nCategoria: Utilidades")
+        again = S.buscar_manual(self.it)
+        self.assertEqual((again["cache"], len(self.fake.pedidos)), (True, 1), "30 dias guardado: sem pedir de novo")
+        self.resposta_central(out={"texto": "Sem JSON, só texto.", "fontes": "lixo"})
+        novo = S.buscar_manual(self.it, de_novo=True)
+        self.assertEqual((novo["r"]["resumo"], novo["r"]["manual"], len(self.fake.pedidos)), ("Sem JSON, só texto.", None, 2))
+        uso = S.usage_summary()["today"]
+        self.assertEqual((uso["kinds"].get("manual"), uso["entities"].get("Gemini (pelo CorrerIA)")), (2, 2), "no Uso da IA")
+
+    def test_nunca_sai_serie_imei_telefone_comodo_valor_nem_dono(self):
+        """O pedido leva só a marca, o modelo e a categoria: os campos de série e IMEI (até os que um app antigo deixou no item),
+        os detalhes, a observação, o cômodo, o valor e quem cadastrou nunca chegam."""
+        it = self.store.item(self.it["id"])
+        it.update({"serial": "SN998877665544", "imei": "111111111111111", "numero_serie": "XK-77", "phone": "00900000000"})
+        self.resposta_central()
+        S.buscar_manual(it)
+        S.r_busca_chave(H({"chave": CHAVE}), {})
+        self.fake.respostas.append((200, gemini_ok()))
+        S.buscar_manual(it, de_novo=True)
+        self.assertEqual([p["path"] for p in self.fake.pedidos], ["/api/central/buscar", "/models/gemini-2.5-flash:generateContent"])
+        tudo = self.fake.tudo()
+        for segredo in ("998877665544", "111111111111111", "XK-77", "00900000000", "90000-0000", "Número de série", "serial", "imei", "IMEI",
+                        "Geladeira Marca X modelo AB123", "Cozinha", "cozinha", "3217", "3.217", "Carla", "Beto", "Presente", self.it["id"]):
+            self.assertNotIn(segredo, tudo, segredo)
+        self.assertIn("Marca X", tudo)
+
+    def test_o_ip_url_quando_o_nome_nao_responde(self):
+        self.grava_central(["http://127.0.0.1:9", self.fake.url])
+        self.resposta_central()
+        self.assertEqual(S.buscar_manual(self.it)["r"]["manual"]["url"], MANUAL)
+        self.grava_central(["http://127.0.0.1:9"])
+        self.assertApiError(502, S.buscar_manual, self.it, True, msg_part="não respondeu")
+
+    def test_os_erros_da_central(self):
+        for st, corpo, status, parte in ((401, {}, 502, "não reconheceu"), (403, {}, 409, "desligada no CorrerIA"),
+                                         (429, {"espera": 30}, 429, "30 segundos"), (429, {"espera": "x"}, 429, "60 segundos"),
+                                         (503, b"nao json", 503, "sem a chave do Gemini"), (500, {"erro": "Quebrou lá."}, 502, "Quebrou lá."),
+                                         (200, [1], 502, "estranha"), (200, b"{meio", 504, "a tempo")):
+            self.resposta_central(st, corpo)
+            self.assertApiError(status, S.buscar_manual, self.it, True, msg_part=parte)
+        self.assertEqual(S.usage_summary()["today"]["quota"], 2, "o 429 conta como cota")
+
+    def test_sem_marca_modelo_e_desligado(self):
+        it = dict(self.it, brand="")
+        self.assertApiError(400, S.buscar_manual, it, msg_part="marca e o modelo")
+        self.store.settings["busca"] = "desligado"
+        self.assertApiError(409, S.buscar_manual, self.it, msg_part="desligada")
+
+
+class PelaChavePropria(Base):
+    def setUp(self):
+        super().setUp()
+        S.r_busca_chave(H({"chave": CHAVE}), {})
+
+    def test_o_gemini_com_a_busca_do_google(self):
+        self.fake.respostas.append((200, gemini_ok()))
+        out = S.buscar_manual(self.it)
+        ped = self.fake.pedidos[0]
+        self.assertEqual((ped["path"], ped["headers"]["x-goog-api-key"]), ("/models/gemini-2.5-flash:generateContent", CHAVE), "a chave no cabeçalho")
+        self.assertNotIn("key=", ped["path"])
+        corpo = json.loads(ped["corpo"])
+        self.assertEqual(corpo["tools"], [{"google_search": {}}])
+        self.assertEqual(corpo["contents"][0]["parts"][0]["text"], "Marca: Marca X\nModelo: AB123\nCategoria: Utilidades")
+        self.assertEqual(([f["url"] for f in out["r"]["fontes"]], out["fonte"]), ([MANUAL, AVISO], "propria"))
+        self.assertEqual(S.usage_summary()["today"]["entities"].get("Gemini (chave própria)"), 1)
+
+    def test_os_erros_do_google(self):
+        for st, corpo, status, parte in ((400, {}, 502, "recusou a chave"), (403, {}, 502, "recusou a chave"), (429, {}, 429, "cota"),
+                                         (500, {}, 502, "respondeu 500"), (200, gemini_ok(" ", False), 502, "não respondeu desta vez"),
+                                         (200, {"candidates": "x"}, 502, "não respondeu desta vez"), (200, b"{meio", 504, "não respondeu")):
+            self.fake.respostas.append((st, corpo))
+            self.assertApiError(status, S.buscar_manual, self.it, True, msg_part=parte)
+        with mock.patch.object(S, "GEMINI_MODELO", "modelo com espaço"):
+            self.fake.respostas.append((200, gemini_ok(chunks=False)))
+            S.buscar_manual(self.it, True)
+        self.assertEqual(self.fake.pedidos[-1]["path"], "/models/gemini-2.5-flash:generateContent", "um modelo estranho: o padrão")
+
+
+class NoItem(Base):
+    def test_a_marca_e_o_modelo(self):
+        it = self.store.item(self.it["id"])
+        self.assertEqual((it["brand"], it["model"]), ("Marca X", "AB123"))
+        self.assertApiError(400, self.store.create_items, [{"room": "sala", "name": "TV", "brand": "Marca Y", "model": "IMEI 111111111111111"}], "Carla",
+                            msg_part="O modelo não pode ter número de série")
+        self.assertApiError(400, self.store.update_item, it["id"], {"brand": "SN ABC12"}, "Carla", msg_part="A marca não pode")
+        self.store.update_item(it["id"], {"model": ""}, "Carla")
+        self.assertNotIn("model", self.store.item(it["id"]))
+        area = (self.store.settings.update(consumiveis=True) or self.store.create_room({"kind": "consumiveis"}))
+        cons = self.store.create_items([{"room": area["id"], "name": "Sabão Sol", "brand": "Marca X", "model": "S1"}], "Carla")
+        self.assertNotIn("brand", cons[0], "um consumível não tem marca nem modelo")
+        self.store.data["items"][-1].update(brand="Marca X", model="S1", manual={"url": MANUAL})
+        self.store.update_item(cons[0]["id"], {"name": "Sabão Sol 2"}, "Carla")
+        self.assertFalse({"brand", "model", "manual"} & set(self.store.item(cons[0]["id"])))
+
+    def test_guardar_o_link_so_com_o_toque(self):
+        self.resposta_central()
+        S.buscar_manual(self.it)
+        self.assertNotIn("manual", self.store.item(self.it["id"]), "nada é guardado sozinho")
+        self.assertApiError(400, S.r_manual_guardar, H({"item": self.it["id"], "url": "https://outro.example/manual.pdf"}), {}, msg_part="não veio da busca")
+        h = H({"item": self.it["id"], "url": MANUAL, "titulo": "Manual da geladeira AB123"})
+        rev = self.store.data["rev"]
+        S.r_manual_guardar(h, {})
+        m = self.store.item(self.it["id"])["manual"]
+        self.assertEqual((m["url"], m["titulo"], h.out["rev"], h.out["item"]["updatedBy"]), (MANUAL, "Manual da geladeira AB123", rev + 1, "Carla"))
+        S.r_manual_guardar(H({"item": self.it["id"], "url": AVISO}), {})  # uma das fontes também vale
+        self.assertEqual(self.store.item(self.it["id"])["manual"]["titulo"], "recall.example")
+        S.r_manual_guardar(H({"item": self.it["id"], "url": ""}, user=None), {})
+        self.assertNotIn("manual", self.store.item(self.it["id"]), "url vazia tira")
+        S.r_manual_guardar(H({"item": self.it["id"], "url": MANUAL}), {})
+        self.store.update_item(self.it["id"], {"brand": "Marca X", "model": "AB123"}, "Carla")
+        self.assertIn("manual", self.store.item(self.it["id"]), "a mesma marca e o mesmo modelo: fica")
+        self.store.update_item(self.it["id"], {"model": "AB124"}, "Carla")
+        self.assertNotIn("manual", self.store.item(self.it["id"]), "outro modelo: o manual de antes sai")
+        self.assertApiError(400, S.r_manual_guardar, H({"item": self.it["id"], "url": MANUAL}), {}, msg_part="não veio da busca")
+
+    def test_o_desfazer_traz_o_manual(self):
+        restaurado = self.store.create_items([{**self.it, "id": None, "seq": None, "manual": {"url": MANUAL, "titulo": "M", "em": "x"}}], "Carla", restore=True)[0]
+        self.assertEqual(restaurado["manual"], {"url": MANUAL, "titulo": "M", "em": "x"})
+        self.assertIsNone(S.clean_manual({"url": "javascript:x"}))
+        self.assertIsNone(S.clean_manual("x"))
+        self.assertEqual(S.clean_manual({"url": MANUAL})["titulo"], "marcax.example")
+
+    def test_as_rotas(self):
+        h = H()
+        S.r_manual_get(h, {"item": [self.it["id"]]})
+        self.assertEqual(h.out, {"r": None}, "antes de buscar, nada (e sem pedir)")
+        self.resposta_central()
+        h = H({"item": self.it["id"]})
+        S.r_manual_post(h, {})
+        self.assertEqual(h.out["r"]["manual"]["url"], MANUAL)
+        h = H()
+        S.r_manual_get(h, {"item": [self.it["id"]]})
+        self.assertEqual((h.out["cache"], h.out["r"]["recall"]["ha"]), (True, True))
+        self.assertEqual(len(self.fake.pedidos), 1)
+        self.assertApiError(404, S.r_manual_get, H(), {"item": ["nao-existe"]})
+        cons = self.store.create_items([{"room": (self.store.settings.update(consumiveis=True) or self.store.create_room({"kind": "consumiveis"}))["id"], "name": "Sabão Sol"}], "Carla")[0]
+        self.assertApiError(400, S.r_manual_post, H({"item": cons["id"]}), {}, msg_part="itens da casa e dos bens")
+        self.assertEqual(S.busca_categoria({"room": "nao-existe", "cat": "x"}), "")
+
+
+class RecallDoMes(Base):
+    def setUp(self):
+        super().setUp()
+        self.store.create_items([{"room": "sala", "name": "TV Marca Y", "cat": "eletronicos", "brand": "Marca Y", "model": "TV55"},
+                                 {"room": "quarto", "name": "Outra geladeira igual", "cat": "utilidades", "brand": "marca x", "model": "ab-123"}], "Carla")
+
+    def test_desligada_de_inicio(self):
+        self.assertEqual((S.recall_conferir(), S.recall_tick("2026-11-04")), (0, 0))
+        self.assertIsNone(S.graficos_ctx()["recalls"])
+        self.assertNotIn("recalls", [x["id"] for x in S.indicadores()["itens"]])
+
+    def test_ate_n_por_mes_e_o_indicadores(self):
+        S.aplicar_ajustes({"recall_mensal": True, "recall_max": 5})
+        self.resposta_central()
+        self.resposta_central(out={"texto": "", "dados": {"resumo": "Nada.", "recall": {"ha": False}}, "fontes": []})
+        agora = datetime(2026, 11, 4, 9)
+        self.assertEqual(S.recall_conferir(agora), 2, "um por marca e modelo")
+        self.assertEqual(S.recall_conferir(agora), 0, "conferidos há menos de 30 dias")
+        self.assertEqual(S.busca_estado()["meses"], {"2026-11": 2})
+        ids = {x["id"]: x for x in S.indicadores()["itens"]}
+        self.assertEqual((ids["recalls"]["valor"], ids["recalls"]["sinal"]), (2, "ruim"), "as duas geladeiras da Marca X AB123")
+        self.assertIn("Geladeira Marca X modelo AB123", ids["recalls"]["detalhe"])
+        import ferramentas as F
+        self.assertTrue(F.ligados(S)["recalls"] and F.ligados(S)["indicadores"])
+        self.assertIn("recall", F._d_indicadores(F.ligados(S)))
+        self.assertEqual(S.busca_info()["recall_mes"], 2, "as buscas do mês (INV_HOJE: novembro)")
+
+    def test_o_limite_e_o_erro(self):
+        S.aplicar_ajustes({"recall_mensal": True, "recall_max": 5})
+        est = {"meses": {"2026-11": 4}}
+        S.write_json_atomic(S.BUSCA_ARQ, est)
+        self.resposta_central()
+        self.assertEqual(S.recall_conferir(datetime(2026, 11, 4, 9)), 1, "só o que falta para o limite")
+        self.resposta_central(429, {"espera": 10})
+        self.resposta_central()
+        self.assertEqual(S.recall_conferir(datetime(2026, 12, 1, 9)), 0, "a cota: para e tenta noutro dia")
+        self.assertEqual(S.busca_estado()["meses"]["2026-12"], 1, "a tentativa conta")
+        est = S.busca_estado()
+        est["meses"].update({f"2025-{m:02d}": 1 for m in range(1, 13)})
+        S.write_json_atomic(S.BUSCA_ARQ, est)
+        self.resposta_central()
+        S.recall_conferir(datetime(2026, 12, 2, 9))
+        self.assertEqual(len(S.busca_estado()["meses"]), 12, "só os últimos 12 meses")
+
+    def test_uma_vez_por_dia(self):
+        S.aplicar_ajustes({"recall_mensal": True})
+        with mock.patch.object(S, "recall_conferir", return_value=3) as conf:
+            self.assertEqual((S.recall_tick("2026-11-04"), S.recall_tick("2026-11-04"), S.recall_tick("2026-11-05")), (3, 0, 3))
+        self.assertEqual(conf.call_count, 2)
+
+
+class NaTela(UnitBase):
+    """O app.js: a escolha nas Integrações, a seção na ficha e a marca e o modelo no Editar, só com a busca valendo."""
+
+    def setUp(self):
+        super().setUp()
+        with open(os.path.join(S.WEB_DIR, "app.js"), encoding="utf-8") as f:
+            self.js = f.read()
+
+    def test_o_cartao_e_a_ficha(self):
+        for parte in ('<h2>${secIc("search")}Busca com fonte (Gemini)</h2>', '["correria", "Pelo CorrerIA", "flash"], ["propria", "Chave própria", "user"], ["desligado", "Desligado", "close"]',
+                      "https://aistudio.google.com/apikey", 'data-act="item-manual-guardar"', "Guardar o link do manual",
+                      "const buscaOn = () => aiOn() && !!S.busca && S.busca.modo !== \"desligado\";", 'manual: "Manual e recall"',
+                      'if (!cons && buscaOn()) { body.brand = F.brand.trim(); body.model = F.model.trim(); }',
+                      "Pelo Gemini com a busca do Google"):
+            self.assertIn(parte, self.js, parte)
+        self.assertNotIn("api/manual/guardar\", { item: it.id, url: m.url, titulo: m.titulo, auto", self.js)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -255,6 +255,10 @@ def itens(ctx) -> list:
                     "sinal": "ruim" if g30 else "bom", "detalhe": _gar_nomes(g30)})
         out.append({"id": "garantias_90_dias", "titulo": "Garantias que acabam em 90 dias", "valor": len(g["linhas"]), "unidade": "garantias",
                     "sinal": g["sinal"], "detalhe": _gar_nomes(g["linhas"])})
+    rc = ctx.get("recalls")  # 1.183.0: a conferência de recall do mês (busca.recalls)
+    if rc:
+        out.append({"id": "recalls", "titulo": "Itens com recall aberto", "valor": rc["n"], "unidade": "itens",
+                    "sinal": "ruim" if rc["n"] else "bom", "detalhe": _nomes(rc["nomes"]) or "nenhum recall nos itens conferidos"})
     s = ctx.get("gostos")
     if s:
         out.append({"id": "odiados_em_uso", "titulo": "Odiados ainda em uso", "valor": len(s["em_uso"]), "unidade": "consumíveis",

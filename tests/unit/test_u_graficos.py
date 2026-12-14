@@ -306,7 +306,7 @@ class NoServidor(UnitBase):
                                       "archived": True})
         self.assertEqual(S.graficos_ctx()["consumo"], {"n": 2, "nomes": ["Pilhas", "Sabão Sol"]}, "reposto conta; o arquivado não")
         S.STORE.settings.update(consumiveis=False, garantia=False, bens=False)
-        self.assertEqual(S.graficos_ctx(), {"acaba": None, "garantias": None, "gostos": None, "deprec": None, "consumo": None})
+        self.assertEqual(S.graficos_ctx(), {"acaba": None, "garantias": None, "gostos": None, "deprec": None, "consumo": None, "recalls": None})
 
     def test_a_ferramenta(self):
         self.assertIn("indicadores", {f["nome"] for f in F.lista(S)})

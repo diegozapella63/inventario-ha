@@ -303,6 +303,7 @@ Restaurar, importar e Começar do zero não passam pelo CorrerIA. O item cadastr
 | `amados`, `odiados` | Quantos amados e odiados (consumíveis, marcas e produtos) | Usar consumíveis |
 | `bens_valor_hoje` | O valor dos bens hoje (R$) | Valor de hoje e Usar bens |
 | `bens_12_meses` | Quanto os bens ganham (ou perdem, negativo) nos próximos 12 meses (R$) | Valor de hoje e Usar bens |
+| `recalls` | Itens com recall aberto, pela conferência do mês do **Manual e recall** (os nomes no detalhe); `ruim` com algum, `bom` sem nenhum (1.183.0) | Conferir recalls todo mês |
 
 Os gráficos do `graficos: true`: `o_que_acaba`, `garantias_vencendo`, `amados_odiados` e `depreciacao` (24 meses, com `previsao` nos 12 de depois de hoje).
 
@@ -357,6 +358,22 @@ Num bem do tipo **Veículo**, o editor tem o campo **Tabela FIPE**: escreva o c�
 **Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.
 
 **Pôr à venda com percentual**: na janela Pôr à venda, o **Preço de venda** já vem com o valor do item (o de hoje, com o Valor de hoje ligado); você pode trocar ou apagar (sem preço, continua à venda). O Percentual sobre o valor (−30% a +30%, ou outro) calcula o preço de venda a partir do valor do item. Em Buscar › Selecionar, o **Pôr à venda** põe vários itens de uma vez, cada um com o preço pelo seu valor.
+
+## Manual e recall
+
+Na ficha de um item da casa ou de um bem com **marca** e **modelo** (o campo **Marca e modelo** do Editar; nunca o número de série nem o IMEI: o app recusa), o botão **Manual e recall** procura na web o manual oficial (de preferência o PDF do fabricante) e os recalls desse modelo no Brasil (os avisos da Senacon e dos Procons, o site do fabricante). A resposta é curta e vem com as fontes como links. **Guardar o link do manual** grava o link na ficha, só com esse toque: nada é guardado sozinho. Trocar a marca ou o modelo tira o link guardado.
+
+A busca é feita pelo Gemini com a busca do Google, para a resposta ser atual e ter fonte. Em Mais › Configurações › Integrações › **Busca com fonte (Gemini)** (com a IA ligada), escolha de onde vem a chave do Gemini:
+
+- **Pelo CorrerIA** (o padrão quando ele oferece): a chave fica no CorrerIA, que busca pelo InventarIA. Aparece com o **Usar com o CorrerIA** ligado aqui e a central do Gemini ligada no CorrerIA (ele escreve `share/correria/central.json`, sem segredos, com a rota `buscar`). O pedido vai com a chave que o InventarIA já grava no `share/inventario/correria.json`.
+- **Chave própria**: crie uma chave em [aistudio.google.com/apikey](https://aistudio.google.com/apikey) e cole no cartão. Ela fica só na pasta de dados do app (`gemini.key`, que só o app lê) e a tela mostra só o fim (••••1234). **Apagar** tira a chave.
+- **Desligado**: a seção sai da ficha e o campo sai do Editar (a marca e o modelo gravados ficam).
+
+**O que sai do app**: só a marca, o modelo e a categoria. Nunca o nome do item, a observação, o número de série, o IMEI, o telefone, o cômodo, o valor, as fotos ou quem cadastrou.
+
+**Guardado 30 dias**: a resposta de cada marca e modelo fica guardada 30 dias (`busca.json`, na pasta de dados); abrir a ficha de novo, ou a de outro item igual, usa a guardada. **Buscar de novo** pergunta outra vez. Cada busca conta no **Uso da IA** (Manual e recall). Se o CorrerIA pedir para esperar (o limite de uso), a ficha diz quantos segundos.
+
+**Conferir recalls todo mês** (no mesmo cartão, desligado de início): uma vez por dia o app confere os itens com marca e modelo ainda não conferidos (ou com a resposta de mais de 30 dias), um por marca e modelo, sem passar do limite do mês (5, 10, 20 ou 50 buscas). O CorrerIA recebe quantos itens têm recall aberto (`recalls` nos Indicadores).
 
 ## Adicionar pelo CorrerIA
 
