@@ -119,8 +119,10 @@ async def body(r, p):
     sw = await pg.evaluate("""[...document.querySelectorAll('input[type=checkbox][data-input$=-on]')].map(i => [i.dataset.input, i.getAttribute('role'),
       (document.getElementById(i.getAttribute('aria-labelledby')) || {}).textContent, i.checked])""")
     r.eq(sw, [["news-on", "switch", "Usar novidades", True], ["itens-on", "switch", "Usar itens da casa", True], ["bens-on", "switch", "Usar bens", True],
-              ["cons-on", "switch", "Usar consumíveis", False], ["zones-on", "switch", "Usar zonas", False], ["gar-on", "switch", "Controlar garantia", True]],
-         "Usar novidades, os três tipos (itens da casa, bens, consumíveis), Usar zonas e Controlar garantia (1.113.0) são chaves (role=switch) com nome; consumíveis e zonas desligados")
+              ["cons-on", "switch", "Usar consumíveis", False], ["zones-on", "switch", "Usar zonas", False], ["gar-on", "switch", "Controlar garantia", True],
+              ["anx-on", "switch", "Usar anexos", False]],
+         "Usar novidades, os três tipos (itens da casa, bens, consumíveis), Usar zonas, Controlar garantia (1.113.0) e Usar anexos (1.180.0) são chaves "
+         "(role=switch) com nome; consumíveis, zonas e anexos desligados")
     await pg.click('label.switch:has([data-input="zones-on"])')
     await pg.locator(".toast", has_text="Zonas ligadas").wait_for(timeout=5000)
     r.check(await pg.get_by_role("switch", name="Usar zonas").is_checked(), "ligada, o leitor de tela ouve que está ligada")

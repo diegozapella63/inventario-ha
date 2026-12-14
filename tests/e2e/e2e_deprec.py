@@ -39,7 +39,8 @@ async def body(r, p):
     r.eq((await pg.locator(".tag-label").text_content()).strip(), "Patrimônio", "desligado: o patrimônio gravado")
     await r.open(pg, "#/config/integracoes", ".more-tabs")
     ids = await pg.evaluate("[...document.querySelectorAll('#view section.panel')].map(s => s.id)")
-    r.check(ids[:2] == ["p-gerencia", "p-correria"], f"o GerencIA primeiro, antes do CorrerIA ({ids[:3]})")
+    # 1.180.0: o cartão MemorIA fica (com o porquê, sem o MemorIA compartilhar), entre o GerencIA e o CorrerIA
+    r.check(ids[:3] == ["p-gerencia", "p-memoria-app", "p-correria"], f"o GerencIA primeiro, antes do CorrerIA ({ids[:3]})")
     sw = pg.get_by_role("switch", name="Valor de hoje")
     r.check(not await sw.is_checked(), "desligado de início")
     await pg.locator("#p-gerencia").screenshot(path=r.shot_path("cartao"))
