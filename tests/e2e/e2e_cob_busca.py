@@ -33,6 +33,10 @@ async def body(r, p):
         det: T.D.consItems.find((i) => i.name.startsWith('Detergente')).id, sab: T.D.consItems.find((i) => i.name.startsWith('Sabão')).id,
         esp: T.D.consItems.find((i) => i.name.startsWith('Esponja')).id, pano: T.D.consItems.find((i) => i.name.startsWith('Pano')).id };
       window.its = (...ids) => ids.map((id) => T.D.itemById.get(id));
+      // espera os pedidos terminarem (no lugar de um tempo fixo: no CI um pedido passa de 600 ms)
+      const req = T.API.req; window.__P = 0;
+      T.API.req = async (...a) => { window.__P++; try { return await req(...a); } finally { window.__P--; } };
+      window.quieto = async (max = 8000) => { const t0 = Date.now(); await dorme(30); while (window.__P > 0 && Date.now() - t0 < max) await dorme(20); await dorme(80); };
       return true""")
 
     # -- os grupos da busca
@@ -86,16 +90,16 @@ async def body(r, p):
         res.push(d.querySelector('#bk-zone-new').hidden, d.querySelector('[data-ok]').disabled);
         d.querySelector('#bk-zone-new').value = 'Canto Exemplo'; d.querySelector('#bk-zone-new').dispatchEvent(new Event('input', { bubbles: true })); res.push(d.querySelector('[data-ok]').disabled);
         const venda = d.querySelector('input[name="bk-venda"][value="sim"]'); venda.checked = true; venda.dispatchEvent(new Event('change', { bubbles: true }));
-        F('POST', '^api/items/bulk$', { __erro: 'Não alterou os itens' }); await clica('[data-ok]', 150); res.push(ultimo());
-        Flimpa(); d.querySelector('form[data-bk]').dispatchEvent(new Event('submit', { cancelable: true })); await dorme(600); res.push(ultimo(), T.D.itemById.get(B.a).room === B.outro);
-        F('POST', '^api/items/bulk$', { __erro: 'Não desfez os itens' }); await acao(200); res.push(ultimo());
+        F('POST', '^api/items/bulk$', { __erro: 'Não alterou os itens' }); await clica('[data-ok]', 0); await quieto(); res.push(ultimo());
+        Flimpa(); d.querySelector('form[data-bk]').dispatchEvent(new Event('submit', { cancelable: true })); await quieto(); res.push(ultimo(), T.D.itemById.get(B.a).room === B.outro);
+        F('POST', '^api/items/bulk$', { __erro: 'Não desfez os itens' }); await acao(0); await quieto(); res.push(ultimo());
         Flimpa(); await acao(0);
         T.SEL = new Set([B.a]); T.selEdit(); await dorme(60);
         const z = topo().querySelector('input[name="bk-venda"][value="sim"]'); z.checked = true; z.dispatchEvent(new Event('change', { bubbles: true }));
-        await clica('[data-ok]', 600); res.push(ultimo());
+        await clica('[data-ok]', 0); await quieto(); res.push(ultimo());
         T.SEL = new Set([B.a]); T.selEdit(); await dorme(60);
         const v = topo().querySelector('input[name="bk-venda"][value="nao"]'); v.checked = true; v.dispatchEvent(new Event('change', { bubbles: true }));
-        await clica('[data-ok]', 600); await acao(500); res.push(window.__H.filter((h) => h.includes('bulk')).length);
+        await clica('[data-ok]', 0); await quieto(); await acao(0); await quieto(); res.push(window.__H.filter((h) => h.includes('bulk')).length);
         T.SEL = new Set([B.a]); T.selEdit(); await dorme(60); await clica('[data-x]', 400); res.push(!topo());
         T.SEL = null; return res"""),
          [None, True, False, False, True, False, "Não alterou os itens", "2 itens alterados", True, "Não desfez os itens", "Nada mudou.", 2, True],
@@ -110,17 +114,17 @@ async def body(r, p):
         const dia = d.querySelector('[data-gar-cal] .tcal-d:not([disabled])'); dia.click(); await dorme(30); res.push(d.querySelector('[data-ok]').disabled);
         const g1 = d.querySelector('input[name="bk-gar"][value="12"]'); g1.checked = true; g1.dispatchEvent(new Event('change', { bubbles: true }));
         g.checked = true; g.dispatchEvent(new Event('change', { bubbles: true }));
-        F('POST', '^api/items/bulk$', { __erro: 'Não alterou os bens' }); await clica('[data-ok]', 150); res.push(ultimo());
-        Flimpa(); d.querySelector('form[data-bk]').dispatchEvent(new Event('submit', { cancelable: true })); await dorme(600); res.push(ultimo());
-        F('POST', '^api/items/bulk$', { __erro: 'Não desfez os bens' }); await acao(200); res.push(ultimo());
+        F('POST', '^api/items/bulk$', { __erro: 'Não alterou os bens' }); await clica('[data-ok]', 0); await quieto(); res.push(ultimo());
+        Flimpa(); d.querySelector('form[data-bk]').dispatchEvent(new Event('submit', { cancelable: true })); await quieto(); res.push(ultimo());
+        F('POST', '^api/items/bulk$', { __erro: 'Não desfez os bens' }); await acao(0); await quieto(); res.push(ultimo());
         Flimpa();
         T.SEL = new Set([B.barco]); T.selEdit(); await dorme(60); d = topo();
         const o2 = d.querySelector('input[name="bk-tipo"][value="outro"]'); o2.checked = true; o2.dispatchEvent(new Event('change', { bubbles: true }));
-        await clica('[data-ok]', 600); res.push(ultimo());
+        await clica('[data-ok]', 0); await quieto(); res.push(ultimo());
         T.SEL = new Set([B.apto]); T.selEdit(); await dorme(60); d = topo();
         const g2 = d.querySelector('input[name="bk-gar"][value=""]'); g2.checked = true; g2.dispatchEvent(new Event('change', { bubbles: true }));
         const t2 = d.querySelector('input[name="bk-tipo"][value="veiculos"]'); t2.checked = true; t2.dispatchEvent(new Event('change', { bubbles: true }));
-        await clica('[data-ok]', 600); await acao(500); res.push(window.__H.filter((h) => h.includes('bulk')).length);
+        await clica('[data-ok]', 0); await quieto(); await acao(0); await quieto(); res.push(window.__H.filter((h) => h.includes('bulk')).length);
         T.SEL = new Set([B.apto]); T.selEdit(); await dorme(60); await clica('[data-x]', 400);
         const ga = T.S.settings.garantia; T.S.settings.garantia = false; T.SEL = new Set([B.apto]); T.selEdit(); await dorme(60);
         res.push(!topo().querySelector('[data-f="gar"]')); await clica('[data-x]', 400); T.S.settings.garantia = ga;
@@ -138,18 +142,18 @@ async def body(r, p):
         o.value = '+5'; o.dispatchEvent(new Event('input', { bubbles: true })); res.push(ok.disabled);
         const s = d.querySelector('input[name="bk-dur"][value="7"]'); s.checked = true; s.dispatchEvent(new Event('change', { bubbles: true })); res.push(o.value);
         const u = d.querySelector('input[name="bk-usado"][value=""]'); u.checked = true; u.dispatchEvent(new Event('change', { bubbles: true }));
-        F('POST', '^api/items/bulk$', { __erro: 'Não alterou os consumíveis' }); await clica('[data-ok]', 150); res.push(ultimo());
-        Flimpa(); d.querySelector('form[data-bk]').dispatchEvent(new Event('submit', { cancelable: true })); await dorme(600); res.push(ultimo());
-        F('POST', '^api/items/bulk$', { __erro: 'Não desfez os consumíveis' }); await acao(200); res.push(ultimo());
+        F('POST', '^api/items/bulk$', { __erro: 'Não alterou os consumíveis' }); await clica('[data-ok]', 0); await quieto(); res.push(ultimo());
+        Flimpa(); d.querySelector('form[data-bk]').dispatchEvent(new Event('submit', { cancelable: true })); await quieto(); res.push(ultimo());
+        F('POST', '^api/items/bulk$', { __erro: 'Não desfez os consumíveis' }); await acao(0); await quieto(); res.push(ultimo());
         Flimpa();
         T.SEL = new Set([B.esp, B.pano]); T.selEdit(); await dorme(60); d = topo(); res.push(!d.querySelector('[data-f="dur"]'));
         const u2 = d.querySelector('input[name="bk-usado"][value="' + B.sala + '"]'); u2.checked = true; u2.dispatchEvent(new Event('change', { bubbles: true }));
-        await clica('[data-ok]', 600); await acao(500); res.push(window.__H.filter((h) => h.includes('bulk')).length);
+        await clica('[data-ok]', 0); await quieto(); await acao(0); await quieto(); res.push(window.__H.filter((h) => h.includes('bulk')).length);
         T.SEL = new Set([B.esp, B.pano, B.det]); T.selEdit(); await dorme(60); d = topo(); res.push(d.textContent.includes('2 sem duração'));
         await clica('[data-x]', 400);
         T.SEL = new Set([B.det]); T.selEdit(); await dorme(60); d = topo();
         const u3 = d.querySelector('input[name="bk-usado"][value=""]'); u3.checked = true; u3.dispatchEvent(new Event('change', { bubbles: true }));
-        await clica('[data-ok]', 600); res.push(ultimo());
+        await clica('[data-ok]', 0); await quieto(); res.push(ultimo());
         T.SEL = new Set([B.det]); T.selEdit(); await dorme(60); await clica('[data-x]', 400);
         T.SEL = null; return res"""),
          [True, "true", True, True, True, False, "", "Não alterou os consumíveis", "2 consumíveis alterados", "Não desfez os consumíveis", True, 2, True,
