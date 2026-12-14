@@ -18,7 +18,8 @@ if TESTS not in sys.path:
 import helpers  # noqa: E402
 from helpers import AppServer, FakeHA, FakeSite  # noqa: E402,F401
 
-TMP = os.environ.get("E2E_TMP") or os.path.join(os.environ.get("TMPDIR", "/tmp"), "inventaria-e2e")
+# sem o run.sh, as capturas ficam na pasta temporária de fora (a dos testes sai no fim: helpers.RAIZ_TEMP)
+TMP = os.environ.get("E2E_TMP") or os.path.join(helpers.TEMP_DE_FORA, "inventaria-e2e")
 SHOTS = os.path.join(TMP, "shots")
 os.makedirs(SHOTS, exist_ok=True)
 COV = os.environ.get("E2E_COV")  # pasta: grava a cobertura do app.js (tools/cobertura.py)

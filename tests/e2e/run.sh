@@ -8,10 +8,14 @@
 #   E2E_JOBS=4 tests/e2e/run.sh          quatro de cada vez (cada um usa portas livres próprias)
 #
 # Precisa de python3 e playwright (pip install playwright; playwright install chromium).
-# Capturas em $E2E_TMP/shots, saídas em $E2E_TMP/logs.
+# Capturas em $E2E_TMP/shots, saídas em $E2E_TMP/logs. Sem o E2E_TMP, a pasta é uma nova (mktemp), que sai no fim quando
+# tudo passa; com alguma falha, fica (o caminho aparece no fim). O que cada script cria na pasta temporária (os perfis
+# do Chromium, as pastas do tempfile) fica em $E2E_TMP/tmp/<script> e sai quando ele termina.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
-export E2E_TMP="${E2E_TMP:-$(mktemp -d)}"
+criada=0
+if [ -z "${E2E_TMP:-}" ]; then E2E_TMP="$(mktemp -d)"; criada=1; fi
+export E2E_TMP
 export TZ="${TZ:-America/Sao_Paulo}"
 JOBS="${E2E_JOBS:-1}"
 mkdir -p "$E2E_TMP/shots" "$E2E_TMP/logs"
@@ -26,8 +30,11 @@ fi
 one() {
   local t="$1" f="$HERE/$1.py" log="$E2E_TMP/logs/$1.txt"
   [ -f "$f" ] || { echo "?? $t (não existe)" > "$log.res"; return; }
-  (cd "$HERE" && timeout 900 python3 -u "$f") > "$log" 2>&1
+  local tmp="$E2E_TMP/tmp/$1"
+  mkdir -p "$tmp"
+  (cd "$HERE" && TMPDIR="$tmp" TEMP="$tmp" TMP="$tmp" timeout 900 python3 -u "$f") > "$log" 2>&1
   local code=$? last
+  rm -rf "$tmp"
   last=$(tail -1 "$log")
   if [ $code -ne 0 ] || grep -q "^FAIL" "$log"; then
     { echo "XX $t: $last"; grep -h "^FAIL" "$log" | head -5 | sed 's/^/     /'; } > "$log.res"
@@ -51,5 +58,7 @@ for t in "${names[@]}"; do
   if head -1 "$res" | grep -q "^ok "; then pass=$((pass+1)); else fail=$((fail+1)); bad+=("$t"); fi
 done
 echo
+rmdir "$E2E_TMP/tmp" 2> /dev/null
+if [ $fail -eq 0 ] && [ $criada = 1 ]; then rm -rf "$E2E_TMP"; echo "$pass ok, $fail com falha"; exit 0; fi
 echo "$pass ok, $fail com falha · capturas e saídas em $E2E_TMP"
 [ $fail -eq 0 ] || { echo "Falharam: ${bad[*]}"; exit 1; }

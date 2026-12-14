@@ -4,6 +4,7 @@ A casa de teste (tests/fixtures/casa) é fictícia: 6 cômodos, 38 itens e 9 fot
 """
 from __future__ import annotations
 
+import atexit
 import io
 import json
 import os
@@ -23,6 +24,36 @@ APP = os.path.join(ROOT, "inventario", "app")
 WEB = os.path.join(APP, "web")
 FIXTURE = os.path.join(HERE, "fixtures", "casa")
 SITE = os.path.join(HERE, "fixtures", "site")
+
+
+def apagar_pasta(pasta: str) -> None:
+    """Apaga a pasta e tudo o que há nela; no Windows, um arquivo só de leitura ou ainda preso por um instante não impede."""
+    def liberar(func, caminho, _erro):
+        try:
+            os.chmod(caminho, 0o700)
+            func(caminho)
+        except OSError:
+            pass
+    for _ in range(5):
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(pasta, onexc=liberar)
+        else:  # pragma: no cover (o app usa o 3.12; aqui, o Python de quem roda)
+            shutil.rmtree(pasta, onerror=liberar)
+        if not os.path.exists(pasta):
+            return
+        time.sleep(0.2)
+
+
+# Os testes não deixam lixo na pasta temporária: tudo o que o tempfile cria (as pastas de cada teste, a do servidor de cada
+# AppServer, os perfis do Chromium do Playwright e o que os processos filhos criam) fica numa pasta só deste processo, que sai
+# no fim, também quando um teste falha. TEMP_DE_FORA: a pasta temporária de antes (a das capturas de quem roda um visual
+# sem o run.sh).
+TEMP_DE_FORA = tempfile.gettempdir()
+RAIZ_TEMP = tempfile.mkdtemp(prefix="inventaria-testes-")
+tempfile.tempdir = RAIZ_TEMP
+for _k in ("TMPDIR", "TEMP", "TMP"):
+    os.environ[_k] = RAIZ_TEMP
+atexit.register(apagar_pasta, RAIZ_TEMP)
 
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
@@ -180,7 +211,7 @@ class AppServer:
                 self.proc.kill()
         self.log.close()
         if clean:
-            shutil.rmtree(self.root, ignore_errors=True)
+            apagar_pasta(self.root)
 
 
 # ---------------------------------------------------------------------------- site de lojas de mentira (fotos da internet)
