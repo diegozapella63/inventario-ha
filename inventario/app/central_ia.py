@@ -1,0 +1,206 @@
+"""A central do CorrerIA nos apps em Python: o Claude e o Gemini de lá nas caixas de seleção das IAs, sem a chave sair do
+CorrerIA (o dono: «tem que ter como configurar os dois [Claude e Gemini] e em todos os apps… lá nas caixas de seleção das
+IAs»; «só no correria»). O contrato é a «Central do CorrerIA (v1)» do CONTRATO.md do CorrerIA; os ids, os textos e os
+erros são os do lib/correria.js dos apps em Node.
+
+Igual nos apps em Python (tools/iguais.py): nada aqui é de um app só. O app diz onde está o arquivo (arquivo(share do
+app)), se a opção CorrerIA está ligada nele, a chave do correria.json dele e o id dele. Só biblioteca padrão.
+
+  opcoes(arq)                                    as entradas das caixas de seleção: [{id, nome, imagens, central, modelo}]
+  gerar(arq, ia, chave, app, pedido, arquivos)   o pedido do ai_task.generate_data -> {data, ia, modelo, uso}
+"""
+import base64
+import json
+import math
+import os
+import re
+import socket
+import urllib.error
+import urllib.request
+
+# os ids das caixas de seleção e os nomes no Uso da IA (iguais nos 8 apps)
+IAS = {"correria.claude": "Claude pelo CorrerIA", "correria.gemini": "Gemini pelo CorrerIA"}
+# o que vai num pedido: até 5 arquivos, 20 MB ao todo, fotos e PDFs
+MAX_ANEXOS = 5
+MAX_BYTES = 20 * 1024 * 1024
+TIPOS = ("image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf")
+TEMPO = 120  # segundos: a IA pode levar um tempo para ler um PDF
+LIMITE = "Pelo CorrerIA vão até 5 arquivos de cada vez (fotos e PDFs), 20 MB ao todo."
+FORA = "A IA pelo CorrerIA não respondeu."
+FORMATO = "A IA pelo CorrerIA não respondeu no formato esperado."
+NEGOU = "O CorrerIA não deixou: confira Chaves para os apps no CorrerIA."
+_SEM_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # a central fica dentro do Home Assistant
+
+
+class Erro(Exception):
+    """codigo: gone (a escolhida saiu do central.json ou a opção CorrerIA foi desligada), cota (429), central_negou
+    (401 e 403), central_recusou (400), central_fora (502, 503, outro status, sem resposta, tempo esgotado), formato
+    (200 sem data) e invalid_format (os anexos)."""
+
+    def __init__(self, codigo, msg):
+        super().__init__(msg)
+        self.codigo = codigo
+
+
+def eh_central(ident):
+    return isinstance(ident, str) and ident in IAS
+
+
+def arquivo(share_app):
+    """share/correria/central.json, ao lado da pasta share do app (share/<app>)."""
+    return os.path.join(os.path.dirname(str(share_app).rstrip("/\\")), "correria", "central.json")
+
+
+def saiu(ident):
+    """A escolhida não está mais no central.json (a chave saiu do CorrerIA, ou a opção CorrerIA foi desligada aqui)."""
+    return f"O {IAS.get(ident, 'CorrerIA')} não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA."
+
+
+def espera_texto(segundos):
+    """45 s, 12 min, 3 h 20 min: quanto falta para o CorrerIA aceitar de novo (o espera de um 429, em segundos)."""
+    try:
+        n = math.ceil(float(segundos))
+    except (TypeError, ValueError, OverflowError):
+        return ""
+    if n <= 0:
+        return ""
+    if n < 60:
+        return f"{n} s"
+    if n < 3600:
+        return f"{math.ceil(n / 60)} min"
+    m = (n % 3600) // 60
+    return f"{n // 3600} h" + (f" {m} min" if m else "")
+
+
+def _url(u):
+    return u.rstrip("/") if isinstance(u, str) and re.fullmatch(r"https?://\S+", u, re.I) else ""
+
+
+def ler(arq):
+    """O central.json conferido: {url, ip_url, rota, ia: [{id, nome, modelo}]} (ia vazia sem gerar ou sem endereço), ou
+    None (sem o arquivo: o CorrerIA sem chave nenhuma, ou não instalado)."""
+    try:
+        with open(arq, encoding="utf-8") as f:
+            c = json.load(f)
+    except (OSError, ValueError, TypeError):
+        return None
+    if not isinstance(c, dict):
+        return None
+    url, ip_url = _url(c.get("url")), _url(c.get("ip_url"))
+    g = c.get("gerar") if isinstance(c.get("gerar"), dict) else {}
+    rota = g["rota"] if isinstance(g.get("rota"), str) and re.fullmatch(r"/[A-Za-z0-9/_-]*", g["rota"]) else ""
+    ia = []
+    for x in c.get("ia") if isinstance(c.get("ia"), list) and rota and (url or ip_url) else []:
+        if not isinstance(x, dict) or not eh_central(x.get("id")) or any(y["id"] == x["id"] for y in ia):
+            continue
+        nome = " ".join(x["nome"].split())[:60] if isinstance(x.get("nome"), str) and x["nome"].strip() else IAS[x["id"]]
+        ia.append({"id": x["id"], "nome": nome, "modelo": x["modelo"][:80] if isinstance(x.get("modelo"), str) else ""})
+    return {"url": url, "ip_url": ip_url, "rota": rota, "ia": ia}
+
+
+def opcoes(arq):
+    """O Claude e o Gemini do CorrerIA para as caixas de seleção, ao lado das tarefas de IA do Home Assistant: só o que o
+    central.json lista. Quem chama confere antes a opção CorrerIA do app (desligada: arq None, nada)."""
+    c = ler(arq) if arq else None
+    return [{"id": x["id"], "nome": x["nome"], "imagens": True, "central": True, "modelo": x["modelo"]} for x in (c or {}).get("ia", [])]
+
+
+def anexos(arquivos):
+    """Os arquivos de um pedido, [(conteúdo, mime)] ou [(conteúdo, mime, nome)] (o conteúdo em bytes ou em base64, com ou
+    sem o começo data:…;base64,), como a central recebe: [{nome, tipo, base64}], conferidos."""
+    lista = list(arquivos or [])
+    if len(lista) > MAX_ANEXOS:
+        raise Erro("invalid_format", LIMITE)
+    saida, total = [], 0
+    for i, a in enumerate(lista):
+        conteudo = a[0]
+        tipo = str(a[1] if len(a) > 1 and a[1] else "image/jpeg").lower()
+        if tipo not in TIPOS:
+            raise Erro("invalid_format", LIMITE)
+        if isinstance(conteudo, (bytes, bytearray)):
+            b64, total = base64.b64encode(bytes(conteudo)).decode("ascii"), total + len(conteudo)
+        else:
+            b64 = re.sub(r"\s+", "", re.sub(r"^data:[^,]*,", "", str(conteudo or "")))
+            total += len(b64) * 3 // 4
+        ext = "pdf" if tipo == "application/pdf" else tipo[6:].replace("jpeg", "jpg")
+        nome = " ".join(str(a[2] if len(a) > 2 and a[2] else "").split())[:80] or f"arquivo-{i + 1}.{ext}"
+        saida.append({"nome": nome, "tipo": tipo, "base64": b64})
+    if total > MAX_BYTES:
+        raise Erro("invalid_format", LIMITE)
+    return saida
+
+
+def _numero(v):
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        return 0
+    return n if math.isfinite(n) and n > 0 else 0
+
+
+def _uso(u):
+    """{entrada, saida, custo_usd} da resposta, em números (0 quando falta)."""
+    u = u if isinstance(u, dict) else {}
+    return {"entrada": round(_numero(u.get("entrada"))), "saida": round(_numero(u.get("saida"))), "custo_usd": _numero(u.get("custo_usd"))}
+
+
+def _tempo_esgotado(e):
+    r = getattr(e, "reason", e)
+    return isinstance(r, (TimeoutError, socket.timeout)) or "timed out" in str(r)
+
+
+def gerar(arq, ia, chave, app, pedido, arquivos=(), timeout=TEMPO, log=None):
+    """Um pedido à central: POST <url><gerar.rota> (o ip_url só quando o url não atende; num tempo esgotado, não: o
+    CorrerIA pode já estar gerando) -> {data, ia, modelo, uso: {entrada, saida, custo_usd}}. pedido: o mesmo do
+    ai_task.generate_data ({task_name, instructions, structure?}); arquivos: os de anexos(). arq None: a opção CorrerIA
+    desligada no app. Nunca outra IA no lugar da escolhida: o que falha é um Erro, com o texto para a pessoa. O log diz o
+    status e o erro do CorrerIA, nunca a chave."""
+    c = ler(arq) if arq else None
+    if not c or not any(x["id"] == ia for x in c["ia"]):
+        raise Erro("gone", saiu(ia))
+    corpo = {"ia": ia, "task_name": str(pedido.get("task_name") or ""), "instructions": str(pedido.get("instructions") or "")}
+    if pedido.get("structure"):
+        corpo["structure"] = pedido["structure"]
+    lista = anexos(arquivos)
+    if lista:
+        corpo["anexos"] = lista
+    dados = json.dumps(corpo, ensure_ascii=False).encode("utf-8")
+    cab = {"Authorization": "Bearer " + str(chave or ""), "X-App": str(app), "Content-Type": "application/json"}
+    status, resp, depois, falha = None, b"", None, None
+    for base in dict.fromkeys(b for b in (c["url"], c["ip_url"]) if b):
+        try:
+            with _SEM_PROXY.open(urllib.request.Request(base + c["rota"], data=dados, method="POST", headers=cab), timeout=timeout) as r:
+                status, resp = r.status, r.read()
+            break
+        except urllib.error.HTTPError as e:
+            status, resp, depois = e.code, e.read(), e.headers.get("Retry-After")
+            break
+        except (urllib.error.URLError, OSError) as e:
+            falha = e
+            if _tempo_esgotado(e):
+                break  # já foi pedido: pelo outro endereço, não
+    if status is None:
+        if log:
+            log(f"CorrerIA: a central não respondeu ({falha})")
+        raise Erro("central_fora", FORA)
+    try:
+        out = json.loads(resp.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        out = None
+    out = out if isinstance(out, dict) else {}
+    if status == 200:
+        if "data" not in out:
+            raise Erro("formato", FORMATO)
+        return {"data": out["data"], "ia": out["ia"] if isinstance(out.get("ia"), str) else ia,
+                "modelo": out["modelo"] if isinstance(out.get("modelo"), str) else "", "uso": _uso(out.get("uso"))}
+    erro = re.sub(r"[.!]+$", "", " ".join(out["erro"].split()))[:200] if isinstance(out.get("erro"), str) else ""
+    if log:
+        log(f"CorrerIA: a central respondeu {status}" + (f" ({erro})" if erro else ""))
+    if status == 429:
+        quando = espera_texto(out["espera"] if out.get("espera") is not None else depois)
+        raise Erro("cota", f"Limite do dia no CorrerIA, tente {'em ' + quando if quando else 'mais tarde'}.")
+    if status in (401, 403):
+        raise Erro("central_negou", NEGOU)
+    if status == 400:
+        raise Erro("central_recusou", f"O CorrerIA recusou o pedido{': ' + erro if erro else ''}.")
+    raise Erro("central_fora", FORA)

@@ -4954,6 +4954,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   function aiName(id) {
     if (!id || id === "padrão do Home Assistant") return "Padrão do Home Assistant";
+    if (IA_CENTRAL[id]) return IA_CENTRAL[id];
     const all = [...(aiCache.data?.entities || []), ...(aiCache.data?.agents || [])];
     const x = all.find((e) => e.id === id);
     return x ? x.name : id === "ai_task.simulado" ? "IA simulada (teste)" : id.replace(/^[a-z_]+\./, "").replace(/_/g, " ");
@@ -4989,15 +4990,17 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const recent = (u.recent || []).map((c) => {
       const res = USAGE_RES[c.result] ?? c.result;
       return `<li><b>${esc(USAGE_KIND[c.kind] || c.kind)}</b><span>${esc(aiName(c.entity))}</span>${res ? `<span class="r-erro">${esc(res)}</span>` : ""}
-        <span class="t">${esc(String(c.seconds).replace(".", ","))} s · ≈ ${milTokens(c.tokens)} tokens${c.images ? ` · ${plural(c.images, "imagem", "imagens")}` : ""} · ${esc(whenShort(c.at))}</span></li>`;
+        <span class="t">${esc(String(c.seconds).replace(".", ","))} s · ${IA_CENTRAL[c.entity] ? "" : "≈ "}${milTokens(c.tokens)} tokens${c.images ? ` · ${plural(c.images, "imagem", "imagens")}` : ""}${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ""} · ${esc(whenShort(c.at))}</span></li>`;
     }).join("");
-    const ids = [...Object.keys(u.month.entities || {}), ...Object.keys(u.week.entities || {}), S.settings.ai_entity || "", S.settings.ai_search || "", S.settings.ai_chat || ""];
+    const todos = [...Object.keys(u.month.entities || {}), ...Object.keys(u.week.entities || {}), S.settings.ai_entity || "", S.settings.ai_search || "", S.settings.ai_chat || ""];
+    // 1.184.0: o Claude e o Gemini pelo CorrerIA usam a chave de lá: o consumo e o limite de cada app ficam no CorrerIA
+    const ids = todos.filter((id) => !IA_CENTRAL[id]), central = todos.some((id) => IA_CENTRAL[id]);
     // 1.79.0: uma linha para cada provedor das IAs em uso (a de conversar, a de ler fotos e a de pesquisar podem ser de
     // provedores diferentes), com o endereço que cada um documenta: a API do Gemini no Google AI Studio (Dashboard >
     // Usage; os créditos, em Billing), a do Claude no Claude Console (Usage; o saldo dos créditos, em Settings > Billing)
     let provs = aiProviders([...ids, ...ids.filter(Boolean).map(aiName)]);
     if (!provs.length) { // usou a padrão do Home Assistant: o provedor das IAs de lá, se for um só
-      const ps = new Set([...(aiCache.data?.entities || []), ...(aiCache.data?.agents || [])].flatMap((e) => aiProviders([e.id, e.name])));
+      const ps = new Set([...(aiCache.data?.entities || []).filter((e) => !e.central), ...(aiCache.data?.agents || [])].flatMap((e) => aiProviders([e.id, e.name])));
       if (ps.size === 1) provs = [...ps];
     }
     const link = (href, txt) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${txt}</a>`;
@@ -5006,7 +5009,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       openai: `OpenAI: consumo e custo em ${link("https://platform.openai.com/usage", "platform.openai.com/usage")}.`,
       anthropic: `Claude: consumo e custo no ${link("https://platform.claude.com/usage", "Claude Console")}; o saldo dos créditos, em ${link("https://platform.claude.com/settings/billing", "Billing")}.`,
     };
-    const provTxt = provs.length ? provs.map((k) => NOTES[k]).join("<br>") : "O consumo exato fica no painel do provedor da IA.";
+    const notaCentral = "Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.";
+    const provTxt = [...(central ? [notaCentral] : []), ...provs.map((k) => NOTES[k])].join("<br>") || "O consumo exato fica no painel do provedor da IA.";
     slot.innerHTML = `<div class="uso-tiles">${tile("Hoje", u.today)}${tile("7 dias", u.week)}${tile("Este mês", u.month)}</div>
       <div class="uso-chart" role="group" aria-label="Chamadas de IA nos últimos 7 dias">${bars}</div>
       <div class="uso-dias" aria-hidden="true">${u.days.map((d) => `<span>${d.day === today ? "hoje" : weekday(d.day)}</span>`).join("")}</div>
@@ -5645,6 +5649,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
 
   // ------------------------------------------------------------------ IA
   let aiCache = { at: 0, data: null };
+  // 1.184.0: o Claude e o Gemini do CorrerIA (central_ia.py): o mesmo nome em todos os apps
+  const IA_CENTRAL = { "correria.claude": "Claude pelo CorrerIA", "correria.gemini": "Gemini pelo CorrerIA" };
+  const usd = (v) => `US$ ${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;
   async function aiStatus(force = false) {
     if (!force && aiCache.data && Date.now() - aiCache.at < 60000) return aiCache.data;
     try { aiCache = { at: Date.now(), data: await API.get("api/ai/status") }; } catch (e) { aiCache = { at: Date.now(), data: { ready: false, reason: "error", message: e.message, entities: [] } }; }
@@ -5661,7 +5668,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       case "no_vision": return st.selected || st.chat ? "A IA escolhida não aceita fotos. Escolha outra para ler fotos." : "As IAs configuradas não aceitam fotos.";
       case "error": return st.message || "Não deu para consultar o Home Assistant.";
       case "preview": return "Na prévia, a leitura é simulada.";
-      default: { const e = (st.entities || []).find((x) => x.id === (st.selected || st.chat)); return (e ? `Usando ${e.name}.` : "Usando a IA preferida do Home Assistant.") + (st.missing ? " A escolhida saiu do Home Assistant." : ""); }
+      case "gone": return st.gone; // 1.184.0: o Claude ou o Gemini do CorrerIA que saiu (fica escolhido, sem outra no lugar)
+      default: { const e = (st.entities || []).find((x) => x.id === (st.selected || st.chat)); return (e ? `Usando ${e.name}.` : "Usando a IA preferida do Home Assistant.") + (st.missing ? " A escolhida saiu do Home Assistant." : "") + (st.gone ? ` ${st.gone}` : ""); }
     }
   }
   const AI_STEPS = `<ol class="steps">
@@ -5677,23 +5685,27 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const ents = st.entities || [], agents = st.agents || [];
     const cls = st.ready ? "ok" : st.reason === "no_vision" ? "warn" : "bad";
     const opt = (e, sel) => `<option value="${esc(e.id)}"${e.id === sel ? " selected" : ""}>${esc(e.name)}</option>`;
+    // 1.184.0: o Claude ou o Gemini do CorrerIA que saiu fica na caixa só com o nome (o porquê vai no alto do cartão: um
+    // sufixo depois do nome cortava no celular de 390 px)
+    const saiu = (sel) => (sel && IA_CENTRAL[sel] && !ents.some((e) => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(IA_CENTRAL[sel])}</option>` : "");
+    const semCentral = ents.filter((e) => !e.central); // para pesquisar, não: pelo CorrerIA, a IA não busca na web
     slot.innerHTML = `<ul class="opts">
       <li><div class="ot"><b><span class="status ${cls}"><i></i>${st.ready ? "Pronta para ler fotos" : "Não configurada"}</span></b><span>${esc(aiReasonText(st))}</span></div>
 </li>
       ${ents.length ? `<li><div class="ot"><b>${oti("chat")}Para conversar</b><span>A Conversa e o Falar.</span></div>
         <div class="oa"><select class="select" data-input="ai-chat" aria-label="IA para conversar">
           <option value="">Padrão do Home Assistant</option>
-          ${ents.map((e) => opt(e, st.chat)).join("")}
+          ${ents.map((e) => opt(e, st.chat)).join("")}${saiu(st.chat)}
         </select></div></li>
       <li><div class="ot"><b>${oti("camera")}Para ler fotos e PDFs</b><span>Ler fotos, catalogar e a Conversa com uma foto ou um PDF.</span></div>
         <div class="oa"><select class="select" data-input="ai-entity" aria-label="IA para ler fotos e PDFs">
           <option value="">Igual à de conversar</option>
-          ${ents.map((e) => `<option value="${esc(e.id)}"${e.id === st.selected ? " selected" : ""}${e.attachments ? "" : " disabled"}>${esc(e.name)}${e.attachments ? "" : " (não lê fotos)"}</option>`).join("")}
+          ${ents.map((e) => `<option value="${esc(e.id)}"${e.id === st.selected ? " selected" : ""}${e.attachments ? "" : " disabled"}>${esc(e.name)}${e.attachments ? "" : " (não lê fotos)"}</option>`).join("")}${saiu(st.selected)}
         </select></div></li>` : ""}
       ${ents.length || agents.length ? `<li><div class="ot"><b>${oti("search")}Para pesquisar na internet</b><span>Fotos da internet e novidades. Precisa da busca na web: na Anthropic, "Enable web search"; no Gemini, um assistente de conversa com "Enable Google Search tool".</span></div>
         <div class="oa"><select class="select" data-input="ai-search" aria-label="IA para pesquisar na internet">
           <option value="">Igual à de conversar</option>
-          ${ents.length ? `<optgroup label="Tarefas de IA">${ents.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}
+          ${semCentral.length ? `<optgroup label="Tarefas de IA">${semCentral.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}
           ${agents.length ? `<optgroup label="Assistentes de conversa">${agents.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}
         </select></div></li>` : ""}
       <li class="oa-fim"><div class="oa"><button class="btn" data-act="ai-refresh">${ic("refresh")}Verificar de novo</button></div></li>
@@ -5702,7 +5714,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   async function needAi() {
     const st = await aiStatus();
     if (st.ready) return true;
-    if (st.reason === "error") { toast(aiReasonText(st), { error: true }); return false; } // a IA está configurada, o Home Assistant só não respondeu
+    if (st.reason === "error" || st.reason === "gone") { toast(aiReasonText(st), { error: true }); return false; } // a IA está configurada, o Home Assistant (ou o CorrerIA) só não deixou
     const entry = openDialog({
       cls: "modal narrow", label: "Leitura por IA",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("scan", `Leitura por IA`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>

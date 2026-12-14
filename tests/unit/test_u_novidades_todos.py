@@ -1,6 +1,7 @@
 """Novidades de todos os equipamentos (Mais > Novidades): só Eletrônicos, a escolha da IA, a conferência em lote e o que fica guardado."""
 import json
 from datetime import datetime
+import threading
 import time
 import unittest
 from unittest import mock
@@ -86,13 +87,15 @@ class Triagem(UnitBase):
 
 
 class Lote(UnitBase):
-    def run_batch(self, timeout=10):
+    def run_batch(self, timeout=30):
         jid = server.news_batch_start()["id"]
         t0 = time.time()
         while server.WEB_JOBS[jid]["stage"] == "busy":
             if time.time() - t0 > timeout:
                 self.fail("a conferência não terminou")
-            time.sleep(0.05)
+            # o time.sleep está trocado (a IA simulada não espera): esperar assim não gira sem parar, o que tirava a vez da
+            # conferência e estourava o tempo com a suíte inteira
+            threading.Event().wait(0.05)
         return server.WEB_JOBS[jid]
 
     def setUp(self):

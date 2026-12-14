@@ -1,0 +1,139 @@
+"""1.184.0: o Claude e o Gemini do CorrerIA nas caixas das IAs (Integrações). Com «Usar com o CorrerIA» ligado e o
+central.json, as caixas Para conversar e Para ler fotos e PDFs mostram «Claude pelo CorrerIA» e «Gemini pelo CorrerIA»
+(a de pesquisar, não); escolhido, a Conversa vai pelo CorrerIA (de mentira, sem rede) e o Uso da IA mostra os tokens e o
+custo; o central.json some, «Verificar de novo»: a escolhida fica na caixa só com o nome, que cabe fechada no celular de
+390 px, e o porquê vai no alto do cartão. Dados inventados."""
+import json
+import os
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from e2e_lib import OVERFLOW, SIZES, TMP, main
+
+SIZES["c390"] = (390, 844, True)  # o celular do dono
+PEDIDOS = []
+SAIU = "O Claude pelo CorrerIA não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA."
+# o texto da opção escolhida cabe na caixa fechada (sem a seta): a largura do texto na fonte da caixa
+CABE = """(sel) => { const s = document.querySelector(sel), c = getComputedStyle(s), o = s.options[s.selectedIndex];
+  const g = document.createElement('canvas').getContext('2d'); g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+  const livre = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight);
+  return { texto: o.textContent, largura: Math.ceil(g.measureText(o.textContent).width), livre: Math.floor(livre) }; }"""
+
+
+class Correria(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        corpo = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        PEDIDOS.append((self.path, self.headers.get("X-App"), corpo))
+        out = {"data": "A casa tem 38 itens.", "ia": corpo.get("ia"), "modelo": "modelo-de-teste",
+               "uso": {"entrada": 1800, "saida": 200, "custo_usd": 0.0042}}
+        dado = json.dumps(out).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(dado)))
+        self.end_headers()
+        self.wfile.write(dado)
+
+
+def txt(s):
+    return " ".join((s or "").replace("\xa0", " ").split())
+
+
+async def opcoes(pg, k):
+    return await pg.evaluate(f"[...document.querySelectorAll('[data-input={k}] option')].map(o => o.textContent.trim())")
+
+
+async def body(r, p):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Correria)
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    central = os.path.join(TMP, f"central-{os.getpid()}.json")
+
+    def gravar():
+        with open(central, "w", encoding="utf-8") as f:
+            json.dump({"versao": 1, "url": url, "ip_url": None, "gerar": {"rota": "/api/central/gerar"},
+                       "ia": [{"id": "correria.claude", "nome": "Claude (pelo CorrerIA)", "modelo": "modelo-claude"},
+                              {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "modelo-gemini"}]}, f)
+    gravar()
+    r.start(search=False, env={"INV_CENTRAL": central})
+    b = await r.browser(p)
+    ctx, pg = await r.page(b, "c390", "dark", accent="azul")
+    # -- sem a opção CorrerIA: nada do CorrerIA nas caixas
+    await r.open(pg, "#/config/integracoes", ".more-tabs")
+    await pg.wait_for_selector('#p-ai [data-input="ai-chat"]', timeout=10000)
+    r.eq(await opcoes(pg, "ai-chat"), ["Padrão do Home Assistant", "IA simulada (teste)"], "sem «Usar com o CorrerIA»: só as do Home Assistant")
+    # -- liga «Usar com o CorrerIA»: as entradas vêm
+    await pg.locator('label.switch:has([data-input="correria-on"])').click()
+    await pg.locator(".toast", has_text="CorrerIA ligado").wait_for(timeout=5000)
+    await pg.wait_for_selector('[data-input="ai-chat"] option[value="correria.claude"]', state="attached", timeout=10000)
+    r.eq(await opcoes(pg, "ai-chat"), ["Padrão do Home Assistant", "IA simulada (teste)", "Claude pelo CorrerIA", "Gemini pelo CorrerIA"],
+         "Para conversar: o Claude e o Gemini pelo CorrerIA, no fim")
+    r.eq(await opcoes(pg, "ai-entity"), ["Igual à de conversar", "IA simulada (teste)", "Claude pelo CorrerIA", "Gemini pelo CorrerIA"],
+         "Para ler fotos e PDFs: também")
+    r.check(not any("CorrerIA" in o for o in await opcoes(pg, "ai-search")), "Para pesquisar na internet: não (pelo CorrerIA, a IA não busca na web)")
+    await pg.select_option('[data-input="ai-chat"]', "correria.claude")
+    await pg.locator(".toast", has_text="IA para conversar atualizada").wait_for(timeout=5000)
+    r.eq(r.data()["settings"]["ai_chat"], "correria.claude", "a escolha fica gravada")
+    await pg.wait_for_selector("#p-ai .status.ok", timeout=5000)
+    r.check("Usando Claude pelo CorrerIA." in txt(await pg.text_content("#p-ai .sub-box")), "o cartão diz qual")
+    await pg.locator('[data-input="ai-chat"]').scroll_into_view_if_needed()
+    await r.shot(pg, "central-caixas")
+    # -- a Conversa vai pelo CorrerIA
+    await r.open(pg, "#/", ".tag, .welcome, .rooms, .kpis")
+    await pg.click(".chat-top")
+    await pg.wait_for_selector("dialog.chat textarea")
+    await pg.fill("dialog.chat textarea", "Quantos itens tem a casa?")
+    await pg.click('dialog.chat .chat-in button[type="submit"]')
+    await pg.wait_for_selector("dialog.chat .msg.ai:not(.typing)", timeout=15000)
+    r.check("A casa tem 38 itens." in txt(await pg.text_content("dialog.chat .msg.ai:not(.typing)")), "a resposta do CorrerIA na Conversa")
+    r.eq([(c, a, x["ia"]) for c, a, x in PEDIDOS], [("/api/central/gerar", "inventario", "correria.claude")], "um pedido à central, com o X-App daqui")
+    await pg.keyboard.press("Escape")
+    await pg.wait_for_timeout(300)
+    # -- o Uso da IA: os tokens de verdade, o custo e onde ver o consumo
+    await r.open(pg, "#/config/integracoes", ".more-tabs")
+    await pg.wait_for_selector(".uso-ult", timeout=10000)
+    await pg.click(".uso-ult summary")
+    ult = txt(await pg.text_content(".uso-ult li"))
+    r.check("Conversar" in ult and "Claude pelo CorrerIA" in ult and "2 mil tokens" in ult and "≈" not in ult and "US$ 0,0042" in ult,
+            f"Uso da IA: a chamada com o Claude, os tokens de verdade e o custo ({ult})")
+    ajuda = txt(await pg.text_content("#p-usage .help"))
+    r.check("o consumo e o custo ficam no Uso da IA do CorrerIA" in ajuda and "Claude Console" not in ajuda, f"a nota do CorrerIA, sem a do Claude Console ({ajuda[:90]})")
+    await pg.evaluate("document.querySelector('#p-usage').scrollIntoView()")
+    await r.shot(pg, "central-uso")
+    # -- o central.json some (a chave saiu do CorrerIA): Verificar de novo
+    os.unlink(central)
+    await pg.locator('#p-ai [data-act="ai-refresh"]').click()
+    await pg.wait_for_selector("#p-ai .status.bad", timeout=8000)
+    topo = txt(await pg.text_content("#p-ai .sub-box li .ot"))
+    r.check(SAIU in topo, f"o porquê no alto do cartão ({topo[:80]})")
+    r.eq(await pg.evaluate("(() => { const s = document.querySelector('[data-input=ai-chat]'); return [s.value, s.options[s.selectedIndex].textContent]; })()"),
+         ["correria.claude", "Claude pelo CorrerIA"], "a escolhida fica na caixa, só com o nome (sem «(não encontrada)»)")
+    cabe = await pg.evaluate(CABE, '[data-input="ai-chat"]')
+    r.check(cabe["largura"] <= cabe["livre"], f"390 px: o nome cabe na caixa fechada ({cabe})")
+    r.check(await pg.evaluate(OVERFLOW), "o cartão sem rolagem para o lado")
+    await pg.locator('[data-input="ai-chat"]').scroll_into_view_if_needed()
+    await r.shot(pg, "central-saiu")
+    # nunca outra no lugar: a Conversa diz por quê
+    antes = len(PEDIDOS)
+    st, _, out = r.app.request("POST", "api/chat", {"messages": [{"role": "user", "text": "oi"}]})
+    r.eq((st, out.get("error")), (409, SAIU), "a Conversa recusa, com o texto")
+    r.eq(len(PEDIDOS), antes, "nada vai ao CorrerIA")
+    # tema claro: o mesmo cartão
+    ctx2, pg2 = await r.page(b, "c390", "light", accent="azul")
+    await r.open(pg2, "#/config/integracoes", ".more-tabs")
+    await pg2.wait_for_selector("#p-ai .status.bad", timeout=10000)
+    cabe = await pg2.evaluate(CABE, '[data-input="ai-chat"]')
+    r.check(cabe["largura"] <= cabe["livre"] and cabe["texto"] == "Claude pelo CorrerIA", f"claro: o nome cabe ({cabe})")
+    await pg2.locator('[data-input="ai-chat"]').scroll_into_view_if_needed()
+    await r.shot(pg2, "central-saiu-claro")
+    await ctx2.close()
+    await ctx.close()
+    await b.close()
+    srv.shutdown()
+    srv.server_close()
+
+
+main("central", body)

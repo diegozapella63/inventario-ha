@@ -52,6 +52,7 @@ import seguranca
 import relatorio
 import graficos
 import busca
+import central_ia
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -2269,6 +2270,76 @@ def ai_entities():
             sorted(agents, key=lambda e: e["name"].lower()))
 
 
+# 1.184.0 (o dono: «tem que ter como configurar os dois [Claude e Gemini] e em todos os apps… lá nas caixas de seleção das
+# IAs»; «só no correria»): com a opção CorrerIA ligada e o share/correria/central.json de lá, o Claude e o Gemini do
+# CorrerIA entram nas caixas Para conversar e Para ler fotos e PDFs; as chaves ficam só lá (central_ia.py, igual nos apps
+# em Python). A de pesquisar não: pelo CorrerIA, a IA não busca na web.
+SEM_BUSCA_CENTRAL = ("{nome} não pesquisa na internet. Escolha a IA Para pesquisar na internet em Mais > Configurações > "
+                     "Integrações.")
+# o status de cada erro da central (o texto é o do central_ia, o mesmo dos apps em Node)
+STATUS_CENTRAL = {"gone": 409, "cota": 429, "invalid_format": 400}
+
+
+def ai_centrais() -> list[dict]:
+    """O Claude e o Gemini do CorrerIA para as caixas de seleção: só com a opção CorrerIA ligada aqui e o que o
+    central.json lista. O nome é o de todos os apps (Claude pelo CorrerIA), curto para caber na caixa do celular."""
+    if not correria_enabled():
+        return []
+    return [{"id": c["id"], "name": central_ia.IAS[c["id"]], "attachments": True, "central": True, "modelo": c["modelo"]}
+            for c in central_ia.opcoes(CENTRAL_ARQ)]
+
+
+def simulado(entity: str) -> bool:
+    """A IA simulada (INV_AI_MOCK, no computador e nos testes) faz as vezes só da tarefa de IA do Home Assistant: o Claude
+    e o Gemini do CorrerIA vão de verdade à central."""
+    return AI_MOCK and not central_ia.eh_central(entity)
+
+
+def ia_gerar(tarefa: str, instrucoes: str, entity: str, arquivos=(), timeout=240):
+    """O caminho único da IA (1.184.0): toda chamada que gera (ler fotos e PDFs, a Conversa, o Falar, as triagens, as
+    buscas) passa por aqui. Uma tarefa de IA do Home Assistant (ai_task.generate_data; os arquivos [(bytes, mime)] vão
+    pela pasta media e são apagados depois) ou, com correria.claude e correria.gemini, a central do CorrerIA (os
+    arquivos em base64, a chave do correria.json daqui). Nunca outra IA no lugar da escolhida: o Claude ou o Gemini que
+    saiu do CorrerIA é um erro, com o texto para a pessoa. Devolve o data da resposta (None sem ele)."""
+    payload = {"task_name": tarefa, "instructions": so_material(instrucoes)}
+    call = getattr(_IA_AGORA, "call", None)
+    if central_ia.eh_central(entity):
+        try:
+            r = central_ia.gerar(CENTRAL_ARQ if correria_enabled() else None, entity, CORRERIA.chave(), "inventario", payload,
+                                 [(b, t) for b, t in arquivos], timeout=timeout, log=log.info)
+        except central_ia.Erro as e:
+            if call and e.codigo == "cota":
+                call.result = "cota"
+            raise ApiError(STATUS_CENTRAL.get(e.codigo, 502), str(e)) from None
+        if call:
+            call.uso = r["uso"]
+        return r["data"]
+    tmps = []
+    try:
+        if arquivos:
+            if not os.path.isdir(MEDIA_ROOT):
+                raise ApiError(500, "A pasta media não está disponível para o app.")
+            os.makedirs(os.path.join(MEDIA_ROOT, AI_TMP_REL), exist_ok=True)
+            payload["attachments"] = []
+            for dado, tipo in arquivos:
+                nome = f"{secrets.token_hex(8)}.{ANEXO_EXT.get(tipo, 'jpg')}"
+                tmps.append(os.path.join(MEDIA_ROOT, AI_TMP_REL, nome))
+                with open(tmps[-1], "wb") as fh:
+                    fh.write(dado)
+                payload["attachments"].append({"media_content_id": f"media-source://media_source/local/{AI_TMP_REL}/{nome}",
+                                               "media_content_type": tipo})
+        if entity:
+            payload["entity_id"] = entity
+        res = ha_request("POST", "/services/ai_task/generate_data?return_response", payload, timeout=timeout)
+    finally:
+        for tmp in tmps:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    return ((res or {}).get("service_response") or {}).get("data")
+
+
 # Opções da casa (valem para todos os aparelhos): a IA vem ligada; as zonas, desligadas.
 def ai_enabled() -> bool:
     return STORE.settings.get("ai") is not False
@@ -3114,8 +3185,13 @@ def is_quota(msg) -> bool:
     return "429" in t or "quota" in t or "resource_exhausted" in t or "rate limit" in t or "cota da ia acabou" in t
 
 
-def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: int, seconds: float, result: str):
+def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: int, seconds: float, result: str, uso=None):
+    """uso (1.184.0, o Claude e o Gemini pelo CorrerIA): {entrada, saida, custo_usd}, os tokens de verdade e o custo
+    estimado lá; sem ele, os tokens são estimados pelo tamanho do texto."""
     tokens = round((chars_in + chars_out) / 4)  # estimativa: uns 4 caracteres por token, só o texto
+    custo = 0.0
+    if uso:
+        tokens, custo = int(uso.get("entrada") or 0) + int(uso.get("saida") or 0), float(uso.get("custo_usd") or 0)
     day = usage_day()
     with USAGE_LOCK:
         u = read_json(USAGE_FILE, {}) or {}
@@ -3124,6 +3200,8 @@ def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: 
         for k, v in (("calls", 1), ("tokens", tokens), ("images", images), ("seconds", round(seconds, 1)),
                      ("errors", 0 if result in ("ok", "cota") else 1), ("quota", 1 if result == "cota" else 0)):
             d[k] = round(d.get(k, 0) + v, 1)
+        if custo:
+            d["custo_usd"] = round(d.get("custo_usd", 0) + custo, 6)
         name = entity or "padrão do Home Assistant"
         for group, key in (("kinds", kind), ("entities", name)):
             g = d.setdefault(group, {})
@@ -3133,9 +3211,15 @@ def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: 
         recent = u.setdefault("recent", [])
         recent.insert(0, {"at": now_iso(), "kind": kind, "entity": name, "result": result,
                           "seconds": round(seconds, 1), "tokens": tokens, "images": images})
+        if custo:
+            recent[0]["custo_usd"] = round(custo, 6)
         del recent[40:]
         write_json_atomic(USAGE_FILE, u)
     threading.Thread(target=publish_usage_sensor, daemon=True).start()
+
+
+# a AiCall de agora em cada thread: o ia_gerar põe nela o uso de verdade (os tokens e o custo) do CorrerIA
+_IA_AGORA = threading.local()
 
 
 class AiCall:
@@ -3143,7 +3227,7 @@ class AiCall:
 
     def __init__(self, kind: str, entity: str, prompt: str, images: int = 0):
         self.kind, self.entity, self.chars_in, self.images = kind, entity, len(prompt or ""), images
-        self.out, self.result = 0, None
+        self.out, self.result, self.uso = 0, None, None
 
     def answer(self, raw):
         try:
@@ -3153,12 +3237,15 @@ class AiCall:
 
     def __enter__(self):
         self.t0 = time.time()
+        self._antes = getattr(_IA_AGORA, "call", None)
+        _IA_AGORA.call = self
         return self
 
     def __exit__(self, et, ev, tb):
+        _IA_AGORA.call = self._antes
         result = self.result or ("ok" if et is None else "cota" if is_quota(getattr(ev, "msg", ev)) else "erro")
         try:
-            record_usage(self.kind, self.entity, self.chars_in, self.out, self.images, time.time() - self.t0, result)
+            record_usage(self.kind, self.entity, self.chars_in, self.out, self.images, time.time() - self.t0, result, uso=self.uso)
         except Exception:  # noqa: BLE001
             log.exception("uso da IA")
         return False
@@ -3172,11 +3259,12 @@ def usage_summary() -> dict:
     week = [usage_day(time.time() - i * 86400) for i in range(6, -1, -1)]
 
     def total(keys):
-        t = {"calls": 0, "errors": 0, "quota": 0, "tokens": 0, "images": 0, "seconds": 0, "kinds": {}, "entities": {}}
+        t = {"calls": 0, "errors": 0, "quota": 0, "tokens": 0, "images": 0, "seconds": 0, "custo_usd": 0, "kinds": {}, "entities": {}}
         for k in keys:
             d = days.get(k) or {}
             for c in ("calls", "errors", "quota", "tokens", "images", "seconds"):
                 t[c] = round(t[c] + (d.get(c) or 0), 1)
+            t["custo_usd"] = round(t["custo_usd"] + (d.get("custo_usd") or 0), 6)
             for group in ("kinds", "entities"):
                 for name, n in (d.get(group) or {}).items():
                     t[group][name] = t[group].get(name, 0) + n
@@ -3325,25 +3413,32 @@ def ai_status():
     search, chat = STORE.settings.get("ai_search") or "", STORE.settings.get("ai_chat") or ""
     if not SUPERVISOR_TOKEN and not AI_MOCK:
         return {"ready": False, "reason": "no_api", "entities": [], "agents": [], "selected": "", "chat": chat, "search": search}
+    centrais = ai_centrais()  # 1.184.0: o Claude e o Gemini do CorrerIA, no fim (central: true)
     try:
         ents, agents = ai_entities()
     except ApiError as e:
-        return {"ready": False, "reason": "error", "message": e.msg, "entities": [], "agents": [], "selected": "", "chat": chat, "search": search}
-    sel, missing = STORE.settings.get("ai_entity") or "", ""
-    if sel and not any(e["id"] == sel for e in ents):
+        return {"ready": False, "reason": "error", "message": e.msg, "entities": centrais, "agents": [], "selected": "", "chat": chat, "search": search}
+    ents = ents + centrais
+    sel, missing, gone = STORE.settings.get("ai_entity") or "", "", ""
+    for x in (sel, chat):  # o Claude ou o Gemini do CorrerIA que saiu fica escolhido (nunca outra no lugar) e o cartão diz por quê
+        if central_ia.eh_central(x) and not any(e["id"] == x for e in ents):
+            gone = gone or central_ia.saiu(x)
+    if sel and not central_ia.eh_central(sel) and not any(e["id"] == sel for e in ents):
         missing, sel = sel, ""  # a escolhida saiu do Home Assistant: vale a de conversar, como no Falar
-    if chat and not any(e["id"] == chat for e in ents):
+    if chat and not central_ia.eh_central(chat) and not any(e["id"] == chat for e in ents):
         missing, chat = missing or chat, ""
-    usable = [e for e in ents if e["attachments"]]
+    ha = [e for e in ents if not e.get("central")]  # sem escolher, vale a padrão do Home Assistant (o CorrerIA só escolhido)
     eff = sel or chat  # a que lê as fotos de verdade
-    ready = bool(usable) if not eff else any(e["id"] == eff and e["attachments"] for e in ents)
-    return {"ready": ready, "reason": None if ready else ("no_entity" if not ents else "no_vision"),
-            "entities": ents, "agents": agents, "selected": sel, "chat": chat, "missing": missing, "search": search}
+    ready = any(e["attachments"] for e in ha) if not eff else any(e["id"] == eff and e["attachments"] for e in ents)
+    reason = None if ready else "gone" if central_ia.eh_central(eff) else "no_entity" if not ha else "no_vision"
+    return {"ready": ready, "reason": reason, "entities": ents, "agents": agents, "selected": sel, "chat": chat,
+            "missing": missing, "search": search, "gone": gone}
 
 
 def _ai_existing(sel: str) -> str:
-    """A IA escolhida, se ela ainda está no Home Assistant (saiu: vazio)."""
-    if not sel or AI_MOCK or not SUPERVISOR_TOKEN:
+    """A IA escolhida, se ela ainda está no Home Assistant (saiu: vazio). O Claude e o Gemini do CorrerIA ficam sempre (1.184.0):
+    se saíram de lá, o ia_gerar diz, e nunca vai outra no lugar."""
+    if not sel or AI_MOCK or not SUPERVISOR_TOKEN or central_ia.eh_central(sel):
         return sel
     try:
         ents, agents = ai_entities()
@@ -3586,7 +3681,7 @@ def ai_identify(body: dict) -> dict:
     prompt = ai_prompt(mode, room, hint, consumivel=consumivel)
     entity = photo_entity()
     kind = "foto" if mode == "single" else "catalogo"
-    if AI_MOCK:
+    if simulado(entity):
         with AiCall(kind, "ai_task.simulado", prompt, images=1) as call:
             time.sleep(1.2)
             res = dict(MOCK_RESULT)
@@ -3597,34 +3692,13 @@ def ai_identify(body: dict) -> dict:
             call.answer(res)
         items = clean_ai_items(res, room, consumivel=consumivel)
         return {"items": items, "room": common_room(items), "entity": "ai_task.simulado"}
-    tmp_dir = os.path.join(MEDIA_ROOT, AI_TMP_REL)
-    if not os.path.isdir(MEDIA_ROOT):
+    if not os.path.isdir(MEDIA_ROOT) and not central_ia.eh_central(entity):
         raise ApiError(500, "A pasta media não está disponível para o app.")
-    os.makedirs(tmp_dir, exist_ok=True)
-    tmp_name = f"{secrets.token_hex(8)}.{ANEXO_EXT.get(arq[1], 'jpg') if arq else 'jpg'}"
-    tmp_path = os.path.join(tmp_dir, tmp_name)
-    if arq:
-        with open(tmp_path, "wb") as fh:
-            fh.write(arq[0])
-    else:
-        shutil.copyfile(os.path.join(PHOTOS_DIR, file), tmp_path)
+    if not arq:
+        with open(os.path.join(PHOTOS_DIR, file), "rb") as fh:
+            arq = (fh.read(), "image/jpeg")
     with AiCall(kind, entity, prompt, images=1) as call:
-        try:
-            payload = {
-                "task_name": "InventarIA: ler foto",
-                "instructions": so_material(prompt),
-                "attachments": [{"media_content_id": f"media-source://media_source/local/{AI_TMP_REL}/{tmp_name}",
-                                 "media_content_type": arq[1] if arq else "image/jpeg"}],
-            }
-            if entity:
-                payload["entity_id"] = entity
-            res = ha_request("POST", "/services/ai_task/generate_data?return_response", payload, timeout=240)
-        finally:
-            try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
-        data = ((res or {}).get("service_response") or {}).get("data")
+        data = ia_gerar("InventarIA: ler foto", prompt, entity, [arq])
         if data is None:
             call.result = "formato"
             raise ApiError(502, "A IA não devolveu resposta.")
@@ -3658,7 +3732,7 @@ def ai_ler_consumivel(body: dict) -> dict:
             if antigo and antigo.get("name") else "")
     prompt = ai_prompt("lido", None, hint, spoken=texto, consumivel=True)
     entity = photo_entity() if anexos else chat_entity()
-    if AI_MOCK:
+    if simulado(entity):
         with AiCall("foto", "ai_task.simulado", prompt, images=len(anexos)) as call:
             time.sleep(0.6)
             res = {"items": [MOCK_LIDO]}
@@ -3789,7 +3863,7 @@ def ai_identificar_item(body: dict) -> dict:
     eh_bem = bool(room and room.get("kind") == "bens")
     prompt = identificar_prompt(it, room, hint)
     entity = photo_entity()
-    if AI_MOCK:
+    if simulado(entity):
         with AiCall("identificar", "ai_task.simulado", prompt, images=len(fotos)) as call:
             time.sleep(0.6)
             res = dict(MOCK_IDENTIFICADO)
@@ -3797,37 +3871,14 @@ def ai_identificar_item(body: dict) -> dict:
                 res.update({"cat": "c-manutencao", "value": 0, "dur": 180})
             call.answer(res)
         return {"item": identificar_clean(res, eh_cons, eh_bem), "entity": "ai_task.simulado", "example": True}
-    tmp_dir = os.path.join(MEDIA_ROOT, AI_TMP_REL)
-    if not os.path.isdir(MEDIA_ROOT):
+    if not os.path.isdir(MEDIA_ROOT) and not central_ia.eh_central(entity):
         raise ApiError(500, "A pasta media não está disponível para o app.")
-    os.makedirs(tmp_dir, exist_ok=True)
-    tmp_paths, attachments = [], []
+    arquivos = []
+    for f in fotos:
+        with open(os.path.join(PHOTOS_DIR, f), "rb") as fh:
+            arquivos.append((fh.read(), "image/jpeg"))
     with AiCall("identificar", entity, prompt, images=len(fotos)) as call:
-        try:
-            for f in fotos:
-                tmp_name = f"{secrets.token_hex(8)}.jpg"
-                tmp_path = os.path.join(tmp_dir, tmp_name)
-                shutil.copyfile(os.path.join(PHOTOS_DIR, f), tmp_path)
-                tmp_paths.append(tmp_path)
-                attachments.append({
-                    "media_content_id": f"media-source://media_source/local/{AI_TMP_REL}/{tmp_name}",
-                    "media_content_type": "image/jpeg",
-                })
-            payload = {
-                "task_name": "InventarIA: identificar item",
-                "instructions": so_material(prompt),
-                "attachments": attachments,
-            }
-            if entity:
-                payload["entity_id"] = entity
-            res = ha_request("POST", "/services/ai_task/generate_data?return_response", payload, timeout=240)
-        finally:
-            for tp in tmp_paths:
-                try:
-                    os.unlink(tp)
-                except OSError:
-                    pass
-        data = ((res or {}).get("service_response") or {}).get("data")
+        data = ia_gerar("InventarIA: identificar item", prompt, entity, arquivos)
         if data is None:
             call.result = "formato"
             raise ApiError(502, "A IA não devolveu resposta.")
@@ -4070,8 +4121,8 @@ def ai_from_speech(body: dict) -> dict:
     room = ai_fixed_room(body)
     prompt = ai_prompt("voice", room, "", spoken)
     entity = chat_entity()
-    with AiCall("fala", "ai_task.simulado" if AI_MOCK else entity, prompt) as call:
-        if AI_MOCK:
+    with AiCall("fala", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
+        if simulado(entity):
             time.sleep(0.8)
             res = MOCK_VOICE_RESULT
         else:
@@ -4386,11 +4437,7 @@ def ai_call_text(task_name: str, instructions: str, entity: str, timeout=300):
         if resp.get("response_type") == "error":
             raise ApiError(502, "O assistente de conversa respondeu com erro: " + " ".join(speech.split())[:160])
         return speech
-    payload = {"task_name": task_name, "instructions": so_material(instructions)}
-    if entity:
-        payload["entity_id"] = entity
-    res = ha_request("POST", "/services/ai_task/generate_data?return_response", payload, timeout=timeout)
-    return ((res or {}).get("service_response") or {}).get("data")
+    return ia_gerar(task_name, instructions, entity, timeout=timeout)
 
 
 def web_prompt(name: str, details: str, qty: str = "1", cons: bool = False) -> str:
@@ -4476,8 +4523,12 @@ def ai_find_pages(name: str, details: str, entity: str, qty: str = "1", cons: bo
 
 
 def search_entity() -> str:
-    """A IA Para pesquisar na internet (as fotos da internet e as novidades); vazia, a de conversar."""
-    return STORE.settings.get("ai_search") or chat_entity()
+    """A IA Para pesquisar na internet (as fotos da internet e as novidades); vazia, a de conversar. 1.184.0: a de conversar
+    pelo CorrerIA não busca na web: o pedido para, dizendo para escolher a de pesquisar (nunca outra no lugar)."""
+    e = STORE.settings.get("ai_search") or chat_entity()
+    if central_ia.eh_central(e):
+        raise ApiError(409, SEM_BUSCA_CENTRAL.format(nome="O " + central_ia.IAS[e]))
+    return e
 
 
 def _web_job_files(jid: str):
@@ -5924,8 +5975,8 @@ def ai_triage(items: list[dict]) -> set[str]:
     for k in range(0, len(items), TRIAGE_CHUNK):
         part = items[k:k + TRIAGE_CHUNK]
         prompt = triage_prompt(part)
-        with AiCall("triagem", "ai_task.simulado" if AI_MOCK else entity, prompt) as call:
-            if AI_MOCK:
+        with AiCall("triagem", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
+            if simulado(entity):
                 data = {"conferir": [i["id"] for i in part if MOCK_TRIAGE.search(fold(i["name"]))]}
                 call.answer(data)
             else:
@@ -6289,8 +6340,8 @@ def ai_apps_triage(apps: list[tuple[str, str]]) -> dict:
     for k in range(0, len(apps), TRIAGE_CHUNK):
         part = apps[k:k + TRIAGE_CHUNK]
         prompt = apps_triage_prompt(part)
-        with AiCall("triagem", "ai_task.simulado" if AI_MOCK else entity, prompt) as call:
-            if AI_MOCK:
+        with AiCall("triagem", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
+            if simulado(entity):
                 data = {"apps": [{"pacote": p, "nome": n or p.rsplit(".", 1)[-1].capitalize(), "conferir": not MOCK_APPS_FORA.search(p)} for p, n in part]}
                 call.answer(data)
             else:
@@ -6671,48 +6722,25 @@ def _ler_apps_com_ia(body: dict, prompt_de, tarefa: str, simulado: dict):
     if not imgs and not texto:
         raise ApiError(400, "Escolha os prints ou cole os nomes dos apps.")
     prompt = prompt_de(texto, len(imgs))
-    if AI_MOCK:
+    entity = photo_entity()
+    if AI_MOCK and not central_ia.eh_central(entity):  # a IA simulada (simulado aqui é a resposta de exemplo)
         with AiCall("apps", "ai_task.simulado", prompt, images=len(imgs)) as call:
             time.sleep(0.6)
             call.answer(simulado)
         return simulado
-    tmp_dir = os.path.join(MEDIA_ROOT, AI_TMP_REL)
-    if imgs and not os.path.isdir(MEDIA_ROOT):
+    if imgs and not os.path.isdir(MEDIA_ROOT) and not central_ia.eh_central(entity):
         raise ApiError(500, "A pasta media não está disponível para o app.")
-    nomes = []
-    try:
-        if imgs:
-            os.makedirs(tmp_dir, exist_ok=True)
-        for dado, tipo in imgs:
-            n = f"{secrets.token_hex(8)}.{'jpg' if tipo == 'image/jpeg' else 'png'}"
-            with open(os.path.join(tmp_dir, n), "wb") as fh:
-                fh.write(dado)
-            nomes.append((n, tipo))
-        entity = photo_entity()
-        with AiCall("apps", entity, prompt, images=len(imgs)) as call:
-            payload = {"task_name": tarefa, "instructions": so_material(prompt)}
-            if nomes:
-                payload["attachments"] = [{"media_content_id": f"media-source://media_source/local/{AI_TMP_REL}/{n}", "media_content_type": t}
-                                          for n, t in nomes]
-            if entity:
-                payload["entity_id"] = entity
-            res = ha_request("POST", "/services/ai_task/generate_data?return_response", payload, timeout=240)
-            data = ((res or {}).get("service_response") or {}).get("data")
-            if data is None:
-                call.result = "formato"
-                raise ApiError(502, "A IA não devolveu resposta.")
-            call.answer(data)
-            try:
-                parsed = extract_json(data)
-            except ApiError:
-                call.result = "formato"
-                raise
-    finally:
-        for n, _ in nomes:
-            try:
-                os.unlink(os.path.join(tmp_dir, n))
-            except OSError:
-                pass
+    with AiCall("apps", entity, prompt, images=len(imgs)) as call:
+        data = ia_gerar(tarefa, prompt, entity, imgs)
+        if data is None:
+            call.result = "formato"
+            raise ApiError(502, "A IA não devolveu resposta.")
+        call.answer(data)
+        try:
+            parsed = extract_json(data)
+        except ApiError:
+            call.result = "formato"
+            raise
     return parsed
 
 
@@ -7387,30 +7415,11 @@ def chat_prompt(messages: list[dict], screen: dict, user: str | None, anexos: in
 
 
 def chat_com_arquivos(prompt: str, entity: str, anexos: list, tarefa: str = "InventarIA: conversa"):
-    """A conversa com os arquivos junto: vão pela pasta media do Home Assistant e são apagados depois."""
-    if not os.path.isdir(MEDIA_ROOT):
+    """A conversa com os arquivos junto (pelo caminho único, ia_gerar: a pasta media do Home Assistant, apagados depois,
+    ou, pelo CorrerIA, em base64; o nome do arquivo não vai)."""
+    if not os.path.isdir(MEDIA_ROOT) and not central_ia.eh_central(entity):
         raise ApiError(500, "A pasta media não está disponível para o app.")
-    tmp_dir = os.path.join(MEDIA_ROOT, AI_TMP_REL)
-    os.makedirs(tmp_dir, exist_ok=True)
-    nomes = []
-    try:
-        for dado, tipo, _ in anexos:
-            n = f"{secrets.token_hex(8)}.{ {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'}.get(tipo, 'pdf') }"
-            with open(os.path.join(tmp_dir, n), "wb") as fh:
-                fh.write(dado)
-            nomes.append((n, tipo))
-        payload = {"task_name": tarefa, "instructions": so_material(prompt),
-                   "attachments": [{"media_content_id": f"media-source://media_source/local/{AI_TMP_REL}/{n}", "media_content_type": t} for n, t in nomes]}
-        if entity:
-            payload["entity_id"] = entity
-        res = ha_request("POST", "/services/ai_task/generate_data?return_response", payload, timeout=180)
-        return ((res or {}).get("service_response") or {}).get("data")
-    finally:
-        for n, _ in nomes:
-            try:
-                os.unlink(os.path.join(tmp_dir, n))
-            except OSError:
-                pass
+    return ia_gerar(tarefa, prompt, entity, [(dado, tipo) for dado, tipo, _ in anexos], timeout=180)
 
 
 def ai_chat(body: dict, user: str | None) -> dict:
@@ -7432,13 +7441,13 @@ def ai_chat(body: dict, user: str | None) -> dict:
         raise ApiError(400, "Escreva uma mensagem.")
     if anexos:
         msgs[-1]["anexos"] = [n for _, _, n in anexos]
-    if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
     prompt = chat_prompt(msgs, body.get("screen") or {}, user, len(anexos))
     # com arquivo, a IA de ler fotos (a da conversa pode não aceitar anexos)
     entity = photo_entity() if anexos else chat_entity()
-    with AiCall("chat", "ai_task.simulado" if AI_MOCK else entity, prompt, images=len(anexos)) as call:
-        if AI_MOCK:
+    if not SUPERVISOR_TOKEN and not AI_MOCK and not central_ia.eh_central(entity):
+        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+    with AiCall("chat", "ai_task.simulado" if simulado(entity) else entity, prompt, images=len(anexos)) as call:
+        if simulado(entity):
             time.sleep(0.4)
             reply = MOCK_CHAT_ARQ if anexos else MOCK_CHAT
         else:
@@ -7679,16 +7688,16 @@ def ai_ler_anexo(iid: str, file: str) -> dict:
     it, a = anexo_achar(iid, file)
     room = STORE.room(it.get("room"))
     prompt = anexo_prompt(it, room)
-    if AI_MOCK:
+    entity = photo_entity()
+    if simulado(entity):
         with AiCall("anexo", "ai_task.simulado", prompt, images=1) as call:
             time.sleep(0.4)
             call.answer(MOCK_ANEXO)
         return {"sugestoes": anexo_sugestoes(MOCK_ANEXO), "entity": "ai_task.simulado", "example": True}
-    if not SUPERVISOR_TOKEN:
+    if not SUPERVISOR_TOKEN and not central_ia.eh_central(entity):
         raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
     with open(os.path.join(ANEXOS_DIR, file), "rb") as fh:
         dado = fh.read()
-    entity = photo_entity()
     with AiCall("anexo", entity, prompt, images=1) as call:
         res = chat_com_arquivos(prompt, entity, [(dado, a["tipo"], a["nome"])], tarefa="InventarIA: ler anexo")
         if res is None:
@@ -8505,8 +8514,9 @@ def aplicar_ajustes(body) -> dict:
     if not isinstance(body, dict):
         raise ApiError(400, "Pedido inválido.")
     upd = {}  # confere tudo antes: um campo ruim não deixa os outros valendo pela metade
-    for key, rx, msg in (("ai_entity", r"ai_task\.[a-z0-9_]+", "Entidade de IA inválida."),
-                         ("ai_chat", r"ai_task\.[a-z0-9_]+", "Entidade de IA inválida."),
+    # 1.184.0: o Claude e o Gemini do CorrerIA para conversar e para ler fotos (para pesquisar, não: não buscam na web)
+    for key, rx, msg in (("ai_entity", r"ai_task\.[a-z0-9_]+|correria\.(claude|gemini)", "Entidade de IA inválida."),
+                         ("ai_chat", r"ai_task\.[a-z0-9_]+|correria\.(claude|gemini)", "Entidade de IA inválida."),
                          ("ai_search", r"(ai_task|conversation)\.[a-z0-9_]+", "Entidade de IA inválida."),
                          ("voice_stt", r"stt\.[a-z0-9_]+", "Fala para texto inválida.")):
         if key in body:

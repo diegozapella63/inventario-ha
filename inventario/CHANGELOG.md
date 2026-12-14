@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.184.0
+
+- **Claude e Gemini pelo CorrerIA** nas escolhas da IA: com **Usar com o CorrerIA** ligado aqui e as chaves no CorrerIA, as caixas **Para conversar** e **Para ler fotos e PDFs** (Mais › Configurações › Integrações › IA) mostram **Claude pelo CorrerIA** e **Gemini pelo CorrerIA**, ao lado das IAs do Home Assistant. As chaves ficam só no CorrerIA; o InventarIA nunca recebe nenhuma.
+- A caixa **Para pesquisar na internet** não mostra os dois: pelo CorrerIA, a IA não busca na web. Com a de conversar pelo CorrerIA e a de pesquisar em **Igual à de conversar**, a busca diz para escolher uma IA de pesquisar.
+- Se a escolhida sair do CorrerIA (ou a opção for desligada), ela continua na caixa, só com o nome, e o alto do cartão diz por quê. O app nunca troca por outra IA sozinho.
+- **Uso da IA**: as chamadas pelo CorrerIA aparecem como **Claude pelo CorrerIA** ou **Gemini pelo CorrerIA**, com os tokens de verdade e o custo estimado, e o rodapé diz que o consumo e o limite ficam no CorrerIA.
+
 ## 1.183.1
 
 - Em Mais › Configurações › Integrações, o cartão **Busca com fonte (Gemini)** fica depois do **Uso da IA**, e os cartões da IA (IA, Memória da IA, Falar, Uso da IA) voltam a ficar juntos.

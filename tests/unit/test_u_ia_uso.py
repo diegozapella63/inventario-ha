@@ -231,7 +231,7 @@ class ChamadaMedida(UnitBase):
 class Resumo(UnitBase):
     def test_sem_uso_tudo_zerado(self):
         u = S.usage_summary()
-        zerado = {"calls": 0, "errors": 0, "quota": 0, "tokens": 0, "images": 0, "seconds": 0, "kinds": {}, "entities": {}}
+        zerado = {"calls": 0, "errors": 0, "quota": 0, "tokens": 0, "images": 0, "seconds": 0, "custo_usd": 0, "kinds": {}, "entities": {}}
         self.assertEqual((u["today"], u["week"], u["month"]), (zerado, zerado, zerado))
         self.assertEqual((u["recent"], u["since"]), ([], None))
         self.assertEqual([d["calls"] for d in u["days"]], [0] * 7)
