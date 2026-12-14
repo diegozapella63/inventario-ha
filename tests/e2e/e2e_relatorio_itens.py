@@ -98,7 +98,7 @@ async def body(r, p):
     t = textos(raw)
     r.check(raw.startswith(b"%PDF-") and "(Itens mais valiosos) Tj" in t and "(SAL-001) Tj" not in t and "(Subtotal) Tj" not in t,
             "o PDF sem as tabelas dos cômodos, com os gráficos")
-    r.eq(int(re.search(rb"/Count (\d+)", raw).group(1)), 1, "o PDF numa página só")
+    r.eq(int(re.search(rb"/Count (\d+)", raw).group(1)), 2, "o PDF em duas páginas (1.185.0: o «Valiosos sem foto» entra nos gráficos)")
     await r.shot(pg, "relatorio-sem-itens", full_page=True)
     await pg.reload()
     await pg.wait_for_selector(".report")

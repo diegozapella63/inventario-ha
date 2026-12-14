@@ -26,9 +26,10 @@ async def body(r, p):
     cab = " ".join((await pg.inner_text(".rcab > div")).split())
     r.check(cab.startswith("InventarIA · inventário da casa Relatório do inventário 38 itens em 6 cômodos · ") and re.search(r"\d\d/\d\d/\d{4} às \d\d:\d\d$", cab), f"o cabeçalho: o app, o título, a contagem e quando ({cab})")
     r.eq(await pg.locator(".rcab svg.app-ic").count(), 1, "o ícone do app no cabeçalho")
-    # os gráficos da tela Gráficos (1.182.0: os que só repartem o valor em «Onde está o valor», aberto; sem as faixas)
+    # os gráficos da tela Gráficos (1.182.0: os que só repartem o valor em «Onde está o valor», aberto; sem as faixas;
+    # 1.185.0: o «Valiosos sem foto» antes, como na tela, com os Anexos desligados na casa de exemplo)
     titulos = [t.strip() for t in await pg.locator(".rep-g h2").all_inner_texts()]
-    r.eq(titulos, ["Onde está o valor"], "os gráficos da tela Gráficos")
+    r.eq(titulos, ["Valiosos sem foto", "Onde está o valor"], "os gráficos da tela Gráficos")
     partes = [t.strip() for t in await pg.locator("#rg-valor .valor-parte > h3").all_inner_texts()]
     r.eq(partes, ["Cômodos", "Categorias", "Itens mais valiosos"], "os cômodos, as categorias e os mais valiosos, à vista")
     parts = await pg.evaluate("[...document.querySelectorAll('#rg-rooms .hb-v span')].map(e => parseFloat(e.textContent.replace(',', '.')))")
