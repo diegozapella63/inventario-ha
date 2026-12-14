@@ -156,7 +156,7 @@ class Configuracoes(UnitBase):
     def test_outra_opcao_nao_regrava(self):
         S.correria_publicar()
         with mock.patch.object(S, "correria_publicar") as pub:
-            S.aplicar_ajustes({"zones": True, "accent": "verde"})
+            S.aplicar_ajustes({"accent": "verde", "accent_daily": True})  # 1.179.5: as Zonas vão no recursos e regravam
             pub.assert_not_called()
             S.aplicar_ajustes({"itens": True})
             pub.assert_called_once()

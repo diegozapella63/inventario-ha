@@ -497,6 +497,7 @@ function recusar(campo, win = window) {
       correriaUso: d.correria_uso || null, gerencia: d.gerencia || null, resolvia: d.resolvia === true, resolviaTela: d.resolvia_tela || null, cronologiaTela: d.cronologia_tela || null, economia: d.economia === true,
       memoria: d.memoria === true, memoriaPainel: d.memoria_painel || null, memoriaTela: d.memoria_tela || null, atalho: d.atalho || null,
       sold: d.sold || [], gerenciaRecebe: d.gerencia_recebe === true, // 1.115.0: Vendas
+      motivos: d.motivos || {}, // 1.179.5: por que o que depende de outro app não aparece (valor_hoje, receber, compras)
       odiados: Array.isArray(d.odiados) ? d.odiados : [], // 1.178.0: as marcas e os produtos odiados
       amados: Array.isArray(d.amados) ? d.amados : [], // 1.179.3: e os amados de fora do inventário (do EconomIA)
     });
@@ -2587,7 +2588,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <div class="field"><span class="lbl" id="vd-dia-l">Quando</span><div class="chips grid" role="radiogroup" aria-labelledby="vd-dia-l">${chip("vd-dia", hojeIso, "Hoje", true, "sun")}${chip("vd-dia", ontemIso, "Ontem", false, "history")}${chip("vd-dia", "outra", "Outra data", false, "calendar")}</div>
             <div data-vd-cal hidden></div></div>
           ${S.gerenciaRecebe ? `<div class="field" data-f="receber"><span class="lbl" id="vd-rec-l">Lançar o recebimento no GerencIA?</span>
-            <div class="chips grid" role="radiogroup" aria-labelledby="vd-rec-l">${chip("vd-rec", "sim", "Lançar", false, "wallet")}${chip("vd-rec", "nao", "Não lançar", false, "close")}</div></div>` : ""}
+            <div class="chips grid" role="radiogroup" aria-labelledby="vd-rec-l">${chip("vd-rec", "sim", "Lançar", false, "wallet")}${chip("vd-rec", "nao", "Não lançar", false, "close")}</div></div>`
+            : (S.motivos || {}).receber ? `<p class="help motivo" data-slot="vd-rec-motivo">${esc(S.motivos.receber)}</p>` : ""}
           <div class="formerr" data-err hidden></div>
         </div></form>
         <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}Vendido</button></div></div>`,
@@ -4557,13 +4559,15 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const switchHtml = (key, on, labelledby) => `<label class="switch"><input type="checkbox" role="switch" switch data-input="${key}" aria-labelledby="${labelledby}"${on ? " checked" : ""}><span class="track" aria-hidden="true"></span></label>`;
   function moreIntegrations() {
     const on = aiOn();
-    // na ordem da família: os outros apps (o GerencIA, quando publica a depreciação) › CorrerIA › IA ›
-    // Falar › Uso da IA › Sensores
+    // na ordem da família: os outros apps (o GerencIA) › CorrerIA › IA › Falar › Uso da IA › Sensores. 1.179.5 (o dono:
+    // «Sim, todos», na revisão das configurações): sem o GerencIA compartilhar a depreciação, o cartão fica, com o porquê no
+    // lugar da chave (antes, ele sumia calado)
+    const taxas = !!(S.gerencia && S.gerencia.taxas), semGer = (S.motivos || {}).valor_hoje;
     return `
-    ${S.gerencia && S.gerencia.taxas ? `<section class="panel" id="p-gerencia">
+    ${taxas || semGer ? `<section class="panel" id="p-gerencia">
       <h2>${secIc("wallet")}GerencIA</h2>
-      <ul class="opts"><li><div class="ot"><b id="deprec-h">${oti("wallet")}Valor de hoje</b><span>Os valores perdem, por ano, a taxa de cada categoria do GerencIA.</span></div>
-        <div class="oa">${switchHtml("deprec-on", deprecOn(), "deprec-h")}</div></li></ul>
+      <ul class="opts"><li><div class="ot"><b id="deprec-h">${oti("wallet")}Valor de hoje</b><span${taxas ? "" : ' class="motivo"'}>${taxas ? "Os valores perdem, por ano, a taxa de cada categoria do GerencIA." : esc(semGer)}</span></div>
+        ${taxas ? `<div class="oa">${switchHtml("deprec-on", deprecOn(), "deprec-h")}</div>` : ""}</li></ul>
     </section>` : ""}
     ${S.memoria ? `<section class="panel" id="p-memoria-app">
       <h2>${secIc("book")}MemorIA</h2>
@@ -6768,7 +6772,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           ${S.memoriaTela ? `<button type="button" class="btn nova" data-act="folha-nova" data-id="${esc(it.id)}">${ic("plus")}Nova folha</button>` : ""}</div>` : ""}
         ${S.economia && room.kind === "consumiveis" ? `<div class="inews itasks icompras" data-slot="item-compras">
           <h3 class="inews-h">${ic("receipt")}Compras no EconomIA</h3>
-          <div data-slot="compras-lista" aria-live="polite">${comprasHtml(it)}</div></div>` : ""}
+          <div data-slot="compras-lista" aria-live="polite">${comprasHtml(it)}</div></div>`
+          : room.kind === "consumiveis" && (S.motivos || {}).compras ? `<div class="inews itasks icompras" data-slot="item-compras">
+          <h3 class="inews-h">${ic("receipt")}Compras no EconomIA</h3><p class="help motivo">${esc(S.motivos.compras)}</p></div>` : ""}
         ${parOn(it) ? `<div class="inews ipar" data-slot="item-par" aria-live="polite">${itemParHtml(it)}</div>` : ""}
         ${mercOn(it) ? `<div class="inews imerc" data-slot="item-merc" aria-live="polite">${itemMercHtml(it)}</div>` : ""}
         ${recOn(it) ? `<div class="inews irec" data-slot="item-rec" aria-live="polite">${itemRecHtml(it)}</div>` : ""}

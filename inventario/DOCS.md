@@ -76,7 +76,7 @@ O valor de cada item é o que você quiser registrar, somando todas as unidades.
   - **Selecionar › Alterar** também muda a **Duração estimada** de vários de uma vez: dias a mais ou a menos na de cada um (−30, −15, −7, +7, +15 ou +30, ou o número que você escrever em **Outro**). O **Dura até** anda junto; um consumível sem duração fica como está. Depois, o **Desfazer** volta tudo.
   - Em **Selecionar**, ao lado do **Alterar**, o **Arquivar** leva os consumíveis marcados para os **Arquivados** de uma vez (o parecer de cada um fica); o **Desfazer** traz de volta.
   - **Comprei hoje no EconomIA** (1.49.0 ou mais novo): o **Dura até** do consumível volta a contar do dia da compra, e a duração que você escolher lá vira a Duração estimada. Na lista dos consumíveis aparece até quando cada um dura: em vermelho o que já acabou, em amarelo o que acaba esta semana e em azul o que acaba este mês.
-  - **Compras no EconomIA**: com o EconomIA (1.47.0 ou mais novo) e **Consumíveis do InventarIA** ligado lá (Mais › Configurações › Opções › Reposição), a ficha do consumível mostra se ele está na lista de compras, a última compra e a Reposição, e os botões **Pôr na lista** e **Repor a cada** (a Duração estimada). Vale o nome igual ou parecido com o do item no EconomIA (a ficha mostra qual achou); com mais de uma lista pronta lá, o Pôr na lista pergunta em qual.
+  - **Compras no EconomIA**: com o EconomIA (1.47.0 ou mais novo) e **Consumíveis do InventarIA** ligado lá (Mais › Configurações › Opções › Reposição), a ficha do consumível mostra se ele está na lista de compras, a última compra e a Reposição, e os botões **Pôr na lista** e **Repor a cada** (a Duração estimada). Vale o nome igual ou parecido com o do item no EconomIA (a ficha mostra qual achou); com mais de uma lista pronta lá, o Pôr na lista pergunta em qual. Sem o EconomIA compartilhando, a seção diz por quê: «O EconomIA não está compartilhando: ligue em EconomIA › Opções › Reposição › Consumíveis do InventarIA.»
   - **Substituir** e **Arquivar** (na ficha do consumível, em **Trocar de produto**): o Substituir troca o consumível por outro, quando você comprou outra marca ou outro produto. Escreva o nome do novo ou escolha um dos arquivados, e a duração (**A mesma** fica com a do antigo, ou a do arquivado escolhido). Com a IA ligada, **Trazer de mensagem ou foto** preenche o novo por você: **Colar mensagem** (uma mensagem do WhatsApp, por exemplo), **Escolher fotos ou PDF** (o print da compra, a nota) e **Digitalizar com IA** (a câmera). A IA põe o nome, a duração, a categoria e o que é; as fotos escolhidas viram as fotos do novo (o X tira uma). Confira e toque em **Substituir**. O antigo vai para os arquivados, o novo entra no lugar e o Dura até dele conta de hoje; o **Desfazer** volta como estava. O Arquivar tira o consumível de uso sem outro no lugar. Um arquivado sai da lista, do Agora, da avaliação dos que faltam e dos outros apps, mas não é apagado: fica no fim dos Consumíveis, em **Arquivados (N)**, e no Buscar, no tipo **Consumíveis arquivados**. A ficha dele diz desde quando e quem entrou no lugar, com o **Voltar a usar**. O parecer da IA fica guardado e aparece em **Arquivados (N)**, no fim das Pesquisas da IA › Pareceres.
   - **Amei e Odiei**: o coração na linha do consumível marca o que vocês amam; na ficha, em **Vocês gostaram?**, o **Amei** e o **Odiei** perguntam o porquê (não resseca a pele, cheiro forte demais), e o **Escrever o porquê** muda depois. Outro toque tira, com o **Desfazer**. O filtro dos consumíveis tem **Amados** e **Odiados**. Em **Mais › Amados e odiados**, os amados e os odiados por categoria, também os arquivados, cada um com o porquê. Nos **Odiados** ficam também as **marcas e os produtos** que vocês odeiam e não estão no inventário: o **+** (no computador, o **Odiar marca ou produto** no alto) pede o tipo (Marca ou Produto), o nome e o porquê; a lixeira tira, com o **Desfazer**. O **Escolher a marca** do EconomIA (1.110.0 ou mais novo) marca ali mesmo o amado e o odiado: um consumível com o mesmo nome ganha o Amei ou o Odiei; os outros entram nas **Marcas e produtos** dos **Amados** ou dos **Odiados**, com «pelo EconomIA» (só vão o nome e a marcação). O EconomIA (1.105.0 ou mais novo, com **Consumíveis do InventarIA** ligado lá) mostra o coração e o porquê na lista de compras, compara o preço do que vocês amam com o mais barato e nunca sugere uma oferta de uma marca ou produto odiado; a IA daqui também não sugere.
   - As categorias dos consumíveis são à parte das da casa e já vêm com sugestões (Limpeza, Higiene e cuidados, Cozinha e despensa, Farmácia, Pets…); em **Mais > Categorias**, na seção **Categorias dos consumíveis**, dá para criar, mudar o nome e a cor, e apagar.
@@ -233,7 +233,7 @@ Para restaurar, use **Mais > Configurações > Dados**: escolha um backup da pas
 
 ## Cômodos e itens nos outros apps
 
-A ligação é automática, sem nada para configurar aqui: o InventarIA grava `share/inventario/integracao.json` com o endereço dele na rede interna dos apps e uma chave, e responde só a lista de cômodos e de itens (nome, cômodo, zona, categoria, valor e a data do valor) para quem tem essa chave. Os outros apps só leem; nada muda aqui. A tela do InventarIA continua abrindo só pelo Home Assistant.
+A ligação é automática, sem nada para configurar aqui: o InventarIA grava `share/inventario/integracao.json` com o endereço dele na rede interna dos apps e uma chave, e responde só a lista de cômodos e de itens (nome, cômodo, zona, categoria, valor e a data do valor) para quem tem essa chave. Os outros apps só leem; nada muda aqui. A tela do InventarIA continua abrindo só pelo Home Assistant. Não há uma chave para desligar essa ligação toda: o que os outros apps recebem segue as chaves de cada tipo em **Mais › Configurações › Opções** (**Usar itens da casa**, **Usar bens** e **Usar consumíveis**); um tipo desligado sai também dali.
 
 - **ResolvIA** (2.28.0 ou mais novo): liga uma tarefa a um cômodo daqui e, a partir da 2.29.0, a um ou mais itens (um equipamento, um móvel…). Ligue lá, em **Mais > Configurações > Integrações > InventarIA** (**Usar cômodos** e **Usar equipamentos**, desligados de início).
 - **CronologIA**: recebe os cômodos e os itens pelo ResolvIA. As tarefas mostram o cômodo e o equipamento, e o **Novo > Tarefa** pede os dois.
@@ -244,7 +244,7 @@ A ligação é automática, sem nada para configurar aqui: o InventarIA grava `s
 
 ## Valor de hoje (GerencIA)
 
-Com o **GerencIA** (1.55.0 ou mais novo) no mesmo Home Assistant, aparece em **Mais > Configurações > Integrações** o cartão **GerencIA**, com **Valor de hoje** (vem desligado). Ligado:
+Em **Mais > Configurações > Integrações**, o cartão **GerencIA** tem o **Valor de hoje** (vem desligado). Ele precisa do **GerencIA** (1.55.0 ou mais novo) compartilhando a depreciação; sem isso, no lugar da chave o cartão diz por quê: «O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps.» (ou, com o GerencIA compartilhando sem os bens, «O GerencIA não está compartilhando a depreciação: ligue Somar os bens no GerencIA.»). Ligado:
 
 - cada valor perde, por ano, a taxa da categoria dele que está no GerencIA (em **Mais › Invest › Valor dos bens por ano**, lá), composta, desde a data em que o valor mudou aqui. Uma taxa negativa valoriza (um imóvel, por exemplo); uma categoria que o GerencIA não tem perde 10%;
 - a Agora mostra **Patrimônio hoje**, e os cômodos, a busca, os gráficos e o relatório (também o PDF, que diz "valor de hoje") usam o valor de hoje;
@@ -268,6 +268,20 @@ Restaurar, importar e Começar do zero não passam pelo CorrerIA. O item cadastr
 **Guardar a foto num item** e **ler várias coisas de uma foto** (1.93.0, com o CorrerIA 1.24.0): mande a foto e peça para guardar num item que já existe, ou para dizer o que há nela (você escolhe o que cadastrar).
 
 **Cadastrar pela foto** (1.92.0, com o CorrerIA 1.23.0): mande a foto de um item ou de um consumível na conversa do CorrerIA e peça para cadastrar. A IA do InventarIA lê a foto (o nome, o que é, a categoria) e a foto fica no item; com a IA desligada aqui, diga o nome junto. Desde a 1.158.0 (com o CorrerIA 1.99.0), dá para mandar várias fotos de uma vez. Desde a 1.160.0, a IA lê cada foto: coisas diferentes viram itens diferentes, cada um com a foto dele e o valor dele, e a mesma coisa em várias fotos fica num item só, com todas. O **Ler a foto** também diz o que há em cada foto.
+
+**O que está ligado** (1.179.5): a lista de ferramentas que o CorrerIA recebe segue as chaves daqui. O que está desligado sai da lista e das descrições (sem os consumíveis, nada de consumíveis, pareceres, amados e odiados; sem a IA, nada de ler foto, recursos, pareceres e novidades; sem as Novidades, nada delas; sem os bens, nada da Tabela FIPE; sem os itens da casa, nada de cômodos; sem as zonas ou a garantia, os campos delas somem; sem o ResolvIA ou o GerencIA compartilhando, nada de tarefas ou de lançar o recebimento). Chamada assim mesmo, uma ferramenta desligada diz por quê. O `correria.json` também leva `recursos`, o que está ligado aqui, gravado de novo na hora em que uma dessas chaves muda:
+
+| recurso | A chave no InventarIA |
+|---|---|
+| `consumiveis` | **Usar consumíveis** (Opções › Inventário) |
+| `bens` | **Usar bens** (Opções › Inventário) |
+| `areas` | **Usar itens da casa** (Opções › Inventário): os cômodos e o que há neles |
+| `novidades` | **Novidades** (Opções), com o **Usar IA** ligado |
+| `valor_hoje` | **Valor de hoje** (Integrações › GerencIA), com o GerencIA compartilhando a depreciação |
+| `compras_economia` | **Usar consumíveis**, com o EconomIA compartilhando (Consumíveis do InventarIA, lá) |
+| `ia` | **Usar IA** (Integrações › IA) |
+| `zonas` | **Usar zonas** (Opções), com os itens da casa ligados |
+| `garantia` | **Controlar garantia** (Opções), com os itens da casa ou os bens ligados |
 
 ## Memória da IA
 
@@ -294,7 +308,7 @@ Na linha de um item (na tela Itens, num cômodo, em Bens e em Vendas) também: *
 
 **Vendido** pede o valor e o dia da venda. O item sai do inventário (e do patrimônio, do relatório e do que os outros apps veem) e vai para **Vendidos**, no fim da tela Vendas, recolhidos. Ali, **Desfazer** traz o item de volta ao cômodo (com outro número, se o dele já foi usado) e **Apagar** tira da lista de vez.
 
-Com o GerencIA 1.102.0 ou mais novo instalado, a janela do Vendido pergunta **Lançar o recebimento no GerencIA?**: com **Lançar**, o valor entra lá como um recebimento já recebido, no dia da venda ("Venda: nome do item"). Com **Não lançar**, o botão **Lançar no GerencIA** continua na linha do vendido. Desfazer a venda não apaga o recebimento no GerencIA.
+Com o GerencIA 1.102.0 ou mais novo instalado, a janela do Vendido pergunta **Lançar o recebimento no GerencIA?**: com **Lançar**, o valor entra lá como um recebimento já recebido, no dia da venda ("Venda: nome do item"). Com **Não lançar**, o botão **Lançar no GerencIA** continua na linha do vendido. Desfazer a venda não apaga o recebimento no GerencIA. Sem o GerencIA compartilhando, a janela diz por quê no lugar da pergunta: «O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps.»
 
 Um consumível não vai à venda. Os vendidos entram no Exportar e no backup; o **Começar do zero** apaga.
 

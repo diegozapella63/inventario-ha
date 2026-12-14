@@ -14,7 +14,7 @@ import ferramentas as F
 class Vendidos(Base):
     def test_receber_e_apagar(self):
         self.chamar("marcar_vendido", {"id": self.it["id"], "valor": 300})
-        self.erro("receber_venda", {"id": self.it["id"]}, "não está ligado para receber")
+        self.erro("receber_venda", {"id": self.it["id"]}, "O GerencIA não está compartilhando")
         self.gerencia()
         self.assertEqual(self.chamar("receber_venda", {"id": self.it["name"]}), f"Recebimento lançado no GerencIA: {self.it['name']} (R$ 300).")
         self.assertEqual(Gerencia.pedidos[-1][2]["valor"], 300)
@@ -115,7 +115,7 @@ class AppsNovidades(Base):
     def test_listar_renomear_apagar(self):
         self.erro("apps_novidades", {"acao": "listar"}, "")
         apps = {"apps": {"com.exemplo.banco": {"nome": "Banco Exemplo"}, "com.exemplo.mapa": {"nome": "Mapa"}}, "lido": {}, "apagados": {}}
-        with mock.patch.object(S, "need_apps_on"), mock.patch.object(S, "apps_read", return_value=apps), \
+        with mock.patch.object(S, "need_apps_on"), mock.patch.object(S, "apps_enabled", return_value=True), mock.patch.object(S, "apps_read", return_value=apps), \
                 mock.patch.object(S, "app_rename") as ren, mock.patch.object(S, "app_remove") as rem:
             self.assertEqual(self.chamar("apps_novidades", {"acao": "listar"}), "Apps acompanhados: Banco Exemplo (com.exemplo.banco); Mapa (com.exemplo.mapa)")
             self.assertEqual(self.chamar("apps_novidades", {"acao": "renomear", "app": "mapa", "novo_nome": "Mapas"}), "Mapa agora se chama Mapas.")
@@ -125,5 +125,5 @@ class AppsNovidades(Base):
             rem.assert_called_once_with("com.exemplo.banco")
             self.erro("apps_novidades", {"acao": "apagar", "app": "Nada"}, "App não encontrado: Nada")
             self.erro("apps_novidades", {"acao": "trocar", "app": "Mapa"}, "listar, renomear ou apagar")
-        with mock.patch.object(S, "need_apps_on"), mock.patch.object(S, "apps_read", return_value={"apps": {}, "lido": {}, "apagados": {}}):
+        with mock.patch.object(S, "need_apps_on"), mock.patch.object(S, "apps_enabled", return_value=True), mock.patch.object(S, "apps_read", return_value={"apps": {}, "lido": {}, "apagados": {}}):
             self.assertEqual(self.chamar("apps_novidades", {"acao": "listar"}), "Nenhum app acompanhado ainda.")

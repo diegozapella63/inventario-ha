@@ -164,7 +164,7 @@ class Recebimento(Base):
     def test_sem_o_gerencia(self):
         self.assertIsNone(S.gerencia_recebe())
         r = S.vender(self.it["id"], 300, None, "Ana", receber=True)
-        self.assertEqual((r["recebido"], "GerencIA não está ligado" in r["erro_gerencia"]), (False, True))
+        self.assertEqual((r["recebido"], "GerencIA não está compartilhando" in r["erro_gerencia"]), (False, True))
         self.assertIsNotNone(self.store.sold_item(self.it["id"]), "a venda vale mesmo sem o recebimento")
 
     def test_lanca_no_gerencia(self):

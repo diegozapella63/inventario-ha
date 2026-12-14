@@ -13,6 +13,9 @@ from _boot import AppServer, ServerCase
 
 ANA = {"id": "person.ana", "nome": "Ana"}
 
+TODAS = ["resumo", "agora", "buscar_itens", "novidades", "ver_item", "ler_arquivo", "avaliar", "pareceres", "recursos", "fipe", "tarefas_do_item", "vendas", "amados_e_odiados", "opcoes", "buscar_recursos", "avaliar_varios", "cadastrar_itens", "editar_item", "mover_itens", "alterar_itens", "conferir_novidades", "criar_tarefa_do_item", "concluir_tarefa_do_item", "apagar_item", "novo_comodo", "comprei", "substituir_consumivel", "substituir_por_foto", "arquivar_consumivel", "gosto_consumivel", "odiar_marca", "editar_comodo", "categoria", "cadastrar_por_foto", "anexar_foto", "apagar_pesquisa", "por_a_venda", "marcar_vendido", "desfazer_venda", "receber_venda", "apagar_vendido", "duplicar_item", "tirar_fotos", "ordenar_comodos", "mudar_opcoes", "apps_novidades", "apps_computador", "fazer_backup"]  # todas, na ordem do FERRAMENTAS
+
+
 
 def esperar_arquivo(path, timeout=10.0):
     """Ao subir, o app grava os arquivos da pasta share numa linha à parte: espera por eles."""
@@ -90,7 +93,8 @@ class Correria(ServerCase):
         self.assertTrue(esperar_arquivo(app2.path("share", "correria.json")))
         st, _, out = app2.get("api/integracao/ferramentas", headers=self.h(app2))
         self.assertEqual(st, 200)
-        self.assertEqual(len(out["ferramentas"]), 48)
+        # 1.179.5: a lista segue as chaves (a casa de teste sem consumíveis nem ResolvIA: sem as deles)
+        self.assertTrue({"resumo", "mudar_opcoes"} <= {f["nome"] for f in out["ferramentas"]} <= set(TODAS))
 
     # -- a lista
     def test_lista_no_formato_do_contrato(self):
@@ -99,7 +103,10 @@ class Correria(ServerCase):
         self.assertIn("inventario_resumo", out["instrucoes"])
         self.assertRegex(out["versao"], r"^\d+\.\d+\.\d+$")
         nomes = [f["nome"] for f in out["ferramentas"]]
-        self.assertEqual(nomes, ["resumo", "agora", "buscar_itens", "novidades", "ver_item", "ler_arquivo", "avaliar", "pareceres", "recursos", "fipe", "tarefas_do_item", "vendas", "amados_e_odiados", "opcoes", "buscar_recursos", "avaliar_varios", "cadastrar_itens", "editar_item", "mover_itens", "alterar_itens", "conferir_novidades", "criar_tarefa_do_item", "concluir_tarefa_do_item", "apagar_item", "novo_comodo", "comprei", "substituir_consumivel", "substituir_por_foto", "arquivar_consumivel", "gosto_consumivel", "odiar_marca", "editar_comodo", "categoria", "cadastrar_por_foto", "anexar_foto", "apagar_pesquisa", "por_a_venda", "marcar_vendido", "desfazer_venda", "receber_venda", "apagar_vendido", "duplicar_item", "tirar_fotos", "ordenar_comodos", "mudar_opcoes", "apps_novidades", "apps_computador", "fazer_backup"])
+        # 1.179.5: só as que as chaves daqui deixam, na mesma ordem (as outras saem: sem consumíveis, sem ResolvIA...)
+        self.assertEqual(nomes, [n for n in TODAS if n in nomes])
+        self.assertTrue({"resumo", "buscar_itens", "ver_item", "cadastrar_itens", "opcoes", "mudar_opcoes", "fazer_backup"} <= set(nomes))
+        self.assertFalse({"avaliar", "comprei", "tarefas_do_item"} & set(nomes), "os consumíveis e o ResolvIA estão desligados")
         for f in out["ferramentas"]:
             self.assertTrue(re.fullmatch(r"[a-z0-9_]{1,40}", f["nome"]))
             self.assertEqual(f["entrada"]["type"], "object")

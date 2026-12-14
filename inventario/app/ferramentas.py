@@ -76,26 +76,109 @@ def vence_grupo(fim, hoje) -> str:
     return "mes_que_vem" if (d.year, d.month) == (prox.year, prox.month) else "depois"
 
 
+# 1.179.5 (o dono: «Revisar se as configurações de cada app ativam e desativam tudo relacionado a ela em todos os apps»;
+# depois da revisão: «Sim, todos»): as descrições que dependem das chaves daqui. Com tudo ligado (TODOS), o texto de sempre
+# (o da lista sem o servidor); com uma chave desligada, sem o que ela liga, como o toolList(on) do ResolvIA.
+TODOS = {k: True for k in ("ia", "areas", "bens", "consumiveis", "patrimonio", "novidades", "zonas", "garantia", "consumiveis_por_comodo",
+                           "agora", "resolvia", "gerencia", "apps", "pc", "valor_hoje")}
+
+
+def _e(partes) -> str:
+    """["a", "b", "c"] -> "a, b e c"."""
+    return ", ".join(partes[:-1]) + (" e " if len(partes) > 1 else "") + partes[-1] if partes else ""
+
+
+def _d_resumo(on) -> str:
+    return ("Visão geral: o total, "
+            + ("os cômodos (id, código, quantos itens e quanto valem" + ("; com as zonas ligadas, as zonas" if on["zonas"] else "") + "), " if on["areas"] else "")
+            + ("os bens (casa, terreno, carro), " if on["bens"] else "")
+            + ("os consumíveis (o que se gasta: pasta térmica, creme de massagem; sem quantidade e sem valor, com a duração "
+               "estimada e as categorias deles, categorias_consumiveis), " if on["consumiveis"] else "")
+            + "as categorias (id e nome), os itens mais valiosos e os últimos cadastrados. Comece por aqui: os ids servem nas outras ferramentas.")
+
+
+def _d_agora(on) -> str:
+    o_que = _e([x for x, k in (("os consumíveis que acabaram ou acabam nesta semana", "consumiveis"),
+                               ("as garantias que acabam nos próximos 30 dias", "garantia")) if on[k]])
+    return f"Em poucas linhas, o que precisa de atenção agora: {o_que}, os mais urgentes primeiro. Para os detalhes, use inventario_buscar_itens."
+
+
+def _d_buscar(on) -> str:
+    z, c = on["zonas"], on["consumiveis"]
+    return ("Busca itens por texto (todas as palavras, sem ligar para acentos, no nome, nos detalhes, na observação, no "
+            "código, no cômodo, na categoria" + (" e na zona), cômodo, zona," if z else "), cômodo,") + " categoria e faixa de valor. "
+            "Devolve quantos achou, a soma dos valores e os itens (id, código, nome, cômodo, " + ("zona, " if z else "") + "categoria, quantidade, valor"
+            + ("; num consumível, no lugar da quantidade e do valor, quanto dura, até quando (dura_ate) e para que serve" if c else "") + "). Sem filtros, todos."
+            + (" Com acaba_em_dias, só os consumíveis que acabam até daqui a N dias (os que já acabaram também), primeiro os que acabam antes; "
+               "com vencimento, só os de um grupo (esta semana, semana que vem, este mês…). Para achar pelo uso "
+               "(o que temos para massagem?), busque só o começo da palavra do uso (massag acha massagem e massageador): ele vale no "
+               "nome e nos detalhes, onde fica o que é e para que serve." if c else ""))
+
+
+def _d_cadastrar(on) -> str:
+    onde = [x for x, k in (("num cômodo", "areas"), ("em Bens: casa, terreno, carro", "bens"),
+                           ("em Consumíveis: o que se gasta e se compra de novo, como pasta térmica e creme de massagem", "consumiveis")) if on[k]]
+    return ("Cadastra um ou mais itens " + onde[0] + (" (ou " + "; ou ".join(onde[1:]) + ")" if len(onde) > 1 else "") + ". Cada item ganha o próximo código"
+            + (" do cômodo (ex.: SAL-013)" if on["areas"] else "") + "."
+            + (" Valor: o de todas as unidades juntas; sem valor, fica 0." if on["patrimonio"] else "")
+            + (" Um consumível não tem valor nem quantidade: mande duracao_dias (quanto costuma durar), a categoria dos consumíveis (categorias_consumiveis do "
+               "resumo) e, em detalhes, o que é e para que serve." if on["consumiveis"] else "")
+            + " Com uma foto que a pessoa mandou na conversa, use cadastrar_por_foto.")
+
+
+def _d_editar(on) -> str:
+    z = on["zonas"]
+    return ("Muda um item (só o que vier): nome, valor, quantidade, categoria, " + ("zona, " if z else "") + "detalhes ou observação"
+            + ("; num consumível, duracao_dias no lugar do valor e da quantidade" if on["consumiveis"] else "") + ". Texto vazio "
+            "apaga " + ("a zona, " if z else "") + "os detalhes ou a observação. Para levar a outro cômodo, use inventario_mover_itens.")
+
+
+def _d_mover(on) -> str:
+    areas = [x for x, k in (("Bens", "bens"), ("Consumíveis", "consumiveis")) if on[k]]
+    z = on["zonas"]
+    return ("Leva um ou mais itens para outro cômodo" + (" (ou para " + " ou ".join(areas) + ")" if areas else "") + (", ou muda a zona deles" if z else "")
+            + ". Num cômodo novo, o item ganha um código novo (o id continua o mesmo)" + (" e fica sem zona, se ela não vier" if z else "") + ".")
+
+
+def _d_alterar(on) -> str:
+    extra = [x for x, k in (("em consumíveis, também " + ("os cômodos onde são usados e " if on["consumiveis_por_comodo"] else "") + "a duração estimada", "consumiveis"),
+                            ("em bens, o tipo" + (" e a garantia" if on["garantia"] else ""), "bens")) if on[k]]
+    lados = [x for x, k in (("só itens da casa", "areas"), ("só consumíveis", "consumiveis"), ("só bens", "bens")) if on[k]]
+    return ("Muda de uma vez a categoria de vários itens" + (" (ou, " + "; ".join(extra) + ")" if extra else "") + ", como o Alterar do Buscar › Selecionar"
+            + (" e dos Bens › Selecionar" if on["bens"] else "") + (": todos do mesmo lado (" + ", ".join(lados[:-1]) + " ou " + lados[-1] + ")" if len(lados) > 1 else "")
+            + ". Para levar a outro cômodo, use inventario_mover_itens.")
+
+
+def _d_por_foto(on) -> str:
+    return ("Cadastra itens a partir das fotos que a pessoa mandou na conversa (até 6), cada item com a foto dele. Use sempre "
+            "que a pessoa manda fotos e pede para cadastrar, adicionar ou pôr no inventário" + (" ou nos consumíveis" if on["consumiveis"] else "") + ". Uma coisa só "
+            "(ou a mesma coisa em vários ângulos): sem itens, com todas as fotos no item. Coisas diferentes (uma por foto): "
+            "itens, um por coisa, cada um com fotos [o número da foto, na ordem em que vieram], o nome e o valor dele. Sem o "
+            "nome, não mande nome: a IA do InventarIA lê a foto (o nome, o que é, a categoria); sem itens e sem o nome, ela lê "
+            "cada foto e cadastra um item por coisa diferente."
+            + (" Num consumível, comodo \"Consumíveis\" com duracao_dias (6 meses = 180)" + (" e, se for de um cômodo, usado_em" if on["consumiveis_por_comodo"] else "") + "."
+               if on["consumiveis"] else ""))
+
+
+def _d_ver(on) -> str:
+    return ("Tudo de um item: nome, código, cômodo, " + ("zona, " if on["zonas"] else "") + "categoria, quantidade, valor (e o de cada unidade), detalhes, "
+            "observação, quantas fotos tem, de onde veio, quando e por quem foi cadastrado e alterado, e desde quando vale "
+            "o valor." + (" Num consumível arquivado, desde quando e o que entrou no lugar." if on["consumiveis"] else ""))
+
+
+DESCRICOES = {"resumo": _d_resumo, "agora": _d_agora, "buscar_itens": _d_buscar, "cadastrar_itens": _d_cadastrar, "editar_item": _d_editar,
+              "mover_itens": _d_mover, "alterar_itens": _d_alterar, "cadastrar_por_foto": _d_por_foto, "ver_item": _d_ver}
+
+
 FERRAMENTAS = [
     {"nome": "resumo", "titulo": "Resumo do inventário", "grava": False,
-     "descricao": "Visão geral: o total, os cômodos (id, código, quantos itens e quanto valem; com as zonas ligadas, as zonas), "
-                  "os bens (casa, terreno, carro), os consumíveis (o que se gasta: pasta térmica, creme de massagem; sem quantidade e sem valor, com a duração "
-                  "estimada e as categorias deles, categorias_consumiveis), as categorias (id e "
-                  "nome), os itens mais valiosos e os últimos cadastrados. "
-                  "Comece por aqui: os ids servem nas outras ferramentas.",
+     "descricao": _d_resumo(TODOS),
      "entrada": _obj({})},
     {"nome": "agora", "titulo": "O que vale agora", "grava": False,
-     "descricao": "Em poucas linhas, o que precisa de atenção agora: os consumíveis que acabaram ou acabam nesta semana e as "
-                  "garantias que acabam nos próximos 30 dias, os mais urgentes primeiro. Para os detalhes, use inventario_buscar_itens.",
+     "descricao": _d_agora(TODOS),
      "entrada": _obj({})},
     {"nome": "buscar_itens", "titulo": "Buscar itens", "grava": False,
-     "descricao": "Busca itens por texto (todas as palavras, sem ligar para acentos, no nome, nos detalhes, na observação, no "
-                  "código, no cômodo, na categoria e na zona), cômodo, zona, categoria e faixa de valor. Devolve quantos achou, a soma dos valores e os itens (id, código, nome, cômodo, "
-                  "zona, categoria, quantidade, valor; num consumível, no lugar da quantidade e do valor, quanto dura, até quando (dura_ate) e para que serve). Sem filtros, todos. "
-                  "Com acaba_em_dias, só os consumíveis que acabam até daqui a N dias (os que já acabaram também), primeiro os que acabam antes; "
-                  "com vencimento, só os de um grupo (esta semana, semana que vem, este mês…). Para achar pelo uso "
-                  "(o que temos para massagem?), busque só o começo da palavra do uso (massag acha massagem e massageador): ele vale no "
-                  "nome e nos detalhes, onde fica o que é e para que serve.",
+     "descricao": _d_buscar(TODOS),
      "entrada": _obj({"texto": {"type": "string", "description": "Palavras ou o código (ex.: SAL-003)."},
                       "comodo": _COMODO, "zona": {"type": "string"}, "categoria": {"type": "string", "description": "O id ou o nome da categoria."},
                       "usado_em": {"type": "string", "description": "Só os consumíveis usados neste cômodo (o id ou o nome; com Consumíveis por cômodo ligado)."},
@@ -128,9 +211,7 @@ FERRAMENTAS = [
                       "so_novas": {"type": "boolean", "description": "true: só as marcadas Nova (ainda não abertas na tela)."},
                       "limite": {"type": "integer", "minimum": 1, "maximum": 30, "description": "Quantas no máximo (padrão 12)."}})},
     {"nome": "ver_item", "titulo": "Ver item", "grava": False,
-     "descricao": "Tudo de um item: nome, código, cômodo, zona, categoria, quantidade, valor (e o de cada unidade), detalhes, "
-                  "observação, quantas fotos tem, de onde veio, quando e por quem foi cadastrado e alterado, e desde quando vale "
-                  "o valor. Num consumível arquivado, desde quando e o que entrou no lugar.",
+     "descricao": _d_ver(TODOS),
      "entrada": _obj({"id": _ID}, ["id"])},
     # 1.93.0: o Digitalizar com IA de várias coisas numa foto, pelo CorrerIA (leitura: fica com as outras leituras)
     {"nome": "ler_arquivo", "titulo": "Ler a foto", "grava": False, "anexo": ["image/jpeg"],
@@ -198,11 +279,7 @@ FERRAMENTAS = [
                   "segundo plano (cerca de um minuto cada) e os pareceres ficam guardados: depois, inventario_pareceres mostra.",
      "entrada": _obj({"ids": {"type": "array", "minItems": 1, "maxItems": 200, "items": _ID, "description": "Os ids ou os códigos dos consumíveis."}})},
     {"nome": "cadastrar_itens", "titulo": "Cadastrar itens", "grava": True,
-     "descricao": "Cadastra um ou mais itens num cômodo (ou em Bens: casa, terreno, carro; ou em Consumíveis: o que se gasta "
-                  "e se compra de novo, como pasta térmica e creme de massagem). Cada item ganha o próximo código "
-                  "do cômodo (ex.: SAL-013). Valor: o de todas as unidades juntas; sem valor, fica 0. Um consumível não tem valor nem "
-                  "quantidade: mande duracao_dias (quanto costuma durar), a categoria dos consumíveis (categorias_consumiveis do "
-                  "resumo) e, em detalhes, o que é e para que serve. Com uma foto que a pessoa mandou na conversa, use cadastrar_por_foto.",
+     "descricao": _d_cadastrar(TODOS),
      "entrada": _obj({"comodo": _COMODO,
                       "zona": {"type": "string", "description": "A zona de todos (só com as zonas ligadas; cada item pode ter a sua)."},
                       "itens": {"type": "array", "minItems": 1, "maxItems": MAX_LOTE,
@@ -211,21 +288,16 @@ FERRAMENTAS = [
                                                "usado_em": _USADO, "detalhes": _DETALHES, "observacao": _OBS, "zona": _ZONA, "garantia_ate": _GARANTIA, "fipe": _FIPE}, ["nome"])}},
                      ["comodo", "itens"])},
     {"nome": "editar_item", "titulo": "Editar item", "grava": True,
-     "descricao": "Muda um item (só o que vier): nome, valor, quantidade, categoria, zona, detalhes ou observação; num consumível, "
-                  "duracao_dias no lugar do valor e da quantidade. Texto vazio "
-                  "apaga a zona, os detalhes ou a observação. Para levar a outro cômodo, use inventario_mover_itens.",
+     "descricao": _d_editar(TODOS),
      "entrada": _obj({"id": _ID, "nome": {"type": "string"}, "valor": _VALOR, "quantidade": _QTD, "categoria": _CATEGORIA,
                       "duracao_dias": _DURACAO, "usado_em": _USADO, "zona": _ZONA, "detalhes": _DETALHES, "observacao": _OBS, "garantia_ate": _GARANTIA, "fipe": _FIPE}, ["id"])},
     {"nome": "mover_itens", "titulo": "Mover itens", "grava": True,
-     "descricao": "Leva um ou mais itens para outro cômodo (ou para Bens ou Consumíveis), ou muda a zona deles. Num cômodo novo, o item ganha "
-                  "um código novo (o id continua o mesmo) e fica sem zona, se ela não vier.",
+     "descricao": _d_mover(TODOS),
      "entrada": _obj({"ids": {"type": "array", "minItems": 1, "maxItems": MAX_MOVER, "items": _ID}, "comodo": _COMODO, "zona": _ZONA},
                      ["ids", "comodo"])},
     # 1.112.0 (o dono, às ferramentas que faltavam para o CorrerIA: "pode seguir neles"): o Alterar do Buscar › Selecionar
     {"nome": "alterar_itens", "titulo": "Alterar vários itens", "grava": True,
-     "descricao": "Muda de uma vez a categoria de vários itens (ou, em consumíveis, também os cômodos onde são usados e a duração "
-                  "estimada; em bens, o tipo e a garantia), como o Alterar do Buscar › Selecionar e dos Bens › Selecionar: todos do "
-                  "mesmo lado (só itens da casa, só consumíveis ou só bens). Para levar a outro cômodo, use inventario_mover_itens.",
+     "descricao": _d_alterar(TODOS),
      "entrada": _obj({"ids": {"type": "array", "minItems": 1, "maxItems": MAX_LISTA, "items": _ID}, "categoria": _CATEGORIA,
                       "usado_em": {"type": "string", "description": "Só em consumíveis: os cômodos onde são usados (vários com ponto e vírgula); vazio tira."},
                       # 1.140.0 (o dono: "na alteração em lote, poder estender ou diminuir a duração estimada")
@@ -330,13 +402,7 @@ FERRAMENTAS = [
     # pessoa mandou na conversa vira um item. `anexo` diz ao CorrerIA que esta ferramenta recebe o arquivo (ele manda em
     # `anexo`, fora dos argumentos). Sem o nome, a IA daqui lê a foto, como o Digitalizar com IA da tela.
     {"nome": "cadastrar_por_foto", "titulo": "Cadastrar pela foto", "grava": True, "anexo": ["image/jpeg"],
-     "descricao": "Cadastra itens a partir das fotos que a pessoa mandou na conversa (até 6), cada item com a foto dele. Use sempre "
-                  "que a pessoa manda fotos e pede para cadastrar, adicionar ou pôr no inventário ou nos consumíveis. Uma coisa só "
-                  "(ou a mesma coisa em vários ângulos): sem itens, com todas as fotos no item. Coisas diferentes (uma por foto): "
-                  "itens, um por coisa, cada um com fotos [o número da foto, na ordem em que vieram], o nome e o valor dele. Sem o "
-                  "nome, não mande nome: a IA do InventarIA lê a foto (o nome, o que é, a categoria); sem itens e sem o nome, ela lê "
-                  "cada foto e cadastra um item por coisa diferente. Num consumível, comodo \"Consumíveis\" com duracao_dias (6 "
-                  "meses = 180) e, se for de um cômodo, usado_em.",
+     "descricao": _d_por_foto(TODOS),
      "entrada": _obj({"comodo": _COMODO, "nome": {"type": "string", "description": "Só se a pessoa disse o nome; sem ele, a IA lê a foto."},
                       "valor": _VALOR, "categoria": _CATEGORIA, "duracao_dias": _DURACAO, "usado_em": _USADO, "detalhes": _DETALHES,
                       "zona": _ZONA, "fotos": _FOTOS_NUM,
@@ -434,9 +500,103 @@ AGORA_ACABA = 7
 AGORA_GARANTIA = 30
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 
+# 1.179.5 (a revisão das configurações; o dono: «Sim, todos»): a lista segue as chaves daqui. PRECISA diz o que cada ferramenta
+# pede ligado (tudo); sem isso, ela sai da lista e, chamada assim mesmo, diz por quê (a rede de segurança). As que ficam
+# perdem os campos (PODA) e as frases (DESCRICOES) do que está desligado. SO_COM é o recurso do correria.json de que ela
+# depende: o CorrerIA tira a de um app de antes, que ainda a mande.
+PRECISA = {
+    "novidades": ("ia", "novidades"), "conferir_novidades": ("ia", "novidades"), "apps_novidades": ("ia", "novidades", "apps"),
+    "apps_computador": ("ia", "novidades", "pc"), "agora": ("agora",),
+    "ler_arquivo": ("ia",), "apagar_pesquisa": ("ia",), "recursos": ("ia", "patrimonio"), "buscar_recursos": ("ia", "patrimonio"),
+    "avaliar": ("ia", "consumiveis"), "pareceres": ("ia", "consumiveis"), "avaliar_varios": ("ia", "consumiveis"),
+    "amados_e_odiados": ("consumiveis",), "comprei": ("consumiveis",), "substituir_consumivel": ("consumiveis",),
+    "substituir_por_foto": ("consumiveis",), "arquivar_consumivel": ("consumiveis",), "gosto_consumivel": ("consumiveis",),
+    "odiar_marca": ("consumiveis",), "fipe": ("bens",),
+    "novo_comodo": ("areas",), "editar_comodo": ("areas",), "ordenar_comodos": ("areas",),
+    "vendas": ("patrimonio",), "por_a_venda": ("patrimonio",), "marcar_vendido": ("patrimonio",), "desfazer_venda": ("patrimonio",),
+    "apagar_vendido": ("patrimonio",), "receber_venda": ("patrimonio", "gerencia"),
+    "tarefas_do_item": ("resolvia",), "criar_tarefa_do_item": ("resolvia",), "concluir_tarefa_do_item": ("resolvia",),
+}
+SO_COM = {**dict.fromkeys(("novidades", "conferir_novidades", "apps_novidades", "apps_computador"), "novidades"),
+          **dict.fromkeys(("ler_arquivo", "apagar_pesquisa", "recursos", "buscar_recursos"), "ia"),
+          **dict.fromkeys(("avaliar", "pareceres", "avaliar_varios", "amados_e_odiados", "comprei", "substituir_consumivel",
+                           "substituir_por_foto", "arquivar_consumivel", "gosto_consumivel", "odiar_marca"), "consumiveis"),
+          "fipe": "bens", **dict.fromkeys(("novo_comodo", "editar_comodo", "ordenar_comodos"), "areas")}
+GERENCIA_NAO_COMPARTILHA = "O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps."
+DESLIGADO = {
+    "ia": "A IA do InventarIA está desligada (Mais › Configurações › Integrações › Usar IA). Diga isso à pessoa.",
+    "consumiveis": "Os consumíveis estão desligados (Mais › Configurações › Opções › Usar consumíveis). Diga isso à pessoa.",
+    "novidades": "As Novidades estão desligadas no InventarIA (Mais › Configurações › Opções › Novidades).",
+    "areas": "Os itens da casa estão desligados no InventarIA (Mais › Configurações › Opções › Usar itens da casa).",
+    "bens": "Os bens estão desligados no InventarIA (Mais › Configurações › Opções › Usar bens).",
+    "patrimonio": "Os itens da casa e os bens estão desligados no InventarIA (Mais › Configurações › Opções): as vendas são deles.",
+    "agora": "Os consumíveis e a garantia estão desligados no InventarIA (Mais › Configurações › Opções): não há o que mostrar agora.",
+    "apps": "Os apps do celular estão desligados no InventarIA (Mais › Configurações › Opções › Novidades).",
+    "pc": "Os apps do computador estão desligados no InventarIA (Mais › Configurações › Opções › Novidades).",
+    "resolvia": "Ligue Usar equipamentos no ResolvIA (Mais › Configurações › Integrações › InventarIA) para ver e criar tarefas dos itens.",
+    "gerencia": GERENCIA_NAO_COMPARTILHA,
+}
+# os campos de cada chave: desligada, saem das ferramentas que ficam (o mudar_opcoes fica inteiro: é ele que liga)
+PODA = (("consumiveis", {"duracao_dias", "usado_em", "arquivados", "gosto", "acaba_em_dias", "vencimento", "mais_dias", "consumiveis"}),
+        ("consumiveis_por_comodo", {"usado_em"}), ("garantia", {"garantia_ate", "garantia_em_dias", "garantia"}),
+        ("bens", {"fipe"}), ("zonas", {"zona"}))
+PODA_EM = {("bens", "alterar_itens"): {"tipo"}}
+ORDEM_DE = {"acaba": "consumiveis", "garantia": "garantia"}  # as ordens do buscar_itens que dependem de uma chave
 
-def lista():
-    return [dict(f, apaga=bool(f.get("apaga"))) for f in FERRAMENTAS]
+
+def ligados(srv) -> dict:
+    """O que está ligado agora: as chaves daqui e os outros apps que compartilham (o ResolvIA, o GerencIA)."""
+    itens, bens, cons = srv.itens_enabled(), srv.bens_enabled(), srv.consumiveis_enabled()
+    gar = srv.garantia_enabled() and (itens or bens)
+    return {"ia": srv.ai_enabled(), "areas": itens, "bens": bens, "consumiveis": cons, "patrimonio": itens or bens,
+            "novidades": srv.news_enabled(), "zonas": srv.zones_enabled() and itens, "garantia": gar,
+            "consumiveis_por_comodo": srv.cons_comodo_enabled(), "agora": cons or gar, "resolvia": srv.resolvia_on(),
+            "gerencia": srv.gerencia_recebe() is not None, "apps": srv.apps_enabled(), "pc": srv.pc_enabled(),
+            "valor_hoje": srv.deprec_enabled()}
+
+
+def _podar(nome, entrada, on) -> dict:
+    fora = set().union(*(campos for k, campos in PODA if not on[k]), *(c for (k, n), c in PODA_EM.items() if n == nome and not on[k]))
+    if nome == "mudar_opcoes" or not fora and all(on[k] for k in ORDEM_DE.values()):
+        return entrada
+
+    def poda(sch):
+        props = {}
+        for k, v in sch["properties"].items():
+            if k in fora:
+                continue
+            if v.get("type") == "array" and isinstance(v.get("items"), dict) and "properties" in v["items"]:
+                v = dict(v, items=poda(v["items"]))
+            if k == "ordem" and "enum" in v:
+                v = dict(v, enum=[x for x in v["enum"] if on.get(ORDEM_DE.get(x, ""), True)])
+            props[k] = v
+        return dict(sch, properties=props, required=[r for r in sch.get("required", []) if r in props])
+    return poda(entrada)
+
+
+def lista(srv=None):
+    """As ferramentas no formato do contrato. Com o servidor (srv), só as do que está ligado aqui, sem os campos e as frases
+    do que está desligado; sem ele, todas (os testes e a documentação)."""
+    on = ligados(srv) if srv is not None else None
+    out = []
+    for f in FERRAMENTAS:
+        if on is not None and not all(on[k] for k in PRECISA.get(f["nome"], ())):
+            continue
+        g = dict(f, apaga=bool(f.get("apaga")))
+        if f["nome"] in SO_COM:
+            g["so_com"] = SO_COM[f["nome"]]
+        if on is not None:
+            if f["nome"] in DESCRICOES:
+                g["descricao"] = DESCRICOES[f["nome"]](on)
+            g["entrada"] = _podar(f["nome"], f["entrada"], on)
+        out.append(g)
+    return out
+
+
+def desligada(srv, nome) -> str | None:
+    """Por que a ferramenta está fora da lista agora (None: está ligada)."""
+    on = ligados(srv)
+    return next((DESLIGADO[k] for k in PRECISA.get(nome, ()) if not on[k]), None)
 
 
 def instrucoes(srv) -> str:
@@ -1904,7 +2064,7 @@ def _receber_venda(srv, a) -> str:
     if vend.get("soldReceived"):
         raise ErroFerramenta(f"O recebimento de {vend.get('name')} já foi lançado no GerencIA.")
     if not srv.gerencia_recebe():
-        raise ErroFerramenta("O GerencIA não está ligado para receber (a integração do GerencIA desligada ou numa versão anterior à 1.102.0).")
+        raise ErroFerramenta(GERENCIA_NAO_COMPARTILHA)
     srv.receber_vendido(vend["id"])  # a revisão: a mesma reserva da tela, uma vez só
     return f"Recebimento lançado no GerencIA: {vend.get('name')} ({srv._money(vend.get('soldValue') or 0)})."
 
@@ -2489,6 +2649,9 @@ def _ler_arquivo(srv, a, anexo, anexos=None) -> str:
 def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=None) -> str:
     """Roda a ferramenta (as de gravar mudam o inventário pelo Store, que grava, sobe a rev e faz a versão automática)."""
     a = conferir_argumentos(nome, argumentos)
+    fora = desligada(srv, nome)  # 1.179.5: a que saiu da lista (uma chave desligada) diz por quê
+    if fora:
+        raise ErroFerramenta(fora)
     quem = _quem(pessoa, cliente)
     if nome == "avaliar":  # 1.103.0: a IA pesquisa na web, fora da trava do Store
         try:

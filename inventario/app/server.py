@@ -511,6 +511,8 @@ def fipe_de(cod: str, ano: int) -> dict:
 
 
 def fipe_item(iid: str) -> dict:
+    if not bens_enabled():  # 1.179.5: com Usar bens desligado, nenhum pedido à Tabela FIPE
+        raise ApiError(409, "Os bens estão desligados. Para usar, ligue Usar bens em Mais > Configurações > Opções.")
     it = STORE.item(str(iid or ""))
     if not it:
         raise ApiError(404, "Item não encontrado.")
@@ -2214,7 +2216,7 @@ def gerencia_receber(vend: dict) -> str:
     """Lança no GerencIA o que se recebeu numa venda (um recebimento já recebido, no dia da venda). Devolve o id de lá."""
     info = gerencia_recebe()
     if not info:
-        raise ApiError(409, "O GerencIA não está ligado: lá, ligue a ligação com os outros apps em Mais › Configurações › Integrações.")
+        raise ApiError(409, GERENCIA_NAO_COMPARTILHA)
     if not vend.get("soldValue"):
         raise ApiError(400, "Sem o valor da venda não há o que lançar.")
     corpo = {"tipo": "receita", "descricao": ("Venda: " + str(vend.get("name") or ""))[:120], "valor": vend["soldValue"],
@@ -2639,10 +2641,31 @@ def economia_on() -> bool:
     return STORE.settings.get("consumiveis") is True and economia_info() is not None
 
 
+# 1.179.5 (o dono: «Revisar se as configurações de cada app ativam e desativam tudo relacionado a ela em todos os apps»;
+# depois da revisão: «Sim, todos»): o que depende de outro app que não está compartilhando diz por quê, no lugar de sumir
+# calado, como o EconomIA faz. A tela mostra no cartão GerencIA das Integrações (o Valor de hoje), no Vendido (o recebimento)
+# e na ficha de um consumível (as Compras no EconomIA); as ferramentas e as rotas dizem o mesmo.
+GERENCIA_NAO_COMPARTILHA = ferramentas.GERENCIA_NAO_COMPARTILHA
+GERENCIA_SEM_DEPRECIACAO = "O GerencIA não está compartilhando a depreciação: ligue Somar os bens no GerencIA."
+ECONOMIA_NAO_COMPARTILHA = "O EconomIA não está compartilhando: ligue em EconomIA › Opções › Reposição › Consumíveis do InventarIA."
+
+
+def motivos() -> dict:
+    """{valor_hoje, receber, compras}: só os que faltam, cada um com o porquê."""
+    out = {}
+    if gerencia_taxas() is None:
+        out["valor_hoje"] = GERENCIA_SEM_DEPRECIACAO if gerencia_recebe() else GERENCIA_NAO_COMPARTILHA
+    if gerencia_recebe() is None:
+        out["receber"] = GERENCIA_NAO_COMPARTILHA
+    if consumiveis_enabled() and economia_info() is None:
+        out["compras"] = ECONOMIA_NAO_COMPARTILHA
+    return out
+
+
 def economia_pedir(method: str, query: str = "", body: dict | None = None) -> dict:
     info = economia_info()
     if not info:
-        raise ApiError(409, "O EconomIA não está ligado ao InventarIA. Lá, ligue Mais › Configurações › Opções › Reposição › Consumíveis do InventarIA.")
+        raise ApiError(409, ECONOMIA_NAO_COMPARTILHA)
     sem_proxy = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     ultimo = "O EconomIA não respondeu."
     for base in (info.get("url"), info.get("ip_url")):
@@ -7611,6 +7634,7 @@ def app_accent_daily():
 
 
 def r_data(h, query):
+    correria_conferir()
     with STORE.lock:
         out = STORE.public()
     out.update({"version": VERSION, "user": h.user(),
@@ -7622,7 +7646,7 @@ def r_data(h, query):
                              "news_apps": STORE.settings.get("news_apps") is True, "news_pc": STORE.settings.get("news_pc") is True,
                              "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True,
                              "garantia": garantia_enabled(), "memoria": STORE.settings.get("memoria") is True},
-                "gerencia_recebe": gerencia_recebe() is not None,
+                "gerencia_recebe": gerencia_recebe() is not None, "motivos": motivos(),  # 1.179.5: o porquê do que depende de outro app
                 "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "resolvia_tela": resolvia_tela(), "cronologia_tela": cronologia_tela(), "economia": economia_on(), "atalho": ingress_path(),
                 # 1.153.0: o MemorIA oferece as anotações (o cartão aparece) e o painel dele (o toque abre o bloco lá)
                 "memoria": memoria_info() is not None, "memoria_painel": memoria_painel(), "memoria_tela": memoria_tela(),
@@ -8064,7 +8088,8 @@ def aplicar_ajustes(body) -> dict:
         STORE.save_settings()
     if "voice_stt" in upd:
         _voice_cache["at"] = 0.0
-    if upd.keys() & {"correria", "itens", "bens", "consumiveis", "news", "news_pc", "ai"}:  # grava ou apaga share/inventario/correria.json na hora (1.139.0: os novos; 1.176.0: o App do computador)
+    # grava ou apaga share/inventario/correria.json na hora (1.139.0: os novos; 1.176.0: o App do computador; 1.179.5: o recursos)
+    if upd.keys() & {"correria", "itens", "bens", "consumiveis", "news", "news_pc", "ai", "deprec", "zones", "garantia"}:
         correria_publicar()
     if "ha_sensors" in upd or "ai" in upd or "news" in upd or "bens" in upd or "itens" in upd:  # cria ou tira os sensores na hora
         threading.Thread(target=publish_sensors if sensors_enabled() and ai_enabled() else remove_sensors, daemon=True).start()
@@ -8396,6 +8421,7 @@ class ConexaoCorrerIA(Conexao):
                                       "ferramentas": "/api/integracao/ferramentas"})
         self.arq_tela = os.path.join(DATA_DIR, "tela.txt")
         self._tela = None
+        self.recursos = None  # o último recursos gravado
 
     def tela(self) -> str:
         """/api/hassio_ingress/<token>, ou "" sem saber ainda (o app não foi aberto desde que instalou)."""
@@ -8426,7 +8452,8 @@ class ConexaoCorrerIA(Conexao):
         correria_publicar()
 
     def extras(self) -> dict:
-        return {**({"tela": self.tela()} if self.tela() else {}), "novos": correria_novos()}
+        self.recursos = correria_recursos()
+        return {**({"tela": self.tela()} if self.tela() else {}), "novos": correria_novos(), "recursos": self.recursos}
 
 
 def correria_conexao() -> Conexao:
@@ -8451,6 +8478,22 @@ def correria_publicar():
     CORRERIA.publicar(correria_enabled())
 
 
+# 1.179.5 (config/recursos.md, o contrato da família; o dono: «Sim, todos»): o `recursos` do correria.json diz ao CorrerIA o
+# que está ligado aqui, cada id com a chave daqui (a tabela no DOCS.md). O valor_hoje e o compras_economia também dependem do
+# GerencIA e do EconomIA compartilharem: o arquivo é gravado de novo quando o mapa muda (correria_conferir).
+def correria_recursos() -> dict:
+    itens, bens = itens_enabled(), bens_enabled()
+    return {"consumiveis": consumiveis_enabled(), "bens": bens, "areas": itens, "novidades": news_enabled() and ai_enabled(),
+            "valor_hoje": deprec_enabled(), "compras_economia": economia_on(), "ia": ai_enabled(),
+            "zonas": zones_enabled() and itens, "garantia": garantia_enabled() and (itens or bens)}
+
+
+def correria_conferir():
+    """Grava o correria.json de novo se o recursos mudou sem passar pelas Configurações (o GerencIA ou o EconomIA)."""
+    if correria_enabled() and getattr(CORRERIA, "recursos", None) != correria_recursos():
+        correria_publicar()
+
+
 def conexao_loop():
     # regravado a cada 15 minutos: um arquivo velho quer dizer que o InventarIA parou ou saiu
     while True:
@@ -8460,7 +8503,9 @@ def conexao_loop():
 
 
 def r_ferramentas_lista(h, query):
-    h.send_json({"versao": VERSION, "instrucoes": ferramentas.instrucoes(sys.modules[__name__]), "ferramentas": ferramentas.lista()})
+    correria_conferir()
+    srv = sys.modules[__name__]  # 1.179.5: só as ferramentas do que está ligado aqui
+    h.send_json({"versao": VERSION, "instrucoes": ferramentas.instrucoes(srv), "ferramentas": ferramentas.lista(srv)})
 
 
 def r_ferramentas_usar(h, query):

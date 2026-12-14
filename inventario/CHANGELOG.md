@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.179.5
+
+- O que depende de outro app diz por quê quando ele não compartilha, em vez de sumir: o cartão **GerencIA** das Integrações mostra «O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps.» no lugar da chave do **Valor de hoje**; a janela do **Vendido** diz o mesmo no lugar da pergunta do recebimento; e a ficha de um consumível mostra, em **Compras no EconomIA**, «O EconomIA não está compartilhando: ligue em EconomIA › Opções › Reposição › Consumíveis do InventarIA.»
+- O CorrerIA só vê as ferramentas do que está ligado aqui: sem os consumíveis, nada de consumíveis; sem a IA, nada de ler foto, recursos e pareceres; sem as Novidades, nada delas; sem os bens, nada da Tabela FIPE; sem os itens da casa, nada de cômodos; sem as zonas ou a garantia, os campos delas somem. E ele fica sabendo o que está ligado (os consumíveis, os bens, os itens da casa, as novidades, o Valor de hoje, as Compras no EconomIA, a IA, as zonas e a garantia).
+- Com **Usar bens** desligado, o app não consulta mais a Tabela FIPE.
+
 ## 1.179.4
 
 - Em **Opções › Seus apps**, o **Ver novidades** de cada app tem agora o mesmo tamanho do **Novo app** de baixo, nas mesmas bordas; o **Renomear** e o **Apagar** dividem a outra metade.

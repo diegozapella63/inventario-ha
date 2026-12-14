@@ -101,7 +101,7 @@ class Lista(Base):
         for f in fs:
             with self.subTest(f=f["nome"]):
                 self.assertRegex(f["nome"], r"^[a-z0-9_]{1,40}$")
-                self.assertEqual(set(f) - {"anexo"}, {"nome", "titulo", "descricao", "entrada", "grava", "apaga"})  # 1.92.0: a que recebe a foto leva `anexo`
+                self.assertEqual(set(f) - {"anexo", "so_com"}, {"nome", "titulo", "descricao", "entrada", "grava", "apaga"})  # 1.92.0: a que recebe a foto leva `anexo`; 1.179.5: `so_com`, o recurso
                 self.assertTrue(f["titulo"] and len(f["titulo"]) <= 40)
                 self.assertGreater(len(f["descricao"]), 30)
                 e = f["entrada"]
@@ -535,7 +535,7 @@ class ConexaoCorreria(UnitBase):
             c.publicar(True)
         info = self.ler(c)
         # 1.139.0: os novos (o Adicionar pelo CorrerIA); o tela só depois de a tela ser aberta pelo Home Assistant
-        self.assertEqual(set(info), {"app", "nome", "assunto", "url", "ip_url", "chave", "versao", "ferramentas", "gravado_em", "novos"})
+        self.assertEqual(set(info), {"app", "nome", "assunto", "url", "ip_url", "chave", "versao", "ferramentas", "gravado_em", "novos", "recursos"})
         self.assertEqual((info["app"], info["nome"], info["ferramentas"], info["versao"]), ("inventario", "InventarIA", "/api/integracao/ferramentas", S.VERSION))
         self.assertRegex(info["app"], r"^[a-z0-9]+$")
         self.assertEqual((info["url"], info["ip_url"], info["chave"]), ("http://inventaria-teste:8099", f"http://172.30.33.5:{S.PORT}", c.chave()))
@@ -714,7 +714,7 @@ class Novas1112(Base):
     def test_conferir_novidades_comeca_em_segundo_plano(self):
         self.assertTrue(F.POR_NOME["conferir_novidades"]["grava"], "gasta a IA: espera o sim")
         self.store.settings["news"] = False
-        self.erro("conferir_novidades", {}, "novidades estão desligadas")
+        self.erro("conferir_novidades", {}, "Novidades estão desligadas")  # 1.179.5: a mesma frase do novidades
         self.store.settings["news"] = True
         with mock.patch.object(S, "news_batch_start", return_value={"id": "x"}) as lote, mock.patch.object(S, "news_job_start", return_value={"id": "y"}) as um:
             self.assertTrue(self.json("conferir_novidades")["comecou"])
