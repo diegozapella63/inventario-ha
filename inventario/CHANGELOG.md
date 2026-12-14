@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.179.4
+
+- Em **Opções › Seus apps**, o **Ver novidades** de cada app tem agora o mesmo tamanho do **Novo app** de baixo, nas mesmas bordas; o **Renomear** e o **Apagar** dividem a outra metade.
+- Na janela das **Novidades** de um app do computador, o **Buscar de novo**, sozinho no pé, ocupa a largura toda.
+
 ## 1.179.3
 
 - O **Escolher a marca** do EconomIA (1.110.0 ou mais novo) marca ali mesmo o que vocês amam e o que odeiam, e grava aqui: um consumível com o mesmo nome ganha o **Amei** ou o **Odiei** dele; os outros produtos e marcas entram em **Mais › Amados e odiados**, nas **Marcas e produtos** dos **Amados** (novo) ou dos **Odiados**, com «pelo EconomIA». A lixeira tira, com o **Desfazer**. Só vão o nome e a marcação.

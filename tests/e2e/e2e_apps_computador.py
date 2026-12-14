@@ -118,6 +118,10 @@ async def body(r, p):
     await pg.click(f"{CARTAO} [data-act='app-open'][data-id='pc.editor_facil']")
     await pg.wait_for_selector("dialog.modal [data-again]:not([hidden])", timeout=8000)
     r.eq(await pg.evaluate(TEXTS, "dialog.modal .dlg-f button:not([hidden])"), ["Buscar de novo"], "sem o Acompanhar e o Deixar de fora")
+    # 1.179.4 (o dono: "Buscar deixa ocupando a largura inteira")
+    larg = await pg.evaluate("""() => { const f = document.querySelector('dialog.modal .dlg-f'), b = f.querySelector('[data-again]'), s = getComputedStyle(f);
+      return [Math.round(b.getBoundingClientRect().width), Math.round(f.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight))]; }""")
+    r.check(abs(larg[0] - larg[1]) <= 1, f"o Buscar de novo sozinho ocupa a largura toda do pé {larg}")
     await pg.click("dialog.modal [data-x]")
     r.check(await pg.evaluate(OVERFLOW), "Novidades: sem rolagem para o lado")
     await r.shot(pg, "novidades")
@@ -125,6 +129,12 @@ async def body(r, p):
     # Apagar (em Opções): sai da lista, com as novidades
     await r.open(pg, "#/config/opcoes", "#p-news-opts")
     await pg.wait_for_selector(f"{DET} .app-det", timeout=8000)
+    # 1.179.4 (o dono: "devem ter o mesmo tamanho"): o Ver novidades na largura do Novo app, alinhados
+    med = await pg.evaluate("""(det) => { const r = (s) => document.querySelector(det + ' ' + s).getBoundingClientRect();
+      const v = r("[data-act='app-open']"), n = r("[data-act='pc-novo']"), e = r("[data-act='app-rename']"), a = r("[data-act='app-del']"), i = r("[data-act='pc-ia']");
+      return [Math.round(v.width), Math.round(n.width), Math.round(v.left - n.left), Math.round(a.right - i.right), Math.round(e.height), Math.round(e.width - a.width)]; }""", DET)
+    r.check(abs(med[0] - med[1]) <= 1 and abs(med[2]) <= 1 and abs(med[3]) <= 1, f"Ver novidades do tamanho do Novo app, nas mesmas bordas {med[:4]}")
+    r.check(med[4] == 50 and abs(med[5]) <= 1, f"o Renomear e o Apagar dividem a outra metade, com 50 px de altura {med[4:]}")
     await pg.click(f"{DET} [data-act='app-del'][data-id='pc.editor_facil']")
     await pg.wait_for_selector("dialog.modal.narrow [data-r]", timeout=4000)
     r.check("com as novidades" in await pg.text_content("dialog.modal.narrow"), "diz que as novidades saem junto")

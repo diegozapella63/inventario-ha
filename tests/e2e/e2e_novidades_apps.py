@@ -58,10 +58,12 @@ async def body(r, p):
       const bs = [...b.querySelectorAll('.btn')], q = bs.map(x => x.getBoundingClientRect());
       return [bs.map(x => x.textContent.trim() || x.getAttribute('aria-label').split(' ')[0]), Math.round(q[0].height), Math.round(li.width - r.width),
         r.top > b.closest('li').querySelector('.switch').getBoundingClientRect().bottom - 1, q.every(x => Math.round(x.top) === Math.round(q[0].top)),
-        Math.round(q[1].width), Math.round(q[2].width), bs[0].scrollWidth <= bs[0].clientWidth + 1]; }})""")
+        Math.round(q[1].width), Math.round(q[2].width), bs[0].scrollWidth <= bs[0].clientWidth + 1, Math.round(q[0].width)]; }})""")
     r.check(all(x[0] == ["Ver novidades", "Renomear", "Apagar"] for x in bts), f"cada app com Ver novidades, Renomear e Apagar ({bts[0][0]})")
-    r.check(all(x[1] == 50 and x[2] <= 1 and x[3] and x[4] and x[5] == x[6] == 50 and x[7] for x in bts),
-            f"numa linha, na largura toda, embaixo do nome e da chave; Renomear e Apagar quadrados, só com o ícone ({bts[0]})")
+    # 1.179.4 (o dono: "devem ter o mesmo tamanho"): o Ver novidades com a metade da linha, como o Novo app de baixo; o
+    # Renomear e o Apagar, só com o ícone, dividem a outra metade (vão de 10 px)
+    r.check(all(x[1] == 50 and x[2] <= 1 and x[3] and x[4] and abs(x[5] - x[6]) <= 1 and abs(x[8] - (x[5] + x[6] + 10)) <= 2 and x[7] for x in bts),
+            f"numa linha, na largura toda, embaixo do nome e da chave; Ver novidades com a metade, Renomear e Apagar só com o ícone dividindo a outra ({bts[0]})")
     r.eq(await pg.locator(f"{det} .app-det .ic use[href='#i-search']").count(), 0, "sem a lupa")
     chaves = f"{det} [data-input='app-considerar']"
     r.eq(await pg.evaluate(f"[...document.querySelectorAll(\"{chaves}\")].map(i => i.checked)"), [True] * 5, "1.57.0: cada um com a sua chave, ligada de início")

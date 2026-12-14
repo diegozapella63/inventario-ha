@@ -1206,13 +1206,15 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .app-det-t b { font-weight: 500; overflow-wrap: anywhere; } /* nada cortado: o nome e o porquê quebram a linha */
 .app-det-t .nm { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 /* 1.68.0: Ver novidades na largura que sobra, Renomear e Apagar só com o ícone ao lado (no computador, 280 px à direita) */
-.app-det > .app-det-b { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+/* 1.179.4 (o dono: "devem ter o mesmo tamanho"): o Ver novidades na mesma largura do Novo app de baixo; o Renomear e o
+   Apagar dividem a outra metade. Quatro colunas com o vão do .sec-acao.dois (10 px): duas delas somam a metade exata */
+.app-det > .app-det-b { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.app-det > .app-det-b > .btn:first-child { grid-column: span 2; }
 .app-det > .app-det-b > .btn { min-width: 0; justify-content: center; white-space: normal; line-height: 1.15; text-align: center; }
 .app-det > .app-det-b > .btn:first-child { padding-left: 10px; padding-right: 10px; gap: 6px; }
-.app-det > .app-det-b > .btn.icon { width: var(--altura); height: var(--altura); padding: 0; }
+.app-det > .app-det-b > .btn.icon { width: auto; height: var(--altura); padding: 0; }
 .app-det > .app-det-b > .btn[data-act="app-del"] { color: var(--danger); }
-@media (min-width: 1000px) { .app-det > .app-det-b { width: 388px; justify-self: end; } }
-@media (max-width: 360px) { .app-det > .app-det-b > .btn.icon { width: 44px; } } /* 320 px: o Ver novidades cabe sem cortar */
+@media (min-width: 1000px) { .app-det > .app-det-b { width: min(100%, 570px); justify-self: end; } } /* = 280 + 10 + 280, como o Novo app e o Encontrar com IA */
 .apps-inativos { margin-top: 4px; border-top: 1px solid var(--line); }
 .apps-inativos .app-det-l { margin-top: 2px; }
 /* Conferir (1.58.0): Todas as novidades na largura toda e, embaixo, Só equipamentos e Só apps dividindo a linha */
@@ -1974,6 +1976,7 @@ textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh;
   .dlg-f:has(> [data-ed="again"]) { display: grid; grid-template-columns: 1fr 1fr; }
   .dlg-f:has(> [data-ed="again"]) > .grow, .dlg-f:has(> [data-ed="again"]) > .hide-narrow { display: none; }
   .dlg-f:has(> [data-ed="again"]) > .btn { min-width: 0; white-space: normal; line-height: 1.15; text-align: center; justify-content: center; }
+  /* 1.179.4: ver .app-news-f, fora do @media */
   /* 1.63.0: a janela das Novidades de um equipamento: Buscar de novo e Apagar lado a lado, Ver item embaixo, na largura toda */
   .dlg-f.news-f:has(> [data-apagar]:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; }
   .dlg-f.news-f:has(> [data-apagar]:not([hidden])) > .grow { display: none; }
@@ -2539,3 +2542,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
    embaixo; no cartão das marcas vazio, o botão com o mesmo respiro do lado até a borda de baixo */
 #am-painel > .ssum:first-child { margin-top: 8px; }
 .zone .od-nova { margin-bottom: 12px; }
+/* 1.179.4 (o dono: "Buscar deixa ocupando a largura inteira"): nas Novidades de um app, o botão que sobra sozinho no pé
+   (o Buscar de novo de um app do computador, sem o Deixar de fora) ocupa a largura toda */
+.dlg-f.app-news-f:not(:has(> .btn:not([hidden]) ~ .btn:not([hidden]))) > .grow { display: none; }
+.dlg-f.app-news-f:not(:has(> .btn:not([hidden]) ~ .btn:not([hidden]))) > .btn { flex: 1 1 auto; justify-content: center; }
