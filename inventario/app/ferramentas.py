@@ -81,7 +81,7 @@ def vence_grupo(fim, hoje) -> str:
 # depois da revisão: «Sim, todos»): as descrições que dependem das chaves daqui. Com tudo ligado (TODOS), o texto de sempre
 # (o da lista sem o servidor); com uma chave desligada, sem o que ela liga, como o toolList(on) do ResolvIA.
 TODOS = {k: True for k in ("ia", "areas", "bens", "consumiveis", "patrimonio", "novidades", "zonas", "garantia", "consumiveis_por_comodo",
-                           "agora", "resolvia", "gerencia", "apps", "pc", "valor_hoje", "anexos")}
+                           "agora", "resolvia", "gerencia", "apps", "pc", "valor_hoje", "anexos", "indicadores")}
 
 
 def _e(partes) -> str:
@@ -102,6 +102,19 @@ def _d_agora(on) -> str:
     o_que = _e([x for x, k in (("os consumíveis que acabaram ou acabam nesta semana", "consumiveis"),
                                ("as garantias que acabam nos próximos 30 dias", "garantia")) if on[k]])
     return f"Em poucas linhas, o que precisa de atenção agora: {o_que}, os mais urgentes primeiro. Para os detalhes, use inventario_buscar_itens."
+
+
+def _d_indicadores(on) -> str:
+    """1.181.0: a fonte das análises do CorrerIA; só o que está ligado."""
+    o_que = _e([x for x, k in (("os consumíveis que já acabaram e os que acabam nos próximos 14 dias, os amados e os odiados (e os "
+                                "odiados ainda em uso)", "consumiveis"),
+                               ("as garantias que acabam nos próximos 90 dias", "garantia"),
+                               ("o valor dos bens hoje e quanto eles perdem nos próximos 12 meses (a depreciação do GerencIA)", "valor_hoje"))
+                if on[k]])
+    return ("A fonte para os pedidos de análise, «como estamos», «o que piorou» e «o que melhorou» no inventário da casa, sem IA, "
+            f"em JSON: os números que importam agora, cada um com o sinal (ruim, bom ou neutro): {o_que}; o mensal (os mesmos "
+            "números, um por mês, até 12 meses). Com graficos: true, também os números de cada gráfico da tela Gráficos, com a "
+            "frase de cada um, para escrever a análise.")
 
 
 def _d_buscar(on) -> str:
@@ -167,7 +180,7 @@ def _d_ver(on) -> str:
             "o valor." + (" Num consumível arquivado, desde quando e o que entrou no lugar." if on["consumiveis"] else ""))
 
 
-DESCRICOES = {"resumo": _d_resumo, "agora": _d_agora, "buscar_itens": _d_buscar, "cadastrar_itens": _d_cadastrar, "editar_item": _d_editar,
+DESCRICOES = {"resumo": _d_resumo, "agora": _d_agora, "indicadores": _d_indicadores, "buscar_itens": _d_buscar, "cadastrar_itens": _d_cadastrar, "editar_item": _d_editar,
               "mover_itens": _d_mover, "alterar_itens": _d_alterar, "cadastrar_por_foto": _d_por_foto, "ver_item": _d_ver}
 
 
@@ -178,6 +191,10 @@ FERRAMENTAS = [
     {"nome": "agora", "titulo": "O que vale agora", "grava": False,
      "descricao": _d_agora(TODOS),
      "entrada": _obj({})},
+    # 1.181.0 (o estudo dos gráficos dos apps: o CorrerIA monta os gráficos da casa e analisa a pedido)
+    {"nome": "indicadores", "titulo": "Indicadores e gráficos", "grava": False,
+     "descricao": _d_indicadores(TODOS),
+     "entrada": _obj({"graficos": {"type": "boolean", "description": "true: junta os números de cada gráfico (para uma análise)."}})},
     {"nome": "buscar_itens", "titulo": "Buscar itens", "grava": False,
      "descricao": _d_buscar(TODOS),
      "entrada": _obj({"texto": {"type": "string", "description": "Palavras ou o código (ex.: SAL-003)."},
@@ -513,7 +530,7 @@ POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 # depende: o CorrerIA tira a de um app de antes, que ainda a mande.
 PRECISA = {
     "novidades": ("ia", "novidades"), "conferir_novidades": ("ia", "novidades"), "apps_novidades": ("ia", "novidades", "apps"),
-    "apps_computador": ("ia", "novidades", "pc"), "agora": ("agora",),
+    "apps_computador": ("ia", "novidades", "pc"), "agora": ("agora",), "indicadores": ("indicadores",),
     "ler_arquivo": ("ia",), "apagar_pesquisa": ("ia",), "recursos": ("ia", "patrimonio"), "buscar_recursos": ("ia", "patrimonio"),
     "avaliar": ("ia", "consumiveis"), "pareceres": ("ia", "consumiveis"), "avaliar_varios": ("ia", "consumiveis"),
     "amados_e_odiados": ("consumiveis",), "comprei": ("consumiveis",), "substituir_consumivel": ("consumiveis",),
@@ -539,6 +556,7 @@ DESLIGADO = {
     "bens": "Os bens estão desligados no InventarIA (Mais › Configurações › Opções › Usar bens).",
     "patrimonio": "Os itens da casa e os bens estão desligados no InventarIA (Mais › Configurações › Opções): as vendas são deles.",
     "agora": "Os consumíveis e a garantia estão desligados no InventarIA (Mais › Configurações › Opções): não há o que mostrar agora.",
+    "indicadores": "Os consumíveis, a garantia e o Valor de hoje estão desligados no InventarIA (Mais › Configurações): não há indicadores.",
     "apps": "Os apps do celular estão desligados no InventarIA (Mais › Configurações › Opções › Novidades).",
     "pc": "Os apps do computador estão desligados no InventarIA (Mais › Configurações › Opções › Novidades).",
     "resolvia": "Ligue Usar equipamentos no ResolvIA (Mais › Configurações › Integrações › InventarIA) para ver e criar tarefas dos itens.",
@@ -561,7 +579,8 @@ def ligados(srv) -> dict:
             "novidades": srv.news_enabled(), "zonas": srv.zones_enabled() and itens, "garantia": gar,
             "consumiveis_por_comodo": srv.cons_comodo_enabled(), "agora": cons or gar, "resolvia": srv.resolvia_on(),
             "gerencia": srv.gerencia_recebe() is not None, "apps": srv.apps_enabled(), "pc": srv.pc_enabled(),
-            "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled()}
+            "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled(),
+            "indicadores": cons or gar or (srv.deprec_enabled() and bens)}
 
 
 def _podar(nome, entrada, on) -> dict:
@@ -2718,6 +2737,8 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
                     "apps_computador": _apps_computador, "fazer_backup": _fazer_backup}[nome](srv, a)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
+    if nome == "indicadores":  # 1.181.0: as contas do graficos.py (as da tela Gráficos); lê a taxa do GerencIA, fora da trava do Store
+        return _json(srv.indicadores(a.get("graficos") is True))
     if nome == "marcar_vendido":  # 1.115.0: pode falar com o GerencIA, fora da trava do Store
         try:
             return _marcar_vendido(srv, a, quem)

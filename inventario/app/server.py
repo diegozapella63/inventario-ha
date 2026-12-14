@@ -50,6 +50,7 @@ import fipe
 import memoria_ia
 import seguranca
 import relatorio
+import graficos
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -8079,6 +8080,7 @@ def app_accent_daily():
 
 def r_data(h, query):
     correria_conferir()
+    indicadores_talvez()  # 1.181.0
     with STORE.lock:
         out = STORE.public()
     out.update({"version": VERSION, "user": h.user(),
@@ -8546,10 +8548,71 @@ def r_settings_put(h, query):
     h.send_json(aplicar_ajustes(h.read_body()))
 
 
+# ---- 1.181.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»; «Gostei de todas as sugestões, faça
+# todas»): as contas dos gráficos que levam a uma ação (graficos.py), do que está ligado aqui: o PDF do relatório, a
+# ferramenta indicadores do CorrerIA e o log de cada mês (/data/indicadores.json, 36 meses; gravado no máximo uma vez por
+# hora, numa thread: nunca segura um pedido).
+INDICADORES_ARQ = os.path.join(DATA_DIR, "indicadores.json")
+_indicadores_em = [0.0]
+
+
+def graficos_ctx(hoje=None) -> dict:
+    """{acaba, garantias, gostos, deprec}: cada um None quando a chave dele está desligada ou não há o que mostrar."""
+    hoje = hoje or news_today()
+    with STORE.lock:
+        cons_on, itens, bens = consumiveis_enabled(), itens_enabled(), bens_enabled()
+        gar_on = garantia_enabled() and (itens or bens)
+        _rooms, pat = visible_data(consumiveis=False)
+        pat = json.loads(json.dumps(pat))
+        room = STORE.consumiveis_room() if cons_on else None
+        todos = [i for i in STORE.data.get("items") or [] if room and i.get("room") == room["id"]]
+        todos = json.loads(json.dumps(todos))
+        cats = {c["id"]: c["name"] for c in STORE.cons_cats()} if cons_on else {}
+        amados, odiados = (STORE.amados(), STORE.odiados()) if cons_on else ([], [])
+        bens_room = next((r for r in STORE.data.get("rooms") or [] if r.get("kind") == "bens"), None) if bens else None
+        anx = anexos_enabled()
+    taxas = gerencia_taxas() if deprec_enabled() else None
+    return {
+        "acaba": graficos.acaba([i for i in todos if not i.get("archived")], hoje, dur_until) if cons_on else None,
+        "garantias": graficos.garantias(pat, hoje, lambda it: warranty_days(it, hoje),
+                                        lambda it: (it.get("anexos") or [None])[0] if anx else None) if gar_on else None,
+        "gostos": graficos.gostos(todos, amados, odiados, cats) if cons_on else None,
+        "deprec": graficos.depreciacao([i for i in pat if bens_room and i.get("room") == bens_room["id"]], hoje=hoje, valor_hoje=valor_hoje,
+                                       taxa_de=lambda it: taxas.get(it.get("cat") or "outros", 10)) if taxas and bens_room else None,
+    }
+
+
+def indicadores(com_graficos=False) -> dict:
+    """A ferramenta indicadores do CorrerIA: {app, em, itens, mensal[, graficos]}."""
+    hoje = news_today()
+    return graficos.indicadores(graficos_ctx(hoje), hoje, read_json_ok(INDICADORES_ARQ, {}), com_graficos)
+
+
+def indicadores_registrar() -> None:
+    """Os números de hoje no log do mês (o último do mês fica)."""
+    try:
+        hoje = news_today()
+        log = read_json_ok(INDICADORES_ARQ, {})
+        log = log if isinstance(log, dict) else {}
+        if graficos.registrar(log, graficos_ctx(hoje), hoje):
+            write_json_atomic(INDICADORES_ARQ, log)
+    except Exception:  # noqa: BLE001 — o log nunca derruba nada
+        logging.getLogger("inventario").exception("indicadores")
+
+
+def indicadores_talvez() -> None:
+    """No /api/data: no máximo uma vez por hora, numa thread."""
+    agora = time.monotonic()
+    if _indicadores_em[0] and agora - _indicadores_em[0] < 3600:
+        return
+    _indicadores_em[0] = agora
+    threading.Thread(target=indicadores_registrar, daemon=True).start()
+
+
 def r_relatorio_pdf(h, query):
     """Mais > Relatório > Baixar PDF: o relatório do inventário como arquivo (o app do Home Assistant no Android não imprime
     a página). fotos=0 sem as fotos (o Mostrar fotos da tela); itens=0 sem as tabelas de cada cômodo (o Mostrar itens);
-    consumiveis=1 inclui os consumíveis (contagem, gráfico por categoria e tabela); cor e tinta: a cor do app e a do texto em destaque."""
+    consumiveis=1 inclui os consumíveis (contagem e tabela; 1.181.0: os gráficos que levam a uma ação vêm sempre, no começo); cor e tinta: a cor do app e a do texto em destaque."""
     um = lambda k, padrao="": (query.get(k) or [padrao])[0]  # noqa: E731
     fotos, itens = um("fotos", "1") != "0", um("itens", "1") != "0"
     mostrar_cons = um("consumiveis", "0") == "1"
@@ -8565,13 +8628,15 @@ def r_relatorio_pdf(h, query):
             cons_cats = {c["id"]: c["name"] for c in STORE.cons_cats()}
         rooms, items, cats, cores = json.loads(json.dumps(rooms)), json.loads(json.dumps(items)), STORE.cat_map(), STORE.cat_cores()
         cons_room, cons_items = json.loads(json.dumps(cons_room)), json.loads(json.dumps(cons_items))
+    novos = graficos.para_pdf(graficos_ctx())  # 1.181.0: os gráficos que levam a uma ação, os da tela
     hoje = deprec_enabled()
     if hoje:  # o valor de hoje, só no relatório (a cópia): o gravado não muda
         taxas = gerencia_taxas()
         for it in items:
             it["value"] = round(item_hoje(it, taxas), 2)
     d = relatorio.dados(rooms, items, cats, zonas=zones_enabled(), fotos=fotos, hoje=hoje, cores=cores, itens=itens,
-                        consumiveis=cons_items if cons_items else None, cons_room=cons_room, cons_cats=cons_cats, mostrar_cons=mostrar_cons)
+                        consumiveis=cons_items if cons_items else None, cons_room=cons_room, cons_cats=cons_cats, mostrar_cons=mostrar_cons,
+                        novos=novos)
 
     def ler(nome):
         if not nome or not SAFE_FILE.fullmatch(nome):

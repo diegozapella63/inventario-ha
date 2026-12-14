@@ -1348,7 +1348,7 @@ function recusar(campo, win = window) {
     }
     if (base.name === "data") loadDataPanels();
     if (base.name === "news") loadPesq();
-    if (base.name === "charts") drawArea();
+    if (base.name === "charts" || base.name === "report") drawArea();
     if (base.name === "charts" || base.name === "report") mosaico();
     if (base.name === "data") cfgPares(); // 1.175.0
     if (navigated && slideFrom) { // a tela nova entra pelo lado para onde o dedo foi
@@ -3363,13 +3363,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const p2 = (n) => String(n).padStart(2, "0");
     const when = `${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()} às ${p2(now.getHours())}:${p2(now.getMinutes())}`;
     const day = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
-    // os gráficos da tela Gráficos: cômodos, categorias, faixas de valor, os mais valiosos, os bens e os consumíveis
+    // os gráficos da tela Gráficos: o que acaba, as garantias, os amados e odiados, a depreciação (1.181.0), cômodos, categorias, faixas de valor, os mais valiosos e os bens
     const c = D.pat.length ? chartData() : null, T = D.houseTotal;
     const bmax = c ? Math.max(...c.bands.map((b) => b.n), 1) : 1;
     const graf = (id, icon, title, body) => `<section class="rep-g" id="rg-${id}"><h2>${secIc(icon)}${title}</h2>${body}</section>`;
-    const consRows = nc ? CCATS.map(([k, name]) => ({ k, name, n: D.consItems.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)
-      .map((x) => ({ href: "#/consumiveis", cor: corCat(x.k), name: x.name, sub: "", v: x.n, share: pctTxt(x.n, D.consItems.length) })) : [];
     const charts = [
+      ...graficosNovos(false).map((g) => graf(g.id, g.icon, g.title, leadSinal(g) + g.body)), // 1.181.0
       ...(c ? [
         c.rooms.length && graf("rooms", "rooms", "Cômodos", hbars(c.rooms.map((x) => ({ href: `#/c/${encodeURIComponent(x.r.id)}`, tag: `<span class="mt soft">${esc(x.r.code)}</span>`, name: x.r.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))),
         c.cats.length && graf("cats", "grid", "Categorias", hbars(c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, cor: corCat(x.k), name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))),
@@ -3381,7 +3380,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         c.valued.length && graf("top", "gem", "Itens mais valiosos", hbars(c.valued.slice(0, 10).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: D.roomById.get(i.room)?.name || "", v: vl(i), share: pctTxt(vl(i), T) })))),
         nb && graf("bens", "home", "Bens", hbars(c.bens.slice(0, 10).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: { imoveis: "Imóvel", veiculos: "Veículo" }[i.cat] || CAT[i.cat] || "Outro", v: vl(i), share: pctTxt(vl(i), D.bensTotal) })))),
       ] : []),
-      consRows.length && graf("cons", "drop", "Consumíveis", hbars(consRows, true)),
     ].filter(Boolean);
     // 1.171.1 (o dono: "não faz o mostrar fotos ficar oculto no inventaria, faz ele só ficar somente leitura"): sem os itens e
     // sem os consumíveis, o Mostrar fotos fica à vista, com a escolha guardada, só de leitura (`leitura`: o porquê no title)
@@ -3581,29 +3579,131 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const groups = BENS_GROUPS.map(([k, name]) => ({ k, name, v: bens.filter((i) => bensGroup(i) === k).reduce((s, i) => s + vl(i), 0) })).filter((g) => g.v > 0).sort((a, b) => b.v - a.v);
     return { total, rooms, cats, items, valued, bands, top10, half, series, bens, groups, photos: house.filter((i) => (i.photos || []).length).length };
   }
-  function hbars(rows, conta = false) { // barras de uma cor, da maior para a menor; cada linha leva a algum lugar (conta: quantos, não reais)
-    const max = Math.max(...rows.map((x) => x.v), 1);
+  // x.vt: o texto no lugar do valor (a data de uma garantia); x.extra: o que vai ao lado da linha (o Baixar do anexo); max: a escala
+  function hbars(rows, conta = false, max = Math.max(...rows.map((x) => x.v), 1)) { // barras de uma cor, da maior para a menor; cada linha leva a algum lugar (conta: quantos, não reais)
     const fmt = conta ? int : moneyR;
     // x.cor: a cor da categoria (o pontinho e a barra nela; o PADROES.md: "Categorias com cor")
-    return `<ul class="hbars">${rows.map((x) => `<li><a class="hbar" href="${x.href}"${x.cor ? ` data-accent="${esc(x.cor)}"` : ""}>
+    return `<ul class="hbars">${rows.map((x) => `<li${x.extra ? ` class="hb-com"` : ""}><a class="hbar" href="${x.href}"${x.cor ? ` data-accent="${esc(x.cor)}"` : ""}>
         <span class="hb-t">${x.cor ? `<span class="cat-dot" aria-hidden="true"></span>` : ""}${x.tag || ""}<b>${esc(x.name)}</b><span class="hb-s">${esc(x.sub)}</span></span>
-        <span class="hb-v"><b>${fmt(x.v)}</b><span>${esc(x.share)}</span></span>
-        <span class="hb-bar" aria-hidden="true"><i style="width:${Math.max(0.6, (x.v / max) * 100).toFixed(2)}%"></i></span></a></li>`).join("")}</ul>`;
+        <span class="hb-v"><b>${x.vt != null ? esc(x.vt) : fmt(x.v)}</b><span>${esc(x.share)}</span></span>
+        <span class="hb-bar" aria-hidden="true"><i style="width:${Math.max(0.6, (x.v / max) * 100).toFixed(2)}%"></i></span></a>${x.extra || ""}</li>`).join("")}</ul>`;
   }
-  // 1.83.0: os consumíveis por categoria (quantos em cada uma: um consumível não tem valor)
-  function consChart() {
+  // 1.181.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»; «Gostei de todas as sugestões, faça
+  // todas»): os gráficos que levam a uma ação, cada um com a frase que diz se a notícia é boa ou ruim (na cor do sinal). As
+  // mesmas contas do graficos.py (o PDF e a ferramenta indicadores do CorrerIA; o e2e_graficos_acao confere as frases). O
+  // Categorias dos consumíveis saiu: só contava.
+  const GAR_JANELA = 90;
+  const cmpTxt = (a, b) => (a < b ? -1 : a > b ? 1 : 0); // a ordem do Python (pelos códigos), não a do idioma
+  const diaIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const dm = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  // O que acaba e quando: os consumíveis pelo Dura até, nos grupos do Vencimento
+  function acabaData() {
+    if (!consOn()) return null;
     const its = D.consItems || [];
-    if (!its.length) return "";
-    const rows = CCATS.map(([k, name]) => ({ k, name, n: its.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)
-      .map((x) => ({ href: "#/consumiveis", cor: corCat(x.k), name: x.name, sub: "", v: x.n, share: pctTxt(x.n, its.length) }));
-    return `<section class="panel" id="g-cons">
-      <h2>${secIc("drop")}Categorias dos consumíveis</h2>
-      <p class="lead">${rows.length > 1 ? `${esc(rows[0].name)} tem ${int(rows[0].v)} de ${plural(its.length, "consumível", "consumíveis")}.` : `${plural(its.length, "consumível", "consumíveis")}.`}</p>
-      ${hbars(rows, true)}
-    </section>`;
+    const com = its.filter((it) => durData(it)).map((it) => [it, diaIso(durData(it))]).sort((a, b) => cmpTxt(a[1], b[1]) || cmpTxt(a[0].name || "", b[0].name || ""));
+    if (!com.length) return null;
+    const hoje = new Date(), h = diaIso(hoje);
+    const grupos = VENCE.filter(([k]) => k !== "sem").map(([k, nome]) => { const itens = com.filter(([it]) => venceGrupo(it, hoje) === k).map(([it]) => it); return { k, nome, itens, n: itens.length }; });
+    const acabou = grupos[0].n, semana = grupos[1].n, prox = com.find(([, f]) => f >= h);
+    const [frase, sinal] = acabou ? [`${plural(acabou, "consumível já acabou", "consumíveis já acabaram")}: hora de comprar de novo.`, "ruim"]
+      : semana ? [`${plural(semana, "consumível acaba", "consumíveis acabam")} esta semana.`, "ruim"]
+        : prox ? [`Nada acaba esta semana: o próximo, ${prox[0].name || ""}, dura até ${dm(durData(prox[0]))}.`, "bom"] : ["Nada acaba esta semana.", "bom"];
+    return { grupos, total: com.length, sem: its.length - com.length, frase, sinal };
   }
+  // Garantias vencendo: as que acabam nos próximos 90 dias, a mais perto primeiro, com o anexo do item (o Baixar)
+  function garantiasData() {
+    if (!garOn()) return null;
+    const com = D.pat.map((it) => [it, garDias(it)]).filter(([, n]) => n != null);
+    if (!com.length) return null;
+    const linhas = com.filter(([, n]) => n >= 0 && n <= GAR_JANELA).sort((a, b) => a[1] - b[1] || cmpTxt(a[0].name || "", b[0].name || ""))
+      .map(([it, n]) => ({ it, n, anexo: (anxOn() && (it.anexos || [])[0]) || null }));
+    const p = linhas[0], um = linhas.length === 1;
+    const [frase, sinal] = p ? [`${plural(linhas.length, "garantia acaba", "garantias acabam")} nos próximos ${GAR_JANELA} dias${um ? ": " : "; a primeira, "}${p.it.name || ""}, ${p.n === 0 ? "hoje" : `em ${dm(diaLocal(p.it.warranty))}`}.`, "ruim"]
+      : [`Nenhuma garantia acaba nos próximos ${GAR_JANELA} dias.`, "bom"];
+    return { linhas, total: com.length, frase, sinal };
+  }
+  // Amados × odiados: os consumíveis marcados (também os arquivados e os marcados pelo EconomIA), por categoria, e as marcas
+  // e os produtos de fora do inventário
+  function gostosData() {
+    if (!consOn()) return null;
+    const todos = (D.consItems || []).concat(D.arqItems || []);
+    const am = todos.filter((it) => (gostoDe(it) || {}).v === "amei"), od = todos.filter((it) => (gostoDe(it) || {}).v === "odiei");
+    const fa = S.amados || [], fo = S.odiados || [];
+    if (!am.length && !od.length && !fa.length && !fo.length) return null;
+    const emUso = od.filter((it) => !it.archived);
+    const eco = [...am, ...od].filter((it) => it.gosto.by === "EconomIA").length + [...fa, ...fo].filter((o) => o.by === "EconomIA").length;
+    const por = new Map();
+    for (const [it, k] of [...am.map((x) => [x, "a"]), ...od.map((x) => [x, "o"])]) {
+      const c = CCAT[it.cat] ? it.cat : "c-outros";
+      if (!por.has(c)) por.set(c, { nome: CCAT[c] || "Outros", a: 0, o: 0 });
+      por.get(c)[k]++;
+    }
+    const linhas = [...por.values()].sort((x, y) => y.a + y.o - (x.a + x.o) || cmpTxt(x.nome, y.nome));
+    if (fa.length || fo.length) linhas.push({ nome: "Marcas e produtos", a: fa.length, o: fo.length });
+    const na = am.length + fa.length, no = od.length + fo.length;
+    const [frase, sinal] = emUso.length === 1 ? [`${emUso[0].name || ""} é odiado e ainda está em uso: troque no Substituir.`, "ruim"]
+      : emUso.length ? [`${emUso.length} odiados ainda estão em uso: troque no Substituir.`, "ruim"]
+        : [`Nada do que vocês odeiam está em uso: ${plural(na, "amado", "amados")} e ${plural(no, "odiado", "odiados")}.`, "bom"];
+    return { linhas, eco, frase, sinal };
+  }
+  // Depreciação dos bens (com o Valor de hoje): o valor dos bens de 11 meses atrás a daqui a 12 (o 12º ponto é hoje); um bem
+  // conta do dia do valor dele
+  function deprecData() {
+    if (!deprecOn() || !bensOn()) return null;
+    const com = (D.bensItems || []).filter((it) => +it.value > 0 && diaLocal(it.valueAt || it.createdAt));
+    if (!com.length) return null;
+    const h = new Date(), serie = [];
+    for (let k = -11; k <= 12; k++) {
+      const d = new Date(h.getFullYear(), h.getMonth() + k, 1);
+      d.setDate(Math.min(h.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+      const v = com.reduce((s, it) => (d >= diaLocal(it.valueAt || it.createdAt) ? s + valorHoje(it, d) : s), 0);
+      serie.push({ label: `${MES_C[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`, v: Math.round(v * 100) / 100, prev: k > 0 });
+    }
+    const agora = serie[11].v, ano = serie[23].v, dif = ano - agora;
+    const [frase, sinal] = Math.round(dif) < 0 ? [`Os bens perdem ${moneyR(-dif)} (${pctTxt(-dif, agora)}) nos próximos 12 meses: de ${moneyR(agora)} para ${moneyR(ano)}.`, "ruim"]
+      : Math.round(dif) > 0 ? [`Os bens ganham ${moneyR(dif)} (${pctTxt(dif, agora)}) nos próximos 12 meses: de ${moneyR(agora)} para ${moneyR(ano)}.`, "bom"]
+        : ["Os bens não perdem valor nos próximos 12 meses.", "neutro"];
+    return { serie, frase, sinal };
+  }
+  // amados e odiados lado a lado, na mesma barra (o coração na cor do Amei, o odiado em vermelho)
+  function duplas(linhas) {
+    const max = Math.max(...linhas.map((x) => x.a + x.o), 1);
+    return `<ul class="hbars duplas">${linhas.map((x) => `<li><a class="hbar" href="#/amados" aria-label="${esc(`${x.nome}: ${plural(x.a, "amado", "amados")}, ${plural(x.o, "odiado", "odiados")}`)}">
+        <span class="hb-t"><b>${esc(x.nome)}</b></span>
+        <span class="hb-v dp-v"><span class="dp-a">${ic("heart", "sm")}${int(x.a)}</span><span class="dp-o">${ic("thumbs-down", "sm")}${int(x.o)}</span></span>
+        <span class="hb-bar dp-bar" aria-hidden="true"><i class="a" style="width:${((x.a / max) * 100).toFixed(2)}%"></i><i class="o" style="width:${((x.o / max) * 100).toFixed(2)}%"></i></span></a></li>`).join("")}</ul>`;
+  }
+  // os gráficos novos, na ordem: o que acaba, as garantias, os amados e odiados e a depreciação. A tela Gráficos e o
+  // Relatório usam os mesmos (tabela: o Ver mês a mês da depreciação, só nos Gráficos)
+  function graficosNovos(tabela = true) {
+    const out = [], cap = (t) => `<p class="muted bands-cap">${t}</p>`;
+    const a = acabaData();
+    if (a) out.push({ id: "acaba", icon: "hourglass", title: "O que acaba e quando", d: a,
+      body: hbars(a.grupos.filter((g) => g.n).map((g) => ({ href: "#/consumiveis", name: g.nome, sub: g.itens.slice(0, 2).map((it) => it.name).join(", ") + (g.n > 2 ? "…" : ""), v: g.n, share: pctTxt(g.n, a.total) })), true)
+        + (a.sem ? cap(`${plural(a.sem, "consumível está", "consumíveis estão")} sem duração.`) : "") });
+    const g = garantiasData();
+    if (g) out.push({ id: "garantias", icon: "receipt", title: "Garantias vencendo", d: g,
+      body: g.linhas.length ? hbars(g.linhas.slice(0, 10).map(({ it, n, anexo }) => ({ href: `#/i/${encodeURIComponent(it.id)}`, name: it.name, sub: anexo ? anexo.nome : "",
+        v: n, vt: dm(diaLocal(it.warranty)), share: n === 0 ? "hoje" : plural(n, "dia", "dias"),
+        extra: anexo ? `<a class="btn sm hb-anx" data-act="anexo-baixar" href="${esc(anxUrl(it.id, anexo))}" download="${esc(anexo.nome)}" aria-label="${esc(`Baixar ${anexo.nome}`)}">${ic("download", "sm")}Baixar</a>` : "" })), true, GAR_JANELA)
+        + (g.linhas.length > 10 ? cap(`E mais ${plural(g.linhas.length - 10, "garantia", "garantias")}.`) : "") : "" });
+    const s = gostosData();
+    if (s) out.push({ id: "gostos", icon: "heart", title: "Amados × odiados", d: s,
+      body: duplas(s.linhas) + (s.eco ? cap(`${plural(s.eco, "marcado", "marcados")} pelo EconomIA.`) : "") });
+    const dp = deprecData();
+    if (dp) out.push({ id: "deprec", icon: "clock", title: "Depreciação dos bens", d: dp,
+      body: `<div class="area" data-slot="area" data-serie="deprec" role="img" aria-label="${esc(`Valor dos bens mês a mês, de ${dp.serie[0].label} a ${dp.serie[23].label}, com a previsão a partir de ${dp.serie[12].label}: de ${moneyR(dp.serie[0].v)} a ${moneyR(dp.serie[23].v)}`)}"></div>
+      ${tabela ? `<details class="area-tab"><summary>${ic("chev", "sm")}${oti("calendar")}Ver mês a mês</summary>
+        <table><thead><tr><th>Mês</th><th>Valor dos bens</th></tr></thead><tbody>
+        ${dp.serie.map((x) => `<tr><td>${esc(x.label)}${x.prev ? " (previsão)" : ""}</td><td>${moneyR(x.v)}</td></tr>`).join("")}</tbody></table></details>` : ""}` });
+    return out;
+  }
+  const leadSinal = (g) => `<p class="lead ${g.d.sinal}">${esc(g.d.frase)}</p>`;
+  const painelNovo = (g) => `<section class="panel" id="g-${g.id}"><h2>${secIc(g.icon)}${g.title}</h2>${leadSinal(g)}${g.body}</section>`;
   function viewCharts() {
-    if (!D.pat.length && consChart()) return `<div class="mscreen charts">${consChart()}</div>`;
+    const nv = graficosNovos(), novos = nv.filter((g) => g.id !== "deprec").map(painelNovo).join(""), dep = nv.find((g) => g.id === "deprec");
+    const dobrar = `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>`;
+    if (!D.pat.length && novos) return `<div class="mscreen charts">${dobrar}<div class="chart-pair mosaico">${novos}</div></div>`;
     if (!D.pat.length) return `<div class="empty"><h2>Nada para mostrar ainda</h2><p>Cadastre itens para ver os gráficos.</p><div class="acts"><button class="btn nova" data-act="item-new">${ic("plus")}Adicionar item</button></div></div>`;
     const c = chartData(), T = c.total;
     const bmax = Math.max(...c.bands.map((b) => b.n), 1);
@@ -3628,6 +3728,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       </div>
     </section>
     <div class="chart-pair mosaico">
+    ${novos}
     <section class="panel" id="g-rooms">
       <h2>${secIc("rooms")}Cômodos</h2>
       ${c.rooms.length > 1 ? lead(c.half === 1 ? `${esc(c.rooms[0].r.name)} tem ${pctTxt(c.rooms[0].v, T)} ${of}.` : `${int(c.half)} cômodos somam metade ${of}.`) : ""}
@@ -3643,7 +3744,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${lead(c.groups.length > 1 ? `${esc(c.groups[0].name)} são ${pctTxt(c.groups[0].v, D.bensTotal)} dos bens.` : `${plural(nb, "bem", "bens")} fora de casa, ${moneyR(D.bensTotal)}.`)}
       ${hbars(bensRows)}
     </section>` : ""}
-    ${consChart()}
     <section class="panel" id="g-bands">
       <h2>${secIc("bars")}Faixas de valor</h2>
       ${c.items.length >= 10 ? lead(`Os 10 itens mais caros somam ${pctTxt(c.top10, T)} ${of}.`) : ""}
@@ -3659,6 +3759,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${hbars(topRows)}
     </section>
     </div>
+    ${dep ? painelNovo(dep) : ""}
     ${c.series.length >= 2 ? `<section class="panel" id="g-time">
       <h2>${secIc("history")}Patrimônio mês a mês</h2>
       ${lead(`Pela data de cadastro: ${moneyR(c.series[c.series.length - 1].v)} em ${esc(c.series[c.series.length - 1].label)}.`)}
@@ -3671,9 +3772,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // a área do patrimônio: desenhada depois, com a largura de verdade; a linha vertical segue o dedo ou o mouse
   function drawArea() {
-    const box = $('#view [data-slot="area"]');
-    if (!box) return;
-    const series = chartData().series;
+    for (const box of $$('#view [data-slot="area"]')) desenhaArea(box, box.dataset.serie === "deprec" ? (deprecData() || { serie: [] }).serie : chartData().series);
+  }
+  function desenhaArea(box, series) {
+    if (series.length < 2) return;
     const W = Math.max(240, Math.round(box.clientWidth)), H = 190, L = 62, R = 8, Tp = 14, B = 26;
     const max = Math.max(...series.map((x) => x.v), 1);
     const nice = (() => { const e = 10 ** Math.floor(Math.log10(max)), f = max / e; return (f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; })();
@@ -3684,10 +3786,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const every = Math.ceil(series.length / Math.max(2, Math.floor((W - L - R) / 56)));
     const ticks = series.map((s, i) => (i % every === 0 || i === series.length - 1) && !(i !== series.length - 1 && series.length - 1 - i < every / 2)
       ? `<text class="xt" x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? "start" : i === series.length - 1 ? "end" : "middle"}">${esc(s.label)}</text>` : "").join("");
-    const [ex, ey] = pts[pts.length - 1];
+    const iHoje = series.findIndex((s) => s.prev) - 1; // 1.181.0: a depreciação, depois de hoje, tracejada
+    const solida = iHoje > 0 ? pts.slice(0, iHoje + 1).map(([a, b], i) => `${i ? "L" : "M"}${a.toFixed(1)} ${b.toFixed(1)}`).join("") : line;
+    const prevista = iHoje > 0 ? pts.slice(iHoje).map(([a, b], i) => `${i ? "L" : "M"}${a.toFixed(1)} ${b.toFixed(1)}`).join("") : "";
+    const [ex, ey] = pts[iHoje > 0 ? iHoje : pts.length - 1];
     box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
       ${grid}<line class="base" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>
-      <path class="fill" d="${line}L${(W - R).toFixed(1)} ${y(0)}L${L} ${y(0)}Z"/><path class="ln" d="${line}"/>
+      <path class="fill" d="${line}L${(W - R).toFixed(1)} ${y(0)}L${L} ${y(0)}Z"/><path class="ln" d="${solida}"/>${prevista ? `<path class="ln prev" d="${prevista}"/>` : ""}
       <circle class="end" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.5"/>${ticks}
       <line class="cross" x1="0" x2="0" y1="${Tp}" y2="${y(0)}" visibility="hidden"/><circle class="dot" r="4.5" visibility="hidden"/></svg>
       <div class="ctip" hidden></div>`;
@@ -3701,7 +3806,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       tip.hidden = false;
       tip.replaceChildren();
       const b = document.createElement("b"); b.textContent = moneyR(series[i].v);
-      const sp = document.createElement("span"); sp.textContent = `${series[i].label} · +${moneyR(series[i].add)}`;
+      const sp = document.createElement("span"); sp.textContent = series[i].add != null ? `${series[i].label} · +${moneyR(series[i].add)}` : series[i].prev ? `${series[i].label} · previsão` : series[i].label;
       tip.append(b, sp);
       tip.style.left = `${Math.max(0, Math.min(W - tip.offsetWidth, px - tip.offsetWidth / 2))}px`;
     };
@@ -3711,7 +3816,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hide(); }); // no toque, o valor fica até tocar fora
   }
   let areaTimer = null;
-  window.addEventListener("resize", () => { clearTimeout(areaTimer); areaTimer = setTimeout(() => { if (base.name === "charts") drawArea(); }, 150); });
+  window.addEventListener("resize", () => { clearTimeout(areaTimer); areaTimer = setTimeout(() => { if (base.name === "charts" || base.name === "report") drawArea(); }, 150); });
   /* 1.139.0 (o dono, com o print do relatório no computador: "os bens cabiam abaixo ali no lado esquerdo, pq ele foi para o
      final?"): os cartões em duas colunas (os gráficos do relatório e os da tela Gráficos, o .mosaico) são um mosaico, como o
      mosaico() dos Gráficos do CorrerIA 1.79.0. As linhas da grade têm 2 px e cada cartão ocupa as linhas da altura dele (com

@@ -1,0 +1,261 @@
+"""1.181.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»; «Gostei de todas as sugestões, faça
+todas»): as contas dos gráficos que levam a uma ação. As mesmas da tela Gráficos (o app.js espelha, conferido no
+e2e_graficos_acao), do relatório em PDF e da ferramenta indicadores do CorrerIA. Cada gráfico traz a frase que diz se a notícia é
+boa ou ruim (sinal: bom, ruim ou neutro).
+
+- O que acaba e quando: os consumíveis pelo Dura até (os grupos do Vencimento).
+- Garantias vencendo: as que acabam nos próximos 90 dias, com o anexo do item, quando há.
+- Amados × odiados: os consumíveis marcados (também os arquivados e os marcados pelo EconomIA) e as marcas e os produtos.
+- Depreciação dos bens: o valor dos bens de 11 meses atrás a daqui a 12 meses, com o Valor de hoje (a taxa do GerencIA).
+
+Também o registro do log dos indicadores (/data/indicadores.json, gravado pelo server.py): um por mês, 36 meses, para o
+mensal do indicadores."""
+from __future__ import annotations
+
+import calendar
+from datetime import date, timedelta
+
+from relatorio import brl, parte, plural
+
+GAR_JANELA = 90  # as garantias que acabam nos próximos 90 dias
+ACABA_DIAS = 14  # o que acaba nos próximos 14 dias (o do CorrerIA)
+VENCE = (("acabou", "Já acabou"), ("esta_semana", "Esta semana"), ("semana_que_vem", "Semana que vem"),
+         ("este_mes", "Este mês"), ("mes_que_vem", "Mês que vem"), ("depois", "Depois"))
+MES_C = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+LOG_MESES = 36
+MENSAL = 12
+
+
+def _dia(s):
+    try:
+        return date.fromisoformat(str(s or "")[:10])
+    except ValueError:
+        return None
+
+
+def dm(d) -> str:
+    return f"{d.day:02d}/{d.month:02d}"
+
+
+def mes_mais(hoje, k) -> date:
+    """O mesmo dia, k meses depois (antes, com k negativo); o dia 31 num mês de 30 vira o 30."""
+    y, m = divmod(hoje.month - 1 + k, 12)
+    ano, mes = hoje.year + y, m + 1
+    return date(ano, mes, min(hoje.day, calendar.monthrange(ano, mes)[1]))
+
+
+def vence_grupo(fim, hoje) -> str:
+    import ferramentas  # o grupo do Vencimento é o do buscar_itens (vence_grupo), o mesmo do venceGrupo do app.js
+    return ferramentas.vence_grupo(fim, hoje)
+
+
+def acaba(cons, hoje, dur_ate):
+    """cons: os consumíveis em uso; dur_ate(it): até quando dura (AAAA-MM-DD; vazio sem duração). None sem nenhum com duração."""
+    com = sorted(((it, f) for it in cons for f in [dur_ate(it)] if f), key=lambda x: (x[1], x[0].get("name") or ""))
+    if not com:
+        return None
+    grupos = [{"id": k, "nome": nome, "itens": [it.get("name") or "" for it, f in com if vence_grupo(f, hoje) == k]} for k, nome in VENCE]
+    for g in grupos:
+        g["n"] = len(g["itens"])
+    acabou, semana = grupos[0]["n"], grupos[1]["n"]
+    ate = (hoje + timedelta(days=ACABA_DIAS)).isoformat()
+    em14 = [it.get("name") or "" for it, f in com if hoje.isoformat() <= f <= ate]
+    prox = next(((it, f) for it, f in com if f >= hoje.isoformat()), None)
+    if acabou:
+        frase, sinal = f"{plural(acabou, 'consumível já acabou', 'consumíveis já acabaram')}: hora de comprar de novo.", "ruim"
+    elif semana:
+        frase, sinal = f"{plural(semana, 'consumível acaba', 'consumíveis acabam')} esta semana.", "ruim"
+    elif prox:
+        frase, sinal = f"Nada acaba esta semana: o próximo, {prox[0].get('name') or ''}, dura até {dm(_dia(prox[1]))}.", "bom"
+    else:
+        frase, sinal = "Nada acaba esta semana.", "bom"
+    return {"grupos": grupos, "acabou": acabou, "semana": semana, "em14": em14, "total": len(com), "sem": len(cons) - len(com),
+            "frase": frase, "sinal": sinal}
+
+
+def garantias(items, hoje, dias_de, anexo_de=lambda it: None):
+    """items: os itens da casa e os bens; dias_de(it): quantos dias faltam (None sem garantia); anexo_de(it): o primeiro anexo
+    ({file, nome}) ou None. None sem nenhuma garantia."""
+    com = [(it, n) for it in items for n in [dias_de(it)] if n is not None]
+    if not com:
+        return None
+    prox = sorted(((it, n) for it, n in com if 0 <= n <= GAR_JANELA), key=lambda x: (x[1], x[0].get("name") or ""))
+    linhas = [{"id": it.get("id"), "nome": it.get("name") or "", "ate": str(it.get("warranty"))[:10], "dias": n,
+               **({"anexo": a} if (a := anexo_de(it)) else {})} for it, n in prox]
+    if linhas:
+        p = linhas[0]
+        quando = "hoje" if p["dias"] == 0 else f"em {dm(_dia(p['ate']))}"
+        um = len(linhas) == 1
+        frase = (f"{plural(len(linhas), 'garantia acaba', 'garantias acabam')} nos próximos {GAR_JANELA} dias"
+                 f"{': ' if um else '; a primeira, '}{p['nome']}, {quando}.")
+        sinal = "ruim"
+    else:
+        frase, sinal = f"Nenhuma garantia acaba nos próximos {GAR_JANELA} dias.", "bom"
+    return {"linhas": linhas, "total": len(com), "com_anexo": sum(1 for x in linhas if "anexo" in x), "frase": frase, "sinal": sinal}
+
+
+def _gosto(it):
+    g = it.get("gosto")
+    return g.get("v") if isinstance(g, dict) and g.get("v") in ("amei", "odiei") else None
+
+
+def gostos(cons, amados, odiados, cats):
+    """cons: os consumíveis, também os arquivados; amados e odiados: as marcas e os produtos de fora do inventário; cats:
+    {id: nome} das categorias dos consumíveis. None sem nada marcado."""
+    am = [it for it in cons if _gosto(it) == "amei"]
+    od = [it for it in cons if _gosto(it) == "odiei"]
+    if not (am or od or amados or odiados):
+        return None
+    em_uso = [it for it in od if not it.get("archived")]
+    eco = sum(1 for it in am + od if it["gosto"].get("by") == "EconomIA") + sum(1 for o in amados + odiados if o.get("by") == "EconomIA")
+    por = {}
+    for it, k in [(x, "a") for x in am] + [(x, "o") for x in od]:
+        c = it.get("cat") if it.get("cat") in cats else "c-outros"
+        por.setdefault(c, {"nome": cats.get(c, "Outros"), "a": 0, "o": 0})[k] += 1
+    linhas = sorted(por.values(), key=lambda x: (-(x["a"] + x["o"]), x["nome"]))
+    if amados or odiados:
+        linhas.append({"nome": "Marcas e produtos", "a": len(amados), "o": len(odiados)})
+    na, no = len(am) + len(amados), len(od) + len(odiados)
+    if len(em_uso) == 1:
+        frase, sinal = f"{em_uso[0].get('name') or ''} é odiado e ainda está em uso: troque no Substituir.", "ruim"
+    elif em_uso:
+        frase, sinal = f"{len(em_uso)} odiados ainda estão em uso: troque no Substituir.", "ruim"
+    else:
+        frase, sinal = f"Nada do que vocês odeiam está em uso: {plural(na, 'amado', 'amados')} e {plural(no, 'odiado', 'odiados')}.", "bom"
+    return {"linhas": linhas, "amados": na, "odiados": no, "em_uso": [it.get("name") or "" for it in em_uso], "economia": eco,
+            "frase": frase, "sinal": sinal}
+
+
+def depreciacao(bens, taxa_de, hoje, valor_hoje):
+    """bens: os bens (com valor e data); taxa_de(it): a perda por ano em %; valor_hoje(valor, valor_em, taxa, dia): a conta
+    do server.py. A série vai de 11 meses atrás a daqui a 12 (24 pontos; o 12º é hoje); um bem conta do dia do valor dele.
+    None sem nenhum bem com valor."""
+    com = [(it, d0) for it in bens for d0 in [_dia(it.get("valueAt") or it.get("createdAt"))] if d0 and float(it.get("value") or 0) > 0]
+    if not com:
+        return None
+    serie = []
+    for k in range(-11, 13):
+        d = mes_mais(hoje, k)
+        v = sum(valor_hoje(float(it["value"]), it.get("valueAt") or it.get("createdAt"), taxa_de(it), d) for it, d0 in com if d >= d0)
+        serie.append({"mes": d.isoformat()[:7], "rotulo": f"{MES_C[d.month - 1]}/{str(d.year)[2:]}", "v": round(v, 2), **({"previsao": True} if k > 0 else {})})
+    agora, ano = serie[11]["v"], serie[23]["v"]
+    dif = ano - agora
+    if round(dif) < 0:
+        frase, sinal = f"Os bens perdem {brl(-dif, False)} ({parte(-dif, agora)}) nos próximos 12 meses: de {brl(agora, False)} para {brl(ano, False)}.", "ruim"
+    elif round(dif) > 0:
+        frase, sinal = f"Os bens ganham {brl(dif, False)} ({parte(dif, agora)}) nos próximos 12 meses: de {brl(agora, False)} para {brl(ano, False)}.", "bom"
+    else:
+        frase, sinal = "Os bens não perdem valor nos próximos 12 meses.", "neutro"
+    return {"serie": serie, "hoje": agora, "ano": ano, "dif": round(dif, 2), "n": len(com), "frase": frase, "sinal": sinal}
+
+
+# ---------------------------------------------------------------- o PDF: os mesmos gráficos, no formato do relatorio.py
+
+def para_pdf(ctx) -> list:
+    """Os gráficos novos no formato do relatorio.gerar_pdf (a frase embaixo do título; o sinal na cor dela)."""
+    out = []
+    a = ctx.get("acaba")
+    if a:
+        out.append({"titulo": "O que acaba e quando", "frase": a["frase"], "sinal": a["sinal"], "conta": True, "total": a["total"],
+                    "linhas": [{"nome": g["nome"], "sub": ", ".join(g["itens"][:2]) + ("…" if g["n"] > 2 else ""), "v": g["n"]}
+                               for g in a["grupos"] if g["n"]]})
+    g = ctx.get("garantias")
+    if g:
+        out.append({"titulo": "Garantias vencendo", "frase": g["frase"], "sinal": g["sinal"], "total": GAR_JANELA, "mx": GAR_JANELA,
+                    "linhas": [{"nome": x["nome"], "sub": "com anexo" if "anexo" in x else "", "v": x["dias"], "txt": dm(_dia(x["ate"])),
+                                "pv": "hoje" if x["dias"] == 0 else plural(x["dias"], "dia", "dias")} for x in g["linhas"][:10]]})
+    s = ctx.get("gostos")
+    if s:
+        out.append({"titulo": "Amados × odiados", "frase": s["frase"], "sinal": s["sinal"], "duplas": s["linhas"]})
+    d = ctx.get("deprec")
+    if d:
+        out.append({"titulo": "Depreciação dos bens", "frase": d["frase"], "sinal": d["sinal"], "serie": d["serie"]})
+    return out
+
+
+# ---------------------------------------------------------------- a ferramenta indicadores do CorrerIA
+
+def _nomes(lista, n=3) -> str:
+    lista = [" ".join(str(x).split())[:40] for x in lista]
+    return ", ".join(lista[:n]) + (f" e mais {len(lista) - n}" if len(lista) > n else "")
+
+
+def itens(ctx) -> list:
+    out = []
+    a = ctx.get("acaba")
+    if a:
+        out.append({"id": "consumiveis_acabaram", "titulo": "Consumíveis que já acabaram", "valor": a["acabou"], "unidade": "consumíveis",
+                    "sinal": "ruim" if a["acabou"] else "bom", "detalhe": _nomes(a["grupos"][0]["itens"]) or "nenhum"})
+        out.append({"id": "acabam_14_dias", "titulo": "Acabam nos próximos 14 dias", "valor": len(a["em14"]), "unidade": "consumíveis",
+                    "sinal": "ruim" if a["em14"] else "bom", "detalhe": _nomes(a["em14"]) or "nenhum"})
+    g = ctx.get("garantias")
+    if g:
+        out.append({"id": "garantias_90_dias", "titulo": "Garantias que acabam em 90 dias", "valor": len(g["linhas"]), "unidade": "garantias",
+                    "sinal": g["sinal"], "detalhe": "; ".join(f"{x['nome'][:40]} em {dm(_dia(x['ate']))}" for x in g["linhas"][:3]) or "nenhuma"})
+    s = ctx.get("gostos")
+    if s:
+        out.append({"id": "odiados_em_uso", "titulo": "Odiados ainda em uso", "valor": len(s["em_uso"]), "unidade": "consumíveis",
+                    "sinal": s["sinal"], "detalhe": _nomes(s["em_uso"]) or "nenhum"})
+        out.append({"id": "amados", "titulo": "Amados", "valor": s["amados"], "unidade": "consumíveis, marcas e produtos", "sinal": "neutro",
+                    "detalhe": f"{s['economia']} marcados pelo EconomIA" if s["economia"] else ""})
+        out.append({"id": "odiados", "titulo": "Odiados", "valor": s["odiados"], "unidade": "consumíveis, marcas e produtos", "sinal": "neutro", "detalhe": ""})
+    d = ctx.get("deprec")
+    if d:
+        out.append({"id": "bens_valor_hoje", "titulo": "Valor dos bens hoje", "valor": round(d["hoje"]), "unidade": "R$", "sinal": "neutro",
+                    "detalhe": plural(d["n"], "bem", "bens")})
+        out.append({"id": "bens_12_meses", "titulo": "Os bens nos próximos 12 meses", "valor": round(d["dif"]), "unidade": "R$", "sinal": d["sinal"],
+                    "detalhe": d["frase"]})
+    return out
+
+
+def graficos_compactos(ctx) -> list:
+    """Com graficos: true, os números de cada gráfico, compactos (até 24 pontos), para a Conversa do CorrerIA analisar."""
+    out = []
+    a = ctx.get("acaba")
+    if a:
+        out.append({"id": "o_que_acaba", "titulo": "O que acaba e quando", "pergunta": "Quantos consumíveis acabam em cada período?",
+                    "sinal": a["sinal"], "frase": a["frase"], "serie": [{"rotulo": g["nome"], "n": g["n"]} for g in a["grupos"]]})
+    g = ctx.get("garantias")
+    if g:
+        out.append({"id": "garantias_vencendo", "titulo": "Garantias vencendo", "pergunta": f"Que garantias acabam nos próximos {GAR_JANELA} dias?",
+                    "sinal": g["sinal"], "frase": g["frase"],
+                    "serie": [{"rotulo": x["nome"][:40], "dias": x["dias"], **({"anexo": True} if "anexo" in x else {})} for x in g["linhas"][:24]]})
+    s = ctx.get("gostos")
+    if s:
+        out.append({"id": "amados_odiados", "titulo": "Amados × odiados", "pergunta": "Quantos amados e odiados há em cada categoria?",
+                    "sinal": s["sinal"], "frase": s["frase"], "serie": [{"rotulo": x["nome"], "amados": x["a"], "odiados": x["o"]} for x in s["linhas"][:24]]})
+    d = ctx.get("deprec")
+    if d:
+        out.append({"id": "depreciacao", "titulo": "Depreciação dos bens", "pergunta": "Quanto valem os bens mês a mês, com a previsão de 12 meses?",
+                    "sinal": d["sinal"], "frase": d["frase"],
+                    "serie": [{"mes": x["mes"], "v": round(x["v"]), **({"previsao": True} if x.get("previsao") else {})} for x in d["serie"]]})
+    return out
+
+
+def indicadores(ctx, hoje, log=None, com_graficos=False) -> dict:
+    """A ferramenta indicadores: {app, em, itens, mensal[, graficos]}; o mensal vem do log (os últimos 12 meses com registro)."""
+    meses = (log or {}).get("meses") if isinstance((log or {}).get("meses"), dict) else {}
+    mensal = [{"mes": m, **v} for m, v in sorted(meses.items())[-MENSAL:] if isinstance(v, dict)]
+    out = {"app": "inventario", "em": hoje.isoformat(), "itens": itens(ctx), "mensal": mensal}
+    if com_graficos:
+        out["graficos"] = graficos_compactos(ctx)
+    return out
+
+
+# ---------------------------------------------------------------- o log (/data/indicadores.json)
+
+def registrar(log, ctx, hoje) -> bool:
+    """Guarda os números de hoje no mês de hoje (o último do mês fica); 36 meses. True se mudou."""
+    if not isinstance(log.get("meses"), dict):
+        log["meses"] = {}
+    meses = log["meses"]
+    novo = {x["id"]: x["valor"] for x in itens(ctx) if isinstance(x["valor"], (int, float))}
+    ym, mudou = hoje.isoformat()[:7], False
+    if novo and meses.get(ym) != novo:
+        meses[ym] = novo
+        mudou = True
+    for velho in sorted(meses)[:-LOG_MESES]:
+        del meses[velho]
+        mudou = True
+    return mudou
+

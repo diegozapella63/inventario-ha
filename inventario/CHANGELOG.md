@@ -1,5 +1,16 @@
 # Mudanças
 
+## 1.181.0
+
+- **Gráficos** começa pelo que pede uma ação, e cada gráfico diz numa frase se a notícia é boa (em verde) ou ruim (em vermelho):
+  - **O que acaba e quando**: os consumíveis que já acabaram, os que acabam esta semana, na semana que vem, este mês e depois.
+  - **Garantias vencendo**: as que acabam nos próximos 90 dias, com o **Baixar** da nota fiscal ou do certificado, quando o item tem anexo.
+  - **Amados × odiados**: por categoria, o que vocês amam e o que odeiam, também o que foi marcado no EconomIA; avisa quando um odiado ainda está em uso.
+  - **Depreciação dos bens** (com o **Valor de hoje**): quanto os bens valiam, valem e vão valer daqui a um ano.
+- Saiu o **Categorias dos consumíveis**, que só contava.
+- O **Relatório** e o PDF mostram os mesmos gráficos, com as mesmas frases.
+- O CorrerIA pode perguntar ao InventarIA os números que importam (o que acaba, as garantias, os odiados em uso, os bens) para os gráficos da casa e as análises da Conversa; o app guarda esses números mês a mês.
+
 ## 1.180.0
 
 - **Anexos** (ligue em Mais › Configurações › Opções › **Anexos**): a ficha de um item da casa ou de um bem guarda a nota fiscal, o certificado de garantia, o manual, a escritura, o IPVA ou o seguro, em PDF ou foto (até 6 por item, de até 15 MB cada). No celular, o **Tirar foto** fotografa o documento.

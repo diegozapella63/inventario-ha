@@ -1,0 +1,123 @@
+"""1.181.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»; «Gostei de todas as sugestões, faça
+todas»): os Gráficos e o Relatório (390 e 1280 px) com os gráficos que levam a uma ação, no começo: O que acaba e quando,
+Garantias vencendo (com o Baixar do anexo), Amados × odiados e Depreciação dos bens (com o Valor de hoje, a previsão
+tracejada). Cada um com a frase do sinal, a mesma do graficos.py (a ferramenta indicadores do CorrerIA), na cor dele; o
+Categorias dos consumíveis saiu; o PDF com os mesmos; cada chave desligada tira o gráfico dela. Casa e nomes inventados."""
+import json
+import os
+import re
+import zlib
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from e2e_lib import OVERFLOW, TMP, main
+
+PDF = b"%PDF-1.4\n% nota fiscal inventada\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+TAXAS = {"veiculos": 10, "eletronicos": 20, "moveis": 10}
+IDS = ["g-acaba", "g-garantias", "g-gostos"]
+
+
+def txt(s):
+    return " ".join((s or "").replace("\xa0", " ").split())
+
+
+async def body(r, p):
+    arq = os.path.join(TMP, "gerencia-graficos.json")
+    os.makedirs(TMP, exist_ok=True)
+    with open(arq, "w", encoding="utf-8") as f:
+        json.dump({"app": "gerencia", "nome": "GerencIA", "depreciacao": TAXAS}, f)
+    # o servidor dos testes fixa o hoje (INV_HOJE, 2026-11-04); aqui, o hoje da tela, para as frases baterem
+    hoje = datetime.now(ZoneInfo(os.environ.get("TZ") or "America/Sao_Paulo")).date()
+    r.start(search=False, env={"INV_GERENCIA": arq, "INV_HOJE": hoje.isoformat()})
+    r.api("PUT", "api/settings", {"consumiveis": True, "garantia": True, "anexos": True, "deprec": True, "correria": True})
+    cons = r.api("POST", "api/rooms", {"kind": "consumiveis"})["room"]["id"]
+    bens = r.api("POST", "api/rooms", {"kind": "bens"})["room"]["id"]
+    pil = r.api("POST", "api/items", {"room": cons, "name": "Pilhas da Ana", "cat": "c-limpeza", "dur": 2})["item"]
+    sab = r.api("POST", "api/items", {"room": cons, "name": "Sabão Sol", "cat": "c-limpeza", "dur": 60})["item"]
+    r.api("POST", "api/items", {"room": cons, "name": "Vela de citronela", "cat": "c-limpeza"})
+    r.app.request("POST", f"api/items/{pil['id']}/gosto", {"gosto": "odiei", "porque": "Duram pouco"})
+    r.app.request("POST", f"api/items/{sab['id']}/gosto", {"gosto": "amei"})
+    carro = r.api("POST", "api/items", {"room": bens, "name": "Carro do Beto", "cat": "veiculos", "value": 41000})["item"]
+    r.api("PUT", f"api/items/{carro['id']}", {"valueAt": "2025-06-01", "_base": carro["updatedAt"]})
+    tv = next(i for i in r.data()["items"] if i["id"] == "sal-001")
+    r.api("PUT", "api/items/sal-001", {"warranty": (hoje + timedelta(days=20)).isoformat(), "_base": tv["updatedAt"]})
+    tv2 = next(i for i in r.data()["items"] if i["id"] == "sal-002")
+    r.api("PUT", "api/items/sal-002", {"warranty": (hoje + timedelta(days=200)).isoformat(), "_base": tv2["updatedAt"]})
+    st, _, out = r.app.request("POST", "api/items/sal-001/anexos?nome=Nota%20do%20sof%C3%A1.pdf", raw=PDF, headers={"Content-Type": "application/octet-stream"})
+    r.eq(st, 201, "o anexo da garantia")
+    anexo = out["item"]["anexos"][0]
+
+    with open(r.app.path("share", "correria.json"), encoding="utf-8") as f:
+        chave = {"Authorization": "Bearer " + json.load(f)["chave"], "X-App": "CorrerIA"}
+
+    def indicadores():
+        res = r.app.ok("POST", "api/integracao/ferramentas", {"nome": "indicadores", "argumentos": {"graficos": True}, "pessoa": {"id": "person.ana", "nome": "Ana"},
+                                                              "cliente": "CorrerIA"}, headers=chave)
+        return {g["id"]: g for g in json.loads(res["texto"])["graficos"]}
+    ind = indicadores()
+    r.eq(list(ind), ["o_que_acaba", "garantias_vencendo", "amados_odiados", "depreciacao"], "o indicadores com os quatro")
+    par = {"g-acaba": "o_que_acaba", "g-garantias": "garantias_vencendo", "g-gostos": "amados_odiados", "g-deprec": "depreciacao"}
+
+    b = await r.browser(p)
+    for size, scheme, w in (("cel", "dark", 390), ("pc", "light", 1280)):
+        tag = f"[{w} {scheme}]"
+        ctx, pg = await r.page(b, size, scheme)
+        if size == "cel":
+            await pg.set_viewport_size({"width": 390, "height": 844})
+        await r.open(pg, "#/graficos", "#g-deprec .area svg")
+        ordem = await pg.evaluate("[...document.querySelectorAll('.charts .mosaico > section.panel')].map(s => s.id)")
+        r.eq(ordem[:3], IDS, f"{tag} os novos no começo do mosaico")
+        r.eq(await pg.locator("#g-cons").count(), 0, f"{tag} sem o Categorias dos consumíveis")
+        for gid, iid in par.items():
+            lead = pg.locator(f"#{gid} > p.lead")
+            r.eq(txt(await lead.text_content()), ind[iid]["frase"], f"{tag} {gid}: a frase do graficos.py")
+            r.check(ind[iid]["sinal"] in (await lead.get_attribute("class")).split(), f"{tag} {gid}: a cor do sinal ({ind[iid]['sinal']})")
+        cor = await pg.evaluate("getComputedStyle(document.querySelector('#g-garantias > p.lead')).color")
+        verm = await pg.evaluate("(() => { const d = document.createElement('i'); d.style.color = 'var(--danger)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; })()")
+        r.eq(cor, verm, f"{tag} a frase ruim em vermelho")
+        nomes = [txt(t) for t in await pg.locator("#g-acaba .hbar .hb-t b").all_text_contents()]
+        r.check(len(nomes) >= 1 and set(nomes) <= {"Já acabou", "Esta semana", "Semana que vem", "Este mês", "Mês que vem", "Depois"}, f"{tag} os grupos do Vencimento ({nomes})")
+        r.eq(txt(await pg.text_content("#g-acaba .bands-cap")), "1 consumível está sem duração.", f"{tag} os sem duração")
+        g = pg.locator("#g-garantias li")
+        r.eq(await g.count(), 1, f"{tag} só a dos próximos 90 dias")
+        r.eq(txt(await g.locator(".hb-s").text_content()), "Nota do sofá.pdf", f"{tag} o nome do anexo")
+        r.eq(txt(await g.locator(".hb-v span").text_content()), "20 dias", f"{tag} quantos dias faltam")
+        baixar = g.locator('[data-act="anexo-baixar"]')
+        r.check((await baixar.get_attribute("href")).endswith(f"/anexos/{anexo['file']}"), f"{tag} o Baixar do anexo")
+        dup = await pg.evaluate("[...document.querySelectorAll('#g-gostos .hbar')].map(a => a.getAttribute('aria-label'))")
+        r.eq(dup, ["Limpeza: 1 amado, 1 odiado"], f"{tag} amados e odiados por categoria")
+        r.eq(await pg.locator("#g-deprec .area path.ln.prev").count(), 1, f"{tag} a previsão tracejada")
+        r.eq(await pg.locator("#g-deprec details.area-tab tbody tr").count(), 24, f"{tag} o mês a mês")
+        r.check(await pg.evaluate(OVERFLOW), f"{tag} nada passa da largura")
+        await pg.locator("#g-deprec").screenshot(path=r.shot_path(f"deprec-{w}"))  # antes da página toda (que redesenha a área)
+        await r.shot(pg, f"graficos-{w}", full_page=True)
+        # o Relatório: os mesmos, com as mesmas frases
+        await r.open(pg, "#/relatorio", "#rg-deprec .area svg")
+        for gid, iid in par.items():
+            r.eq(txt(await pg.text_content(f"#r{gid} > p.lead")), ind[iid]["frase"], f"{tag} Relatório {gid}")
+        r.eq(await pg.locator("#rg-cons").count(), 0, f"{tag} Relatório sem o Consumíveis")
+        r.check(await pg.evaluate(OVERFLOW), f"{tag} Relatório: nada passa da largura")
+        await r.shot(pg, f"relatorio-{w}")
+        await ctx.close()
+
+    # o PDF com os mesmos gráficos
+    st, _, raw = r.app.get("api/relatorio.pdf?fotos=0")
+    t = b"\n".join(zlib.decompress(m.group(1)) for m in re.finditer(rb"stream\n(.*?)\nendstream", raw, re.S))
+    r.check(st == 200 and all(x in t for x in (b"O que acaba e quando", b"Garantias vencendo", b"Deprecia", b"com anexo")), "o PDF com os gráficos novos (a garantia com anexo)")
+
+    # cada chave desligada tira o gráfico dela
+    ctx, pg = await r.page(b, "pc", "light")
+    for chave_off, some in (({"anexos": False}, None), ({"deprec": False}, "g-deprec"), ({"garantia": False}, "g-garantias"), ({"consumiveis": False}, "g-acaba")):
+        r.api("PUT", "api/settings", chave_off)
+        await r.open(pg, "#/graficos", ".kpis")
+        if some:
+            r.eq(await pg.locator(f"#{some}").count(), 0, f"{list(chave_off)[0]} desligado: sem o {some}")
+        else:
+            r.eq(await pg.locator('#g-garantias [data-act="anexo-baixar"]').count(), 0, "anexos desligados: sem o Baixar")
+    r.eq(await pg.locator("#g-gostos").count(), 0, "sem os consumíveis, sem os amados e odiados")
+    await ctx.close()
+    await b.close()
+
+
+if __name__ == "__main__":
+    main("e2e_graficos_acao", body)

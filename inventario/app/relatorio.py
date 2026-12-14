@@ -87,11 +87,13 @@ def _dur_txt(d):
     return f"{n} dias"
 
 
-def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, cores=None, itens=True, consumiveis=None, cons_room=None, cons_cats=None, mostrar_cons=True):
+def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, cores=None, itens=True, consumiveis=None, cons_room=None, cons_cats=None, mostrar_cons=True,
+          novos=None):
     """Os números do relatório. rooms e items: os que contam (sem os bens com Usar bens desligado); cats: {id: nome};
     hoje: os valores já são os de hoje, com a depreciação do GerencIA (a contagem diz); itens=False: o Mostrar itens da
     tela desligado, sem as tabelas de cada cômodo (ficam o cabeçalho, os números e os gráficos); consumiveis: lista de
-    consumíveis ativos quando Mostrar consumíveis está ligado.
+    consumíveis ativos quando Mostrar consumíveis está ligado; novos: os gráficos que levam a uma ação (1.181.0, o
+    graficos.para_pdf), no começo.
     Devolve o cabeçalho, os números, os gráficos e as seções (os cômodos na ordem da casa; os bens e consumíveis por último)."""
     agora = agora or datetime.now()
     ordem = sorted(rooms, key=lambda r: r.get("order") or 0)
@@ -125,13 +127,6 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
     g_cats = sorted(({"nome": cats.get(k, "Outros"), "sub": plural(n, "item", "itens"), "v": v, "n": n, **({"cor": cores[k]} if (cores or {}).get(k) else {})}
                      for k, (v, n) in ct.items()),
                     key=lambda x: (-x["v"], -x["n"]))
-    cct = {}
-    for i in cons_lista:
-        k = i.get("cat") if i.get("cat") in ccats else "c-outros"
-        cct[k] = cct.get(k, 0) + 1
-    g_cons = sorted(({"nome": ccats.get(k, "Outros"), "sub": "", "v": n, "n": n, **({"cor": cores[k]} if (cores or {}).get(k) else {})}
-                     for k, n in cct.items()),
-                    key=lambda x: (-x["v"], x["nome"]))
     valor = sorted(casa, key=lambda i: -_num(i.get("value")))
     com_valor = [i for i in valor if _num(i.get("value")) > 0]
     faixas = [{"rotulo": rot, "n": len(fx), "v": sum(_num(i.get("value")) for i in fx)}
@@ -172,13 +167,12 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
         "numeros": [("Na casa" if bens else "Patrimônio", brl(casa_total, False)), ("Itens", _milhar(len(casa))),
                     ("Cômodos", _milhar(len(comodos)))] + ([("Bens", brl(bens_total, False))] if bens else []) + ([("Consumíveis", _milhar(len(cons_lista)))] if cons_lista else []),
         "casa_total": casa_total, "bens_total": bens_total, "fotos": fotos, "vazio": not secoes and not secao_cons,
-        "graficos": [g for g in [
+        "graficos": list(novos or []) + [g for g in [
             {"titulo": "Cômodos", "linhas": g_comodos, "total": casa_total} if g_comodos else None,
             {"titulo": "Categorias", "linhas": g_cats, "total": casa_total} if g_cats else None,
             {"titulo": "Faixas de valor", "faixas": faixas, "sem_valor": len(casa) - len(com_valor)} if com_valor else None,
             {"titulo": "Itens mais valiosos", "linhas": g_top, "total": casa_total} if g_top else None,
             {"titulo": "Bens", "linhas": g_bens, "total": bens_total} if g_bens else None,
-            {"titulo": "Consumíveis", "linhas": g_cons, "total": len(cons_lista), "conta": True} if g_cons else None,
         ] if g],
         "secoes": out_secoes,
     }
@@ -202,6 +196,10 @@ ICONES = {
     "package": '<path d="M12 3.8 4 8v8l8 4.2 8-4.2V8z"/><path d="m4 8 8 4.2L20 8M12 12.2v8M8 5.9l8 4.2"/>',
     "rooms": '<rect x="3.5" y="4" width="17" height="16" rx="1.6"/><path d="M10.5 4v8.5M10.5 16v4M10.5 11h3M17 11h3.5"/>',
     "home": '<path d="M4 10.5 12 4l8 6.5V19.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
+    "hourglass": '<path d="M5.5 3.5h13M5.5 20.5h13"/><path d="M7.5 3.5V7a2 2 0 0 0 .6 1.4L12 12l3.9-3.6a2 2 0 0 0 .6-1.4V3.5M7.5 20.5V17a2 2 0 0 1 .6-1.4L12 12l3.9 3.6a2 2 0 0 1 .6 1.4v3.5"/>',
+    "receipt": '<path d="M5.5 3.5v17l2-1.3 2.2 1.3 2.3-1.3 2.3 1.3 2.2-1.3 2 1.3v-17l-2 1.3-2.2-1.3L12 4.8 9.7 3.5 7.5 4.8z"/><path d="M9 9h6M9 12.5h6M9 16h3.5"/>',
+    "heart": '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+    "clock": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     "drop": '<path d="M12 3.6c3.4 4 5.6 6.9 5.6 10a5.6 5.6 0 0 1-11.2 0c0-3.1 2.2-6 5.6-10z"/><path d="M9.4 14.2a2.7 2.7 0 0 0 2.2 2.6"/>',
     "grid": '<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>',
     "bars": '<path d="M4 20.5h16"/><rect x="5.6" y="12" width="3.2" height="5.5" rx="1"/><rect x="10.4" y="5.5" width="3.2" height="12" rx="1"/><rect x="15.2" y="9" width="3.2" height="8.5" rx="1"/>',
@@ -209,7 +207,8 @@ ICONES = {
 }
 # o ícone de cada número e de cada gráfico, como no viewReport do app.js (o kpiCard e o graf)
 IC_NUMERO = {"Na casa": "wallet", "Patrimônio": "wallet", "Itens": "package", "Cômodos": "rooms", "Bens": "home", "Consumíveis": "drop"}
-IC_GRAFICO = {"Cômodos": "rooms", "Categorias": "grid", "Faixas de valor": "bars", "Itens mais valiosos": "gem", "Bens": "home", "Consumíveis": "drop"}
+IC_GRAFICO = {"Cômodos": "rooms", "Categorias": "grid", "Faixas de valor": "bars", "Itens mais valiosos": "gem", "Bens": "home", "Consumíveis": "drop",
+              "O que acaba e quando": "hourglass", "Garantias vencendo": "receipt", "Amados × odiados": "heart", "Depreciação dos bens": "clock"}
 
 
 def icone_de(titulo, mapa):
@@ -217,17 +216,32 @@ def icone_de(titulo, mapa):
     return ICONES[mapa.get(re.sub(r"\s*\(continuação\)$", "", titulo), "package")]
 
 
+FRASE_W = 226  # a largura da frase de um gráfico (o miolo do cartão, nas duas colunas)
+FRASE_T = 9
+SERIE_H = 112  # a área da depreciação
+
+
+def frase_linhas(g) -> list:
+    """1.181.0: a frase que diz se a notícia é boa ou ruim, em até 3 linhas."""
+    return pdf.quebrar(g["frase"], FRASE_W, FRASE_T, g.get("sinal") in ("bom", "ruim"))[:3] if g.get("frase") else []
+
+
 def altura(g):
-    """A altura do cartão de um gráfico no PDF: o título e as linhas (ou as colunas das faixas)."""
+    """A altura do cartão de um gráfico no PDF: o título, a frase e as linhas (ou as colunas das faixas, ou a série)."""
+    f = len(frase_linhas(g)) * 12 + (4 if g.get("frase") else 0)
     if "faixas" in g:
-        return 34 + 104 + (14 if g["sem_valor"] else 0) + 6
-    return 34 + len(g["linhas"]) * LIN_G + 4
+        return 34 + f + 104 + (14 if g["sem_valor"] else 0) + 6
+    if "serie" in g:
+        return 34 + f + SERIE_H + 6
+    if "duplas" in g:
+        return 34 + f + len(g["duplas"]) * LIN_G + 4
+    return 34 + f + len(g["linhas"]) * LIN_G + 4
 
 
 def partes(g, cabe):
     """Um gráfico de linhas mais alto que uma página inteira (cabe) vai em partes, cada uma num cartão que cabe numa página;
     as seguintes com «(continuação)» no título e as barras na escala do gráfico todo."""
-    if "faixas" in g or altura(g) <= cabe:
+    if "linhas" not in g or altura(g) <= cabe:
         return [g]
     por = max(1, int((cabe - 38) // LIN_G))
     mx = max([l["v"] for l in g["linhas"]] + [1])
@@ -334,6 +348,44 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
         doc.icone_quadro(ix, top + 7, 17, icone_de(g["titulo"], IC_GRAFICO), T, claro)
         doc.texto(ix + 24, top + 20, pdf.cortar(g["titulo"], iw - 24, 12.5, True), 12.5, True, FG)
         cy = top + 32
+        cor_f = {"ruim": pdf.cor_rgb("#b3261e"), "bom": pdf.cor_rgb("#1f6b45")}.get(g.get("sinal"), MUT)
+        for t in frase_linhas(g):
+            doc.texto(ix, cy + 9, t, FRASE_T, g.get("sinal") in ("bom", "ruim"), cor_f)
+            cy += 12
+        if g.get("frase"):
+            cy += 4
+        if "serie" in g:
+            s = g["serie"]
+            mx = max([p["v"] for p in s] + [1])
+            x0, larg, base = ix + 4, iw - 8, cy + SERIE_H - 30
+            px = lambda k: x0 + k * larg / max(1, len(s) - 1)  # noqa: E731
+            py = lambda v: base - (v / mx) * (SERIE_H - 44)  # noqa: E731
+            doc.linha(ix, base, ix + iw, base, LIN, 0.8)
+            for k in range(1, len(s)):
+                doc.linha(px(k - 1), py(s[k - 1]["v"]), px(k), py(s[k]["v"]), MUT if s[k].get("previsao") else T, 1.2 if s[k].get("previsao") else 1.8)
+            kh = next((k - 1 for k, p in enumerate(s) if p.get("previsao")), len(s) - 1)
+            for k, alinhar in ((0, "esquerda"), (kh, "centro"), (len(s) - 1, "direita")):
+                doc.poligono([(px(k) + 2.6 * math.cos(t / 8 * math.tau), py(s[k]["v"]) + 2.6 * math.sin(t / 8 * math.tau)) for t in range(8)], T if k <= kh else MUT)
+                doc.texto(px(k), py(s[k]["v"]) - 6, brl_k(s[k]["v"]), 7.5, True, FG, alinhar)
+                doc.texto(px(k), base + 11, "hoje" if k == kh else s[k]["rotulo"], 7.5, False, MUT, alinhar)
+            doc.texto(ix, base + 24, "Depois de hoje, a previsão (a linha cinza).", 7.5, False, MUT)
+            return
+        if "duplas" in g:
+            mxd = max([x["a"] + x["o"] for x in g["duplas"]] + [1])
+            AM, OD = pdf.cor_rgb("#c2255c"), pdf.cor_rgb("#b3261e")
+            for x in g["duplas"]:
+                val = f"{plural(x['a'], 'amado', 'amados')} · {plural(x['o'], 'odiado', 'odiados')}"
+                vw = pdf.largura(val, 8.5, True) + 10
+                doc.texto(ix, cy + 9, pdf.cortar(x["nome"], iw - vw - 4, 9.5, True), 9.5, True, FG)
+                doc.texto(ix + iw, cy + 9, val, 8.5, True, FG, "direita")
+                doc.retangulo(ix, cy + 13.5, iw, 4, fundo=LIN2, raio=2)
+                wa, wo = iw * x["a"] / mxd, iw * x["o"] / mxd
+                if wa:
+                    doc.retangulo(ix, cy + 13.5, max(2, wa), 4, fundo=AM, raio=2)
+                if wo:
+                    doc.retangulo(ix + wa + (1.5 if wa else 0), cy + 13.5, max(2, wo), 4, fundo=_tom(OD, 0.75), raio=2)
+                cy += LIN_G
+            return
         if "faixas" in g:
             fx = g["faixas"]
             mx = max([f["n"] for f in fx] + [1])
@@ -354,8 +406,8 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
             return
         mx = g.get("mx") or max([l["v"] for l in g["linhas"]] + [1])
         for l in g["linhas"]:
-            val = _milhar(int(l["v"])) if g.get("conta") else brl(l["v"], False)
-            pv = parte(l["v"], g["total"])
+            val = l["txt"] if "txt" in l else _milhar(int(l["v"])) if g.get("conta") else brl(l["v"], False)
+            pv = l["pv"] if "pv" in l else parte(l["v"], g["total"])
             vw = max(pdf.largura(val, 10, True), pdf.largura(pv, 7.5)) + 10
             nome = (l.get("tag") + "  " if l.get("tag") else "") + l["nome"]
             nome = pdf.cortar(nome, iw - vw - 4, 9.5, True)

@@ -145,13 +145,13 @@ class IdentificarItemUnit(UnitBase):
         self.assertIn('path === "api/ai/item"', prev)
         self.assertIn("buscaEscolhaHtml(", js)
         self.assertIn("ligarBuscaEscolha(dlg)", js)
-        # Relatório: gráfico de consumíveis sempre aparece mesmo com mostrar_cons=False
+        # Relatório: sem a seção dos consumíveis com mostrar_cons=False (1.181.0: o gráfico Consumíveis por categoria saiu; só contava)
         import relatorio
         rooms = [{"id": "sala", "name": "Sala", "code": "SAL", "order": 0}]
         items = [{"id": "s1", "room": "sala", "seq": 1, "name": "Sofá", "cat": "moveis", "value": 1000, "qty": "1"}]
         d = relatorio.dados(rooms, items, {"moveis": "Móveis"}, consumiveis=[{"id": "c1", "room": "cons", "seq": 1, "name": "Sabonete", "cat": "c-higiene", "dur": 30}],
                             cons_room={"id": "cons", "name": "Consumíveis", "code": "CON", "kind": "consumiveis"}, cons_cats={"c-higiene": "Higiene"}, mostrar_cons=False)
-        self.assertTrue(any(g["titulo"] == "Consumíveis" for g in d["graficos"]))
+        self.assertFalse(any(g["titulo"] == "Consumíveis" for g in d["graficos"]))
         self.assertFalse(any(s.get("cons") for s in d["secoes"]))
         # 1.167.0: separador entre seções temáticas da ficha, Substituir só com ícone e atalho para lista de compras
         html = open(os.path.join(WEB, "index.html"), encoding="utf-8").read()

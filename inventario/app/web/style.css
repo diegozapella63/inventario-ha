@@ -2569,3 +2569,24 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .anx-sug-t > span { font-weight: 600; }
 .anx-sug-t > small { color: var(--muted); font-size: 13px; }
 .anx-lendo { display: flex; align-items: center; gap: 10px; }
+
+/* 1.181.0: os gráficos que levam a uma ação. A frase de cima na cor do sinal (ruim em vermelho, bom em verde; o neutro fica
+   como o lead de sempre), como os do GerencIA 1.166.0 */
+.panel > p.lead.ruim, .rep-g > p.lead.ruim { color: var(--danger); font-weight: 600; }
+.panel > p.lead.bom, .rep-g > p.lead.bom { color: var(--ok); font-weight: 600; }
+.rep-g > p.lead { margin: 0 0 10px; color: var(--muted); }
+/* as garantias: o Baixar do anexo ao lado da linha */
+.hbars li.hb-com { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; border-bottom: 1px solid var(--line); }
+.hbars li.hb-com > .hbar { border-bottom: 0; }
+.hb-anx { white-space: nowrap; }
+/* amados × odiados: os dois na mesma barra, o amado na cor do coração (--amei) e o odiado em vermelho */
+.duplas .dp-v { gap: 12px; }
+.duplas .dp-v > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font: 600 15px/1 var(--font-c); color: var(--ink); }
+.duplas .dp-o .ic { color: var(--danger); }
+.duplas .dp-a .ic { color: var(--amei); fill: var(--amei); }
+.dp-bar { display: flex; gap: 2px; }
+.dp-bar i.a { background: var(--amei); border-radius: 0; }
+.dp-bar i.o { background: var(--danger); opacity: 0.75; border-radius: 0 4px 4px 0; }
+.dp-bar i[style*="width:0.00%"] { display: none; }
+/* a depreciação: depois de hoje, a linha tracejada (a previsão) */
+.area .ln.prev { stroke-dasharray: 5 4; opacity: 0.8; }

@@ -257,17 +257,15 @@ async def body(r, p):
 
     # -- fora do patrimônio: gráficos, relatório e os outros apps
     await r.open(pg, "#/graficos", ".kpis")
-    r.check("Pasta térmica" not in txt(await pg.text_content("#view")), "Gráficos sem os consumíveis no patrimônio")
-    # 1.83.0: os consumíveis têm o gráfico deles, por categoria (quantos em cada uma), e todo gráfico é um cartão que fecha
-    r.eq(txt(await pg.text_content("#g-cons h2")), "Categorias dos consumíveis", "o gráfico das categorias dos consumíveis")
-    linhas = await pg.evaluate("[...document.querySelectorAll('#g-cons .hbar')].map(a => [a.querySelector('.hb-t b').textContent, a.querySelector('.hb-v b').textContent, a.getAttribute('href')])")
-    por_cat = {}
-    ccats = dict((c["id"], c["name"]) if isinstance(c, dict) else (c[0], c[1]) for c in r.data().get("consCats") or [])
-    for i in r.data()["items"]:
-        if i["room"] == con:
-            por_cat[i["cat"]] = por_cat.get(i["cat"], 0) + 1
-    r.check(sorted(int(x[1]) for x in linhas) == sorted(por_cat.values()) and all(x[2] == "#/consumiveis" for x in linhas) and "R$" not in txt(await pg.text_content("#g-cons")),
-            f"quantos em cada categoria, sem valor ({linhas} x {por_cat})")
+    # 1.181.0: o O que acaba e o Amados × odiados citam os consumíveis; os outros gráficos (o patrimônio) não
+    fora = await pg.evaluate("(() => { const v = document.querySelector('#view').cloneNode(true); v.querySelectorAll('#g-acaba, #g-gostos').forEach((g) => g.remove()); return v.textContent; })()")
+    r.check("Pasta térmica" not in txt(fora), "Gráficos sem os consumíveis no patrimônio")
+    # 1.181.0: o Categorias dos consumíveis saiu (só contava); no lugar, o O que acaba e quando (pelo Dura até), e todo
+    # gráfico é um cartão que fecha
+    r.eq(await pg.locator("#g-cons").count(), 0, "sem o Categorias dos consumíveis")
+    r.eq(txt(await pg.text_content("#g-acaba h2")), "O que acaba e quando", "o gráfico do que acaba")
+    hrefs = await pg.evaluate("[...document.querySelectorAll('#g-acaba .hbar')].map(a => a.getAttribute('href'))")
+    r.check(hrefs and all(h == "#/consumiveis" for h in hrefs) and "R$" not in txt(await pg.text_content("#g-acaba")), f"cada grupo leva aos consumíveis, sem valor ({hrefs})")
     r.eq(txt(await pg.text_content("#g-cats h2")), "Categorias de itens", "as da casa se chamam Categorias de itens")
     secs = await pg.evaluate("[...document.querySelectorAll('.charts section.panel')].map(s => [s.id, s.classList.contains('dobra'), getComputedStyle(s).borderTopWidth !== '0px'])")
     r.check(len(secs) >= 5 and all(s[1] and s[2] for s in secs), f"todo gráfico é um cartão que fecha pelo cabeçalho ({secs})")
