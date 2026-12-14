@@ -14,7 +14,11 @@ mensal do indicadores.
 1.182.0 (o estudo dos dados para o CorrerIA; o dono: «pode fazer o 1, 2, 3, 4, 5, 6»): no indicadores, as garantias que acabam
 em 30 dias (garantias_30_dias) e os consumíveis comprados este mês (consumo_mes, contra a média dos 3 meses de antes; o
 InventarIA não guarda o preço de um consumível desde a 1.82.0, então a conta é de quantos); o mensal dos 12 meses tira das
-datas dos itens o que tem data (DATADOS: a garantia de cada um e o dia do valor dos bens), e o log fica para o resto."""
+datas dos itens o que tem data (DATADOS: a garantia de cada um e o dia do valor dos bens), e o log fica para o resto.
+
+1.185.0 (o dono: o gráfico «valiosos sem foto ou nota»): os itens da casa de R$ 1 mil ou mais (VALIOSO, pelo valor de hoje,
+como nos outros gráficos) sem foto ou, com os Anexos, sem nenhum anexo (a nota fiscal); no indicadores,
+valiosos_sem_foto_ou_nota."""
 from __future__ import annotations
 
 import calendar
@@ -30,6 +34,7 @@ VENCE = (("acabou", "Já acabou"), ("esta_semana", "Esta semana"), ("semana_que_
 MES_C = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 LOG_MESES = 36
 MENSAL = 12
+VALIOSO = 1000  # 1.185.0: um item valioso, de R$ 1 mil ou mais (o valor de hoje)
 CONSUMO_MESES = 3  # 1.182.0: a média do consumo_mes, dos 3 meses fechados de antes (como o Orçamento × realizado do CorrerIA)
 # 1.182.0: os números do mensal que saem das datas dos itens, nos 12 meses (o log só começa na instalação)
 DATADOS = frozenset({"garantias_30_dias", "garantias_90_dias", "bens_valor_hoje", "bens_12_meses"})
@@ -116,6 +121,40 @@ def garantias(items, hoje, dias_de, anexo_de=lambda it: None):
               for ym, fim in meses_antes(hoje)}
     return {"linhas": linhas, "total": len(com), "com_anexo": sum(1 for x in linhas if "anexo" in x), "frase": frase, "sinal": sinal,
             "mensal": mensal}
+
+
+def valiosos(items, valor_de, com_nota, sala_de=lambda it: ""):
+    """items: os itens da casa (sem os bens nem os consumíveis); valor_de(it): o valor de hoje; com_nota: os Anexos ligados
+    (sem eles, só a foto conta); sala_de(it): o nome do cômodo. As linhas: os de R$ 1 mil ou mais sem foto ou sem anexo, o
+    mais caro primeiro. None sem nenhum item de R$ 1 mil ou mais."""
+    caros = sorted(((it, v) for it in items for v in [valor_de(it)] if v >= VALIOSO), key=lambda x: (-x[1], x[0].get("name") or ""))
+    if not caros:
+        return None
+    linhas = []
+    for it, v in caros:
+        foto, nota = bool(it.get("photos")), bool(it.get("anexos")) or not com_nota
+        if not (foto and nota):
+            falta = "sem foto e nota" if not (foto or nota) else "sem foto" if not foto else "sem nota"
+            linhas.append({"id": it.get("id"), "nome": it.get("name") or "", "v": round(v, 2), "falta": falta,
+                           "sala": sala_de(it)})
+    o_que, tem = ("foto ou nota", "foto e nota") if com_nota else ("foto", "foto")
+    soma = sum(x["v"] for x in linhas)
+    if len(linhas) == 1:
+        p = linhas[0]
+        frase, sinal = f"{p['nome']}, de {brl(p['v'], False)}, está {p['falta']}.", "ruim"
+    elif linhas:
+        frase = (f"{plural(len(linhas), 'item', 'itens')} de R$ 1 mil ou mais estão sem {o_que}, {brl(soma, False)} ao todo; "
+                 f"o mais caro, {linhas[0]['nome']}.")
+        sinal = "ruim"
+    else:
+        um = len(caros) == 1
+        frase = f"O item de R$ 1 mil ou mais tem {tem}." if um else f"Os {plural(len(caros), 'item', 'itens')} de R$ 1 mil ou mais têm {tem}."
+        sinal = "bom"
+    return {"linhas": linhas, "total": len(caros), "soma": round(soma, 2), "com_nota": com_nota, "frase": frase, "sinal": sinal}
+
+
+def titulo_valiosos(v) -> str:
+    return "Valiosos sem foto ou nota" if v["com_nota"] else "Valiosos sem foto"
 
 
 def _gosto(it):
@@ -212,6 +251,10 @@ def para_pdf(ctx) -> list:
         out.append({"titulo": "Garantias vencendo", "frase": g["frase"], "sinal": g["sinal"], "total": GAR_JANELA, "mx": GAR_JANELA,
                     "linhas": [{"nome": x["nome"], "sub": "com anexo" if "anexo" in x else "", "v": x["dias"], "txt": dm(_dia(x["ate"])),
                                 "pv": "hoje" if x["dias"] == 0 else plural(x["dias"], "dia", "dias")} for x in g["linhas"][:10]]})
+    v = ctx.get("valiosos")
+    if v:
+        out.append({"titulo": titulo_valiosos(v), "frase": v["frase"], "sinal": v["sinal"], "total": v["soma"],
+                    "linhas": [{"nome": x["nome"], "sub": x["sala"], "v": x["v"], "pv": x["falta"]} for x in v["linhas"][:10]]})
     s = ctx.get("gostos")
     if s:
         out.append({"titulo": "Amados × odiados", "frase": s["frase"], "sinal": s["sinal"], "duplas": s["linhas"]})
@@ -255,6 +298,11 @@ def itens(ctx) -> list:
                     "sinal": "ruim" if g30 else "bom", "detalhe": _gar_nomes(g30)})
         out.append({"id": "garantias_90_dias", "titulo": "Garantias que acabam em 90 dias", "valor": len(g["linhas"]), "unidade": "garantias",
                     "sinal": g["sinal"], "detalhe": _gar_nomes(g["linhas"])})
+    v = ctx.get("valiosos")
+    if v:  # 1.185.0
+        out.append({"id": "valiosos_sem_foto_ou_nota", "titulo": f"Itens de R$ 1 mil ou mais sem {'foto ou nota' if v['com_nota'] else 'foto'}",
+                    "valor": len(v["linhas"]), "unidade": "itens", "sinal": v["sinal"],
+                    "detalhe": _nomes([x["nome"] for x in v["linhas"]]) or f"os {v['total']} têm {'foto e nota' if v['com_nota'] else 'foto'}"})
     rc = ctx.get("recalls")  # 1.183.0: a conferência de recall do mês (busca.recalls)
     if rc:
         out.append({"id": "recalls", "titulo": "Itens com recall aberto", "valor": rc["n"], "unidade": "itens",
@@ -287,6 +335,12 @@ def graficos_compactos(ctx) -> list:
         out.append({"id": "garantias_vencendo", "titulo": "Garantias vencendo", "pergunta": f"Que garantias acabam nos próximos {GAR_JANELA} dias?",
                     "sinal": g["sinal"], "frase": g["frase"],
                     "serie": [{"rotulo": x["nome"][:40], "dias": x["dias"], **({"anexo": True} if "anexo" in x else {})} for x in g["linhas"][:24]]})
+    v = ctx.get("valiosos")
+    if v:
+        out.append({"id": "valiosos_sem_foto_ou_nota", "titulo": titulo_valiosos(v),
+                    "pergunta": f"Que itens de R$ 1 mil ou mais estão sem {'foto ou nota' if v['com_nota'] else 'foto'}?",
+                    "sinal": v["sinal"], "frase": v["frase"], "serie": [{"rotulo": x["nome"][:40], "v": round(x["v"]), "falta": x["falta"]}
+                                                               for x in v["linhas"][:24]]})
     s = ctx.get("gostos")
     if s:
         out.append({"id": "amados_odiados", "titulo": "Amados × odiados", "pergunta": "Quantos amados e odiados há em cada categoria?",

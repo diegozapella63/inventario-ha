@@ -26,7 +26,8 @@ class RelatorioSemItens(ServerCase):
         self.assertIn("(38 itens em 6 c\xf4modos", t, "a contagem fica")
         self.assertFalse("(SAL-001) Tj" in t or "(Subtotal) Tj" in t, "sem as tabelas dos cômodos")
         self.assertFalse(b"/Subtype /Image" in raw, "sem as fotos dos itens")
-        self.assertEqual(int(re.search(rb"/Count (\d+)", raw).group(1)), 1)
+        # 1.185.0: o «Valiosos sem foto» entra nos gráficos e eles passam para a 2ª página (com as tabelas, são 5)
+        self.assertEqual(int(re.search(rb"/Count (\d+)", raw).group(1)), 2)
 
     def test_de_inicio_com_as_tabelas(self):
         for q in ("fotos=1", "fotos=1&itens=1"):

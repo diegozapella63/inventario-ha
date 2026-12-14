@@ -281,31 +281,31 @@ class Exportar(DadosCase):
         dia = re.fullmatch(r'attachment; filename="inventario-(\d{4}-\d{2}-\d{2})\.csv"', h["Content-Disposition"]).group(1)
         self.assertIn(dia, hoje_no_servidor(self.app))
 
-    def test_planilha_com_bom_e_as_11_colunas(self):
+    def test_planilha_com_bom_e_as_13_colunas(self):
         raw = self.app.get("api/export.csv")[2]
         self.assertTrue(raw.startswith("﻿".encode()), "o Excel abre em UTF-8")
-        self.assertEqual(self.planilha()[0], ["Código", "Cômodo", "Zona", "Item", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos",
+        self.assertEqual(self.planilha()[0], ["Código", "Cômodo", "Zona", "Item", "Marca", "Modelo", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos",
                                               "Criado em", "Atualizado em"])
         self.assertIn(b"\r\n", raw)
 
     def test_planilha_linha_do_sofa(self):
         linha = self.planilha()[1]
-        self.assertEqual(linha[:9], ["SAL-001", "Sala de estar", "Sofá", "Sofá de 3 lugares cinza-azulado",
-                                     "Tecido liso, almofadas de encosto soltas e pés de madeira.", "Móveis", "1", "1800,00", "sala-1.jpg"])
+        self.assertEqual(linha[:11], ["SAL-001", "Sala de estar", "Sofá", "Sofá de 3 lugares cinza-azulado", "", "",
+                                      "Tecido liso, almofadas de encosto soltas e pés de madeira.", "Móveis", "1", "1800,00", "sala-1.jpg"])
 
     def test_planilha_com_ponto_e_virgula_aspas_e_quebra_de_linha(self):
         nome, det = 'Mesa; "redonda"', "linha 1\nlinha 2; com ponto e vírgula"
         it = self.app.ok("POST", "api/items", {"room": "varanda", "name": nome, "details": det, "value": "1.234,5"})["item"]
         self.addCleanup(self.app.delete, f"api/items/{it['id']}")
         linha = next(x for x in self.planilha() if x[0] == f"VAR-{it['seq']:03d}")
-        self.assertEqual((linha[3], linha[4], linha[7]), (nome, det, "1234,50"))
+        self.assertEqual((linha[3], linha[6], linha[9]), (nome, det, "1234,50"))
 
     def test_planilha_com_categoria_que_sumiu_mostra_outros(self):
         app = self.fresh()
         data = casa()
         data["items"][0]["cat"] = "categoria-que-sumiu"
         app.ok("POST", "api/import", {"data": data})
-        self.assertEqual(self.planilha(app)[1][5], "Outros")
+        self.assertEqual(self.planilha(app)[1][7], "Outros")
 
     def test_json_tipo_nome_e_igual_ao_arquivo(self):
         st, h, data = self.app.get("api/export.json")

@@ -198,6 +198,7 @@ ICONES = {
     "receipt": '<path d="M5.5 3.5v17l2-1.3 2.2 1.3 2.3-1.3 2.3 1.3 2.2-1.3 2 1.3v-17l-2 1.3-2.2-1.3L12 4.8 9.7 3.5 7.5 4.8z"/><path d="M9 9h6M9 12.5h6M9 16h3.5"/>',
     "heart": '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
     "clock": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    "image": '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 15.5-5-4.8-9.2 8.8"/>',
     "drop": '<path d="M12 3.6c3.4 4 5.6 6.9 5.6 10a5.6 5.6 0 0 1-11.2 0c0-3.1 2.2-6 5.6-10z"/><path d="M9.4 14.2a2.7 2.7 0 0 0 2.2 2.6"/>',
     "grid": '<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>',
     "gem": '<path d="M6.8 4.5h10.4l3.3 4.8L12 19.8 3.5 9.3z"/><path d="M3.5 9.3h17M9.6 4.5 8.4 9.3 12 19.8l3.6-10.5-1.2-4.8"/>',
@@ -205,7 +206,8 @@ ICONES = {
 # o ícone de cada número e de cada gráfico, como no viewReport do app.js (o kpiCard e o graf)
 IC_NUMERO = {"Na casa": "wallet", "Patrimônio": "wallet", "Itens": "package", "Cômodos": "rooms", "Bens": "home", "Consumíveis": "drop"}
 IC_GRAFICO = {"Cômodos": "rooms", "Categorias": "grid", "Itens mais valiosos": "gem", "Bens": "home", "Consumíveis": "drop", "Onde está o valor": "wallet",
-              "O que acaba e quando": "hourglass", "Garantias vencendo": "receipt", "Amados × odiados": "heart", "Depreciação dos bens": "clock"}
+              "O que acaba e quando": "hourglass", "Garantias vencendo": "receipt",
+              "Valiosos sem foto ou nota": "image", "Valiosos sem foto": "image", "Amados × odiados": "heart", "Depreciação dos bens": "clock"}
 
 
 def icone_de(titulo, mapa):

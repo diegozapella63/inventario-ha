@@ -3610,6 +3610,26 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       : [`Nenhuma garantia acaba nos próximos ${GAR_JANELA} dias.`, "bom"];
     return { linhas, total: com.length, frase, sinal };
   }
+  // 1.185.0 (o dono: o gráfico «valiosos sem foto ou nota»): os itens da casa de R$ 1 mil ou mais (o valor de hoje, como nos
+  // outros gráficos; os bens e os consumíveis não entram) sem foto ou, com os Anexos, sem nenhum anexo (a nota fiscal), o mais
+  // caro primeiro; cada linha abre o item. A mesma conta do graficos.valiosos (o PDF e a ferramenta indicadores do CorrerIA).
+  const VALIOSO = 1000;
+  function valiososData() {
+    const caros = D.pat.filter((it) => !isBens(it.room)).map((it) => [it, vl(it)]).filter(([, v]) => v >= VALIOSO)
+      .sort((a, b) => b[1] - a[1] || cmpTxt(a[0].name || "", b[0].name || ""));
+    if (!caros.length) return null;
+    const nota = anxOn();
+    const linhas = caros.map(([it, v]) => {
+      const foto = !!(it.photos || []).length, anx = !nota || !!(it.anexos || []).length;
+      return { it, v, falta: !foto && !anx ? "sem foto e nota" : !foto ? "sem foto" : !anx ? "sem nota" : "" };
+    }).filter((x) => x.falta);
+    const [oQue, tem] = nota ? ["foto ou nota", "foto e nota"] : ["foto", "foto"], p = linhas[0];
+    const soma = linhas.reduce((s, x) => s + Math.round(x.v * 100) / 100, 0);
+    const [frase, sinal] = linhas.length === 1 ? [`${p.it.name || ""}, de ${moneyR(p.v)}, está ${p.falta}.`, "ruim"]
+      : linhas.length ? [`${plural(linhas.length, "item", "itens")} de R$ 1 mil ou mais estão sem ${oQue}, ${moneyR(soma)} ao todo; o mais caro, ${p.it.name || ""}.`, "ruim"]
+        : [caros.length === 1 ? `O item de R$ 1 mil ou mais tem ${tem}.` : `Os ${plural(caros.length, "item", "itens")} de R$ 1 mil ou mais têm ${tem}.`, "bom"];
+    return { linhas, total: caros.length, nota, frase, sinal };
+  }
   // Amados × odiados: os consumíveis marcados (também os arquivados e os marcados pelo EconomIA), por categoria, e as marcas
   // e os produtos de fora do inventário
   function gostosData() {
@@ -3661,7 +3681,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <span class="hb-v dp-v"><span class="dp-a">${ic("heart", "sm")}${int(x.a)}</span><span class="dp-o">${ic("thumbs-down", "sm")}${int(x.o)}</span></span>
         <span class="hb-bar dp-bar" aria-hidden="true"><i class="a" style="width:${((x.a / max) * 100).toFixed(2)}%"></i><i class="o" style="width:${((x.o / max) * 100).toFixed(2)}%"></i></span></a></li>`).join("")}</ul>`;
   }
-  // os gráficos novos, na ordem: o que acaba, as garantias, os amados e odiados e a depreciação. A tela Gráficos e o
+  // os gráficos novos, na ordem: o que acaba, as garantias, os valiosos sem foto ou nota (1.185.0), os amados e odiados e a
+  // depreciação. A tela Gráficos e o
   // Relatório usam os mesmos (tabela: o Ver mês a mês da depreciação, só nos Gráficos)
   function graficosNovos(tabela = true) {
     const out = [], cap = (t) => `<p class="muted bands-cap">${t}</p>`;
@@ -3675,6 +3696,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         v: n, vt: dm(diaLocal(it.warranty)), share: n === 0 ? "hoje" : plural(n, "dia", "dias"),
         extra: anexo ? `<a class="btn sm hb-anx" data-act="anexo-baixar" href="${esc(anxUrl(it.id, anexo))}" download="${esc(anexo.nome)}" aria-label="${esc(`Baixar ${anexo.nome}`)}">${ic("download", "sm")}Baixar</a>` : "" })), true, GAR_JANELA)
         + (g.linhas.length > 10 ? cap(`E mais ${plural(g.linhas.length - 10, "garantia", "garantias")}.`) : "") : "" });
+    const v = valiososData();
+    if (v) out.push({ id: "valiosos", icon: "image", title: v.nota ? "Valiosos sem foto ou nota" : "Valiosos sem foto", d: v,
+      body: v.linhas.length ? hbars(v.linhas.slice(0, 10).map(({ it, v: val, falta }) => ({ href: `#/i/${encodeURIComponent(it.id)}`, name: it.name,
+        sub: D.roomById.get(it.room)?.name || "", v: val, share: falta })))
+        + (v.linhas.length > 10 ? cap(`E mais ${plural(v.linhas.length - 10, "item", "itens")}.`) : "") : "" });
     const s = gostosData();
     if (s) out.push({ id: "gostos", icon: "heart", title: "Amados × odiados", d: s,
       body: duplas(s.linhas) + (s.eco ? cap(`${plural(s.eco, "marcado", "marcados")} pelo EconomIA.`) : "") });

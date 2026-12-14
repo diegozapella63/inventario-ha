@@ -17,7 +17,7 @@ from unittest import mock
 
 from _boot import UnitBase, helpers, server as S
 
-COLUNAS = ["Código", "Cômodo", "Zona", "Item", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos", "Criado em", "Atualizado em"]
+COLUNAS = ["Código", "Cômodo", "Zona", "Item", "Marca", "Modelo", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos", "Criado em", "Atualizado em"]
 FIXOS = {"inventario.json", "inventario.csv", "LEIA-ME.txt"}
 FOTOS_DA_CASA = {"sala-1.jpg", "sala-2.jpg", "sala-3.jpg", "cozinha-1.jpg", "quarto-1.jpg", "escritorio-1.jpg",
                  "escritorio-2.jpg", "lavanderia-1.jpg", "varanda-1.jpg"}
@@ -72,8 +72,16 @@ class PlanilhaBase(UnitBase):
 
 
 class Planilha(PlanilhaBase):
-    def test_cabecalho_tem_as_onze_colunas_na_ordem(self):
+    def test_cabecalho_tem_as_treze_colunas_na_ordem(self):
         self.assertEqual(linhas()[0], COLUNAS)
+
+    def test_marca_e_modelo_depois_do_item(self):
+        self.muda("sal-007", brand="Marca Sol", model="TV-55 Coral")
+        row = self.linha("sal-007")
+        self.assertEqual((row[3], row[4], row[5]), (self.item("sal-007")["name"], "Marca Sol", "TV-55 Coral"))
+        self.assertEqual(self.linha("sal-001")[4:6], ["", ""], "o item sem marca e modelo: vazias")
+        self.muda("sal-007", brand=None, model="Só o modelo")
+        self.assertEqual(self.linha("sal-007")[4:6], ["", "Só o modelo"])
 
     def test_acentos_saem_em_utf8_com_um_bom_so(self):
         raw = S.export_csv_bytes()
@@ -90,56 +98,56 @@ class Planilha(PlanilhaBase):
     def test_virgula_no_texto_nao_vira_coluna_nem_ganha_aspas(self):
         raw = S.export_csv_bytes().decode("utf-8-sig")
         self.assertIn(";Tecido liso, almofadas de encosto soltas e pés de madeira.;", raw)
-        self.assertTrue(all(len(r) == 11 for r in linhas()), "toda linha tem as 11 colunas")
+        self.assertTrue(all(len(r) == 13 for r in linhas()), "toda linha tem as 13 colunas")
 
     def test_ponto_e_virgula_no_texto_fica_entre_aspas(self):
         self.muda("sal-001", name="Mesa; 4 cadeiras")
         self.assertIn(';"Mesa; 4 cadeiras";', S.export_csv_bytes().decode("utf-8-sig"))
         row = self.linha("sal-001")
-        self.assertEqual((len(row), row[3]), (11, "Mesa; 4 cadeiras"))
+        self.assertEqual((len(row), row[3]), (13, "Mesa; 4 cadeiras"))
 
     def test_aspas_no_texto_sao_dobradas(self):
         self.muda("sal-007", details='Tela de 55" com "suporte"')
         self.assertIn('"Tela de 55"" com ""suporte"""', S.export_csv_bytes().decode("utf-8-sig"))
-        self.assertEqual(self.linha("sal-007")[4], 'Tela de 55" com "suporte"')
+        self.assertEqual(self.linha("sal-007")[6], 'Tela de 55" com "suporte"')
 
     def test_quebra_de_linha_nos_detalhes_fica_na_mesma_celula(self):
         texto = "Linha um\nLinha dois\r\nLinha três"
         self.muda("coz-004", details=texto)
         rows = linhas()
         self.assertEqual(len(rows), 39, "a quebra não cria uma linha nova na planilha")
-        self.assertEqual(self.linha("coz-004")[4], texto)
+        self.assertEqual(self.linha("coz-004")[6], texto)
 
     def test_colunas_vem_do_cadastro_do_item(self):
         row = self.linha("sal-001")
         self.assertEqual(row[2], "Sofá", "zona")
         self.assertEqual(row[3], "Sofá de 3 lugares cinza-azulado")
-        self.assertEqual(row[4], "Tecido liso, almofadas de encosto soltas e pés de madeira.")
-        self.assertEqual(row[6], "1", "quantidade")
-        self.assertEqual(row[8], "sala-1.jpg", "fotos")
-        self.assertEqual((row[9], row[10]), ("2026-10-02T02:00:00-03:00", "2026-10-02T02:00:00-03:00"), "criado e atualizado em")
+        self.assertEqual(row[6], "Tecido liso, almofadas de encosto soltas e pés de madeira.")
+        self.assertEqual(row[8], "1", "quantidade")
+        self.assertEqual(row[10], "sala-1.jpg", "fotos")
+        self.assertEqual((row[11], row[12]), ("2026-10-02T02:00:00-03:00", "2026-10-02T02:00:00-03:00"), "criado e atualizado em")
 
     def test_valor_com_centavos_usa_virgula_e_dois_digitos(self):
         for valor, esperado in ((1234.5, "1234,50"), (0.99, "0,99"), (10.05, "10,05"), (7, "7,00")):
             with self.subTest(valor=valor):
                 self.muda("sal-002", value=valor)
-                self.assertEqual(self.linha("sal-002")[7], esperado)
+                self.assertEqual(self.linha("sal-002")[9], esperado)
 
     def test_valor_grande_sai_sem_ponto_de_milhar(self):
         self.muda("sal-001", value=1250000)
-        self.assertEqual(self.linha("sal-001")[7], "1250000,00", "o Excel lê sem confundir o ponto com decimal")
+        self.assertEqual(self.linha("sal-001")[9], "1250000,00", "o Excel lê sem confundir o ponto com decimal")
 
     def test_valor_vazio_nulo_ou_ausente_sai_zero(self):
         for campos in ({"value": None}, {"value": ""}, {"value": 0}):
             with self.subTest(campos=campos):
                 self.muda("sal-003", **campos)
-                self.assertEqual(self.linha("sal-003")[7], "0,00")
+                self.assertEqual(self.linha("sal-003")[9], "0,00")
         self.item("sal-003").pop("value")
-        self.assertEqual(self.linha("sal-003")[7], "0,00")
+        self.assertEqual(self.linha("sal-003")[9], "0,00")
 
     def test_valor_digitado_na_tela_sai_igual_na_planilha(self):
         self.store.update_item("sal-004", {"value": "1.234,56"}, None)
-        self.assertEqual(self.linha("sal-004")[7], "1234,56")
+        self.assertEqual(self.linha("sal-004")[9], "1234,56")
 
     def test_zona_ausente_ou_nula_fica_vazia(self):
         self.muda("sal-005", zone=None)
@@ -149,25 +157,25 @@ class Planilha(PlanilhaBase):
 
     def test_quantidade_em_texto_sai_como_esta_e_sem_quantidade_e_1(self):
         self.muda("sal-002", qty="2 pares")
-        self.assertEqual(self.linha("sal-002")[6], "2 pares")
+        self.assertEqual(self.linha("sal-002")[8], "2 pares")
         self.item("sal-002").pop("qty")
-        self.assertEqual(self.linha("sal-002")[6], "1")
+        self.assertEqual(self.linha("sal-002")[8], "1")
 
     def test_fotos_separadas_por_virgula_e_espaco(self):
         self.muda("sal-001", photos=["sala-1.jpg", "sala-2.jpg", "sala-3.jpg"])
-        self.assertEqual(self.linha("sal-001")[8], "sala-1.jpg, sala-2.jpg, sala-3.jpg")
+        self.assertEqual(self.linha("sal-001")[10], "sala-1.jpg, sala-2.jpg, sala-3.jpg")
 
     def test_item_sem_fotos_fica_com_a_coluna_vazia(self):
-        self.assertEqual(self.linha("coz-005")[8], "", "item da casa de teste sem foto")
+        self.assertEqual(self.linha("coz-005")[10], "", "item da casa de teste sem foto")
         self.muda("coz-005", photos=None)
-        self.assertEqual(self.linha("coz-005")[8], "")
+        self.assertEqual(self.linha("coz-005")[10], "")
 
     def test_datas_ausentes_ficam_vazias(self):
         it = self.item("qua-001")
         it.pop("createdAt")
         it["updatedAt"] = None
         row = self.linha("qua-001")
-        self.assertEqual((row[9], row[10]), ("", ""))
+        self.assertEqual((row[11], row[12]), ("", ""))
 
     def test_ordem_por_comodo_e_numero_mesmo_com_a_lista_embaralhada(self):
         random.Random(7).shuffle(self.store.data["items"])
@@ -178,7 +186,7 @@ class Planilha(PlanilhaBase):
         codigos = [r[0] for r in linhas()[1:]]
         self.assertEqual(codigos[12], "SAL-013", "depois do último da sala, antes da cozinha")
         self.assertEqual(codigos[13], "COZ-001")
-        self.assertEqual(linhas()[13][7], "75,50")
+        self.assertEqual(linhas()[13][9], "75,50")
 
     def test_item_de_comodo_que_nao_existe_vai_para_o_fim_com_codigo_itm(self):
         self.store.data["items"].append({"id": "perdido", "room": "sumiu", "seq": 7, "name": "Caixa perdida", "value": 10})
@@ -198,7 +206,7 @@ class Planilha(PlanilhaBase):
             self.store.replace_all(d, "import")
         except S.ApiError:
             return  # recusar o arquivo na importação também resolve
-        self.assertEqual(self.linha("sal-001")[7], "1200,50")
+        self.assertEqual(self.linha("sal-001")[9], "1200,50")
 
 
 class ZipCompleto(UnitBase):

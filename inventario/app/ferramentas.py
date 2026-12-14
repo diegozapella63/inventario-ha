@@ -109,6 +109,7 @@ def _d_indicadores(on) -> str:
     o_que = _e([x for x, k in (("os consumíveis que já acabaram e os que acabam nos próximos 14 dias, quantos foram comprados este "
                                 "mês (contra a média), os amados e os odiados (e os odiados ainda em uso)", "consumiveis"),
                                ("as garantias que acabam nos próximos 30 e 90 dias", "garantia"),
+                               ("os itens da casa de R$ 1 mil ou mais sem foto ou nota fiscal", "areas"),
                                ("o valor dos bens hoje e quanto eles perdem nos próximos 12 meses (a depreciação do GerencIA)", "valor_hoje"),
                                ("os itens com recall aberto (recalls, a conferência do mês pela busca com fonte)", "recalls"))
                 if on[k]])
@@ -557,7 +558,7 @@ DESLIGADO = {
     "bens": "Os bens estão desligados no InventarIA (Mais › Configurações › Opções › Usar bens).",
     "patrimonio": "Os itens da casa e os bens estão desligados no InventarIA (Mais › Configurações › Opções): as vendas são deles.",
     "agora": "Os consumíveis e a garantia estão desligados no InventarIA (Mais › Configurações › Opções): não há o que mostrar agora.",
-    "indicadores": "Os consumíveis, a garantia, o Valor de hoje e a conferência de recall estão desligados no InventarIA (Mais › Configurações): não há indicadores.",
+    "indicadores": "Os itens da casa, os consumíveis, a garantia, o Valor de hoje e a conferência de recall estão desligados no InventarIA (Mais › Configurações): não há indicadores.",
     "apps": "Os apps do celular estão desligados no InventarIA (Mais › Configurações › Opções › Novidades).",
     "pc": "Os apps do computador estão desligados no InventarIA (Mais › Configurações › Opções › Novidades).",
     "resolvia": "Ligue Usar equipamentos no ResolvIA (Mais › Configurações › Integrações › InventarIA) para ver e criar tarefas dos itens.",
@@ -581,7 +582,7 @@ def ligados(srv) -> dict:
             "consumiveis_por_comodo": srv.cons_comodo_enabled(), "agora": cons or gar, "resolvia": srv.resolvia_on(),
             "gerencia": srv.gerencia_recebe() is not None, "apps": srv.apps_enabled(), "pc": srv.pc_enabled(),
             "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled(), "recalls": srv.recall_mensal(),
-            "indicadores": cons or gar or (srv.deprec_enabled() and bens) or srv.recall_mensal()}
+            "indicadores": itens or cons or gar or (srv.deprec_enabled() and bens) or srv.recall_mensal()}  # 1.185.0: os valiosos, com os itens
 
 
 def _podar(nome, entrada, on) -> dict:

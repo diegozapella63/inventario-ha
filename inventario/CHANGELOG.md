@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.185.0
+
+- Novo gráfico **Valiosos sem foto ou nota** (Mais › Gráficos, no Relatório e no PDF): os itens da casa de R$ 1 mil ou mais que ainda estão sem foto ou sem a nota fiscal anexada, o mais caro primeiro, com o que falta em cada um. Tocar na linha abre o item. Sem os **Anexos**, ele vira **Valiosos sem foto**.
+- A planilha do **Exportar** (CSV) ganhou as colunas **Marca** e **Modelo**, logo depois do **Item**.
+- A imagem dos gráficos no README mostra a tela de agora, com uma casa de exemplo.
+
 ## 1.184.0
 
 - **Claude e Gemini pelo CorrerIA** nas escolhas da IA: com **Usar com o CorrerIA** ligado aqui e as chaves no CorrerIA, as caixas **Para conversar** e **Para ler fotos e PDFs** (Mais › Configurações › Integrações › IA) mostram **Claude pelo CorrerIA** e **Gemini pelo CorrerIA**, ao lado das IAs do Home Assistant. As chaves ficam só no CorrerIA; o InventarIA nunca recebe nenhuma.

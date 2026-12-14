@@ -87,13 +87,13 @@ class Exportar(UnitBase):
         raw = S.export_csv_bytes()
         self.assertTrue(raw.startswith("﻿".encode()), "BOM para o Excel abrir em UTF-8")
         rows = list(csv.reader(io.StringIO(raw.decode("utf-8-sig")), delimiter=";"))
-        self.assertEqual(rows[0][:8], ["Código", "Cômodo", "Zona", "Item", "Detalhes", "Categoria", "Quantidade", "Valor (R$)"])
+        self.assertEqual(rows[0][:10], ["Código", "Cômodo", "Zona", "Item", "Marca", "Modelo", "Detalhes", "Categoria", "Quantidade", "Valor (R$)"])
         self.assertEqual(len(rows), 39)
         sofa = next(r for r in rows if r[3].startswith("Sofá"))
-        self.assertEqual((sofa[0], sofa[1], sofa[5], sofa[7]), ("SAL-001", "Sala de estar", "Móveis", "1800,00"))
+        self.assertEqual((sofa[0], sofa[1], sofa[7], sofa[9]), ("SAL-001", "Sala de estar", "Móveis", "1800,00"))
         self.store.update_cat("moveis", {"name": "Mobília"})
         rows = list(csv.reader(io.StringIO(S.export_csv_bytes().decode("utf-8-sig")), delimiter=";"))
-        self.assertEqual(next(r for r in rows if r[3].startswith("Sofá"))[5], "Mobília", "usa os nomes das categorias da casa")
+        self.assertEqual(next(r for r in rows if r[3].startswith("Sofá"))[7], "Mobília", "usa os nomes das categorias da casa")
 
     def test_zip_com_tudo_e_so_as_fotos_usadas(self):
         helpers.write_file(os.path.join(S.PHOTOS_DIR, "sobrando.jpg"), helpers.jpeg())

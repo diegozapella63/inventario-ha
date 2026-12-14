@@ -210,17 +210,17 @@ class Efeitos(Base):
     def test_planilha_categoria_excluida_vira_outros(self):
         iid = self.de_cat("plantas")[0]["id"]
         self.store.delete_cat("plantas")
-        self.assertEqual(self.planilha()[self.store.tag(self.item(iid))][5], "Outros")
+        self.assertEqual(self.planilha()[self.store.tag(self.item(iid))][7], "Outros")
 
     def test_planilha_categoria_desconhecida_usa_o_nome_de_outros(self):
         self.store.update_cat("outros", {"name": "Diversos"})
         self.item("sal-001")["cat"] = "sumiu"
-        self.assertEqual(self.planilha()["SAL-001"][5], "Diversos")
+        self.assertEqual(self.planilha()["SAL-001"][7], "Diversos")
 
     def test_planilha_categoria_criada_pela_casa(self):
         self.store.create_cat({"name": "Oficina"})
         self.store.update_item("lav-005", {"cat": "oficina"}, None)
-        self.assertEqual(self.planilha()["LAV-005"][5], "Oficina")
+        self.assertEqual(self.planilha()["LAV-005"][7], "Oficina")
 
     def test_ia_recebe_o_nome_novo(self):
         self.store.update_cat("moveis", {"name": "Mobília"})

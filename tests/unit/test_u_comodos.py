@@ -374,14 +374,14 @@ class ConferirInventario(UnitBase):
         d = self.conferir([{"id": "g", "name": "Garagem", "code": "GAR"}], [{"id": "i", "room": "g", "name": "Serrote", "cat": "ferramentas-velhas"}])
         self.assertEqual(d["items"][0]["cat"], "ferramentas-velhas", "o arquivo é aceito como veio")
         self.store.replace_all(d)
-        self.assertEqual(linhas_csv()[1][5], "Outros")
+        self.assertEqual(linhas_csv()[1][7], "Outros")
 
     def test_item_minimo_entra_e_nao_quebra_a_planilha(self):
         d = self.conferir([{"id": "r", "name": "Depósito"}], [{"id": "i1", "room": "r"}])
         self.assertEqual(d["items"][0]["photos"], [])
         self.store.replace_all(d)
         linha = linhas_csv()[1]
-        self.assertEqual((linha[0], linha[1], linha[3], linha[7]), ("R-000", "Depósito", "", "0,00"))
+        self.assertEqual((linha[0], linha[1], linha[3], linha[9]), ("R-000", "Depósito", "", "0,00"))
 
     def test_codigos_gerados_nao_se_repetem(self):
         d = self.conferir([{"id": "quarto", "name": "Quarto"}, {"id": "quarto-2", "name": "Quarto de hóspedes"}])

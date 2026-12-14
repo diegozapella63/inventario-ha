@@ -1947,7 +1947,9 @@ STORE = Store()
 def export_csv_bytes() -> bytes:
     out = io.StringIO()
     w = csv.writer(out, delimiter=";", lineterminator="\r\n")
-    w.writerow(["Código", "Cômodo", "Zona", "Item", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos", "Criado em", "Atualizado em"])
+    # 1.185.0: Marca e Modelo depois do Item (vazias no item sem elas)
+    w.writerow(["Código", "Cômodo", "Zona", "Item", "Marca", "Modelo", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos", "Criado em",
+                "Atualizado em"])
     with STORE.lock:
         cats = STORE.cat_map()
         for it in STORE.sorted_items():
@@ -1957,7 +1959,7 @@ def export_csv_bytes() -> bytes:
             except (TypeError, ValueError):
                 v = 0.0
             w.writerow([
-                STORE.tag(it), room.get("name", it["room"]), it.get("zone", ""), it.get("name", ""),
+                STORE.tag(it), room.get("name", it["room"]), it.get("zone", ""), it.get("name", ""), it.get("brand") or "", it.get("model") or "",
                 it.get("details", ""), STORE.cat_of(it), it.get("qty", "1"),
                 f"{v:.2f}".replace(".", ","), ", ".join(it.get("photos") or []),
                 it.get("createdAt") or "", it.get("updatedAt") or "",
@@ -1969,7 +1971,8 @@ README_ZIP = """InventarIA: cópia completa do inventário da casa
 ================================================
 
 inventario.json  cômodos e itens (JSON). Cada item tem room (cômodo), zone (zona), name, details,
-                 cat (categoria), qty (quantidade), value (valor total em reais) e photos (arquivos em photos/).
+                 cat (categoria), qty (quantidade), value (valor total em reais), photos (arquivos em photos/) e, quando
+                 há, brand (marca) e model (modelo).
 inventario.csv   a mesma lista em planilha (abre no Excel: separador ponto e vírgula, UTF-8).
 photos/          fotos em tamanho cheio (JPG).
 thumbs/          miniaturas (JPG).
@@ -8603,8 +8606,9 @@ _indicadores_em = [0.0]
 
 
 def graficos_ctx(hoje=None) -> dict:
-    """{acaba, garantias, gostos, deprec, consumo}: cada um None quando a chave dele está desligada ou não há o que mostrar
-    (1.182.0: consumo, os consumíveis comprados este mês, só para o indicadores)."""
+    """{acaba, garantias, valiosos, gostos, deprec, consumo, recalls}: cada um None quando a chave dele está desligada ou não
+    há o que mostrar (1.182.0: consumo, os consumíveis comprados este mês, só para o indicadores; 1.185.0: valiosos, os itens
+    da casa de R$ 1 mil ou mais sem foto ou nota)."""
     hoje = hoje or news_today()
     with STORE.lock:
         cons_on, itens, bens = consumiveis_enabled(), itens_enabled(), bens_enabled()
@@ -8618,11 +8622,16 @@ def graficos_ctx(hoje=None) -> dict:
         amados, odiados = (STORE.amados(), STORE.odiados()) if cons_on else ([], [])
         bens_room = next((r for r in STORE.data.get("rooms") or [] if r.get("kind") == "bens"), None) if bens else None
         anx = anexos_enabled()
+        salas = {r["id"]: r.get("name") or "" for r in STORE.data.get("rooms") or []}
+        fora = {r["id"] for r in STORE.data.get("rooms") or [] if r.get("kind") in ("bens", "consumiveis")}
     taxas = gerencia_taxas() if deprec_enabled() else None
     return {
         "acaba": graficos.acaba([i for i in todos if not i.get("archived")], hoje, dur_until) if cons_on else None,
         "garantias": graficos.garantias(pat, hoje, lambda it: warranty_days(it, hoje),
                                         lambda it: (it.get("anexos") or [None])[0] if anx else None) if gar_on else None,
+        "valiosos": graficos.valiosos([i for i in pat if i.get("room") not in fora],
+                                      lambda it: item_hoje(it, taxas, hoje) if taxas else float(it.get("value") or 0), anx,
+                                      lambda it: salas.get(it.get("room"), "")) if itens else None,
         "gostos": graficos.gostos(todos, amados, odiados, cats) if cons_on else None,
         "deprec": graficos.depreciacao([i for i in pat if bens_room and i.get("room") == bens_room["id"]], hoje=hoje, valor_hoje=valor_hoje,
                                        taxa_de=lambda it: taxas.get(it.get("cat") or "outros", 10)) if taxas and bens_room else None,
