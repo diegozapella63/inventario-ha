@@ -324,6 +324,22 @@ class CustoPorTipo(UnitBase):
         self.assertEqual(u["month"]["custo_usd"], 0.75)
         self.assertNotIn("custo_tipos", u["today"], "só o mês leva a lista")
 
+    def test_o_mes_dos_precos(self):
+        """1.187.0 (o dono: «Pode colocar o mês»): o precos_de do CorrerIA fica no dia; o mês leva o do último dia deste mês
+        que trouxe um; o de outro mês não conta; sem ele, nada."""
+        self.registra("chat", 0.01)
+        self.assertNotIn("precos_de", S.usage_summary()["month"], "sem o mês dos preços")
+        S.record_usage("chat", "correria.claude", 10, 10, 0, 1.0, "ok", uso={"entrada": 10, "saida": 5, "custo_usd": 0.01, "precos_de": "2026-11"})
+        self.assertEqual(uso_salvo()["days"][dia()]["precos_de"], "2026-11")
+        self.assertEqual(S.usage_summary()["month"]["precos_de"], "2026-11")
+        hoje = dia()
+        outro = f"{hoje[:7]}-28" if hoje.endswith("-01") else f"{hoje[:7]}-01"
+        mes_passado = (datetime.strptime(hoje[:7] + "-01", "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+        primeiro, ultimo = sorted([hoje, outro])
+        grava_uso({primeiro: {"calls": 1, "precos_de": "2026-10"}, ultimo: {"calls": 1, "precos_de": "2026-12"},
+                   mes_passado: {"calls": 1, "precos_de": "2027-01"}})
+        self.assertEqual(S.usage_summary()["month"]["precos_de"], "2026-12", "o do último dia deste mês")
+
     def test_tipo_estragado_no_arquivo_nao_derruba(self):
         grava_uso({dia(): {"calls": 1, "custo_tipos": {"chat": "quebrado", "foto": {"usd": None}}}})
         self.assertEqual(S.usage_summary()["month"]["custo_tipos"], {"foto": {"usd": 0, "tokens": 0}})

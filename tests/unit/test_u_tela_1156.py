@@ -32,11 +32,12 @@ class Tela1156(unittest.TestCase):
         self.assertLess(linha, cartao, "o Abrir tudo logo abaixo do título, antes do Resumo")
         self.assertIn('<h2>${secIc("gauge")}Resumo</h2>', v)
         self.assertLess(cartao, v.index('<div class="kpis">'), "os números dentro do cartão")
-        # 1.181.0: sem itens com valor, só os gráficos novos (um chart-pair antes do Resumo, num return só deles); 1.182.0: o
-        # mesmo chart-pair (o par) depois do Resumo e, no fim, Onde está o valor
-        self.assertIn('const par = novos ? `<div class="chart-pair mosaico">${novos}</div>` : "";', v)
-        self.assertLess(v.index("</section>", cartao), v.index("${par}", cartao))
-        self.assertLess(v.index("${par}", cartao), v.index('<section class="panel valor" id="g-valor" data-recolhida>', cartao))
+        # 1.181.0: sem itens com valor, só os gráficos novos (num return só deles); 1.182.0: o chart-pair depois do Resumo e,
+        # no fim, Onde está o valor; 1.187.0: cada um é um cartão (C), e o cartoesGraficos os põe na Ordem dos cartões (a de
+        # sempre é essa: o e2e_ordem_cartoes confere a tela)
+        self.assertIn('C.kpis = `<section class="panel" id="g-kpis">', v)
+        self.assertLess(cartao, v.index('C.valor = `<section class="panel valor" id="g-valor" data-recolhida>', cartao))
+        self.assertLess(v.index('C.valor = `', cartao), v.index("${cartoesGraficos(C, nomes)}", cartao))
         self.assertIn("#view .mscreen > section.panel", self.js, "o foldPanels fecha o cartão")
         self.assertIn(".mscreen > .dobrar-linha + #g-kpis { margin-top: 0; }", self.css)
 

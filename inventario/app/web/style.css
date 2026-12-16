@@ -2648,3 +2648,23 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .dp-bar i[style*="width:0.00%"] { display: none; }
 /* a depreciação: depois de hoje, a linha tracejada (a previsão) */
 .area .ln.prev { stroke-dasharray: 5 4; opacity: 0.8; }
+/* 1.187.0 (o dono: «Tem que ficar na aba no botão lá debaixo»): Gráficos › Ordem dos cartões. A linha do fim da tela, como a
+   do Agora do ResolvIA (o .now-order); a janela com o ícone, o nome, a alça e a chave de cada cartão (o desligado, com o nome
+   apagado) e, sempre no fim, o Voltar à ordem de sempre, de contorno e na largura toda */
+.ordem-fim { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: var(--altura, 50px); margin: 6px 0 0; padding: 10px 4px 14px;
+  border: 0; background: none; color: var(--muted); font: 600 14px/1.2 var(--font); cursor: pointer; }
+.ordem-fim .ic { width: 18px; height: 18px; }
+.ordem-vazio { margin: 24px 6px 0; text-align: center; }
+.ord-nota { margin: 0 0 6px; }
+.ord-lista { list-style: none; margin: 0; padding: 0; }
+.ord-linha { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ord-linha:first-child { border-top: 0; }
+.ord-nome { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ord-linha.off .ord-nome { color: var(--muted); }
+.ord-voltar { width: 100%; margin-top: 14px; }
+/* um gráfico que ficou sozinho entre dois da largura toda (pela Ordem dos cartões) usa a largura toda, como o .mos-um das
+   Configurações */
+.mscreen .chart-pair > .panel:only-child { grid-column: 1 / -1; }
+/* o primeiro cartão logo abaixo do Abrir tudo, qualquer que seja (como o #g-kpis na ordem de sempre) */
+.mscreen.charts > .dobrar-linha + .panel { margin-top: 0; }
+.mscreen.charts > .dobrar-linha:has(> .dobrar-tudo[hidden]) + .panel { margin-top: 14px; }

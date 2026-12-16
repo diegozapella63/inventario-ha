@@ -1,0 +1,201 @@
+"""Cobertura da tela (PADROES.md, «Toda mudança», item 3): os Preços de mercado (Mais › Pesquisas da IA › Preços de mercado:
+a lista, Os que faltam, Escolher quais, a pesquisa andando, com erro e parada; a janela de um item, o Apagar e o Usar este
+valor), o Preço de mercado na ficha do item e o Identificar com IA (um item da casa, um bem e um consumível; os erros, o nome
+vazio, o Enter da dica e o Desfazer). 1.187.0: o tools/cobertura.py, certo agora no Windows (o \\r\\n do app.js), mostrou que
+nenhum teste visual passava por eles. Pelo Run.por_dentro (o window.INV_T), com a API trocada por dentro (o window.F: método,
+caminho e resposta; o resto vai ao servidor de teste). Itens e respostas inventados."""
+from e2e_lib import INV_FAKE, main
+
+
+async def body(r, p):
+    r.start(search=False)
+    r.api("PUT", "api/settings", {"consumiveis": True, "bens": True})
+    cons = r.api("POST", "api/rooms", {"kind": "consumiveis"})["room"]["id"]
+    r.api("POST", "api/items", {"room": cons, "name": "Detergente Exemplo", "cat": "c-limpeza", "dur": 30})
+    bens = r.api("POST", "api/rooms", {"kind": "bens"})["room"]["id"]
+    r.api("POST", "api/items", {"room": bens, "name": "Carro Exemplo", "cat": "veiculos", "value": 50000})
+    b = await r.browser(p)
+    ctx, pg = await r.page(b, "cel", "dark", sem_csp=True)
+    await r.por_dentro(pg, "#/pesquisas/mercado", '[data-slot="merc-list"]')
+    r.check(await pg.evaluate(INV_FAKE), "a API trocada por dentro")
+
+    async def js(expr, arg=None):
+        return await pg.evaluate(f"async (arg) => {{ const T = window.INV_T; {expr} }}", arg)
+
+    await js("""
+      const its = T.D.pat.filter((x) => ['eletronicos', 'utilidades'].includes(x.cat)).slice(0, 4);
+      const itens = {}; its.forEach((x, i) => { itens[x.id] = i < 2 ? { at: '2026-11-0' + (i + 1) + 'T10:00:00', preco_medio: 300 + i * 100 } : null; });
+      window.MERC = { itens, grupos: {} }; window.MI = { a: its[0].id, b: its[1].id, c: its[2].id };
+      return true""")
+
+    # -- a lista e a pesquisa de vários
+    r.eq(await js("""Flimpa(); const res = [], sl = () => slot('merc-list');
+        F('GET', '^api/mercado/todos$', { __erro: 'A lista caiu' }); T.mercJob = null; await T.loadMercAll(); res.push(sl().includes('A lista caiu'));
+        Flimpa(); F('GET', '^api/mercado/todos$', MERC); await T.loadMercAll();
+        res.push(document.querySelectorAll('#view [data-slot="merc-list"] .nlist > li').length, sl().includes('Ainda não pesquisado'), slot('merc-job'));
+        return res"""), [True, 4, True, ""], "loadMercAll: o erro e a lista")
+    r.eq(await js("""const res = [], j = () => slot('merc-job');
+        T.renderMercJob({ stage: 'busy', progress: { feitos: 1, total: 4 } });
+        res.push(j().includes('Pesquisando'), document.querySelector('#view [data-act="merc-faltam"]').disabled, document.querySelector('#view .njob [role="progressbar"]').getAttribute('aria-valuenow'));
+        T.renderMercJob({ stage: 'busy', msg: 'Lendo os anúncios' }); res.push(j().includes('Lendo os anúncios'));
+        T.renderMercJob({ stage: 'error', msg: 'Sem busca na web' }); res.push(j().includes('Sem busca na web'));
+        T.renderMercJob(null); res.push(j(), document.querySelector('#view [data-act="merc-faltam"]').disabled);
+        return res"""), [True, True, "25", True, True, "", False], "renderMercJob: andando, a mensagem, o erro e nada")
+    r.eq(await js("""Flimpa(); const res = [];
+        F('POST', '^api/mercado/lote$', { __erro: 'Sem busca' }); await T.startMercLote(null); res.push(ultimo().includes('Sem busca'));
+        Flimpa(); F('POST', '^api/mercado/lote$', (b) => { window.LOTE = b; return { id: 'ml' }; }); F('DELETE', '^api/mercado/ml$', {}); F('GET', '^api/mercado/todos$', MERC);
+        Fseq('GET', '^api/mercado/ml$', [{ stage: 'busy', progress: { feitos: 0, total: 3 } }, { stage: 'busy', progress: { feitos: 1, total: 3 } },
+          { stage: 'busy', progress: { feitos: 1, total: 3 } }, { stage: 'busy' }, { stage: 'done', summary: { pesquisados: 1 } }]);
+        await T.startMercLote([MI.c]); res.push(JSON.stringify(window.LOTE) === JSON.stringify({ itens: [MI.c] }));
+        for (let i = 0; i < 4; i++) { await T.pollMercLote(); await dorme(30); } res.push(T.mercJob, ultimo());
+        for (const [sm, stage] of [[{ pesquisados: 2, erros: 2 }, 'done'], [{}, 'done'], [null, 'error']]) {
+          Flimpa(); F('GET', '^api/mercado/mm$', { stage, summary: sm, msg: 'Parou' }); F('DELETE', '^api/mercado/mm$', {}); F('GET', '^api/mercado/todos$', MERC);
+          T.mercJob = 'mm'; await T.pollMercLote(); res.push(stage === 'done' ? ultimo() : slot('merc-job').includes('Parou'));
+        }
+        Flimpa(); F('GET', '^api/mercado/mn$', { __erro: 'Rede' }); T.mercJob = 'mn'; await T.pollMercLote(); res.push(slot('merc-job').includes('Rede'));
+        T.mercJob = null; await T.pollMercLote();
+        Flimpa(); F('GET', '^api/mercado/mo$', { stage: 'busy' });
+        const s = document.querySelector('#view [data-slot="merc-job"]'); s.removeAttribute('data-slot');
+        T.mercJob = 'mo'; await T.pollMercLote(); res.push(T.mercJob); s.setAttribute('data-slot', 'merc-job');
+        T.mercJob = null; await T.cancelMercLote();
+        Flimpa(); F('DELETE', '^api/mercado/mp$', { __erro: 'x' }); F('GET', '^api/mercado/todos$', MERC); T.mercJob = 'mp'; await T.cancelMercLote(); res.push(T.mercJob, ultimo().includes('parada'));
+        Flimpa(); Fseq('GET', '^api/mercado/todos$', [{ ...MERC, job: { id: 'mq' } }, MERC]); F('GET', '^api/mercado/mq$', { stage: 'done', summary: { pesquisados: 3 } }); F('DELETE', '^api/mercado/mq$', {});
+        T.mercJob = null; await T.loadMercAll(); await dorme(200); res.push(T.mercJob);
+        return res"""),
+         [True, True, None, "1 item pesquisado.", "2 itens pesquisados; 2 não deram.", "Nenhum item pesquisado.", True, True, None, None, True, None],
+         "startMercLote e pollMercLote: o erro, andando, os resumos, a rede, fora da aba e Parar")
+    r.eq(await js("""Flimpa(); const res = [];
+        T.mercOv = null; T.escolherMercado(); res.push(!topo() || !topo().querySelector('.par-esc'), ultimo());
+        T.mercOv = MERC; T.escolherMercado(); await dorme(60);
+        const marcadas = () => [...topo().querySelectorAll('.fcheck')].filter((c) => c.checked).length;
+        res.push(marcadas(), topo().querySelector('[data-ok]').textContent.trim());
+        await clica('[data-todos]'); res.push(marcadas()); await clica('[data-todos]'); res.push(marcadas(), topo().querySelector('[data-ok]').disabled);
+        await clica('[data-faltam]'); res.push(marcadas());
+        await clica('[data-x]', 400); res.push(!!topo());
+        F('POST', '^api/mercado/lote$', { id: 'mr' }); F('GET', '^api/mercado/mr$', { stage: 'done', summary: { pesquisados: 2 } }); F('DELETE', '^api/mercado/mr$', {}); F('GET', '^api/mercado/todos$', MERC);
+        T.escolherMercado(); await dorme(60); await clica('[data-ok]', 900); res.push(Fviu('POST api/mercado/lote'));
+        return res"""), [True, "Nenhum item em Eletrônicos, Utilidades ou Veículos.", 2, "Pesquisar 2", 4, 0, True, 2, False, True],
+         "Escolher quais: sem lista, Todos, nenhum, Sem preço, Cancelar e Pesquisar")
+
+    # -- a janela do preço de um item
+    r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(MI.a), sl = () => topo().querySelector('[data-slot="merc"]').textContent;
+        const ai = T.S.settings.ai; T.S.settings.ai = false; T.openMerc(it); T.S.settings.ai = ai; res.push(!topo(), ultimo().includes('IA está desligada'));
+        F('GET', 'api/mercado\\\\?item=', { preco_medio: 777, preco_min: 600, preco_max: 900, resumo: 'Usados em bom estado', at: '2026-11-01T10:00:00',
+          fontes: [{ url: 'https://exemplo.com.br/a', site: 'Exemplo' }, { url: 'https://b.exemplo.com.br' }] });
+        T.openMerc(it); await dorme(80);
+        res.push(sl().includes('Usados em bom estado'), sl().includes('Faixa encontrada'), sl().includes('Fontes: Exemplo'), !topo().querySelector('[data-apagar]').hidden);
+        await clica('[data-apagar]', 80); await resp(0); res.push(sl().includes('Usados'));
+        F('DELETE', 'api/mercado\\\\?item=', { __erro: 'Não apagou' }); await clica('[data-apagar]', 80); await resp(1); res.push(sl().includes('Usados'));
+        F('DELETE', 'api/mercado\\\\?item=', {}); F('GET', '^api/mercado/todos$', MERC); T.IMERC.id = it.id; await clica('[data-apagar]', 80); await resp(1); T.IMERC.id = null;
+        res.push(sl().includes('apagado'));
+        F('POST', '^api/mercado$', { id: 'mj' }); F('DELETE', '^api/mercado/mj$', {});
+        Fseq('GET', '^api/mercado/mj$', [{ stage: 'busy' }, { stage: 'done', mercado: { preco_medio: it.value + 111, at: '2026-12-01T10:00:00' } }]);
+        await clica('[data-again]', 1600); res.push(sl().includes('Pesquisado em'), !!topo().querySelector('[data-act="merc-usar"]'));
+        await clica('[data-act="merc-usar"]', 400); res.push(T.D.itemById.get(it.id).value === it.value + 111, !topo().querySelector('[data-act="merc-usar"]'));
+        await acao(400); res.push(T.D.itemById.get(it.id).value === it.value);
+        await clica('[data-x]', 400); res.push(!!topo());
+        return res"""), [True, True, True, True, True, True, True, True, True, True, True, True, True, True, False],
+         "openMerc: IA desligada, o guardado, o Apagar (Cancelar, erro e apagado), Pesquisar de novo, Usar este valor e Desfazer")
+    r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(MI.b), sl = () => topo().querySelector('[data-slot="merc"]').textContent;
+        F('GET', 'api/mercado\\\\?item=', {}); F('POST', '^api/mercado$', { __erro: 'Sem busca na web' });
+        T.openMerc(it); await dorme(100); res.push(sl().includes('Sem busca na web')); await clica('[data-x]', 400);
+        F('GET', 'api/mercado\\\\?item=', { __erro: 'x' }); F('POST', '^api/mercado$', { id: 'ms' }); F('GET', '^api/mercado/ms$', { __erro: 'Caiu' });
+        T.openMerc(it); await dorme(100); res.push(sl().includes('Caiu')); await clica('[data-x]', 400);
+        F('GET', '^api/mercado/ms$', { stage: 'error', msg: 'Sem anúncios' }); F('DELETE', '^api/mercado/ms$', {});
+        T.openMerc(it); await dorme(100); res.push(sl().includes('Sem anúncios')); await clica('[data-x]', 400);
+        F('GET', '^api/mercado/ms$', { stage: 'done' }); F('GET', '^api/mercado/todos$', MERC);
+        T.openMerc(it); await dorme(100); res.push(!!topo().querySelector('[data-slot="merc"] .par')); await clica('[data-x]', 400);
+        F('GET', '^api/mercado/ms$', async () => { await dorme(250); return { stage: 'busy' }; });
+        T.openMerc(it); await dorme(80); await clica('[data-x]', 450); res.push(Fviu('DELETE api/mercado/ms'));
+        F('GET', 'api/mercado\\\\?item=', async () => { await dorme(200); return {}; });
+        T.openMerc(it); await dorme(30); await clica('[data-x]', 400);
+        F('GET', 'api/mercado\\\\?item=', async () => { await dorme(200); throw new Error('x'); });
+        T.openMerc(it); await dorme(30); await clica('[data-x]', 400);
+        F('GET', 'api/mercado\\\\?item=', { preco_medio: 10 });
+        T.openMerc(it); await dorme(80); await clica('[data-item]', 900); res.push(location.hash.startsWith('#/i/'));
+        return res"""), [True, True, True, True, True, True], "openMerc: os erros, pronto sem nada, fechada no meio e Ver item")
+    await js("history.back(); await dorme(400); location.hash = '#/pesquisas/mercado'; await dorme(600); return true")
+    r.eq(await js("""Flimpa(); const res = [];
+        F('GET', '^api/mercado/todos$', MERC); await T.loadMercAll();
+        F('POST', '^api/mercado/lote$', { id: 'mt' }); F('GET', '^api/mercado/mt$', { stage: 'busy' }); F('DELETE', '^api/mercado/mt$', {});
+        document.querySelector('#view [data-act="merc-faltam"]').click(); await dorme(100); res.push(T.mercJob);
+        document.querySelector('#view [data-act="merc-cancel"]').click(); await dorme(100); res.push(T.mercJob);
+        document.querySelector('#view [data-act="merc-escolher"]').click(); await dorme(100); res.push(!!topo().querySelector('.par-esc')); await clica('[data-x]', 400);
+        F('GET', 'api/mercado\\\\?item=', { preco_medio: 10 }); document.querySelector('#view [data-act="merc-open"]').click(); await dorme(100);
+        res.push(!!topo().querySelector('[data-slot="merc"]')); await clica('[data-x]', 400);
+        return res"""), ["mt", None, True, True], "os botões da tela: Os que faltam, Parar, Escolher quais e um item")
+
+    # -- o Preço de mercado na ficha do item
+    r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(MI.c), sl = () => document.querySelector('dialog[open] [data-slot="item-merc"]').textContent;
+        F('GET', 'api/mercado\\\\?item=', {}); location.hash = '#/i/' + encodeURIComponent(it.id); await dorme(700);
+        res.push(sl().includes('Pesquisar preço de usado'));
+        const ai = T.S.settings.ai; T.S.settings.ai = false; await T.searchItemMerc(it); T.S.settings.ai = ai; res.push(ultimo().includes('IA está desligada'));
+        F('POST', '^api/mercado$', { __erro: 'Sem busca na web' }); await T.searchItemMerc(it); await dorme(50); res.push(sl().includes('Sem busca na web'));
+        F('POST', '^api/mercado$', { id: 'mf' }); F('GET', '^api/mercado/mf$', { __erro: 'Caiu' }); await T.searchItemMerc(it); await dorme(80); res.push(sl().includes('Caiu'));
+        F('GET', '^api/mercado/mf$', { stage: 'error', msg: 'Sem anúncios' }); F('DELETE', '^api/mercado/mf$', {}); await T.searchItemMerc(it); await dorme(80); res.push(sl().includes('Sem anúncios'));
+        Fseq('GET', '^api/mercado/mf$', [{ stage: 'busy' }, { stage: 'done', mercado: { preco_medio: (+it.value || 0) + 50, preco_min: 10, preco_max: 20, at: '2026-12-02T10:00:00' } }]);
+        document.querySelector('dialog[open] [data-act="item-merc"]').click(); await dorme(60); res.push(sl().includes('Pesquisando'));
+        await dorme(1500); res.push(sl().includes('Faixa encontrada'), !!document.querySelector('dialog[open] [data-act="merc-usar"]'));
+        await T.usarMerc(it, 0); await T.usarMerc(null, 10);
+        const v0 = it.value; document.querySelector('dialog[open] [data-act="merc-usar"]').click(); await dorme(400);
+        res.push(T.D.itemById.get(it.id).value === (+v0 || 0) + 50, ultimo().startsWith('Valor:'));
+        await acao(400); res.push(T.D.itemById.get(it.id).value === v0);
+        F('PUT', '^api/items/', { __erro: 'Não gravou' }); await T.usarMerc(T.D.itemById.get(it.id), 99); res.push(ultimo().includes('Não gravou'));
+        F('DELETE', 'api/mercado\\\\?item=', {}); document.querySelector('dialog[open] [data-act="item-merc-del"]').click(); await resp(1); await dorme(100);
+        res.push(sl().includes('Pesquisar preço de usado'));
+        return res"""), [True, True, True, True, True, True, True, True, True, True, True, True, True],
+         "na ficha: IA desligada, os erros, andando, pronto, Usar este valor, Desfazer, o erro ao gravar e Apagar")
+    await js("history.back(); await dorme(500); return true")
+
+    # -- Identificar com IA: um item da casa, um bem e um consumível
+    r.eq(await js("""Flimpa(); const res = [], it = T.D.pat.find((x) => (x.photos || []).length && +x.value > 0 && !T.isCons(x.room));
+        const ai = T.S.settings.ai; T.S.settings.ai = false; T.openIdentificar(it); T.S.settings.ai = ai; res.push(!topo());
+        T.openIdentificar({ ...it, photos: [] }); res.push(!topo());
+        F('POST', '^api/ai/item$', { __erro: 'A IA não respondeu' }); T.openIdentificar(it); await dorme(150);
+        const d = topo(), err = d.querySelector('[data-id-err]');
+        res.push(!err.hidden && err.textContent, d.querySelector('[data-id-again]').textContent.trim());
+        F('POST', '^api/ai/item$', async (b) => { window.DICA = b.hint; await dorme(150); return { item: { name: 'Nome pela IA', details: 'Detalhes pela IA', cat: it.cat, value: it.value + 200,
+          resumo: 'Primeiro parágrafo.\\n\\nSegundo\\ncom linha.' }, example: true }; });
+        d.querySelector('[data-id-hint]').value = ' qual modelo? '; d.querySelector('[data-id-again]').click(); await dorme(20); d.querySelector('[data-id-again]').click();
+        await dorme(300); res.push(window.DICA, d.querySelectorAll('.id-resumo p').length, !!d.querySelector('.help'), d.querySelector('[name="useVal"]').checked);
+        d.querySelector('[data-id-hint]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await dorme(30);
+        d.querySelector('[data-id-save]').click(); await dorme(50); res.push(!!topo());
+        await dorme(300); d.querySelector('[name="name"]').value = '  '; d.querySelector('[data-id-save]').click(); await dorme(50); res.push(err.textContent);
+        d.querySelector('[name="name"]').value = 'Nome pela IA'; d.querySelector('[name="useVal"]').checked = true;
+        F('PUT', '^api/items/', { __erro: 'Não gravou' }); d.querySelector('[data-id-save]').click(); await dorme(150); res.push(err.textContent, d.querySelector('[data-id-save]').disabled);
+        Flimpa(); d.querySelector('[data-id-save]').click(); await dorme(700);
+        const novo = T.D.itemById.get(it.id); res.push(!topo(), novo.name, novo.value === it.value + 200, ultimo());
+        await acao(500); const volta = T.D.itemById.get(it.id); res.push(volta.name === it.name, volta.value === it.value);
+        F('POST', '^api/ai/item$', async () => { await dorme(200); return { item: { name: 'X' } }; }); T.openIdentificar(it); await dorme(30); await clica('[data-x]', 400);
+        F('POST', '^api/ai/item$', async () => { await dorme(200); throw new Error('x'); }); T.openIdentificar(it); await dorme(30); await clica('[data-x]', 400);
+        res.push(!!topo());
+        return res"""),
+         [True, True, "A IA não respondeu", "Identificar de novo", "qual modelo?", 2, True, False, True, "Dê um nome ao item.", "Não gravou", False,
+          True, "Nome pela IA", True, "Item atualizado pela IA", True, True, False],
+         "Identificar com IA num item da casa: desligada, sem foto, o erro, a dica, o Enter no meio, o nome vazio, o erro ao gravar, Atualizar e Desfazer")
+    r.eq(await js("""Flimpa(); const res = [];
+        const bem = T.D.pat.find((x) => x.name === 'Carro Exemplo'), con = T.D.consItems.find((x) => x.name === 'Detergente Exemplo');
+        bem.photos = ['bem.jpg']; con.photos = ['con.jpg'];
+        const grava = (b) => { window.CORPO = b; return { rev: T.S.rev, item: { ...T.D.itemById.get(window.ALVO), ...b } }; };
+        F('PUT', '^api/items/', grava);
+        F('POST', '^api/ai/item$', { item: { name: 'Carro pela IA', cat: 'veiculos', value: 48000 } });
+        window.ALVO = bem.id; T.openIdentificar(bem); await dorme(150);
+        res.push([...topo().querySelectorAll('#id-cat option')].map((o) => o.value).join(), topo().querySelector('label[for="id-cat"]').textContent.trim());
+        await clica('[data-id-save]', 600); res.push(window.CORPO.value, 'warranty' in window.CORPO, ultimo());
+        await acao(400); res.push(window.CORPO.value);
+        F('POST', '^api/ai/item$', { item: { name: 'Detergente pela IA', details: 'Para louça', cat: con.cat, dur: 45 } });
+        window.ALVO = con.id; T.openIdentificar(con); await dorme(150);
+        res.push(topo().querySelector('label[for="id-details"]').textContent.trim(), topo().querySelector('[name="useDur"]').checked, !topo().querySelector('[name="useVal"]'));
+        await clica('[data-id-save]', 600); res.push(window.CORPO.dur, 'value' in window.CORPO);
+        await acao(400); res.push(window.CORPO.dur);
+        F('PUT', '^api/items/', { __erro: 'Não voltou' }); T.openIdentificar(con); await dorme(150);
+        F('PUT', '^api/items/', grava); await clica('[data-id-save]', 600); F('PUT', '^api/items/', { __erro: 'Não voltou' }); await acao(400); res.push(ultimo());
+        return res"""),
+         ["imoveis,veiculos,outros", "Tipo", 50000, True, "Item atualizado pela IA", 50000, "O que é e para que serve", False, True, 30, False, 30, "Não voltou"],
+         "Identificar com IA num bem (o Tipo, o valor sem mudar) e num consumível (a duração), com o Desfazer e o erro do Desfazer")
+    await ctx.close()
+    await b.close()
+
+
+if __name__ == "__main__":
+    main("e2e_cob_mercado", body)

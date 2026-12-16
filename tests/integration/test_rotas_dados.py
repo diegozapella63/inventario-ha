@@ -10,8 +10,6 @@ import re
 import tempfile
 import unittest
 import zipfile
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 
 from _boot import AppServer, ServerCase, b64, helpers
 
@@ -27,9 +25,8 @@ SEM_SHARE = ("O app não consegue gravar na pasta do Home Assistant onde ficam o
 
 
 def hoje_no_servidor(app) -> set[str]:
-    """O dia de hoje no fuso do servidor (e o de ontem, para um teste que cruza a meia-noite)."""
-    agora = datetime.now(ZoneInfo(app.env["TZ"]))
-    return {agora.strftime("%Y-%m-%d"), (agora - timedelta(minutes=1)).strftime("%Y-%m-%d")}
+    """O dia de hoje no relógio do servidor (o app.hoje(); e o de um minuto antes, para um teste que cruza a meia-noite)."""
+    return {app.hoje(), app.hoje(60)}
 
 
 def enviar(app, data: bytes, name="arquivo.zip", chunk=None) -> str:

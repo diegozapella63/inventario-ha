@@ -3249,6 +3249,8 @@ def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: 
             # Uso da IA (como a do CorrerIA e a do OdisseIA)
             ct = d.setdefault("custo_tipos", {}).setdefault(kind, {"usd": 0, "tokens": 0})
             ct["usd"], ct["tokens"] = round(ct["usd"] + custo, 6), ct["tokens"] + tokens
+        if uso and uso.get("precos_de"):  # 1.187.0 (o dono: «Pode colocar o mês»): o mês da tabela de preços do CorrerIA
+            d["precos_de"] = uso["precos_de"]
         name = entity or "padrão do Home Assistant"
         for group, key in (("kinds", kind), ("entities", name)):
             g = d.setdefault(group, {})
@@ -3327,6 +3329,11 @@ def usage_summary() -> dict:
                 y = tipos.setdefault(t, {"usd": 0, "tokens": 0})
                 y["usd"], y["tokens"] = round(y["usd"] + float(c.get("usd") or 0), 6), y["tokens"] + int(c.get("tokens") or 0)
     month["custo_tipos"] = tipos
+    # 1.187.0: o mês da tabela de preços do último dia deste mês que trouxe um, para a nota do custo
+    pd = [(days.get(k) or {}).get("precos_de") for k in sorted(mes)]
+    pd = [p for p in pd if isinstance(p, str)]
+    if pd:
+        month["precos_de"] = pd[-1]
     return {"today": total([today]), "week": total(week), "month": month,
             "days": [{"day": k, **{c: (days.get(k) or {}).get(c, 0) for c in ("calls", "errors", "quota")}} for k in week],
             "recent": (u.get("recent") or [])[:12], "since": min(days) if days else None, "sensor": USAGE_SENSOR}
@@ -8194,7 +8201,10 @@ def r_data(h, query):
                              "news_apps": STORE.settings.get("news_apps") is True, "news_pc": STORE.settings.get("news_pc") is True,
                              "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True,
                              "garantia": garantia_enabled(), "memoria": STORE.settings.get("memoria") is True,
-                             "anexos": STORE.settings.get("anexos") is True},
+                             "anexos": STORE.settings.get("anexos") is True,
+                             # 1.187.0: Gráficos › Ordem dos cartões (só os que existem; um cartão novo entra no fim, ligado)
+                             "graficos_ordem": graficos.cartoes_graficos(STORE.settings.get("graficos_ordem")),
+                             "graficos_ocultos": graficos.cartoes_graficos(STORE.settings.get("graficos_ocultos"))},
                 "notebook": nb_info(),  # 1.180.0: o Mandar ao Gemini Notebook dos anexos (o CorrerIA conectado) e como foi
                 "gerencia_recebe": gerencia_recebe() is not None, "motivos": motivos(),  # 1.179.5: o porquê do que depende de outro app
                 "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "resolvia_tela": resolvia_tela(), "cronologia_tela": cronologia_tela(), "economia": economia_on(), "atalho": ingress_path(),
@@ -8655,6 +8665,13 @@ def aplicar_ajustes(body) -> dict:
         if isinstance(body["recall_max"], bool) or body["recall_max"] not in RECALL_MAX:
             raise ApiError(400, "Escolha quantos itens por mês: 5, 10, 20 ou 50.")
         upd["recall_max"] = int(body["recall_max"])
+    # 1.187.0: Gráficos › Ordem dos cartões (a ordem e os escondidos, para todos da casa): só os cartões que existem; a ordem
+    # de sempre fica vazia
+    for key in ("graficos_ordem", "graficos_ocultos"):
+        if key in body:
+            if not isinstance(body[key], list) or len(body[key]) > 50:
+                raise ApiError(400, "Pedido inválido.")
+            upd[key] = graficos.ordem_para_guardar(body[key]) if key == "graficos_ordem" else graficos.cartoes_graficos(body[key])
     if "accent" in body:
         if body["accent"] not in ACCENTS:
             raise ApiError(400, "Escolha uma das cores do app.")

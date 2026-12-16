@@ -32,6 +32,7 @@ DIALOGS = [
     # 1.176.0: o cartão Apps do computador nas Novidades e a janela Novo app
     ("app-computador", "#/novidades", '#p-news-pc [data-act="pc-novo"]', "#pn-nome"),
     ("alterar-varios", "#/buscar", ['[data-act="sel-start"]', '[data-act="sel-toggle"]', '.selbar [data-act="sel-change"]'], "dialog.modal [data-bk]"),
+    ("ordem-cartoes", "#/graficos", '#view [data-act="graf-ordem"]', "dialog .ord-lista li"),  # 1.187.0: Gráficos › Ordem dos cartões
 ]
 
 CHECK = """() => {

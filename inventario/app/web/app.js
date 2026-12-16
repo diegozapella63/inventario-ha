@@ -3805,17 +3805,19 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     ].join("");
   }
   function viewCharts() {
-    const nv = graficosNovos(), novos = nv.filter((g) => g.id !== "deprec").map(painelNovo).join(""), dep = nv.find((g) => g.id === "deprec");
+    // 1.187.0: um cartão por id (a Ordem dos cartões); nomes: o título de cada um que muda (o dos valiosos), para a janela
+    const C = {}, nomes = {};
+    for (const g of graficosNovos()) { C[g.id] = painelNovo(g); nomes[g.id] = g.title; }
     const dobrar = `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>`;
-    const par = novos ? `<div class="chart-pair mosaico">${novos}</div>` : "";
-    if (!D.pat.length && novos) return `<div class="mscreen charts">${dobrar}${par}</div>`;
-    if (!D.pat.length) return `<div class="empty"><h2>Nada para mostrar ainda</h2><p>Cadastre itens para ver os gráficos.</p><div class="acts"><button class="btn nova" data-act="item-new">${ic("plus")}Adicionar item</button></div></div>`;
+    if (!D.pat.length) {
+      delete C.deprec; // sem patrimônio, só os gráficos que levam a uma ação (como antes)
+      if (!Object.keys(C).length) return `<div class="empty"><h2>Nada para mostrar ainda</h2><p>Cadastre itens para ver os gráficos.</p><div class="acts"><button class="btn nova" data-act="item-new">${ic("plus")}Adicionar item</button></div></div>`;
+      return `<div class="mscreen charts">${dobrar}${cartoesGraficos(C, nomes)}</div>`;
+    }
     const c = chartData(), T = c.total, nb = c.bens.length;
     const lead = (t) => `<p class="lead">${t}</p>`;
     // 1.156.0 (o dono: os números do alto num cartão que fecha, com o Abrir tudo logo abaixo do título da tela)
-    return `<div class="mscreen charts">
-    ${dobrar}
-    <section class="panel" id="g-kpis">
+    C.kpis = `<section class="panel" id="g-kpis">
       <h2>${secIc("gauge")}Resumo</h2>
       <div class="kpis">
       ${kpiCard("wallet", "Patrimônio", moneyR(D.total), nb ? `${moneyR(D.bensTotal)} em bens` : "")}
@@ -3823,22 +3825,125 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${kpiCard("tag", "Valor médio", moneyR(c.valued.length ? T / c.valued.length : 0), "por item com valor")}
       ${kpiCard("image", "Com foto", pctTxt(c.photos, c.items.length), "", "", anel(c.photos, c.items.length))}
       </div>
-    </section>
-    ${par}
-    ${dep ? painelNovo(dep) : ""}
-    ${c.series.length >= 2 ? `<section class="panel" id="g-time">
+    </section>`;
+    if (c.series.length >= 2) {
+      C.time = `<section class="panel" id="g-time">
       <h2>${secIc("history")}Patrimônio mês a mês</h2>
       ${lead(`Pela data de cadastro: ${moneyR(c.series[c.series.length - 1].v)} em ${esc(c.series[c.series.length - 1].label)}.`)}
       <div class="area" data-slot="area" role="img" aria-label="${esc(`Patrimônio cadastrado mês a mês, de ${c.series[0].label} a ${c.series[c.series.length - 1].label}: de ${moneyR(c.series[0].v)} a ${moneyR(c.series[c.series.length - 1].v)}`)}"></div>
       <details class="area-tab"><summary>${ic("chev", "sm")}${oti("calendar")}Ver mês a mês</summary>
         <table><thead><tr><th>Mês</th><th>Cadastrado</th><th>Total</th></tr></thead><tbody>
         ${c.series.map((x) => `<tr><td>${esc(x.label)}</td><td>${moneyR(x.add)}</td><td>${moneyR(x.v)}</td></tr>`).join("")}</tbody></table></details>
-    </section>` : ""}
-    <section class="panel valor" id="g-valor" data-recolhida>
+    </section>`;
+    }
+    C.valor = `<section class="panel valor" id="g-valor" data-recolhida>
       <h2>${secIc("wallet")}Onde está o valor</h2>
       <div class="valor-partes mosaico">${ondeValor(c, "g", true)}</div>
-    </section>
+    </section>`;
+    return `<div class="mscreen charts">
+    ${dobrar}
+    ${cartoesGraficos(C, nomes)}
     </div>`;
+  }
+  /* 1.187.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
+     ordem dos cards»; «Tem que ficar na aba no botão lá debaixo»; «No resolvia também opção de inativar um card»; «E em todos
+     os apps onde fizemos a ordem dos cards também deve ter o botão voltar ao original, o mesmo do resolvia»): a Ordem dos
+     cartões do ResolvIA 2.165.3 (o _renderOrderSheet) e do GerencIA 1.172.0. Os cartões na ordem de sempre, com o ícone e o
+     nome da linha da janela; a ordem e os escondidos ficam nos ajustes do servidor (graficos_ordem, graficos_ocultos), os
+     mesmos em todo aparelho. As contas são as do graficos.py (cartoes_graficos, ordem_graficos, graficos_a_mostrar). */
+  const GRAF_CARTOES = [["kpis", "gauge", "Resumo"], ["acaba", "hourglass", "O que acaba e quando"], ["garantias", "receipt", "Garantias vencendo"],
+    ["valiosos", "image", "Valiosos sem foto ou nota"], ["gostos", "heart", "Amados × odiados"], ["deprec", "clock", "Depreciação dos bens"],
+    ["time", "history", "Patrimônio mês a mês"], ["valor", "wallet", "Onde está o valor"]];
+  const GRAF_IDS = GRAF_CARTOES.map((x) => x[0]);
+  const GRAF_PAR = ["acaba", "garantias", "valiosos", "gostos"]; // os que ficam dois a dois, em mosaico; os outros, na largura toda
+  // os ids guardados que existem, sem repetir (um desconhecido sai)
+  const cartoesGraf = (lista, todos = GRAF_IDS) => (Array.isArray(lista) ? lista.filter((id, i, a) => todos.includes(id) && a.indexOf(id) === i) : []);
+  // a ordem guardada primeiro; um cartão que ela não tem (um novo) vai para o fim
+  function ordemGraficos(salva, todos = GRAF_IDS) {
+    const fica = cartoesGraf(salva, todos);
+    return fica.concat(todos.filter((id) => !fica.includes(id)));
+  }
+  // na ordem da casa, sem os escondidos (um novo entra ligado)
+  function graficosAMostrar(st, todos = GRAF_IDS) {
+    const oc = new Set(cartoesGraf(st && st.graficos_ocultos, todos));
+    return ordemGraficos(st && st.graficos_ordem, todos).filter((id) => !oc.has(id));
+  }
+  // o cartão solto no lugar de outro, na ordem inteira (os que a tela não tem agora ficam no lugar deles)
+  function moverGrafico(ordem, id, para) {
+    const ids = ordem.slice(), i = ids.indexOf(id), j = ids.indexOf(para);
+    if (i < 0 || j < 0 || i === j) return ids;
+    ids.splice(i, 1);
+    ids.splice(j, 0, id);
+    return ids;
+  }
+  /* A tela: os cartões na Ordem dos cartões, sem os escondidos; um cartão sem nada para mostrar segue a regra dele (C não o
+     tem). Os gráficos que levam a uma ação (GRAF_PAR) seguidos ficam juntos, em mosaico; os outros, na largura toda, entre um
+     mosaico e outro (na ordem de sempre, a tela de antes). No fim, o botão da Ordem dos cartões (o .now-order do ResolvIA).
+     GRAF_VISTOS: [id, ícone, nome] dos que a tela tem, escondidos também, na ordem da casa (as linhas da janela). */
+  let GRAF_VISTOS = [];
+  function cartoesGraficos(C, nomes) {
+    const st = S.settings || {};
+    GRAF_VISTOS = ordemGraficos(st.graficos_ordem).filter((id) => C[id]).map((id) => {
+      const [, icone, nome] = GRAF_CARTOES.find((x) => x[0] === id);
+      return [id, icone, nomes[id] || nome];
+    });
+    let h = "", par = "";
+    const fecha = () => { if (par) h += `<div class="chart-pair mosaico">${par}</div>`; par = ""; };
+    for (const id of graficosAMostrar(st).filter((x) => C[x])) {
+      if (GRAF_PAR.includes(id)) par += C[id];
+      else { fecha(); h += C[id]; }
+    }
+    fecha();
+    return (h || `<p class="muted ordem-vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p>`)
+      + `<button type="button" class="ordem-fim" data-act="graf-ordem">${ic("sliders-horizontal")}Ordem dos cartões</button>`;
+  }
+  /* A janela: a frase do ResolvIA, uma linha por cartão (o ícone, o nome, a alça e a chave Mostrar; o desligado fica apagado)
+     e, sempre no fim, o Voltar à ordem de sempre (na ordem de sempre, desativado), que volta só a ordem. Arrastar é o alca e o
+     arrastar dos cômodos (o evento arrastou, do grupo graf). */
+  let ordemPinta = null;
+  function abrirOrdemGraficos() {
+    const entry = openDialog({
+      cls: "modal narrow ordem-graf", label: "Ordem dos cartões", onClose: () => { ordemPinta = null; },
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("grip", "Ordem dos cartões")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b"><p class="muted ord-nota">A ordem dos Gráficos e quais cartões aparecem, para todos da casa.</p><ol class="ord-lista" data-slot="ord"></ol>
+        <button type="button" class="btn ord-voltar" data-ord-voltar>${ic("rotate-ccw")}Voltar à ordem de sempre</button></div></div>`,
+    });
+    const dlg = entry.dlg, lista = $('[data-slot="ord"]', dlg), voltar = $("[data-ord-voltar]", dlg);
+    ordemPinta = (foco) => {
+      const st = S.settings || {}, oc = new Set(cartoesGraf(st.graficos_ocultos)), n = GRAF_VISTOS.length;
+      lista.innerHTML = GRAF_VISTOS.map(([id, icone, nome], i) => `<li class="ord-linha${oc.has(id) ? " off" : ""}" data-ordem="${i}" data-id="${id}">${secIc(icone)}<b class="ord-nome">${esc(nome)}</b>
+        ${n > 1 ? alca("graf", nome) : ""}<label class="switch"><input type="checkbox" role="switch" switch data-mostrar="${id}" aria-label="${esc(`Mostrar ${nome}`)}"${oc.has(id) ? "" : " checked"}><span class="track" aria-hidden="true"></span></label></li>`).join("");
+      voltar.disabled = ordemGraficos(st.graficos_ordem).join() === GRAF_IDS.join();
+      if (foco) $(`[data-id="${foco}"] .grip`, lista)?.focus({ preventScroll: true });
+    };
+    ordemPinta();
+    dlg.addEventListener("click", (e) => {
+      if (e.target.closest("[data-x]")) requestClose(entry, { force: true });
+      else if (e.target.closest("[data-ord-voltar]")) salvarGraficos({ graficos_ordem: [] }); // só a ordem: o escondido continua escondido
+    });
+    dlg.addEventListener("change", (e) => { const t = e.target.closest("[data-mostrar]"); if (t) mostrarGrafico(t.dataset.mostrar, t.checked); });
+    dlg.addEventListener("arrastou", (e) => {
+      const alvo = GRAF_VISTOS[e.detail.para];
+      if (e.detail.grupo === "graf" && alvo) soltarGrafico(e.detail.id, alvo[0], e.detail.teclado);
+    });
+  }
+  function mostrarGrafico(id, on) {
+    const oc = cartoesGraf((S.settings || {}).graficos_ocultos).filter((x) => x !== id);
+    salvarGraficos({ graficos_ocultos: on ? oc : oc.concat(id) });
+  }
+  function soltarGrafico(id, para, teclado = false) {
+    const nova = moverGrafico(ordemGraficos((S.settings || {}).graficos_ordem), id, para);
+    salvarGraficos({ graficos_ordem: nova.join() === GRAF_IDS.join() ? [] : nova }, teclado ? id : null);
+  }
+  // a tela e a janela mudam na hora; o servidor grava um pedido por vez (os seguidos entram na fila); se falhar, volta
+  let grafFila = Promise.resolve();
+  function salvarGraficos(patch, foco = null) {
+    const antes = { graficos_ordem: S.settings.graficos_ordem, graficos_ocultos: S.settings.graficos_ocultos };
+    const pinta = (f) => { refreshAll(); if (ordemPinta) ordemPinta(f); };
+    Object.assign(S.settings, patch);
+    pinta(foco);
+    grafFila = grafFila.then(() => API.put("api/settings", patch)).catch((e) => { Object.assign(S.settings, antes); pinta(); fail(e); });
+    return grafFila;
   }
   // a área do patrimônio: desenhada depois, com a largura de verdade; a linha vertical segue o dedo ou o mouse
   function drawArea() {
@@ -5074,8 +5179,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // 1.186.0 (o dono, com o print do Uso da IA do CorrerIA: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no
   // uso da ia para todos os apps"): o custo dos pedidos pelo CorrerIA em três quadros, como os de cima, e a lista do mês por
-  // tipo em linhas, como o custoUso do CorrerIA e do OdisseIA; sem custo, nada. O app não sabe o mês da tabela de preços
-  // do CorrerIA (não vem na resposta da central): a nota diz só que é estimado
+  // tipo em linhas, como o custoUso do CorrerIA e do OdisseIA; sem custo, nada. 1.187.0 (o dono: «Pode colocar o mês»): a
+  // nota diz o mês da tabela de preços do CorrerIA («com os preços de novembro de 2026»), quando ele vem
+  const MES_LONGO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const precosDe = (p) => { const [a, m] = String(p || "").split("-"); return MES_LONGO[+m - 1] && /^\d{4}$/.test(a) ? ` com os preços de ${MES_LONGO[+m - 1]} de ${a}` : ""; };
   const usdCurto = (n) => (n > 0 && n < 0.01 ? "menos de US$ 0,01" : `US$ ${(Math.round(n * 100) / 100).toFixed(2).replace(".", ",")}`);
   function custoUso(u) {
     const v = [u.today, u.week, u.month].map((t) => +(t && t.custo_usd) || 0);
@@ -5085,7 +5192,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `<div class="uso-sec">${ic("wallet", "sm")}Custo pelo CorrerIA</div>
       <div class="uso-tiles">${quadro("Hoje", v[0])}${quadro("7 dias", v[1])}${quadro("Este mês", v[2])}</div>
       ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>${esc(USAGE_KIND[k] || k)}</b><span class="v">${usdCurto(+t.usd || 0)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join("")}</ul>
-      <p class="uso-nota">A lista é deste mês. O CorrerIA estima o custo.</p>` : ""}`;
+      <p class="uso-nota">A lista é deste mês. O CorrerIA estima o custo${precosDe(u.month && u.month.precos_de)}.</p>` : ""}`;
   }
   // 1.186.0: a seta e o relógio dos Últimos pedidos, os mesmos do CorrerIA (a seta gira ao abrir)
   let usageOpen = false;
@@ -9347,6 +9454,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const item = b.dataset.id ? D.itemById.get(b.dataset.id) : null;
     switch (act) {
       case "add-menu": openAddMenu(); break;
+      case "graf-ordem": abrirOrdemGraficos(); break; // 1.187.0: Gráficos › Ordem dos cartões
       case "mem-add": memoriaAcao({ acao: "nova", texto: ($("#mem-texto") || {}).value || "" }, "A IA vai lembrar"); break;
       case "mem-del": memoriaAcao({ acao: "apagar", id: b.dataset.mid }, "Apagado da memória"); break;
       case "item-new": openEditor({ room: b.dataset.room || (base.name === "room" ? base.id : base.name === "bens" ? bensId() : base.name === "cons" ? consId() : null) }); break;

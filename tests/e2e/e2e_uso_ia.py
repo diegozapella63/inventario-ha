@@ -222,6 +222,13 @@ async def body(r, p):
          "a nota da lista e a do CorrerIA")
     r.eq(p["notas"], [["10px", "13px"]] + [["4px", "13px"]] * (nn - 1), "as notas no mesmo jeito: 10 px em cima, 13 px, 4 px entre duas")
     r.eq(p["ult"], "10px", "os Últimos pedidos com 10 px em cima")
+    # 1.187.0 (o dono: «Pode colocar o mês»): com o precos_de do CorrerIA no dia, a nota diz o mês da tabela de preços
+    data["days"][max(k for k in data["days"] if k[:7] == day(0, now)[:7])]["precos_de"] = "2026-11"
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.replace(path + ".tmp", path)
+    await panel()
+    r.eq((await help_text()).split(" | ")[0], "A lista é deste mês. O CorrerIA estima o custo com os preços de novembro de 2026.", "a nota com o mês dos preços")
     r.check(await pg.evaluate(OVERFLOW), "com o custo: sem rolagem para o lado")
     # o print do cartão em 390 px (o _revisao/prints/inventaria-uso-390.png sai daqui)
     await pg.set_viewport_size({"width": 390, "height": 1400})

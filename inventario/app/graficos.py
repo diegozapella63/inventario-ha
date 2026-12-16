@@ -422,3 +422,37 @@ def registrar(log, ctx, hoje) -> bool:
         mudou = True
     return mudou
 
+
+
+# ---------------------------------------------------------------- a Ordem dos cartões da tela Gráficos
+
+# 1.187.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão ordem
+# dos cards»; «No resolvia também opção de inativar um card»): os cartões da tela Gráficos, na ordem de sempre (o GRAF_CARTOES do
+# app.js; o id é o do cartão, sem o g-). A Ordem dos cartões guarda nos ajustes do servidor a ordem (graficos_ordem; vazia, a de
+# sempre) e os escondidos (graficos_ocultos), os mesmos no celular e no computador. Um cartão novo entra aqui e no app.js.
+GRAF_CARTOES = ("kpis", "acaba", "garantias", "valiosos", "gostos", "deprec", "time", "valor")
+
+
+def cartoes_graficos(lista, todos=GRAF_CARTOES) -> list:
+    """Os ids guardados que existem, sem repetir (um desconhecido sai)."""
+    return list(dict.fromkeys(x for x in lista if isinstance(x, str) and x in todos)) if isinstance(lista, list) else []
+
+
+def ordem_graficos(salva, todos=GRAF_CARTOES) -> list:
+    """A ordem guardada primeiro; um cartão que ela não tem (um novo) vai para o fim (o ordemGraficos do app.js)."""
+    fica = cartoes_graficos(salva, todos)
+    return fica + [x for x in todos if x not in fica]
+
+
+def graficos_a_mostrar(ajustes, todos=GRAF_CARTOES) -> list:
+    """Os cartões da tela Gráficos na ordem da casa, sem os escondidos (um novo entra ligado; o graficosAMostrar do app.js)."""
+    aj = ajustes if isinstance(ajustes, dict) else {}
+    ocultos = set(cartoes_graficos(aj.get("graficos_ocultos"), todos))
+    return [x for x in ordem_graficos(aj.get("graficos_ordem"), todos) if x not in ocultos]
+
+
+def ordem_para_guardar(lista, todos=GRAF_CARTOES) -> list:
+    """O que vai para o graficos_ordem: só os que existem; a ordem de sempre fica vazia (assim um cartão novo vai para o lugar
+    dele na ordem de sempre, não para o fim)."""
+    ordem = cartoes_graficos(lista, todos)
+    return [] if ordem_graficos(ordem, todos) == list(todos) else ordem

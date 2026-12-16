@@ -10,6 +10,8 @@
 Servidor (server.py): linhas com comandos executadas por camada e no total (sys.monitoring, tests/cobertura/sitecustomize.py).
 Tela (app.js): o Chromium conta o que rodou nos testes visuais (E2E_COV em tests/e2e/e2e_lib.py); a conta é por linha
 e por função com nome. As linhas que faltam vão para DIR/faltam-server.txt e DIR/faltam-app.txt.
+
+1.187.0: roda também no Windows (os .sh pelo bash do Git Bash; o app.js lido com o \r\n de lá, como o Chromium o recebe).
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -130,7 +133,11 @@ JS_FN = re.compile(r"\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(|\b(?:const|let|v
 
 
 def js_report(folder: str):
-    src = open(APPJS, encoding="utf-8").read()
+    # 1.187.0: newline="" guarda o \r\n do app.js (no Windows, o git deixa as linhas assim): o V8 conta as posições no
+    # arquivo que o servidor mandou, com o \r; sem ele, cada linha andava uma posição, e as funções do fim do arquivo (o
+    # moreIntegrations, o openEditor, o custoUso) apareciam como nunca chamadas
+    with open(APPJS, encoding="utf-8", newline="") as f:
+        src = f.read()
     line_of, code = js_map(src)
     cov = js_covered(folder, len(line_of))
     if cov is None:
@@ -240,16 +247,21 @@ def report(folder: str, resumo: str = "") -> float:
     return min((100 * h / t if t else 100.0) for _, t, h in tabela)
 
 
+def sh(script: str, *args: str) -> list[str]:
+    """O comando de um .sh: no Linux, ele mesmo (como sempre); no Windows, pelo bash (o do Git Bash), que o abre."""
+    return (["bash", script] if os.name == "nt" else [script]) + list(args)
+
+
 def run(folder: str, visuais: bool):
-    py = os.environ.get("PYTHON") or ("python3.12" if subprocess.call(["sh", "-c", "command -v python3.12 >/dev/null"]) == 0 else sys.executable)
+    py = os.environ.get("PYTHON") or ("python3.12" if shutil.which("python3.12") else sys.executable)
     base = dict(os.environ, INV_COV_SRC=APP, PYTHONPATH=os.pathsep.join(filter(None, [os.path.join(ROOT, "tests", "cobertura"), os.environ.get("PYTHONPATH")])))
     code = 0
     for sub, what in (("py-unit", "unit"), ("py-int", "integration")):
         print(f"== {what}", flush=True)
-        code |= subprocess.call([os.path.join(ROOT, "tests", "run.sh"), what], env=dict(base, INV_COV_DIR=os.path.join(folder, sub), PYTHON=py))
+        code |= subprocess.call(sh(os.path.join(ROOT, "tests", "run.sh"), what), env=dict(base, INV_COV_DIR=os.path.join(folder, sub), PYTHON=py))
     if visuais:
         print("== visuais", flush=True)
-        code |= subprocess.call([os.path.join(ROOT, "tests", "e2e", "run.sh")],
+        code |= subprocess.call(sh(os.path.join(ROOT, "tests", "e2e", "run.sh")),
                                 env=dict(base, INV_COV_DIR=os.path.join(folder, "py-e2e"), E2E_COV=folder, E2E_TMP=os.path.join(folder, "e2e")))
     print()
     if code:

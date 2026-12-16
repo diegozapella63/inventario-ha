@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.187.0
+
+- **Gráficos › Ordem dos cartões**: o botão fica no fim da própria tela, como no ResolvIA. Arraste um cartão pela alça para mudar a ordem; vale para todos da casa, no celular e no computador.
+- **Ordem dos cartões**: cada cartão tem a chave **Mostrar**. Desligado, ele sai dos Gráficos e fica apagado na janela.
+- **Voltar à ordem de sempre**: volta a ordem de antes, sem ligar de novo os cartões desligados. Na ordem de sempre, fica apagado.
+- **Uso da IA**: a nota do custo diz o mês dos preços que o CorrerIA usou («com os preços de novembro de 2026»).
+
 ## 1.186.0
 
 - **Uso da IA**: os **Últimos pedidos** ficam no fim do cartão, depois das notas, iguais aos do CorrerIA (a seta e o relógio). Abertos, continuam abertos quando você toca num dia.

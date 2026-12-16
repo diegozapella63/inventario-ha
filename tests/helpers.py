@@ -17,6 +17,8 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -92,6 +94,25 @@ def zip_bytes(files: dict[str, bytes | str]) -> bytes:
 
 # ---------------------------------------------------------------------------- servidor em processo à parte
 
+FUSO = "America/Sao_Paulo"  # o fuso do servidor dos testes (no GitHub, o TZ do tests/run.sh)
+
+
+def tz_do_c(tz: str) -> str:
+    """1.187.0: o fuso no jeito que o relógio do C lê. No Linux (e no Home Assistant), TZ=America/Sao_Paulo vale como é. No
+    Windows, o C não conhece esse nome e conta em UTC: o servidor dos testes (o datetime.now(), o usage_day e o now_iso do
+    server.py) ficava 3 h adiante do teste e do Chromium e, depois das 21h, já estava no dia seguinte. Lá vai a diferença de
+    agora para o UTC no formato do C (LOC3 é UTC-3; LOC-5:30, UTC+5:30); um TZ que não é nome de fuso fica como está."""
+    if os.name != "nt":
+        return tz
+    try:
+        off = datetime.now(ZoneInfo(tz)).utcoffset()
+    except (KeyError, ValueError, OSError):
+        return tz
+    m = -round(off.total_seconds() / 60)
+    h, mm = divmod(abs(m), 60)
+    return f"LOC{'-' if m < 0 else ''}{h}" + (f":{mm:02d}" if mm else "")
+
+
 class AppServer:
     """O server.py de verdade num processo, com uma pasta de dados nova.
 
@@ -112,7 +133,7 @@ class AppServer:
         e.setdefault("INV_HOJE", "2026-11-04")  # as novidades de exemplo são de 2026: os testes não envelhecem
         e.update({
             "INV_PORT": str(self.port), "INV_DATA": self.path("data"), "INV_SHARE": self.path("share"), "INV_MEDIA": self.path("media"),
-            "INV_SEED": FIXTURE if seed else self.path("empty-seed"), "INV_WEB": WEB, "PYTHONUNBUFFERED": "1", "TZ": e.get("TZ", "America/Sao_Paulo"),
+            "INV_SEED": FIXTURE if seed else self.path("empty-seed"), "INV_WEB": WEB, "PYTHONUNBUFFERED": "1", "TZ": e.get("TZ") or FUSO,
         })
         if dev:
             e["INV_DEV"] = "1"
@@ -121,6 +142,9 @@ class AppServer:
         if ha:
             e.update(ha.env())
         e.update(env or {})
+        # self.tz: o fuso em que o servidor conta o dia (o dia de hoje dos testes: self.hoje()); no Windows, no jeito do C
+        self.tz = e["TZ"]
+        e["TZ"] = tz_do_c(self.tz)
         self.env = e
         self.log = open(self.path("server.log"), "w")
         # no Windows, num grupo de processos próprio: o stop() manda o CTRL_BREAK, que o servidor recebe como sinal (o
@@ -131,6 +155,11 @@ class AppServer:
 
     def path(self, *p) -> str:
         return os.path.join(self.root, *p)
+
+    def hoje(self, antes: float = 0) -> str:
+        """O dia de hoje no relógio do servidor (o usage_day e o datetime.now() do server.py contam no fuso do TZ dele);
+        antes: segundos antes de agora."""
+        return datetime.fromtimestamp(time.time() - antes, ZoneInfo(self.tz)).strftime("%Y-%m-%d")
 
     def wait(self, timeout=15.0):
         end = time.time() + timeout

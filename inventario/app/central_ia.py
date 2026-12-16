@@ -139,9 +139,13 @@ def _numero(v):
 
 
 def _uso(u):
-    """{entrada, saida, custo_usd} da resposta, em números (0 quando falta)."""
+    """{entrada, saida, custo_usd} da resposta, em números (0 quando falta), e o precos_de (o mês da tabela de preços do
+    CorrerIA 1.141.0, «2026-11») quando vem e vale."""
     u = u if isinstance(u, dict) else {}
-    return {"entrada": round(_numero(u.get("entrada"))), "saida": round(_numero(u.get("saida"))), "custo_usd": _numero(u.get("custo_usd"))}
+    out = {"entrada": round(_numero(u.get("entrada"))), "saida": round(_numero(u.get("saida"))), "custo_usd": _numero(u.get("custo_usd"))}
+    if isinstance(u.get("precos_de"), str) and re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", u["precos_de"]):
+        out["precos_de"] = u["precos_de"]
+    return out
 
 
 def _tempo_esgotado(e):

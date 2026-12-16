@@ -7,8 +7,6 @@ import shutil
 import tempfile
 import time
 import unittest
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from _boot import AppServer, FakeSite, ServerCase, helpers
 
@@ -87,7 +85,7 @@ class Simulada(IaCase):
         self.assertLessEqual({"today", "week", "month", "days", "recent", "since", "sensor"}, set(u))
         self.assertEqual(u["sensor"], "sensor.inventaria_ia_hoje")
         self.assertEqual(len(u["days"]), 7)
-        self.assertEqual(u["days"][-1]["day"], datetime.now(ZoneInfo(self.app.env["TZ"])).strftime("%Y-%m-%d"))
+        self.assertIn(u["days"][-1]["day"], {self.app.hoje(), self.app.hoje(60)}, "o último é hoje, no relógio do servidor")
         self.assertEqual(set(u["days"][0]), {"day", "calls", "errors", "quota"})
         self.assertEqual(sorted(d["day"] for d in u["days"]), [d["day"] for d in u["days"]], "do mais antigo para hoje")
 
