@@ -98,7 +98,8 @@ async def body(r, p):
       return [b.textContent.trim(), Math.round(q.width), Math.round(q.height), Math.round(q.top), !!b.querySelector('svg'), b.classList.contains('primary')]; })""")
     r.eq([x[0] for x in bts], ["Todos", "Os que faltam"], "Buscar recursos: o Todos e o Os que faltam, nessa ordem")
     r.check(len(bts) == 2 and bts[0][1:4] == bts[1][1:4] and all(x[4] for x in bts), f"do mesmo tamanho, na mesma linha, com o ícone ({bts})")
-    r.eq([x[5] for x in bts], [False, True], "o Os que faltam é o verde")
+    # 1.193.2 (o dono: "Os que faltam não deve ficar em verde"): os dois de contorno, na cor normal
+    r.eq([x[5] for x in bts], [False, False], "o Todos e o Os que faltam de contorno, sem o verde")
     r.eq(await pg.locator("#p-rec [data-act='rec-escolher']").count(), 0, "sem o Escolher quais")
     FALTAM, TODOS = '#p-rec [data-act="news-all"][data-so="recursos"]:not([data-todos])', '#p-rec [data-act="news-all"][data-so="recursos"][data-todos]'
     # Os que faltam (1.68.0, Só eletrônicos): os recursos dos que ainda não têm; o Conferido das novidades fica
