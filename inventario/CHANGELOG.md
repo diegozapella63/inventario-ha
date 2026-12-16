@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.191.1
+
+- **Pesquisas da IA**: no computador, o **Todos** e o **Os que faltam** ficam da largura do **Limpar**, em todas as abas.
+- **Novidades**: antes da primeira conferência, a lista diz «Toque em Os que faltam», o nome do botão de hoje.
+
 ## 1.191.0
 
 - **Pesquisas da IA**: as seis abas têm só dois botões, do mesmo tamanho:

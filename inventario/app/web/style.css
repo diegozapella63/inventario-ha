@@ -1259,7 +1259,9 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
    os dois de 180 px à direita */
 .opts .oa.lote-dois { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: 1 1 100%; }
 .opts .oa.lote-dois > .btn { width: auto; max-width: none; min-width: 0; justify-content: center; }
-@media (min-width: 1000px) { .opts .oa.lote-dois { flex: none; grid-template-columns: repeat(2, 180px); } }
+/* 1.191.1 (o dono, com o print do Buscar recursos e do Limpar: "botoes com tamanhos divergentes"): no computador, 280 px cada,
+   a largura dos outros botões da tela (o Limpar, o .sec-acao.dois) */
+@media (min-width: 1000px) { .opts .oa.lote-dois { flex: none; grid-template-columns: repeat(2, 280px); } }
 @media (min-width: 1000px) { #p-news-clear .opts .oa.news-tres { flex: none; width: 280px; } }
 /* 1.107.0: Pesquisas da IA › Pareceres: a nota na lista e a janela Escolher consumíveis */
 .pill.par-pill { display: inline-flex; align-items: center; gap: 3px; }

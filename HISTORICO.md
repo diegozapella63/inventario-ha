@@ -442,3 +442,10 @@ A prévia (`preview/preview.js`) também confere de novo com o `todos`. Testes: 
 `e2e_apps_computador` (o cartão do celular), `e2e_novidades_todos`, `e2e_campos`, `e2e_amei` e
 `e2e_cons_comodo` (o Escolher fotos ao lado do Código, também no celular); o `test_u_identificar_item` confere que a busca
 das janelas Escolher quais saiu junto.
+
+1.191.1 (o dono, com o print do Buscar recursos e do Limpar: "botoes com tamanhos divergentes"; "mesma coisa na aba preços
+de mercado, recalls, manuais e parecer"): a partir de 1000 px, o `.opts .oa.lote-dois` (`style.css`) tem duas colunas de
+280 px, a largura do Limpar e do `.sec-acao.dois`, em vez de 180 px; vale nas seis abas, que usam o `loteHtml`. A lista
+dos Equipamentos, antes da primeira conferência, dizia «Toque em Conferir novidades», o botão de antes: agora «Toque em Os
+que faltam». Testes: o `e2e_campos` mede, no computador, o par e o Limpar de cada aba aberta (280 px); o
+`test_u_tela_1191` confere a regra; o `e2e_novidades_todos`, a frase.

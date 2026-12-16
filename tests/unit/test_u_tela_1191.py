@@ -33,9 +33,10 @@ class Tela1191(unittest.TestCase):
         for velho in ("Escolher quais", "Todas as novidades", "Conferir todos"):
             self.assertIsNone(re.search(r"\}" + velho + r"</button>", self.js), velho)
         self.assertIsNone(re.search(r"function escolher(Recursos|Pc|Pareceres|Mercado|Manual)\b", self.js))
-        # do mesmo tamanho: duas colunas iguais; no computador, 180 px cada
+        # do mesmo tamanho: duas colunas iguais; no computador, 280 px cada, a largura do Limpar (1.191.1: «botoes com
+        # tamanhos divergentes»)
         self.assertIn(".opts .oa.lote-dois { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));", self.css)
-        self.assertIn("@media (min-width: 1000px) { .opts .oa.lote-dois { flex: none; grid-template-columns: repeat(2, 180px); } }", self.css)
+        self.assertIn("@media (min-width: 1000px) { .opts .oa.lote-dois { flex: none; grid-template-columns: repeat(2, 280px); } }", self.css)
 
     def test_apps_do_computador_e_do_celular(self):
         i = self.js.index("const pcBotoes = (cel = false) =>")

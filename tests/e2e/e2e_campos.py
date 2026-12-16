@@ -91,6 +91,23 @@ async def body(r, p):
     await r.open(pg, "#/categorias", "#p-cats")
     r.eq(await pg.locator('#view [data-act="cat-new"]').count(), 0, "1.169.0: no computador, também sem a Nova categoria no fim")
     r.eq(await pg.locator('#topbar [data-act="cat-new"]').count(), 1, "1.169.0: a Nova categoria fica no alto")
+    # 1.191.1 (o dono, com o print do Buscar recursos: "botoes com tamanhos divergentes"; "mesma coisa na aba preços de
+    # mercado, recalls, manuais e parecer"): no computador, o Todos e o Os que faltam da largura do Limpar da mesma aba
+    vistas = set()
+    for aba in ("novidades", "recursos", "pareceres", "mercado", "manuais", "recalls"):  # as que estão ligadas nos dados de teste
+        await r.open(pg, "#/pesquisas/" + aba, ".oa.lote-dois")
+        m = await pg.evaluate("""(() => { const w = (e) => e ? Math.round(e.getBoundingClientRect().width) : 0;
+          const par = [...document.querySelectorAll('#view .oa.lote-dois > .btn')].map(w);
+          const limpar = w(document.querySelector('#view section[id$="-clear"] .oa > .btn'));
+          const aberta = document.querySelector('#view .more-tabs [role=tab][aria-selected="true"]');
+          return [par, limpar, aberta ? aberta.textContent.trim() : ""]; })()""")
+        if m[2] in vistas:
+            continue
+        vistas.add(m[2])
+        r.check(len(m[0]) == 2 and m[0][0] == m[0][1] == m[1] == 280, f"{m[2]}: o Todos, o Os que faltam e o Limpar com 280 px ({m[:2]})")
+        if aba == "recursos":
+            await r.shot(pg, "pesquisas-recursos-pc")
+    r.check(len(vistas) >= 4, f"as abas conferidas ({sorted(vistas)})")
     await ctx.close()
     await b.close()
 

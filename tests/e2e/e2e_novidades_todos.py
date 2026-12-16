@@ -22,7 +22,7 @@ async def body(r, p):
          [["Novidades", "true"], ["Recursos", "false"], ["Preços de mercado", "false"]], "as abas Novidades (a aberta), Recursos e Preços de mercado, sem as de Configurações")
     r.eq(await pg.locator("#view .chip, #p-news-cats").count(), 0, "sem escolher categorias")
     r.check("dos seus eletrônicos" in await pg.text_content("#p-news .lead"), "diz que é dos eletrônicos")
-    r.check("Toque em Conferir novidades" in await pg.text_content('[data-slot="news-list"]'), "antes da primeira vez, diz o que fazer")
+    r.check("Toque em Os que faltam: a IA escolhe os equipamentos." in await pg.text_content('[data-slot="news-list"]'), "antes da primeira vez, diz o que fazer")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "antes", full_page=True)
 
@@ -263,7 +263,7 @@ async def body(r, p):
     ov = r.api("GET", "api/news")
     r.check(ov["itens"] == {} and ov["triagem"] == {} and ov["ultima"] is None, "Limpar apaga as novidades e as escolhas da IA")
     r.eq(r.api("GET", "api/rev")["rev"], rev, "o inventário não muda")
-    r.check("Toque em Conferir novidades" in await pg.text_content('[data-slot="news-list"]'), "a lista volta ao começo")
+    r.check("Toque em Os que faltam: a IA escolhe os equipamentos." in await pg.text_content('[data-slot="news-list"]'), "a lista volta ao começo")
     r.eq((await pg.text_content('[data-slot="news-job"]')).strip(), "", "sem o resumo da última conferência")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "limpo", full_page=True)
