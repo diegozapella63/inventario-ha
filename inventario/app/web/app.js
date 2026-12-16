@@ -7239,6 +7239,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }
   }
   const diaBr = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
+  // 1.189.2 (o dono, com o print da seção: «Revisar espaçamentos»): o Em qual lista? como um campo (o título a 7 px das
+  // escolhas) e as listas em botões do padrão (a borda, 50 px, o raio e a cor dos outros botões da ficha), duas por linha
   function comprasHtml(it) {
     const st = COMPRAS.id === it.id ? COMPRAS.st : null;
     if (!st) return `<p class="muted">Carregando…</p>`;
@@ -7258,8 +7260,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ${rep
           ? `<button type="button" class="btn" data-act="compra-fazer" data-acao="tirar_repor" data-id="${esc(it.id)}">${ic("close")}Tirar reposição</button>`
           : durNum(it.dur) ? `<button type="button" class="btn" data-act="compra-fazer" data-acao="repor" data-id="${esc(it.id)}">${ic("clock")}Repor a cada ${esc(durText(it.dur))}</button>` : ""}</div>
-      ${st.escolher && !c.na_lista && (c.listas || []).length > 1 ? `<div class="sub-box clistas"><p class="muted">${ic("checks", "sm")}Em qual lista?</p>
-        <div class="chips grid">${c.listas.map((n) => `<button type="button" class="chip" data-act="compra-fazer" data-acao="lista" data-lista="${esc(n)}" data-id="${esc(it.id)}">${esc(n)}</button>`).join("")}</div></div>` : ""}`;
+      ${st.escolher && !c.na_lista && (c.listas || []).length > 1 ? `<div class="sub-box clistas"><div class="field"><span class="lbl" id="clistas-t">${oti("checks")}Em qual lista?</span>
+        <div class="clistas-b" role="group" aria-labelledby="clistas-t">${c.listas.map((n) => `<button type="button" class="btn" data-act="compra-fazer" data-acao="lista" data-lista="${esc(n)}" data-id="${esc(it.id)}">${ic("cart")}${esc(n)}</button>`).join("")}</div></div></div>` : ""}`;
   }
   function paintCompras(it) {
     const el = sheet && sheet.itemId === it.id ? $('[data-slot="compras-lista"]', sheet.dlg) : null;

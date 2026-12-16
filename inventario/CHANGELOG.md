@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.189.2
+
+- **Compras no EconomIA**, na janela de um consumível: o **Em qual lista?** não fica mais colado nas listas, e cada lista é um botão como os outros da janela, com a borda, o mesmo tamanho e o texto legível. A caixa fica à mesma distância dos botões que a lista de cima.
+
 ## 1.189.1
 
 - **Relatório**: a tela, a linha do Mais e o PDF se chamam só **Relatório**, como na barra lateral (antes, **Relatório do inventário**).

@@ -2044,8 +2044,13 @@ a.tipo .tv { font: 600 15px/1.2 var(--font-c); margin-top: 6px; white-space: now
 .cbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .cbtns:empty { display: none; }
 .cbtns .btn { width: 100%; white-space: normal; }
-.clistas { margin-top: 10px; }
-.clistas > p { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+/* 1.189.2 (o dono: «Revisar espaçamentos»): a caixa Em qual lista? a 12 px dos botões, o mesmo vão da lista para os botões;
+   dentro, um campo (o título a 7 px das escolhas) com as listas em botões do padrão, duas por linha, na largura toda */
+.clistas { margin-top: 12px; }
+.clistas > .field { gap: 7px; }
+.clistas-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.clistas-b > .btn { width: 100%; min-width: 0; white-space: normal; }
+.clistas-b > .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 /* 1.87.0: o consumível que já passou do Dura até */
 .irow .iv .ate.fim, .props dd.fim { color: var(--danger, #e5484d); font-weight: 600; }
 

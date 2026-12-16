@@ -11,10 +11,32 @@ from http.server import ThreadingHTTPServer
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "integration"))
 from test_economia import CHAVE, EconomiaFalso  # noqa: E402  o mesmo EconomIA de mentira dos testes do servidor
 
-from e2e_lib import OVERFLOW, main  # noqa: E402
+from e2e_lib import OVERFLOW, SIZES, main  # noqa: E402
+
+SIZES["c390"] = (390, 844, True)  # o celular do dono
 
 LINHAS = "[...document.querySelectorAll('dialog.sheet .icompras .clist li')].map(li => [li.querySelector('b').textContent, li.querySelector('span').textContent])"
 BOTOES = "[...document.querySelectorAll('dialog.sheet .icompras .cbtns .btn')].map(b => b.textContent.trim())"
+# 1.189.2 (o dono, com o print da seção a 390 px: «Revisar espaçamentos»): os vãos da seção Compras no EconomIA, os das
+# outras seções da ficha (Trocar de produto, Parecer da IA) e a caixa Em qual lista? com as escolhas em botões do padrão
+VAOS = """(() => {
+  const d = document.querySelector('dialog.sheet'), R = (e) => e.getBoundingClientRect(), vao = (a, b) => Math.round(R(b).top - R(a).bottom);
+  const secao = (h) => [...d.querySelectorAll('.inews > .inews-h')].find((x) => x.textContent.trim() === h);
+  const primeiro = (h) => { let e = h.nextElementSibling; while (e && e.matches('[data-slot]') && e.firstElementChild) e = e.firstElementChild; return e; };
+  const comp = secao('Compras no EconomIA'), lista = d.querySelector('.icompras .clist'), btns = d.querySelector('.icompras .cbtns');
+  const caixa = d.querySelector('.icompras .clistas'), tit = caixa && caixa.querySelector('.lbl'), grade = caixa && caixa.querySelector('.clistas-b');
+  const btn = btns.querySelector('.btn'), esc = grade ? [...grade.querySelectorAll('button')] : [], cs = (e) => getComputedStyle(e);
+  const ant = (s) => { const p = s.closest('.inews').previousElementSibling; return p ? vao(p, s.closest('.inews')) : null; };
+  return {
+    titulo: Object.fromEntries(['Trocar de produto', 'Parecer da IA', 'Compras no EconomIA'].filter(secao).map((h) => [h, vao(secao(h), primeiro(secao(h)))])),
+    entre: Object.fromEntries(['Trocar de produto', 'Parecer da IA', 'Compras no EconomIA'].filter(secao).map((h) => [h, ant(secao(h))])),
+    lista_botoes: vao(lista, btns), botoes_caixa: caixa ? vao(btns, caixa) : null, caixa_titulo: tit ? vao(tit, grade) : null,
+    linhas: [...lista.children].map((li) => Math.round(R(li).height)),
+    escolhas: esc.map((b) => [Math.round(R(b).height), cs(b).borderRadius === cs(btn).borderRadius, cs(b).color === cs(btn).color, cs(b).borderTopWidth, cs(b).borderTopStyle]),
+    lado_a_lado: esc.length > 1 && Math.round(R(esc[0]).top) === Math.round(R(esc[1]).top) && Math.abs(R(esc[0]).width - R(esc[1]).width) < 1,
+    largura: grade ? Math.round(R(esc[esc.length - 1]).right - R(grade).right) : null,
+  };
+})()"""
 
 
 async def body(r, p):
@@ -30,7 +52,7 @@ async def body(r, p):
     creme = r.api("POST", "api/items", {"room": "consumiveis", "name": "Creme de mãos", "dur": 180})["item"]
     casa = next(i for i in r.data()["items"] if i["room"] != "consumiveis")
     b = await r.browser(p)
-    for size, scheme in (("cel", "dark"), ("estreito", "light")):
+    for size, scheme in (("c390", "dark"), ("estreito", "light")):
         EconomiaFalso.estado = {"na_lista": False, "vezes": 2, "ultima": "2026-10-28", "compras": ["2026-10-28", "2026-09-01"], "reposicao": None}
         tag = f"[{size} {scheme}]"
         ctx, pg = await r.page(b, size, scheme)
@@ -71,12 +93,20 @@ async def body(r, p):
         r.eq((await pg.evaluate(LINHAS))[0], ["Lista de compras", "Fora da lista · Creme de mãos Nivea 50 g"], f"{tag} o item parecido, com o nome dele")
         r.eq(await pg.locator("dialog.sheet .clistas").count(), 0, f"{tag} as listas só depois do toque")
         await pg.locator("dialog.sheet .icompras .cbtns .btn", has_text="Pôr na lista").click()
-        await pg.wait_for_selector("dialog.sheet .clistas .chip")
-        r.eq(await pg.locator("dialog.sheet .clistas .chip").all_inner_texts(), ["Mercado", "Farmácia"], f"{tag} Em qual lista?")
+        await pg.wait_for_selector("dialog.sheet .clistas .btn")
+        r.eq(await pg.locator("dialog.sheet .clistas .btn").all_inner_texts(), ["Mercado", "Farmácia"], f"{tag} Em qual lista?")
         r.check(await pg.evaluate(OVERFLOW), f"{tag} as listas sem rolagem para o lado")
         await pg.locator("dialog.sheet .clistas").scroll_into_view_if_needed()
         await r.shot(pg, f"listas-{size}-{scheme}")
-        await pg.locator("dialog.sheet .clistas .chip", has_text="Farmácia").click()
+        v = await pg.evaluate(VAOS)
+        r.eq(v["titulo"]["Compras no EconomIA"], v["titulo"]["Parecer da IA"], f"{tag} 1.189.2: do título para o texto, como no Parecer da IA ({v['titulo']})")
+        r.eq(set(v["entre"].values()), {20}, f"{tag} 1.189.2: o mesmo vão entre as seções da ficha ({v['entre']})")
+        r.eq((v["lista_botoes"], v["botoes_caixa"]), (v["titulo"]["Trocar de produto"],) * 2,
+             f"{tag} 1.189.2: entre os blocos da seção, o vão do título para os botões do Trocar de produto (12 px)")
+        r.eq(v["caixa_titulo"], 7, f"{tag} 1.189.2: o Em qual lista? a 7 px das escolhas (antes, colado)")
+        r.eq(v["escolhas"], [[50, True, True, "1px", "solid"]] * 2, f"{tag} 1.189.2: as escolhas com a borda, 50 px, o raio e a cor do Pôr na lista")
+        r.eq((v["lado_a_lado"], v["largura"]), (True, 0), f"{tag} 1.189.2: lado a lado, do mesmo tamanho, até a borda da caixa")
+        await pg.locator("dialog.sheet .clistas .btn", has_text="Farmácia").click()
         await pg.locator(".toast", has_text="Pus Creme de mãos na lista.").wait_for(timeout=6000)
         r.eq(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Creme de mãos", "acao": "lista", "lista": "Farmácia"}, f"{tag} a lista escolhida vai")
         r.eq((await pg.evaluate(LINHAS))[0], ["Lista de compras", "Está na lista · Creme de mãos Nivea 50 g"], f"{tag} depois de escolher")
