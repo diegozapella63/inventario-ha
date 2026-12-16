@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.192.0
+
+- **Sensores no Home Assistant**: dois sensores novos, para painéis e automações:
+  - **Consumíveis que já acabaram**, com os que acabam esta semana e o próximo a acabar (com **Usar consumíveis**);
+  - **Garantias que acabam em 30 dias** (com **Controlar garantia**).
+- Os dois não dependem da IA: o cartão **Sensores no Home Assistant** aparece também com a IA desligada.
+- Quando o Home Assistant reinicia, os sensores voltam em até 5 minutos.
+
 ## 1.191.1
 
 - **Pesquisas da IA**: no computador, o **Todos** e o **Os que faltam** ficam da largura do **Limpar**, em todas as abas.

@@ -264,12 +264,14 @@ class Desligado(Base):
                 feito.append(self.target)
                 self.target()
         self.liga(ha_sensors=True, news=True)
-        with mock.patch.object(S.threading, "Thread", Agora), mock.patch.object(S, "remove_sensors") as tira, \
-                mock.patch.object(S, "remove_recall_sensor") as tira_recall, mock.patch.object(S, "publish_usage_sensor"):
+        with mock.patch.object(S.threading, "Thread", Agora), mock.patch.object(S, "remove_usage_sensor") as tira_uso, \
+                mock.patch.object(S, "remove_recall_sensor") as tira_recall, mock.patch.object(S, "publish_usage_sensor") as uso, \
+                mock.patch.object(S, "publish_mais_sensores") as mais:
             S.aplicar_ajustes({"ai": False})
-            self.assertEqual(tira.call_count, 1, "a IA desligada tira os dois sensores")
+            self.assertEqual((tira_uso.call_count, tira_recall.call_count), (1, 1), "a IA desligada tira os dois sensores dela")
+            self.assertEqual(mais.call_count, 1, "1.192.0: os dos consumíveis e das garantias ficam")
             S.aplicar_ajustes({"ai": True, "news": False})
-            self.assertEqual(tira_recall.call_count, 1, "as novidades desligadas tiram o do recall")
+            self.assertEqual((uso.call_count, tira_recall.call_count), (1, 2), "as novidades desligadas tiram o do recall")
         self.assertEqual(len(feito), 2, "cada mudança, uma vez")
 
 

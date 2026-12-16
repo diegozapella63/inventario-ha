@@ -505,23 +505,30 @@ class RotasDeConfiguracao(UnitBase):
         self.store.settings["ha_sensors"] = True
         self.assertIs(self.alvo_do_sensor({"ha_sensors": False}), S.remove_sensors)
 
-    def test_ia_desligada_retira_o_sensor_mesmo_com_sensores_ligados(self):
+    def test_ia_desligada_com_sensores_ligados_manda_de_novo(self):
+        # 1.192.0: os sensores dos consumíveis e das garantias não dependem da IA; o publish_sensors tira os dois dela
         self.store.settings["ha_sensors"] = True
-        self.assertIs(self.alvo_do_sensor({"ai": False}), S.remove_sensors)
+        self.assertIs(self.alvo_do_sensor({"ai": False}), S.publish_sensors)
 
     def test_ia_religada_com_sensores_ligados_publica_o_sensor(self):
         self.store.settings.update(ha_sensors=True, ai=False)
         self.assertIs(self.alvo_do_sensor({"ai": True}), S.publish_sensors)
 
-    def test_sensores_ligados_com_ia_desligada_nao_publicam(self):
+    def test_sensores_ligados_com_ia_desligada_publicam_os_que_nao_sao_dela(self):
         self.store.settings["ai"] = False
-        self.assertIs(self.alvo_do_sensor({"ha_sensors": True}), S.remove_sensors)
+        self.assertIs(self.alvo_do_sensor({"ha_sensors": True}), S.publish_sensors)
 
     # 1.55.0: as Novidades e os Bens mudam o sensor do recall
     def test_novidades_e_bens_republicam_os_sensores(self):
         self.store.settings["ha_sensors"] = True
         self.assertIs(self.alvo_do_sensor({"news": False}), S.publish_sensors)
         self.assertIs(self.alvo_do_sensor({"bens": False}), S.publish_sensors)
+
+    # 1.192.0: os consumíveis, os consumíveis por cômodo e a garantia mudam os sensores novos
+    def test_consumiveis_e_garantia_republicam_os_sensores(self):
+        self.store.settings["ha_sensors"] = True
+        for k in ("consumiveis", "cons_comodo", "garantia"):
+            self.assertIs(self.alvo_do_sensor({k: True}), S.publish_sensors, k)
 
     def test_outras_opcoes_nao_mexem_no_sensor(self):
         self.assertIsNone(self.alvo_do_sensor({"zones": True, "ai_entity": GOOGLE, "voice_stt": "stt.faster_whisper"}))

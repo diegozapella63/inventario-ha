@@ -48,6 +48,9 @@ def reset_store():
     server.WEB_JOBS.clear()
     server._usage_sensor.update(day=None, checked=0.0)
     server._recall_sensor.update(sig=None, at=0.0)
+    for st in server._mais_sensores.values():  # 1.192.0: os consumíveis e as garantias
+        st.update(sig=None, at=0.0)
+    server._volta_sensores.update(limpo=False, sem_ia=False, visto=0.0)
     server.CONEXAO = server.Conexao()
     server.CORRERIA = server.correria_conexao()
 

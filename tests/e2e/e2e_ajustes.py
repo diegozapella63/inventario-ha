@@ -13,6 +13,7 @@ CHECKED = "document.querySelector('[data-input=accent]:checked').value"
 
 SENSOR = "sensor.inventaria_ia_hoje"
 RECALL = "binary_sensor.inventaria_recall"
+GARANTIAS = "sensor.inventaria_garantias_30_dias"
 
 
 async def tab(pg, k):
@@ -119,25 +120,33 @@ async def body(r, p):
     r.check("binary_sensor.inventaria_recall" in await pg.text_content("#p-sensors"), "o cartão diz o sensor do recall")
     # 1.61.1: como no ResolvIA, cada sensor numa linha, no quadro embaixo de Criar sensores
     linhas = await pg.locator("#p-sensors li.sub .sub-box.sensor-list .sensor-row code").all_inner_texts()
-    r.eq(linhas, ["sensor.inventaria_ia_hoje", "binary_sensor.inventaria_recall"], "os sensores no quadro embaixo da chave")
+    r.eq(linhas, ["sensor.inventaria_ia_hoje", "binary_sensor.inventaria_recall", GARANTIAS], "os sensores no quadro embaixo da chave")
+    # 1.192.0 (sensores.md, SE-IN2): o das garantias, com o Controlar garantia (uma casa de antes, sem a chave gravada, fica ligada)
+    for _ in range(30):
+        if ha.state(GARANTIAS):
+            break
+        time.sleep(0.2)
+    g = ha.state(GARANTIAS)
+    r.check(g is not None and str(g["state"]) == "0" and g["attributes"]["unit_of_measurement"] == "garantias", f"o das garantias criado ({g and g['state']})")
     # 1.186.0: sem o texto de cima; a frase da chave diz para que servem, e o do uso fala em pedidos e limite
     r.eq([await pg.locator("#p-sensors > .lead").count(), " ".join((await pg.text_content("#p-sensors .ot > span")).split())],
          [0, "O que o InventarIA acompanha aparece no Home Assistant, para usar em painéis e automações."], "Sensores: a frase da chave, sem o texto de cima")
     r.eq((await pg.locator("#p-sensors .sensor-row span").first.text_content()).strip(), "pedidos à IA hoje, com erros, limite e tokens estimados", "o sensor do uso da IA")
     await pg.click('label.switch:has([data-input="sensors-on"])')
     await pg.locator(".toast", has_text="Sensores desligados").wait_for(timeout=8000)
-    for _ in range(30):  # espera os dois saírem (o do recall pode sair um pouco depois)
-        if ha.state(SENSOR) is None and ha.state(RECALL) is None:
+    for _ in range(30):  # espera os três saírem (o do recall pode sair um pouco depois)
+        if ha.state(SENSOR) is None and ha.state(RECALL) is None and ha.state(GARANTIAS) is None:
             break
         time.sleep(0.2)
-    r.check(ha.state(SENSOR) is None and ha.state(RECALL) is None, "desligar tira os sensores do Home Assistant")
+    r.check(ha.state(SENSOR) is None and ha.state(RECALL) is None and ha.state(GARANTIAS) is None, "desligar tira os sensores do Home Assistant")
 
     # Usar IA desligada: some o que usa IA, e o Falar junto
     await pg.click('label.switch:has([data-input="ai-on"])')
     await pg.locator(".toast", has_text="IA desligada").wait_for(timeout=8000)
     r.check(r.data()["settings"]["ai"] is False, "Usar IA desligada fica gravada")
-    for sel, label in (("[data-input=ai-entity]", "IA para ler fotos e PDFs"), ("#p-usage", "Uso da IA"), ("#p-sensors", "Sensores"), ('[data-act="catalog"]', "Catalogar no alto")):
+    for sel, label in (("[data-input=ai-entity]", "IA para ler fotos e PDFs"), ("#p-usage", "Uso da IA"), ('[data-act="catalog"]', "Catalogar no alto")):
         r.eq(await pg.locator(sel).count(), 0, f"IA desligada: sem {label}")
+    r.eq(await pg.locator("#p-sensors").count(), 1, "1.192.0: IA desligada, o cartão Sensores fica pelo das garantias")
     r.eq(await pg.locator("#p-voice").count(), 0, "IA desligada: sem o Falar")
     r.check("A IA lê fotos, cataloga os itens, pesquisa na internet e conversa com você." in await pg.text_content("#p-ai"), "e diz o que a IA faz, sem «Desligado»")
     await r.shot(pg, "ia-desligada", full_page=True)

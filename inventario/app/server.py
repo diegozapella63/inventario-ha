@@ -3430,49 +3430,189 @@ def remove_recall_sensor():
         pass  # já não existia
 
 
+# -- 1.192.0 (a revisão _revisao/sensores.md; o dono: «pode seguir em todas sim»): SE-IN1, os consumíveis que já acabaram
+# (com Usar consumíveis), e SE-IN2, as garantias que acabam em 30 dias (com Controlar garantia e os itens da casa ou os bens).
+# O nome de cada um é o id do indicadores (graficos.itens) e a conta é a dos Gráficos (o grupo «Já acabou» do vence_grupo; as
+# garantias de 0 a 30 dias). Não dependem da IA. Mandados quando mudam e a cada 15 minutos, como o do recall.
+CONS_SENSOR = "sensor.inventaria_consumiveis_acabaram"
+GAR_SENSOR = "sensor.inventaria_garantias_30_dias"
+SENSOR_ITENS = 30  # até 30 em cada sensor, o formato da família
+_mais_sensores = {CONS_SENSOR: {"sig": None, "at": 0.0}, GAR_SENSOR: {"sig": None, "at": 0.0}}
+
+
+def consumiveis_state(hoje=None) -> dict | None:
+    """O sensor dos consumíveis que já acabaram (os arquivados ficam de fora): o número no estado; itens (nome, cômodo onde se
+    usa, com Consumíveis por cômodo, e desde quando acabou), o que acabou há mais tempo primeiro; esta_semana, os nomes dos
+    que acabam até o domingo; proximo e proximo_em, o próximo a acabar. None com Usar consumíveis desligado."""
+    if not consumiveis_enabled():
+        return None
+    hoje = hoje or news_today()
+    with STORE.lock:
+        room = STORE.consumiveis_room()
+        cons = [i for i in STORE.data.get("items") or [] if room and i.get("room") == room["id"] and not i.get("archived")]
+        com = sorted(((it, f) for it in cons for f in [dur_until(it)] if f), key=lambda x: (x[1], fold(x[0].get("name") or "")))
+        acabou = [{"nome": it.get("name") or "", "comodo": ", ".join(r.get("name") or "" for r in used_in(it) if r), "desde": f}
+                  for it, f in com if graficos.vence_grupo(f, hoje) == "acabou"]
+    semana = [it.get("name") or "" for it, f in com if graficos.vence_grupo(f, hoje) == "esta_semana"]
+    prox = next(((it, f) for it, f in com if f >= hoje.isoformat()), None)
+    return {"state": len(acabou), "attributes": {
+        "friendly_name": "InventarIA: consumíveis que já acabaram", "icon": "mdi:cart-remove" if acabou else "mdi:cart-check",
+        "unit_of_measurement": "consumíveis", "state_class": "measurement",
+        "itens": acabou[:SENSOR_ITENS], "esta_semana": semana[:SENSOR_ITENS],
+        "proximo": prox[0].get("name") or "" if prox else None, "proximo_em": prox[1] if prox else None}}
+
+
+def garantias_state(hoje=None) -> dict | None:
+    """O sensor das garantias que acabam nos próximos 30 dias (de hoje, 0, a 30 dias; graficos.GAR_LOGO), dos itens da casa e
+    dos bens que aparecem: o número no estado; itens (nome, cômodo, até quando e quantos dias faltam), a que acaba primeiro
+    antes. None com Controlar garantia desligado ou sem os itens da casa e os bens."""
+    if not garantia_enabled() or not (itens_enabled() or bens_enabled()):
+        return None
+    hoje = hoje or news_today()
+    with STORE.lock:
+        rooms, items = visible_data(consumiveis=False)
+        sala = {r["id"]: r.get("name") or "" for r in rooms}
+        com = sorted(((it, n) for it in items for n in [warranty_days(it, hoje)] if n is not None and 0 <= n <= graficos.GAR_LOGO),
+                     key=lambda x: (x[1], fold(x[0].get("name") or "")))
+        linhas = [{"nome": it.get("name") or "", "comodo": sala.get(it.get("room"), ""), "ate": str(it.get("warranty"))[:10], "dias": n}
+                  for it, n in com]
+    return {"state": len(linhas), "attributes": {
+        "friendly_name": "InventarIA: garantias que acabam em 30 dias", "icon": "mdi:shield-alert-outline" if linhas else "mdi:shield-check-outline",
+        "unit_of_measurement": "garantias", "state_class": "measurement", "itens": linhas[:SENSOR_ITENS]}}
+
+
+MAIS_SENSORES = ((CONS_SENSOR, consumiveis_state), (GAR_SENSOR, garantias_state))
+
+
+def _tirar_sensor(ent: str):
+    if not SUPERVISOR_TOKEN or AI_MOCK:
+        return
+    try:
+        ha_request("DELETE", "/states/" + ent, timeout=10)
+    except ApiError:
+        pass  # já não existia
+
+
+def publish_mais_sensores(force: bool = False):
+    """Os sensores que não dependem da IA: manda o que mudou (ou, com force, todos) e, de 15 em 15 minutos, de novo; o que
+    tem o recurso desligado sai (com force, sempre; senão, só se tinha ido)."""
+    if not SUPERVISOR_TOKEN or AI_MOCK or not sensors_enabled():
+        return
+    for ent, estado in MAIS_SENSORES:
+        st = _mais_sensores[ent]
+        body = estado()
+        if body is None:
+            if force or st["sig"] is not None:
+                st.update(sig=None, at=0.0)
+                _tirar_sensor(ent)
+            continue
+        sig = json.dumps(body, sort_keys=True)
+        if not force and sig == st["sig"] and time.time() - st["at"] < 900:
+            continue
+        try:
+            ha_request("POST", "/states/" + ent, body, timeout=10)
+            st.update(sig=sig, at=time.time())
+        except ApiError as e:
+            if st["sig"] is not None:
+                log.info("sensor %s: %s", ent, e.msg)
+            st["sig"] = None
+
+
+def remove_mais_sensores():
+    for ent, _estado in MAIS_SENSORES:
+        _mais_sensores[ent].update(sig=None, at=0.0)
+        _tirar_sensor(ent)
+
+
 def publish_sensors():
-    """Sensores ligados (com a IA): o do uso da IA e o do recall (este só com as Novidades ligadas)."""
-    publish_usage_sensor()
-    if news_enabled():
+    """Sensores ligados: cada um com o recurso dele (o de IA com o Usar IA; o do recall com a IA e as Novidades; o dos
+    consumíveis com Usar consumíveis; o das garantias com Controlar garantia); o que tem o recurso desligado sai."""
+    if ai_enabled():
+        publish_usage_sensor()
+    else:
+        remove_usage_sensor()
+    if ai_enabled() and news_enabled():
         publish_recall_sensor(force=True)
     else:
         remove_recall_sensor()
+    publish_mais_sensores(force=True)
 
 
 def remove_sensors():
     remove_usage_sensor()
     remove_recall_sensor()
+    remove_mais_sensores()
+
+
+# 1.192.0 (sensores.md, SE-VA2, como o rodada_sensores do CorrerIA 1.138.0): o Home Assistant que reinicia esquece os
+# sensores mandados pela API; a cada 5 minutos, o primeiro dos mandados (em ordem alfabética) sumido (404) manda todos de
+# novo na hora, sem esperar os 15 minutos
+SENSORES_CONFERIR = 300
+_volta_sensores = {"limpo": False, "sem_ia": False, "visto": 0.0}
+
+
+def sensores_mandados() -> list[str]:
+    """Os sensores que o app mandou e que o Home Assistant deve ter agora, em ordem alfabética."""
+    pub = [ent for ent, st in _mais_sensores.items() if st["sig"] is not None]
+    if _recall_sensor["sig"] is not None:
+        pub.append(RECALL_SENSOR)
+    if _usage_sensor["day"] is not None:
+        pub.append(USAGE_SENSOR)
+    return sorted(pub)
+
+
+def sumiu_do_home_assistant(ent: str) -> bool:
+    """True quando o Home Assistant responde que o sensor não existe (404); fora do ar ou outro erro, False."""
+    try:
+        ha_request("GET", "/states/" + ent, timeout=10)
+    except ApiError as e:
+        return e.status == 502 and ("404" in e.msg or "not found" in e.msg.lower())
+    return False
+
+
+def sensores_volta(agora=None):
+    """Uma volta do laço (a cada minuto): sem a opção, tira os sensores uma vez (os que ficaram de quando estava ligada, e
+    os que as versões 1.9 e 1.10 criavam sem perguntar); sem a IA, tira uma vez os dois dela; com a opção, confere se o
+    Home Assistant reiniciou, manda o que mudou e zera o de IA na virada do dia."""
+    if not SUPERVISOR_TOKEN or AI_MOCK:
+        return
+    if not sensors_enabled():
+        if not _volta_sensores["limpo"]:
+            _volta_sensores["limpo"] = True
+            remove_sensors()
+        return
+    _volta_sensores["limpo"] = False
+    agora = agora or time.time()
+    if agora - _volta_sensores["visto"] >= SENSORES_CONFERIR:
+        _volta_sensores["visto"] = agora
+        pub = sensores_mandados()
+        if pub and sumiu_do_home_assistant(pub[0]):
+            publish_sensors()
+            return
+    if ai_enabled():
+        _volta_sensores["sem_ia"] = False
+        if news_enabled():
+            publish_recall_sensor()
+        elif _recall_sensor["sig"] is not None:
+            remove_recall_sensor()
+        if _usage_sensor["day"] != usage_day():
+            publish_usage_sensor()
+    elif not _volta_sensores["sem_ia"]:
+        _volta_sensores["sem_ia"] = True
+        remove_usage_sensor()
+        remove_recall_sensor()
+    publish_mais_sensores()
 
 
 def usage_sensor_loop():
-    """Zera o sensor na virada do dia e o devolve quando o Home Assistant reinicia (estados da API não ficam salvos lá)."""
-    cleaned = False
+    """Os sensores a cada minuto (sensores_volta): o que mudou, a virada do dia e a volta depois de o Home Assistant
+    reiniciar (estados da API não ficam salvos lá)."""
     while True:
         time.sleep(60)
-        if not SUPERVISOR_TOKEN or AI_MOCK:
-            continue
-        if not sensors_enabled() or not ai_enabled():
-            if not cleaned:  # as versões 1.9 e 1.10 criavam o sensor sem perguntar: tira uma vez
-                cleaned = True
-                remove_sensors()
-            continue
-        cleaned = False
         try:
-            if news_enabled():
-                publish_recall_sensor()
-            elif _recall_sensor["sig"] is not None:
-                remove_recall_sensor()
-            if _usage_sensor["day"] != usage_day():
-                publish_usage_sensor()
-            elif time.time() - _usage_sensor["checked"] > 300:
-                _usage_sensor["checked"] = time.time()
-                try:
-                    ha_request("GET", "/states/" + USAGE_SENSOR, timeout=10)
-                except ApiError as e:
-                    if "404" in e.msg or "not found" in e.msg.lower() or "Entity not found" in e.msg:
-                        publish_usage_sensor()
+            sensores_volta()
         except Exception:  # noqa: BLE001
-            log.exception("sensor de uso da IA")
+            log.exception("sensores")
 
 
 def ai_status():
@@ -8713,8 +8853,9 @@ def aplicar_ajustes(body) -> dict:
     # grava ou apaga share/inventario/correria.json na hora (1.139.0: os novos; 1.176.0: o App do computador; 1.179.5: o recursos)
     if upd.keys() & {"correria", "itens", "bens", "consumiveis", "news", "news_pc", "ai", "deprec", "zones", "garantia", "anexos"}:
         correria_publicar()
-    if "ha_sensors" in upd or "ai" in upd or "news" in upd or "bens" in upd or "itens" in upd:  # cria ou tira os sensores na hora
-        threading.Thread(target=publish_sensors if sensors_enabled() and ai_enabled() else remove_sensors, daemon=True).start()
+    # cria ou tira os sensores na hora (1.192.0: os consumíveis e as garantias, que não dependem da IA)
+    if upd.keys() & {"ha_sensors", "ai", "news", "bens", "itens", "consumiveis", "cons_comodo", "garantia"}:
+        threading.Thread(target=publish_sensors if sensors_enabled() else remove_sensors, daemon=True).start()
     return STORE.settings
 
 

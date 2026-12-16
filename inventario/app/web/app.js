@@ -5081,6 +5081,15 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // «Sim, todos», na revisão das configurações): sem o GerencIA compartilhar a depreciação, o cartão fica, com o porquê no
     // lugar da chave (antes, ele sumia calado)
     const taxas = !!(S.gerencia && S.gerencia.taxas), semGer = (S.motivos || {}).valor_hoje;
+    const sensores = [
+      // 1.116.1 (o PADROES.md: sem a IA, some tudo o que é dela): o sensor de IA só com o Usar IA ligado
+      ...(on ? [["sensor.inventaria_ia_hoje", "pedidos à IA hoje, com erros, limite e tokens estimados"]] : []),
+      ...(newsOn() ? [["binary_sensor.inventaria_recall", "ligado com um recall nas Novidades"]] : []),
+      // 1.192.0 (sensores.md, SE-IN1 e SE-IN2): sem depender da IA, cada um com a chave do seu recurso; com algum sensor, o
+      // cartão aparece também com a IA desligada
+      ...(consOn() ? [["sensor.inventaria_consumiveis_acabaram", "consumíveis que já acabaram e os que acabam esta semana"]] : []),
+      ...(garOn() ? [["sensor.inventaria_garantias_30_dias", "garantias que acabam nos próximos 30 dias"]] : []),
+    ];
     return `
     ${taxas || semGer ? `<section class="panel" id="p-gerencia">
       <h2>${secIc("wallet")}GerencIA</h2>
@@ -5124,16 +5133,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <h2>${secIc("search")}Manual e recall</h2>
       <p class="lead">A IA do CorrerIA procura na internet e mostra as fontes.</p>
       <div data-slot="busca-panel">${buscaPanel()}</div>
-    </section>
-    <section class="panel" id="p-sensors">
+    </section>` : ""}
+    ${sensores.length ? `<section class="panel" id="p-sensors">
       <h2>${secIc("gauge")}Sensores no Home Assistant</h2>
       <ul class="opts"><li${sensorsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="sensors-h">${oti("gauge")}Criar sensores</b><span>O que o InventarIA acompanha aparece no Home Assistant, para usar em painéis e automações.</span></div>
         <div class="oa">${switchHtml("sensors-on", sensorsOn(), "sensors-h")}</div></li>
-        ${sensorsOn() ? `<li class="sub"><div class="sub-box sensor-list">${[
-          // 1.116.1 (o PADROES.md: sem a IA, some tudo o que é dela): o sensor de IA só com o Usar IA ligado
-          ...(aiOn() ? [["sensor.inventaria_ia_hoje", "pedidos à IA hoje, com erros, limite e tokens estimados"]] : []),
-          ...(newsOn() ? [["binary_sensor.inventaria_recall", "ligado com um recall nas Novidades"]] : []),
-        ].map(([e, o]) => `<div class="sensor-row"><code>${e}</code><span>${o}</span></div>`).join("")}</div></li>` : ""}</ul>
+        ${sensorsOn() ? `<li class="sub"><div class="sub-box sensor-list">${sensores.map(([e, o]) => `<div class="sensor-row"><code>${e}</code><span>${o}</span></div>`).join("")}</div></li>` : ""}</ul>
     </section>` : ""}
 `;
   }

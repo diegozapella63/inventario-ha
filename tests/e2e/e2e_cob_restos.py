@@ -84,12 +84,16 @@ async def body(r, p):
 
     # -- os sensores e o aviso das Novidades com as Novidades desligadas, a hora fora da lista, ninguém escolhido
     r.eq(await js("""const res = [];
-        Object.assign(T.S.settings, { ha_sensors: true, ai: true, news: false }); T.derive();
+        Object.assign(T.S.settings, { ha_sensors: true, ai: true, news: false, garantia: false }); T.derive();
         res.push((await vai('#/config', 600)).includes('Sensores no Home Assistant'), document.querySelectorAll('.sensor-row').length);
+        // 1.192.0: sem a IA, sem os consumíveis e sem a garantia, nenhum sensor: o cartão some
+        Object.assign(T.S.settings, { ai: false }); T.derive();
+        res.push((await vai('#/config', 600)).includes('Sensores no Home Assistant'));
+        Object.assign(T.S.settings, { ai: true, garantia: true }); T.derive();
         Object.assign(T.S.settings, { ai: true, news: true, news_hora: '10:15', news_para: undefined, news_aviso: true, news_every: 7 }); T.derive();
         const t = await vai('#/config/opcoes', 600); res.push(t.includes('10:15'));
         volta(); await vai('#/');
-        return res"""), [True, 1, True], "os sensores e o aviso das Novidades com o que vem faltando")
+        return res"""), [True, 1, False, True], "os sensores e o aviso das Novidades com o que vem faltando")
 
     # -- o movimento reduzido do aparelho e a tela sem animação: a troca de tela sem o deslizar
     await pg.emulate_media(reduced_motion="reduce")

@@ -449,3 +449,29 @@ de mercado, recalls, manuais e parecer"): a partir de 1000 px, o `.opts .oa.lote
 dos Equipamentos, antes da primeira conferência, dizia «Toque em Conferir novidades», o botão de antes: agora «Toque em Os
 que faltam». Testes: o `e2e_campos` mede, no computador, o par e o Limpar de cada aba aberta (280 px); o
 `test_u_tela_1191` confere a regra; o `e2e_novidades_todos`, a frase.
+
+1.192.0, os sensores (a revisão `_revisao/sensores.md`; o dono: «pode seguir em todas sim»; depois, «pode passar a dos
+sensores, para fazer nos apps que faltam»). SE-IN1: `sensor.inventaria_consumiveis_acabaram` (unidade `consumíveis`,
+`state_class: measurement`; o nome é o id `consumiveis_acabaram` do indicadores): os consumíveis não arquivados com o Dura
+até (`dur_until`) no grupo «acabou» do `graficos.vence_grupo` (a mesma conta do Gráfico e do indicadores), com `itens`
+(`nome`, `comodo` pelo `used_in` com Consumíveis por cômodo, `desde`), `esta_semana` (os nomes do grupo «esta_semana»),
+`proximo` e `proximo_em`; só com Usar consumíveis (`consumiveis_state`). SE-IN2: `sensor.inventaria_garantias_30_dias`
+(unidade `garantias`, `measurement`; o id `garantias_30_dias`): os itens da casa e os bens do `visible_data(consumiveis=False)`
+com o `warranty_days` de 0 a `graficos.GAR_LOGO`, com `itens` (`nome`, `comodo`, `ate`, `dias`); só com Controlar garantia
+e os itens ou os bens (`garantias_state`). Os dois, até 30 itens (`SENSOR_ITENS`), não dependem da IA: o
+`publish_mais_sensores` (o `MAIS_SENSORES`, o `_mais_sensores` com o `sig` e o `at`) manda quando muda e a cada 15
+minutos, e tira o do recurso desligado (com `force`, sempre; senão, só o que tinha ido); `remove_mais_sensores` tira os
+dois. O `publish_sensors` manda cada um com o recurso dele (o de IA e o do recall saem sem o Usar IA, em vez de todos),
+e o `aplicar_ajustes` chama o `publish_sensors` com o Criar sensores ligado também ao mudar `consumiveis`, `cons_comodo` e
+`garantia`. Na tela, o `moreIntegrations` monta a lista `sensores` antes e o cartão `#p-sensors` saiu de dentro do bloco
+da IA: aparece com algum sensor na lista (sem a IA, os consumíveis e a garantia, some). SE-VA2, como o
+`rodada_sensores` do CorrerIA 1.138.0: o laço de cada minuto virou o `sensores_volta(agora)` (o `usage_sensor_loop` só o
+chama), que a cada `SENSORES_CONFERIR` (5 minutos) faz um GET no primeiro dos `sensores_mandados()` (em ordem
+alfabética) e, com 404 (`sumiu_do_home_assistant`), manda todos de novo (`publish_sensors`); sem a opção, tira todos uma
+vez (`_volta_sensores["limpo"]`), e sem a IA, os dois dela uma vez (`sem_ia`). SE-VA3 não mudou nada: os nomes já eram
+«InventarIA: …». O `DOCS.md` ganhou a seção **Sensores para painéis e automações** (os quatro, a volta depois do
+reinício e um exemplo com Ana chegando ao mercado), e o README, a linha dos sensores. Testes: `test_u_sensores_casa.py`
+(os dois estados, a mesma conta do indicadores, o cômodo, os 30 itens, o publicar e o tirar, a volta depois do reinício,
+o laço), o `test_u_ia_config` e o `test_u_chaves` (a IA desligada manda de novo em vez de tirar todos) e os visuais
+`e2e_ajustes` (o das garantias na lista e no Home Assistant; o cartão fica sem a IA) e `e2e_cob_restos` (o cartão some
+sem nenhum sensor).

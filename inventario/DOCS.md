@@ -136,9 +136,37 @@ Em **Mais › Configurações › Integrações › Uso da IA** (1.186.0: na ord
 
 O Home Assistant não informa tokens nem custo, então o app conta as chamadas e estima os tokens pelo tamanho do texto (uns 4 caracteres por token). Pelo CorrerIA (1.184.0), a chamada aparece como **Claude pelo CorrerIA** ou **Gemini pelo CorrerIA**, com os tokens de verdade e o custo estimado lá (em dólar); o consumo e o custo de todos os apps ficam no **Uso da IA** do CorrerIA, e o limite de cada app, em **Chaves para os apps**. As imagens e a busca na web gastam mais do que essa estimativa. Com as IAs em uso todas pelo CorrerIA, o cartão só diz isso; as notas de cada provedor são só para a IA que o app chama pelo Home Assistant (a de conversar, a de ler fotos e a de pesquisar podem ser de provedores diferentes): o Google AI Studio para o Gemini (o consumo e o limite em Dashboard › Usage; o saldo, em Billing), o Claude Console para o Claude (o saldo dos créditos, em Billing) e platform.openai.com/usage para a OpenAI.
 
-Com **Sensores no Home Assistant** ligado (em **Mais > Configurações > Integrações**; vem desligado), o app cria no Home Assistant o sensor `sensor.inventaria_ia_hoje`, com as chamadas de hoje no estado e os detalhes nos atributos (`erros`, `cota_excedida`, `tokens_texto_estimados`, `imagens`, `por_tipo`, `ultimos_7_dias`, `este_mes` e `ultima_chamada`). Dá para pôr num painel ou numa automação, por exemplo para avisar quando passar de 50 chamadas no dia. O sensor zera na virada do dia; se o Home Assistant reiniciar, ele volta em alguns minutos. Desligando a opção, os sensores saem do Home Assistant na hora.
+## Sensores para painéis e automações
 
-Com as **Novidades** ligadas, o app cria também o `binary_sensor.inventaria_recall`: ligado quando as Novidades acharam um **recall** de um item (os boatos ficam de fora), com `quantidade` e `itens` (o item, o cômodo, o título, a data e a fonte de cada um). Ele muda em até um minuto depois de uma conferência; se o Home Assistant reiniciar, volta em até 15 minutos. Exemplo de automação:
+Com **Criar sensores** ligado (em **Mais › Configurações › Integrações › Sensores no Home Assistant**; vem desligado), o InventarIA publica estes sensores, cada um só com o recurso dele ligado. A lista fica embaixo da chave. Desligando a chave, todos saem do Home Assistant na hora.
+
+- `sensor.inventaria_consumiveis_acabaram` (**InventarIA: consumíveis que já acabaram**, 1.192.0; com **Usar consumíveis**): quantos consumíveis já passaram do **Dura até**, a mesma conta do **O que acaba e quando** dos Gráficos (os arquivados ficam de fora). Unidade `consumíveis`, com o histórico longo do Home Assistant. Atributos: `itens` (até 30, o que acabou há mais tempo primeiro; cada um com `nome`, `comodo`, com **Consumíveis por cômodo**, e `desde`, o dia em que acabou), `esta_semana` (os nomes dos que acabam até domingo), `proximo` e `proximo_em` (o próximo a acabar e o dia);
+- `sensor.inventaria_garantias_30_dias` (**InventarIA: garantias que acabam em 30 dias**, 1.192.0; com **Controlar garantia**): quantas garantias dos itens da casa e dos bens acabam de hoje a 30 dias. Unidade `garantias`, com o histórico longo. Atributo: `itens` (até 30, a que acaba primeiro antes; cada um com `nome`, `comodo`, `ate` e `dias`);
+- `binary_sensor.inventaria_recall` (**InventarIA: recall**; com o **Usar IA** e as **Novidades**): ligado quando as Novidades acharam um **recall** de um item (os boatos ficam de fora), com `quantidade` e `itens` (o item, o cômodo, o título, a data e a fonte de cada um);
+- `sensor.inventaria_ia_hoje` (com o **Usar IA**): as chamadas à IA de hoje no estado e os detalhes nos atributos (`erros`, `cota_excedida`, `tokens_texto_estimados`, `imagens`, `por_tipo`, `ultimos_7_dias`, `este_mes` e `ultima_chamada`). Zera na virada do dia.
+
+Os sensores mudam em até um minuto depois de uma mudança no app e vão de novo a cada 15 minutos. Quando o Home Assistant reinicia, ele esquece os sensores; o InventarIA confere a cada 5 minutos e, se sumiram, manda todos de novo (1.192.0).
+
+Um exemplo de automação: quando Ana chega ao mercado, o celular dela lista os consumíveis que acabaram.
+
+```yaml
+triggers:
+  - trigger: zone
+    entity_id: person.ana
+    zone: zone.mercado
+    event: enter
+conditions:
+  - condition: numeric_state
+    entity_id: sensor.inventaria_consumiveis_acabaram
+    above: 0
+actions:
+  - action: notify.mobile_app_celular_da_ana
+    data:
+      title: "InventarIA · Acabaram"
+      message: "{{ state_attr('sensor.inventaria_consumiveis_acabaram', 'itens') | map(attribute='nome') | join(', ') }}"
+```
+
+E outro, para o recall:
 
 ```yaml
 triggers:
