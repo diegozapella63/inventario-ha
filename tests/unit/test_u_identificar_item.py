@@ -147,8 +147,10 @@ class IdentificarItemUnit(UnitBase):
         self.assertIn('<div class="gal-id"><button type="button" class="btn" data-act="item-identificar"', js)
         self.assertNotIn(".gal-id .btn.tema", css)
         self.assertIn('path === "api/ai/item"', prev)
-        self.assertIn("buscaEscolhaHtml(", js)
-        self.assertIn("ligarBuscaEscolha(dlg)", js)
+        # 1.191.0 (o dono: "essas opções de escolher quais pode tirar fora de todas as abas"): sem as janelas Escolher quais,
+        # sai também a busca dentro delas
+        self.assertNotIn("buscaEscolhaHtml(", js)
+        self.assertNotIn("ligarBuscaEscolha(", js)
         # Relatório: sem a seção dos consumíveis com mostrar_cons=False (1.181.0: o gráfico Consumíveis por categoria saiu; só contava)
         import relatorio
         rooms = [{"id": "sala", "name": "Sala", "code": "SAL", "order": 0}]

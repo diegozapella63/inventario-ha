@@ -6112,6 +6112,8 @@ def _news_batch_run(jid: str):
                 write_json_atomic(NEWS_FILE, d)
         # sozinho, de tempos em tempos: confere de novo o que tem mais tempo que o intervalo (menos um dia de folga)
         fresh = time.time() - (max(1, news_every() - 1) if job.get("auto") else NEWS_FRESH_DAYS) * 86400
+        if job.get("todos"):  # 1.191.0 (o dono: "ou é todos, ou é os que faltam"): o Todos confere de novo também os de há pouco
+            fresh = time.time() + 1
         # os que a IA escolheu e os que a pessoa conferiu (um deixado de fora conferido pela ficha passa a ser conferido também)
         sel = [i for i in cands if (d["triagem"].get(i["id"]) or {}).get("conferir") or i["id"] in d["itens"]]
 
@@ -7255,7 +7257,7 @@ def news_auto_loop():
             log.exception("novidades sozinho")
 
 
-def news_batch_start(auto: bool = False, so: str = "", itens=None) -> dict:
+def news_batch_start(auto: bool = False, so: str = "", itens=None, todos: bool = False) -> dict:
     """A conferência de todos (so ""), só dos equipamentos ("itens") ou só dos apps ("apps", os do celular e os do
     computador); em Recursos ("recursos"), os que faltam ou, com `itens` (ids), os escolhidos. 1.176.0: só dos apps do
     computador ("pc"), todos ou, com `itens`, os escolhidos."""
@@ -7290,7 +7292,8 @@ def news_batch_start(auto: bool = False, so: str = "", itens=None) -> dict:
         if lote_andando("lote"):
             return {"id": lote_andando("lote")}
         WEB_JOBS[jid] = {"stage": "busy", "msg": "Começando…", "results": [], "at": time.time(), "kind": "lote", "auto": auto, "so": so,
-                         "progress": {"feitos": 0, "total": 0, "atual": ""}, **({"itens": itens} if itens is not None else {})}
+                         "progress": {"feitos": 0, "total": 0, "atual": ""}, **({"itens": itens} if itens is not None else {}),
+                         **({"todos": True} if todos and not auto else {})}
     threading.Thread(target=_news_batch_run, args=(jid,), daemon=True).start()
     return {"id": jid}
 
@@ -8463,7 +8466,7 @@ def r_news_clear(h, query):
 
 def r_news_all(h, query):
     body = h.read_body()
-    h.send_json(news_batch_start(so=str(body.get("so") or ""), itens=body.get("itens")), 202)
+    h.send_json(news_batch_start(so=str(body.get("so") or ""), itens=body.get("itens"), todos=body.get("todos") is True), 202)
 
 
 def r_news_people(h, query):

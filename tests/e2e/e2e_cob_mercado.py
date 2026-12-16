@@ -1,6 +1,6 @@
 """Cobertura da tela (PADROES.md, «Toda mudança», item 3): os Preços de mercado (Mais › Pesquisas da IA › Preços de mercado:
-a lista, Os que faltam, Escolher quais, a pesquisa andando, com erro e parada; a janela de um item, o Apagar e o Usar este
-valor), o Preço de mercado na ficha do item e o Identificar com IA (um item da casa, um bem e um consumível; os erros, o nome
+a lista, Os que faltam, 1.191.0: o Todos no lugar do Escolher quais, a pesquisa andando, com erro e parada; a janela de um
+item, o Apagar e o Usar este valor), o Preço de mercado na ficha do item e o Identificar com IA (um item da casa, um bem e um consumível; os erros, o nome
 vazio, o Enter da dica e o Desfazer). 1.187.0: o tools/cobertura.py, certo agora no Windows (o \\r\\n do app.js), mostrou que
 nenhum teste visual passava por eles. Pelo Run.por_dentro (o window.INV_T), com a API trocada por dentro (o window.F: método,
 caminho e resposta; o resto vai ao servidor de teste). Itens e respostas inventados."""
@@ -36,11 +36,12 @@ async def body(r, p):
         return res"""), [True, 4, True, ""], "loadMercAll: o erro e a lista")
     r.eq(await js("""const res = [], j = () => slot('merc-job');
         T.renderMercJob({ stage: 'busy', progress: { feitos: 1, total: 4 } });
-        res.push(j().includes('Pesquisando'), document.querySelector('#view [data-act="merc-faltam"]').disabled, document.querySelector('#view .njob [role="progressbar"]').getAttribute('aria-valuenow'));
+        const inativos = () => ['merc-todos', 'merc-faltam'].map((a) => document.querySelector('#view [data-act="' + a + '"]').disabled).join();
+        res.push(j().includes('Pesquisando'), inativos(), document.querySelector('#view .njob [role="progressbar"]').getAttribute('aria-valuenow'));
         T.renderMercJob({ stage: 'busy', msg: 'Lendo os anúncios' }); res.push(j().includes('Lendo os anúncios'));
         T.renderMercJob({ stage: 'error', msg: 'Sem busca na web' }); res.push(j().includes('Sem busca na web'));
-        T.renderMercJob(null); res.push(j(), document.querySelector('#view [data-act="merc-faltam"]').disabled);
-        return res"""), [True, True, "25", True, True, "", False], "renderMercJob: andando, a mensagem, o erro e nada")
+        T.renderMercJob(null); res.push(j(), inativos());
+        return res"""), [True, "true,true", "25", True, True, "", "false,false"], "renderMercJob: andando (o Todos e o Os que faltam inativos), a mensagem, o erro e nada")
     r.eq(await js("""Flimpa(); const res = [];
         F('POST', '^api/mercado/lote$', { __erro: 'Sem busca' }); await T.startMercLote(null); res.push(ultimo().includes('Sem busca'));
         Flimpa(); F('POST', '^api/mercado/lote$', (b) => { window.LOTE = b; return { id: 'ml' }; }); F('DELETE', '^api/mercado/ml$', {}); F('GET', '^api/mercado/todos$', MERC);
@@ -64,18 +65,16 @@ async def body(r, p):
         return res"""),
          [True, True, None, "1 item pesquisado.", "2 itens pesquisados; 2 não deram.", "Nenhum item pesquisado.", True, True, None, None, True, None],
          "startMercLote e pollMercLote: o erro, andando, os resumos, a rede, fora da aba e Parar")
+    # 1.191.0 (o dono: "ou é todos, ou é os que faltam"): o Todos manda os ids de todos da lista (um por grupo), também os
+    # que já têm preço; sem a lista, só o aviso
     r.eq(await js("""Flimpa(); const res = [];
-        T.mercOv = null; T.escolherMercado(); res.push(!topo() || !topo().querySelector('.par-esc'), ultimo());
-        T.mercOv = MERC; T.escolherMercado(); await dorme(60);
-        const marcadas = () => [...topo().querySelectorAll('.fcheck')].filter((c) => c.checked).length;
-        res.push(marcadas(), topo().querySelector('[data-ok]').textContent.trim());
-        await clica('[data-todos]'); res.push(marcadas()); await clica('[data-todos]'); res.push(marcadas(), topo().querySelector('[data-ok]').disabled);
-        await clica('[data-faltam]'); res.push(marcadas());
-        await clica('[data-x]', 400); res.push(!!topo());
-        F('POST', '^api/mercado/lote$', { id: 'mr' }); F('GET', '^api/mercado/mr$', { stage: 'done', summary: { pesquisados: 2 } }); F('DELETE', '^api/mercado/mr$', {}); F('GET', '^api/mercado/todos$', MERC);
-        T.escolherMercado(); await dorme(60); await clica('[data-ok]', 900); res.push(Fviu('POST api/mercado/lote'));
-        return res"""), [True, "Nenhum item em Eletrônicos, Utilidades ou Veículos.", 2, "Pesquisar 2", 4, 0, True, 2, False, True],
-         "Escolher quais: sem lista, Todos, nenhum, Sem preço, Cancelar e Pesquisar")
+        T.mercOv = null; T.mercJob = null; T.mercTodos(); res.push(ultimo(), Fviu('POST api/mercado/lote'), !topo());
+        F('POST', '^api/mercado/lote$', (b) => { window.LOTE = b; return { id: 'mr' }; }); F('GET', '^api/mercado/mr$', { stage: 'done', summary: { pesquisados: 4 } });
+        F('DELETE', '^api/mercado/mr$', {}); F('GET', '^api/mercado/todos$', MERC);
+        T.mercOv = MERC; T.mercTodos(); await dorme(300);
+        res.push(JSON.stringify([...window.LOTE.itens].sort()) === JSON.stringify(Object.keys(MERC.itens).sort()), Object.keys(window.LOTE).join(), ultimo());
+        return res"""), ["Nenhum item em Eletrônicos, Utilidades ou Veículos.", False, True, True, "itens", "4 itens pesquisados."],
+         "mercTodos: sem lista, o aviso; com ela, os ids de todos, até os que já têm preço")
 
     # -- a janela do preço de um item
     r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(MI.a), sl = () => topo().querySelector('[data-slot="merc"]').textContent;
@@ -120,10 +119,15 @@ async def body(r, p):
         F('POST', '^api/mercado/lote$', { id: 'mt' }); F('GET', '^api/mercado/mt$', { stage: 'busy' }); F('DELETE', '^api/mercado/mt$', {});
         document.querySelector('#view [data-act="merc-faltam"]').click(); await dorme(100); res.push(T.mercJob);
         document.querySelector('#view [data-act="merc-cancel"]').click(); await dorme(100); res.push(T.mercJob);
-        document.querySelector('#view [data-act="merc-escolher"]').click(); await dorme(100); res.push(!!topo().querySelector('.par-esc')); await clica('[data-x]', 400);
+        F('POST', '^api/mercado/lote$', (b) => { window.LOTE = b; return { id: 'mu' }; }); F('GET', '^api/mercado/mu$', { stage: 'busy' }); F('DELETE', '^api/mercado/mu$', {});
+        document.querySelector('#view [data-act="merc-todos"]').click(); await dorme(100); res.push(T.mercJob, (window.LOTE.itens || []).length);
+        document.querySelector('#view [data-act="merc-cancel"]').click(); await dorme(100); res.push(T.mercJob);
         F('GET', 'api/mercado\\\\?item=', { preco_medio: 10 }); document.querySelector('#view [data-act="merc-open"]').click(); await dorme(100);
         res.push(!!topo().querySelector('[data-slot="merc"]')); await clica('[data-x]', 400);
-        return res"""), ["mt", None, True, True], "os botões da tela: Os que faltam, Parar, Escolher quais e um item")
+        const bts = [...document.querySelectorAll('#view #p-merc .oa .btn')].map((b) => { const q = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(q.width), Math.round(q.height), Math.round(q.top)]; });
+        res.push(bts.map((b) => b[0]).join(), bts.length === 2 && bts[0].slice(1).join() === bts[1].slice(1).join());
+        return res"""), ["mt", None, "mu", 4, None, True, "Todos,Os que faltam", True],
+         "os botões da tela: Os que faltam, Parar, Todos (com os ids de todos), Parar e um item; o Todos e o Os que faltam do mesmo tamanho, lado a lado")
 
     # -- o Preço de mercado na ficha do item
     r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(MI.c), sl = () => document.querySelector('dialog[open] [data-slot="item-merc"]').textContent;

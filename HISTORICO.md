@@ -413,3 +413,32 @@ Para pesquisar na internet). `busca_ia()` agora lê o `ai_search` (vazio, o `ai_
 Gemini pelo CorrerIA; uma IA do Home Assistant ali deixa o padrão da central (`busca.ia_padrao`). O `busca_ia` saiu dos
 ajustes (`aplicar_ajustes` não grava mais) e o `buscaPanel` não tem mais a caixa nem o `busca-ia` do `onInput`; a escolhida
 que saiu da lista `buscar.ia` aparece na frase da chave (`b.ia_saiu`, com a classe `motivo`) e a busca responde 409, como antes.
+
+1.191.0 (o dono: "padronizar os botoes, no novidades tem de um tamanho, no buscar recursos de outros"; "na aba recursos
+faltou o todos"; "no novidades faltou o botão somente os que faltam"; "essas opções de escolher quais pode tirar fora de
+todas as abas"; "ou é todos, ou é os que faltam"; "o conferir todos já aparece lá embaixo então esse botão pode sair,
+escolher quais pode sair também"; "essa opção de adicionar e encontrar com IA também existe no apps de celular, colocar
+também nele, e o Novo app não deve ficar em vermelho"; "o nome da aba renomeia para Gostos"; "adicionar foto tira de
+vermelho"; "o acabou em estava na linha de cima sozinho na direita antes, quero assim de novo"; "depreciação dos bens
+bugado, comeu os anos ali"; "no inventaria os cards tão sem bordas"; "botão escolher fotos daqui deixa do lado do campo
+código"): as seis abas das Pesquisas da IA usam o `loteHtml(todos, faltam, parar)` (`app.js`), com o **Todos** (`btn`,
+ícone `checks`) e o **Os que faltam** (`btn primary`), numa grade de duas colunas iguais (`.opts .oa.lote-dois`; a
+partir de 1000 px, 180 px cada). Saíram o `escolherRecursos`, o `escolherPc`, o `escolherPareceres`, o
+`escolherMercado`, o `escolherManual`, o `buscaEscolhaHtml` e o `ligarBuscaEscolha`. Os Todos novos (`newsTodos`,
+`parTodos`, `mercTodos`, `manTodos`) mandam a lista toda; nas Novidades, o `startNewsAll` manda `todos: true`, e o
+`news_batch_start(..., todos)` (`server.py`) guarda o `todos` no job (não no automático): no `_news_batch_run`, com ele,
+nenhum item nem app conta como conferido na semana. O `r_news_all` só aceita `todos` quando é `true`. O `pcBotoes(cel)`
+desenha o **Novo app** (na cor normal, sem a `nova`) e o **Encontrar com IA** nos dois cartões; no celular, o
+`openPcNovo(true)` grava pelo `api/news/apps/adicionar`, com o ícone do celular, e o repetido dá erro na janela. A aba
+Amados e odiados virou **Gostos** (o título, o `aria-label`, a linha do Mais e a ferramenta do CorrerIA). O **Adicionar
+foto** é `btn sm`. Na linha do consumível (`.ilist > li.ia-li.dur-li`), os botões ficam sempre na linha 5, embaixo, e o
+«acabou em» volta para a linha de cima. Na Depreciação, o `desenhaArea` põe uma data a cada 60 px no mínimo e não põe
+uma colada na última. No Relatório, os `.rep-g` e os `.valor-parte` ganharam o fundo, a borda e o canto de 14 px, sem o
+`mosaico` (os vizinhos com a mesma altura). No Editar cômodo, o Escolher fotos foi para a linha do Código (`.re-linha`; no celular, o Nome
+fica na linha toda e o Código divide a de baixo com o Tirar foto e o Escolher fotos).
+A prévia (`preview/preview.js`) também confere de novo com o `todos`. Testes: `tests/unit/test_u_tela_1191.py`,
+`test_u_novidades_todos.py` (o `todos` no job e na rota) e os visuais `e2e_recursos`, `e2e_parecer`,
+`e2e_pareceres_lote`, `e2e_pesq_manuais`, `e2e_cob_mercado`, `e2e_cob_pesq`, `e2e_novidades_apps`,
+`e2e_apps_computador` (o cartão do celular), `e2e_novidades_todos`, `e2e_campos`, `e2e_amei` e
+`e2e_cons_comodo` (o Escolher fotos ao lado do Código, também no celular); o `test_u_identificar_item` confere que a busca
+das janelas Escolher quais saiu junto.

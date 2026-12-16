@@ -1,9 +1,12 @@
 """Apps do computador (1.176.0; o dono: "quero aba com apps do computador, com opção de criar via correria no chat,
 pesquisar em lote, adicionar através de ia, adicionar manualmente"): a opção em Configurações › Opções (desligada de
 início), o Novo app (o nome recusado vazio), o Encontrar com IA (o que já está e o do sistema), o Renomear, o cartão em
-Pesquisas da IA › Novidades ao lado do dos apps do celular, o Conferir todos e o Escolher quais (a conferência em lote,
-só deles), a janela de um app (sem o Acompanhar e o Deixar de fora), o Apagar, em 320 px sem rolar para o lado, e o
-Adicionar pelo CorrerIA (1.179.1, o dono: "Tirar app do computador aqui do menu": o ?novo=app_pc&janela=1 não vale mais)."""
+Pesquisas da IA › Novidades ao lado do dos apps do celular, a janela de um app (sem o Acompanhar e o Deixar de fora), o
+Apagar, em 320 px sem rolar para o lado, e o Adicionar pelo CorrerIA (1.179.1, o dono: "Tirar app do computador aqui do
+menu": o ?novo=app_pc&janela=1 não vale mais). 1.191.0: no cartão, só o Novo app (na cor normal, sem o laranja) e o
+Encontrar com IA (saíram o Conferir todos e o Escolher quais); os apps do computador entram no Os que faltam e no Todos do
+Conferir novidades (o Todos confere de novo os de há pouco); e o cartão Apps do celular ganha o mesmo par (o Novo app grava
+nos apps do celular; o repetido dá o erro)."""
 from e2e_lib import OVERFLOW, TEXTS, main
 
 MOLDURA = """<!doctype html><meta charset="utf-8"><title>Moldura</title>
@@ -46,7 +49,8 @@ async def body(r, p):
     r.eq(await pg.eval_on_selector(f"{DET} > summary", RESUMO), ["inline-flex", "none", "600", "6px", True, 2], "o resumo: a seta, o ícone e o título, na cor do app")
     r.check("Nenhum app do computador ainda." in await pg.text_content(DET), "vazia, diz que não há nenhum")
     r.eq(await pg.evaluate(TEXTS, f"{DET} .pc-acoes button"), ["Novo app", "Encontrar com IA"], "o Novo app e o Encontrar com IA")
-    r.check(await pg.eval_on_selector(f"{DET} [data-act='pc-novo']", "b => b.classList.contains('nova')"), "o Novo app em laranja")
+    # 1.191.0 (o dono: "o Novo app não deve ficar em vermelho, deixa na cor normal")
+    r.check(await pg.eval_on_selector(f"{DET} [data-act='pc-novo']", "b => !b.classList.contains('nova') && !b.classList.contains('primary')"), "o Novo app na cor normal, sem o laranja")
 
     # Novo app: o nome é obrigatório
     await pg.click(f"{DET} [data-act='pc-novo']")
@@ -94,30 +98,38 @@ async def body(r, p):
     await r.open(pg, "#/novidades", "#p-news")
     await pg.wait_for_selector(f"{CARTAO} .nlist .nrow", timeout=8000)
     r.check("apps do computador" in await pg.text_content("#p-news .lead"), "o texto fala dos apps do computador")
-    r.eq(await pg.evaluate(TEXTS, "#p-news [data-act='news-all'][data-so='apps']"), ["Só apps"], "o Só apps aparece")
-    r.eq(await pg.evaluate(TEXTS, f"{CARTAO} .pc-acoes button"), ["Conferir todos", "Escolher quais", "Novo app", "Encontrar com IA"], "os botões")
+    # 1.191.0 (o dono: "o conferir todos já aparece lá embaixo então esse botão pode sair, escolher quais pode sair também"):
+    # no Conferir novidades, o Todos e o Os que faltam (o Só apps saiu); no cartão, só o Novo app e o Encontrar com IA
+    r.eq(await pg.evaluate(TEXTS, "#p-news .oa .btn"), ["Todos", "Os que faltam"], "no Conferir novidades, o Todos e o Os que faltam")
+    r.eq(await pg.locator("#p-news [data-act='news-all'][data-so='apps']").count(), 0, "sem o Só apps")
+    r.eq(await pg.evaluate(TEXTS, f"{CARTAO} .pc-acoes button"), ["Novo app", "Encontrar com IA"], "no cartão, o Novo app e o Encontrar com IA")
+    r.check(await pg.eval_on_selector(f"{CARTAO} [data-act='pc-novo']", "b => !b.classList.contains('nova') && !b.classList.contains('primary')"), "o Novo app do cartão na cor normal")
+    r.eq(await pg.locator(f"{CARTAO} [data-act='news-all'], {CARTAO} [data-act='pc-escolher']").count(), 0, "sem o Conferir todos e o Escolher quais")
     r.eq(await pg.evaluate(TEXTS, f"{CARTAO} .nrow b"), ["Editor Fácil", "Navegador Rápido", "Planilha Lua"], "os apps")
     r.check(all("Ainda não conferido" in t for t in await pg.evaluate(TEXTS, f"{CARTAO} .nrow .nm")), "ainda não conferidos")
-    await pg.click(f"{CARTAO} [data-act='news-all'][data-so='pc']")
-    await pg.locator(".toast", has_text="Conferid").wait_for(timeout=60000)
+    FALTAM, TODOS = "#p-news [data-act='news-all'][data-so='']:not([data-todos])", "#p-news [data-act='news-all'][data-todos]"
+    PARAR = "#p-news [data-act='news-cancel']"
+    corpos = []
+    pg.on("request", lambda q: corpos.append(q.post_data) if q.method == "POST" and q.url.endswith("/api/news/all") else None)
+    await pg.click(FALTAM)
+    await pg.wait_for_selector(PARAR, timeout=6000)
+    await pg.wait_for_selector(PARAR, state="detached", timeout=60000)
     lista = r.api("GET", "api/news")["pc"]["lista"]
-    r.check(len(lista) == 3 and all(a["res"] for a in lista), "conferidos os três, no servidor")
+    r.eq(corpos, ['{"so":""}'], "Os que faltam: os equipamentos e os apps")
+    r.check(len(lista) == 3 and all(a["res"] for a in lista), "conferidos os três apps do computador, no servidor")
     r.check(not any("Ainda não conferido" in t for t in await pg.evaluate(TEXTS, f"{CARTAO} .nrow .nm")), "e na tela")
 
-    # Escolher quais: os já conferidos vêm desmarcados; Todos marca
-    await pg.click(f"{CARTAO} [data-act='pc-escolher']")
-    await pg.wait_for_selector("dialog.modal .par-esc", timeout=4000)
-    r.eq((await pg.text_content("dialog.modal .dlg-h h2")).strip(), "Escolher apps", "a janela")
-    r.check(await pg.is_disabled("dialog.modal [data-ok]"), "nada marcado: o Conferir fica inativo")
-    await pg.click("dialog.modal [data-todos]")
-    r.eq((await pg.text_content("dialog.modal [data-ok]")).strip(), "Conferir 3", "Todos: Conferir 3")
-    await pg.click("dialog.modal [data-ok]")
-    await pg.locator(".toast", has_text="Conferidos 3").wait_for(timeout=60000)
-    for _ in range(80):  # a página tem CSP: sem o wait_for_function
-        if not await pg.is_disabled(f"{CARTAO} [data-act='pc-escolher']"):
-            break
-        await pg.wait_for_timeout(100)
-    r.check(not await pg.is_disabled(f"{CARTAO} [data-act='news-all'][data-so='pc']"), "acabada a conferência, os botões voltam")
+    # o Todos: confere de novo, também os apps conferidos agora há pouco
+    antes = {a["pacote"]: a["res"]["at"] for a in lista}
+    corpos.clear()
+    await pg.click(TODOS)
+    await pg.wait_for_selector(PARAR, timeout=6000)
+    r.check(await pg.is_disabled(TODOS) and await pg.is_disabled(FALTAM), "conferindo, o Todos e o Os que faltam ficam inativos")
+    await pg.wait_for_selector(PARAR, state="detached", timeout=60000)
+    r.eq(corpos, ['{"so":"","todos":true}'], "Todos: manda todos: true")
+    depois = {a["pacote"]: (a["res"] or {}).get("at") for a in r.api("GET", "api/news")["pc"]["lista"]}
+    r.check(set(depois) == set(antes) and all(depois[k] != antes[k] for k in antes), f"e confere de novo os três apps do computador ({antes} → {depois})")
+    r.check(not await pg.is_disabled(TODOS) and not await pg.is_disabled(FALTAM), "acabada a conferência, os botões voltam")
 
     # a janela de um app: o guardado, só com o Buscar de novo (um app da lista é sempre conferido)
     await pg.click(f"{CARTAO} [data-act='app-open'][data-id='pc.editor_facil']")
@@ -155,6 +167,48 @@ async def body(r, p):
     r.check(await pg2.evaluate(OVERFLOW), "320 px: sem rolagem para o lado")
     await r.shot(pg2, "320")
     await ctx2.close()
+
+    # 1.191.0 (o dono: "essa opção de adicionar e encontrar com IA também existe no apps de celular, colocar também nele"): o
+    # cartão Apps do celular com o mesmo par; o Novo app grava nos apps do celular, e o repetido dá o erro
+    r.api("PUT", "api/settings", {"news_apps": True})
+    CEL = "#p-news-apps"
+    await r.open(pg, "#/novidades", CEL)
+    await pg.wait_for_selector(f"{CEL} .pc-acoes", timeout=8000)
+    cb = await pg.evaluate("""(s) => [...document.querySelectorAll(s + ' .pc-acoes button')].map((b) => { const q = b.getBoundingClientRect();
+      return [b.textContent.trim(), b.dataset.act, !b.classList.contains('nova') && !b.classList.contains('primary'), Math.round(q.width), Math.round(q.height), Math.round(q.top)]; })""", CEL)
+    r.eq([tuple(x[:3]) for x in cb], [("Novo app", "apps-novo", True), ("Encontrar com IA", "apps-ia", True)], "Apps do celular: o Novo app e o Encontrar com IA, na cor normal")
+    r.check(len(cb) == 2 and cb[0][3:] == cb[1][3:], f"do mesmo tamanho, lado a lado ({cb})")
+    await pg.click(f"{CEL} [data-act='apps-ia']")
+    await pg.wait_for_selector("dialog.modal #af-txt", timeout=4000)
+    r.eq((await pg.text_content("dialog.modal .dlg-h h2")).strip(), "Encontrar apps com IA", "o Encontrar com IA abre a janela dos apps do celular")
+    await pg.click("dialog.modal [data-x]")
+    await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
+    await pg.click(f"{CEL} [data-act='apps-novo']")
+    await pg.wait_for_selector("dialog.modal #pn-nome", timeout=4000)
+    r.eq((await pg.text_content("dialog.modal .dlg-h h2")).strip(), "Novo app", "o Novo app abre a janela")
+    await pg.fill("dialog.modal #pn-nome", "Rádio Exemplo")
+    await pg.click("dialog.modal [data-ok]")
+    await pg.locator(".toast", has_text="Rádio Exemplo adicionado").wait_for(timeout=4000)
+    r.eq(await pg.locator("dialog.modal").count(), 0, "a janela fecha")
+    r.check("Rádio Exemplo" in await pg.evaluate(TEXTS, f"{CEL} .nrow b"), "entra nos Apps do celular")
+    nov = r.api("GET", "api/news")
+    r.check(any(a["nome"] == "Rádio Exemplo" for a in nov["apps"]["lista"]) and all(a["nome"] != "Rádio Exemplo" for a in nov["pc"]["lista"]),
+            "no servidor, nos apps do celular (não nos do computador)")
+    await pg.click(f"{CEL} [data-act='apps-novo']")
+    await pg.wait_for_selector("dialog.modal #pn-nome", timeout=4000)
+    await pg.fill("dialog.modal #pn-nome", "Rádio Exemplo")
+    await pg.click("dialog.modal [data-ok]")
+    await pg.wait_for_selector("dialog.modal [data-err]:not([hidden])", timeout=4000)
+    r.eq((await pg.text_content("dialog.modal [data-err]")).strip(), "Rádio Exemplo já está nos apps do celular.", "o repetido: o erro")
+    r.eq(await pg.locator("dialog.modal").count(), 1, "e a janela fica aberta")
+    r.check(await pg.evaluate(OVERFLOW), "Apps do celular: sem rolagem para o lado")
+    await r.shot(pg, "celular-novo-app")
+    await pg.click("dialog.modal [data-x]")
+    await pg.wait_for_timeout(300)
+    if await pg.locator("dialog.sair [data-r='descartar']").count():
+        await pg.click("dialog.sair [data-r='descartar']")
+    await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
+    r.eq(sum(a["nome"] == "Rádio Exemplo" for a in r.api("GET", "api/news")["apps"]["lista"]), 1, "um só no servidor")
 
     # Adicionar pelo CorrerIA: só a janela do Novo app, num quadro da mesma origem
     await ctx.route(r.base + "moldura.html", lambda rota: rota.fulfill(status=200, content_type="text/html; charset=utf-8", body=MOLDURA))

@@ -190,8 +190,13 @@ async def body(r, p):
     quad = await pg.evaluate("[...document.querySelectorAll('.rph .grip, .rph [data-re=\"rm\"]')].map(b => { const q = b.getBoundingClientRect(); return Math.round(q.width) === Math.round(q.height); })")
     borda = await pg.evaluate("(li => Math.round(li.querySelector('[data-re=\"rm\"]').getBoundingClientRect().right - li.querySelector('.input').getBoundingClientRect().right))(document.querySelector('.rph'))")
     r.check(all(quad) and abs(borda) <= 1, f"a alça e o Apagar quadrados, até a borda da legenda ({borda})")
-    ad = await pg.evaluate("[...document.querySelectorAll('.rph-add .btn')].map(b => { const q = b.getBoundingClientRect(); return [Math.round(q.top), Math.round(q.width)]; })")
-    r.check(len(set(map(tuple, ad))) == 1, f"Tirar foto e Escolher fotos dividem a linha ({ad})")
+    # 1.191.0 (o dono: "botão escolher fotos daqui deixa do lado do campo código"): o Escolher fotos na linha do Código, rente a ele
+    # no celular, o Nome fica na linha toda e o Código com o Tirar foto e o Escolher fotos na de baixo
+    ad = await pg.evaluate("""(() => { const c = document.querySelector('#re-code').getBoundingClientRect(), f = document.querySelector('.re-fotos').getBoundingClientRect(),
+        bs = [...document.querySelectorAll('.re-fotos .btn')].map(b => b.getBoundingClientRect());
+      return [Math.round(f.bottom - c.bottom), Math.round(f.left - c.right), document.querySelectorAll('.rph-add .btn').length,
+        bs.every(q => Math.round(q.bottom) === Math.round(c.bottom)), document.querySelector('.re-fotos [data-re="upload"]') !== null]; })()""")
+    r.check(abs(ad[0]) <= 1 and 0 < ad[1] <= 16 and ad[2] == 0 and ad[3] and ad[4], f"o Escolher fotos ao lado do Código, na mesma linha ({ad})")
     await r.shot(pg, "fotos-comodo")
     await ctx.close()
     await b.close()

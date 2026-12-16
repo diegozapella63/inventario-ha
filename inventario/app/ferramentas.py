@@ -283,8 +283,8 @@ FERRAMENTAS = [
                   "recebimento já foi para o GerencIA), como a tela Mais › Vendas.",
      "entrada": _obj({})},
     # 1.178.0 (o dono: "Amados e odiados… eu poder odiar uma marca um produto para nunca sugerir"): leitura, antes das gravações
-    {"nome": "amados_e_odiados", "titulo": "Amados e odiados", "grava": False,
-     "descricao": "O que a tela Mais › Amados e odiados mostra: os consumíveis amados e os odiados (também os arquivados), cada um "
+    {"nome": "amados_e_odiados", "titulo": "Gostos", "grava": False,
+     "descricao": "O que a tela Mais › Gostos mostra: os consumíveis amados e os odiados (também os arquivados), cada um "
                   "com a categoria e o porquê, e as marcas e os produtos amados e odiados (fora do inventário). Nunca sugira nem "
                   "recomende um odiado. Para comparar com os preços da lista de compras, o EconomIA recebe isso sozinho.",
      "entrada": _obj({}, [])},

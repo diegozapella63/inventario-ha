@@ -1,5 +1,21 @@
 # Mudanças
 
+## 1.191.0
+
+- **Pesquisas da IA**: as seis abas têm só dois botões, do mesmo tamanho:
+  - **Todos** pesquisa todos de novo;
+  - **Os que faltam** pesquisa só os que ainda não têm a resposta.
+  - O **Escolher quais** saiu de todas as abas.
+  - Nas **Novidades** e nos **Recursos**, o **Todos** é novo.
+- **Apps do computador**: saíram o **Conferir todos** e o **Escolher quais**, porque as Novidades já conferem os apps. O **Novo app** ficou na cor normal.
+- **Apps do celular**: ganhou o **Novo app** e o **Encontrar com IA**, como os apps do computador.
+- A aba **Amados e odiados** agora se chama **Gostos**.
+- **Ficha do item**: o **Adicionar foto** ficou na cor normal.
+- **Consumíveis**: o «acabou em» volta para a linha de cima, sozinho à direita, e os botões ficam embaixo, em todas as larguras.
+- **Gráficos › Depreciação**: os anos do eixo não ficam mais um em cima do outro.
+- **Relatório**: os cartões dos gráficos e do valor têm a borda, e os que ficam lado a lado têm a mesma altura.
+- **Editar cômodo**: o **Escolher fotos** fica ao lado do campo **Código**.
+
 ## 1.190.0
 
 - **Toda escolha em botões tem o ícone**, como os outros botões: a **Duração estimada** (no consumível e no **Substituir**), os ajustes rápidos da duração, o **No lugar dele**, o **Percentual sobre o valor** do **Pôr à venda**, as listas do **Pôr na lista de compras** e as escolhas do **Alterar** de vários itens (o **Manter**, o cômodo, a zona, o **À venda**, a duração).

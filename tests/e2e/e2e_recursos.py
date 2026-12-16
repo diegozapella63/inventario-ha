@@ -2,7 +2,11 @@
 ícone, como Tarefas no ResolvIA e Novidades) e o botão Ver recursos (na largura toda, como o Buscar novidades e o Nova tarefa) pede à IA o que o equipamento tem; a lista fica na ficha, com a fonte e Ver de novo. Um móvel
 não tem o botão; com a IA desligada, some. Em Mais › Categorias, Utilidades e Veículos ficam fixas, como Eletrônicos.
 1.65.0: Novidades › Eletrônicos, os recursos de todos os eletrônicos: a lista e a janela de um; 1.68.0: Conferir novidades ›
-Só eletrônicos busca os que faltam. 1.107.0: a aba Recursos das Pesquisas da IA (Buscar recursos) e o Apagar."""
+Só eletrônicos busca os que faltam. 1.107.0: a aba Recursos das Pesquisas da IA (Buscar recursos) e o Apagar. 1.191.0: em
+Buscar recursos, o Todos (manda os ids de todos os eletrônicos e busca de novo) e o Os que faltam, do mesmo tamanho, lado a
+lado e inativos enquanto a busca anda; o Escolher quais saiu."""
+import json
+
 import e2e_lib
 from e2e_lib import OVERFLOW, main
 
@@ -88,37 +92,42 @@ async def body(r, p):
     r.check(await pg.locator('[data-busca-nada="pesq"]').is_visible(), "nada: o aviso")
     await pg.fill(busca, "")
     await pg.wait_for_selector("#p-rec", timeout=8000)
-    # Buscar recursos › Buscar os que faltam (1.68.0, Só eletrônicos): os recursos dos que ainda não têm; o Conferido das novidades fica
+    # 1.191.0 (o dono: "ou é todos, ou é os que faltam"): Buscar recursos › Vários de uma vez, o Todos e o Os que faltam, do
+    # mesmo tamanho, lado a lado (o Escolher quais saiu)
+    bts = await pg.evaluate("""[...document.querySelectorAll('#p-rec .oa .btn')].map((b) => { const q = b.getBoundingClientRect();
+      return [b.textContent.trim(), Math.round(q.width), Math.round(q.height), Math.round(q.top), !!b.querySelector('svg'), b.classList.contains('primary')]; })""")
+    r.eq([x[0] for x in bts], ["Todos", "Os que faltam"], "Buscar recursos: o Todos e o Os que faltam, nessa ordem")
+    r.check(len(bts) == 2 and bts[0][1:4] == bts[1][1:4] and all(x[4] for x in bts), f"do mesmo tamanho, na mesma linha, com o ícone ({bts})")
+    r.eq([x[5] for x in bts], [False, True], "o Os que faltam é o verde")
+    r.eq(await pg.locator("#p-rec [data-act='rec-escolher']").count(), 0, "sem o Escolher quais")
+    FALTAM, TODOS = '#p-rec [data-act="news-all"][data-so="recursos"]:not([data-todos])', '#p-rec [data-act="news-all"][data-so="recursos"][data-todos]'
+    # Os que faltam (1.68.0, Só eletrônicos): os recursos dos que ainda não têm; o Conferido das novidades fica
     corpos = []
     pg.on("request", lambda q: corpos.append(q.post_data) if q.url.endswith("/api/news/all") else None)
-    await pg.click('#p-rec [data-act="news-all"][data-so="recursos"]')
+    await pg.click(FALTAM)
+    await pg.wait_for_selector('#p-rec [data-act="news-cancel"]', timeout=6000)
+    r.check(await pg.is_disabled(FALTAM) and await pg.is_disabled(TODOS), "buscando, o Todos e o Os que faltam ficam inativos")
     await pg.locator(".toast", has_text="Recursos de").wait_for(timeout=20000)
     await pg.wait_for_timeout(400)
-    r.eq(corpos, ['{"so":"recursos"}'], "pede só os recursos")
+    r.eq(corpos, ['{"so":"recursos"}'], "Os que faltam: pede só os recursos")
+    r.check(not await pg.is_disabled(FALTAM) and not await pg.is_disabled(TODOS), "acabada a busca, os dois voltam")
     rows = await pg.evaluate(ROWS)
-    r.check(all(" recursos · hoje" in x[1] and x[2] == ["3"] for x in rows), f"Só eletrônicos: cada eletrônico com os recursos ({rows[:2]})")
+    r.check(all(" recursos · hoje" in x[1] and x[2] == ["3"] for x in rows), f"Os que faltam: cada eletrônico com os recursos ({rows[:2]})")
     r.eq(r.api("GET", "api/news")["ultima"], None, "e não conta como conferência das novidades")
-    await pg.click('#p-rec [data-act="news-all"][data-so="recursos"]')
+    await pg.click(FALTAM)
     await pg.locator(".toast", has_text="Todos os eletrônicos já têm os recursos").wait_for(timeout=10000)
     r.check(True, "de novo: nada a buscar")
-    # 1.110.0 (o dono: "igual do Pareceres, ter aquele Escolher quais"): os eletrônicos com uma caixa; todos já têm, nenhum vem
-    # marcado; o marcado é buscado de novo; o Cancelar fecha
-    bts = await pg.evaluate("[...document.querySelectorAll('#p-rec .oa .btn')].map((b) => [b.textContent.trim(), Math.round(b.getBoundingClientRect().height)])")
-    r.eq([x[0] for x in bts], ["Os que faltam", "Escolher quais"], "Os que faltam e Escolher quais, lado a lado, como nos Pareceres")
-    await pg.click('#p-rec [data-act="rec-escolher"]')
-    await pg.wait_for_selector("dialog.modal .par-esc .fcheck")
-    r.eq((await pg.text_content("dialog.modal .dlg-h h2")).strip(), "Escolher eletrônicos", "a janela Escolher eletrônicos")
-    r.check(await pg.locator("dialog.modal .fcheck:checked").count() == 0 and await pg.is_disabled("dialog.modal [data-ok]"), "todos já têm: nenhum marcado, Buscar inativo")
-    await pg.click("dialog.modal [data-x] >> nth=-1")
-    await pg.wait_for_timeout(300)
-    r.eq(await pg.locator("dialog.modal[open]").count(), 0, "o Cancelar fecha")
-    await pg.click('#p-rec [data-act="rec-escolher"]')
-    await pg.wait_for_selector("dialog.modal .par-esc .fcheck")
-    await pg.locator("dialog.modal .fcheck").first.check()
-    r.eq((await pg.text_content("dialog.modal [data-ok]")).strip(), "Buscar 1", "um marcado: Buscar 1")
-    await pg.click("dialog.modal [data-ok]")
-    await pg.locator(".toast", has_text="Recursos de 1 eletrônico").wait_for(timeout=15000)
-    r.check('"itens"' in corpos[-1], f"pede só o escolhido ({corpos[-1]})")
+    # o Todos: busca de novo todos os eletrônicos, também os que já têm (os ids de todos, um por linha da lista)
+    corpos.clear()
+    await pg.click(TODOS)
+    await pg.wait_for_selector('#p-rec [data-act="news-cancel"]', timeout=6000)
+    r.check(await pg.is_disabled(FALTAM) and await pg.is_disabled(TODOS), "no Todos também")
+    await pg.wait_for_selector('#p-rec [data-act="news-cancel"]', state="detached", timeout=30000)
+    pedido = json.loads(corpos[0]) if len(corpos) == 1 else {}
+    r.eq((pedido.get("so"), len(pedido.get("itens") or []), "todos" in pedido), ("recursos", len(rows), False),
+         f"Todos: manda os ids de todos os eletrônicos ({corpos})")
+    r.eq((await pg.locator("#toasts .tmsg").last.inner_text()).strip(), f"Recursos de {len(rows)} eletrônicos.", "e busca de novo todos, mesmo os que já tinham")
+    await r.shot(pg, "buscar-recursos")
     # um toque abre os recursos, guardados, com Ver de novo e Ver item
     await pg.locator("#p-news-rec .nrow").first.click()
     await pg.wait_for_selector("dialog.modal .rec-list li", timeout=6000)

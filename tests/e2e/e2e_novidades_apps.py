@@ -3,7 +3,9 @@ em Mais › Novidades (sem o Home Assistant, os apps de exemplo de um celular de
 de um app (o guardado, sem chamar a IA), Deixar de fora (sai das Novidades e vai para Inativos, nas Opções) e Acompanhar
 (volta e busca); 1.58.0: Todas as novidades, Só equipamentos e Só apps; Apps detectados como sub-opção, com Ver novidades e
 os desligados em Inativos (n); no celular de 320 px e no computador, no escuro e no claro. 1.64.0: Limpar novidades,
-Só equipamentos e Só apps. 1.66.0: Renomear um app. 1.67.0: Buscar app. 1.68.0: Apagar um app; Só eletrônicos; um botão por linha."""
+Só equipamentos e Só apps. 1.66.0: Renomear um app. 1.67.0: Buscar app. 1.68.0: Apagar um app; Só eletrônicos; um botão por linha.
+1.191.0: no Conferir novidades, só o Todos e o Os que faltam (saíram Todas as novidades, Só equipamentos e Só apps), lado a
+lado, do mesmo tamanho: o Os que faltam pula os conferidos na semana; o Todos manda {todos: true} e confere de novo."""
 import os
 import re
 
@@ -108,12 +110,15 @@ async def body(r, p):
     sl = await pg.text_content('[data-slot="news-apps"]')
     r.check("Música Já" in sl and "4 apps novos entram na próxima conferência." in sl, f"o buscado sozinho já está na lista; os outros, na próxima ({sl.strip()[:80]})")
 
-    # 1.58.0: Todas as novidades, Só equipamentos e Só apps; 1.68.0: e Só eletrônicos (os recursos), um botão por linha
-    bts = await pg.evaluate("""[...document.querySelectorAll('#p-news [data-act="news-all"]')].map(b => [b.textContent.trim(), b.dataset.so, Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().top), !!b.querySelector('svg')])""")
-    r.eq([(x[0], x[1]) for x in bts], [("Todas as novidades", ""), ("Só equipamentos", "itens"), ("Só apps", "apps")], "os três botões (1.107.0: o Só eletrônicos foi para a aba Recursos)")
-    r.check(len({x[2] for x in bts}) == 1 and all(bts[i][3] < bts[i + 1][3] for i in range(2)) and all(x[4] for x in bts), f"um por linha, do mesmo tamanho, com o ícone ({bts})")
-    # conferir todos: os equipamentos e os apps
-    await pg.click('[data-act="news-all"][data-so=""]')
+    # 1.191.0 (o dono: "padronizar os botoes"; "ou é todos, ou é os que faltam"): o Todos e o Os que faltam, lado a lado, do
+    # mesmo tamanho (saíram Todas as novidades, Só equipamentos e Só apps)
+    bts = await pg.evaluate("""[...document.querySelectorAll('#p-news .oa .btn')].map(b => { const q = b.getBoundingClientRect();
+      return [b.textContent.trim(), b.dataset.act, b.dataset.so, !!b.dataset.todos, Math.round(q.width), Math.round(q.height), Math.round(q.top), !!b.querySelector('svg')]; })""")
+    r.eq([tuple(x[:4]) for x in bts], [("Todos", "news-all", "", True), ("Os que faltam", "news-all", "", False)], "o Todos e o Os que faltam, nessa ordem")
+    r.check(len(bts) == 2 and bts[0][4:7] == bts[1][4:7] and all(x[7] for x in bts), f"do mesmo tamanho, na mesma linha, com o ícone ({bts})")
+    # Os que faltam, a primeira vez: os equipamentos e os apps
+    FALTAM, TODOS = '#p-news [data-act="news-all"][data-so=""]:not([data-todos])', '#p-news [data-act="news-all"][data-todos]'
+    await pg.click(FALTAM)
     await pg.locator(".toast", has_text="Conferidos").wait_for(timeout=60000)
     await pg.wait_for_selector("#p-news-apps .nlist .nrow", timeout=8000)
     rows = await pg.evaluate(APPS)
@@ -164,12 +169,24 @@ async def body(r, p):
     r.eq([x[0] for x in await pg.evaluate(APPS)], ["Mercadinho", "Música Já"], "sai da lista")
     r.eq(await pg.locator("#p-news-apps .news-out").count(), 0, "sem os deixados de fora aqui")
 
-    # Só apps: confere só os apps (os da semana já estão em dia: termina sem buscar nada)
+    # Os que faltam de novo: os da semana já estão em dia, termina sem buscar nada
     corpos = []
     pg.on("request", lambda q: corpos.append(q.post_data) if q.method == "POST" and q.url.endswith("/api/news/all") else None)
-    await pg.click('[data-act="news-all"][data-so="apps"]')
-    await pg.locator(".toast", has_text="Conferid").wait_for(timeout=30000)
-    r.eq(corpos, ['{"so":"apps"}'], "Só apps pede só os apps")
+    await pg.click(FALTAM)
+    await pg.locator(".toast", has_text="Tudo conferido nos últimos 7 dias.").wait_for(timeout=30000)
+    r.eq(corpos, ['{"so":""}'], "Os que faltam: pula os conferidos na semana")
+    # o Todos: confere de novo os equipamentos e os apps, também os de há pouco
+    await pg.wait_for_selector('#p-news [data-act="news-cancel"]', state="detached", timeout=10000)
+    corpos.clear()
+    await pg.click(TODOS)
+    await pg.wait_for_selector('#p-news [data-act="news-cancel"]', timeout=6000)
+    r.check(await pg.is_disabled(TODOS) and await pg.is_disabled(FALTAM), "conferindo, o Todos e o Os que faltam ficam inativos")
+    await pg.locator(".toast", has_text="Conferidos").wait_for(timeout=60000)
+    r.eq(corpos, ['{"so":"","todos":true}'], "Todos: manda todos: true")
+    conf = int(re.search(r"Conferidos (\d+)", await pg.locator("#toasts .tmsg", has_text="Conferidos").last.inner_text()).group(1))
+    r.check(conf >= 3, f"e confere de novo, até os da semana ({conf})")
+    await pg.wait_for_selector('#p-news [data-act="news-cancel"]', state="detached", timeout=10000)
+    r.check(not await pg.is_disabled(TODOS) and not await pg.is_disabled(FALTAM), "acabada a conferência, os dois voltam")
     await pg.click("#p-news-apps [data-act='app-open'][data-id='com.exemplo.mercadinho']")
     await pg.wait_for_selector("dialog.modal .news li", timeout=10000)
     # 1.70.0: Apagar as novidades do app, como as de um equipamento: pede confirmação, somem e não voltam ao buscar de novo

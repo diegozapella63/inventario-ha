@@ -2,7 +2,11 @@
 ficha de um consumível, a seção Parecer da IA com Avaliar com IA; avaliando, "Avaliando…"; depois, a nota em estrelas, o
 resumo, o preço, os pontos fortes e fracos, as dicas, as outras opções, as fontes e Avaliado em, com Avaliar de novo. Fechada
 e aberta de novo, a ficha mostra o parecer guardado. Um item da casa não tem a seção; com a IA desligada, some. IA simulada,
-consumível inventado; 390 px escuro e 320 px claro. 1.107.0: Pesquisas da IA › Pareceres e o Apagar."""
+consumível inventado; 390 px escuro e 320 px claro. 1.107.0: Pesquisas da IA › Pareceres e o Apagar. 1.191.0: em Avaliar
+consumíveis, o Todos (manda os ids de todos os consumíveis da lista e avalia de novo) e o Os que faltam (o servidor escolhe),
+do mesmo tamanho e lado a lado; o Escolher quais saiu."""
+import json
+
 from e2e_lib import OVERFLOW, main
 
 
@@ -42,9 +46,9 @@ async def body(r, p):
             await r.shot(pg, "parecer-320", full_page=True)
         await ctx.close()
     # 1.107.0 (o dono: "uma central mesmo de coisas que eu vou buscar de novidades, recursos, avaliações"): Mais › Pesquisas da
-    # IA › Pareceres: os consumíveis com a nota, Avaliar consumíveis (os sem parecer ou os escolhidos), a janela de um e o Apagar
-    for nome in ("Pilhas AA Exemplo", "Creme Exemplo"):
-        r.app.request("POST", "api/items", {"room": area["room"]["id"], "name": nome, "dur": 90})
+    # IA › Pareceres: os consumíveis com a nota, Avaliar consumíveis (1.191.0: Todos ou Os que faltam), a janela de um e o Apagar
+    todos = [cid] + [r.app.request("POST", "api/items", {"room": area["room"]["id"], "name": nome, "dur": 90})[2]["item"]["id"]
+                     for nome in ("Pilhas AA Exemplo", "Creme Exemplo")]
     ctx, pg = await r.page(b, "cel", "light")
     await r.open(pg, "#/mais", ".menu-list")
     r.eq([txt(await pg.text_content(f'.menu-row[href="#/pesquisas"] {q}')) for q in ("b", ".mb span")], ["Pesquisas da IA", "Novidades, recursos, preços de mercado e pareceres, pela internet."], "no menu Mais")
@@ -55,8 +59,11 @@ async def body(r, p):
     rows = await pg.evaluate(ROWS)
     r.eq([x[0] for x in rows], ["Pasta térmica Exemplo", "Creme Exemplo", "Pilhas AA Exemplo"], "os avaliados primeiro")
     r.check(rows[0][2] == "4" and rows[0][1].startswith("Outros · Avaliado") and rows[1][1].endswith("Ainda não avaliado"), f"a nota e quando ({rows[:2]})")
-    bts = await pg.evaluate("""[...document.querySelectorAll('#p-par .btn')].map(b => { const q = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(q.width), Math.round(q.top)]; })""")
-    r.check([x[0] for x in bts] == ["Os sem parecer", "Escolher quais"] and bts[0][1] == bts[1][1] and bts[0][2] < bts[1][2], f"os dois botões, um por linha ({bts})")
+    # 1.191.0 (o dono: "padronizar os botoes"; "ou é todos, ou é os que faltam"): o Todos e o Os que faltam, lado a lado
+    bts = await pg.evaluate("""[...document.querySelectorAll('#p-par .btn')].map(b => { const q = b.getBoundingClientRect();
+      return [b.textContent.trim(), Math.round(q.width), Math.round(q.height), Math.round(q.top), b.dataset.act]; })""")
+    r.eq([(x[0], x[4]) for x in bts], [("Todos", "par-todos"), ("Os que faltam", "par-faltam")], "os dois botões: o Todos e o Os que faltam")
+    r.check(bts[0][1:4] == bts[1][1:4], f"do mesmo tamanho, na mesma linha ({bts})")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "pareceres")
     corpos = []
@@ -64,30 +71,13 @@ async def body(r, p):
     await pg.click('[data-act="par-faltam"]')
     await pg.locator(".toast", has_text="2 consumíveis avaliados").wait_for(timeout=20000)
     await pg.wait_for_timeout(500)
-    r.eq(corpos, ["{}"], "Os sem parecer: o servidor escolhe os que faltam")
+    r.eq(corpos, ["{}"], "Os que faltam: o servidor escolhe os que faltam")
     r.check(all(x[2] == "4" for x in await pg.evaluate(ROWS)), "todos com a nota")
-    # 1.108.1 (o dono: "Botão de cancelar e fechar não funciona"): o Cancelar e o X fecham a janela
-    for fecha in ("dialog.modal .dlg-h [data-x]",):  # 1.150.5: o pé sem o Cancelar
-        await pg.click('[data-act="par-escolher"]')
-        await pg.wait_for_selector("dialog.modal .par-esc .fcheck")
-        await pg.click(fecha)
-        await pg.wait_for_timeout(300)
-        r.eq(await pg.locator("dialog[open] .par-esc").count(), 0, f"Escolher consumíveis: {'o Cancelar' if 'dlg-f' in fecha else 'o X'} fecha")
-    # Escolher quais: vêm marcados os sem parecer (nenhum agora); Todos marca e o botão diz quantos
-    await pg.click('[data-act="par-escolher"]')
-    await pg.wait_for_selector("dialog.modal .par-esc .fcheck")
-    r.eq(await pg.locator("dialog.modal .fcheck:checked").count(), 0, "nenhum sem parecer: nada marcado")
-    r.check(await pg.is_disabled("dialog.modal [data-ok]"), "sem nada marcado, o Avaliar fica inativo")
-    await pg.click("dialog.modal [data-todos]")
-    r.eq(txt(await pg.text_content("dialog.modal [data-ok]")), "Avaliar 3", "Todos: o botão diz quantos")
-    await pg.locator("dialog.modal .par-esc .nrow").nth(1).click()
-    r.eq(txt(await pg.text_content("dialog.modal [data-ok]")), "Avaliar 2", "desmarcar um")
-    r.check(await pg.evaluate(OVERFLOW), "a janela sem rolagem para o lado")
-    await r.shot(pg, "escolher")
+    # o Todos: todos têm parecer, e ele avalia de novo os três (os ids de todos os consumíveis da lista)
     corpos.clear()
-    await pg.click("dialog.modal [data-ok]")
-    await pg.locator(".toast", has_text="2 consumíveis avaliados").wait_for(timeout=20000)
-    r.check(len(corpos) == 1 and len(__import__("json").loads(corpos[0])["itens"]) == 2, f"manda os escolhidos ({corpos})")
+    await pg.click('[data-act="par-todos"]')
+    await pg.locator(".toast", has_text="3 consumíveis avaliados").wait_for(timeout=20000)
+    r.check(len(corpos) == 1 and sorted(json.loads(corpos[0]).get("itens") or []) == sorted(todos), f"Todos: manda os três, também os já avaliados ({corpos})")
     # a janela de um: o parecer guardado, Avaliar de novo, Apagar e Ver item; Apagar pede confirmação
     await pg.locator("#p-par-list .nrow").first.click()
     await pg.wait_for_selector("dialog.modal .par", timeout=6000)

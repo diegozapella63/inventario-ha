@@ -1,6 +1,7 @@
-"""Novidades de todos os equipamentos (Mais > Novidades): só Eletrônicos, a escolha da IA, a conferência em lote e o que fica guardado."""
+"""Novidades de todos os equipamentos (Mais > Novidades): só Eletrônicos, a escolha da IA, a conferência em lote e o que fica guardado.
+1.191.0: o Todos (confere de novo também os conferidos há pouco; no Conferir sozinho, não vale)."""
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 import threading
 import time
 import unittest
@@ -267,6 +268,86 @@ class Lote(UnitBase):
         u = server.news_read()["ultima"]
         self.assertTrue(u["at"])
         self.assertEqual(u["com_novidades"], u["conferidos"])
+
+
+class Todos(UnitBase):
+    """1.191.0 (o dono: "ou é todos, ou é os que faltam"): o Todos das Novidades manda {todos: true}; o job guarda e a
+    conferência pega de novo também os conferidos há pouco. Sem ele, os da semana ficam; no Conferir sozinho, não vale."""
+    def setUp(self):
+        super().setUp()
+        for p in (mock.patch.object(server, "AI_MOCK", True), mock.patch.object(server.time, "sleep", lambda s: None)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def esperar(self, jid, timeout=30):
+        t0 = time.time()
+        while server.WEB_JOBS[jid]["stage"] == "busy":
+            if time.time() - t0 > timeout:
+                self.fail("a conferência não terminou")
+            threading.Event().wait(0.05)
+        return server.WEB_JOBS[jid]
+
+    def run_batch(self, **kw):
+        return self.esperar(server.news_batch_start(**kw)["id"])
+
+    def tv_ha_pouco(self):
+        """A TV conferida há uma hora: dentro da semana, fica para a próxima (sem o Todos)."""
+        d = server.news_read()
+        d["itens"][TV]["at"] = (datetime.now().astimezone().replace(microsecond=0) - timedelta(hours=1)).isoformat()
+        server.write_json_atomic(server.NEWS_FILE, d)
+        return d["itens"][TV]["at"]
+
+    def test_o_job_guarda_todos(self):
+        jid = server.news_batch_start(todos=True)["id"]
+        self.assertIs(server.WEB_JOBS[jid].get("todos"), True)
+        self.esperar(jid)
+        jid = server.news_batch_start()["id"]
+        self.assertNotIn("todos", server.WEB_JOBS[jid], "sem o Todos, o job não guarda nada")
+        self.esperar(jid)
+
+    def test_com_todos_o_conferido_ha_pouco_e_conferido_de_novo(self):
+        primeira = self.run_batch()["summary"]["conferidos"]
+        self.assertGreater(primeira, 0)
+        antes = self.tv_ha_pouco()
+        job = self.run_batch(todos=True)
+        self.assertEqual((job["summary"]["conferidos"], job["summary"]["em_dia"]), (primeira, 0), "todos de novo, nenhum em dia")
+        self.assertNotEqual(server.news_read()["itens"][TV]["at"], antes, "a TV, conferida há uma hora, conferida de novo")
+
+    def test_sem_todos_o_conferido_ha_pouco_fica(self):
+        self.run_batch()
+        antes = self.tv_ha_pouco()
+        job = self.run_batch()
+        self.assertEqual(job["summary"]["conferidos"], 0)
+        self.assertGreater(job["summary"]["em_dia"], 0)
+        self.assertEqual(server.news_read()["itens"][TV]["at"], antes, "a TV fica como estava")
+
+    def test_no_automatico_todos_nao_vale(self):
+        self.run_batch()
+        antes = self.tv_ha_pouco()
+        jid = server.news_batch_start(auto=True, todos=True)["id"]
+        self.assertNotIn("todos", server.WEB_JOBS[jid], "o Conferir sozinho não guarda o todos")
+        job = self.esperar(jid)
+        self.assertEqual(job["summary"]["conferidos"], 0, "nem confere de novo os de há pouco")
+        self.assertEqual(server.news_read()["itens"][TV]["at"], antes)
+
+    def test_a_rota_le_o_todos_do_corpo(self):
+        class Pedido:
+            def __init__(self, body):
+                self.body, self.sent = body, None
+
+            def read_body(self):
+                return self.body
+
+            def send_json(self, obj, status=200):
+                self.sent = (status, obj)
+
+        for body, quer in (({"so": "", "todos": True}, True), ({"so": ""}, False), ({"so": "", "todos": "sim"}, False), ({"todos": 1}, False)):
+            h = Pedido(body)
+            with mock.patch.object(server, "news_batch_start", return_value={"id": "x"}) as m:
+                server.r_news_all(h, {})
+            self.assertEqual(h.sent, (202, {"id": "x"}))
+            self.assertIs(m.call_args.kwargs["todos"], quer, f"{body}: só o true de verdade vale")
+            self.assertEqual(m.call_args.kwargs["so"], "")
 
 
 class Limite(UnitBase):

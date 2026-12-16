@@ -1,6 +1,7 @@
 """Pesquisas da IA › Pareceres (1.107.0): as abas pelo toque (Novidades, Recursos e Pareceres, o endereço junto), o Parar
 no meio da avaliação de vários (os já avaliados ficam), a janela de um consumível ainda sem parecer (avalia na hora:
-Avaliando… e o parecer), o Avaliar de novo e o Ver item. IA simulada, consumíveis inventados, 390 px."""
+Avaliando… e o parecer), o Avaliar de novo e o Ver item. IA simulada, consumíveis inventados, 390 px. 1.191.0: avaliando, o
+Todos e o Os que faltam ficam inativos; parado, voltam."""
 from e2e_lib import OVERFLOW, main
 
 ROWS = "() => [...document.querySelectorAll('#p-par-list .nrow')].map(b => [b.querySelector('b').textContent, (b.querySelector('.pill') || {}).textContent || ''])"
@@ -37,15 +38,16 @@ async def body(r, p):
     # -- Parar no meio: os já avaliados ficam
     await pg.click('[data-act="par-faltam"]')
     await pg.wait_for_selector('[data-act="par-cancel"]', timeout=6000)
-    r.check(await pg.is_disabled('[data-act="par-faltam"]') and await pg.is_disabled('[data-act="par-escolher"]'),
-            "avaliando, o Os sem parecer e o Escolher quais ficam inativos")
+    r.check(await pg.is_disabled('[data-act="par-faltam"]') and await pg.is_disabled('[data-act="par-todos"]'),
+            "avaliando, o Todos e o Os que faltam ficam inativos")
     await pg.click('[data-act="par-cancel"]')
     await pg.locator(".toast", has_text="Avaliação parada. Os já avaliados ficaram salvos.").wait_for(timeout=5000)
     r.check(True, "o Parar diz que parou e que os já avaliados ficaram")
     await pg.wait_for_timeout(2500)
     feitos = sum(1 for v in r.api("GET", "api/parecer/todos")["itens"].values() if v)
     r.check(feitos < len(nomes), f"parou antes do fim ({feitos} de {len(nomes)} avaliados)")
-    r.check(not await pg.is_disabled('[data-act="par-faltam"]'), "parado, o Os sem parecer volta a funcionar")
+    r.check(not await pg.is_disabled('[data-act="par-faltam"]') and not await pg.is_disabled('[data-act="par-todos"]'),
+            "parado, o Todos e o Os que faltam voltam a funcionar")
     r.eq(await pg.locator('[data-act="par-cancel"]').count(), 0, "e o Parar sai")
 
     # -- a janela de um ainda sem parecer: avalia na hora

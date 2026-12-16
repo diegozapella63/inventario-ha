@@ -69,9 +69,9 @@ async def body(r, p):
     r.app.request("POST", f"api/items/{cre['id']}/gosto", {"gosto": "amei", "porque": "Cheiro suave"})
     r.app.request("POST", f"api/items/{cre['id']}/archive", {"on": True})
     await r.open(pg, "#/mais", ".menu-list")
-    r.check("Amados e odiados" in txt(await pg.inner_text(".menu-list")), "a linha no Mais")
+    r.check("Gostos" in txt(await pg.inner_text(".menu-list")), "a linha no Mais (1.191.0: Gostos)")
     await r.open(pg, "#/amados", ".mscreen.amados")
-    r.eq(txt(await pg.inner_text(".page-title")), "Amados e odiados", "o título")
+    r.eq(txt(await pg.inner_text(".page-title")), "Gostos", "o título")
     r.eq([txt(t) for t in await pg.locator('[data-act="amados-ver"]').all_inner_texts()], ["Amados (2)", "Odiados (1)"], "as abas com as contagens")
     # 1.179.0 (o dono: "se é uma aba o amados e odiados deixa no padrão das configs as abas"): a barra das Configurações
     r.eq(await pg.locator('.mscreen.amados .tabs-wrap > .more-tabs[role="tablist"] > [role="tab"]').count(), 2, "a barra de abas das Configurações")

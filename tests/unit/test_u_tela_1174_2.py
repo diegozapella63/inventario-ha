@@ -31,7 +31,8 @@ class Tela1174_2(unittest.TestCase):
             ".ilist > li.ia-li.dur-li > .iv-btn { grid-column: 2; grid-row: 1 / 5; display: grid; grid-template-rows: subgrid;",
             ".ilist > li.ia-li.dur-li > .iv-btn > .iv { grid-row: 2 / 4; grid-template-rows: subgrid;",
             ".ilist > li.ia-li.dur-li > .irow .nm, .ilist > li.ia-li.dur-li > .iv-btn .val { align-self: baseline; margin-bottom: 4px; }",
-            ".ilist > li.ia-li.dur-li > .iacts { grid-column: 3; grid-row: 1 / 5;",
+            # 1.191.0 (o dono: "o acabou em estava na linha de cima sozinho na direita antes"): os botões embaixo em toda largura
+            ".ilist > li.ia-li.dur-li > .iacts { grid-column: 1 / -1; grid-row: 5; margin: 0; padding: 0 2px 10px; justify-content: flex-end;",
             ".iacts .iv .val, .dur-li > .iv-btn .val { font:",
         ):
             self.assertIn(regra, self.css)

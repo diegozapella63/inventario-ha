@@ -1,8 +1,9 @@
 """1.189.0 (o dono: «Ter aqui também os recalls e manuais com opção de buscar apagar, buscar os que faltam.. enfim igual as
 outras abas»): Mais › Pesquisas da IA › Recalls e Manuais, como os Preços de mercado. A lista dos itens com marca e modelo
-(um por marca e modelo), Os que faltam, Escolher quais, a janela de um item (Guardar o link do manual, Apagar, Ver item),
-Limpar manuais e recalls (o link guardado na ficha fica; 1.190.0: o Limpar de cada aba, só o dela), o Procurar do alto e as abas só com a busca com fonte ligada. A
-central do CorrerIA é de mentira (sem rede); os itens são inventados."""
+(um por marca e modelo), Os que faltam, a janela de um item (Guardar o link do manual, Apagar, Ver item), Limpar manuais e
+recalls (o link guardado na ficha fica; 1.190.0: o Limpar de cada aba, só o dela), o Procurar do alto e as abas só com a
+busca com fonte ligada. 1.191.0: o Todos (manda os ids de todos e busca de novo, também os já buscados) ao lado do Os que
+faltam, do mesmo tamanho; o Escolher quais saiu. A central do CorrerIA é de mentira (sem rede); os itens são inventados."""
 import json
 import os
 import tempfile
@@ -73,8 +74,13 @@ async def body(r, p):
              f"{aparelho}: um por marca e modelo, sem o item sem marca")
         r.eq([txt(await pg.text_content(f"#view #{i} h2")) for i in ("p-recall-list", "p-recall", "p-recall-clear")],
              ["Itens com marca e modelo", "Buscar recalls", "Limpar"], f"{aparelho}: os cartões, como nos Preços de mercado")
-        r.eq([txt(await pg.text_content(s)) for s in ('#view [data-act="man-faltam"]', '#view [data-act="man-escolher"]', '#view [data-act="recall-clear"]')],
-             ["Os que faltam", "Escolher quais", "Limpar recalls"], f"{aparelho}: os botões")
+        r.eq([txt(await pg.text_content(s)) for s in ('#view [data-act="man-todos"]', '#view [data-act="man-faltam"]', '#view [data-act="recall-clear"]')],
+             ["Todos", "Os que faltam", "Limpar recalls"], f"{aparelho}: os botões")
+        # 1.191.0 (o dono: "padronizar os botoes"): o Todos e o Os que faltam, nessa ordem, do mesmo tamanho e na mesma linha
+        lote = await pg.evaluate("""[...document.querySelectorAll('#view #p-recall .oa .btn')].map((b) => { const q = b.getBoundingClientRect();
+          return [b.textContent.trim(), Math.round(q.width), Math.round(q.height), Math.round(q.top)]; })""")
+        r.check([x[0] for x in lote] == ["Todos", "Os que faltam"] and lote[0][1:] == lote[1][1:], f"{aparelho}: o Todos e o Os que faltam lado a lado, do mesmo tamanho ({lote})")
+        r.eq(await pg.locator('#view [data-act="man-escolher"]').count(), 0, f"{aparelho}: sem o Escolher quais")
         r.eq((txt(await pg.text_content("#view #p-recall-clear .ot > span")), await pg.locator('#view [data-act="man-clear"]').count()),
              ("Os recalls de todos os itens.", 0), f"{aparelho}: o Limpar da aba Recalls, só dos recalls")
         r.check(await pg.evaluate(OVERFLOW), f"{aparelho}: sem rolagem para o lado")
@@ -124,16 +130,19 @@ async def body(r, p):
     await pg.locator(".toast", has_text="Manual e recall apagados.").wait_for(timeout=5000)
     await dlg.locator("[data-x]").click()
     await pg.wait_for_function("() => document.querySelector('[data-slot=manual-list]').textContent.includes('Ainda não buscado')", timeout=5000)
-    # -- Escolher quais: o que falta vem marcado
-    await pg.click('#view [data-act="man-escolher"]')
-    esc = pg.locator("dialog.modal")
-    await esc.locator(".par-esc").wait_for(timeout=5000)
-    r.eq(await esc.evaluate("(d) => [...d.querySelectorAll('.fcheck')].map((c) => [c.closest('label').querySelector('b').textContent, c.checked])"),
-         [["Geladeira Marca X", False], ["TV Marca Y", True]], "Escolher quais: o que falta marcado")
-    r.eq(txt(await esc.locator("[data-ok]").text_content()), "Buscar 1", "o botão diz quantos")
-    await esc.locator("[data-ok]").click()
+    # -- Os que faltam: só a TV, que o Apagar deixou sem resposta
+    corpos = []
+    pg.on("request", lambda q: corpos.append(q.post_data) if q.method == "POST" and q.url.endswith("/api/manual/lote") else None)
+    await pg.click('#view [data-act="man-faltam"]')
     await pg.locator(".toast", has_text="1 item buscado.").wait_for(timeout=10000)
-    r.eq(len(PEDIDOS), 3, "só a TV")
+    r.eq((len(PEDIDOS), corpos), (3, ["{}"]), "Os que faltam: só a TV, o servidor escolhe")
+    # -- 1.191.0: o Todos busca de novo todos (um por marca e modelo), também os já buscados
+    await pg.wait_for_selector('#view [data-act="man-cancel"]', state="detached", timeout=5000)
+    corpos.clear()
+    await pg.click('#view [data-act="man-todos"]')
+    await pg.locator(".toast", has_text="2 itens buscados.").wait_for(timeout=10000)
+    r.eq(sorted(json.loads(corpos[0])["itens"]) if len(corpos) == 1 else corpos, sorted([gel["id"], tv["id"]]), "Todos: manda um de cada marca e modelo")
+    r.eq(len(PEDIDOS), 5, "e busca os dois de novo")
     # -- o Procurar do alto: as listas de todas as abas
     await pg.fill('#view input[data-busca="pesq"]', "TV Marca")
     await pg.wait_for_selector('#view #pp.pesq-tudo [data-slot="recall-list"] .nlist', timeout=8000)

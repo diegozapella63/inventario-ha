@@ -57,7 +57,7 @@ class Tela1179(unittest.TestCase):
 
     def test_amados_e_odiados_em_abas(self):
         f = corpo(self.js, "function viewAmados", 5000)
-        self.assertIn('<div class="tabs-wrap"><div class="more-tabs amados-abas" role="tablist" aria-label="Amados e odiados">', f)
+        self.assertIn('<div class="tabs-wrap"><div class="more-tabs amados-abas" role="tablist" aria-label="Gostos">', f)
         self.assertIn('role="tab" id="am-${k}" aria-controls="am-painel" aria-selected="${k === v}"', f)
         self.assertIn('<div class="more-panel" id="am-painel" role="tabpanel" aria-labelledby="am-${v}">', f)
         self.assertNotIn("amados-seg", self.js)

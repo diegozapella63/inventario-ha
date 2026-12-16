@@ -1136,7 +1136,7 @@ function recusar(campo, win = window) {
 
   function viewTitle(r) {
     if (r.name === "room") return D.roomById.get(r.id)?.name || "Cômodo";
-    return { home: "Agora", search: "Buscar", itens: "Itens", rooms: "Cômodos", report: "Relatório", menu: "Mais", bens: "Bens", cons: "Consumíveis", amados: "Amados e odiados", vendas: "Vendas", charts: "Gráficos", news: "Pesquisas da IA", cats: "Categorias", data: "Configurações", about: "Sobre" }[r.name] || "InventarIA";
+    return { home: "Agora", search: "Buscar", itens: "Itens", rooms: "Cômodos", report: "Relatório", menu: "Mais", bens: "Bens", cons: "Consumíveis", amados: "Gostos", vendas: "Vendas", charts: "Gráficos", news: "Pesquisas da IA", cats: "Categorias", data: "Configurações", about: "Sobre" }[r.name] || "InventarIA";
   }
   // Topo de cada tela, igual nos apps da família (EconomIA, ResolvIA): nome do app com "IA" na cor
   // do app, saudação ao usuário do Home Assistant e o título grande da tela.
@@ -2201,7 +2201,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `<div class="mscreen amados">
       <div class="more-anchor" aria-hidden="true"></div>
       ${campoBusca("amados", "Procurar", "Nenhum com esse nome.", dobrarGrupos(".mscreen.amados"))}
-      <div class="tabs-wrap"><div class="more-tabs amados-abas" role="tablist" aria-label="Amados e odiados">${abas}</div></div>
+      <div class="tabs-wrap"><div class="more-tabs amados-abas" role="tablist" aria-label="Gostos">${abas}</div></div>
       <div class="more-panel" id="am-painel" role="tabpanel" aria-labelledby="am-${v}">
       ${lista.length ? `<div class="ssum"><span class="ssum-n">${plural(lista.length, "consumível", "consumíveis")}</span></div>`
         // 1.179.0 (o dono: "E os espaçamentos estão fora do padrão"): sem nenhum, a mesma linha da contagem (40 px, 8 em cima e embaixo)
@@ -3465,8 +3465,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ${nb ? kpiCard("home", "Bens", moneyR(D.bensTotal)) : ""}
         ${nc ? kpiCard("drop", "Consumíveis", int(D.consItems.length)) : ""}
       </div>
-      ${charts.length ? `<div class="rep-graf mosaico">${charts.join("")}</div>` : ""}
-      ${partes ? `<section class="rep-g rep-valor" id="rg-valor"><h2>${secIc("wallet")}Onde está o valor</h2><div class="valor-partes mosaico">${partes}</div></section>` : ""}
+      ${/* 1.191.0 (o dono: "no inventaria os cards tão sem bordas, igual os outros exemplos que te mandei"): cartões com borda,
+           como no ResolvIA, os de uma linha com a altura do maior; sem o mosaico, que deixava cada um com a sua altura */ ""}
+      ${charts.length ? `<div class="rep-graf">${charts.join("")}</div>` : ""}
+      ${partes ? `<section class="rep-g rep-valor" id="rg-valor"><h2>${secIc("wallet")}Onde está o valor</h2><div class="valor-partes">${partes}</div></section>` : ""}
       ${[...D.rooms, ...(nb ? [D.bens] : [])].filter((r) => withItems && (D.byRoom.get(r.id) || []).length).map((r) => {
         const its = D.byRoom.get(r.id) || [];
         const bens = r === D.bens, zc = zonesOn() && !bens;
@@ -3539,7 +3541,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       itensOn() && ["#/comodos", "rooms", "Cômodos", "Os cômodos e o que há neles."], // 1.126.0; 1.155.0: sempre no Mais
       bensOn() && mainTab() !== "bens" && ["#/bens", "home", "Bens", "Casa, terreno, carro: o que fica fora de casa."],
       consOn() && mainTab() !== "cons" && ["#/consumiveis", "drop", "Consumíveis", "Pasta térmica, creme, pilhas: o que se gasta."],
-      consOn() && ["#/amados", "heart", "Amados e odiados", "O que vocês amam e o que odeiam: consumíveis, marcas e produtos."], // 1.178.0
+      consOn() && ["#/amados", "heart", "Gostos", "O que vocês amam e o que odeiam: consumíveis, marcas e produtos."], // 1.178.0; 1.191.0 (o dono: "o nome da aba renomeia para Gostos")
       ["#/vendas", "tag", "Vendas", "O que está à venda e o que já foi vendido."], // 1.149.1: a linha diz o que é a tela, não quantos
       ["#/graficos", "bars", "Gráficos", "O que pede atenção e onde está o valor."], // 1.182.0
       pesqOn() && ["#/pesquisas", "spark", "Pesquisas da IA", pesqDesc()],
@@ -3920,8 +3922,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const pts = series.map((s, i) => [x(i), y(s.v)]);
     const line = pts.map(([a, b], i) => `${i ? "L" : "M"}${a.toFixed(1)} ${b.toFixed(1)}`).join("");
     const grid = [0.5, 1].map((f) => `<line class="g" x1="${L}" x2="${W - R}" y1="${y(nice * f).toFixed(1)}" y2="${y(nice * f).toFixed(1)}"/><text class="gt" x="${L - 8}" y="${(y(nice * f) + 4).toFixed(1)}" text-anchor="end">${esc(moneyK(nice * f))}</text>`).join("");
-    const every = Math.ceil(series.length / Math.max(2, Math.floor((W - L - R) / 56)));
-    const ticks = series.map((s, i) => (i % every === 0 || i === series.length - 1) && !(i !== series.length - 1 && series.length - 1 - i < every / 2)
+    // 1.191.0 (o dono: "depreciação dos bens bugado, comeu os anos ali"): um mês a cada 60 px no mínimo, e nenhum a menos de
+    // 60 px do último (que termina no fim do gráfico, alinhado à direita): o dez/27 não cobre mais o out/27
+    const passo = (W - L - R) / (series.length - 1), every = Math.max(1, Math.ceil(60 / passo));
+    const ticks = series.map((s, i) => i === series.length - 1 || (i % every === 0 && (series.length - 1 - i) * passo >= 60)
       ? `<text class="xt" x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? "start" : i === series.length - 1 ? "end" : "middle"}">${esc(s.label)}</text>` : "").join("");
     const iHoje = series.findIndex((s) => s.prev) - 1; // 1.181.0: a depreciação, depois de hoje, tracejada
     const solida = iHoje > 0 ? pts.slice(0, iHoje + 1).map(([a, b], i) => `${i ? "L" : "M"}${a.toFixed(1)} ${b.toFixed(1)}`).join("") : line;
@@ -4205,15 +4209,18 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <div data-slot="news-pc"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:46%"></div><div class="skel-bar" style="width:82%"></div></div></div>
     </section>` : ""}`;
   }
+  // 1.191.0 (o dono: "padronizar os botoes, no novidades tem um tamanho, no buscar recursos de outros"; "essas opções de
+  // escolher quais pode tirar fora de todas as abas"; "ou é todos, ou é os que faltam"): em toda aba das Pesquisas da IA, o
+  // mesmo par, do mesmo tamanho: Todos (pesquisa de novo todos) e Os que faltam
+  const loteHtml = (todos, faltam, parar) => `<ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>${parar}</span></div>
+        <div class="oa lote-dois"><button type="button" class="btn" ${todos}>${ic("checks")}Todos</button><button type="button" class="btn primary" ${faltam}>${ic("spark")}Os que faltam</button></div></li></ul>`;
   const appsTxt = () => (appsOn() && pcOn() ? " e dos apps do celular e do computador" : appsOn() ? " e dos apps do celular" : pcOn() ? " e dos apps do computador" : "");
   function pesqNovidades() {
     return `${pesqNovListas()}
     <section class="panel" id="p-news">
       <h2>${secIc("spark")}Conferir novidades</h2>
       <p class="lead">A IA avisa de atualização, modelo novo, recall e fim de suporte dos seus eletrônicos${appsTxt()}.</p>
-      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Todos de uma vez</b><span>${algumApp() ? "A IA escolhe os eletrônicos e os apps que vale conferir, e busca os recursos que faltam." : "A IA escolhe, entre os eletrônicos, os que vale conferir, e busca os recursos que faltam."}</span></div>
-        <div class="oa news-tres"><button type="button" class="btn primary" data-act="news-all" data-so="">${ic("spark")}Todas as novidades</button>
-          <button type="button" class="btn" data-act="news-all" data-so="itens">${ic("tag")}Só equipamentos</button>${algumApp() ? `<button type="button" class="btn" data-act="news-all" data-so="apps">${ic("phone")}Só apps</button>` : ""}</div></li></ul>
+      ${loteHtml('data-act="news-all" data-so="" data-todos="1"', 'data-act="news-all" data-so=""', "Parar guarda o que já foi conferido.")}
       <div data-slot="news-job"></div>
     </section>
     <section class="panel" id="p-news-clear">
@@ -4235,9 +4242,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="panel" id="p-rec">
       <h2>${secIc("spark")}Buscar recursos</h2>
       <p class="lead">Funções, modos e conexões de cada eletrônico, pela página do fabricante.</p>
-      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Os que faltam</b></div>
-        <div class="oa news-tres"><button type="button" class="btn primary" data-act="news-all" data-so="recursos">${ic("spark")}Os que faltam</button>
-          <button type="button" class="btn" data-act="rec-escolher">${ic("checks")}Escolher quais</button></div></li></ul>
+      ${loteHtml('data-act="news-all" data-so="recursos" data-todos="1"', 'data-act="news-all" data-so="recursos"', "Parar guarda o que já foi buscado.")}
       <div data-slot="news-job"></div>
     </section>
     ${limparHtml("p-rec-clear", "Os recursos de todos os eletrônicos.", "rec-clear", "Limpar recursos")}`;
@@ -4288,9 +4293,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="panel" id="p-par">
       <h2>${secIc("star")}Avaliar consumíveis</h2>
       <p class="lead">Nota, pontos fortes e fracos, dicas e outras opções, pelas avaliações na internet.</p>
-      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>Parar guarda o que já foi avaliado.</span></div>
-        <div class="oa news-tres"><button type="button" class="btn primary" data-act="par-faltam">${ic("spark")}Os sem parecer</button>
-          <button type="button" class="btn" data-act="par-escolher">${ic("checks")}Escolher quais</button></div></li></ul>
+      ${loteHtml('data-act="par-todos"', 'data-act="par-faltam"', "Parar guarda o que já foi avaliado.")}
       <div data-slot="par-job"></div>
     </section>
     ${limparHtml("p-par-clear", "Os pareceres de todos os consumíveis.", "par-clear", "Limpar pareceres")}`;
@@ -4306,9 +4309,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="panel" id="p-merc">
       <h2>${secIc("spark")}Pesquisar preços</h2>
       <p class="lead">Preço médio de venda de usados no Brasil, pesquisado pela IA na internet.</p>
-      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>Parar guarda o que já foi pesquisado.</span></div>
-        <div class="oa news-tres"><button type="button" class="btn primary" data-act="merc-faltam">${ic("spark")}Os que faltam</button>
-          <button type="button" class="btn" data-act="merc-escolher">${ic("checks")}Escolher quais</button></div></li></ul>
+      ${loteHtml('data-act="merc-todos"', 'data-act="merc-faltam"', "Parar guarda o que já foi pesquisado.")}
       <div data-slot="merc-job"></div>
     </section>
     ${limparHtml("p-merc-clear", "Os preços de mercado pesquisados pela IA.", "merc-clear", "Limpar preços")}`;
@@ -4325,9 +4326,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="panel" id="${id}">
       <h2>${secIc("spark")}${titulo}</h2>
       <p class="lead">${lead}</p>
-      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>Parar guarda o que já foi buscado.</span></div>
-        <div class="oa news-tres"><button type="button" class="btn primary" data-act="man-faltam">${ic("spark")}Os que faltam</button>
-          <button type="button" class="btn" data-act="man-escolher">${ic("checks")}Escolher quais</button></div></li></ul>
+      ${loteHtml('data-act="man-todos"', 'data-act="man-faltam"', "Parar guarda o que já foi buscado.")}
       <div data-slot="man-job"></div>
     </section>`;
   const pesqRecalls = () => `${pesqRecallLista()}${manBuscarHtml("p-recall", "Buscar recalls", "Avisos de recall no Brasil, com as fontes.")}
@@ -4444,30 +4443,30 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const chosen = L.filter((a) => a.conferir === true || a.res).sort(sortA);
     const novos = L.filter((a) => a.conferir == null && !a.res).length;
     if (!L.length) {
-      sl.innerHTML = `<p class="muted">${A.sensores ? APPS_NENHUM : APPS_SEM_SENSOR}</p>`;
+      sl.innerHTML = `<p class="muted">${A.sensores ? APPS_NENHUM : APPS_SEM_SENSOR}</p>${pcBotoes(true)}`;
       return;
     }
     sl.innerHTML = `${chosen.length ? `<ul class="nlist">${chosen.map(appRow).join("")}</ul>` : ""}
-      ${novos ? `<p class="muted">${chosen.length ? `${plural(novos, "app novo entra", "apps novos entram")} na próxima conferência.` : "Toque em Todas as novidades ou Só apps: a IA escolhe os apps."}</p>` : ""}
-      ${!chosen.length && !novos ? `<p class="muted">Nenhum app acompanhado. Ligue os apps em Configurações › Opções › Apps detectados.</p>` : ""}`;
+      ${novos ? `<p class="muted">${chosen.length ? `${plural(novos, "app novo entra", "apps novos entram")} na próxima conferência.` : "Toque em Os que faltam: a IA escolhe os apps."}</p>` : ""}
+      ${!chosen.length && !novos ? `<p class="muted">Nenhum app acompanhado. Ligue os apps em Configurações › Opções › Apps detectados.</p>` : ""}${pcBotoes(true)}`;
     aplicarBuscas();
   }
   // 1.176.0 (o dono: "quero aba com apps do computador… pesquisar em lote, adicionar através de ia, adicionar manualmente"):
-  // o cartão Apps do computador, ao lado do dos apps do celular: a lista (todos são conferidos), o Conferir todos e o
-  // Escolher quais (a conferência em lote, só deles), o Novo app (o nome escrito) e o Encontrar com IA (os prints)
+  // o cartão Apps do computador, ao lado do dos apps do celular: a lista (todos são conferidos pelo Todos e pelo Os que
+  // faltam das Novidades), o Novo app (o nome escrito) e o Encontrar com IA (os prints); 1.191.0: os mesmos dois no celular
   const PC_NENHUM = "Nenhum app do computador ainda.";
   const pcLista = () => (newsOv && newsOv.pc && newsOv.pc.lista) || [];
-  const pcBotoes = (conferir) => `${conferir ? `<div class="sec-acao dois pc-acoes"><button type="button" class="btn" data-act="news-all" data-so="pc">${ic("spark")}Conferir todos</button>
-      <button type="button" class="btn" data-act="pc-escolher">${ic("checks")}Escolher quais</button></div>` : ""}
-    <div class="sec-acao dois pc-acoes"><button type="button" class="btn nova" data-act="pc-novo">${ic("plus")}Novo app</button>
-      <button type="button" class="btn" data-act="pc-ia">${ic("spark")}Encontrar com IA</button></div>`;
+  // 1.191.0 (o dono: "o conferir todos já aparece lá embaixo então esse botão pode sair, escolher quais pode sair também";
+  // "essa opção de adicionar e encontrar com IA também existe no apps de celular, colocar também nele, e o Novo app não deve
+  // ficar em vermelho, deixa na cor normal"): só o Novo app e o Encontrar com IA, nos dois cartões
+  const pcBotoes = (cel = false) => `<div class="sec-acao dois pc-acoes"><button type="button" class="btn" data-act="${cel ? "apps-novo" : "pc-novo"}">${ic("plus")}Novo app</button>
+      <button type="button" class="btn" data-act="${cel ? "apps-ia" : "pc-ia"}">${ic("spark")}Encontrar com IA</button></div>`;
   function renderNewsPc() {
     const sl = $('#view [data-slot="news-pc"]');
     if (!sl || !newsOv || !newsOv.pc) return;
     const sortA = (x, y) => newsRank(x.res) - newsRank(y.res) || newsNew(y.res) - newsNew(x.res) || newsCount(y.res) - newsCount(x.res) || x.nome.localeCompare(y.nome, "pt-BR");
     const L = pcLista().toSorted(sortA);
-    sl.innerHTML = `${L.length ? `<ul class="nlist">${L.map(appRow).join("")}</ul>` : `<p class="muted">${PC_NENHUM}</p>`}${pcBotoes(L.length > 0)}`;
-    if (newsJob) for (const btn of $$('[data-act="news-all"], [data-act="pc-escolher"]', sl)) btn.disabled = true;
+    sl.innerHTML = `${L.length ? `<ul class="nlist">${L.map(appRow).join("")}</ul>` : `<p class="muted">${PC_NENHUM}</p>`}${pcBotoes()}`;
     aplicarBuscas();
   }
   // o app de uma das duas listas, pelo pacote (no computador, pc.<nome>)
@@ -4475,7 +4474,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function renderNewsJob(st) {
     const js = $('#view [data-slot="news-job"]');
     if (!js) return;
-    for (const btn of $$('#view [data-act="news-all"], #view [data-act="rec-escolher"], #view [data-act="pc-escolher"]')) btn.disabled = !!(st && st.stage === "busy");
+    for (const btn of $$('#view [data-act="news-all"]')) btn.disabled = !!(st && st.stage === "busy");
     if (st && st.stage === "busy") {
       const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
       js.innerHTML = `<div class="njob" aria-live="polite"><p><span class="spin"></span><span>${esc(st.msg || "Conferindo…")}</span></p>
@@ -4490,9 +4489,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     js.innerHTML = u ? `<p class="muted njob">Conferido ${esc(whenShort(u.at))}: ${c && c.conferidos ? `${int(c.com)} de ${int(c.conferidos)} com novidades novas` : "nada para conferir agora"}.</p>` : "";
   }
   let newsSo = "";
-  async function startNewsAll(so = "", itens = null) {
+  async function startNewsAll(so = "", itens = null, todos = false) {
     newsSo = so;
-    try { const r = await API.post("api/news/all", itens ? { so, itens } : { so }); newsJob = r.id; renderNewsJob({ stage: "busy", msg: "Começando…" }); pollNewsAll(); }
+    try { const r = await API.post("api/news/all", { so, ...(itens ? { itens } : {}), ...(todos ? { todos: true } : {}) }); newsJob = r.id; renderNewsJob({ stage: "busy", msg: "Começando…" }); pollNewsAll(); }
     catch (e) { fail(e); }
   }
   async function pollNewsAll() {
@@ -4553,68 +4552,27 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }).join("")}</ul>` : `<p class="muted">Nenhum item em Eletrônicos.</p>`;
     aplicarBuscas();
   }
-  // 1.110.0 (o dono, em Recursos: "igual do Pareceres, ter aquele Escolher quais"): os eletrônicos (um por equipamento, como
-  // na lista) com uma caixa de marcar; vêm marcados os que ainda não têm os recursos; os marcados são buscados de novo
-  // 1.166.0 (o dono: "esses escolher deve ter campo procurar"): busca rápida nos modais Escolher (Recursos, Pareceres, Preços de mercado)
-  const buscaEscolhaHtml = (ph, vazio) => `<div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" data-esc-q autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="${esc(ph)}"><button type="button" class="busca-x" data-esc-x aria-label="Limpar a busca" hidden>${ic("close", "sm")}</button></div><p class="muted busca-nada" data-esc-nada hidden>${esc(vazio)}</p>`;
-  function ligarBuscaEscolha(dlg) {
-    const inp = $("[data-esc-q]", dlg), x = $("[data-esc-x]", dlg), nada = $("[data-esc-nada]", dlg);
-    if (!inp) return;
-    const filtra = () => {
-      const q = dobra(inp.value);
-      let algum = false;
-      $$(".par-esc > li", dlg).forEach((li) => { const v = !q || dobra(li.textContent).includes(q); li.hidden = !v; if (v) algum = true; });
-      if (x) x.hidden = !inp.value;
-      if (nada) nada.hidden = algum;
-    };
-    inp.addEventListener("input", filtra);
-    if (x) x.addEventListener("click", () => { inp.value = ""; filtra(); inp.focus(); });
-  }
-  function escolherRecursos() {
-    const gs = recOv ? recGroups().sort((a, b) => a.it.name.localeCompare(b.it.name, "pt-BR")) : [];
+  // 1.191.0: os Todos das abas (no lugar do Escolher quais): a mesma lista, toda
+  function newsTodos(so) {
+    if (so !== "recursos") { startNewsAll(so, null, true); return; }
+    const gs = recOv ? recGroups() : [];
     if (!gs.length) { toast("Nenhum item em Eletrônicos."); return; }
-    const entry = openDialog({
-      cls: "modal", label: "Escolher eletrônicos",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher eletrônicos")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b">${buscaEscolhaHtml("Procurar eletrônico", "Nenhum eletrônico com esse nome.")}<div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("sliders")}Sem recursos</button></div>
-          <ul class="nlist par-esc">${gs.map(({ it, r, open }) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(open.id)}"${r ? "" : " checked"} data-tem="${r ? 1 : ""}">
-            <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(r ? `${plural(r.n, "recurso", "recursos")} · ${whenShort(r.at)}` : "Ainda não buscado")}</span></span></label></li>`).join("")}</ul></div>
-        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Buscar</span></button></div></div>`,
-    });
-    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg), vis = () => caixas().filter((c) => !c.closest("li").hidden);
-    const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Buscar ${n}` : "Buscar"; };
-    ligarBuscaEscolha(dlg);
-    dlg.addEventListener("change", conta);
-    dlg.addEventListener("click", (e) => {
-      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
-      if (e.target.closest("[data-todos]")) { const ls = vis(); const on = ls.some((c) => !c.checked); ls.forEach((c) => { c.checked = on; }); conta(); }
-      else if (e.target.closest("[data-faltam]")) { vis().forEach((c) => { c.checked = !c.dataset.tem; }); conta(); }
-      else if (e.target.closest("[data-ok]")) { const ids = caixas().filter((c) => c.checked).map((c) => c.value); finalizeThen(entry, () => startNewsAll("recursos", ids)); }
-    });
-    conta();
+    startNewsAll("recursos", gs.map((g) => g.open.id));
   }
-  function escolherPc() {
-    const L = pcLista().toSorted((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
-    if (!L.length) { toast(PC_NENHUM); return; }
-    const entry = openDialog({
-      cls: "modal", label: "Escolher apps",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher apps")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b">${buscaEscolhaHtml("Procurar app", "Nenhum app com esse nome.")}<div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("spark")}Sem conferir</button></div>
-          <ul class="nlist par-esc">${L.map((a) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(a.pacote)}"${a.res ? "" : " checked"} data-tem="${a.res ? 1 : ""}">
-            <span class="nb"><b>${esc(a.nome)}</b><span class="nm">${esc(newsSt(a.res))}</span></span></label></li>`).join("")}</ul></div>
-        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Conferir</span></button></div></div>`,
-    });
-    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg), vis = () => caixas().filter((c) => !c.closest("li").hidden);
-    const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Conferir ${n}` : "Conferir"; };
-    ligarBuscaEscolha(dlg);
-    dlg.addEventListener("change", conta);
-    dlg.addEventListener("click", (e) => {
-      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
-      if (e.target.closest("[data-todos]")) { const ls = vis(); const on = ls.some((c) => !c.checked); ls.forEach((c) => { c.checked = on; }); conta(); }
-      else if (e.target.closest("[data-faltam]")) { vis().forEach((c) => { c.checked = !c.dataset.tem; }); conta(); }
-      else if (e.target.closest("[data-ok]")) { const ids = caixas().filter((c) => c.checked).map((c) => c.value); finalizeThen(entry, () => startNewsAll("pc", ids)); }
-    });
-    conta();
+  function parTodos() {
+    const res = (parOv && parOv.itens) || {}, ids = D.consItems.filter((it) => it.id in res).map((it) => it.id);
+    if (!ids.length) { toast("Nenhum consumível ainda."); return; }
+    startParLote(ids);
+  }
+  function mercTodos() {
+    const gs = mercOv ? mercGroups() : [];
+    if (!gs.length) { toast("Nenhum item em Eletrônicos, Utilidades ou Veículos."); return; }
+    startMercLote(gs.map((g) => g.open.id));
+  }
+  function manTodos() {
+    const gs = manOv ? manGroups() : [];
+    if (!gs.length) { toast("Nenhum item com marca e modelo. Escreva os dois no Editar do item."); return; }
+    startManLote(gs.map((g) => g.it.id));
   }
   // a janela dos recursos de um eletrônico: o guardado, sem chamar a IA; sem nada guardado, busca
   function openRec(it) {
@@ -4695,7 +4653,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function renderParJob(st) {
     const js = $('#view [data-slot="par-job"]');
     if (!js) return;
-    for (const b of $$('#view [data-act="par-faltam"], #view [data-act="par-escolher"]')) b.disabled = !!(st && st.stage === "busy");
+    for (const b of $$('#view [data-act="par-faltam"], #view [data-act="par-todos"]')) b.disabled = !!(st && st.stage === "busy");
     if (st && st.stage === "busy") {
       const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
       js.innerHTML = `<div class="njob" aria-live="polite"><p><span class="spin"></span><span>${esc(st.msg || "Avaliando…")}</span></p>
@@ -4738,31 +4696,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     await API.del(`api/parecer/${j}`).catch(() => {});
     toast("Avaliação parada. Os já avaliados ficaram salvos.");
     loadParAll();
-  }
-  // Escolher quais: os consumíveis com uma caixa de marcar; vêm marcados os que ainda não têm parecer
-  function escolherPareceres() {
-    const res = (parOv && parOv.itens) || {};
-    const its = D.consItems.filter((it) => it.id in res).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-    if (!its.length) { toast("Nenhum consumível ainda."); return; }
-    const entry = openDialog({
-      cls: "modal", label: "Escolher consumíveis",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher consumíveis")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b">${buscaEscolhaHtml("Procurar consumível", "Nenhum consumível com esse nome.")}<div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("star")}Sem parecer</button></div>
-          <ul class="nlist par-esc">${its.map((it) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(it.id)}"${res[it.id] ? "" : " checked"}>
-            <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(res[it.id] ? `${res[it.id].nota ? `Nota ${notaTxt(res[it.id].nota)} · ` : ""}Avaliado ${whenShort(res[it.id].at)}` : "Ainda não avaliado")}</span></span></label></li>`).join("")}</ul></div>
-        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Avaliar</span></button></div></div>`,
-    });
-    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg), vis = () => caixas().filter((c) => !c.closest("li").hidden);
-    const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Avaliar ${n}` : "Avaliar"; };
-    ligarBuscaEscolha(dlg);
-    dlg.addEventListener("change", conta);
-    dlg.addEventListener("click", (e) => {
-      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; } // 1.108.1 (o dono: "Botão de cancelar e fechar não funciona")
-      if (e.target.closest("[data-todos]")) { const ls = vis(); const on = ls.some((c) => !c.checked); ls.forEach((c) => { c.checked = on; }); conta(); }
-      else if (e.target.closest("[data-faltam]")) { vis().forEach((c) => { c.checked = !res[c.value]; }); conta(); }
-      else if (e.target.closest("[data-ok]")) { const ids = caixas().filter((c) => c.checked).map((c) => c.value); finalizeThen(entry, () => startParLote(ids)); }
-    });
-    conta();
   }
   // a janela do parecer de um consumível: o guardado, sem chamar a IA; sem nada guardado, avalia
   function openPar(it) {
@@ -4869,7 +4802,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function renderMercJob(st) {
     const js = $('#view [data-slot="merc-job"]');
     if (!js) return;
-    for (const b of $$('#view [data-act="merc-faltam"], #view [data-act="merc-escolher"]')) b.disabled = !!(st && st.stage === "busy");
+    for (const b of $$('#view [data-act="merc-faltam"], #view [data-act="merc-todos"]')) b.disabled = !!(st && st.stage === "busy");
     if (st && st.stage === "busy") {
       const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
       js.innerHTML = `<div class="njob" aria-live="polite"><p><span class="spin"></span><span>${esc(st.msg || "Pesquisando…")}</span></p>
@@ -4912,29 +4845,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     await API.del(`api/mercado/${j}`).catch(() => {});
     toast("Pesquisa parada. Os já pesquisados ficaram salvos.");
     loadMercAll();
-  }
-  function escolherMercado() {
-    const gs = mercOv ? mercGroups().sort((a, b) => a.it.name.localeCompare(b.it.name, "pt-BR")) : [];
-    if (!gs.length) { toast("Nenhum item em Eletrônicos, Utilidades ou Veículos."); return; }
-    const entry = openDialog({
-      cls: "modal", label: "Escolher itens",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher itens")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b">${buscaEscolhaHtml("Procurar item", "Nenhum item com esse nome.")}<div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("wallet")}Sem preço</button></div>
-          <ul class="nlist par-esc">${gs.map(({ it, r, open }) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(open.id)}"${r ? "" : " checked"} data-tem="${r ? 1 : ""}">
-            <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(r ? `${money(r.preco_medio)} · ${whenShort(r.at)}` : "Ainda não pesquisado")}</span></span></label></li>`).join("")}</ul></div>
-        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Pesquisar</span></button></div></div>`,
-    });
-    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg), vis = () => caixas().filter((c) => !c.closest("li").hidden);
-    const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Pesquisar ${n}` : "Pesquisar"; };
-    ligarBuscaEscolha(dlg);
-    dlg.addEventListener("change", conta);
-    dlg.addEventListener("click", (e) => {
-      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
-      if (e.target.closest("[data-todos]")) { const ls = vis(); const on = ls.some((c) => !c.checked); ls.forEach((c) => { c.checked = on; }); conta(); }
-      else if (e.target.closest("[data-faltam]")) { vis().forEach((c) => { c.checked = !c.dataset.tem; }); conta(); }
-      else if (e.target.closest("[data-ok]")) { const ids = caixas().filter((c) => c.checked).map((c) => c.value); finalizeThen(entry, () => startMercLote(ids)); }
-    });
-    conta();
   }
   function openMerc(it) {
     if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
@@ -5047,7 +4957,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   function renderManJob(st) {
     const slots = $$('#view [data-slot="man-job"]');
-    for (const b of $$('#view [data-act="man-faltam"], #view [data-act="man-escolher"]')) b.disabled = !!(st && st.stage === "busy");
+    for (const b of $$('#view [data-act="man-faltam"], #view [data-act="man-todos"]')) b.disabled = !!(st && st.stage === "busy");
     let html = st && st.stage === "error" ? `<p class="formerr njob">${esc(st.msg)}</p>` : "";
     if (st && st.stage === "busy") {
       const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
@@ -5090,29 +5000,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     await API.del(`api/manual/${j}`).catch(() => {});
     toast("Busca parada. Os já buscados ficaram salvos.");
     loadManAll();
-  }
-  function escolherManual() {
-    const gs = manOv ? manGroups().sort((a, b) => a.it.name.localeCompare(b.it.name, "pt-BR")) : [];
-    if (!gs.length) { toast("Nenhum item com marca e modelo. Escreva os dois no Editar do item."); return; }
-    const entry = openDialog({
-      cls: "modal", label: "Escolher itens",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher itens")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b">${buscaEscolhaHtml("Procurar item", "Nenhum item com esse nome.")}<div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("search")}Sem busca</button></div>
-          <ul class="nlist par-esc">${gs.map(({ it, r: r0 }) => { const r = r0 && !(r0.limpo || []).length ? r0 : null; return `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(it.id)}"${r ? "" : " checked"} data-tem="${r ? 1 : ""}">
-            <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(r ? `Buscado · ${whenShort(r.em)}` : "Ainda não buscado")}</span></span></label></li>`; }).join("")}</ul></div>
-        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Buscar</span></button></div></div>`,
-    });
-    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg), vis = () => caixas().filter((c) => !c.closest("li").hidden);
-    const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Buscar ${n}` : "Buscar"; };
-    ligarBuscaEscolha(dlg);
-    dlg.addEventListener("change", conta);
-    dlg.addEventListener("click", (e) => {
-      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
-      if (e.target.closest("[data-todos]")) { const ls = vis(); const on = ls.some((c) => !c.checked); ls.forEach((c) => { c.checked = on; }); conta(); }
-      else if (e.target.closest("[data-faltam]")) { vis().forEach((c) => { c.checked = !c.dataset.tem; }); conta(); }
-      else if (e.target.closest("[data-ok]")) { const ids = caixas().filter((c) => c.checked).map((c) => c.value); finalizeThen(entry, () => startManLote(ids)); }
-    });
-    conta();
   }
   // a janela de um item: a mesma resposta da ficha (manualCorpo), com Buscar de novo, Apagar e Ver item
   function openManual(it) {
@@ -5616,12 +5503,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${L.length ? `<ul class="app-det-l">${L.map(row).join("")}</ul>` : `<p class="help">${PC_NENHUM}</p>`}${pcBotoes(false)}</details>`;
   }
   // o Novo app: o nome, como na loja do computador
-  function openPcNovo() {
+  function openPcNovo(cel = false) {
     const entry = openDialog({
       cls: "modal narrow", label: "Novo app",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("monitor", "Novo app")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(cel ? "phone" : "monitor", "Novo app")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-pn><div class="form">
-          <div class="field"><label for="pn-nome">Nome</label><textarea id="pn-nome" class="input grow" rows="1" name="nome" aria-required="true" maxlength="60" placeholder="Ex.: Editor Fácil" autocomplete="off"></textarea>
+          <div class="field"><label for="pn-nome">Nome</label><textarea id="pn-nome" class="input grow" rows="1" name="nome" aria-required="true" maxlength="60" placeholder="${cel ? "Ex.: Rádio da Cidade" : "Ex.: Editor Fácil"}" autocomplete="off"></textarea>
             <p class="help">A IA confere as novidades deste app junto com as dos outros.</p></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
@@ -5636,9 +5523,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (!nome) { err.hidden = false; err.textContent = "Escreva o nome do app."; recusar(form.nome); return; }
       indo = true;
       try {
-        const r = await API.post("api/news/pc", { nome });
+        const r = cel ? await API.post("api/news/apps/adicionar", { apps: [{ nome }] }) : await API.post("api/news/pc", { nome });
+        if (cel && !r.adicionados) throw new Error(`${nome} já está nos apps do celular.`);
         const salvo = r.nome || nome;
-        delete r.id; delete r.nome;
+        delete r.id; delete r.nome; delete r.adicionados;
         newsOv = r;
         pcDetAberto = true;
         if (outro) {
@@ -7565,7 +7453,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <div class="dlg-b">
         <div data-slot="gallery">${(it.photos || []).length ? galleryHtml(it, 0)
           : `<div class="gal"><div class="gal-none">${ic("image", "lg")}<span>Sem foto</span><div class="gal-acts">
-              <button type="button" class="btn nova sm" data-act="item-edit" data-id="${esc(it.id)}">${ic("plus", "sm")}Adicionar foto</button>
+              <button type="button" class="btn sm" data-act="item-edit" data-id="${esc(it.id)}">${ic("plus", "sm")}Adicionar foto</button>
               ${aiOn() ? `<button type="button" class="btn sm" data-act="web-photo" data-id="${esc(it.id)}">${ic("search", "sm")}Buscar na internet</button>` : ""}</div></div></div>`}</div>
         ${(it.photos || []).length && aiOn() ? `<div class="gal-id"><button type="button" class="btn" data-act="item-identificar" data-id="${esc(it.id)}">${ic("scan")}Identificar com IA</button></div>` : ""}
         <div class="ihead"><h1>${esc(it.name)}</h1>
@@ -9143,9 +9031,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       cls: "modal", label: "Editar cômodo",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("rooms", `Editar cômodo`)}</h2><button class="btn ghost icon" data-re="cancel" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b drop" data-re-form><div class="form">
-          <div class="row2" style="grid-template-columns:1fr 120px">
+          ${/* 1.191.0 (o dono: "botão escolher fotos daqui deixa do lado do campo código"): o Escolher fotos (e o Tirar foto) na
+            linha do Nome e do Código */ ""}
+          <div class="row2 re-linha">
             <div class="field"><label for="re-name">Nome</label><textarea id="re-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60">${esc(R.name)}</textarea></div>
             <div class="field"><label for="re-code">Código</label><input id="re-code" class="input" name="code" maxlength="4" value="${esc(R.code)}" style="text-transform:uppercase"></div>
+            <div class="re-fotos">${CAMERA ? `<button type="button" class="btn" data-re="camera">${ic("camera")}Tirar foto</button>` : ""}<button type="button" class="btn" data-re="upload">${ic(COARSE ? "image" : "upload")}Escolher fotos</button></div>
           </div>
           <div class="field"><span class="lbl">Fotos do cômodo</span><div data-slot="rphotos"></div></div>
           <div class="formerr" data-err hidden></div>
@@ -9162,10 +9053,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <button type="button" class="btn sm${R.cover === i ? " primary" : ""}" data-re="cover" data-i="${i}" aria-pressed="${R.cover === i}">${ic("image", "sm")}${R.cover === i ? "Capa" : "Usar como capa"}</button>
           ${R.photos.length > 1 ? alca("foto", p.label || `foto ${i + 1}`) : `<span class="grip-vazio"></span>`}
           <button type="button" class="btn sm icon" data-re="rm" data-i="${i}" tabindex="-1" aria-label="Apagar foto">${ic("trash", "sm")}</button></li>`).join("")}</ul>
-        <div class="rph-add" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-          ${R.uploading ? `<span class="muted"><span class="spin sm"></span> Enviando ${R.uploading} foto(s)…</span>` : ""}
-          ${CAMERA ? `<button type="button" class="btn sm" data-re="camera">${ic("camera", "sm")}Tirar foto</button>` : ""}
-          <button type="button" class="btn sm" data-re="upload">${ic(COARSE ? "image" : "upload", "sm")}Escolher fotos</button></div>`;
+        ${R.uploading ? `<p class="rph-add muted" style="margin:12px 0 0"><span class="spin sm"></span> Enviando ${R.uploading} foto(s)…</p>` : ""}`;
     };
     const addFiles = async (files) => {
       const all = [...(files || [])];
@@ -9797,7 +9685,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "backup-restore": restoreBackup(b.dataset.name); break;
       case "versions": openVersions(); break;
       case "backups": openBackups(); break;
-      case "news-all": startNewsAll(b.dataset.so || ""); break;
+      case "news-all": if (b.dataset.todos) newsTodos(b.dataset.so || ""); else startNewsAll(b.dataset.so || ""); break;
+      case "par-todos": parTodos(); break;
+      case "merc-todos": mercTodos(); break;
+      case "man-todos": manTodos(); break;
       case "news-cancel": cancelNewsAll(); break;
       case "news-clear": clearNews(b.dataset.so || ""); break;
       case "erase-all": eraseAll(); break;
@@ -9811,16 +9702,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "par-open": { const it = D.itemById.get(b.dataset.id); if (it) openPar(it); break; }
       case "merc-open": { const it = D.itemById.get(b.dataset.id); if (it) openMerc(it); break; }
       case "par-faltam": startParLote(null); break;
-      case "par-escolher": escolherPareceres(); break;
       case "merc-faltam": startMercLote(null); break;
       case "man-open": { const it = D.itemById.get(b.dataset.id); if (it) openManual(it); break; } // 1.189.0: Recalls e Manuais
       case "man-faltam": startManLote(null); break;
-      case "man-escolher": escolherManual(); break;
       case "man-clear": clearManuais("manual"); break;
       case "recall-clear": clearManuais("recall"); break;
       case "man-cancel": cancelManLote(); break;
-      case "merc-escolher": escolherMercado(); break;
-      case "rec-escolher": escolherRecursos(); break;
       case "rec-clear": clearPesquisa("recursos"); break;
       case "par-clear": clearPesquisa("pareceres"); break;
       case "merc-clear": clearPesquisa("mercado"); break;
@@ -9828,9 +9715,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "merc-cancel": cancelMercLote(); break;
       case "pesq-tab": setPesqTab(b.dataset.tab); break;
       case "apps-ia": openAppsFinder(); break;
+      case "apps-novo": openPcNovo(true); break;
       case "pc-ia": openAppsFinder(true); break;
       case "pc-novo": openPcNovo(); break;
-      case "pc-escolher": escolherPc(); break;
       case "app-del": { const a = appDe(b.dataset.id); if (a) removeApp(a); break; }
       case "app-rename": { const a = appDe(b.dataset.id); if (a) openAppName(a); break; }
       case "app-open": { const a = appDe(b.dataset.id); if (a) openAppNews(a); break; }

@@ -667,10 +667,10 @@
       aiOff();
       const live = newsJobOf();
       if (live) return { id: live[0] };
-      const so = (body && body.so) || ""; // Todas as novidades, Só equipamentos (itens), Só apps (apps) ou Só eletrônicos (recursos)
+      const so = (body && body.so) || ""; // as Novidades (Todos ou Os que faltam), Só equipamentos (itens), Só apps (apps) ou Só eletrônicos (recursos)
       const cats = so === "apps" || so === "recursos" ? [] : newsCats();
       for (const i of d.items) if (cats.includes(i.cat) && !(i.id in ST.news.triagem)) ST.news.triagem[i.id] = PICK.test(plain(i.name));
-      const week = Date.now() - 7 * 864e5;
+      const week = body && body.todos === true ? Date.now() + 1 : Date.now() - 7 * 864e5; // 1.191.0: o Todos confere de novo até os da semana
       const seen = new Set();
       const todo = d.items.filter((i) => cats.includes(i.cat) && (ST.news.triagem[i.id] || ST.news.itens[i.id]) && !(ST.news.itens[i.id] && Date.parse(ST.news.itens[i.id].at) > week))
         .filter((i) => !seen.has(groupKey(i)) && seen.add(groupKey(i))); // uma busca por equipamento
@@ -684,7 +684,7 @@
         for (const i of d.items.filter((x) => x.cat === "eletronicos")) {
           if (vistos.has(groupKey(i))) continue;
           vistos.add(groupKey(i));
-          const escolhido = so === "recursos" && Array.isArray(body.itens) ? sameGroup(i).some((x) => body.itens.includes(x.id)) : null; // Escolher quais
+          const escolhido = so === "recursos" && Array.isArray(body.itens) ? sameGroup(i).some((x) => body.itens.includes(x.id)) : null; // o Todos dos Recursos (1.191.0)
           if (escolhido === null ? !sameGroup(i).some((x) => (ST.rec || {})[x.id]) : escolhido) todo.push({ rec: true, id: i.id, name: i.name, de_novo: escolhido === true });
         }
       }

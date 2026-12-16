@@ -27,9 +27,9 @@ async def body(r, p):
     await r.shot(pg, "antes", full_page=True)
 
     # conferir todos
-    await pg.click('[data-act="news-all"]')
+    await pg.click('#p-news [data-act="news-all"]:not([data-todos])')
     await pg.wait_for_selector(".njob .prog", timeout=8000)
-    r.check(await pg.is_disabled('[data-act="news-all"]'), "enquanto confere, o botão fica desligado")
+    r.check(await pg.is_disabled('#p-news [data-act="news-all"]:not([data-todos])'), "enquanto confere, o botão fica desligado")
     await pg.wait_for_function("() => document.querySelector('.njob span:nth-child(2)') && /Conferindo \\d+ de \\d+/.test(document.querySelector('.njob').textContent)", timeout=10000)
     r.check(True, "mostra quantos já foram e qual está sendo conferido")
     await r.shot(pg, "conferindo")
@@ -57,7 +57,7 @@ async def body(r, p):
     r.check("Conferido hoje" in foot and "com novidades" in foot, f"resumo da última conferência ({foot.strip()})")
     n_lista = len(rows)
     r.check(f"{n_lista} de {n_lista} com novidades" in foot, f"todos os da lista com novidades ({foot.strip()})")
-    r.check(await pg.is_enabled('[data-act="news-all"]'), "o botão volta")
+    r.check(await pg.is_enabled('#p-news [data-act="news-all"]:not([data-todos])'), "o botão volta")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "depois", full_page=True)
 
@@ -137,7 +137,7 @@ async def body(r, p):
     r.check(" · 3 novidades · hoje" in await pg.locator("#p-news-list > div > .nlist .nrow", has_text=nome).first.text_content(), "e entra na lista, com o resultado (já vista)")
 
     # de novo na mesma semana: nada a conferir
-    await pg.click('[data-act="news-all"]')
+    await pg.click('#p-news [data-act="news-all"]:not([data-todos])')
     await pg.locator(".toast", has_text="Tudo conferido nos últimos 7 dias").wait_for(timeout=15000)
     r.check(True, "conferir de novo na mesma semana não gasta a IA")
 
@@ -274,9 +274,9 @@ async def body(r, p):
     r.app = None
     r.start(search=False)
     ctx, pg = await r.page(b, "estreito", "light", accent="verde")
-    await r.open(pg, "#/novidades", '[data-act="news-all"]')
+    await r.open(pg, "#/novidades", '#p-news [data-act="news-all"]:not([data-todos])')
     r.check(await pg.evaluate(OVERFLOW), "no celular estreito, nada passa da largura")
-    await pg.click('[data-act="news-all"]')
+    await pg.click('#p-news [data-act="news-all"]:not([data-todos])')
     await pg.wait_for_function("() => /Conferindo [2-9] de/.test(document.querySelector('.njob')?.textContent || '')", timeout=20000)
     await pg.click('[data-act="news-cancel"]')
     await pg.locator(".toast", has_text="Conferência parada").wait_for(timeout=5000)
