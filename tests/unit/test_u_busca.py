@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 import unittest
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -402,6 +403,153 @@ class AIADaBusca(Base):
         self.assertEqual((e.msg, self.fake.pedidos), (saiu, []), "nada vai, nem outra IA no lugar")
         self.grava_central(ia=["correria.claude", "correria.gemini"])
         self.assertEqual(S.busca_info()["ia_saiu"], "", "voltou para a lista: vale de novo")
+
+
+def esperar(jid, limite=10.0):
+    t0 = time.time()
+    while time.time() - t0 < limite:
+        j = S.WEB_JOBS.get(jid)
+        if not j or j.get("stage") != "busy":
+            return j
+        time.sleep(0.02)
+    return S.WEB_JOBS.get(jid)
+
+
+class RecallsEManuais(Base):
+    """1.189.0 (o dono: «Ter aqui também os recalls e manuais com opção de buscar apagar, buscar os que faltam.. enfim igual
+    as outras abas»): Pesquisas da IA › Recalls e Manuais. Os itens com marca e modelo (um por marca e modelo), a resposta
+    guardada de cada um, o lote dos que faltam e dos escolhidos, Apagar (um) e Limpar (todos); o link guardado na ficha e os
+    recalls já vistos ficam."""
+
+    def setUp(self):
+        super().setUp()
+        sala = next(r["id"] for r in self.store.data["rooms"] if not r.get("kind") and r["id"] != self.it["room"])
+        self.igual = self.store.create_items([{"room": sala, "name": "Geladeira da sala", "cat": "utilidades", "brand": "marca x", "model": "AB-123"}], "Ana")[0]
+        self.tv = self.store.create_items([{"room": sala, "name": "TV Marca Y", "cat": "eletronicos", "brand": "Marca Y", "model": "CD456"}], "Ana")[0]
+        self.sem = self.store.create_items([{"room": sala, "name": "Ventilador sem marca", "cat": "utilidades"}], "Ana")[0]
+        self.store.settings["consumiveis"] = True
+        cons = self.store.create_room({"kind": "consumiveis"})["id"]
+        self.cons = self.store.create_items([{"room": cons, "name": "Filtro Marca X", "dur": 90, "brand": "Marca X", "model": "F1"}], "Ana")[0]
+        # os itens de exemplo com marca e modelo ficam de fora: o teste olha só os daqui
+        for it in self.store.data["items"]:
+            if it["id"] not in (self.it["id"], self.igual["id"], self.tv["id"], self.sem["id"], self.cons["id"]):
+                it.pop("brand", None), it.pop("model", None)
+
+    def test_a_lista(self):
+        ov = S.manual_overview()
+        self.assertEqual(set(ov["itens"]), {self.it["id"], self.igual["id"], self.tv["id"]}, "sem o sem marca nem o consumível")
+        self.assertEqual(ov["grupos"][self.it["id"]], ov["grupos"][self.igual["id"]], "a mesma marca e modelo: um grupo")
+        self.assertEqual((ov["itens"][self.it["id"]], ov["job"]), (None, None), "ainda não buscado")
+        self.resposta_central()
+        S.buscar_manual(self.it)
+        ov = S.manual_overview()
+        r = ov["itens"][self.igual["id"]]
+        self.assertEqual((r["manual"]["url"], r["recall"]["ha"], r["ia"]), (MANUAL, True, "correria.gemini"), "a resposta vale para o igual")
+        self.assertIsNone(ov["itens"][self.tv["id"]])
+        self.assertIsNone(S.manual_overview(agora=datetime.now() + timedelta(days=31))["itens"][self.it["id"]], "passou de 30 dias: falta")
+        self.store.settings["busca"] = "desligado"
+        self.assertApiError(409, S.manual_overview, msg_part="A busca com fonte está desligada")
+        self.assertApiError(409, S.manual_lote_start, {})
+
+    def test_o_lote_dos_que_faltam_e_dos_escolhidos(self):
+        self.resposta_central()
+        S.buscar_manual(self.it)
+        self.resposta_central()
+        jid = S.manual_lote_start({})["id"]
+        self.assertEqual(S.manual_lote_start({})["id"], jid, "um lote andando: o mesmo")
+        st = esperar(jid)
+        self.assertEqual((st["stage"], st["summary"]), ("done", {"buscados": 1, "erros": 0, "total": 1}), "só a TV faltava (a geladeira igual já tinha)")
+        self.assertEqual(len(self.fake.pedidos), 2)
+        self.assertIn("Marca Y", json.loads(self.fake.pedidos[-1]["corpo"])["pergunta"])
+        self.assertApiError(400, S.manual_lote_start, {}, msg_part="Todos os itens com marca e modelo já foram buscados.")
+        # os escolhidos: de novo, mesmo com a resposta guardada; o erro de um não para os outros
+        self.fake.respostas.append((500, {"erro": "Quebrou lá."}))
+        self.resposta_central()
+        st = esperar(S.manual_lote_start({"itens": [self.igual["id"], self.tv["id"]]})["id"])
+        self.assertEqual((st["stage"], st["summary"]["buscados"], st["summary"]["erros"]), ("done", 1, 1))
+        for ruim, parte in (({"itens": "x"}, "numa lista"), ({"itens": [1]}, "numa lista"), ({"itens": [self.sem["id"], self.cons["id"]]}, "pelo menos um")):
+            self.assertApiError(400, S.manual_lote_start, ruim, msg_part=parte)
+        with mock.patch.object(S, "MAN_LOTE_MAX", 1):
+            self.assertApiError(400, S.manual_lote_start, {"itens": [self.it["id"], self.tv["id"]]}, msg_part="Até 1 de uma vez.")
+
+    def test_o_limite_para_o_lote(self):
+        self.fake.respostas.append((429, {"erro": "Acabou o limite do InventarIA no CorrerIA."}))
+        st = esperar(S.manual_lote_start({"itens": [self.it["id"], self.tv["id"]]})["id"])
+        self.assertEqual((st["stage"], st["msg"]), ("error", "O CorrerIA pediu um tempo: tente de novo em 60 segundos."))
+        self.assertEqual(len(self.fake.pedidos), 1, "o limite para no primeiro")
+        self.resposta_central()
+        self.fake.respostas.append((503, {"erro": "Sem a chave."}))
+        st = esperar(S.manual_lote_start({"itens": [self.it["id"], self.tv["id"]]})["id"])
+        self.assertTrue(st["msg"].startswith("1 buscado antes de parar. "), st["msg"])
+        with mock.patch.object(S, "buscar_manual", side_effect=RuntimeError("boom")):
+            st = esperar(S.manual_lote_start({"itens": [self.tv["id"]]})["id"])
+        self.assertEqual(st["msg"], "Não consegui buscar agora. Tente de novo em instantes.")
+        # sem nenhum item com marca e modelo
+        for it in (self.it, self.igual, self.tv):
+            S.STORE.item(it["id"]).pop("model")
+        self.assertApiError(400, S.manual_lote_start, {}, msg_part="Nenhum item com marca e modelo")
+
+    def test_parar_apagar_e_limpar(self):
+        # parar: o item que sumiu no meio e o lote cancelado
+        with mock.patch.object(S, "buscar_manual", side_effect=lambda it, de_novo: time.sleep(0.3)):
+            jid = S.manual_lote_start({"itens": [self.it["id"], self.tv["id"]]})["id"]
+            time.sleep(0.1)
+            S.WEB_JOBS[jid]["cancelled"] = True
+            st = esperar(jid)
+        self.assertEqual(st["summary"]["buscados"], 1, "parou depois do primeiro")
+
+        def tira_a_tv(it, de_novo):
+            S.STORE.data["items"] = [i for i in S.STORE.data["items"] if i["id"] != self.tv["id"]]
+        with mock.patch.object(S, "buscar_manual", side_effect=tira_a_tv) as bm:
+            st = esperar(S.manual_lote_start({"itens": [self.it["id"], self.tv["id"]]})["id"])
+        self.assertEqual((bm.call_count, st["summary"]["buscados"]), (1, 1), "o item apagado no meio fica de fora")
+        self.resposta_central()
+        S.buscar_manual(self.it)
+        S.STORE.item(self.it["id"])["manual"] = {"url": MANUAL, "titulo": "Manual", "em": "2026-12-01T10:00:00"}
+        with S.BUSCA_LOCK:
+            est = S.busca_estado()
+        vistos = est.get("recalls_vistos")
+        S.manual_apagar(self.igual["id"])
+        self.assertIsNone(S.manual_overview()["itens"][self.it["id"]], "apagar um vale para a mesma marca e modelo")
+        self.assertEqual(S.STORE.item(self.it["id"])["manual"]["url"], MANUAL, "o link guardado na ficha fica")
+        self.assertEqual(S.manual_apagar(self.it["id"]), {}, "já apagado: nada muda")
+        self.assertApiError(400, S.manual_apagar, self.cons["id"])
+        self.resposta_central()
+        S.buscar_manual(self.it)
+        S.WEB_JOBS["b" * 16] = {"kind": "manual-lote", "stage": "busy", "msg": "…", "at": time.time()}
+        self.assertEqual(S.manual_limpar(), {})
+        with S.BUSCA_LOCK:
+            est = S.busca_estado()
+        self.assertEqual((est.get("cache"), est.get("recalls_vistos"), "b" * 16 in S.WEB_JOBS), ({}, vistos, False), "os recalls vistos ficam: nenhum aviso volta")
+        self.assertEqual(S.manual_limpar(), {}, "vazio: nada muda")
+
+    def test_as_rotas(self):
+        out = []
+
+        class H:
+            def __init__(self, body=None):
+                self.b = body or {}
+
+            def read_body(self):
+                return self.b
+
+            def send_json(self, data, status=200):
+                out.append((status, data))
+        S.r_manual_todos(H(), {})
+        self.assertIn(self.tv["id"], out[-1][1]["itens"])
+        self.resposta_central()
+        S.r_manual_lote(H({"itens": [self.tv["id"]]}), {})
+        self.assertEqual(out[-1][0], 202)
+        jid = out[-1][1]["id"]
+        esperar(jid)
+        S.r_manual_status(H(), jid, {})
+        self.assertEqual((out[-1][1]["stage"], out[-1][1]["summary"]["buscados"]), ("done", 1))
+        S.r_manual_del(H(), {"item": [self.tv["id"]]})
+        self.assertIsNone(S.manual_overview()["itens"][self.tv["id"]])
+        S.r_manual_del(H(), {"todos": ["1"]})
+        self.assertEqual(out[-1], (200, {}))
+        self.assertEqual([p for m, p, _f in [(m, rx.pattern, f) for m, rx, f in S.ROUTES] if "manual" in p][:5],
+                         [r"/api/manual/todos", r"/api/manual/lote", r"/api/manual/([a-f0-9]{16})", r"/api/manual/([a-f0-9]{16})", r"/api/manual"])
 
 
 class NoItem(Base):

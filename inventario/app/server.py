@@ -8805,6 +8805,7 @@ RECALL_AVISO_DIAS = 90  # o item que já recebeu o aviso de recall das Novidades
 BUSCA_LOCK = threading.Lock()
 SEM_CORRERIA = "Ligue o Usar com o CorrerIA, aqui em Integrações."
 BUSCA_SEM_CENTRAL = busca.LIGAR_NO_CORRERIA
+BUSCA_DESLIGADA = "A busca com fonte está desligada. Ligue em Mais › Configurações › Integrações › Manual e recall."
 
 
 def marca_modelo(v, campo: str) -> str:
@@ -8958,7 +8959,7 @@ def busca_categoria(it: dict) -> str:
 def buscar_manual(it: dict, de_novo: bool = False, agora: datetime | None = None) -> dict:
     """O Manual e recall de um item: a resposta guardada (menos de 30 dias) ou uma busca nova. {em, r, fonte, cache}."""
     if busca_modo() == "desligado":
-        raise ApiError(409, "A busca com fonte está desligada. Ligue em Mais › Configurações › Integrações › Manual e recall.")
+        raise ApiError(409, BUSCA_DESLIGADA)
     marca, modelo = busca.limpo(it.get("brand")), busca.limpo(it.get("model"))
     k = busca.chave_de(marca, modelo)
     if not marca or not k:
@@ -9039,6 +9040,161 @@ def r_manual_guardar(h, query):
 
 def r_busca_get(h, query):
     h.send_json(busca_info())
+
+
+# -- 1.189.0 (o dono: «Ter aqui também os recalls e manuais com opção de buscar apagar, buscar os que faltam.. enfim igual
+# as outras abas»): Pesquisas da IA › Recalls e Manuais, como os Preços de mercado. Os itens da casa e os bens com marca e
+# modelo, um por marca e modelo (a busca com fonte guarda a resposta por marca e modelo, 30 dias); a mesma busca acha o
+# manual e o recall, então as duas abas mostram a mesma lista, o mesmo lote (manual-lote) e o mesmo Limpar. Limpar e
+# Apagar tiram só as respostas guardadas (o cache do busca.json): o link guardado na ficha e os recalls já avisados ficam.
+MAN_LOTE_MAX = 200
+
+
+def manual_grupos() -> dict:
+    """{marca e modelo: [itens]} dos itens da casa e dos bens que aparecem, com marca e modelo (cópias)."""
+    with STORE.lock:
+        vis = [it for it in visible_data(consumiveis=False)[1] if not STORE.is_cons(it.get("room"))]
+        vis = json.loads(json.dumps(vis))
+    grupos = {}
+    for it in vis:
+        marca, modelo = busca.limpo(it.get("brand")), busca.limpo(it.get("model"))
+        k = busca.chave_de(marca, modelo) if marca else ""
+        if k:
+            grupos.setdefault(k, []).append(it)
+    return grupos
+
+
+def manual_overview(agora: datetime | None = None) -> dict:
+    """{itens: {id: {em, ia, manual, recall} ou None (sem resposta guardada)}, grupos: {id: marca e modelo}, job}."""
+    if busca_modo() == "desligado":
+        raise ApiError(409, BUSCA_DESLIGADA)
+    agora = agora or datetime.now()
+    with BUSCA_LOCK:
+        est = busca_estado()
+    itens, grupos = {}, {}
+    for k, ms in manual_grupos().items():
+        e = busca.do_cache(est, k, agora)
+        r = (e or {}).get("r") or {}
+        for it in ms:
+            itens[it["id"]] = {"em": e.get("em"), "ia": e.get("ia") or "", "manual": r.get("manual"), "recall": r.get("recall") or {}} if e else None
+            grupos[it["id"]] = k
+    job = next(({"id": j, "stage": v["stage"], "msg": v["msg"], "progress": v.get("progress")}
+                for j, v in web_jobs() if v.get("kind") == "manual-lote" and v["stage"] == "busy" and not v.get("cancelled")), None)
+    return {"itens": itens, "grupos": grupos, "job": job}
+
+
+def _manual_lote_run(jid: str, grupos: list[list[dict]]):
+    job = WEB_JOBS[jid]
+    feitos = erros = 0
+    total = len(grupos)
+    try:
+        for n, ms in enumerate(grupos):
+            if job.get("cancelled"):
+                break
+            with STORE.lock:
+                ativos = [json.loads(json.dumps(STORE.item(m["id"]))) for m in ms if STORE.item(m["id"]) and not STORE.is_cons(STORE.item(m["id"])["room"])]
+            if not ativos:
+                continue
+            it = ativos[0]
+            job["progress"] = {"feitos": n, "total": total, "atual": it["name"]}
+            job["msg"] = f"Buscando {n + 1} de {total}: {it['name']}"
+            try:
+                buscar_manual(it, de_novo=True)
+            except ApiError as e:
+                if e.status in (409, 429, 503):  # desligada, a escolhida saiu, o limite, a central sem a chave: para
+                    raise
+                erros += 1
+                continue
+            feitos += 1
+        job.update(stage="done", msg="", summary={"buscados": feitos, "erros": erros, "total": total},
+                   progress={"feitos": total, "total": total, "atual": ""})
+    except ApiError as e:
+        job.update(stage="error", msg=(f"{feitos} {'buscado' if feitos == 1 else 'buscados'} antes de parar. " if feitos else "") + e.msg,
+                   summary={"buscados": feitos, "erros": erros, "total": total})
+    except Exception:  # noqa: BLE001
+        log.exception("manuais e recalls")
+        job.update(stage="error", msg="Não consegui buscar agora. Tente de novo em instantes.",
+                   summary={"buscados": feitos, "erros": erros, "total": total})
+
+
+def manual_lote_start(body: dict, agora: datetime | None = None) -> dict:
+    """Buscar vários: {itens: [ids]} os escolhidos, ou sem itens os que faltam (sem resposta guardada da marca e do modelo)."""
+    if busca_modo() == "desligado":
+        raise ApiError(409, BUSCA_DESLIGADA)
+    with WEB_LOCK:
+        if lote_andando("manual-lote"):
+            return {"id": lote_andando("manual-lote")}
+    grupos = manual_grupos()
+    pedidos = body.get("itens")
+    if pedidos is None:
+        with BUSCA_LOCK:
+            est = busca_estado()
+        agora = agora or datetime.now()
+        todo = [ms for k, ms in grupos.items() if busca.do_cache(est, k, agora) is None]
+        if not todo:
+            raise ApiError(400, "Todos os itens com marca e modelo já foram buscados." if grupos else
+                           "Nenhum item com marca e modelo. Escreva os dois no Editar do item.")
+    else:
+        if not isinstance(pedidos, list) or not all(isinstance(x, str) for x in pedidos):
+            raise ApiError(400, "Mande os itens numa lista.")
+        quer = set(pedidos)
+        todo = [ms for ms in grupos.values() if any(x["id"] in quer for x in ms)]
+        if not todo:
+            raise ApiError(400, "Escolha pelo menos um item.")
+    if len(todo) > MAN_LOTE_MAX:
+        raise ApiError(400, f"Até {MAN_LOTE_MAX} de uma vez.")
+    web_jobs_cleanup()
+    jid = secrets.token_hex(8)
+    with WEB_LOCK:
+        if lote_andando("manual-lote"):
+            return {"id": lote_andando("manual-lote")}
+        WEB_JOBS[jid] = {"stage": "busy", "msg": "Começando…", "results": [], "at": time.time(), "kind": "manual-lote",
+                         "progress": {"feitos": 0, "total": len(todo), "atual": ""}}
+    threading.Thread(target=_manual_lote_run, args=(jid, todo), daemon=True).start()
+    return {"id": jid}
+
+
+def manual_apagar(iid) -> dict:
+    """Apaga a resposta guardada da marca e do modelo de um item (vale para os iguais); o link guardado na ficha fica."""
+    it = busca_item(iid)
+    k = busca.chave_de(busca.limpo(it.get("brand")), busca.limpo(it.get("model")))
+    with BUSCA_LOCK:
+        est = busca_estado()
+        if k and k in (est.get("cache") or {}):
+            del est["cache"][k]
+            write_json_atomic(BUSCA_ARQ, est)
+    return {}
+
+
+def manual_limpar() -> dict:
+    """Apaga as respostas guardadas e para o lote. Os recalls já vistos e avisados ficam: nenhum aviso volta."""
+    for jid, job in web_jobs():
+        if job.get("kind") == "manual-lote":
+            job.update(cancelled=True, cleared=True)
+            WEB_JOBS.pop(jid, None)
+    with BUSCA_LOCK:
+        est = busca_estado()
+        if est.get("cache"):
+            est["cache"] = {}
+            write_json_atomic(BUSCA_ARQ, est)
+    return {}
+
+
+def r_manual_todos(h, query):
+    h.send_json(manual_overview())
+
+
+def r_manual_lote(h, query):
+    h.send_json(manual_lote_start(h.read_body()), 202)
+
+
+def r_manual_status(h, jid, query):
+    job = web_job(jid)
+    h.send_json({"stage": job["stage"], "msg": job["msg"], "progress": job.get("progress"), "summary": job.get("summary")})
+
+
+def r_manual_del(h, query):
+    h.send_json(manual_limpar() if (query.get("todos") or [""])[0] == "1" else manual_apagar((query.get("item") or [""])[0]))
 
 
 # -- 1.186.0: o aviso de um recall novo, no celular de quem recebe (o componente da família, como o das Novidades). O
@@ -9852,6 +10008,11 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("DELETE", r"/api/mercado", r_merc_del),
     ("GET", r"/api/mercado/([a-f0-9]{16})", r_merc_status),
     ("DELETE", r"/api/mercado/([a-f0-9]{16})", r_news_cancel),
+    ("GET", r"/api/manual/todos", r_manual_todos),  # 1.189.0: Pesquisas da IA › Recalls e Manuais
+    ("POST", r"/api/manual/lote", r_manual_lote),
+    ("GET", r"/api/manual/([a-f0-9]{16})", r_manual_status),
+    ("DELETE", r"/api/manual/([a-f0-9]{16})", r_news_cancel),
+    ("DELETE", r"/api/manual", r_manual_del),
     ("GET", r"/api/manual", r_manual_get),  # 1.183.0: o Manual e recall
     ("POST", r"/api/manual", r_manual_post),
     ("POST", r"/api/manual/guardar", r_manual_guardar),

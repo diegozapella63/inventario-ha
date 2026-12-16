@@ -6,6 +6,7 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -69,6 +70,32 @@ class ManualERecall(ServerCase):
         out = app.ok("POST", "api/manual", {"item": it["id"]})
         self.assertEqual((json.loads(fake.pedidos[-1]["corpo"])["ia"], out["ia"]), ("correria.claude", "correria.claude"))
         self.assertEqual(app.ok("GET", f"api/manual?item={it['id']}")["ia"], "correria.claude", "a ficha diz quem buscou")
+
+    def test_recalls_e_manuais(self):
+        """1.189.0 (o dono: «Ter aqui também os recalls e manuais com opção de buscar apagar, buscar os que faltam.. enfim
+        igual as outras abas»): as rotas das Pesquisas da IA › Recalls e Manuais."""
+        fake = Falso()
+        self.addCleanup(fake.stop)
+        app = self.fresh(env={"INV_CENTRAL": self.central(fake)})
+        self.assertEqual(app.request("GET", "api/manual/todos")[0], 409, "a busca com fonte desligada")
+        app.ok("PUT", "api/settings", {"correria": True})
+        it = app.ok("POST", "api/items", {"room": "cozinha", "name": "Geladeira Marca Y modelo ZZ9", "cat": "utilidades", "brand": "Marca Y", "model": "ZZ9"})["item"]
+        ov = app.ok("GET", "api/manual/todos")
+        self.assertIsNone(ov["itens"][it["id"]])
+        jid = app.ok("POST", "api/manual/lote", {"itens": [it["id"]]})["id"]
+        for _ in range(200):
+            st = app.ok("GET", f"api/manual/{jid}")
+            if st["stage"] != "busy":
+                break
+            time.sleep(0.05)
+        self.assertEqual((st["stage"], st["summary"]["buscados"]), ("done", 1))
+        app.ok("DELETE", f"api/manual/{jid}")
+        self.assertEqual(app.ok("GET", "api/manual/todos")["itens"][it["id"]]["manual"]["url"], MANUAL)
+        app.ok("DELETE", f"api/manual?item={it['id']}")
+        self.assertIsNone(app.ok("GET", "api/manual/todos")["itens"][it["id"]], "Apagar")
+        app.ok("POST", "api/manual", {"item": it["id"]})
+        app.ok("DELETE", "api/manual?todos=1")
+        self.assertIsNone(app.ok("GET", "api/manual/todos")["itens"][it["id"]], "Limpar")
 
     def test_pela_central(self):
         fake = Falso()

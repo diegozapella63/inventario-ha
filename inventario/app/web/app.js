@@ -323,7 +323,10 @@ function recusar(campo, win = window) {
   // 1.107.0 (o dono: "uma central mesmo de coisas que eu vou buscar de novidades, recursos, avaliações"): Mais › Pesquisas da
   // IA, em abas: Novidades (com as Novidades ligadas), Recursos (os eletrônicos) e Pareceres (com os consumíveis)
   const pesqOn = () => aiOn();
-  const pesqTabs = () => [newsOn() && ["novidades", "Novidades", "spark"], ["recursos", "Recursos", "sliders"], (itensOn() || bensOn()) && ["mercado", "Preços de mercado", "wallet"], consOn() && ["pareceres", "Pareceres", "star"]].filter(Boolean);
+  // 1.189.0: Recalls e Manuais, com a busca com fonte ligada (o Manual e recall das Integrações)
+  const manPesqOn = () => aiOn() && !!S.busca && S.busca.modo !== "desligado" && (itensOn() || bensOn());
+  const pesqTabs = () => [newsOn() && ["novidades", "Novidades", "spark"], ["recursos", "Recursos", "sliders"], (itensOn() || bensOn()) && ["mercado", "Preços de mercado", "wallet"],
+    manPesqOn() && ["recalls", "Recalls", "alert"], manPesqOn() && ["manuais", "Manuais", "book"], consOn() && ["pareceres", "Pareceres", "star"]].filter(Boolean);
   const pesqTab = (t) => { const T = pesqTabs(); return (T.find(([k]) => k === t) || T[0])[0]; };
   const pesqDesc = () => { const t = joinE(pesqTabs().map(([, l]) => l.toLowerCase())); return `${t[0].toUpperCase()}${t.slice(1)}, pela internet.`; };
   const sensorsOn = () => S.settings.ha_sensors === true; // sensores no Home Assistant: só com a opção ligada
@@ -4182,7 +4185,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   let PESQ_TODAS = false;
   function viewPesq() {
     const T = pesqTabs(), tab = pesqTab(base.tab), label = T.find(([k]) => k === tab)[1];
-    const bodies = { novidades: pesqNovidades, recursos: pesqRecursos, mercado: pesqMercado, pareceres: pesqPareceres };
+    const bodies = { novidades: pesqNovidades, recursos: pesqRecursos, mercado: pesqMercado, recalls: pesqRecalls, manuais: pesqManuais, pareceres: pesqPareceres };
     const bar = T.length > 1 ? `<div class="more-anchor" aria-hidden="true"></div>
     <div class="tabs-wrap"><div class="more-tabs" role="tablist" aria-label="Seções das Pesquisas da IA">
       ${T.map(([k, l, i]) => `<button type="button" role="tab" id="pt-${k}" aria-controls="pp" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-act="pesq-tab" data-tab="${k}">${ic(i, "sm")}<span>${l}</span></button>`).join("")}
@@ -4205,11 +4208,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // 1.154.0: as listas de cada aba (as de Novidades: Equipamentos e Apps do celular), que a busca do alto mostra juntas
   function pesqListas(T) {
     const ks = T.map(([k]) => k);
-    return `${ks.includes("novidades") ? pesqNovListas() : ""}${ks.includes("recursos") ? pesqRecLista() : ""}${ks.includes("mercado") ? pesqMercLista() : ""}${ks.includes("pareceres") ? pesqParLista() : ""}`;
+    return `${ks.includes("novidades") ? pesqNovListas() : ""}${ks.includes("recursos") ? pesqRecLista() : ""}${ks.includes("mercado") ? pesqMercLista() : ""}${ks.includes("recalls") ? pesqRecallLista() : ""}${ks.includes("manuais") ? pesqManLista() : ""}${ks.includes("pareceres") ? pesqParLista() : ""}`;
   }
   function loadPesq() {
     // 1.150.3: procurando, todas as abas (os cartões de todas as abas estão na tela); a busca passa de novo no que chegou
-    const LOAD = { novidades: loadNews, recursos: loadRecAll, mercado: loadMercAll, pareceres: loadParAll };
+    const LOAD = { novidades: loadNews, recursos: loadRecAll, mercado: loadMercAll, recalls: loadManAll, manuais: loadManAll, pareceres: loadParAll };
     const abas = temBusca("pesq") ? pesqTabs().map(([k]) => k) : [pesqTab(base.tab)];
     Promise.all(abas.map((k) => LOAD[k]())).then(aplicarBuscas, aplicarBuscas);
   }
@@ -4300,6 +4303,17 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     else { if (parJob) { parJob = null; clearTimeout(parTimer); renderParJob(null); } IPAR.st = null; loadParAll(); }
     toast(rec ? "Recursos limpos." : merc ? "Preços de mercado limpos." : "Pareceres limpos.");
   }
+  // 1.189.0: o Limpar dos Recalls e dos Manuais (a mesma busca acha os dois); o link guardado na ficha fica
+  async function clearManuais() {
+    const ok = await confirmBox({ title: "Limpar os manuais e os recalls?", body: "O link guardado na ficha de cada item fica, e dá para buscar de novo.", ok: "Limpar", danger: true });
+    if (!ok) return;
+    try { await API.del("api/manual?todos=1"); }
+    catch (e) { fail(e); return; }
+    if (manJob) { manJob = null; clearTimeout(manTimer); renderManJob(null); } // o lote parou no servidor
+    IMAN.id = null; IMAN.st = null;
+    loadManAll();
+    toast("Manuais e recalls limpos.");
+  }
   // Pareceres: os consumíveis, com a nota de cada um, e Avaliar consumíveis (os sem parecer, ou os escolhidos)
   const pesqParLista = () => `
     <section class="panel" id="p-par-list">
@@ -4336,6 +4350,27 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>
     ${limparHtml("p-merc-clear", "Os preços de mercado pesquisados pela IA.", "merc-clear", "Limpar preços")}`;
   }
+  // 1.189.0: Recalls e Manuais (a busca com fonte): os itens com marca e modelo, Buscar e Limpar, como os Preços de mercado
+  const manListaHtml = (id, icone, slot) => `
+    <section class="panel" id="${id}">
+      <h2>${secIc(icone)}Itens com marca e modelo</h2>
+      <div data-slot="${slot}"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:84%"></div></div></div>
+    </section>`;
+  const pesqRecallLista = () => manListaHtml("p-recall-list", "alert", "recall-list");
+  const pesqManLista = () => manListaHtml("p-manual-list", "book", "manual-list");
+  const manBuscarHtml = (id, titulo, lead) => `
+    <section class="panel" id="${id}">
+      <h2>${secIc("spark")}${titulo}</h2>
+      <p class="lead">${lead}</p>
+      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>Parar guarda o que já foi buscado.</span></div>
+        <div class="oa news-tres"><button type="button" class="btn primary" data-act="man-faltam">${ic("spark")}Os que faltam</button>
+          <button type="button" class="btn" data-act="man-escolher">${ic("checks")}Escolher quais</button></div></li></ul>
+      <div data-slot="man-job"></div>
+    </section>`;
+  const pesqRecalls = () => `${pesqRecallLista()}${manBuscarHtml("p-recall", "Buscar recalls", "Avisos de recall no Brasil, com as fontes.")}
+    ${limparHtml("p-recall-clear", "Os manuais e os recalls de todos os itens.", "man-clear", "Limpar manuais e recalls")}`;
+  const pesqManuais = () => `${pesqManLista()}${manBuscarHtml("p-manual", "Buscar manuais", "O manual oficial de cada item, com as fontes.")}
+    ${limparHtml("p-manual-clear", "Os manuais e os recalls de todos os itens.", "man-clear", "Limpar manuais e recalls")}`;
   let newsOv = null, newsJob = null, newsTimer = null, newsNums = null;
   async function loadNews() {
     try { newsOv = await API.get("api/news"); }
@@ -4990,6 +5025,174 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (IMERC.id === it.id) { IMERC.st = null; paintItemMerc(); }
     if (mercOv) loadMercAll();
     toast("Preço de mercado apagado.");
+    return true;
+  }
+  // -- Pesquisas da IA › Recalls e Manuais (1.189.0; o dono: «Ter aqui também os recalls e manuais com opção de buscar
+  // apagar, buscar os que faltam.. enfim igual as outras abas»): como os Preços de mercado. Os itens da casa e os bens com
+  // marca e modelo, um por marca e modelo; a mesma busca com fonte acha o manual e o recall, então as duas abas usam a mesma
+  // lista (manOv), o mesmo lote (manJob) e o mesmo Limpar; cada aba mostra o seu lado da resposta.
+  let manOv = null, manJob = null, manTimer = null, manFeitos = -1;
+  async function loadManAll() {
+    if (!manPesqOn()) return;
+    try { manOv = await API.get("api/manual/todos"); }
+    catch (e) { for (const sl of $$('#view [data-slot="recall-list"], #view [data-slot="manual-list"]')) sl.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    renderManAll();
+    if (manOv.job && !manJob) { manJob = manOv.job.id; pollManLote(); }
+    else if (!manJob) renderManJob(null);
+  }
+  function manGroups() {
+    const res = (manOv && manOv.itens) || {}, grp = (manOv && manOv.grupos) || {}, by = new Map();
+    for (const it of D.pat.filter((x) => x.id in res)) {
+      const k = grp[it.id] || it.id;
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(it);
+    }
+    return [...by.values()].map((items) => {
+      const it = items.toSorted((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, "pt-BR"))[0];
+      return { it, r: res[it.id] || null, items, naFicha: items.some((x) => x.manual) };
+    });
+  }
+  const MAN_VAZIA = `<p class="muted">Nenhum item com marca e modelo. Escreva os dois no Editar do item.</p>`;
+  const manOnde = (items) => { const rooms = [...new Set(items.map((x) => x.room))]; return rooms.length > 1 ? plural(rooms.length, "cômodo", "cômodos") : (D.roomById.get(rooms[0])?.name || ""); };
+  const manLinha = (g, st, pill) => `<li data-busca="${buscaDe(g.items)}"><button type="button" class="nrow" data-act="man-open" data-id="${esc(g.it.id)}">
+        <span class="nb"><b>${esc(g.it.name)}</b><span class="nm">${esc(manOnde(g.items))} · ${esc(st)}</span></span>${pill}${ic("chev", "sm")}</button></li>`;
+  function renderManAll() {
+    if (!manOv) return;
+    const gs = manGroups(), nome = (a, b) => a.it.name.localeCompare(b.it.name, "pt-BR");
+    const rec = $('#view [data-slot="recall-list"]');
+    if (rec) {
+      // o recall primeiro, depois os buscados, e por último os que faltam
+      const ordem = (g) => (!g.r ? 2 : g.r.recall && g.r.recall.ha ? 0 : 1);
+      rec.innerHTML = gs.length ? `<ul class="nlist">${gs.toSorted((a, b) => ordem(a) - ordem(b) || nome(a, b)).map((g) => {
+        const ha = g.r && g.r.recall ? g.r.recall.ha : null;
+        const st = !g.r ? "Ainda não buscado" : `${ha ? "Recall" : ha === false ? "Sem recall" : "Sem informação"} · ${whenShort(g.r.em)}`;
+        return manLinha(g, st, ha ? `<span class="pill warn">Recall</span>` : "");
+      }).join("")}</ul>` : MAN_VAZIA;
+    }
+    const man = $('#view [data-slot="manual-list"]');
+    if (man) {
+      const ordem = (g) => (!g.r ? 2 : g.r.manual ? 0 : 1);
+      man.innerHTML = gs.length ? `<ul class="nlist">${gs.toSorted((a, b) => ordem(a) - ordem(b) || nome(a, b)).map((g) => {
+        const st = !g.r ? "Ainda não buscado" : `${g.r.manual ? "Manual achado" : "Sem manual"} · ${whenShort(g.r.em)}`;
+        return manLinha(g, st, g.naFicha ? `<span class="pill">Guardado na ficha</span>` : "");
+      }).join("")}</ul>` : MAN_VAZIA;
+    }
+    aplicarBuscas();
+  }
+  function renderManJob(st) {
+    const slots = $$('#view [data-slot="man-job"]');
+    for (const b of $$('#view [data-act="man-faltam"], #view [data-act="man-escolher"]')) b.disabled = !!(st && st.stage === "busy");
+    let html = st && st.stage === "error" ? `<p class="formerr njob">${esc(st.msg)}</p>` : "";
+    if (st && st.stage === "busy") {
+      const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
+      html = `<div class="njob" aria-live="polite"><p><span class="spin"></span><span>${esc(st.msg || "Buscando…")}</span></p>
+        <div class="prog" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+        <button type="button" class="btn sm" data-act="man-cancel">${ic("close", "sm")}Parar</button></div>`;
+    }
+    for (const js of slots) js.innerHTML = html;
+  }
+  async function startManLote(itens) {
+    try { manJob = (await API.post("api/manual/lote", itens ? { itens } : {})).id; manFeitos = -1; renderManJob({ stage: "busy", msg: "Começando…" }); pollManLote(); }
+    catch (e) { fail(e); }
+  }
+  async function pollManLote() {
+    clearTimeout(manTimer);
+    if (!manJob) return;
+    let st;
+    try { st = await API.get(`api/manual/${manJob}`); }
+    catch (e) { manJob = null; renderManJob({ stage: "error", msg: e.message }); return; }
+    if (st.stage === "busy") {
+      renderManJob(st);
+      if (!$('#view [data-slot="man-job"]')) { manJob = null; return; }
+      const f = (st.progress || {}).feitos;
+      if (f !== manFeitos) { manFeitos = f; if (f > 0) API.get("api/manual/todos").then((r) => { manOv = { ...r, job: null }; renderManAll(); }).catch(() => {}); }
+      manTimer = setTimeout(pollManLote, 1500);
+      return;
+    }
+    API.del(`api/manual/${manJob}`).catch(() => {});
+    manJob = null;
+    const sm = st.summary || {};
+    if (st.stage === "done") toast(sm.buscados ? `${plural(sm.buscados, "item buscado", "itens buscados")}${sm.erros ? `; ${plural(sm.erros, "não deu", "não deram")}` : ""}.` : "Nenhum item buscado.");
+    await loadManAll();
+    if (st.stage === "error") renderManJob(st);
+  }
+  async function cancelManLote() {
+    if (!manJob) return;
+    const j = manJob;
+    manJob = null;
+    clearTimeout(manTimer);
+    await API.del(`api/manual/${j}`).catch(() => {});
+    toast("Busca parada. Os já buscados ficaram salvos.");
+    loadManAll();
+  }
+  function escolherManual() {
+    const gs = manOv ? manGroups().sort((a, b) => a.it.name.localeCompare(b.it.name, "pt-BR")) : [];
+    if (!gs.length) { toast("Nenhum item com marca e modelo. Escreva os dois no Editar do item."); return; }
+    const entry = openDialog({
+      cls: "modal", label: "Escolher itens",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher itens")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b">${buscaEscolhaHtml("Procurar item", "Nenhum item com esse nome.")}<div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("search")}Sem busca</button></div>
+          <ul class="nlist par-esc">${gs.map(({ it, r }) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(it.id)}"${r ? "" : " checked"} data-tem="${r ? 1 : ""}">
+            <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(r ? `Buscado · ${whenShort(r.em)}` : "Ainda não buscado")}</span></span></label></li>`).join("")}</ul></div>
+        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Buscar</span></button></div></div>`,
+    });
+    const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg), vis = () => caixas().filter((c) => !c.closest("li").hidden);
+    const conta = () => { const n = caixas().filter((c) => c.checked).length; ok.disabled = !n; $("span", ok).textContent = n ? `Buscar ${n}` : "Buscar"; };
+    ligarBuscaEscolha(dlg);
+    dlg.addEventListener("change", conta);
+    dlg.addEventListener("click", (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      if (e.target.closest("[data-todos]")) { const ls = vis(); const on = ls.some((c) => !c.checked); ls.forEach((c) => { c.checked = on; }); conta(); }
+      else if (e.target.closest("[data-faltam]")) { vis().forEach((c) => { c.checked = !c.dataset.tem; }); conta(); }
+      else if (e.target.closest("[data-ok]")) { const ids = caixas().filter((c) => c.checked).map((c) => c.value); finalizeThen(entry, () => startManLote(ids)); }
+    });
+    conta();
+  }
+  // a janela de um item: a mesma resposta da ficha (manualCorpo), com Buscar de novo, Apagar e Ver item
+  function openManual(it) {
+    if (!buscaOn()) { toast("A busca com fonte está desligada. Ligue em Mais › Configurações › Integrações › Manual e recall."); return; }
+    let gen = 0, atual = null;
+    const entry = openDialog({
+      cls: "modal", label: "Manual e recall",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("book", "Manual e recall")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div class="iman" data-slot="man" aria-live="polite"></div></div>
+        <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Buscar de novo</button>
+          <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
+          <button type="button" class="btn primary" data-item>${ic("external")}Ver item</button></div></div>`,
+      onClose: () => { gen++; },
+    });
+    const dlg = entry.dlg, slot = $('[data-slot="man"]', dlg), again = $("[data-again]", dlg), apagar = $("[data-apagar]", dlg);
+    const show = (html, done, tem = false) => { slot.innerHTML = html; again.hidden = !done; apagar.hidden = !tem; };
+    const pintar = (st) => { atual = st; show(manualCorpo(D.itemById.get(it.id) || it, st), true, true); };
+    async function start() {
+      const my = ++gen;
+      show(`<div class="wbusy"><span class="spin"></span><p><b>Procurando o manual e os recalls…</b><span>Pode levar até um minuto.</span></p></div>`, false);
+      let st;
+      try { st = await API.post("api/manual", { item: it.id, de_novo: true }); }
+      catch (e) { if (my === gen) show(`<p class="formerr">${esc(e.message)}</p>`, true); return; }
+      if (my !== gen) return;
+      if (IMAN.id === it.id) IMAN.st = st;
+      pintar(st);
+      loadManAll();
+    }
+    dlg.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      if (e.target.closest("[data-again]")) start();
+      if (e.target.closest("[data-apagar]") && await apagarManual(it)) { atual = null; show(`<p class="muted">Manual e recall apagados.</p>`, true); }
+      if (e.target.closest("[data-act='item-manual-guardar']")) { if (atual && atual.r && atual.r.manual && await guardarManual(it, false, atual.r.manual)) { pintar(atual); renderManAll(); } return; }
+      if (e.target.closest("[data-item]")) { finalizeThen(entry, () => nav(`#/i/${encodeURIComponent(it.id)}`)); return; }
+    });
+    const my0 = gen;
+    API.get(`api/manual?item=${encodeURIComponent(it.id)}`).then((r) => { if (my0 === gen) { if (r && r.r) pintar(r); else start(); } }).catch(() => { if (my0 === gen) start(); });
+  }
+  async function apagarManual(it) {
+    const ok = await confirmBox({ title: "Apagar o manual e o recall?", body: "O link guardado na ficha fica, e dá para buscar de novo.", ok: "Apagar", danger: true });
+    if (!ok) return false;
+    try { await API.del(`api/manual?item=${encodeURIComponent(it.id)}`); }
+    catch (e) { fail(e); return false; }
+    IMAN.id = null; IMAN.st = null; // a ficha busca de novo a guardada (os itens da mesma marca e modelo também)
+    if (manOv) loadManAll();
+    toast("Manual e recall apagados.");
     return true;
   }
   // 1.64.0: Limpar todas, só as dos equipamentos ou só as dos apps do celular
@@ -6363,18 +6566,22 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!st) return `${head}<p class="muted">O manual oficial e os recalls no Brasil, com as fontes.</p><div class="inews-acts">${btn("search", "Manual e recall")}${tirar}</div>`;
     if (st.busy) return `${head}<div class="wbusy"><span class="spin"></span><p><b>Procurando o manual e os recalls…</b><span>Pode levar até um minuto.</span></p></div>`;
     if (st.error) return `${head}<p class="formerr">${esc(st.error)}</p><div class="inews-acts">${btn("refresh", "Buscar de novo", true)}${tirar}</div>`;
+    return `${head}${manualCorpo(it, st)}
+      <div class="inews-acts">${btn("refresh", "Buscar de novo", true)}${tirar}</div>`;
+  }
+  // a resposta (o resumo, o recall, o manual, as fontes e quem buscou): na ficha e, 1.189.0, na janela dos Recalls e Manuais
+  function manualCorpo(it, st) {
     const r = st.r || {}, rec = r.recall || {}, man = r.manual;
     const guardado = !!(man && it.manual && it.manual.url === man.url);
     const recTxt = rec.ha ? `<b>Recall:</b> ${esc(rec.resumo || "há um aviso de recall deste modelo.")}${rec.url ? ` ${linkFora(rec.url, "Ver o aviso")}` : ""}`
       : rec.ha === false ? "Nenhum recall deste modelo no Brasil." : "A busca não disse se há recall deste modelo.";
-    return `${head}${r.resumo ? `<p class="man-resumo">${esc(r.resumo)}</p>` : ""}
+    return `${r.resumo ? `<p class="man-resumo">${esc(r.resumo)}</p>` : ""}
       <p class="man-rec${rec.ha ? " ruim" : ""}">${ic(rec.ha ? "alert" : "check", "sm")}<span>${recTxt}</span></p>
       ${man ? `<div class="man-link">${linkFora(man.url, man.titulo, "file")}${guardado ? `<span class="pill">Guardado na ficha</span>`
         : `<button type="button" class="btn sm" data-act="item-manual-guardar" data-id="${esc(it.id)}">${ic("check", "sm")}Guardar o link do manual</button>`}</div>`
         : `<p class="muted">Nenhum manual oficial apareceu na busca.</p>`}
       ${(r.fontes || []).length ? `<p class="man-fontes-h">Fontes</p><ul class="man-fontes">${r.fontes.map((f) => `<li>${linkFora(f.url, f.titulo)}</li>`).join("")}</ul>` : ""}
-      <p class="muted news-foot">${st.ia === "correria.claude" ? "Pelo Claude com a busca na web" : "Pelo Gemini com a busca do Google"}, ${esc(whenShort(st.em))}${st.cache ? " (guardado)" : ""}.</p>
-      <div class="inews-acts">${btn("refresh", "Buscar de novo", true)}${tirar}</div>`;
+      <p class="muted news-foot">${st.ia === "correria.claude" ? "Pelo Claude com a busca na web" : "Pelo Gemini com a busca do Google"}, ${esc(whenShort(st.em))}${st.cache ? " (guardado)" : ""}.</p>`;
   }
   function paintItemManual() {
     const slot = sheet && sheet.itemId === IMAN.id && $('[data-slot="item-manual"]', sheet.dlg);
@@ -6404,15 +6611,16 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     IMAN.st = st;
     paintItemManual();
   }
-  async function guardarManual(it, tirar) {
-    const m = IMAN.id === it.id && IMAN.st && IMAN.st.r && IMAN.st.r.manual;
-    if (!tirar && !m) return;
+  async function guardarManual(it, tirar, man = null) {
+    const m = man || (IMAN.id === it.id && IMAN.st && IMAN.st.r && IMAN.st.r.manual); // man: o da janela dos Manuais (1.189.0)
+    if (!tirar && !m) return false;
     try {
       const res = await API.post("api/manual/guardar", tirar ? { item: it.id, url: "" } : { item: it.id, url: m.url, titulo: m.titulo });
       setRev(res.rev); upsertItem(res.item); derive();
       refreshAll();
       toast(tirar ? "Link do manual tirado da ficha." : "Link do manual guardado na ficha.");
-    } catch (e) { fail(e); }
+      return true;
+    } catch (e) { fail(e); return false; }
   }
   const REC_CATS = "eletronicos utilidades veiculos".split(" ");
   const FIXED_CATS = REC_CATS;
@@ -9511,7 +9719,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-news-del": if (item) dismissNews(item); break;
       case "item-rec": if (item) searchItemRec(item); break;
       case "item-manual": if (item) searchItemManual(item, b.dataset.novo === "1"); break;
-      case "item-manual-guardar": if (item) guardarManual(item, false); break;
+      case "item-manual-guardar": if (item && !b.closest("dialog.modal")) guardarManual(item, false); break; // na janela dos Manuais, a janela guarda
       case "item-manual-tirar": if (item) guardarManual(item, true); break;
       case "recall-pessoa": toggleRecallPessoa(b.dataset.id); break;
       case "recall-notify-test":
@@ -9642,6 +9850,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "par-faltam": startParLote(null); break;
       case "par-escolher": escolherPareceres(); break;
       case "merc-faltam": startMercLote(null); break;
+      case "man-open": { const it = D.itemById.get(b.dataset.id); if (it) openManual(it); break; } // 1.189.0: Recalls e Manuais
+      case "man-faltam": startManLote(null); break;
+      case "man-escolher": escolherManual(); break;
+      case "man-clear": clearManuais(); break;
+      case "man-cancel": cancelManLote(); break;
       case "merc-escolher": escolherMercado(); break;
       case "rec-escolher": escolherRecursos(); break;
       case "rec-clear": clearPesquisa("recursos"); break;

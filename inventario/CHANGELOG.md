@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.189.0
+
+- **Pesquisas da IA**: as abas **Recalls** e **Manuais**, como a dos Preços de mercado, com a busca com fonte ligada. Cada uma lista os itens com marca e modelo e mostra o recall ou o manual de cada um.
+- **Os que faltam** busca os itens ainda não buscados; **Escolher quais** busca os marcados. Um toque num item abre a resposta, com **Guardar o link do manual**, **Buscar de novo** e **Apagar**.
+- **Limpar manuais e recalls** apaga o que a busca achou. O link guardado na ficha fica.
+
 ## 1.188.0
 
 - **Para pesquisar na internet** (Configurações › Integrações › IA): com o CorrerIA 1.138.0 ou mais novo, a caixa mostra também o **Claude pelo CorrerIA** e o **Gemini pelo CorrerIA**. Eles pesquisam as fotos da internet, as novidades, os recursos, o parecer e o preço de mercado, sem ligar nada no Home Assistant.
