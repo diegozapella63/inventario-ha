@@ -1,4 +1,4 @@
-"""Ajustes das novidades (Mais > Configurações > Opções), com o aviso no celular igual nos apps da família (1.43.0): Usar
+"""Ajustes das novidades (Mais › Configurações › Opções), com o aviso no celular igual nos apps da família (1.43.0): Usar
 novidades, Conferir sozinho com o Horário (sem AM/PM) e A cada lado a lado, Avisar no celular, Quem recebe (um botão por pessoa
 da casa, do mesmo tamanho, nunca um aparelho) e Testar no meu celular (o de quem está na tela) na largura toda, embaixo; tudo
 só com Conferir sozinho ligado; desligadas, somem do menu Mais e da ficha; IA desligada,
@@ -123,7 +123,7 @@ async def body(r, p):
     ctx2, pg2 = await r.page(b, "cel", "light", user="Beto", user_id="u-beto")
     await r.open(pg2, "#/config/opcoes", "#p-news-opts")
     await pg2.wait_for_selector(".quem-p", timeout=8000)
-    r.check(await pg2.is_disabled('[data-act="news-notify-test"]') and "Sem celular ligado a você" in await pg2.text_content(".aviso-quem"), "sem celular: Testar inativo, com o porquê")
+    r.check(await pg2.is_disabled('[data-act="news-notify-test"]') and "Nenhum celular ligado a você" in await pg2.text_content(".aviso-quem"), "sem celular: Testar inativo, com o porquê")
     await ctx2.close()
 
     # desligar: somem do menu Mais, do endereço e da ficha

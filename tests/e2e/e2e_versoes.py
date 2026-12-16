@@ -1,4 +1,4 @@
-"""Mais > Configurações > Dados > Versões anteriores: nenhuma no começo; a cópia automática (uma a cada 10 minutos de uso); as de antes
+"""Mais › Configurações › Dados > Versões anteriores: nenhuma no começo; a cópia automática (uma a cada 10 minutos de uso); as de antes
 de restaurar e de antes de importar, com o motivo, a data e o número de itens; restaurar cada uma (pergunta antes,
 guarda uma cópia do atual; ficam as 3 automáticas e as 3 de antes mais recentes, cada grupo à parte)."""
 import copy
@@ -37,7 +37,7 @@ async def body(r, p):
 
     # -- nenhuma ainda
     r.eq(await versions(), [], "app novo: nenhuma versão na lista")
-    r.eq((await pg.inner_text(f"{DLG} .dlg-b")).strip(), "Ainda não há versões anteriores.", "e diz que ainda não há")
+    r.eq((await pg.inner_text(f"{DLG} .dlg-b")).strip(), "Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.", "e diz que ainda não há")
     await r.shot(pg, "nenhuma")
     await pg.click(f"{DLG} [data-x]")
     await pg.wait_for_selector(DLG, state="detached", timeout=4000)

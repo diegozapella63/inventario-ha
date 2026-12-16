@@ -13,6 +13,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from e2e_lib import OVERFLOW, main
 
 CHAVE = "chave-de-teste-memoria"
+# 1.186.0: o botão de adicionar de uma seção: a cor (e a de um .btn de prova no mesmo lugar), a largura, a da seção e a altura
+BOTAO_SECAO = """(sel) => { const b = document.querySelector(sel), box = b.parentElement, t = document.createElement('button'); t.className = 'btn'; t.textContent = 'x';
+  box.appendChild(t); const ref = getComputedStyle(t).backgroundColor; t.remove(); const cs = getComputedStyle(box);
+  return [getComputedStyle(b).backgroundColor, ref, Math.round(b.getBoundingClientRect().width), Math.round(box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)),
+    Math.round(b.getBoundingClientRect().height), b.classList.contains('nova'), !!b.querySelector('use[href="#i-plus"]')]; }"""
 
 
 class MemoriaFalso(BaseHTTPRequestHandler):
@@ -108,6 +113,10 @@ async def body(r, p):
     r.eq((await pg.text_content('dialog.sheet [data-act="folha-nova"]')).strip(), "Nova folha", "1.169.0: a Nova folha nas Anotações no MemorIA")
     r.check("Nenhuma anotação deste item ainda." in await pg.text_content('dialog.sheet [data-slot="anotacoes-lista"]'), "1.169.0: sem bloco, sem o como ligar (a Nova folha liga)")
     await pg.locator('dialog.sheet [data-act="folha-nova"]').scroll_into_view_if_needed()
+    # 1.186.0 (o dono: "tira os botões vermelhos dali, deixa em cor normal esses 3 botoes"): a Nova folha no botão de sempre, na largura da seção
+    bg, ref, bw, larg, bh, nova, mais = await pg.evaluate(BOTAO_SECAO, 'dialog.sheet [data-act="folha-nova"]')
+    r.check(bg == ref and bg != "rgb(200, 60, 10)" and not nova, f"1.186.0: a Nova folha na cor de um botão de sempre ({bg})")
+    r.check(abs(bw - larg) <= 1 and bh == 50 and mais, f"1.186.0: na largura da seção, com o +, da altura de sempre ({bw} de {larg}, {bh})")
     await r.shot(pg, "nova-folha")
     antes = len(MemoriaFalso.pedidos)
     await pg.click('dialog.sheet [data-act="folha-nova"]')

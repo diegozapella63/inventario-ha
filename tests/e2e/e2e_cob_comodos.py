@@ -133,7 +133,7 @@ async def body(r, p):
         await cl('[data-re="delete"]'); await resp('0'); await dorme(80);
         F('DELETE', '^api/rooms/', { __erro: 'Não apagou' }); await cl('[data-re="delete"]'); await resp('1'); await dorme(150); res.push(ultimo());
         Flimpa(); await cl('[data-re="delete"]'); await resp('1'); await dorme(600); res.push(ultimo(), location.hash);
-        return res"""), ["escritorio-1,escritorio-2", "1", "escritorio-2,escritorio-1", "0", "Escolha um arquivo de imagem (JPG ou PNG).",
+        return res"""), ["escritorio-1,escritorio-2", "1", "escritorio-2,escritorio-1", "0", "Escolha uma foto em JPG ou PNG.",
          "2 arquivos não são imagens e ficaram de fora.", 1, "0", 0, "Dê um nome ao cômodo.", "Não gravou", "Cômodo salvo", True, "Não apagou",
          "Cômodo apagado", "#/comodos"],
          "Editar cômodo: a capa, a legenda, a ordem pela alça, os arquivos que não são foto, apagar fotos, sem nome, o erro e Apagar cômodo")
@@ -191,8 +191,9 @@ async def body(r, p):
         // criar backup com erro; baixar pela prévia
         const bt = document.createElement('button'); F('POST', '^api/backups$', { __erro: 'Disco cheio' }); await T.createBackup(bt); res.push(ultimo(), bt.disabled);
         window.INV_EXPORT = (k) => 'Na prévia: ' + k; T.download('csv'); res.push(ultimo()); delete window.INV_EXPORT;
-        Flimpa(); return res"""), ["Sem a pasta", "A pasta share não está disponível.", "Ainda não há backups.",
-         "Backup estragado", "Backup restaurado", True, "Sem versões", "Ainda não há versões anteriores.", True, True,
+        Flimpa(); return res"""), ["Sem a pasta", "O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e "
+         "reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.", "Nenhum backup. Toque em Criar backup.",
+         "Backup estragado", "Backup restaurado", True, "Sem versões", "Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.", True, True,
          "Versão estragada", "Versão restaurada", True, "Disco cheio", False, "Na prévia: csv"], "backups e versões: o erro, sem a pasta share, nenhum, restaurar com erro e certo, criar com erro")
 
     # -- Apagar tudo: o que sai (cômodos, itens, bens, consumíveis), não, o erro; a cor que não grava

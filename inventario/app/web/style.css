@@ -561,21 +561,37 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
 .uso-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding-top: 5px; font-size: 12.5px; color: var(--muted); text-align: center; }
 .uso-cap { margin: 0; padding: 8px 0 10px; min-height: 1.5em; font-size: 14px; color: var(--muted); }
 .uso-cap b { color: var(--ink); font-weight: 600; }
-.uso-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+/* 1.186.0 (o dono: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no uso da ia para todos os apps"): o Uso
+   da IA como o do CorrerIA: cada parte com o título dela (Em 7 dias, Custo pelo CorrerIA) e o seu vão, o custo em quadros
+   como os de cima e a lista do mês em linhas, as notas iguais e os Últimos pedidos por último. Nenhuma lista de etiquetas
+   encosta num parágrafo: o vão fica com o que vem depois (o título, a nota, os Últimos pedidos) */
+.uso-sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-weight: 600; color: var(--ink); }
+.uso-sec .ic { flex: none; color: var(--tag-text); }
+.uso-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .uso-tipos li { padding: 3px 9px; border: 1px solid var(--line); border-radius: 7px; font-size: 13px; color: var(--muted); }
 .uso-tipos b { color: var(--ink); font-weight: 600; }
-.uso-ult { margin: 0 0 6px; }
+.uso-tile.din .v { font-size: 20px; line-height: 1.2; white-space: nowrap; }
+.uso-custo { list-style: none; margin: 0; padding: 0; }
+.uso-custo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.uso-custo li b { min-width: 0; color: var(--ink); font-weight: 600; }
+.uso-custo li .v { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.uso-custo li .t { grid-column: 1 / -1; font-size: 13px; }
+.uso-nota { margin: 10px 0 0; max-width: 64ch; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.uso-nota + .uso-nota { margin-top: 4px; }
+.uso-nota a { color: var(--ink-2); }
+/* 1.186.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem disso deixa ele lá no final"): os Últimos
+   pedidos no fim do cartão, iguais aos do CorrerIA (o .uso-ult de lá): a seta (gira ao abrir) e o relógio na cor do app */
+.uso-ult { margin: 10px 0 0; }
 .uso-ult summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--tag-text); font-weight: 600; cursor: pointer; list-style: none; }
 .uso-ult summary::-webkit-details-marker { display: none; }
 .uso-ult summary .ic { transition: transform 0.15s; }
-.uso-ult[open] summary > .ic { transform: rotate(90deg); }
+.uso-ult[open] summary > .ic:first-child { transform: rotate(90deg); }
 .uso-ult ul { list-style: none; margin: 4px 0 0; padding: 0; }
 .uso-ult li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .uso-ult li b { color: var(--ink); font-weight: 600; }
 .uso-ult li .r-erro { color: var(--danger); font-weight: 600; }
 .uso-ult li .t { flex-basis: 100%; font-size: 13px; }
-#p-usage .help, #p-correria .help { margin: 10px 0 0; max-width: 64ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
-#p-usage .help a { color: var(--ink-2); }
+#p-correria .help { margin: 10px 0 0; max-width: 64ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .uso-bar i, .uso-ult summary .ic { transition: none; } }
 
 /* ---------- etiquetas (o motivo do app) */
@@ -1019,6 +1035,9 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
      janela do ResolvIA e do MemorIA com a largura das outras janelas de adicionar (Janelas largas) */
   dialog.modal.rv-quadro { width: min(1280px, calc(100vw - var(--side-w) - 48px)); }
 }
+/* 1.186.0 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"; o PADROES.md, «Falar»): o Falar (o .falar
+   do openCatalog), passo da janela larga de catalogar, até 440 px, no meio; no celular, como antes (a regra de baixo) */
+dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 @keyframes pop { from { transform: translateY(10px) scale(0.985); opacity: 0; } }
 @media (max-width: 699px) {
   dialog.sheet { width: 100vw; border-left: 0; }
@@ -1128,7 +1147,6 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .chips.grid > .muted { margin: 0; }
 /* a lista do ResolvIA: a bolinha na cor de lá; escolhida, o fundo na cor dela */
 .lchip { gap: 8px; }
-.tn-app { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 14px; }
 .chip[data-outra], .chip:has(> .ic) { gap: 6px; } /* 1.151.2: o ícone de toda escolha com o vão do Outra data (o Hoje, o Lançar, a Garantia) */
 /* Outra data: o mês, no visual do app */
 .tcal { margin-top: 10px; padding: 8px 8px 10px; border: 1px solid var(--line-2); border-radius: 16px; background: var(--surface); }
@@ -1160,9 +1178,13 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .nrow .nm { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nrow .ic { color: var(--muted); flex: none; }
 .news-out { margin-top: 18px; }
-.news-out summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--ink-2); font-weight: 600; cursor: pointer; list-style: none; }
+/* 1.186.0 (o dono: "quem usou deve estar no mesmo padrão de como criar outra chave … revisar em todos os apps"): as listas
+   dentro de um cartão (Arquivados, Vendidos, Apps detectados, Seus apps…) com o resumo dos Últimos pedidos, na cor do app */
+.news-out summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--tag-text); font-weight: 600; cursor: pointer; list-style: none; }
 .news-out summary::-webkit-details-marker { display: none; }
+.news-out summary > .ic { transition: transform 0.15s; }
 .news-out[open] > summary > .ic { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .news-out summary > .ic { transition: none; } }
 .news-out .nlist { margin-top: 8px; }
 .nlist > li:last-child > .nrow { border-bottom: 0; } /* sem a linha do fim: a próxima seção já começa com o cabeçalho */
 .nrow.static { cursor: default; }
@@ -1194,6 +1216,12 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @media (min-width: 1000px) { .opts > li.oa-fim .oa { flex: none; } .opts > li.oa-fim .oa > .btn { width: 280px; } }
 .more-panel .sub-box .opts .oa > .select, .more-panel .sub-box .opts .oa > .btn:not(.icon) { flex: 1 1 100%; width: 100%; min-width: 0; max-width: 100%; }
 @media (min-width: 1000px) { .more-panel .sub-box .opts .oa > .select, .more-panel .sub-box .opts .oa > .btn:not(.icon) { flex: none; width: 280px; } .sub-box .opts .ot { flex-basis: auto; flex: 1; } .sub-box .opts .oa { flex: none; } }
+/* 1.186.0 (o dono: "o titulo 'para conversar' em cima e o campo embaixo"; "campo fala para texto deve estar na largura
+   inteira"): as IAs de cada uso e a Fala para texto como no GerencIA e no OdisseIA, o nome em cima e a caixa embaixo, na
+   largura do quadro (o .field); o Verificar de novo fica como estava */
+.ia-campos { display: grid; gap: 12px; margin-top: 12px; }
+.ia-campos + .opts { margin-top: 14px; }
+.opts > li.campo-li > .field { flex: 1 1 100%; }
 .apps-det > summary { width: 100%; }
 /* 1.169.0 (o dono, com o print dos Apps detectados: "parece que os espaçamentos estão fora do padrão"): o texto, o Encontrar
    apps com IA, o Procurar e a lista com o mesmo vão, 12 px; o botão é um bloco (em linha, a linha do texto somava uns
@@ -1263,10 +1291,8 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .man-link a > .ic, dd[data-slot="manual"] a > .ic { margin-right: 6px; vertical-align: -2px; }
 .man-fontes-h { margin: 14px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .man-fontes { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
-.busca-nota { margin: 12px 0 0; font-size: 14.5px; line-height: 1.4; }
-.busca-passos { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.4; }
-.busca-chave { display: flex; gap: 8px; margin: 12px 0 0; }
-.busca-chave > .input { flex: 1; min-width: 0; }
+/* 1.186.0: a conferência de recall, no componente das Novidades: o Horário e o A cada lado a lado; embaixo, o limite do mês */
+.recall-quando { display: grid; gap: 12px; }
 /* 1.103.0: o Parecer da IA de um consumível */
 .par { display: grid; gap: 10px; margin: 10px 0 12px; }
 .par-nota { display: inline-flex; align-items: center; gap: 2px; color: color-mix(in srgb, var(--muted) 55%, transparent); }
@@ -1320,8 +1346,6 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
   aspect-ratio: 1; border-radius: var(--r); border: 1.5px dashed var(--line-2); background: transparent; color: var(--ink-2);
   display: grid; place-items: center; align-content: center; gap: 6px; font-size: 13px; font-weight: 500; padding: 6px; text-align: center;
 }
-.phs .ph-dica { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; min-width: 0; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); font-size: 14px; line-height: 1.35; }
-.phs .ph-dica .ic { flex: none; color: var(--tag-text); }
 .drop { border-radius: var(--r-lg); transition: outline-color 0.15s; outline: 2px dashed transparent; outline-offset: 6px; }
 .drop.over { outline-color: var(--ink-2); }
 .aibox { display: grid; gap: 10px; padding: 14px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
@@ -1374,31 +1398,31 @@ dialog.modal[open] { animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .found .frow2 { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
 }
 
-/* visualizador de fotos */
-dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113; color: #eef0f2; margin: 0; }
+/* visualizador de fotos. 1.186.0 (o dono: "esta tela não deveria respeitar o tema claro escuro igual os outros apps?"): as
+   cores do tema (hatema.js), como no resto do app: o fundo da página atrás da foto, o painel como um cartão com a linha de
+   sempre, os botões, a lista e o texto apagado de sempre; as setas com o fundo do cartão por cima da foto */
+dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--paper); color: var(--ink); margin: 0; }
 /* coluna com largura fixa na tela: texto comprido ou foto grande não alargam a janela */
 .viewer .vwrap { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
 @media (min-width: 900px) { .viewer .vwrap { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr); } .viewer .vside { grid-row: 1 / span 2; grid-column: 2; } }
 .viewer .vtop { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
 .viewer .vtop .cap { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.viewer .vtop .pos { color: #9aa3ad; font-size: 14px; }
-.viewer .btn { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); color: #eef0f2; }
-.viewer .btn.primary { background: var(--acao, #1a7f37); color: #fff; border-color: transparent; }
+.viewer .vtop .pos { color: var(--muted); font-size: 14px; }
 /* a foto ocupa a área dela e se ajusta dentro (contain): nunca passa por cima do painel de baixo */
 .viewer .vimg { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; min-width: 0; padding: 0 8px 8px; touch-action: pan-y pinch-zoom; }
 .viewer .vimg img { width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
-.viewer .vnav { position: absolute; top: 50%; transform: translateY(-50%); }
+.viewer .vnav { position: absolute; top: 50%; transform: translateY(-50%); background: color-mix(in srgb, var(--surface) 90%, transparent); border-color: var(--line-2); box-shadow: 0 2px 10px var(--scrim); }
 .viewer .vnav.prev { left: 12px; }
 .viewer .vnav.next { right: 12px; }
-.viewer .vside { background: #171a1d; border-left: 1px solid #2a2f34; padding: 16px; overflow-y: auto; display: grid; align-content: start; gap: 16px; }
-@media (max-width: 899px) { .viewer .vside { border-left: 0; border-top: 1px solid #2a2f34; max-height: 42vh; } }
+.viewer .vside { background: var(--surface); border-left: 1px solid var(--line); padding: 16px; overflow-y: auto; display: grid; align-content: start; gap: 16px; }
+@media (max-width: 899px) { .viewer .vside { border-left: 0; border-top: 1px solid var(--line); max-height: 42vh; } }
 .viewer .vside h3 { margin: 0; font: 600 18px/1.2 var(--font-c); }
 .viewer .vlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.viewer .vlist a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 8px 6px; border-radius: 6px; text-decoration: none; color: #e1e5e8; }
-.viewer .vlist .v { font: 600 16px/1.2 var(--font-c); color: #fff; }
+.viewer .vlist a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 8px 6px; border-radius: 6px; text-decoration: none; color: var(--ink); }
+.viewer .vlist .v { font: 600 16px/1.2 var(--font-c); color: var(--ink); }
 .viewer .vacts { display: grid; gap: 8px; }
 .viewer .vacts .btn { justify-content: flex-start; }
-.viewer .muted { color: #9aa3ad; }
+.viewer .muted { color: var(--muted); }
 
 /* seletor de fotos do cômodo */
 .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
@@ -1453,6 +1477,9 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: #0f1113
 .panel.dobra > h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 10px; }
 .foot { margin: 44px 0 0; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .foot b { font: 600 19px/1.3 var(--font-c); letter-spacing: 0.01em; }
+/* 1.186.0 (o dono: "O nome resolvia lá embaixo deve ficar com ia colorido igual o correria, vale para todos os apps"): o «IA» do
+   nome no rodapé do Mais na cor do «IA» da marca no alto */
+.foot b .ia { color: var(--tag-text); }
 
 /* ---------- dados e ajustes */
 .panel { margin-top: 36px; }
@@ -1855,7 +1882,9 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 .aviso-quando > .field { margin: 0; min-width: 0; }
 .quem { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .quem-p { display: flex; justify-content: center; align-items: center; gap: 7px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: var(--r); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 500 15px/1.2 var(--font); cursor: pointer; }
-.quem-p b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 1.186.0: o nome nunca encolhe para caber o «sem celular»: ele desce para a linha de baixo (a 390 px, o Beto virava «B») */
+.quem-p { flex-wrap: wrap; row-gap: 2px; }
+.quem-p b { flex: none; max-width: calc(100% - 23px); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quem-p span { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .quem-p .ic { flex: none; color: var(--muted); }
 .quem-p.on { border-color: var(--tag-edge); background: var(--tag-soft); }
@@ -2076,15 +2105,17 @@ h2 > .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 
 .sb-gosto.odiei { background: var(--danger-soft); }
 .sb-gosto.odiei .ic { color: var(--danger); fill: none; }
 /* 1.178.0: as marcas e os produtos odiados (Mais › Amados e odiados › Odiados): o ícone no quadrado em vermelho claro, o
-   nome e, embaixo, o tipo e o porquê; a lixeira em vermelho; no fim do cartão, o Odiar marca ou produto na largura */
+   nome e, embaixo, o porquê; a lixeira em vermelho. 1.186.0: os amados com o ícone na cor do Amei; o cartão vazio só com a
+   frase, com o respiro do cartão fechado até a borda de baixo; a linha de um consumível com a mesma lixeira no fim */
 .ilist > li.od-li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 10px 2px 10px 0; border-bottom: 1px solid var(--line); }
 .od-li .od-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--danger-soft); color: var(--danger); }
 .od-li .od-b { min-width: 0; }
 .od-li .od-n { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .od-li .od-m { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 .btn.icon.od-tirar { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
-.zone .od-nova { width: 100%; margin: 12px 0 2px; }
-.zone .od-vazio { margin: 4px 0 0; }
+.od-li:has(> [data-lista="amados"]) .od-ic { background: var(--amei-soft); color: var(--amei); }
+.zone .od-vazio { margin: 4px 0 11px; }
+.ilist > li.gosto-li > .iacts { margin-left: 4px; }
 .chip .amei-ic { color: var(--amei); fill: currentColor; margin-right: 2px; }
 .irow .venda-tag { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--tag-text); background: var(--tag-soft); }
 .vendas .vendas-nada { margin: 12px 2px; }
@@ -2550,9 +2581,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 
 /* 1.179.0 (o dono: "se é uma aba o amados e odiados deixa no padrão das configs as abas"; "E os espaçamentos estão fora
    do padrão"): a barra de abas das Configurações; embaixo dela, a linha da contagem (ou a do «Nenhum…») com 8 px em cima e
-   embaixo; no cartão das marcas vazio, o botão com o mesmo respiro do lado até a borda de baixo */
+   embaixo */
 #am-painel > .ssum:first-child { margin-top: 8px; }
-.zone .od-nova { margin-bottom: 12px; }
 /* 1.179.4 (o dono: "Buscar deixa ocupando a largura inteira"): nas Novidades de um app, o botão que sobra sozinho no pé
    (o Buscar de novo de um app do computador, sem o Deixar de fora) ocupa a largura toda */
 .dlg-f.app-news-f:not(:has(> .btn:not([hidden]) ~ .btn:not([hidden]))) > .grow { display: none; }
@@ -2560,7 +2590,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 
 /* 1.180.0: Anexos (a ficha do item e do bem, o Editar e os vendidos): cada arquivo numa linha, com o nome, o tipo, o
    tamanho e a data; os botões embaixo, que quebram linha sem cortar o texto */
-.anx-l { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.anx-l { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; container: anx / inline-size; }
 .anx { display: grid; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
 .anx-t { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
 .anx-t > .ic { flex: none; margin-top: 2px; color: var(--tag-text); }
@@ -2568,11 +2598,28 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .anx-n b { font-weight: 600; overflow-wrap: anywhere; }
 .anx-n > span { color: var(--muted); font-size: 13.5px; }
 .anx-n > .anx-nb.fim { color: var(--danger, #e5484d); }
-.anx-b, .anx-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.anx-b { display: flex; flex-wrap: wrap; gap: 8px; }
 .anx-b .btn { white-space: nowrap; }
-.anx-add { margin-top: 10px; }
+/* 1.186.0 (o dono: "em telas grandes, deixa os botoes ali na mesma linha do nome do arquivo alinhados na direita"; "em telas
+   grandes aqui deixar os botões em 2 linhas"): pela largura da lista, não da tela. De 480 a 719 px, os botões embaixo do nome
+   em duas colunas iguais (o .anx-aperta, do app.js, volta ao jeito do celular quando um nome não cabe); com 720 px ou mais,
+   uma linha: o nome à esquerda (com reticências, a meta embaixo) e os botões à direita, no meio da altura */
+@container anx (min-width: 480px) {
+  .anx-l:not(.anx-aperta) .anx-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .anx-l:not(.anx-aperta) .anx-b .btn { min-width: 0; padding-inline: 10px; }
+}
+@container anx (min-width: 720px) {
+  .anx-l:not(.anx-aperta) .anx { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; }
+  .anx-l:not(.anx-aperta) .anx-t { align-items: center; }
+  .anx-l:not(.anx-aperta) .anx-n b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .anx-l:not(.anx-aperta) .anx-b { display: flex; flex-wrap: nowrap; justify-content: flex-end; }
+  .anx-l:not(.anx-aperta) .anx-b .btn { padding-inline: 12px; }
+}
+/* 1.186.0 (o dono: "adicionar arquivo deixa o botão na largura total, igual tarefas e anotações"; "tira os botões vermelhos
+   dali, deixa em cor normal esses 3 botoes"): o Adicionar arquivo com o contorno de sempre, na largura toda (com o Tirar
+   foto, os dois do mesmo tamanho), como a Nova tarefa e a Nova folha */
+.anx-add { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; }
 .anx-vazio { margin: 8px 0 0; }
-.anx-nota { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .anx-form .anx-l, .anx-form .anx-vazio { margin-top: 4px; }
 .anx-vend > .inews-h { margin-top: 0; }
 .anx-sug .nrow { min-height: 56px; }

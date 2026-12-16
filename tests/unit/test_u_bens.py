@@ -73,7 +73,7 @@ class Categorias(UnitBase):
 
 
 class UsarBens(UnitBase):
-    """Mais > Configurações > Opções > Usar bens: vem ligado; desligado, os bens somem do app, dos outros apps e da IA."""
+    """Mais › Configurações › Opções > Usar bens: vem ligado; desligado, os bens somem do app, dos outros apps e da IA."""
 
     def setUp(self):
         super().setUp()
@@ -100,7 +100,7 @@ class UsarBens(UnitBase):
         self.store.settings["bens"] = False
         with self.assertRaises(S.ApiError) as e:
             self.store.create_room({"kind": "bens"})
-        self.assertEqual((e.exception.status, e.exception.msg), (409, "Os bens estão desligados. Para usar, ligue em Mais > Configurações > Opções."))
+        self.assertEqual((e.exception.status, e.exception.msg), (409, "Os bens estão desligados. Para usar, ligue em Mais › Configurações › Opções."))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """O teclado no computador pelo teclas.js (igual em todos os apps): da busca aos resultados com as setas (o dono: "quando eu
 escrevo tipo balança e aperto para seta para baixo, deveria navegar entre os itens, o tab não pode navegar dentro deles"),
-o F2 que abre o Adicionar, o F4 que toca no Salvar (e o «Salvar (F4)» ao passar o mouse) e as setas para cima e para
+o F2 que abre o Adicionar, o F3 que abre e fecha a Conversa, o F4 que toca no Salvar (e o «Salvar (F4)» ao passar o mouse) e as setas para cima e para
 baixo nas escolhas em botões da janela (a linha de baixo, na mesma coluna; sem linha ali, o campo seguinte)."""
 from e2e_lib import main
 
@@ -117,6 +117,23 @@ async def body(r, p):
     await pg.keyboard.press("F4")
     await pg.wait_for_selector("#f-name", state="detached", timeout=6000)
     r.check(r.item_named("Luminária da Ana") is not None, "o F4 toca no Salvar: o item é gravado com o nome escrito")
+
+    # -- F3: a Conversa (1.186.0, o dono: "se eu aperto f3 ele abre o conversa, mas quando aperto f3 de novo ele não fecha a
+    # conversa, ajustar, para todos os apps"): abre e, com ela por cima, fecha pelo mesmo caminho do X (o Voltar do histórico)
+    await r.open(pg, "#/", ".tag")
+    await pg.wait_for_selector(".chat-top", timeout=4000)
+    await pg.locator("body").click(position={"x": 700, "y": 880})
+    await pg.keyboard.press("F3")
+    await pg.wait_for_selector("dialog.chat[open]", timeout=4000)
+    n, url = await pg.evaluate("history.length"), pg.url
+    await pg.keyboard.press("F3")  # com o foco na caixa de escrever
+    await pg.wait_for_selector("dialog.chat", state="detached", timeout=4000)
+    r.eq(await pg.locator("dialog[open]").count(), 0, "o F3 de novo fecha a Conversa")
+    await pg.keyboard.press("F3")
+    await pg.wait_for_selector("dialog.chat[open]", timeout=4000)
+    r.eq([await pg.evaluate("history.length"), pg.url], [n, url], "fecha como o X: abrir de novo usa a mesma entrada do histórico")
+    await pg.click("dialog.chat [data-x]")
+    await pg.wait_for_selector("dialog.chat", state="detached", timeout=4000)
     await b.close()
 
 

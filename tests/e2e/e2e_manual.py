@@ -1,20 +1,29 @@
-"""1.183.0: o Manual e recall. Nas Integrações, o cartão Busca com fonte (Gemini) com as três escolhas (Pelo CorrerIA, Chave
-própria com os passos e só o fim da chave, Desligado) e a conferência de recall do mês; no Editar, a Marca e o modelo; na
-ficha, a seção Manual e recall com a resposta, as fontes e o Guardar o link do manual. A central do CorrerIA e o Gemini são
-de mentira (sem rede); a geladeira é inventada."""
+"""1.183.0: o Manual e recall. Nas Integrações, o cartão Manual e recall; no Editar, a Marca e o modelo; na ficha, a
+seção Manual e recall com a resposta, as fontes e o Guardar o link do manual. 1.186.0 (o dono: "pode tirar fora, ou usa do
+correria ou não usa"; "troca o recalls todo mes pelo nosso outro padrão de conferir recalls"): no cartão, a chave Usar a
+busca com fonte (sem a Chave própria; sem a central do CorrerIA, desligada e com o que fazer) e o Conferir recalls sozinho
+como as Novidades: Horário e A cada lado a lado, o Até, Avisar no celular, Quem recebe e Testar no meu celular. A central
+do CorrerIA e o Home Assistant são de mentira (sem rede); a geladeira e as pessoas são inventadas."""
 import json
 import os
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from e2e_lib import OVERFLOW, main
+from e2e_lib import OVERFLOW, FakeHA, main
 
 MANUAL = "https://marcax.example/manuais/ab123.pdf"
 AVISO = "https://recall.example/avisos/ab123"
 DADOS = {"resumo": "A Marca X publica o manual do AB123 em PDF.", "manual": {"url": MANUAL, "titulo": "Manual da geladeira AB123"},
          "recall": {"ha": True, "resumo": "Risco no compressor: a Marca X troca de graça.", "url": AVISO}}
-CHAVE = "AIzaFalsaDeTeste_0123456789abcdefghijklm"
+ANA = "person.ana"
+PHONE = "mobile_app_celular_da_ana"  # o celular ligado à Ana no Home Assistant de mentira
+# Horário e A cada: lado a lado, do mesmo tamanho; o Até embaixo, na largura toda; Testar no meu celular embaixo das pessoas
+GEO = """(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
+  const box = document.querySelector('#p-busca .recall-quando');
+  return { quando: [...box.querySelectorAll('.aviso-quando select')].map(r), ate: r(box.querySelector('#recall-max')), larg: Math.round(box.clientWidth - parseFloat(getComputedStyle(box).paddingLeft) - parseFloat(getComputedStyle(box).paddingRight)) }; })()"""
+SUB = """[...document.querySelectorAll('#p-busca .sub-box')].map(b => { const cima = b.closest('li').previousElementSibling;
+  return [cima.querySelector('[data-input]').dataset.input, Math.round(b.getBoundingClientRect().left - cima.getBoundingClientRect().left) > 10]; })"""
 PEDIDOS = []
 
 
@@ -45,53 +54,67 @@ async def body(r, p):
     central = os.path.join(tempfile.gettempdir(), f"inv-e2e-central-{os.getpid()}.json")
     with open(central, "w", encoding="utf-8") as f:
         json.dump({"versao": 1, "url": url, "ip_url": None, "buscar": {"modelo": "gemini-2.5-flash", "rota": "/api/central/buscar"}}, f)
-    r.start(search=False, env={"INV_CENTRAL": central, "INV_GEMINI_URL": url})
+    ha = FakeHA()
+    r.start(search=False, ha=ha, env={"INV_CENTRAL": central})
     r.api("PUT", "/api/settings", {"correria": True})
     gel = r.api("POST", "/api/items", {"room": "cozinha", "name": "Geladeira Marca X modelo AB123", "cat": "utilidades", "brand": "Marca X", "model": "AB123"})["item"]
     tv = r.api("POST", "/api/items", {"room": "sala", "name": "TV de exemplo", "cat": "eletronicos"})["item"]
     b = await r.browser(p)
     for aparelho, tema in (("cel", "dark"), ("estreito", "light")):
-        ctx, pg = await r.page(b, aparelho, tema, accent="azul")
+        ctx, pg = await r.page(b, aparelho, tema, accent="azul", user="Ana", user_id="u-ana")
         # -- Integrações: o cartão
         await r.open(pg, "#/config/integracoes", ".more-tabs")
         card = pg.locator("#p-busca")
         await card.scroll_into_view_if_needed()
-        r.check(await card.is_visible(), f"{aparelho}: o cartão Busca com fonte (Gemini)")
-        segs = card.locator('[data-act="busca-modo"]')
-        r.eq([txt(t) for t in await segs.all_text_contents()], ["Pelo CorrerIA", "Chave própria", "Desligado"], f"{aparelho}: as três escolhas")
-        r.eq(await card.locator('[data-act="busca-modo"][aria-pressed="true"]').get_attribute("data-v"), "correria", f"{aparelho}: com o CorrerIA, pelo CorrerIA de início")
-        r.eq({round((await segs.nth(k).bounding_box())["height"]) for k in range(3)}, {50}, f"{aparelho}: as escolhas com 50 px")
+        r.check(await card.is_visible(), f"{aparelho}: o cartão Manual e recall")
+        r.eq(await card.locator('[data-act="busca-modo"], [data-busca-chave], a[href*="aistudio"]').count(), 0, f"{aparelho}: sem as três escolhas nem a chave própria")
+        on = card.locator('[data-input="busca-on"]')
+        r.check(await on.is_checked() and await on.is_enabled(), f"{aparelho}: com o CorrerIA, Usar a busca com fonte ligada de início")
+        r.eq([txt(await card.locator(f"li:has([data-input=busca-on]) .ot > {t}").text_content()) for t in ("b", "span")],
+             ["Usar a busca com fonte", "A ficha de um item com marca e modelo mostra o manual e os recalls."], f"{aparelho}: a chave e a frase")
+        r.check(not await card.locator('[data-input="recall-on"]').is_checked(), f"{aparelho}: Conferir recalls sozinho desligado de início")
+        r.eq(await card.locator('#recall-hora, #recall-max, [data-input="recall-aviso"]').count(), 0, f"{aparelho}: desligado, sem horário nem aviso")
         r.check(await pg.evaluate(OVERFLOW), f"{aparelho}: as Integrações sem rolagem para o lado")
         await r.shot(pg, f"manual-cartao-{aparelho}")
         if aparelho == "cel":
-            await card.locator('[data-v="propria"]').click()
-            await pg.wait_for_selector("#p-busca [data-busca-chave]")
-            r.check(await card.locator('a[href="https://aistudio.google.com/apikey"]').count() == 1, "chave própria: os passos com o link do AI Studio")
-            await card.locator('[data-act="busca-chave-salvar"]').click()
-            await pg.wait_for_timeout(300)
-            r.check(await pg.locator("#p-busca [data-busca-chave]").count() == 1, "vazia, não salva")
-            await pg.fill("#p-busca [data-busca-chave]", CHAVE)
-            await r.shot(pg, "manual-chave-passos")
-            await pg.press("#p-busca [data-busca-chave]", "Enter")
-            await pg.wait_for_selector('#p-busca [data-slot="busca-chave"]')
-            r.eq(txt(await pg.text_content('#p-busca [data-slot="busca-chave"]')), "••••jklm", "a chave salva: só o fim")
-            r.check(CHAVE not in await pg.content(), "a chave inteira não volta para a tela")
-            on = card.locator('[data-input="recall-on"]')
-            r.check(not await on.is_checked(), "a conferência de recall do mês, desligada de início")
             await card.locator('label.switch:has([data-input="recall-on"])').click()
-            await pg.wait_for_selector("#recall-max")
+            await pg.locator(".toast", has_text="Conferir recalls sozinho: a cada 30 dias, às 10:00").wait_for(timeout=5000)
+            await pg.select_option("#recall-every", "7")
+            await pg.locator(".toast", has_text="Conferir recalls a cada 7 dias").wait_for(timeout=5000)
+            await pg.select_option("#recall-hora", "08:30")
+            await pg.locator(".toast", has_text="Conferir recalls às 08:30").wait_for(timeout=5000)
             await pg.select_option("#recall-max", "20")
             await pg.wait_for_timeout(400)
             info = r.api("GET", "/api/busca")
-            r.eq((info["recall_mensal"], info["recall_max"]), (True, 20), "ligada, até 20 itens por mês")
-            await r.shot(pg, "manual-chave-salva")
-            await card.locator('[data-act="busca-chave-apagar"]').click()
-            await pg.click('dialog.modal [data-r="1"]')
-            await pg.wait_for_selector("#p-busca [data-busca-chave]")
-            r.check(True, "Apagar: volta aos passos")
-            await card.locator('[data-v="correria"]').click()
-            await pg.wait_for_selector('#p-busca [data-v="correria"][aria-pressed="true"]')
-            r.check(True, "de volta ao CorrerIA")
+            r.eq((info["recall_every"], info["recall_hora"], info["recall_max"]), (7, "08:30", 20), "a cada 7 dias, às 08:30, até 20 itens por mês")
+            geo = await pg.evaluate(GEO)
+            q = geo["quando"]
+            r.check(len(q) == 2 and q[0][1] == q[1][1] and abs(q[0][2] - q[1][2]) <= 1 and all(h == 50 for *_, h in q), f"Horário e A cada lado a lado, do mesmo tamanho ({q})")
+            r.check(abs(geo["ate"][2] - geo["larg"]) <= 1 and geo["ate"][1] > q[0][1], f"o Até embaixo, na largura toda ({geo})")
+            await card.locator('label.switch:has([data-input="recall-aviso"])').click()
+            await pg.locator(".toast", has_text="Aviso no celular ligado").wait_for(timeout=5000)
+            await pg.wait_for_selector("#p-busca .quem-p", timeout=8000)
+            r.eq(r.api("GET", "/api/busca")["recall_para"], [ANA], "ligar o aviso sem ninguém: começa com quem está usando o app")
+            r.eq(await pg.evaluate(SUB), [["recall-on", True], ["recall-aviso", True]], "um quadro recuado embaixo de Conferir recalls sozinho e outro embaixo de Avisar no celular")
+            r.eq(await pg.evaluate("[...document.querySelectorAll('#p-busca .quem-p b')].map(b => b.textContent)"), ["Ana", "Beto", "Carla"], "Quem recebe: um botão por pessoa")
+            r.check(await pg.evaluate("[...document.querySelectorAll('#p-busca .quem-p b')].every(b => b.scrollWidth <= b.clientWidth)"), "o nome inteiro em cada botão (nunca cortado)")
+            await card.locator('.quem-p[data-id="person.carla"]').click()
+            await pg.locator(".toast", has_text="Carla recebe o aviso").wait_for(timeout=5000)
+            r.eq(r.api("GET", "/api/busca")["recall_para"], [ANA, "person.carla"], "tocar numa pessoa a põe em Quem recebe")
+            r.eq(r.data()["settings"].get("news_para") or [], [], "as pessoas da conferência de recall são só dela (as Novidades não mudam)")
+            n = len(ha.calls("POST", "/core/api/services/notify/"))
+            await card.locator('[data-act="recall-notify-test"]').click()
+            await pg.locator(".toast", has_text="Aviso enviado para o seu celular.").wait_for(timeout=8000)
+            c = ha.calls("POST", "/core/api/services/notify/")
+            r.eq((len(c), c[-1]["path"]), (n + 1, f"/core/api/services/notify/{PHONE}"), "Testar no meu celular: um aviso, no celular de quem está na tela")
+            r.eq((c[-1]["body"]["title"], c[-1]["body"]["message"]), ("InventarIA · ⚠️ Recall (teste)", "Geladeira de exemplo: o fabricante troca uma peça de graça."), "o aviso com o nome do item e o recall, marcado como teste")
+            r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
+            await card.scroll_into_view_if_needed()
+            await r.shot(pg, "manual-recall", full_page=True)
+            await card.locator('label.switch:has([data-input="recall-on"])').click()
+            await pg.locator(".toast", has_text="Conferir recalls sozinho desligado").wait_for(timeout=5000)
+            r.eq(await card.locator('#recall-hora, [data-input="recall-aviso"]').count(), 0, "desligado: o horário e o aviso somem")
+            r.eq(r.api("GET", "/api/busca")["recall_para"], [ANA, "person.carla"], "quem recebe continua guardado")
         # -- o Editar: a marca e o modelo
         if aparelho == "cel":
             await r.open(pg, f"#/i/{tv['id']}", "dialog.sheet h1")
@@ -141,7 +164,24 @@ async def body(r, p):
             r.check(await pg.locator('dd[data-slot="manual"] a').count() == 1, "a ficha mostra o manual guardado")
             await r.shot(pg, "manual-guardado")
             privado = " ".join(PEDIDOS)
-            r.check("Geladeira" not in privado and "Cozinha" not in privado and "Davi" not in privado, "o pedido sem o nome do item, o cômodo nem quem usa")
+            r.check("Geladeira" not in privado and "Cozinha" not in privado and "Ana" not in privado, "o pedido sem o nome do item, o cômodo nem quem usa")
+        await ctx.close()
+    # sem a central do CorrerIA: a chave desligada, sem tocar, e a frase diz o que fazer
+    for correria, buscar, motivo in ((False, True, "Ligue o Usar com o CorrerIA, aqui em Integrações."),
+                                     (True, False, "No CorrerIA, ligue Dividir com os outros apps em Configurações › Integrações › Chaves para os apps.")):
+        r.api("PUT", "/api/settings", {"correria": correria})
+        with open(central, "w", encoding="utf-8") as f:
+            json.dump({"versao": 1, "url": url, "ip_url": None, **({"buscar": {"modelo": "gemini-2.5-flash", "rota": "/api/central/buscar"}} if buscar else {})}, f)
+        ctx, pg = await r.page(b, "cel", "light", accent="verde")
+        await r.open(pg, "#/config/integracoes", ".more-tabs")
+        card = pg.locator("#p-busca")
+        await card.scroll_into_view_if_needed()
+        on = card.locator('[data-input="busca-on"]')
+        r.check(not await on.is_checked() and await on.is_disabled(), f"sem a central ({motivo[:20]}): a chave desligada, sem tocar")
+        r.eq(txt(await card.locator("li:has([data-input=busca-on]) .motivo").text_content()), motivo, "a frase diz o que fazer")
+        r.eq(await card.locator('[data-input="recall-on"]').count(), 0, "sem a busca, sem a conferência de recall")
+        r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
+        await r.shot(pg, f"manual-sem-central-{'correria' if buscar else 'aqui'}")
         await ctx.close()
     await b.close()
     srv.shutdown()

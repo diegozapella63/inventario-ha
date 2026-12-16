@@ -275,7 +275,7 @@ class Pergunta(UnitBase):
     def test_cota_em_portugues(self):
         ha = self.fake_ha()
         ha.ai_error = (429, "RESOURCE_EXHAUSTED quota")
-        self.assertApiError(502, server.ai_chat, {"messages": msgs("oi")}, None, msg_part="cota da IA acabou")
+        self.assertApiError(502, server.ai_chat, {"messages": msgs("oi")}, None, msg_part="limite da IA acabou")
 
     def test_mensagem_longa_cortada(self):
         ha = self.fake_ha()

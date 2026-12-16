@@ -39,7 +39,7 @@ async def body(r, p):
         ESCOLHE = []; await ct('upload', 80);
         await ct('roomphoto', 150); await clica('[data-x]', 120); res.push(!!topo().querySelector('[data-ct]'));
         await ct('cancel', 150); return res"""),
-         ["A IA está de", False, "Escolha um arquivo de imagem (JPG ou PNG).", True], "a IA desligada, sem responder, o arquivo que não é foto")
+         ["A IA está de", False, "Escolha uma foto em JPG ou PNG.", True], "a IA desligada, sem responder, o arquivo que não é foto")
 
     # -- a leitura: a velha, o erro com o texto, o Voltar, os itens e a revisão
     r.eq(await js("""const res = [];

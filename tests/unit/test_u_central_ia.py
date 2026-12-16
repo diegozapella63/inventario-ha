@@ -156,9 +156,9 @@ class Modulo(unittest.TestCase):
     def test_cada_erro(self):
         central(self.arq, self.cr.url)
         casos = [
-            ((429, {"erro": "Limite do dia.", "espera": 12000}, {}), ("cota", "Limite do dia no CorrerIA, tente em 3 h 20 min.")),
-            ((429, {"erro": "Limite do dia."}, {"Retry-After": "45"}), ("cota", "Limite do dia no CorrerIA, tente em 45 s.")),
-            ((429, b"", {}), ("cota", "Limite do dia no CorrerIA, tente mais tarde.")),
+            ((429, {"erro": "Limite do dia.", "espera": 12000}, {}), ("cota", "O limite do dia no CorrerIA acabou. Tente de novo em 3 h 20 min.")),
+            ((429, {"erro": "Limite do dia."}, {"Retry-After": "45"}), ("cota", "O limite do dia no CorrerIA acabou. Tente de novo em 45 s.")),
+            ((429, b"", {}), ("cota", "O limite do dia no CorrerIA acabou. Tente de novo mais tarde.")),
             ((403, {"erro": "Os apps não podem usar as chaves."}, {}), ("central_negou", C.NEGOU)),
             ((400, {"erro": "Anexo  grande demais."}, {}), ("central_recusou", "O CorrerIA recusou o pedido: Anexo grande demais.")),
             ((400, {}, {}), ("central_recusou", "O CorrerIA recusou o pedido.")),

@@ -1,4 +1,4 @@
-"""Mais > Configurações > Integrações > Memória da IA (1.96.0): o cartão logo depois do IA, dizendo que a memória é uma só,
+"""Mais › Configurações › Integrações > Memória da IA (1.96.0): o cartão logo depois do IA, dizendo que a memória é uma só,
 compartilhada por todos os apps; escrever uma frase, ver na lista e apagar; a frase fica na pasta share (fora do app) e o
 que outro app escreveu ali aparece aqui; com Usar IA desligado, o cartão some. Celular de 390 px e computador, claro e escuro."""
 import json
@@ -24,7 +24,7 @@ async def body(r, p):
         card = pg.locator("#p-memoria")
         await card.locator(".mem-lista li").first.wait_for(timeout=8000)
         r.eq(" ".join((await card.locator("h2").text_content()).split()), "Memória da IA", f"{tam}: o cartão Memória da IA")
-        r.check("Uma memória só, da casa, compartilhada por todos os apps" in await card.locator(".lead").text_content(), f"{tam}: diz que é compartilhada")
+        r.eq((await card.locator(".lead").text_content()).strip(), "O que você escreve aqui a IA lembra em toda conversa, em todos os apps.", f"{tam}: diz que é compartilhada")
         ids = await pg.evaluate("[...document.querySelectorAll('#view section.panel')].map(s => s.id)")
         r.eq(ids.index("p-memoria"), ids.index("p-ai") + 1, f"{tam}: logo depois do IA ({ids})")
         r.check("A feira é no sábado" in await card.locator(".mem-lista li").first.text_content(), f"{tam}: o que outro app escreveu aparece")

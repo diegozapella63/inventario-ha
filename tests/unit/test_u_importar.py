@@ -66,6 +66,22 @@ class ZipFalso:
         return io.BytesIO(b"\xff\xd8 foto pequena")
 
 
+class ZipQueFalha(ZipFalso):
+    """Abrir a entrada grava o .tmp e falha no meio, como o zipfile com senha ou com um método que ele não lê."""
+
+    def __init__(self, infos, erro):
+        super().__init__(infos)
+        self.erro = erro
+
+    def open(self, info):
+        erro = self.erro
+
+        class Quebra(io.BytesIO):
+            def read(self, *a):
+                raise erro
+        return Quebra()
+
+
 def arquivo(nome, conteudo) -> str:
     return helpers.write_file(os.path.join(S.TMP_DIR, nome), conteudo)
 
@@ -99,17 +115,17 @@ class AbrirZip(UnitBase):
             self.assertEqual(sorted(z.namelist()), ["inventario.json", "photos/a.jpg"])
 
     def test_arquivo_que_nao_e_zip(self):
-        self.assertApiError(400, S._open_zip, arquivo("b.zip", "só texto"), msg_part="não é um .zip válido")
+        self.assertApiError(400, S._open_zip, arquivo("b.zip", "só texto"), msg_part="incompleto ou não é um backup")
 
     def test_arquivo_vazio(self):
-        self.assertApiError(400, S._open_zip, arquivo("c.zip", b""), msg_part="não é um .zip válido")
+        self.assertApiError(400, S._open_zip, arquivo("c.zip", b""), msg_part="incompleto ou não é um backup")
 
 
 class OQueTemNoArquivo(UnitBase):
     def test_json_que_nao_e_inventario(self):
         for conteudo in ('{"nome": "lista de compras"}', "[]", '"texto"', '{"rooms": [], "items": "nada"}'):
             with self.subTest(conteudo=conteudo):
-                self.assertApiError(400, S.inspect_file, arquivo("x.json", conteudo), msg_part="não parece um inventário")
+                self.assertApiError(400, S.inspect_file, arquivo("x.json", conteudo), msg_part="não é um backup do InventarIA")
 
     def test_inventario_sem_comodos_em_json(self):
         p = arquivo("vazio.json", json.dumps({"rooms": [], "items": []}))
@@ -119,18 +135,24 @@ class OQueTemNoArquivo(UnitBase):
         p = arquivo("vazio.zip", helpers.zip_bytes({"inventario.json": json.dumps({"rooms": [], "items": []}), "photos/a.jpg": helpers.jpeg()}))
         self.assertEqual(S.inspect_file(p), {"kind": "backup", "hasData": True, "items": 0, "rooms": 0, "photos": 1})
 
+    def test_zip_sem_o_fim_e_incompleto(self):
+        """1.186.0: começa como .zip (PK), mas o fim não veio: o texto da família pede para baixar de novo."""
+        inteiro = helpers.zip_bytes({"inventario.json": json.dumps(pouco()), "photos/a.jpg": helpers.jpeg()})
+        p = arquivo("cortado.zip", inteiro[: len(inteiro) // 2])
+        self.assertEqual(self.assertApiError(400, S.inspect_file, p).msg, S.INCOMPLETO)
+
     def test_foto_jpg_nao_e_backup(self):
-        self.assertApiError(400, S.inspect_file, arquivo("foto.jpg", helpers.jpeg()), msg_part="Use um backup .zip ou um .json")
+        self.assertApiError(400, S.inspect_file, arquivo("foto.jpg", helpers.jpeg()), msg_part="não é um backup do InventarIA")
 
     def test_texto_qualquer_nao_e_backup(self):
-        self.assertApiError(400, S.inspect_file, arquivo("notas.txt", "lista de compras: pão, leite"), msg_part="Use um backup .zip")
+        self.assertApiError(400, S.inspect_file, arquivo("notas.txt", "lista de compras: pão, leite"), msg_part="não é um backup do InventarIA")
 
     def test_arquivo_vazio_nao_e_backup(self):
-        self.assertApiError(400, S.inspect_file, arquivo("vazio.json", b""), msg_part="Use um backup .zip")
+        self.assertApiError(400, S.inspect_file, arquivo("vazio.json", b""), msg_part="não é um backup do InventarIA")
 
     def test_json_em_latin1_e_recusado(self):
         conteudo = '{"rooms": [{"id": "esc", "name": "Escritório"}], "items": []}'.encode("latin-1")
-        self.assertApiError(400, S.inspect_file, arquivo("latin.json", conteudo), msg_part="Use um backup .zip")
+        self.assertApiError(400, S.inspect_file, arquivo("latin.json", conteudo), msg_part="não é um backup do InventarIA")
 
     def test_zip_com_nome_de_json_e_reconhecido_pelo_conteudo(self):
         p = arquivo("backup.json", helpers.zip_bytes({"inventario.json": inventario()}))
@@ -138,11 +160,11 @@ class OQueTemNoArquivo(UnitBase):
 
     def test_inventario_so_na_pasta_macosx_nao_conta(self):
         p = arquivo("mac.zip", helpers.zip_bytes({"__MACOSX/inventario.json": inventario(), "LEIA-ME.txt": "x"}))
-        self.assertApiError(400, S.inspect_file, p, msg_part="não tem inventário nem fotos")
+        self.assertApiError(400, S.inspect_file, p, msg_part="não é um backup do InventarIA")
 
     def test_imagens_fora_das_pastas_do_app_nao_contam(self):
         p = arquivo("soltas.zip", helpers.zip_bytes({"x.jpg": helpers.jpeg(), "fotos/y.jpg": helpers.jpeg(), "photos/sub/z.jpg": helpers.jpeg()}))
-        self.assertApiError(400, S.inspect_file, p, msg_part="não tem inventário nem fotos")
+        self.assertApiError(400, S.inspect_file, p, msg_part="não é um backup do InventarIA")
 
     def test_conta_so_as_fotos_com_nome_aceito(self):
         files = {f"photos/{n}": helpers.jpeg() for n in ("a.jpg", "b.png", "c.webp", "d.jpeg", "e.gif", "f g.jpg", ".h.jpg", "i.txt")}
@@ -164,7 +186,7 @@ class OQueTemNoArquivo(UnitBase):
 
     def test_inventario_dentro_do_zip_que_nao_e_inventario(self):
         p = arquivo("lista.zip", helpers.zip_bytes({"inventario.json": "[1, 2]"}))
-        self.assertApiError(400, S.inspect_file, p, msg_part="não parece um inventário")
+        self.assertApiError(400, S.inspect_file, p, msg_part="não é um backup do InventarIA")
 
     def test_inventario_com_bom_dentro_do_zip_e_aceito(self):
         p = arquivo("bom.zip", helpers.zip_bytes({"inventario.json": "﻿" + inventario()}))
@@ -189,7 +211,14 @@ class InventarioDoZip(ZipBase):
 
     def test_texto_que_nao_e_utf8_e_corrompido(self):
         z = self.zip({"inventario.json": '{"rooms": [{"id": "s", "name": "Escritório"}], "items": []}'.encode("latin-1")})
-        self.assertApiError(400, S._zip_inventory, z, msg_part="corrompido")
+        self.assertApiError(400, S._zip_inventory, z, msg_part="danificado")
+
+    def test_zip_com_senha_ou_compactado_de_outro_jeito(self):
+        """1.186.0: os textos da família; o zipfile pede a senha com RuntimeError e não lê o método com NotImplementedError."""
+        for erro, texto in ((RuntimeError("senha"), S.COM_SENHA), (NotImplementedError("método"), S.COMPACTADO)):
+            z = self.zip({"inventario.json": json.dumps(pouco())})
+            with self.subTest(erro=type(erro).__name__), mock.patch.object(z, "read", side_effect=erro):
+                self.assertEqual(self.assertApiError(400, S._zip_inventory, z).msg, texto)
 
     def test_completa_o_formato_antigo(self):
         antigo = {"rooms": [{"id": "sala", "name": "Sala", "photos": ["s.jpg"]}],
@@ -300,9 +329,19 @@ class ExtrairFotos(ZipBase):
         self.assertEqual(z.abertos, ["photos/pequena.jpg"], "a grande nem é lida")
         self.assertFalse(S.photo_exists("grande.jpg"))
 
+    def test_foto_que_nao_abre_diz_o_motivo_e_nao_deixa_temporario(self):
+        """1.186.0: com senha, compactada de outro jeito ou danificada, cada uma com o texto da família."""
+        import zlib
+        for erro, texto in ((RuntimeError("senha"), S.COM_SENHA), (NotImplementedError("método"), S.COMPACTADO),
+                            (zlib.error("quebrado"), S.DANIFICADO)):
+            z = ZipQueFalha([InfoFalsa(f"photos/falha-{type(erro).__name__}.jpg", 1000)], erro)
+            with self.subTest(erro=type(erro).__name__), self.assertLogs("inventario", "WARNING"):
+                self.assertEqual(self.assertApiError(400, S._extract_media, z).msg, texto)
+            self.assertEqual([n for n in os.listdir(S.PHOTOS_DIR) if n.endswith(".tmp")], [])
+
     def test_total_acima_de_8_gb_e_recusado(self):
         z = ZipFalso([InfoFalsa(f"photos/f{n:03d}.jpg", 59 * 1024 * 1024) for n in range(140)])
-        self.assertApiError(400, S._extract_media, z, msg_part="grande demais")
+        self.assertApiError(400, S._extract_media, z, msg_part="passam de 8 GB")
         self.assertLess(len(z.abertos), 140, "para antes de ler tudo")
 
 
@@ -343,7 +382,7 @@ class RestaurarZip(UnitBase):
     def test_inventario_invalido_nao_traz_fotos(self):
         ruim = {"rooms": [{"id": "r", "name": "R"}], "items": [{"id": "i", "room": "outro"}]}
         p = arquivo("inv.zip", helpers.zip_bytes({"inventario.json": json.dumps(ruim), "photos/naovem.jpg": helpers.jpeg()}))
-        self.assertApiError(400, S.restore_zip, p, "antes-de-importar", msg_part="cômodo desconhecido")
+        self.assertApiError(400, S.restore_zip, p, "antes-de-importar", msg_part="danificado")
         self.assertFalse(S.photo_exists("naovem.jpg"))
         self.assertEqual((len(self.store.data["items"]), os.listdir(S.SHARE_DIR)), (38, []))
 
@@ -465,7 +504,7 @@ class Envios(UnitBase):
 
     def test_envio_que_falha_ao_restaurar_e_apagado(self):
         part, meta = self.envio(b"nada disso e backup")
-        self.assertApiError(400, S.r_upload_restore, Resposta(), UID, query={}, msg_part="Use um backup .zip")
+        self.assertApiError(400, S.r_upload_restore, Resposta(), UID, query={}, msg_part="não é um backup do InventarIA")
         self.assertFalse(os.path.exists(part) or os.path.exists(meta), "um envio ruim não fica ocupando espaço")
 
     def test_envio_incompleto_nao_restaura_e_pode_continuar(self):

@@ -354,12 +354,12 @@ class ConferirInventario(UnitBase):
     def test_comodo_sem_nome_ou_que_nao_e_objeto_recusado(self):
         for room in ({"id": "a"}, {"id": "a", "name": ""}, "sala", None):
             with self.subTest(room=room):
-                self.assertApiError(400, self.conferir, [room], msg_part="cômodo sem id ou nome")
+                self.assertApiError(400, self.conferir, [room], msg_part="danificado")
 
     def test_item_sem_id_ou_que_nao_e_objeto_recusado(self):
         for item in ({"room": "g"}, {"id": "", "room": "g"}, "texto", None):
             with self.subTest(item=item):
-                self.assertApiError(400, self.conferir, [{"id": "g", "name": "G"}], [item], msg_part="item sem id")
+                self.assertApiError(400, self.conferir, [{"id": "g", "name": "G"}], [item], msg_part="danificado")
 
     def test_item_com_photo_e_photos_fica_com_photos(self):
         it = self.conferir([{"id": "g", "name": "G"}], [{"id": "i", "room": "g", "photo": "a.jpg", "photos": ["b.jpg"]}])["items"][0]

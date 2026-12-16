@@ -1148,12 +1148,7 @@ function recusar(campo, win = window) {
     // das telas que a barra lateral do computador abre (os tipos e o Relatório) só no celular (.na-lateral)
     const title = r.name === "room" ? "" : viewTitle(r);
     const naLateral = up && (r.name === "report" || r.name === "charts" || r.name in TIPO);
-    // 1.138.1 (o PADROES.md: "o Adicionar do alto no computador" sabe onde está, como o + da barra): em Categorias, uma
-    // categoria; em Cômodos, um cômodo; em Vendas, pôr à venda. No computador não há o + da barra, e desde a 1.122.1 a lista
-    // da casa não tem o Nova categoria no fim: sem isto, não havia como criar uma categoria com o mouse
-    const topAdd = r.name === "cats" ? ["cat-new", "Nova categoria", itensOn() || bensOn() ? "" : "consumiveis"]
-      : r.name === "rooms" && itensOn() ? ["room-new", "Novo cômodo", ""] : r.name === "vendas" ? ["venda-escolher", "Pôr à venda", ""]
-      : r.name === "amados" ? (amadosVer() === "odiei" ? ["odiar-nova", "Odiar marca ou produto", ""] : ["add-menu", "Adicionar consumível", ""]) : null; // 1.178.0
+    const aq = addAqui(r);
     // 1.122.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): sem a linha
     // embaixo do título
     el.innerHTML = `
@@ -1162,10 +1157,9 @@ function recusar(campo, win = window) {
         <div class="top-acts">
         ${aiOn() ? `<button type="button" class="chat-top" data-act="chat" aria-label="Conversar com a IA" title="Conversar">${ic("chat")}<span class="top-lbl">Conversar</span></button>` : ""}
         ${voiceReady() && itensOn() ? `<button type="button" class="mic-top" data-act="voice" aria-label="Falar: adicionar itens falando" title="Falar">${ic("mic")}<span class="top-lbl">Falar</span></button>` : ""}
-        ${/* 1.165.0 (o dono: "catalogar itens com IA deve estar dentro do adicionar item"): o Adicionar item do alto abre o menu Adicionar (que já traz Adicionar item, Catalogar itens com IA e Falar os itens), como o + da barra */ ""}
+        ${/* 1.165.0 (o dono: "catalogar itens com IA deve estar dentro do adicionar item"): o Adicionar do alto abre o menu Adicionar (que já traz Adicionar item, Catalogar itens com IA e Falar os itens), como o + da barra */ ""}
         <div class="top-actions">
-          ${topAdd ? `<button type="button" class="btn nova wide" data-act="${topAdd[0]}"${topAdd[2] ? ` data-kind="${topAdd[2]}"` : ""}>${ic("plus")}${topAdd[1]}</button>`
-            : `<button type="button" class="btn nova wide" data-act="add-menu"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}>${ic("plus")}Adicionar item</button>`}</div>
+          <button type="button" class="btn nova wide" data-act="${aq.act}"${aq.kind ? ` data-kind="${aq.kind}"` : ""}${aq.act === "add-menu" && r.name === "room" ? ` data-room="${esc(r.id)}"` : ""} ${addRotulo(aq)}>${ic("plus")}Adicionar</button></div>
         </div>
       </div>
       ${up ? `<a class="uplink${naLateral ? " na-lateral" : ""}" href="${up[0]}">${ic("back", "sm")}${up[1]}</a>` : ""}
@@ -1179,8 +1173,25 @@ function recusar(campo, win = window) {
       if (a.dataset.tab === cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     const add = $(".tabbar .tab-add");
-    if (add) add.setAttribute("aria-label", r.name === "rooms" && itensOn() ? "Novo cômodo" : r.name === "cats" ? "Nova categoria" : r.name === "vendas" ? "Pôr à venda" : r.name === "amados" && amadosVer() === "odiei" ? "Odiar marca ou produto" : "Adicionar");
+    if (add) { add.setAttribute("aria-label", aq.coisa ? `Adicionar: ${aq.leitor}` : "Adicionar"); add.title = aq.coisa || "Adicionar"; }
   }
+  // 1.186.0 (o dono: "na verdade em todos os apps o botão de adicionar lá do topo não pode ficar sendo renomeado, deve sempre
+  // se chamar Adicionar"): o botão laranja do alto diz sempre Adicionar, e o + da barra também; o que cada tela cria fica no
+  // aria-label («Adicionar: novo cômodo») e no title («Novo cômodo»), como o botaoAdicionar do CorrerIA. A ação é a de cada
+  // tela (1.138.1, o PADROES.md: «O Adicionar sabe onde está»): em Categorias, uma categoria; em Cômodos, um cômodo; em
+  // Vendas, pôr à venda; em Amados e odiados, amar ou odiar uma marca ou um produto; nas outras, o menu Adicionar
+  function addAqui(r = base) {
+    const so = (act, coisa, leitor = coisa.toLowerCase(), kind = "") => ({ act, coisa, leitor, kind });
+    if (r.name === "cats") return so("cat-new", "Nova categoria", undefined, itensOn() || bensOn() ? "" : "consumiveis");
+    if (r.name === "rooms" && itensOn()) return so("room-new", "Novo cômodo");
+    if (r.name === "vendas") return so("venda-escolher", "Pôr à venda", "item à venda");
+    if (r.name === "amados") return amadosVer() === "odiei" ? so("odiar-nova", "Odiar marca ou produto", "marca ou produto odiado")
+      : so("amar-nova", "Amar marca ou produto", "marca ou produto amado"); // 1.186.0: o Amar, o espelho do Odiar
+    if (r.name === "bens") return so("add-menu", "Novo bem"); // nos Bens e nos Consumíveis, o menu abre direto o editor
+    if (r.name === "cons") return so("add-menu", "Novo consumível");
+    return { act: "add-menu", coisa: "", leitor: "", kind: "" };
+  }
+  const addRotulo = (aq) => (aq.coisa ? `aria-label="Adicionar: ${esc(aq.leitor)}" title="${esc(aq.coisa)}"` : `aria-label="Adicionar" title="Adicionar"`);
 
   // ------------------------------------------------------------------ renderização das telas
   // 1.61.0 (padrão da família): toda seção (cartão) contrai e expande num toque no cabeçalho, com a seta no canto; o
@@ -1404,6 +1415,14 @@ function recusar(campo, win = window) {
       <span class="ib"><span class="nm">${hl(it.name, toks)}</span>
         <span class="meta"><span class="mt soft">${esc(tagOf(it))}</span>${it.sale && mode !== "venda" ? `<span class="venda-tag">À venda</span>` : ""}${gTag}${where ? `<span class="z">${where}</span>` : ""}</span>${porL}</span>`;
     const cons = isCons(it.room);
+    // 1.186.0 (o dono: "tirar a info de acabou em xxx aqui no amados e odiados e colocar o botão de deletar de amei aqui do
+    // amados, igual odiados"): em Mais › Amados e odiados, sem o estado (acabou em, a duração) e com a lixeira das marcas,
+    // que tira o Amei ou o Odiei (como na ficha), com o Desfazer; o toque no nome continua abrindo a ficha
+    if (mode === "gosto") {
+      const lista = (gostoDe(it) || {}).v === "odiei" ? "odiados" : "amados";
+      return `<li class="ia-li gosto-li"><a class="irow" href="#/i/${encodeURIComponent(it.id)}">${head}</a><div class="iacts">
+        <button type="button" class="btn icon od-tirar" data-act="gosto-tirar" data-id="${esc(it.id)}" tabindex="-1" aria-label="Tirar ${esc(it.name)} dos ${lista}" title="Tirar dos ${lista}">${ic("trash")}</button></div></li>`;
+    }
     const iv = cons ? durIv(it) // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
       : mode === "venda" // 1.115.0: em Vendas, o preço pedido (sem ele, o valor gravado)
         ? `<span class="iv"><span class="val">${money((it.sale || {}).price || vl(it))}</span><span class="qty">${(it.sale || {}).price ? "preço de venda" : "valor"}</span></span>`
@@ -1462,7 +1481,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   };
   // 1.59.1: a janela de uma caixa de seleção (selectsheet.js) abre com o ícone do que se escolhe, como as seções
   const SS_IC = { "search-tipo": "layers", "search-room": "rooms", "search-cat": "grid", "search-ord": "sort", "ai-entity": "camera", "ai-search": "search", "ai-chat": "chat",
-    "voice-stt": "mic", room: "rooms", cat: "grid", "news-hora": "clock", "news-every": "refresh" };
+    "voice-stt": "mic", room: "rooms", cat: "grid", "news-hora": "clock", "news-every": "refresh", "recall-hora": "clock", "recall-every": "refresh", "recall-max": "calendar" };
   if (window.__selectSheet) window.__selectSheet.icon = (sel) => {
     const k = SS_IC[sel.dataset.input] || SS_IC[sel.dataset.rf] || SS_IC[sel.dataset.ctIn] || SS_IC[sel.name];
     return k ? ic(k) : null;
@@ -1484,7 +1503,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         </div>
         <div class="welcome-text">
           <h1>Vamos começar</h1>
-          <p>Importe um backup (.zip) ou crie o primeiro cômodo.</p>
+          <p>Importe um backup ou crie o primeiro cômodo.</p>
           <div class="acts"><button type="button" class="btn primary" data-act="import-file">${ic("upload")}Importar backup</button>
             <button type="button" class="btn" data-act="room-new">${ic("plus")}Criar o primeiro cômodo</button></div>
           <p class="muted" style="font-size:14px;margin:0">${MULTI_PICK ? "Backup em partes: escolha todas de uma vez." : "Backup em partes: uma de cada vez, começando pela parte 1."}</p>
@@ -1714,9 +1733,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // o dono: «Pode fazer conforme todas suas sugestões»: a nota fiscal, a garantia e o manual de um item da casa ou de um
   // bem; a escritura, o IPVA, o seguro e o CRLV de um bem; o recibo de um vendido. PDF ou foto, até 6 por item, até 15 MB
   // cada. Cada um: Baixar, Ler com a IA (só com Usar IA: sugestões que a pessoa confere), Mandar ao Gemini Notebook (só com o
-  // CorrerIA conectado) e Apagar. O número de série do arquivo não é lido nem guardado.
+  // CorrerIA conectado) e Apagar. O número de série do arquivo não é lido nem guardado (1.186.0, o dono: "pode deletar essa
+  // info inutil": sem a nota que dizia isso na ficha e no Editar).
   const ANX_MAX = 6, ANX_MB = 15;
-  const ANX_NOTA = "O arquivo pode ter o número de série; o app não lê nem guarda esse número.";
   const anxTipo = (t) => ({ "application/pdf": "PDF", "image/jpeg": "JPG", "image/png": "PNG", "image/webp": "WebP" }[t] || "Arquivo");
   const anxTam = (n) => (n >= 1048576 ? `${nf1.format(n / 1048576)} MB` : `${int(Math.max(1, Math.round((+n || 0) / 1024)))} KB`);
   const anxUrl = (id, a) => `api/items/${encodeURIComponent(id)}/anexos/${encodeURIComponent(a.file)}`;
@@ -1739,16 +1758,32 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ${(S.notebook || {}).conectado ? `<button type="button" class="btn sm" data-act="anexo-nb" data-id="${fid}" data-file="${ff}">${ic("send", "sm")}Mandar ao Gemini Notebook</button>` : ""}
         <button type="button" class="btn sm danger" data-act="anexo-apagar" data-id="${fid}" data-file="${ff}">${ic("trash", "sm")}Apagar</button></div></li>`;
   }
+  // 1.186.0 (o dono: "em telas grandes, deixa os botoes ali na mesma linha do nome do arquivo alinhados na direita"; "em telas
+  // grandes aqui deixar os botões em 2 linhas"): a linha do anexo segue a largura da lista (container query no style.css): com
+  // 720 px ou mais, uma linha; de 480 a 719, os botões em duas colunas iguais; menos, como no celular. Nas duas colunas, um
+  // nome de botão que não cabe leva a lista ao jeito do celular (.anx-aperta): o nome do botão nunca quebra
+  const anxRO = window.ResizeObserver ? new ResizeObserver((es) => { for (const e of es) anxAperta(e.target); }) : null;
+  function anxAperta(ul) {
+    if (!ul.isConnected) { anxRO.unobserve(ul); return; }
+    ul.classList.remove("anx-aperta");
+    const w = ul.clientWidth;
+    if (w >= 480 && w < 720 && $$(".anx-b > .btn", ul).some((b) => b.scrollWidth > b.clientWidth + 1)) ul.classList.add("anx-aperta");
+  }
+  let anxPedido = false;
+  if (anxRO && window.MutationObserver) new MutationObserver(() => {
+    if (anxPedido) return;
+    anxPedido = true;
+    requestAnimationFrame(() => { anxPedido = false; for (const ul of $$(".anx-l:not([data-anx-obs])")) { ul.dataset.anxObs = "1"; anxRO.observe(ul); } });
+  }).observe(document.documentElement, { childList: true, subtree: true });
   // o miolo da seção (a ficha, o Editar e os vendidos usam o mesmo; o data-anexos é redesenhado a cada mudança)
   function anexosMiolo(it, { vendido = false } = {}) {
     const ls = it.anexos || [], fid = esc(it.id);
     const dica = vendido ? "O recibo da venda, em PDF ou foto." : isBens(it.room) ? "A escritura, o IPVA, o seguro, o CRLV: em PDF ou foto."
       : "A nota fiscal, a garantia, o manual: em PDF ou foto.";
     return `${ls.length ? `<ul class="anx-l">${ls.map((a) => anexoLinha(it, a, vendido)).join("")}</ul>` : `<p class="muted anx-vazio">${dica}</p>`}
-      ${ls.length < ANX_MAX ? `<div class="anx-add"><button type="button" class="btn nova sm" data-act="anexo-add" data-id="${fid}">${ic("plus", "sm")}Adicionar arquivo</button>
-        ${CAMERA ? `<button type="button" class="btn sm" data-act="anexo-cam" data-id="${fid}">${ic("camera", "sm")}Tirar foto</button>` : ""}</div>`
-        : `<p class="muted anx-vazio">Já são ${ANX_MAX} anexos, o máximo. Apague um para pôr outro.</p>`}
-      <p class="help anx-nota">${ANX_NOTA}</p>`;
+      ${ls.length < ANX_MAX ? `<div class="anx-add"><button type="button" class="btn" data-act="anexo-add" data-id="${fid}">${ic("plus")}Adicionar arquivo</button>
+        ${CAMERA ? `<button type="button" class="btn" data-act="anexo-cam" data-id="${fid}">${ic("camera")}Tirar foto</button>` : ""}</div>`
+        : `<p class="muted anx-vazio">Já são ${ANX_MAX} anexos, o máximo. Apague um para pôr outro.</p>`}`;
   }
   function anexosHtml(it, opts = {}) {
     const n = (it.anexos || []).length;
@@ -1809,7 +1844,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const a = anxDe(id, file);
     if (!a) return;
     const ok = await confirmBox({ title: "Mandar ao Gemini Notebook?", ok: "Mandar",
-      body: `<b>${esc(a.nome)}</b> vai pelo CorrerIA para o Gemini Notebook, nos servidores do Google. O arquivo vai como está: se tiver o número de série, ele vai junto.` });
+      body: `<b>${esc(a.nome)}</b> vai pelo CorrerIA para o Gemini Notebook. Se o arquivo tiver o número de série, o número vai junto.` });
     if (!ok) return;
     try {
       const res = await API.post(`${anxUrl(id, a)}/notebook`);
@@ -2090,9 +2125,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       } catch (e) { fail(e); }
     } });
   }
-  async function mudarGosto(it, v, { perguntar = false } = {}) {
+  async function mudarGosto(it, v, { perguntar = false, aviso = "" } = {}) {
     const antes = gostoDe(it) ? { ...it.gosto } : null;
-    const msg = v ? (v === "amei" ? "Amado" : "Odiado: o EconomIA não sugere mais") : antes && antes.v === "amei" ? "Sem o Amei" : "Sem o Odiei";
+    const msg = aviso || (v ? (v === "amei" ? "Amado" : "Odiado: o EconomIA não sugere mais") : antes && antes.v === "amei" ? "Sem o Amei" : "Sem o Odiei");
     try {
       const res = await API.post(`api/items/${encodeURIComponent(it.id)}/gosto`, { gosto: v });
       setRev(res.rev); upsertItem(res.item); derive(); refreshAll();
@@ -2153,13 +2188,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // das Configurações (.more-tabs, role tab), não as escolhas em botões
     const abas = AMADOS_ABAS.map(([k, t, i]) =>
       `<button type="button" role="tab" id="am-${k}" aria-controls="am-painel" aria-selected="${k === v}" tabindex="${k === v ? 0 : -1}" data-act="amados-ver" data-v="${k}" data-tab="${k}">${ic(i, "sm")}<span>${t} (${int(n(k))})</span></button>`).join("");
-    const marcas = v === "odiei" ? grupoHtml("amados-fechados", "marcas", "Marcas e produtos", "thumbs-down", plural(odiados.length, "odiado", "odiados"),
-      // o PADROES.md («Nova coisa no fim da lista»): o + da barra (e o do alto no computador) já odeia uma; o botão, só vazio
-      odiados.length ? `<ul class="ilist odlist">${odiados.toSorted((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map(odiadoRow).join("")}</ul>`
-        : `<p class="help od-vazio">Nenhuma marca nem produto odiado.</p><button type="button" class="btn nova od-nova" data-act="odiar-nova">${ic("plus")}Odiar marca ou produto</button>`)
-      // 1.179.3: nos Amados, as marcas e os produtos amados no EconomIA (o grupo só aparece com algum)
-      : amados.length ? grupoHtml("amados-fechados", "marcas-amadas", "Marcas e produtos", "heart", plural(amados.length, "amado", "amados"),
-        `<ul class="ilist odlist">${amados.toSorted((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((o) => odiadoRow(o, "amados")).join("")}</ul>`) : "";
+    // 1.186.0 (o dono: "separar aba e produto em 2 cards"): Marcas e Produtos, cada um com o ícone, a contagem e o fechado dele.
+    // Nos Odiados, os dois sempre, com a frase de vazio e sem o botão (o dono: "tirar esse botão daqui ele já aparece lá em
+    // cima": o Adicionar do alto e o + da barra já odeiam uma); nos Amados (1.179.3: os do EconomIA e o Amar), só o que tem algum
+    const marcas = marcasCartoes(v === "odiei" ? odiados : amados, v);
     return `<div class="mscreen amados">
       <div class="more-anchor" aria-hidden="true"></div>
       ${campoBusca("amados", "Procurar", "Nenhum com esse nome.", dobrarGrupos(".mscreen.amados"))}
@@ -2174,11 +2206,37 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </div></div>`;
   }
   const TIPO_ODIADO = { marca: ["Marca", "tag"], produto: ["Produto", "package"] };
+  // 1.186.0: os cartões Marcas e Produtos de uma aba (v: "amei" ou "odiei"); as chaves do fechado: marcas e produtos nos
+  // Odiados, marcas-amadas e produtos-amados nos Amados
+  const MARCAS_CARTOES = [["marca", "Marcas", ["amada", "amadas"], ["odiada", "odiadas"], "Nenhuma marca odiada."],
+    ["produto", "Produtos", ["amado", "amados"], ["odiado", "odiados"], "Nenhum produto odiado."]];
+  function marcasCartoes(lista, v) {
+    migraFechados();
+    const odeia = v === "odiei";
+    return MARCAS_CARTOES.map(([tipo, titulo, am, od, vazio]) => {
+      const os = lista.filter((o) => (TIPO_ODIADO[o.tipo] ? o.tipo : "marca") === tipo).toSorted((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      if (!os.length && !odeia) return "";
+      const [um, varios] = odeia ? od : am, chave = `${tipo}s${odeia ? "" : tipo === "marca" ? "-amadas" : "-amados"}`;
+      return grupoHtml("amados-fechados", chave, titulo, TIPO_ODIADO[tipo][1], plural(os.length, um, varios),
+        os.length ? `<ul class="ilist odlist">${os.map((o) => odiadoRow(o, odeia ? "odiados" : "amados")).join("")}</ul>` : `<p class="help od-vazio">${vazio}</p>`);
+    }).join("");
+  }
+  // o fechado de antes (1.178.0, um cartão Marcas e produtos: «marcas» e «marcas-amadas») fecha os dois cartões de agora
+  function migraFechados() {
+    if (LS.get("amados-fechados-2", false)) return;
+    const s = new Set(LS.get("amados-fechados", []));
+    if (s.has("marcas")) s.add("produtos");
+    if (s.has("marcas-amadas")) s.add("produtos-amados");
+    LS.set("amados-fechados", [...s]);
+    LS.set("amados-fechados-2", true);
+  }
   // 1.179.3: a mesma linha para os amados de fora do inventário (lista "amados"); «pelo EconomIA» quando veio de lá
+  // 1.186.0: sem o tipo (o título do cartão diz); sem o EconomIA nem o porquê, só o nome
   function odiadoRow(o, lista = "odiados") {
-    const [tipo, icone] = TIPO_ODIADO[o.tipo] || TIPO_ODIADO.marca;
+    const icone = (TIPO_ODIADO[o.tipo] || TIPO_ODIADO.marca)[1];
+    const meta = [o.by === "EconomIA" ? "pelo EconomIA" : "", o.por ? esc(o.por) : ""].filter(Boolean).join(" · ");
     return `<li class="od-li"><span class="od-ic" aria-hidden="true">${ic(icone)}</span>
-      <span class="od-b"><b class="od-n">${esc(o.nome)}</b><span class="od-m">${tipo}${o.by === "EconomIA" ? " · pelo EconomIA" : ""}${o.por ? ` · ${esc(o.por)}` : ""}</span></span>
+      <span class="od-b"><b class="od-n">${esc(o.nome)}</b>${meta ? `<span class="od-m">${meta}</span>` : ""}</span>
       <button type="button" class="btn icon od-tirar" data-act="odiado-tirar" data-lista="${lista}" data-id="${esc(o.id)}" tabindex="-1" aria-label="Tirar ${esc(o.nome)} dos ${lista}" title="Tirar dos ${lista}">${ic("trash")}</button></li>`;
   }
   // o Desfazer: o que saiu volta com o mesmo id, o porquê, o quando e o quem; o que mudou só o porquê volta ao de antes
@@ -2198,18 +2256,21 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       toast(`${o.nome} saiu dos ${lista}`, { action: "Desfazer", onAction: () => voltaOdiado(o, lista) });
     } catch (e) { fail(e); }
   }
-  function openOdiar() {
+  // 1.186.0 (o dono: "lá em cima deve aparecer adicionar amados igual aparece no adicionar odiados"): a mesma janela para os
+  // amados (lista "amados"): Amar marca ou produto, com o coração, pelo POST /api/amados; o EconomIA mostra no Escolher a marca
+  function openOdiar(lista = "odiados") {
+    const amar = lista === "amados";
     let tipo = "marca";
-    const titulo = "Odiar marca ou produto";
+    const titulo = amar ? "Amar marca ou produto" : "Odiar marca ou produto";
     const entry = openDialog({
       cls: "modal narrow", label: titulo,
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("thumbs-down", titulo)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(amar ? "heart" : "thumbs-down", titulo)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-od><div class="form">
-          <p class="help">O EconomIA nunca sugere uma oferta com ela, e a IA também não.</p>
+          <p class="help">${amar ? "O EconomIA mostra primeiro, com o coração, ao escolher a marca." : "O EconomIA nunca sugere uma oferta com ela, e a IA também não."}</p>
           <div class="field" data-f="tipo"><span class="lbl" id="od-tipo-l">Tipo</span><div class="seg agrupar-seg od-tipo" role="group" aria-labelledby="od-tipo-l" style="--n:2">
             ${Object.entries(TIPO_ODIADO).map(([k, [t, i]]) => `<button type="button" data-od-tipo="${k}" aria-pressed="${k === tipo}">${ic(i, "sm")}${t}</button>`).join("")}</div></div>
           <div class="field" data-sem-dobra><label for="od-nome">Nome</label><input id="od-nome" class="input" name="nome" maxlength="80" autocomplete="off" aria-required="true" placeholder="Ex.: Rex"></div>
-          <div class="field" data-f="por"><label for="od-por">Por quê</label><textarea id="od-por" class="input grow" rows="2" name="por" maxlength="300" autocomplete="off" placeholder="Ex.: cheiro forte demais, acaba rápido"></textarea></div>
+          <div class="field" data-f="por"><label for="od-por">Por quê</label><textarea id="od-por" class="input grow" rows="2" name="por" maxlength="300" autocomplete="off" placeholder="${amar ? "Ex.: rende muito, cheiro bom" : "Ex.: cheiro forte demais, acaba rápido"}"></textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
         <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
@@ -2219,20 +2280,24 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const go = async (outro = false) => {
       const nome = form.nome.value.trim();
       if (!nome) { err.hidden = false; err.textContent = "Escreva o nome da marca ou do produto."; recusar(form.nome); return; }
-      const antes = (S.odiados || []).find((x) => x.tipo === tipo && dobra(x.nome) === dobra(nome));
+      const antes = (S[lista] || []).find((x) => x.tipo === tipo && dobra(x.nome) === dobra(nome));
       try {
-        const r = await API.post("api/odiados", { tipo, nome, porque: form.por.value.trim() });
-        setRev(r.rev); S.odiados = (S.odiados || []).filter((x) => x.id !== r.odiado.id).concat([r.odiado]);
+        const r = await API.post(`api/${lista}`, { tipo, nome, porque: form.por.value.trim() });
+        const o = r.odiado || r.amado;
+        setRev(r.rev); S[lista] = (S[lista] || []).filter((x) => x.id !== o.id).concat([o]);
         if (outro) {
           refreshAll();
           form.nome.value = ""; form.por.value = ""; err.hidden = true;
+          janelaAdicionou(o.nome); // 1.186.0: na janela do CorrerIA, o adicionado
           toast("Adicionado. Pode adicionar o próximo.");
           return;
         }
+        JAN.salvo = o.nome;
         finalizeThen(entry, () => {
-          if (amadosVer() !== "odiei" && base.name === "amados") LS.set("amados-ver", "odiei");
+          const aba = amar ? "amei" : "odiei";
+          if (amadosVer() !== aba && base.name === "amados") LS.set("amados-ver", aba);
           refreshAll();
-          toast(`${r.odiado.nome}: odiado. O EconomIA não sugere mais.`, { action: "Desfazer", onAction: () => (antes ? voltaOdiado(antes) : tirarOdiado(r.odiado.id)) });
+          toast(amar ? `${o.nome}: amado` : `${o.nome}: odiado. O EconomIA não sugere mais.`, { action: "Desfazer", onAction: () => (antes ? voltaOdiado(antes, lista) : tirarOdiado(o.id, lista)) });
         });
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
@@ -2294,7 +2359,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <div class="imp-tiles">
               <button type="button" class="imp-tile" data-sb-imp="texto">${ic("paste")}<span>Colar mensagem</span></button>
               <button type="button" class="imp-tile" data-sb-imp="arquivos">${ic("images")}<span>Escolher fotos ou PDF</span></button>
-              <button type="button" class="imp-tile${camOk ? "" : " no-cam"}" data-sb-imp="camera"${camOk ? "" : " disabled"}>${ic("scan")}<span>Digitalizar com\u00a0IA</span>${camOk ? "" : "<small>Precisa de https</small>"}</button>
+              <button type="button" class="imp-tile${camOk ? "" : " no-cam"}" data-sb-imp="camera"${camOk ? "" : " disabled"}>${ic("scan")}<span>Digitalizar com\u00a0IA</span>${camOk ? "" : "<small>Precisa de endereço seguro</small>"}</button>
             </div>
             <p class="sb-lendo" data-sb-lendo hidden><span class="spin"></span>Lendo com IA…</p></div>` : ""}
           <div class="field" data-sb-novo><label for="sb-nome">Nome do novo</label><input id="sb-nome" class="input" name="nome" maxlength="200" autocomplete="off" aria-required="true"></div>
@@ -2341,7 +2406,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         const pdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
         try {
           if (pdf) {
-            if (f.size > 15 * 1024 * 1024) throw new Error("Arquivo grande demais (até 15 MB).");
+            if (f.size > 15 * 1024 * 1024) throw new Error("O arquivo passa de 15 MB, o máximo para anexar.");
             anexos.push({ nome: f.name || "arquivo.pdf", b64: "data:application/pdf;base64," + await b64(f) });
             continue;
           }
@@ -2409,7 +2474,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (d && d.value === "outra") {
         const q = Math.trunc(+String((form.sbDurN && form.sbDurN.value) || "").replace(/\D+/g, "")), u = +(form.sbDurU && form.sbDurU.value) || 1;
         dur = q > 0 ? q * u : 0;
-        if (!dur || dur > 3650) { err.hidden = false; err.textContent = "Informe a duração (até 10 anos)."; if (form.sbDurN) recusar(form.sbDurN); return; }
+        if (!dur || dur > 3650) { err.hidden = false; err.textContent = "Diga quanto dura, até 10 anos."; if (form.sbDurN) recusar(form.sbDurN); return; }
       } else {
         dur = d && d.value ? +d.value : 0;
       }
@@ -3480,7 +3545,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     ].filter(Boolean);
     return `<nav aria-label="Mais"><ul class="menu-list">${rows.map(([h, i, t, d]) => `<li${NA_LATERAL.includes(h) ? ' class="na-lateral"' : ""}><a class="menu-row" href="${h}">${secIc(i)}
         <span class="mb"><b>${t}</b><span>${d}</span></span>${ic("chev", "sm")}</a></li>`).join("")}</ul></nav>
-    <p class="foot"><b>InventarIA</b><br>${PREVIEW ? "Prévia" : `v${esc(S.version)}`} · Inventário da casa: cômodos, itens e valores.</p>`; // 1.122.4 (o dono: "Coloca a versão e objetivo e não coisas técnicas")
+    <p class="foot"><b>Inventar<span class="ia">IA</span></b><br>${PREVIEW ? "Prévia" : `v${esc(S.version)}`} · Inventário da casa: cômodos, itens e valores.</p>`; // 1.122.4 (o dono: "Coloca a versão e objetivo e não coisas técnicas")
   }
   // -- Sobre: quem faz o app (CorrerIA Code), os apps da família, cada um com uma linha e o link para o GitHub, e Meu GitHub.
   // A mesma página em todos os apps da família (o about.js do CronologIA): aqui o InventarIA fica marcado, com a versão.
@@ -3493,7 +3558,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     ["EconomIA", "economia-ha", "receipt", "Lista de compras com o melhor preço perto de casa."],
     ["MemorIA", "memoria-ha", "book", "Cadernos de anotação que abrem na hora certa."],
     ["OdisseIA", "odisseia", "clapperboard", "Filmes, séries e jogos: o que ver, jogar e onde."],
-    ["CorrerIA", "correria-ha", "chat", "Pergunte e peça a qualquer app, no chat ou no WhatsApp."],
+    ["CorrerIA", "correria-ha", "chat", "Pergunte e peça a qualquer app, na Conversa ou no WhatsApp."],
   ];
   const wordmark = (n) => `<span class="ab-wm">${esc(n.slice(0, -2))}<span>${esc(n.slice(-2))}</span></span>`; // o "IA" na cor do app, sem quebrar o nome
   const outLink = (href, body, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${body}</a>`;
@@ -3647,7 +3712,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       por.get(c)[k]++;
     }
     const linhas = [...por.values()].sort((x, y) => y.a + y.o - (x.a + x.o) || cmpTxt(x.nome, y.nome));
-    if (fa.length || fo.length) linhas.push({ nome: "Marcas e produtos", a: fa.length, o: fo.length });
+    // 1.186.0: as marcas e depois os produtos, cada um na sua linha (o graficos.py)
+    for (const [tipo, nome] of [["marca", "Marcas"], ["produto", "Produtos"]]) {
+      const de = (l) => l.filter((x) => (TIPO_ODIADO[x.tipo] ? x.tipo : "marca") === tipo).length, a = de(fa), o = de(fo);
+      if (a || o) linhas.push({ nome, a, o });
+    }
     const na = am.length + fa.length, no = od.length + fo.length;
     const [frase, sinal] = emUso.length === 1 ? [`${emUso[0].name || ""} é odiado e ainda está em uso: troque no Substituir.`, "ruim"]
       : emUso.length ? [`${emUso.length} odiados ainda estão em uso: troque no Substituir.`, "ruim"]
@@ -4074,7 +4143,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `${pesqNovListas()}
     <section class="panel" id="p-news">
       <h2>${secIc("spark")}Conferir novidades</h2>
-      <p class="lead">Atualizações, lançamentos, modelo novo, recalls e fim de suporte dos eletrônicos${appsTxt()}.</p>
+      <p class="lead">A IA avisa de atualização, modelo novo, recall e fim de suporte dos seus eletrônicos${appsTxt()}.</p>
       <ul class="opts"><li><div class="ot"><b>${oti("checks")}Todos de uma vez</b><span>${algumApp() ? "A IA escolhe os eletrônicos e os apps que vale conferir, e busca os recursos que faltam." : "A IA escolhe, entre os eletrônicos, os que vale conferir, e busca os recursos que faltam."}</span></div>
         <div class="oa news-tres"><button type="button" class="btn primary" data-act="news-all" data-so="">${ic("spark")}Todas as novidades</button>
           <button type="button" class="btn" data-act="news-all" data-so="itens">${ic("tag")}Só equipamentos</button>${algumApp() ? `<button type="button" class="btn" data-act="news-all" data-so="apps">${ic("phone")}Só apps</button>` : ""}</div></li></ul>
@@ -4099,7 +4168,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="panel" id="p-rec">
       <h2>${secIc("spark")}Buscar recursos</h2>
       <p class="lead">Funções, modos e conexões de cada eletrônico, pela página do fabricante.</p>
-      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Os que faltam</b><span>O mesmo equipamento em vários cômodos é uma busca só.</span></div>
+      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Os que faltam</b></div>
         <div class="oa news-tres"><button type="button" class="btn primary" data-act="news-all" data-so="recursos">${ic("spark")}Os que faltam</button>
           <button type="button" class="btn" data-act="rec-escolher">${ic("checks")}Escolher quais</button></div></li></ul>
       <div data-slot="news-job"></div>
@@ -4137,7 +4206,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="panel" id="p-par">
       <h2>${secIc("star")}Avaliar consumíveis</h2>
       <p class="lead">Nota, pontos fortes e fracos, dicas e outras opções, pelas avaliações na internet.</p>
-      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>Um por um; Parar guarda os que já foram avaliados.</span></div>
+      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>Parar guarda o que já foi avaliado.</span></div>
         <div class="oa news-tres"><button type="button" class="btn primary" data-act="par-faltam">${ic("spark")}Os sem parecer</button>
           <button type="button" class="btn" data-act="par-escolher">${ic("checks")}Escolher quais</button></div></li></ul>
       <div data-slot="par-job"></div>
@@ -4155,7 +4224,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="panel" id="p-merc">
       <h2>${secIc("spark")}Pesquisar preços</h2>
       <p class="lead">Preço médio de venda de usados no Brasil, pesquisado pela IA na internet.</p>
-      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>Um por um; o mesmo item em vários cômodos é uma busca só. Parar guarda os já pesquisados.</span></div>
+      <ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>Parar guarda o que já foi pesquisado.</span></div>
         <div class="oa news-tres"><button type="button" class="btn primary" data-act="merc-faltam">${ic("spark")}Os que faltam</button>
           <button type="button" class="btn" data-act="merc-escolher">${ic("checks")}Escolher quais</button></div></li></ul>
       <div data-slot="merc-job"></div>
@@ -4446,7 +4515,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // a janela dos recursos de um eletrônico: o guardado, sem chamar a IA; sem nada guardado, busca
   function openRec(it) {
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."); return; }
+    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
     let job = null, timer = null, gen = 0;
     const entry = openDialog({
       cls: "modal", label: "Recursos",
@@ -4594,7 +4663,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // a janela do parecer de um consumível: o guardado, sem chamar a IA; sem nada guardado, avalia
   function openPar(it) {
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."); return; }
+    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
     let job = null, timer = null, gen = 0;
     const entry = openDialog({
       cls: "modal", label: "Parecer da IA",
@@ -4765,7 +4834,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     conta();
   }
   function openMerc(it) {
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."); return; }
+    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
     let job = null, timer = null, gen = 0, atual = null;
     const entry = openDialog({
       cls: "modal", label: "Preço de mercado",
@@ -4864,75 +4933,74 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>` : ""}
     <section class="panel" id="p-correria">
       <h2>${secIc("flash")}CorrerIA</h2>
-      <p class="lead">O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.</p>
-      <ul class="opts"><li><div class="ot"><b id="correria-h">${oti("chat")}Usar com o CorrerIA</b><span>Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda o inventário.</span></div>
+      <ul class="opts"><li><div class="ot"><b id="correria-h">${oti("chat")}Usar com o CorrerIA</b><span>Veja e mude o inventário pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.</span></div>
         <div class="oa">${switchHtml("correria-on", correriaOn(), "correria-h")}</div></li></ul>
       ${correriaOn() ? `<p class="help" data-slot="correria-uso">${esc(correriaUsoTxt())}</p>` : ""}
     </section>
     <section class="panel" id="p-ai">
       <h2>${secIc("scan")}IA</h2>
-      <p class="lead">Usa a IA configurada no Home Assistant: Claude, OpenAI, Gemini ou Ollama.</p>
-      <ul class="opts"><li${on ? ' class="tem-sub"' : ""}><div class="ot"><b id="ai-on-h">${oti("spark")}Usar IA</b><span>Ler fotos, catalogar, buscar na internet, Conversar e Falar.</span></div>
+      <p class="lead">Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.</p>
+      <ul class="opts"><li${on ? ' class="tem-sub"' : ""}><div class="ot"><b id="ai-on-h">${oti("spark")}Usar IA</b><span>A IA lê fotos, cataloga os itens, pesquisa na internet e conversa com você.</span></div>
         <div class="oa">${switchHtml("ai-on", on, "ai-on-h")}</div></li></ul>
       ${on ? `<div class="sub-op"><div class="sub-box" data-slot="ai-panel"><p class="muted">Verificando…</p></div></div>` : ""}
     </section>
     ${on ? `<section class="panel" id="p-memoria">
       <h2>${secIc("spark")}Memória da IA</h2>
-      <p class="lead">Uma memória só, da casa, compartilhada por todos os apps: o que você escreve aqui a IA lembra em toda conversa, em qualquer um deles.</p>
+      <p class="lead">O que você escreve aqui a IA lembra em toda conversa, em todos os apps.</p>
       <div data-slot="memoria-ia"><p class="muted">Carregando…</p></div>
     </section>` : ""}
     ${on ? `<section class="panel" id="p-voice">
       <h2>${secIc("mic")}Falar</h2>
-      <p class="lead">Quem transforma a fala em texto. Não muda o assistente de voz do Home Assistant.</p>
+      <p class="lead">Quem transforma a sua fala em texto, na Conversa.</p>
       <div data-slot="voice-panel"><p class="muted">Verificando…</p></div>
     </section>
     <section class="panel" id="p-usage">
       <h2>${secIc("bars")}Uso da IA</h2>
-      <p class="lead">As chamadas do app para a IA. Os tokens são estimados.</p>
+      <p class="lead">Quantas vezes o app usou a IA, dia a dia.</p>
       <div data-slot="usage"><p class="muted">Carregando…</p></div>
     </section>
     <section class="panel" id="p-busca">
-      <h2>${secIc("search")}Busca com fonte (Gemini)</h2>
-      <p class="lead">O Gemini procura na web com a busca do Google e mostra as fontes: o Manual e recall na ficha de um item com marca e modelo.</p>
+      <h2>${secIc("search")}Manual e recall</h2>
+      <p class="lead">A IA do CorrerIA procura na internet e mostra as fontes.</p>
       <div data-slot="busca-panel">${buscaPanel()}</div>
     </section>
     <section class="panel" id="p-sensors">
       <h2>${secIc("gauge")}Sensores no Home Assistant</h2>
-      <p class="lead">Para usar em painéis e automações do Home Assistant.</p>
-      <ul class="opts"><li${sensorsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="sensors-h">${oti("gauge")}Criar sensores</b><span>O inventário e o patrimônio viram sensores no Home Assistant.</span></div>
+      <ul class="opts"><li${sensorsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="sensors-h">${oti("gauge")}Criar sensores</b><span>O que o InventarIA acompanha aparece no Home Assistant, para usar em painéis e automações.</span></div>
         <div class="oa">${switchHtml("sensors-on", sensorsOn(), "sensors-h")}</div></li>
         ${sensorsOn() ? `<li class="sub"><div class="sub-box sensor-list">${[
           // 1.116.1 (o PADROES.md: sem a IA, some tudo o que é dela): o sensor de IA só com o Usar IA ligado
-          ...(aiOn() ? [["sensor.inventaria_ia_hoje", "chamadas de IA hoje, com erros, cota e tokens estimados"]] : []),
+          ...(aiOn() ? [["sensor.inventaria_ia_hoje", "pedidos à IA hoje, com erros, limite e tokens estimados"]] : []),
           ...(newsOn() ? [["binary_sensor.inventaria_recall", "ligado com um recall nas Novidades"]] : []),
         ].map(([e, o]) => `<div class="sensor-row"><code>${e}</code><span>${o}</span></div>`).join("")}</div></li>` : ""}</ul>
     </section>` : ""}
 `;
   }
-  /* 1.183.0 (o dono aprovou o «Manual e recall»): de onde vem a chave do Gemini da busca com fonte. Pelo CorrerIA (a central
-     dele; só aparece quando ele oferece a busca e o Usar com o CorrerIA está ligado aqui), Chave própria (só o fim, ••••1234,
-     volta para a tela) ou Desligado. Com a busca valendo, a conferência de recall do mês (desligada de início). */
-  const BUSCA_OPC = [["correria", "Pelo CorrerIA", "flash"], ["propria", "Chave própria", "user"], ["desligado", "Desligado", "close"]];
+  /* 1.183.0 (o dono aprovou o «Manual e recall»): a busca com fonte. 1.186.0 (o dono: "pode tirar fora, ou usa do correria ou
+     não usa"): a chave da família no lugar das três escolhas (saiu a chave do Gemini colada aqui); sem a central do CorrerIA, ela fica
+     desligada e a frase diz o que fazer. Com a busca valendo, a conferência de recall no componente das Novidades (o dono:
+     "troca o recalls todo mes pelo nosso outro padrão de conferir recalls … igual nossos padrões"): Conferir recalls sozinho,
+     o Horário e o A cada lado a lado e o limite do mês; Avisar no celular, Quem recebe e Testar no meu celular. */
   function buscaPanel() {
-    const b = S.busca || {}, esc0 = b.escolha || "desligado";
-    const opcs = BUSCA_OPC.filter(([k]) => k !== "correria" || b.central || esc0 === "correria");
-    const seg = `<div class="seg agrupar-seg busca-seg" role="group" aria-label="De onde vem a chave do Gemini" style="--n:${opcs.length}">${opcs.map(([k, v, i]) => `<button type="button" data-act="busca-modo" data-v="${k}" aria-pressed="${esc0 === k}">${ic(i, "sm")}<span>${v}</span></button>`).join("")}</div>`;
-    let sub = "";
-    if (esc0 === "correria") sub = b.central ? `<p class="muted busca-nota">A chave do Gemini fica no CorrerIA: o pedido vai a ele, com a chave do InventarIA.</p>` : `<p class="muted busca-nota">${esc(b.motivo || "")}</p>`;
-    else if (esc0 === "propria") {
-      sub = b.chave
-        ? `<ul class="opts"><li><div class="ot"><b id="busca-chave-h">${oti("user")}Chave do Gemini</b><span data-slot="busca-chave">${esc(b.chave)}</span></div>
-            <div class="oa"><button type="button" class="btn sm danger" data-act="busca-chave-apagar">${ic("trash", "sm")}Apagar</button></div></li></ul>`
-        : `<ol class="busca-passos"><li>Abra <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a> e entre com a sua conta Google.</li>
-            <li>Toque em <b>Create API key</b> (Criar chave de API) e copie a chave.</li><li>Cole aqui e toque em <b>Salvar</b>. A chave fica só neste app; aqui aparece só o fim dela.</li></ol>
-          <div class="busca-chave"><input type="password" class="input" data-busca-chave autocomplete="off" spellcheck="false" aria-label="Chave do Gemini" placeholder="Cole a chave do Gemini">
-            <button type="button" class="btn primary" data-act="busca-chave-salvar">${ic("check")}Salvar</button></div>`;
+    const b = S.busca || {}, on = b.modo === "correria", every = on ? +b.recall_every || 0 : 0, aviso = !!b.recall_aviso;
+    const sw = switchHtml("busca-on", on, "busca-h");
+    let h = `<ul class="opts"><li><div class="ot"><b id="busca-h">${oti("search")}Usar a busca com fonte</b><span${b.central ? "" : ' class="motivo"'}>${b.central ? "A ficha de um item com marca e modelo mostra o manual e os recalls." : esc(b.motivo || "")}</span></div>
+      <div class="oa">${b.central ? sw : sw.replace("<input ", "<input disabled ")}</div></li>`;
+    if (on) {
+      const hora = b.recall_hora || "10:00", horas = NEWS_HORAS.includes(hora) ? NEWS_HORAS : [...NEWS_HORAS, hora].sort();
+      const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? " selected" : ""}>${esc(label)}</option>`;
+      h += `<li${every ? ' class="tem-sub"' : ""}><div class="ot"><b id="recall-h">${oti("alert")}Conferir recalls sozinho</b><span>A busca confere os itens com marca e modelo de tempos em tempos.</span></div>
+        <div class="oa">${switchHtml("recall-on", !!every, "recall-h")}</div></li>
+      ${every ? `<li class="sub"><div class="sub-box recall-quando"><div class="aviso-quando">
+          <div class="field"><label for="recall-hora">${oti("clock")}Horário</label><select id="recall-hora" class="select" data-input="recall-hora">${horas.map((x) => opt(x, x, hora)).join("")}</select></div>
+          <div class="field"><label for="recall-every">${oti("refresh")}A cada</label><select id="recall-every" class="select" data-input="recall-every">${NEWS_EVERY.map(([k, v]) => opt(k, v, every)).join("")}</select></div></div>
+          <div class="field"><label for="recall-max">${oti("calendar")}Até</label><select id="recall-max" class="select" data-input="recall-max">${[5, 10, 20, 50].map((n) => opt(n, `${n} itens por mês`, b.recall_max)).join("")}</select>
+          <p class="help" data-slot="recall-mes">${b.recall_mes ? `${plural(b.recall_mes, "busca", "buscas")} este mês.` : "Nenhuma busca este mês."}</p></div></div></li>
+        <li${aviso ? ' class="tem-sub"' : ""}><div class="ot"><b id="recall-aviso-h">${oti("send")}Avisar no celular</b><span>Quando a busca acha um recall.</span></div>
+          <div class="oa">${switchHtml("recall-aviso", aviso, "recall-aviso-h")}</div></li>
+        ${aviso ? `<li class="sub"><div class="sub-box aviso-quem" data-slot="recall-quem">${quemRecebe("recall")}</div></li>` : ""}` : ""}`;
     }
-    const recall = b.modo && b.modo !== "desligado" ? `<ul class="opts"><li${b.recall_mensal ? ' class="tem-sub"' : ""}><div class="ot"><b id="recall-h">${oti("alert")}Conferir recalls todo mês</b><span>Os itens com marca e modelo, sem passar do limite do mês.</span></div>
-        <div class="oa">${switchHtml("recall-on", !!b.recall_mensal, "recall-h")}</div></li>
-        ${b.recall_mensal ? `<li class="sub"><div class="sub-box"><div class="field"><label for="recall-max">${oti("calendar")}Até</label><select id="recall-max" class="select" data-input="recall-max">${[5, 10, 20, 50].map((n) => `<option value="${n}"${n === b.recall_max ? " selected" : ""}>${n} itens por mês</option>`).join("")}</select></div>
-          <p class="muted busca-nota" data-slot="recall-mes">${b.recall_mes ? `${plural(b.recall_mes, "busca", "buscas")} este mês.` : "Nenhuma busca este mês ainda."}</p></div></li>` : ""}</ul>` : "";
-    return seg + sub + recall;
+    return `${h}</ul>`;
   }
   function paintBusca() {
     const slot = $('#view [data-slot="busca-panel"]');
@@ -4947,17 +5015,25 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       return true;
     } catch (e) { fail(e); paintBusca(); return false; }
   }
-  const BUSCA_TXT = { correria: "Busca com fonte pelo CorrerIA", propria: "Busca com fonte pela chave própria", desligado: "Busca com fonte desligada" };
-  async function salvarChave() {
-    const inp = $("#view [data-busca-chave]"), k = inp ? inp.value.trim() : "";
-    if (!k) { toast("Cole a chave do Gemini."); if (inp) inp.focus(); return; }
-    await saveBusca(() => API.post("api/busca/chave", { chave: k }), () => "Chave do Gemini salva");
+  // 1.186.0: o Quem recebe da conferência de recall (as pessoas são as mesmas das Novidades: api/news/people)
+  async function loadPeople() {
+    if (newsPeople) return;
+    try { newsPeople = (await API.get("api/news/people")).people || []; } catch { newsPeople = []; }
+    const n = $('#view [data-slot="news-quem"]'), r = $('#view [data-slot="recall-quem"]');
+    if (n) n.innerHTML = quemRecebe();
+    if (r) r.innerHTML = quemRecebe("recall");
+  }
+  function toggleRecallPessoa(id) {
+    const para = new Set((S.busca && S.busca.recall_para) || []);
+    if (para.has(id)) para.delete(id); else para.add(id);
+    const p = (newsPeople || []).find((x) => x.id === id);
+    saveBusca(() => API.put("api/settings", { recall_para: [...para] }), () => `${p ? p.name : "A pessoa"} ${para.has(id) ? "recebe" : "não recebe"} o aviso`);
   }
   // CorrerIA (o WhatsApp e qualquer IA com MCP) usa as ferramentas do servidor (ferramentas.py),
   // sem a IA daqui: não depende do Usar IA. A linha diz quem usou por último (o cliente do último pedido) e quando.
   function correriaUsoTxt() {
     const u = S.correriaUso, d = u && u.em ? new Date(u.em) : null;
-    if (!d || Number.isNaN(d.getTime())) return "Ainda não foi usado. Conecte no app CorrerIA.";
+    if (!d || Number.isNaN(d.getTime())) return "Nenhum pedido. Faça um pedido na Conversa do CorrerIA.";  // 1.186.0: o texto da família
     const k = ymd(d), dia = k === ymd(new Date()) ? "hoje" : k === ymd(new Date(Date.now() - 864e5)) ? "ontem" : `em ${ddmm(k)}`;
     return `${u.app || "CorrerIA"} usou ${dia} às ${d.toLocaleTimeString("pt-BR", { hour: "numeric", minute: "2-digit" })}.`;
   }
@@ -4965,7 +5041,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // -- uso da IA (igual ao do EconomIA): hoje, 7 dias e o mês, gráfico por dia e as últimas chamadas
   let usageData = null, usageSel = null;
   const USAGE_KIND = { foto: "Digitalizar com IA", identificar: "Identificar item", catalogo: "Catalogar itens", busca: "Buscar foto na internet", parecer: "Avaliar com IA", mercado: "Preço de mercado", fala: "Falar", novidades: "Novidades", triagem: "Escolher equipamentos", chat: "Conversar", recursos: "Recursos", apps: "Encontrar apps", manual: "Manual e recall" };
-  const USAGE_RES = { ok: "", cota: "cota excedida", formato: "fora do formato", sem_busca: "sem busca na web", erro: "erro" };
+  const USAGE_RES = { ok: "", cota: "recusado pelo limite", formato: "fora do formato", sem_busca: "sem busca na web", erro: "erro" };
   const WEEKDAY = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const weekday = (day) => WEEKDAY[new Date(`${day}T12:00:00`).getDay()];
@@ -4996,19 +5072,38 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       month: { calls: 47, errors: 2, quota: 1, tokens: 78000, images: 36, kinds: {}, entities: {} },
       days: [2, 0, 5, 3, 0, 5, 4].map((calls, i) => ({ day: day(i), calls, errors: i === 2 ? 1 : 0, quota: i === 6 ? 1 : 0 })), recent, sensor: "sensor.inventaria_ia_hoje" };
   }
+  // 1.186.0 (o dono, com o print do Uso da IA do CorrerIA: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no
+  // uso da ia para todos os apps"): o custo dos pedidos pelo CorrerIA em três quadros, como os de cima, e a lista do mês por
+  // tipo em linhas, como o custoUso do CorrerIA e do OdisseIA; sem custo, nada. O app não sabe o mês da tabela de preços
+  // do CorrerIA (não vem na resposta da central): a nota diz só que é estimado
+  const usdCurto = (n) => (n > 0 && n < 0.01 ? "menos de US$ 0,01" : `US$ ${(Math.round(n * 100) / 100).toFixed(2).replace(".", ",")}`);
+  function custoUso(u) {
+    const v = [u.today, u.week, u.month].map((t) => +(t && t.custo_usd) || 0);
+    if (!v.some((n) => n > 0)) return "";
+    const quadro = (k, n) => `<div class="uso-tile din"><span class="k">${k}</span>${n > 0 && n < 0.01 ? '<span class="v">US$ 0</span><span class="s">menos de 1 centavo</span>' : `<span class="v">${usdCurto(n)}</span>`}</div>`;
+    const tipos = Object.entries((u.month && u.month.custo_tipos) || {}).sort((a, b) => b[1].usd - a[1].usd);
+    return `<div class="uso-sec">${ic("wallet", "sm")}Custo pelo CorrerIA</div>
+      <div class="uso-tiles">${quadro("Hoje", v[0])}${quadro("7 dias", v[1])}${quadro("Este mês", v[2])}</div>
+      ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>${esc(USAGE_KIND[k] || k)}</b><span class="v">${usdCurto(+t.usd || 0)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join("")}</ul>
+      <p class="uso-nota">A lista é deste mês. O CorrerIA estima o custo.</p>` : ""}`;
+  }
+  // 1.186.0: a seta e o relógio dos Últimos pedidos, os mesmos do CorrerIA (a seta gira ao abrir)
+  let usageOpen = false;
+  const ULT_SETA = '<svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+  const ULT_RELOGIO = '<svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   function renderUsage(slot) {
     const u = usageData;
     if (!u || !u.today || !(u.days || []).length) { slot.innerHTML = `<p class="muted">Sem dados de uso ainda.</p>`; return; }
     const today = u.days[u.days.length - 1].day;
     if (!usageSel || !u.days.some((d) => d.day === usageSel)) usageSel = today;
     const dayLong = (day) => (day === today ? "Hoje" : `${weekday(day).replace(/^./, (c) => c.toUpperCase())}, ${ddmm(day)}`);
-    const sub = (t) => (t.quota ? `<span class="s alerta">${int(t.quota)} ${t.quota > 1 ? "vezes" : "vez"} sem cota</span>`
+    const sub = (t) => (t.quota ? `<span class="s alerta">${int(t.quota)} ${t.quota > 1 ? "recusados" : "recusado"} pelo limite</span>`
       : t.errors ? `<span class="s alerta">${int(t.errors)} com erro</span>` : `<span class="s">≈ ${milTokens(t.tokens)} tokens</span>`);
     const tile = (k, t) => `<div class="uso-tile"><span class="k">${k}</span><span class="v">${int(t.calls || 0)}</span>${sub(t)}</div>`;
     const max = Math.max(1, ...u.days.map((d) => d.calls || 0));
     const bars = u.days.map((d) => {
       const h = d.calls ? Math.max(4, Math.round((d.calls / max) * 100)) : 0;
-      const lab = `${dayLong(d.day)}: ${plural(d.calls || 0, "chamada", "chamadas")}${d.errors ? `, ${d.errors} com erro` : ""}${d.quota ? `, ${d.quota} sem cota` : ""}`;
+      const lab = `${dayLong(d.day)}: ${plural(d.calls || 0, "pedido", "pedidos")}${d.errors ? `, ${d.errors} com erro` : ""}${d.quota ? `, ${d.quota} ${d.quota > 1 ? "recusados" : "recusado"} pelo limite` : ""}`;
       return `<button type="button" class="uso-bar" data-usage-day="${esc(d.day)}" aria-pressed="${d.day === usageSel}" aria-label="${esc(lab)}" title="${esc(lab)}"><i style="height:${h}%"></i></button>`;
     }).join("");
     const sel = u.days.find((d) => d.day === usageSel);
@@ -5018,33 +5113,48 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       return `<li><b>${esc(USAGE_KIND[c.kind] || c.kind)}</b><span>${esc(aiName(c.entity))}</span>${res ? `<span class="r-erro">${esc(res)}</span>` : ""}
         <span class="t">${esc(String(c.seconds).replace(".", ","))} s · ${IA_CENTRAL[c.entity] ? "" : "≈ "}${milTokens(c.tokens)} tokens${c.images ? ` · ${plural(c.images, "imagem", "imagens")}` : ""}${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ""} · ${esc(whenShort(c.at))}</span></li>`;
     }).join("");
-    const todos = [...Object.keys(u.month.entities || {}), ...Object.keys(u.week.entities || {}), S.settings.ai_entity || "", S.settings.ai_search || "", S.settings.ai_chat || ""];
-    // 1.184.0: o Claude e o Gemini pelo CorrerIA usam a chave de lá: o consumo e o limite de cada app ficam no CorrerIA
+    // 1.184.0: o Claude e o Gemini pelo CorrerIA usam a chave de lá: o consumo e o limite de cada app ficam no CorrerIA.
+    // 1.186.0 (o dono: "quando coloquei as opções DIRETO na ia ele deixou somente aquele informativo lá embaixo, que é o
+    // certo … ajustar em todos os apps"): as IAs em uso são as de cada uso, como o chat_entity, o photo_entity e o
+    // search_entity do servidor (a de fotos e a de pesquisar vazias são a de conversar). Todas pelo CorrerIA: só a nota do
+    // CorrerIA (as do mês e da semana não contam). A nota de cada provedor só para a IA que o app chama pelo Home Assistant
+    const conv = S.settings.ai_chat || "", emUso = [conv, S.settings.ai_entity || conv, S.settings.ai_search || conv];
+    const todos = emUso.every((id) => IA_CENTRAL[id]) ? emUso : [...Object.keys(u.month.entities || {}), ...Object.keys(u.week.entities || {}), ...emUso];
     const ids = todos.filter((id) => !IA_CENTRAL[id]), central = todos.some((id) => IA_CENTRAL[id]);
     // 1.79.0: uma linha para cada provedor das IAs em uso (a de conversar, a de ler fotos e a de pesquisar podem ser de
     // provedores diferentes), com o endereço que cada um documenta: a API do Gemini no Google AI Studio (Dashboard >
     // Usage; os créditos, em Billing), a do Claude no Claude Console (Usage; o saldo dos créditos, em Settings > Billing)
-    let provs = aiProviders([...ids, ...ids.filter(Boolean).map(aiName)]);
-    if (!provs.length) { // usou a padrão do Home Assistant: o provedor das IAs de lá, se for um só
+    let provs = ids.length ? aiProviders([...ids, ...ids.filter(Boolean).map(aiName)]) : [];
+    if (!provs.length && ids.length) { // usou a padrão do Home Assistant: o provedor das IAs de lá, se for um só
       const ps = new Set([...(aiCache.data?.entities || []).filter((e) => !e.central), ...(aiCache.data?.agents || [])].flatMap((e) => aiProviders([e.id, e.name])));
       if (ps.size === 1) provs = [...ps];
     }
     const link = (href, txt) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${txt}</a>`;
     const NOTES = {
-      google: `Gemini: consumo e cota no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage (o site é em inglês); o saldo dos créditos, em Billing. A cota grátis volta de madrugada (4h ou 5h).`,
-      openai: `OpenAI: consumo e custo em ${link("https://platform.openai.com/usage", "platform.openai.com/usage")}.`,
-      anthropic: `Claude: consumo e custo no ${link("https://platform.claude.com/usage", "Claude Console")}; o saldo dos créditos, em ${link("https://platform.claude.com/settings/billing", "Billing")}.`,
+      google: `Gemini: veja o consumo e o limite no ${link("https://aistudio.google.com/", "Google AI Studio")}, em Dashboard › Usage. O saldo fica em Billing.`,  // 1.186.0 (T4)
+      openai: `OpenAI: veja o consumo e o custo em ${link("https://platform.openai.com/usage", "platform.openai.com/usage")}.`,  // 1.186.0: como no CorrerIA
+      anthropic: `Claude: veja o consumo e o custo no ${link("https://platform.claude.com/usage", "Claude Console")}. O saldo fica em ${link("https://platform.claude.com/settings/billing", "Billing")}.`,
     };
     const notaCentral = "Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.";
-    const provTxt = [...(central ? [notaCentral] : []), ...provs.map((k) => NOTES[k])].join("<br>") || "O consumo exato fica no painel do provedor da IA.";
+    // 1.186.0 (T5): sem a nota que não diz onde; cada nota no seu parágrafo, todas no mesmo jeito (.uso-nota, como no CorrerIA)
+    const notas = [...(central ? [notaCentral] : []), ...provs.map((k) => NOTES[k])].map((t) => `<p class="uso-nota">${t}</p>`).join("");
     slot.innerHTML = `<div class="uso-tiles">${tile("Hoje", u.today)}${tile("7 dias", u.week)}${tile("Este mês", u.month)}</div>
-      <div class="uso-chart" role="group" aria-label="Chamadas de IA nos últimos 7 dias">${bars}</div>
+      <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${bars}</div>
       <div class="uso-dias" aria-hidden="true">${u.days.map((d) => `<span>${d.day === today ? "hoje" : weekday(d.day)}</span>`).join("")}</div>
-      <p class="uso-cap" aria-live="polite">${dayLong(sel.day)}: <b>${plural(sel.calls || 0, "chamada", "chamadas")}</b>${sel.errors ? `, ${int(sel.errors)} com erro` : ""}${sel.quota ? `, ${int(sel.quota)} sem cota` : ""}.</p>
-      ${kinds.length ? `<ul class="uso-tipos" aria-label="Nos últimos 7 dias">${kinds.map(([k, n]) => `<li>${esc(USAGE_KIND[k] || k)} <b>${int(n)}</b></li>`).join("")}</ul>` : ""}
-      <details class="uso-ult"><summary>${ic("chev", "sm")}${oti("history")}Últimas chamadas${(u.recent || []).length ? ` (${u.recent.length})` : ""}</summary><ul>${recent || "<li>Nenhuma chamada ainda.</li>"}</ul></details>
-      <p class="help">${provTxt}</p>`;
+      <p class="uso-cap" aria-live="polite">${dayLong(sel.day)}: <b>${plural(sel.calls || 0, "pedido", "pedidos")}</b>${sel.errors ? `, ${int(sel.errors)} com erro` : ""}${sel.quota ? `, ${int(sel.quota)} ${sel.quota > 1 ? "recusados" : "recusado"} pelo limite` : ""}.</p>
+      ${kinds.length ? `<div class="uso-sec">${ic("layers", "sm")}Em 7 dias</div><ul class="uso-tipos" aria-label="Nos últimos 7 dias">${kinds.map(([k, n]) => `<li>${esc(USAGE_KIND[k] || k)} <b>${int(n)}</b></li>`).join("")}</ul>` : ""}
+      ${custoUso(u)}
+      ${notas}
+      <details class="uso-ult"${usageOpen ? " open" : ""}><summary>${ULT_SETA}${ULT_RELOGIO}Últimos pedidos${(u.recent || []).length ? ` (${u.recent.length})` : ""}</summary><ul>${recent || "<li>Nenhum pedido.</li>"}</ul></details>`;
+    // 1.186.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem disso deixa ele lá no final, abaixo do
+    // ultimo texto informativo"): os Últimos pedidos por último no cartão, depois das notas, como no CorrerIA. Depois (o dono,
+    // com o print do Uso da IA do CorrerIA: "organizar isso aqui, olha a zona"), a ordem do cardUso do CorrerIA: os números,
+    // as barras com o dia, o título Em 7 dias com os tipos, o Custo pelo CorrerIA (só com custo), as notas e os Últimos pedidos
   }
+  // 1.186.0 (os textos da família, o dono: «sim, pode seguir»): os mesmos do servidor (SEM_SHARE, NAO_E_BACKUP)
+  const NO_API = "O app não consegue falar com o Home Assistant. Reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.";
+  const SEM_SHARE = "O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.";
+  const NAO_E_BACKUP = "Este arquivo não é um backup do InventarIA. Escolha o arquivo de um Exportar ou de um backup.";
   function moreData() {
     return `
     <section class="panel" id="p-backup">
@@ -5060,7 +5170,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>
     <section class="panel" id="p-history">
       <h2>${secIc("archive-restore")}Versões anteriores</h2>
-      <p class="lead">Uma cópia a cada 10 minutos de uso e antes de importar, restaurar ou começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.</p>
+      <p class="lead">O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.</p>
       <div class="sec-acao"><button class="btn" data-act="versions">${ic("archive-restore")}Ver versões</button></div>
     </section>
     <section class="panel" id="p-where">
@@ -5069,7 +5179,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>
     <section class="panel" id="p-zero">
       <h2>${secIc("trash")}Começar do zero</h2>
-      <p class="lead">Apaga tudo, menos as configurações: os cômodos, os itens, os bens, os consumíveis e as vendas. Ficam as categorias e as opções. Uma cópia fica em Versões anteriores.</p>
+      <p class="lead">Apaga os cômodos, os itens, os bens, os consumíveis e as vendas. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.</p>
       <div class="sec-acao"><button type="button" class="btn danger" data-act="erase-all"${S.items.length || S.rooms.length ? "" : " disabled"}>${ic("trash")}Apagar tudo</button></div>
     </section>`;
   }
@@ -5114,29 +5224,27 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `
     <section class="panel" id="p-news-opts">
       <h2>${secIc("spark")}Novidades</h2>
-      <ul class="opts"><li><div class="ot"><b id="news-h">${oti("spark")}Usar novidades</b><span>Atualizações e recalls dos eletrônicos.</span></div>
+      <ul class="opts"><li><div class="ot"><b id="news-h">${oti("spark")}Usar novidades</b><span>A IA procura atualizações e recalls dos eletrônicos.</span></div>
         <div class="oa">${switchHtml("news-on", on, "news-h")}</div></li>
       ${on ? `<li${every ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-auto-h">${oti("clock")}Conferir sozinho</b><span>A IA confere os eletrônicos${algumApp() ? " e os apps" : ""} de tempos em tempos.</span></div>
         <div class="oa">${switchHtml("news-auto", !!every, "news-auto-h")}</div></li>` : ""}
       ${on && every ? `<li class="sub"><div class="sub-box aviso-quando">
           <div class="field"><label for="news-hora">${oti("clock")}Horário</label><select id="news-hora" class="select" data-input="news-hora">${horas.map((x) => opt(x, x, hora)).join("")}</select></div>
           <div class="field"><label for="news-every">${oti("refresh")}A cada</label><select id="news-every" class="select" data-input="news-every">${NEWS_EVERY.map(([k, v]) => opt(k, v, every)).join("")}</select></div></div></li>
-        <li${aviso ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-aviso-h">${oti("send")}Avisar no celular</b><span>Quando a conferência sozinha achar novidade.</span></div>
+        <li${aviso ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-aviso-h">${oti("send")}Avisar no celular</b><span>Quando a IA acha uma novidade.</span></div>
           <div class="oa">${switchHtml("news-aviso", aviso, "news-aviso-h")}</div></li>
         ${aviso ? `<li class="sub"><div class="sub-box aviso-quem" data-slot="news-quem">${quemRecebe()}</div></li>` : ""}` : ""}
       </ul>
     </section>
     ${on ? `<section class="panel" id="p-apps">
       <h2>${secIc("phone")}Apps do celular</h2>
-      <p class="lead">As novidades dos apps que vocês usam, pelo sensor Último app usado do app Home Assistant.</p>
-      <ul class="opts"><li${appsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-apps-h">${oti("phone")}Usar os apps do celular</b><span>A IA confere as novidades dos apps do celular também.</span></div>
+      <ul class="opts"><li${appsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-apps-h">${oti("phone")}Usar os apps do celular</b><span>A IA também confere as novidades dos apps que vocês usam no celular.</span></div>
         <div class="oa">${switchHtml("news-apps", appsOn(), "news-apps-h")}</div></li>
       ${appsOn() ? `<li class="apps-det-li" data-slot="apps-det">${appsDetHtml()}</li>` : ""}</ul>
     </section>
     <section class="panel" id="p-pc">
       <h2>${secIc("monitor")}Apps do computador</h2>
-      <p class="lead">As novidades dos programas que vocês usam no computador: versões novas, mudanças de plano e fim de suporte.</p>
-      <ul class="opts"><li${pcOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-pc-h">${oti("monitor")}Usar os apps do computador</b><span>A IA confere as novidades dos apps da sua lista também.</span></div>
+      <ul class="opts"><li${pcOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-pc-h">${oti("monitor")}Usar os apps do computador</b><span>A IA também confere versões novas, mudanças de plano e fim de suporte dos apps da sua lista.</span></div>
         <div class="oa">${switchHtml("news-pc", pcOn(), "news-pc-h")}</div></li>
       ${pcOn() ? `<li class="apps-det-li" data-slot="pc-det">${pcDetHtml()}</li>` : ""}</ul>
     </section>` : ""}`;
@@ -5145,20 +5253,22 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function newsTestWhy() {
     if (!newsPeople) return "";
     const me = newsPeople.find((x) => x.eu);
-    return !me ? "Você não está entre as pessoas do Home Assistant." : me.phone ? "" : "Sem celular ligado a você no Home Assistant.";
+    // 1.186.0: os textos do CorrerIA e do OdisseIA (o Testar no meu celular é igual nos 8 apps)
+    return !me ? "Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas)." : me.phone ? "" : "Nenhum celular ligado a você no Home Assistant.";
   }
-  function quemRecebe() {
-    const P = newsPeople, para = new Set(newsPara());
-    let h = `<div class="field"><span class="lbl" id="quem-l">${oti("user")}Quem recebe</span>`;
+  // 1.186.0: também o da conferência de recall (tipo "recall": os ajustes dela, recall_para, e o Testar dela)
+  function quemRecebe(tipo = "news") {
+    const rc = tipo === "recall", P = newsPeople, para = new Set(rc ? (S.busca && S.busca.recall_para) || [] : newsPara()), lid = rc ? "quem-l-recall" : "quem-l";
+    let h = `<div class="field"><span class="lbl" id="${lid}">${oti("user")}Quem recebe</span>`;
     if (!P) h += `<p class="help">Procurando as pessoas da casa…</p>`;
     else if (!P.length) h += `<p class="help">Nenhuma pessoa da casa no Home Assistant.</p>`;
     else {
-      h += `<div class="quem" role="group" aria-labelledby="quem-l">${P.map((p) => `<button type="button" class="quem-p${para.has(p.id) ? " on" : ""}${p.phone ? "" : " sem"}" data-act="news-pessoa" data-id="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic("user", "sm")}<b>${esc(p.name)}</b>${p.phone ? "" : "<span>sem celular</span>"}</button>`).join("")}</div>`;
+      h += `<div class="quem" role="group" aria-labelledby="${lid}">${P.map((p) => `<button type="button" class="quem-p${para.has(p.id) ? " on" : ""}${p.phone ? "" : " sem"}" data-act="${rc ? "recall" : "news"}-pessoa" data-id="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic("user", "sm")}<b>${esc(p.name)}</b>${p.phone ? "" : "<span>sem celular</span>"}</button>`).join("")}</div>`;
       const sem = P.filter((p) => para.has(p.id) && !p.phone).map((p) => p.name);
-      if (sem.length) h += `<p class="help">Sem celular para ${esc(joinE(sem))}: ligue o celular à pessoa no Home Assistant (Configurações > Pessoas).</p>`;
+      if (sem.length) h += `<p class="help">Sem celular para ${esc(joinE(sem))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>`;
     }
     const why = newsTestWhy();
-    return `${h}</div><button type="button" class="btn block aviso-testar" data-act="news-notify-test"${why ? " disabled" : ""}>${ic("send")}Testar no meu celular</button>${why ? `<p class="help">${esc(why)}</p>` : ""}`;
+    return `${h}</div><button type="button" class="btn block aviso-testar" data-act="${rc ? "recall" : "news"}-notify-test"${why ? " disabled" : ""}>${ic("send")}Testar no meu celular</button>${why ? `<p class="help">${esc(why)}</p>` : ""}`;
   }
   // Opções › Novidades (1.56.1): logo abaixo de Apps do celular, os apps que o sensor achou, recolhidos em Apps detectados (n),
   // com os celulares que têm o sensor ligado e, de cada app, de quem, quando foi usado e se é acompanhado; sem app, o que fazer
@@ -5231,7 +5341,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("monitor", "Novo app")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-pn><div class="form">
           <div class="field"><label for="pn-nome">Nome</label><textarea id="pn-nome" class="input grow" rows="1" name="nome" aria-required="true" maxlength="60" placeholder="Ex.: Editor Fácil" autocomplete="off"></textarea>
-            <p class="help">Um programa do computador. A IA confere as novidades dele com as dos outros.</p></div>
+            <p class="help">A IA confere as novidades deste app junto com as dos outros.</p></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
         <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
@@ -5419,6 +5529,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!e.target.classList) return;
     if (e.target.classList.contains("pc-det")) pcDetAberto = e.target.open;
     else if (e.target.classList.contains("apps-det")) appsDetAberto = e.target.open;
+    else if (e.target.classList.contains("uso-ult")) usageOpen = e.target.open;  // 1.186.0: como o S.usoAberto do CorrerIA
     if (e.target.classList.contains("apps-inativos")) appsInatAberto = e.target.open;
   }, true);
   async function loadNewsTargets() {
@@ -5649,6 +5760,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (mslot) API.get("api/memoria-ia").then((r) => { if (document.contains(mslot)) renderMemoria(mslot, r); })
       .catch(() => { if (document.contains(mslot)) mslot.innerHTML = '<p class="help">Não consegui ler a memória.</p>'; });
     if (em("opcoes")) { loadNewsTargets(); loadAppsDet(); }
+    if (em("integracoes") && S.busca && S.busca.recall_aviso) loadPeople(); // 1.186.0: o Quem recebe da conferência de recall
     const bslot = em("dados") ? $('#view [data-slot="backups"]') : null;
     const aslot = em("integracoes") ? $('#view [data-slot="ai-panel"]') : null;
     if (bslot) try {
@@ -5657,7 +5769,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         // 1.118.0 (PADROES.md: "o restaurar backup deve estar dentro de um botão de backups, igual o ver versões")
         bslot.innerHTML = `<div class="sec-acao dois"><button class="btn primary" data-act="backup-create"${b.available === false ? " disabled" : ""}>${ic("archive")}Criar backup</button>
           <button class="btn" data-act="backups">${ic("archive-restore")}Ver backups</button></div>
-          ${b.available === false ? '<p class="help">A pasta share não está disponível.</p>' : ""}`;
+          ${b.available === false ? `<p class="help">${esc(SEM_SHARE)}</p>` : ""}`;
       }
     } catch (e) { bslot.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
     if (aslot) { const st = await aiStatus(true); if (document.contains(aslot)) { renderAiPanel(aslot, st); paintVoiceLead(); } }
@@ -5689,7 +5801,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function paintVoiceLead() { const slot = $('#view [data-slot="voice-panel"]'); if (slot && S.voice) renderVoicePanel(slot); }
   function aiReasonText(st) {
     switch (st.reason) {
-      case "no_api": return "O app não tem acesso à API do Home Assistant.";
+      case "no_api": return NO_API;  // 1.186.0: sem «API» (o texto do servidor)
       case "no_entity": return "Nenhuma integração de IA encontrada no Home Assistant.";
       case "no_vision": return st.selected || st.chat ? "A IA escolhida não aceita fotos. Escolha outra para ler fotos." : "As IAs configuradas não aceitam fotos.";
       case "error": return st.message || "Não deu para consultar o Home Assistant.";
@@ -5699,10 +5811,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }
   }
   const AI_STEPS = `<ol class="steps">
-    <li>No Home Assistant, abra Configurações, Dispositivos e serviços, Adicionar integração.</li>
-    <li>Escolha Anthropic, OpenAI, Google Gemini ou Ollama (local, grátis) e cole a chave de API.</li>
-    <li>Na integração, adicione uma tarefa de IA (AI Task) com um modelo que leia imagens.</li>
-    <li>Escolha essa IA aqui, em Mais > Configurações > Integrações.</li></ol>`;
+    <li>No Home Assistant, abra Configurações › Dispositivos e serviços › Adicionar integração.</li>
+    <li>Escolha a IA: Anthropic para o Claude, OpenAI, Google Gemini ou Ollama, que roda em casa e é de graça. Cole a chave quando o Home Assistant pedir.</li>
+    <li>Na integração, adicione uma tarefa de IA. Para ler fotos, escolha um modelo que entenda imagens.</li>
+    <li>Escolha essa IA aqui, em Mais › Configurações › Integrações.</li></ol>`;
   function renderAiPanel(slot, st) {
     if (st.preview) {
       slot.innerHTML = `<ul class="opts"><li><div class="ot"><b><span class="status warn"><i></i>Exemplo simulado na prévia</span></b><span>Na prévia, a leitura é simulada.</span></div></li></ul><div style="margin-top:12px"><b>Como configurar no Home Assistant</b>${AI_STEPS}</div>`;
@@ -5715,26 +5827,29 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // sufixo depois do nome cortava no celular de 390 px)
     const saiu = (sel) => (sel && IA_CENTRAL[sel] && !ents.some((e) => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(IA_CENTRAL[sel])}</option>` : "");
     const semCentral = ents.filter((e) => !e.central); // para pesquisar, não: pelo CorrerIA, a IA não busca na web
+    // 1.186.0 (o dono: "no inventaria a IA deixa igual aqui, o titulo 'para conversar' em cima e o campo embaixo"): como no
+    // GerencIA e no OdisseIA, o nome em cima e a caixa embaixo, na largura do quadro, sem a dica de cada uma; embaixo da de
+    // pesquisar, uma linha só (os passos da busca na web ficam na Documentação)
+    const nota = IA_CENTRAL[st.chat] && !st.search ? `O ${IA_CENTRAL[st.chat]} não pesquisa na internet: escolha aqui uma do Home Assistant com a busca na web.`
+      : "Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.";
     slot.innerHTML = `<ul class="opts">
       <li><div class="ot"><b><span class="status ${cls}"><i></i>${st.ready ? "Pronta para ler fotos" : "Não configurada"}</span></b><span>${esc(aiReasonText(st))}</span></div>
-</li>
-      ${ents.length ? `<li><div class="ot"><b>${oti("chat")}Para conversar</b><span>A Conversa e o Falar.</span></div>
-        <div class="oa"><select class="select" data-input="ai-chat" aria-label="IA para conversar">
+</li></ul>
+      ${ents.length || agents.length ? `<div class="ia-campos">
+      ${ents.length ? `<div class="field"><label for="ai-chat">${oti("chat")}Para conversar</label><select id="ai-chat" class="select" data-input="ai-chat">
           <option value="">Padrão do Home Assistant</option>
           ${ents.map((e) => opt(e, st.chat)).join("")}${saiu(st.chat)}
-        </select></div></li>
-      <li><div class="ot"><b>${oti("camera")}Para ler fotos e PDFs</b><span>Ler fotos, catalogar e a Conversa com uma foto ou um PDF.</span></div>
-        <div class="oa"><select class="select" data-input="ai-entity" aria-label="IA para ler fotos e PDFs">
+        </select></div>
+      <div class="field"><label for="ai-entity">${oti("camera")}Para ler fotos e PDFs</label><select id="ai-entity" class="select" data-input="ai-entity">
           <option value="">Igual à de conversar</option>
           ${ents.map((e) => `<option value="${esc(e.id)}"${e.id === st.selected ? " selected" : ""}${e.attachments ? "" : " disabled"}>${esc(e.name)}${e.attachments ? "" : " (não lê fotos)"}</option>`).join("")}${saiu(st.selected)}
-        </select></div></li>` : ""}
-      ${ents.length || agents.length ? `<li><div class="ot"><b>${oti("search")}Para pesquisar na internet</b><span>Fotos da internet e novidades. Precisa da busca na web: na Anthropic, "Enable web search"; no Gemini, um assistente de conversa com "Enable Google Search tool".</span></div>
-        <div class="oa"><select class="select" data-input="ai-search" aria-label="IA para pesquisar na internet">
+        </select></div>` : ""}
+      <div class="field"><label for="ai-search">${oti("search")}Para pesquisar na internet</label><select id="ai-search" class="select" data-input="ai-search">
           <option value="">Igual à de conversar</option>
           ${semCentral.length ? `<optgroup label="Tarefas de IA">${semCentral.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}
           ${agents.length ? `<optgroup label="Assistentes de conversa">${agents.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}
-        </select></div></li>` : ""}
-      <li class="oa-fim"><div class="oa"><button class="btn" data-act="ai-refresh">${ic("refresh")}Verificar de novo</button></div></li>
+        </select><p class="help">${esc(nota)}</p></div></div>` : ""}
+      <ul class="opts"><li class="oa-fim"><div class="oa"><button class="btn" data-act="ai-refresh">${ic("refresh")}Verificar de novo</button></div></li>
     </ul>${st.ready ? "" : `<div style="margin-top:12px"><b>Como configurar</b>${AI_STEPS}</div>`}`;
   }
   async function needAi() {
@@ -5769,7 +5884,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   async function uploadPhoto(file) {
-    if (!file || !/^image\//.test(file.type || "image/")) throw new Error("Escolha um arquivo de imagem (JPG ou PNG).");
+    if (!file || !/^image\//.test(file.type || "image/")) throw new Error("Escolha uma foto em JPG ou PNG.");
     let img, url;
     try { img = await createImageBitmap(file, { imageOrientation: "from-image" }); }
     catch {
@@ -5833,7 +5948,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       };
       const md = navigator.mediaDevices;
       if (!md || !md.getUserMedia) {
-        fail(window.isSecureContext === false ? "A câmera só abre com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud." : "Este aparelho não deixa o app usar a câmera.");
+        fail(window.isSecureContext === false ? "A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher." : "Este aparelho não deixa o app usar a câmera.");
       } else {
         md.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } } }).then((st) => {
           if (!document.contains(dlg)) { st.getTracks().forEach((t) => t.stop()); return; }
@@ -5994,7 +6109,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   const webImg = (job, n) => (window.INV_WEB_IMG ? window.INV_WEB_IMG(job, n) : `api/web-photos/${job}/${n}`);
   function webPhotoSearch({ name, details = "", qty = "1", fills = null, cons = false }) {
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."); return Promise.resolve(null); }
+    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return Promise.resolve(null); }
     return new Promise((resolve) => {
       let job = null, timer = null, chosen = null, results = [], got = null, gen = 0, product = null;
       const entry = openDialog({
@@ -6212,7 +6327,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }).catch(() => {});
   }
   async function searchItemRec(it) {
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."); return; }
+    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
     stopItemRec();
     const my = IREC.gen;
     Object.assign(IREC, { id: it.id, st: { busy: true } });
@@ -6311,7 +6426,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }).catch(() => {});
   }
   async function avaliarItem(it) {
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."); return; }
+    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
     stopItemPar();
     const my = IPAR.gen;
     Object.assign(IPAR, { id: it.id, st: { busy: true } });
@@ -6377,7 +6492,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }).catch(() => {});
   }
   async function searchItemMerc(it) {
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."); return; }
+    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
     stopItemMerc();
     const my = IMERC.gen;
     Object.assign(IMERC, { id: it.id, st: { busy: true } });
@@ -6426,7 +6541,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // 1.63.0: Apagar as novidades de um equipamento (na ficha e na janela das Novidades): somem dele e dos outros cômodos
   // com o mesmo, e não voltam nas próximas conferências; o que sair de novo aparece
   async function dismissNews(it) {
-    const ok = await confirmBox({ title: "Apagar as novidades?", body: "Elas não voltam nas próximas conferências.", ok: "Apagar", danger: true });
+    const ok = await confirmBox({ title: "Apagar as novidades?", body: "As novidades apagadas não voltam quando a IA conferir de novo.", ok: "Apagar", danger: true });
     if (!ok) return null;
     try {
       const r = await API.del(`api/news?item=${encodeURIComponent(it.id)}`);
@@ -6459,7 +6574,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }).catch(() => {});
   }
   async function searchItemNews(it) {
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."); return; }
+    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
     stopItemNews();
     const my = INEWS.gen;
     Object.assign(INEWS, { id: it.id, st: { busy: true } });
@@ -6483,7 +6598,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     poll();
   }
   function openNews(it) {
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."); return; }
+    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
     let job = null, timer = null, gen = 0;
     const entry = openDialog({
       cls: "modal", label: "Novidades",
@@ -6557,7 +6672,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       seenNews({ pacote: a.pacote }, r);
     };
     async function dismissApp() {
-      const ok = await confirmBox({ title: "Apagar as novidades?", body: "Elas não voltam nas próximas conferências.", ok: "Apagar", danger: true });
+      const ok = await confirmBox({ title: "Apagar as novidades?", body: "As novidades apagadas não voltam quando a IA conferir de novo.", ok: "Apagar", danger: true });
       if (!ok) return;
       try {
         const r = await API.del(`api/news?pacote=${encodeURIComponent(a.pacote)}`);
@@ -7078,7 +7193,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <div class="field dobravel" data-tn-prazo hidden><span class="lbl" id="tn-l-prazo">${oti("calendar")}Prazo</span>
             <div class="chips grid" role="radiogroup" aria-labelledby="tn-l-prazo">${PRAZOS.map(([v, t], k) => `<label class="chip"${v === "outra" ? " data-outra" : ""}><input type="radio" name="prazo" value="${v}"${k === 0 ? " checked" : ""}>${v === "outra" ? `${ic("calendar", "sm")}<span data-outra-l>${t}</span>` : `${ic(PRAZO_IC[v] || "calendar", "sm")}<span>${t}</span>`}</label>`).join("")}</div>
             <div data-tn-cal hidden></div>
-            <p class="muted tn-app" data-tn-app hidden>${ic("info", "sm")}<span>Guardado no ResolvIA: a lista não aceita data.</span></p></div>
+</div>
           <div class="formerr" data-err hidden></div>
         </div></form>
         <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro disabled>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok disabled>${ic("plus")}Adicionar</button></div></div>`,
@@ -7090,7 +7205,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     let listas = [];
     const slot = $('[data-slot="tn-listas"]', entry.dlg);
     const escolhida = () => (form.querySelector('input[name="lista"]:checked') || {}).value || "";
-    const prazoOk = () => { const l = listas.find((x) => x.id === escolhida()); $("[data-tn-prazo]", entry.dlg).hidden = !(l && l.prazo); $("[data-tn-app]", entry.dlg).hidden = !(l && l.app); };
+    const prazoOk = () => { const l = listas.find((x) => x.id === escolhida()); $("[data-tn-prazo]", entry.dlg).hidden = !(l && l.prazo); };  // 1.186.0 (T12): sem o «Guardado no ResolvIA»
     API.get("api/resolvia/listas").then((r) => {
       listas = r.listas || [];
       if (!listas.length) { err.hidden = false; err.textContent = "Nenhuma lista do ResolvIA aceita tarefa nova."; slot.replaceChildren(); return; }
@@ -7191,11 +7306,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         ${S.resolvia && room.kind !== "consumiveis" ? `<div class="inews itasks" data-slot="item-tarefas">
           <h3 class="inews-h">${ic("checks")}Tarefas no ResolvIA</h3>
           <div data-slot="tarefas-lista" aria-live="polite">${tarefasHtml(it)}</div>
-          <button type="button" class="btn nova" data-act="tarefa-nova" data-id="${esc(it.id)}">${ic("plus")}Nova tarefa</button></div>` : ""}
+          <button type="button" class="btn" data-act="tarefa-nova" data-id="${esc(it.id)}">${ic("plus")}Nova tarefa</button></div>` : ""}
         ${memoriaOn() && room.kind !== "consumiveis" ? `<div class="inews itasks imemo" data-slot="item-anotacoes">
           <h3 class="inews-h">${ic("book")}Anotações no MemorIA</h3>
           <div data-slot="anotacoes-lista" aria-live="polite">${anotacoesHtml(it)}</div>
-          ${S.memoriaTela ? `<button type="button" class="btn nova" data-act="folha-nova" data-id="${esc(it.id)}">${ic("plus")}Nova folha</button>` : ""}</div>` : ""}
+          ${S.memoriaTela ? `<button type="button" class="btn" data-act="folha-nova" data-id="${esc(it.id)}">${ic("plus")}Nova folha</button>` : ""}</div>` : ""}
         ${S.economia && room.kind === "consumiveis" ? `<div class="inews itasks icompras" data-slot="item-compras">
           <h3 class="inews-h">${ic("receipt")}Compras no EconomIA</h3>
           <div data-slot="compras-lista" aria-live="polite">${comprasHtml(it)}</div></div>`
@@ -7266,7 +7381,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (busy) return;
       const my = ++gen;
       busy = true; err.hidden = true; saveBtn.disabled = true; againBtn.disabled = true;
-      slot.innerHTML = `<div class="wbusy"><span class="spin lg"></span><p><b>Identificando pela foto…</b><span>A IA analisa a imagem para reconhecer o modelo e as características.</span></p></div>`;
+      slot.innerHTML = `<div class="wbusy"><span class="spin lg"></span><p><b>Identificando pela foto…</b><span>A IA está lendo a foto.</span></p></div>`;
       try {
         const res = await API.post("api/ai/item", { item: it0.id, hint: hintIn.value.trim() });
         if (my !== gen || !document.contains(dlg)) return;
@@ -7438,9 +7553,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const anxNovosHtml = () => `${F.anxNovos.length ? `<ul class="anx-l">${F.anxNovos.map((f, i) => `<li class="anx"><div class="anx-t">${ic(f.type === "application/pdf" ? "file" : "image")}<span class="anx-n"><b>${esc(f.name || "arquivo")}</b>
         <span>${anxTam(f.size)} · vai junto ao salvar</span></span></div><div class="anx-b"><button type="button" class="btn sm" data-ed="anx-tirar" data-i="${i}">${ic("close", "sm")}Tirar</button></div></li>`).join("")}</ul>`
         : `<p class="muted anx-vazio">${bem ? "A escritura, o IPVA, o seguro, o CRLV: em PDF ou foto." : "A nota fiscal, a garantia, o manual: em PDF ou foto."}</p>`}
-      ${F.anxNovos.length < ANX_MAX ? `<div class="anx-add"><button type="button" class="btn nova sm" data-ed="anx-add">${ic("plus", "sm")}Adicionar arquivo</button>
-        ${CAMERA ? `<button type="button" class="btn sm" data-ed="anx-cam">${ic("camera", "sm")}Tirar foto</button>` : ""}</div>` : ""}
-      <p class="help anx-nota">${ANX_NOTA}</p>`;
+      ${F.anxNovos.length < ANX_MAX ? `<div class="anx-add"><button type="button" class="btn" data-ed="anx-add">${ic("plus")}Adicionar arquivo</button>
+        ${CAMERA ? `<button type="button" class="btn" data-ed="anx-cam">${ic("camera")}Tirar foto</button>` : ""}</div>` : ""}`;
     const title = item ? `Editar ${what}` : dup ? `Duplicar ${what}` : `Novo ${what}`;
     // 1.157.1 (o dono: "os botões verdes de gravar, devem mostrar Adicionar, se de fato estou adicionando, se não deve mostrar
     // SALVAR"): o novo e o duplicado com o Adicionar; o que já existe, com o Salvar (o ícone volta junto depois do Salvando)
@@ -7486,8 +7600,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         <form class="dlg-b drop" data-ed-form novalidate autocomplete="off">
           <div class="form">
             <div class="field"><span class="lbl">${aiOn() ? "Fotos e IA" : "Fotos"}</span><div class="phs" data-slot="photos"></div>
-              ${COARSE ? "" : `<p class="help">Também dá para arrastar ou colar (Ctrl+V).</p>`}
-              ${aiOn() ? `<div class="aibox" data-slot="ai"></div>` : ""}</div>
+              ${COARSE ? "" : `<p class="help">Também dá para arrastar ou colar com Ctrl+V.</p>`}
+              ${aiOn() && !F.id ? `<div class="aibox" data-slot="ai"></div>` : ""}</div>
             <div class="field"><label for="f-name">Nome</label><textarea id="f-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="200" placeholder="${bem ? "Ex.: Apartamento na praia" : cons ? "Ex.: Pasta térmica" : "Ex.: Cafeteira Nespresso Inissia"}" enterkeyhint="next">${esc(F.name)}</textarea>
               <p id="err-f-name" class="err" data-err="name" hidden></p></div>
             <div class="field"><label for="f-details">${cons ? "O que é e para que serve" : "Detalhes"}</label><textarea id="f-details" class="textarea" name="details" rows="3" maxlength="4000" placeholder="${bem ? "Endereço, modelo, ano e estado" : cons ? "Ex.: Pasta para o processador, ao trocar o cooler" : "Marca, modelo, cor, tamanho e estado"}">${esc(F.details)}</textarea></div>
@@ -7547,25 +7661,19 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         + `<button type="button" class="add" data-ed="upload">${ic(COARSE ? "image" : "upload")}Escolher fotos</button>`
         + (hasRoomPhotos ? `<button type="button" class="add" data-ed="roomphotos">${ic("images")}Fotos do cômodo</button>` : "")
         + (F.photos.length < 12 && aiOn() ? `<button type="button" class="add" data-ed="web">${ic("search")}Buscar na internet</button>` : "");
-      fitDica();
       renderAi();
     };
-    // o aviso ocupa o resto da última fileira (o número de colunas muda com a largura da janela)
-    const fitDica = () => {
-      const g = slot("photos"), d = g && $(".ph-dica", g);
-      if (!d) return;
-      const cols = getComputedStyle(g).gridTemplateColumns.split(" ").filter(Boolean).length || 1, n = g.children.length - 1;
-      d.style.gridColumn = `span ${cols - (n % cols)}`;
-    };
-    if (window.ResizeObserver) new ResizeObserver(fitDica).observe(slot("photos"));
+    // 1.186.0 (o dono: "essas opções de digitalizar ali só deve aparecer ao adicionar um novo."): o Digitalizar com IA e a Dica
+    // para a IA só no item novo (também o Duplicar); editando, a caixa nem existe. O Buscar na internet das fotos fica (usa a IA:
+    // o título continua Fotos e IA)
     const renderAi = async () => {
       const box = slot("ai");
-      if (!box) return;
+      if (!box || F.id) return;
       if (F.aiBusy) {
         box.innerHTML = `<div class="aih"><p><b>Lendo a foto…</b> Pode levar até um minuto.</p><button type="button" class="btn" disabled><span class="spin"></span>Lendo</button></div>`;
         return;
       }
-      box.hidden = !F.photos.length;  // sem foto, o aviso fica ao lado dos botões das fotos
+      box.hidden = !F.photos.length;  // sem foto, sem a caixa
       if (!F.photos.length) { box.replaceChildren(); return; }
       box.innerHTML = `<div class="aih"><p>A IA lê a primeira foto e preenche os campos.</p>
           <button type="button" class="btn" data-ed="ai">${ic("scan")}Digitalizar com IA</button></div>
@@ -7670,7 +7778,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
 
     const addFiles = async (files) => {
       const all = [...(files || [])], imgs = imageFiles(all);
-      if (imgs.length < all.length) toast(all.length - imgs.length === 1 && all.length === 1 ? "Escolha um arquivo de imagem (JPG ou PNG)." : `${plural(all.length - imgs.length, "arquivo não é imagem e ficou", "arquivos não são imagens e ficaram")} de fora.`, { error: true });
+      if (imgs.length < all.length) toast(all.length - imgs.length === 1 && all.length === 1 ? "Escolha uma foto em JPG ou PNG." : `${plural(all.length - imgs.length, "arquivo não é imagem e ficou", "arquivos não são imagens e ficaram")} de fora.`, { error: true });
       const room = 12 - F.photos.length - F.uploading;
       if (imgs.length > room) toast(room > 0 ? `Até 12 fotos por item: ${plural(imgs.length - room, "ficou de fora", "ficaram de fora")}.` : "O item já tem 12 fotos, o máximo.", { error: true });
       files = imgs.slice(0, Math.max(0, room));
@@ -7685,7 +7793,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     wireDrop(entry, form, addFiles);
 
     async function runAi() {
-      if (!F.photos.length || F.aiBusy) return;
+      if (!F.photos.length || F.aiBusy || F.id) return;
       if (!(await needAi())) return;
       F.aiBusy = true; renderAi();
       try {
@@ -7896,10 +8004,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   }
   function micError(err) {
     const n = (err && err.name) || "";
-    if (n === "NotAllowedError" || n === "SecurityError") return "O microfone está bloqueado. Permita o microfone para o Home Assistant (no navegador, no cadeado ao lado do endereço; no app do celular, nas permissões do app Home Assistant) e tente de novo.";
+    // 1.186.0 (os textos da família, «sim, pode seguir»): os mesmos dos 8 apps
+    if (n === "NotAllowedError" || n === "SecurityError") return "O microfone está bloqueado para o Home Assistant. Libere no cadeado ao lado do endereço ou, no celular, nas permissões do app.";
     if (n === "NotFoundError" || n === "OverconstrainedError") return "Não achei um microfone neste aparelho.";
     if (n === "NotReadableError") return "O microfone está sendo usado por outro app. Feche o outro e tente de novo.";
-    if (n === "NoApi") return "Este navegador não deixa usar o microfone aqui. Abra o Home Assistant pelo endereço com https (como o do Home Assistant Cloud) ou pelo app.";
+    if (n === "NoApi") return window.isSecureContext === false
+      ? "O microfone só funciona com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud."
+      : "Este navegador não deixa usar o microfone aqui.";
     return `Não consegui abrir o microfone (${(err && err.message) || n || "erro"}).`;
   }
   async function loadVoice(fresh = false) {
@@ -7917,15 +8028,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const using = v && v.ready ? `Transcreve com ${esc(v.name || v.engine)}.${v.missing ? " O escolhido não foi encontrado: usando o automático." : ""}${split}` : "";
     slot.innerHTML = `<ul class="opts"><li><div class="ot"><b><span class="status ${v && v.ready ? "ok" : "bad"}"><i></i>${v && v.ready ? "Pronto para ouvir" : v ? "Sem fala para texto" : "Verificando…"}</span></b>
         <span>${v && v.ready ? using : esc((v && v.reason) || "")}</span></div></li>
-      ${engines.length ? `<li><div class="ot"><b id="voice-stt-l">${oti("mic")}Fala para texto</b></div>
-        <div class="oa"><select class="select" data-input="voice-stt" aria-labelledby="voice-stt-l">
+      ${engines.length ? /* 1.186.0 (o dono: "campo fala para texto deve estar na largura inteira"): o nome em cima, a caixa embaixo */ `<li class="campo-li"><div class="field"><label for="voice-stt" id="voice-stt-l">${oti("mic")}Fala para texto</label><select id="voice-stt" class="select" data-input="voice-stt">
           <option value="">Automático${!sel && v.ready && innerWidth >= 384 ? `: ${esc(v.name || v.engine)}` : "" /* num celular estreito o nome não cabe na caixa: a linha de cima já diz quem transcreve */}</option>
           ${engines.map((e) => `<option value="${esc(e.id)}"${e.id === sel ? " selected" : ""}>${esc(e.name)}</option>`).join("")}
         </select></div></li>` : ""}
       <li class="oa-fim"><div class="oa"><button class="btn" data-act="voice-refresh">${ic("refresh")}Verificar de novo</button></div></li></ul>
       ${v && !v.ready ? `<div class="steps-box"><b>Como configurar</b><ol class="steps">
         <li>Com o <a class="site" href="https://www.nabucasa.com/" target="_blank" rel="noopener noreferrer">Home Assistant Cloud</a>, a fala para texto já vem pronta.</li>
-        <li>Sem ele, instale um motor de fala: o app Whisper (local, de graça) com a integração Wyoming, ou a fala para texto de uma IA como Google Gemini ou OpenAI.</li>
+        <li>Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.</li>
         <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li></ol></div>` : ""}`;
   }
   const voiceReady = () => aiOn() && !!(S.voice && S.voice.ready); // com Usar IA desligada, o Falar some junto
@@ -8097,7 +8207,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <button type="button" class="btn icon chat-q" data-quick aria-label="Perguntas prontas" title="Perguntas prontas" aria-expanded="false" hidden>${ic("spark")}<span class="cb-n">Perguntas prontas</span></button>
             <span data-slot="pri"></span></div>
         </form></div>`,
-      onClose: () => { if (rec) { rec.cancel(); rec = null; } },
+      onClose: () => { if (rec) { rec.cancel(); rec = null; } document.removeEventListener("keydown", f3); },
       // ouvindo, ou com o menu do clipe (ou as perguntas prontas) aberto, o Voltar só para o microfone ou fecha o menu ("se
       // cliquei no botão anexos e clico em voltar, ele deve fechar a parte de anexos e não sair da tela"); ovSync
       over: () => !!rec || U.menu || !!(CHAT.msgs.length && (U.quick || U.ed)),
@@ -8107,6 +8217,16 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         redraw();
       },
     });
+    // 1.186.0 (o dono: "se eu aperto f3 ele abre o conversa, mas quando aperto f3 de novo ele não fecha a conversa, ajustar,
+    // para todos os apps"): o teclas.js (igual em todos os apps) abre pelo Conversar e, com uma janela aberta, deixa a tecla
+    // passar; aqui, com a Conversa por cima, o F3 fecha pelo mesmo caminho do X dela
+    function f3(e) {
+      if (e.key !== "F3" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.defaultPrevented) return;
+      if (stack[stack.length - 1] !== entry || (window.__selectSheet && window.__selectSheet.isOpen())) return;
+      e.preventDefault();
+      requestClose(entry, { force: true });
+    }
+    document.addEventListener("keydown", f3);
     const dlg = entry.dlg, box = $('[data-slot="msgs"]', dlg), form = $("[data-chat]", dlg), ta = form.t, extra = $('[data-slot="extra"]', dlg);
     const quickBlock = () => {
       const ed = U.ed;
@@ -8186,7 +8306,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const pdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
         try {
           if (pdf) {
-            if (f.size > 15 * 1024 * 1024) throw new Error("Arquivo grande demais (até 15 MB).");
+            if (f.size > 15 * 1024 * 1024) throw new Error("O arquivo passa de 15 MB, o máximo para anexar.");
             U.files.push({ nome: f.name || "arquivo.pdf", pdf: true, b64: "data:application/pdf;base64," + await b64(f) });
             continue;
           }
@@ -8293,7 +8413,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   // ------------------------------------------------------------------ catalogar foto com IA (vários itens); também a revisão do Falar
   async function openCatalog({ room = null, file = null, voice = false } = {}) {
     if (!D.rooms.length) { toast("Crie um cômodo antes."); openRoomNew(); return; }
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."); return; }
+    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
     if (!voice && !(await needAi())) return;
     const zonesUse = zonesOn();
     const useAi = voice ? !!(await aiStatus()).ready : true; // IA ligada mas sem entidade que responda: o app separa sozinho
@@ -8334,6 +8454,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const heardBox = () => (C.heard ? `<p class="heard">${ic("mic", "sm")}<span>“${esc(C.heard)}”</span></p>` : "");
 
     function render() {
+      // 1.186.0 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"): o Falar e o Transcrevendo… depois
+      // dele, passos da janela larga de catalogar, até 440 px no computador (o .falar); nos outros passos, a largura de sempre
+      dlg.classList.toggle("falar", C.voice && (C.step === "voice" || C.step === "transcribing"));
       if (C.step === "voice") {
         const on = C.rec === "on";
         body.innerHTML = `<div class="voice${on ? " on" : ""}">
@@ -8359,7 +8482,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
                 ${CAMERA ? `<button type="button" class="add" style="aspect-ratio:4/3" data-ct="camera">${ic("camera", "lg")}Tirar foto</button>` : ""}
                 <button type="button" class="add" style="aspect-ratio:4/3" data-ct="upload">${ic(COARSE ? "image" : "upload", "lg")}Escolher fotos</button>
                 ${hasRoomPhotos ? `<button type="button" class="add" style="aspect-ratio:4/3" data-ct="roomphoto">${ic("images", "lg")}Foto do cômodo</button>` : ""}`}
-              </div>${COARSE ? "" : `<p class="help" style="margin:0">Também dá para arrastar ou colar (Ctrl+V).</p>`}`}
+              </div>${COARSE ? "" : `<p class="help" style="margin:0">Também dá para arrastar ou colar com Ctrl+V.</p>`}`}
           ${/* 1.138.0 (o dono: a Zona embaixo do Cômodo, "e claro, deve ter opção de retrair"): um campo embaixo do outro; a Zona,
             filho do .form, fecha pelo título como os outros (o iconesCampos) */ ""}
           ${roomField(C.room, ["", "A IA escolhe"])}
@@ -8417,7 +8540,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     }
     const setFile = async (files) => {
       const f = imageFiles(files)[0];
-      if (!f) { if ((files || []).length) toast("Escolha um arquivo de imagem (JPG ou PNG).", { error: true }); return; }
+      if (!f) { if ((files || []).length) toast("Escolha uma foto em JPG ou PNG.", { error: true }); return; }
       C.uploading = true; C.file = null; C.step = "photo"; render();
       try { C.file = await uploadPhoto(f); C.step = "ready"; } catch (e) { fail(e); }
       finally { C.uploading = false; if (document.contains(dlg)) render(); }
@@ -8608,7 +8731,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         <div class="vimg"><img src="${esc(src(p.file, "photos"))}" alt="${esc(p.label || "")}" decoding="async" fetchpriority="high" draggable="false">
           ${photos.length > 1 ? `<button type="button" class="btn icon vnav prev" data-v="prev" aria-label="Foto anterior">${ic("back")}</button><button type="button" class="btn icon vnav next" data-v="next" aria-label="Próxima foto">${ic("chev")}</button>` : ""}</div>
         <div class="vside">
-          ${room ? `<div class="field"><label for="v-label" style="color:#c9cfd5">Legenda</label><input id="v-label" class="input" data-v-label value="${esc(p.label || "")}" placeholder="Ex.: Estante do lado da janela" style="background:#0f1113;color:#eef0f2;border-color:#3e464e"></div>` : ""}
+          ${room ? `<div class="field"><label for="v-label">Legenda</label><input id="v-label" class="input" data-v-label value="${esc(p.label || "")}" placeholder="Ex.: Estante do lado da janela"></div>` : ""}
           <div><h3>${its.length ? plural(its.length, "item nesta foto", "itens nesta foto") : "Nenhum item usa esta foto"}</h3>
             ${its.length ? `<ul class="vlist">${its.map((it) => `<li><a href="#/i/${encodeURIComponent(it.id)}" data-v="item"><span>${esc(it.name)}</span><span class="v">${money(vl(it))}</span></a></li>`).join("")}</ul>` : ""}</div>
           ${room ? `<div class="vacts">
@@ -8753,7 +8876,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const addFiles = async (files) => {
       const all = [...(files || [])];
       files = imageFiles(all);
-      if (files.length < all.length) toast(all.length === 1 ? "Escolha um arquivo de imagem (JPG ou PNG)." : `${plural(all.length - files.length, "arquivo não é imagem e ficou", "arquivos não são imagens e ficaram")} de fora.`, { error: true });
+      if (files.length < all.length) toast(all.length === 1 ? "Escolha uma foto em JPG ou PNG." : `${plural(all.length - files.length, "arquivo não é imagem e ficou", "arquivos não são imagens e ficaram")} de fora.`, { error: true });
       if (!files.length) return;
       R.uploading += files.length; R.dirty = true; renderPhotos();
       for (const f of files) {
@@ -8933,7 +9056,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (base.name === "rooms" && itensOn()) { openRoomNew(); return; }
     if (base.name === "cats") { openCatName(null, itensOn() || bensOn() ? "" : "consumiveis"); return; }
     if (base.name === "vendas") { openVendaEscolher(); return; } // 1.123.0: em Vendas, pôr um item à venda
-    if (base.name === "amados") { if (amadosVer() === "odiei") openOdiar(); else openEditor({ room: consId() }); return; } // 1.178.0
+    if (base.name === "amados") { openOdiar(amadosVer() === "odiei" ? "odiados" : "amados"); return; } // 1.178.0; 1.186.0: nos Amados, o Amar
     if (addMenuOpening) return;
     // com o Falar, a linha diz quem separa os itens: a IA, se houver uma pronta, ou o app (o mesmo teste do openCatalog)
     let st = null;
@@ -9005,10 +9128,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     try {
       const b = await API.get("api/backups");
       list = (b.backups || []).slice(0, 10);
-      slot.innerHTML = b.available === false ? '<p class="muted" style="margin:0">A pasta share não está disponível.</p>'
+      slot.innerHTML = b.available === false ? `<p class="muted" style="margin:0">${esc(SEM_SHARE)}</p>`
         : list.length ? `<ul class="opts bk-lista">${list.map((x, i) => `<li><div class="ot"><b>${esc(shortDateTime(x.date))}</b><span title="${esc(x.name)}">${esc(fmtSize(x.size))} · ${esc(x.name)}</span></div>
           <div class="oa"><button type="button" class="btn sm" data-bk="${i}">${ic("history", "sm")}Restaurar</button></div></li>`).join("")}</ul>`
-          : '<p class="muted" style="margin:0">Ainda não há backups.</p>';
+          : '<p class="muted" style="margin:0">Nenhum backup. Toque em Criar backup.</p>';
     } catch (e) { slot.innerHTML = `<p class="muted" style="margin:0">${esc(e.message)}</p>`; }
     entry.dlg.addEventListener("click", async (e) => {
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
@@ -9030,7 +9153,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       slot.innerHTML = list.length ? `<ul class="opts versions">${list.map((v, i) => `<li><div class="ot"><b>${esc(dateTime(v.date))}</b>
           <span>${esc(ago(v.date))}${v.items != null ? ` · ${esc(plural(v.items, "item", "itens"))}` : ""} · ${esc(VERSION_WHY[v.reason] || "automática")}</span></div>
           <div class="oa"><button type="button" class="btn sm" data-ver="${i}">${ic("history", "sm")}Restaurar</button></div></li>`).join("")}</ul>`
-        : `<p class="muted" style="margin:0">Ainda não há versões anteriores.</p>`;
+        : `<p class="muted" style="margin:0">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>`;
     } catch (e) { slot.innerHTML = `<p class="muted" style="margin:0">${esc(e.message)}</p>`; }
     entry.dlg.addEventListener("click", async (e) => {
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
@@ -9050,7 +9173,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   async function importFiles(files) {
     files = files.filter(Boolean).sort((a, b) => (a.name || "").localeCompare(b.name || "", "pt-BR", { numeric: true }));
     const bad = files.find((f) => !(/\.(zip|json)$/i.test(f.name || "") || /zip|json/.test(f.type || "")));
-    if (bad) { fail(new Error(`${bad.name || "Um dos arquivos"} não é um backup .zip nem um .json exportado pelo app.`)); return; }
+    // 1.186.0: o texto da família; com vários arquivos, o nome do que não serve no lugar do «Este arquivo»
+    if (bad) { fail(new Error(files.length > 1 ? NAO_E_BACKUP.replace("Este arquivo", bad.name || "Um dos arquivos") : NAO_E_BACKUP)); return; }
     const many = files.length > 1;
     const total = files.reduce((n, f) => n + f.size, 0) || 1;
     let cancelled = false, done = false, uid = null, lock = null;
@@ -9265,13 +9389,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-manual": if (item) searchItemManual(item, b.dataset.novo === "1"); break;
       case "item-manual-guardar": if (item) guardarManual(item, false); break;
       case "item-manual-tirar": if (item) guardarManual(item, true); break;
-      case "busca-modo": if (b.getAttribute("aria-pressed") !== "true") saveBusca(() => API.put("api/settings", { busca: b.dataset.v }), (x) => BUSCA_TXT[x.escolha]); break;
-      case "busca-chave-salvar": salvarChave(); break;
-      case "busca-chave-apagar": {
-        confirmBox({ title: "Apagar a chave do Gemini?", body: "A busca com fonte fica desligada até você colar outra.", ok: "Apagar", danger: true })
-          .then((ok) => { if (ok) saveBusca(() => API.del("api/busca/chave"), () => "Chave do Gemini apagada"); });
+      case "recall-pessoa": toggleRecallPessoa(b.dataset.id); break;
+      case "recall-notify-test":
+        b.disabled = true;
+        API.post("api/recall/notify-test", { who: "eu" }).then(() => toast("Aviso enviado para o seu celular."), fail).finally(() => { b.disabled = !!newsTestWhy(); });
         break;
-      }
       case "item-par": if (item) avaliarItem(item); break;
       case "item-merc": if (item) searchItemMerc(item); break;
       case "item-rec-del": if (item) dismissRec(item); break;
@@ -9325,6 +9447,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "cons-filtro": LS.set("cons-filtro", b.dataset.v); renderView(false); break; // 1.155.0
       case "amados-ver": setAmadosVer(b.dataset.v); break; // 1.178.0; 1.179.0: as abas
       case "odiar-nova": openOdiar(); break;
+      case "amar-nova": openOdiar("amados"); break; // 1.186.0
+      case "gosto-tirar": if (item && gostoDe(item)) mudarGosto(item, "", { aviso: `${item.name} saiu dos ${gostoDe(item).v === "amei" ? "amados" : "odiados"}` }); break; // 1.186.0
       case "odiado-tirar": tirarOdiado(b.dataset.id, b.dataset.lista === "amados" ? "amados" : "odiados"); break; // 1.179.3: e os amados
       case "linha-amei": if (item) mudarGosto(item, (gostoDe(item) || {}).v === "amei" ? "" : "amei"); break; // 1.178.0
       case "item-gosto": if (item) mudarGosto(item, (gostoDe(item) || {}).v === b.dataset.v ? "" : b.dataset.v, { perguntar: true }); break;
@@ -9504,16 +9628,27 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       } catch (er) { fail(er); t.disabled = false; }
     }
     else if (k === "ai-search") {
-      try { await API.put("api/settings", { ai_search: t.value }); S.settings.ai_search = t.value; aiCache.at = 0; toast("IA para pesquisar na internet atualizada"); }
+      try { await API.put("api/settings", { ai_search: t.value }); S.settings.ai_search = t.value; aiCache.at = 0; const slot = $('#view [data-slot="ai-panel"]'); if (slot) renderAiPanel(slot, await aiStatus(true)); toast("IA para pesquisar na internet atualizada"); }
       catch (er) { fail(er); }
     }
     else if (k === "news-every") saveNews({ news_every: +t.value }, `Conferir a cada ${+t.value} dias`);
-    else if (k === "recall-on") saveBusca(() => API.put("api/settings", { recall_mensal: t.checked }), (x) => (x.recall_mensal ? "Conferir recalls todo mês ligado" : "Conferir recalls todo mês desligado"));
+    else if (k === "busca-on") saveBusca(() => API.put("api/settings", { busca: t.checked ? "correria" : "desligado" }), (x) => (x.modo === "correria" ? "Busca com fonte ligada" : "Busca com fonte desligada"));
+    // 1.186.0: a conferência de recall, como o Conferir sozinho das Novidades (ligada, a cada 30 dias)
+    else if (k === "recall-on") saveBusca(() => API.put("api/settings", { recall_every: t.checked ? 30 : 0 }), (x) => (x.recall_every ? `Conferir recalls sozinho: a cada ${x.recall_every} dias, às ${x.recall_hora}` : "Conferir recalls sozinho desligado"));
+    else if (k === "recall-every") saveBusca(() => API.put("api/settings", { recall_every: +t.value }), (x) => `Conferir recalls a cada ${x.recall_every} dias`);
+    else if (k === "recall-hora") saveBusca(() => API.put("api/settings", { recall_hora: t.value }), (x) => `Conferir recalls às ${x.recall_hora}`);
+    else if (k === "recall-aviso") {
+      // ligou o aviso sem ninguém escolhido: começa com quem está usando o app (como o das Novidades)
+      if (t.checked) await loadPeople();
+      const me = (newsPeople || []).find((x) => x.eu), patch = { recall_aviso: t.checked };
+      if (t.checked && !((S.busca && S.busca.recall_para) || []).length && me) patch.recall_para = [me.id];
+      saveBusca(() => API.put("api/settings", patch), (x) => (x.recall_aviso ? "Aviso no celular ligado" : "Aviso no celular desligado"));
+    }
     else if (k === "recall-max") saveBusca(() => API.put("api/settings", { recall_max: +t.value }), (x) => `Até ${x.recall_max} itens por mês`);
     else if (k === "news-hora") saveNews({ news_hora: t.value }, `Conferir às ${t.value}`);
     else if (k === "app-considerar") considerarApp(t);
-    else if (k === "news-pc") { if (await saveNews({ news_pc: t.checked }, t.checked ? "Apps do computador nas novidades" : "Apps do computador desligados") && t.checked) loadAppsDet(); }
-    else if (k === "news-apps") { if (await saveNews({ news_apps: t.checked }, t.checked ? "Apps do celular nas novidades" : "Apps do celular desligados") && t.checked) loadAppsDet(); }
+    else if (k === "news-pc") { if (await saveNews({ news_pc: t.checked }, t.checked ? "Apps do computador ligados" : "Apps do computador desligados") && t.checked) loadAppsDet(); }
+    else if (k === "news-apps") { if (await saveNews({ news_apps: t.checked }, t.checked ? "Apps do celular ligados" : "Apps do celular desligados") && t.checked) loadAppsDet(); }
     else if (k === "news-auto") saveNews({ news_every: t.checked ? 7 : 0 }, t.checked ? `Conferir sozinho: a cada 7 dias, às ${S.settings.news_hora || "10:00"}` : "Conferir sozinho desligado");
     else if (k === "news-aviso") {
       // ligou o aviso sem ninguém escolhido: começa com quem está usando o app (como no GerencIA)
@@ -9547,10 +9682,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       } catch (er) { t.checked = !on; fail(er); }
       finally { t.disabled = false; }
     }
-  });
-  // 1.183.0: o Enter na chave do Gemini salva
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.isComposing && e.target.matches && e.target.matches("[data-busca-chave]")) { e.preventDefault(); salvarChave(); }
   });
   // 1.53.0: a text of one line in a box that shows all of it (textarea.grow): Enter doesn't break the line; inside a form
   // it sends the form, as the field of one line did (a field with its own Enter, like the hint for the AI, goes first)
@@ -9648,7 +9779,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (r) nav(`#/c/${encodeURIComponent(r.id)}`);
     }
     // 1.128.0: as telas da barra lateral (a aba nova do botão do meio do mouse): o resto do endereço é a rota da tela
-    else if (/^\/(c\/[^/]+|[a-z]+(\/[a-z]+)?)$/.test(p)) nav(`#${p}`);
+    // 1.186.0: a página de um item (/i/<id>, o aviso de um recall)
+    else if (/^\/([ci]\/[^/]+|[a-z]+(\/[a-z]+)?)$/.test(p)) nav(`#${p}`);
   }
   if (window.INV_TESTE === true) window.__haOpen = haOpen; // só nos testes
   if (window.parent !== window && !PREVIEW && !JANELA) { // 1.141.0: na janela do CorrerIA, o caminho é dele
@@ -9709,7 +9841,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // Mais › Vendas (a escolha do item, depois o preço)
     venda: ["#/vendas", () => itensOn() || bensOn(), () => openVendaEscolher()],
     // 1.179.1 (o dono: "Tirar app do computador aqui do menu"): sem o app_pc da 1.176.0
+    // 1.186.0 (o dono: "no correria no adicionar do inventaria ter a opção de adicionar amados e adicionar odiados"): o Amar e o
+    // Odiar marca ou produto, com a mesma condição da tela Amados e odiados (os consumíveis ligados)
+    amado: ["#/amados", consOn, () => { abaAmados("amei"); openOdiar("amados"); }],
+    odiado: ["#/amados", consOn, () => { abaAmados("odiei"); openOdiar("odiados"); }],
   };
+  // a tela de trás (o /novo/amado sem a janela) na aba certa
+  function abaAmados(k) { if (amadosVer() !== k) { LS.set("amados-ver", k); if (base.name === "amados") renderView(false); } }
   const novoDe = (t) => (Object.prototype.hasOwnProperty.call(NOVOS_JANELA, t) && NOVOS_JANELA[t][1]() ? NOVOS_JANELA[t] : null);
   const JAN = { tipo: JANELA ? new URLSearchParams(location.search).get("novo") || "" : "", aberta: false, salvo: null, vistos: new Set() };
   // 1.179.0: o Adicionar e abrir outro na janela do CorrerIA: cada um gravado avisa o adicionado (a janela fica); o que já

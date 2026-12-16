@@ -252,7 +252,7 @@ async def body(r, p):
     await r.shot(pg, "lista-pc", full_page=True)
     await ctx.close()
 
-    # -- Usar bens desligado (Mais > Configurações > Opções): os bens somem de tudo, sem apagar
+    # -- Usar bens desligado (Mais › Configurações › Opções): os bens somem de tudo, sem apagar
     ctx, pg = await r.page(b, "cel", "dark", accent="turquesa")
     await r.open(pg, "#/config/opcoes", "#p-tipos")
     r.check(await pg.is_checked('[data-input="bens-on"]'), "Usar bens vem ligado")

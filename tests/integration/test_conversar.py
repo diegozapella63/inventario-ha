@@ -50,7 +50,7 @@ class SemHomeAssistant(ServerCase):
     def test_503(self):
         st, _, out = self.app.request("POST", "api/chat", {"messages": conversa("oi")})
         self.assertEqual(st, 503)
-        self.assertIn("API do Home Assistant", out["error"])
+        self.assertIn("não consegue falar com o Home Assistant", out["error"])
 
 
 class ComHomeAssistant(unittest.TestCase):
@@ -101,7 +101,7 @@ class ComHomeAssistant(unittest.TestCase):
         self.ha.ai_error = (429, "RESOURCE_EXHAUSTED: quota")
         st, _, out = self.app.request("POST", "api/chat", {"messages": conversa("oi")})
         self.assertEqual(st, 502)
-        self.assertIn("cota da IA acabou", out["error"])
+        self.assertIn("limite da IA acabou", out["error"])
 
     def test_resposta_vem_em_json(self):
         self.ha.ai_reply = lambda kind, payload: "Linha 1\n- item"

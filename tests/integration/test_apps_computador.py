@@ -5,7 +5,7 @@ import unittest
 
 from _boot import AppServer
 
-DESLIGADOS = "Os apps do computador estão desligados. Para usar, ligue em Mais > Configurações > Opções."
+DESLIGADOS = "Os apps do computador estão desligados. Para usar, ligue em Mais › Configurações › Opções."
 
 
 class Computador(unittest.TestCase):

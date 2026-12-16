@@ -1,4 +1,4 @@
-"""1.78.0: os três tipos do inventário, cada um com a sua chave (Mais > Configurações > Opções > Inventário): Usar itens
+"""1.78.0: os três tipos do inventário, cada um com a sua chave (Mais › Configurações › Opções > Inventário): Usar itens
 da casa, Usar bens e Usar consumíveis (pelo menos um ligado; desligar não apaga). Os Consumíveis (pasta térmica, creme de
 massagem): a área criada com o primeiro, a tela por categoria com a quantidade em destaque, "O que é e para que serve" no
 lugar dos detalhes, a leitura por IA, fora do patrimônio, dos gráficos, do relatório e dos outros apps. Com os três

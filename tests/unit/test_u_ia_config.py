@@ -233,7 +233,7 @@ class Opcoes(UnitBase):
 
     def test_need_ai_on_com_ia_desligada_diz_onde_ligar(self):
         self.store.settings["ai"] = False
-        self.assertApiError(409, S.need_ai_on, msg_part="ligue em Mais > Configurações > Integrações")
+        self.assertApiError(409, S.need_ai_on, msg_part="ligue em Mais › Configurações › Integrações")
 
     def test_need_ai_on_ligada_ou_sem_opcao_gravada_passa(self):
         self.assertIsNone(S.need_ai_on())
@@ -346,7 +346,7 @@ class LeituraDeFoto(ComHA):
 
     def test_sem_pasta_media_da_500_sem_chamar_a_ia(self):
         with mock.patch.object(S, "MEDIA_ROOT", os.path.join(S.DATA_DIR, "nao-existe")):
-            self.assertApiError(500, S.ai_identify, {"file": "sala-1.jpg"}, msg_part="pasta media")
+            self.assertApiError(500, S.ai_identify, {"file": "sala-1.jpg"}, msg_part="pasta de mídia")
         self.assertEqual(self.pedidos_ia(), [])
 
     def test_erro_comum_do_home_assistant_registra_erro(self):

@@ -9,7 +9,7 @@ import unittest
 
 from _boot import AppServer, FakeHA
 
-DESLIGADAS = "As novidades estão desligadas. Para usar, ligue em Mais > Configurações > Opções."
+DESLIGADAS = "As novidades estão desligadas. Para usar, ligue em Mais › Configurações › Opções."
 PHONE = "mobile_app_celular_da_ana"  # o celular ligado à Ana no Home Assistant de mentira
 ANA = "person.ana"
 
@@ -87,10 +87,10 @@ class Ajustes(unittest.TestCase):
         self.assertEqual(self.app.ok("POST", "api/news/notify-test", {"who": "eu"}, headers={"X-Remote-User-Id": "u-ana"}), {"ok": True, "sent": 1})
         self.assertEqual(len(self.ha.calls("POST", f"/core/api/services/notify/{PHONE}")), n + 1, "no celular de quem está na tela (Ana)")
         st, _, out = self.app.request("POST", "api/news/notify-test", {"who": "eu"}, headers={"X-Remote-User-Id": "u-beto"})
-        self.assertEqual((st, out["error"]), (400, "Sem celular ligado a Beto no Home Assistant (Configurações > Pessoas)."))
+        self.assertEqual((st, out["error"]), (400, "Sem celular ligado a Beto no Home Assistant (Configurações › Pessoas)."))
         for h in ({"X-Remote-User-Id": "u-ninguem"}, {}):
             st, _, out = self.app.request("POST", "api/news/notify-test", {"who": "eu"}, headers=h)
-            self.assertEqual((st, out["error"]), (400, "Você não está entre as pessoas do Home Assistant (Configurações > Pessoas)."))
+            self.assertEqual((st, out["error"]), (400, "Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas)."))
 
     def test_testar_o_aviso(self):
         n = len(self.ha.calls("POST", "/core/api/services/notify/"))
@@ -104,7 +104,7 @@ class Ajustes(unittest.TestCase):
     def test_testar_sem_destino_recusa(self):
         self.erro("POST", "api/news/notify-test", {}, 400, "Escolha quem avisar.")
         self.erro("POST", "api/news/notify-test", {"who": PHONE}, 400, "Escolha quem avisar.")
-        self.erro("POST", "api/news/notify-test", {"who": "person.beto"}, 400, "Sem celular ligado a Beto no Home Assistant (Configurações > Pessoas).")
+        self.erro("POST", "api/news/notify-test", {"who": "person.beto"}, 400, "Sem celular ligado a Beto no Home Assistant (Configurações › Pessoas).")
 
     def test_testar_com_o_escolhido(self):
         self.app.ok("PUT", "api/settings", {"news_notify": ANA})

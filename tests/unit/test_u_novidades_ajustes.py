@@ -1,4 +1,4 @@
-"""Ajustes das novidades (Mais > Configurações > Opções): ligar e desligar, conferir sozinho de tempos em tempos e o aviso
+"""Ajustes das novidades (Mais › Configurações › Opções): ligar e desligar, conferir sozinho de tempos em tempos e o aviso
 no celular ("Novidades em 3 itens. Toque para abrir.", que abre o app em Novidades)."""
 import time
 import unittest
@@ -22,7 +22,7 @@ class Ligar(UnitBase):
         with self.assertRaises(server.ApiError) as e:
             server.need_news_on()
         self.assertEqual(e.exception.status, 409)
-        self.assertIn("Mais > Configurações > Opções", e.exception.msg)
+        self.assertIn("Mais › Configurações › Opções", e.exception.msg)
 
     def test_ia_desligada_recusa_antes(self):
         self.store.settings["ai"] = False
@@ -95,7 +95,7 @@ class Pessoas(UnitBase):
         self.assertEqual(server.news_phones("person.ana"), ["mobile_app_celular_da_ana"])
         with self.assertRaises(server.ApiError) as e:
             server.news_phones("person.beto")
-        self.assertEqual(e.exception.msg, "Sem celular ligado a Beto no Home Assistant (Configurações > Pessoas).")
+        self.assertEqual(e.exception.msg, "Sem celular ligado a Beto no Home Assistant (Configurações › Pessoas).")
         with self.assertRaises(server.ApiError) as e:
             server.news_phones("person.zeca")
         self.assertIn("não está mais no Home Assistant", e.exception.msg)
@@ -359,7 +359,7 @@ class QuemRecebe(UnitBase):
         self.store.settings["news_para"] = ["person.beto"]
         with self.assertRaises(server.ApiError) as e:
             server.send_news_notice(2)
-        self.assertEqual(e.exception.msg, "Ninguém escolhido tem celular ligado no Home Assistant (Configurações > Pessoas).")
+        self.assertEqual(e.exception.msg, "Ninguém escolhido tem celular ligado no Home Assistant (Configurações › Pessoas).")
         self.store.settings["news_para"] = []
         with self.assertRaises(server.ApiError) as e:
             server.send_news_notice(2)

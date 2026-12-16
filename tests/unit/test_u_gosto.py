@@ -360,6 +360,37 @@ class DeFora(Base):
         self.assertEqual((v["id"], v["at"], v["by"]), (a["id"], a["at"], "EconomIA"), "o Desfazer volta igual")
         self.assertTrue(any(m == "DELETE" and "amados" in p.pattern for m, p, _ in S.ROUTES))
 
+    def test_amar_pela_tela(self):
+        # 1.186.0 (o dono: "lá em cima deve aparecer adicionar amados igual aparece no adicionar odiados"): o Amar marca ou
+        # produto manda só {tipo, nome, porque}: o servidor põe o id, o quando e o quem (a pessoa da tela)
+        h = mock.Mock()
+        h.user.return_value = "Ana"
+        with mock.patch.object(S, "STORE", self.store):
+            h.read_body.return_value = {"tipo": "marca", "nome": "  Aurora ", "porque": "rende  muito"}
+            S.r_amado_add(h, {})
+            a = h.send_json.call_args[0][0]["amado"]
+            self.assertEqual((a["tipo"], a["nome"], a["por"], a["by"]), ("marca", "Aurora", "rende muito", "Ana"))
+            self.assertTrue(a["id"].startswith("am-") and a["at"])
+            self.assertEqual(h.send_json.call_args[0][0]["rev"], self.store.data["rev"])
+            # o nome vazio é recusado; o mesmo tipo e nome não repete (só troca o porquê), como nos odiados
+            for vazio in ("", "   "):
+                h.read_body.return_value = {"tipo": "marca", "nome": vazio}
+                with self.assertRaises(S.ApiError) as cm:
+                    S.r_amado_add(h, {})
+                self.assertEqual(cm.exception.status, 400)
+                self.assertIn("nome", cm.exception.msg)
+            h.user.return_value = "Beto"
+            h.read_body.return_value = {"tipo": "marca", "nome": "AURORA", "porque": "cheiro bom"}
+            S.r_amado_add(h, {})
+            de_novo = h.send_json.call_args[0][0]["amado"]
+            self.assertEqual((de_novo["id"], de_novo["por"], de_novo["by"]), (a["id"], "cheiro bom", "Ana"))
+            h.read_body.return_value = {"tipo": "produto", "nome": "Aurora"}
+            S.r_amado_add(h, {})
+            self.assertEqual([(x["tipo"], x["nome"]) for x in self.store.amados()], [("marca", "Aurora"), ("produto", "Aurora")], "o produto com o mesmo nome é outro")
+            # e vai ao EconomIA, para o Escolher a marca
+            S.r_integracao_consumiveis(h, {})
+            self.assertEqual(h.send_json.call_args[0][0]["amados"], [{"tipo": "marca", "nome": "Aurora", "porque": "cheiro bom"}, {"tipo": "produto", "nome": "Aurora"}])
+
     def test_limpos_ao_carregar_no_comecar_do_zero_e_na_ia(self):
         data = {"rooms": [], "items": [], "rev": 1, "amados": [{"id": "am-1", "tipo": "produto", "nome": "Leite"}, "x"]}
         self.assertEqual(self.store.check_inventory(data)["amados"], [{"id": "am-1", "tipo": "produto", "nome": "Leite"}])

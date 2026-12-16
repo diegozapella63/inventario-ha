@@ -1,5 +1,37 @@
 # Mudanças
 
+## 1.186.0
+
+- **Uso da IA**: os **Últimos pedidos** ficam no fim do cartão, depois das notas, iguais aos do CorrerIA (a seta e o relógio). Abertos, continuam abertos quando você toca num dia.
+- **Uso da IA**: com a IA pelo CorrerIA, só a nota do CorrerIA. A nota do Gemini, do Claude ou da OpenAI aparece só para a IA que o app usa pelo Home Assistant.
+- **Uso da IA** com as palavras novas: «chamada» virou «pedido» e «cota» virou «limite» («1 recusado pelo limite»). O sensor da IA nas **Sensores no Home Assistant** também.
+- **Falar**: no computador, a janela é pequena (até 440 px), no meio, também o **Transcrevendo…** depois dela; a de conferir os itens fica com a largura de sempre. No celular, nada muda.
+- **F3**: com a Conversa aberta, o F3 fecha a Conversa.
+- As listas dentro de um cartão (**Arquivados**, **Vendidos**, **Apps detectados**, **Seus apps**…) com o mesmo jeito dos **Últimos pedidos**, na cor do app.
+- Textos mais curtos em Configurações: Uso da IA, Memória da IA, Falar, Usar IA, CorrerIA, Sensores no Home Assistant, Versões anteriores e Começar do zero. Saíram a nota «O consumo exato fica no painel do provedor da IA» e, na Nova tarefa no ResolvIA, o aviso «Guardado no ResolvIA: a lista não aceita data.».
+- **IA** e **Falar** (Configurações › Integrações): **Para conversar**, **Para ler fotos e PDFs**, **Para pesquisar na internet** e **Fala para texto** com o nome em cima e a caixa embaixo, na largura toda, como nos outros apps. Embaixo da de pesquisar fica uma linha só; os passos de cada IA estão na Documentação.
+- **Manual e recall** (o cartão que se chamava **Busca com fonte (Gemini)**): a chave **Usar a busca com fonte** no lugar das três escolhas. A busca é só pelo CorrerIA; sem ele, a chave fica desligada e diz o que ligar. A chave própria do Gemini não é mais usada: ao atualizar, quem a usava passa ao CorrerIA (ou fica com a busca desligada) e ela é apagada.
+- **Conferir recalls sozinho** no lugar do **Conferir recalls todo mês**, como nas Novidades: **Horário**, **A cada** e **Até**; com **Avisar no celular**, **Quem recebe** e **Testar no meu celular**. O aviso vem só para recall novo, com o nome do item, e abre a ficha; o item que as Novidades já avisaram não recebe outro. Quem tinha o de todo mês ligado passa a cada 30 dias, às 10:00.
+- **Quem recebe**: no celular, o nome de quem está **sem celular** aparece inteiro.
+- **Adicionar**: o botão laranja do alto se chama sempre **Adicionar**, em todas as telas, e faz o mesmo de antes (em Cômodos, cria um cômodo; em Categorias, uma categoria; em Vendas, põe à venda). Passando o mouse, ele diz o que cria.
+- **Amados e odiados**: as marcas e os produtos em dois cartões, **Marcas** e **Produtos**, cada um com o ícone e quantos são («1 odiada», «2 odiados»), nos Amados e nos Odiados. A linha mostra o nome, «pelo EconomIA» quando veio de lá e o porquê.
+- **Amados e odiados**: o **Amar marca ou produto**, como o Odiar: na aba Amados, o **Adicionar** do alto (no celular, o **+**) pede o tipo, o nome e o porquê.
+- **Amados e odiados**: a lista vazia de marcas ou de produtos só diz que está vazia; o **Odiar marca ou produto** fica no **Adicionar** do alto (no celular, o **+**).
+- **Amados e odiados**: a linha de um consumível amado ou odiado sem a coluna do estoque, com a lixeira para tirar dos amados ou dos odiados (com o **Desfazer**). Tocar na linha ainda abre a ficha.
+- **Adicionar pelo CorrerIA**: também **Marca ou produto amado** e **Marca ou produto odiado** (com os consumíveis ligados), que abrem o Amar e o Odiar daqui.
+- **Editar** um item: o **Digitalizar com IA** fica só ao adicionar um item novo.
+- **Anexos**: saiu o aviso «O arquivo pode ter o número de série; o app não lê nem guarda esse número.», da ficha e do **Editar**.
+- **Anexos**: numa janela larga, os botões de cada anexo ficam à direita, na linha do nome; numa média, em duas colunas embaixo do nome; no celular, como antes.
+- **Adicionar arquivo**, **Nova tarefa** e **Nova folha**: na cor de um botão normal, com o **+**, na largura da seção.
+- **Foto grande** (o visor das fotos do cômodo e do item): no tema claro e no escuro, com as cores do resto do app.
+- **Uso da IA** na ordem do CorrerIA: os números e o gráfico; **Em 7 dias**, com os tipos de uso; com pedidos pelo CorrerIA, **Custo pelo CorrerIA**, com o custo de hoje, dos 7 dias e do mês e a lista do mês por tipo (o valor e os tokens); as notas; e, no fim, os **Últimos pedidos**. Menos de 1 centavo aparece como «US$ 0».
+- Textos revistos, iguais aos dos outros apps: os erros de **Importar** e de backup dizem o que houve e o que fazer; também os do microfone, da câmera, do Whisper, da IA pelo CorrerIA e do limite da IA («O limite da IA acabou por agora»). Os caminhos usam › (Mais › Configurações › Opções).
+- **IA**: «Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.» Os passos para ligar uma IA no Home Assistant e o da busca na internet, mais curtos.
+- **Novidades**, **Apps do celular**, **Apps do computador**, **Buscar recursos** e **Avaliar consumíveis**: frases mais curtas embaixo das chaves e dos botões.
+- **Sobre**: o CorrerIA diz «Pergunte e peça a qualquer app, na Conversa ou no WhatsApp.»
+- O **InventarIA** no rodapé do Mais com o «IA» na cor do app, como no alto.
+- Textos iguais aos dos outros apps: as notas do **Uso da IA** («Gemini: veja o consumo e o limite…»), «Nenhum pedido.», a frase de **Criar sensores**, os passos de **Como configurar** da IA, e as listas vazias de **Ver backups** e **Versões anteriores**.
+
 ## 1.185.1
 
 - A **Memória da IA** não perde frase quando vários apps gravam ao mesmo tempo no Windows. A vez de gravar que outro app acabava de soltar dava «Acesso negado», e o app gravava sem esperar a vez; agora ele espera (até 30 segundos, com vários apps na fila) e, se outro app está lendo o arquivo naquele instante, tenta de novo.

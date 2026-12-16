@@ -179,7 +179,9 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   abrir o adicionar, f4 ele clica no salvar"): o **F2** é o Adicionar do meio (o + da barra); o **F4** toca no botão
   verde da janela aberta (o Salvar, o Adicionar) ou, sem janela, no do cartão onde está o foco. O **F1** põe o foco no
   **Procurar** da janela aberta ou, sem janela, no da tela (o dono: "F1 focar no campo 'PROCURAR' quando ele existir na
-  tela ou aba que estou focado"); o **F3** abre a Conversa (o dono: "em todos os apps o F3 deve abrir a conversa"); o
+  tela ou aba que estou focado"); o **F3** abre a Conversa
+  e, com ela aberta, fecha (o dono: "em todos os apps o F3 deve abrir a conversa"; "quando aperto f3 de novo ele não
+  fecha a conversa, ajustar, para todos os apps"); o
   **Ctrl+>** é o **Abrir tudo**, o **Ctrl+<** é o **Fechar tudo** e o **F6** faz o que o botão diz (o dono: "o CTRL > e
   o CTRL < deve rapidamente acionar os botões de abrir tudo e fechar tudo, o F6 também"). Passando o mouse, o botão diz a
   tecla («Salvar (F4)»). No computador, o clique numa aba (a barra lateral, as abas das Configurações) põe o foco no
@@ -590,9 +592,14 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
 - **Falar**: o microfone grava em PCM de 16 kHz (como o Assist) e a fala para texto do Home Assistant transcreve. O
   cartão: «Pronto para ouvir · Transcreve com …», a **Fala para texto** (com **Automático: nome**), **Verificar de novo**
   e, sem fala para texto, **Como configurar**. A janela do Falar tem só o **Pronto** embaixo (o dono: "tirar o botão
-  cancelar dessa parte em todos os apps"): o X e o Voltar fecham.
-- **Uso da IA**: as chamadas do app, com os tokens estimados; **Últimas chamadas (n)** recolhidas e, no fim, uma linha por
-  IA em uso com o site onde se vê o consumo.
+  cancelar dessa parte em todos os apps"): o X e o Voltar fecham. Ela é pequena (o dono: "a tela do falar pode ficar
+  bem menor, para todos os apps"): no computador, até 440 px de largura, também quando é um passo da janela de
+  adicionar (que é larga).
+- **Uso da IA**: as chamadas do app, com os tokens estimados; uma linha por IA em uso com o site onde se vê o consumo (com
+  o Claude e o Gemini pela central do CorrerIA, só a linha do CorrerIA; o dono: "o certo é o do memoria") e, no fim do
+  cartão, depois de todo texto, **Últimas chamadas (n)** recolhidas, como no CorrerIA: a seta (gira ao abrir) e o relógio
+  antes do nome, na cor do app (o dono: "deixa ele lá no final, abaixo do ultimo texto informativo", "em todos os apps
+  essa regra do ultimas chamadas").
 
 ## Os apps conversam
 

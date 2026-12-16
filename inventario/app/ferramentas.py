@@ -111,7 +111,7 @@ def _d_indicadores(on) -> str:
                                ("as garantias que acabam nos próximos 30 e 90 dias", "garantia"),
                                ("os itens da casa de R$ 1 mil ou mais sem foto ou nota fiscal", "areas"),
                                ("o valor dos bens hoje e quanto eles perdem nos próximos 12 meses (a depreciação do GerencIA)", "valor_hoje"),
-                               ("os itens com recall aberto (recalls, a conferência do mês pela busca com fonte)", "recalls"))
+                               ("os itens com recall aberto (recalls, a conferência de recall pela busca com fonte)", "recalls"))
                 if on[k]])
     return ("A fonte para os pedidos de análise, «como estamos», «o que piorou» e «o que melhorou» no inventário da casa, sem IA, "
             f"em JSON: os números que importam agora, cada um com o sinal (ruim, bom ou neutro): {o_que}; o mensal (os mesmos "
@@ -581,8 +581,8 @@ def ligados(srv) -> dict:
             "novidades": srv.news_enabled(), "zonas": srv.zones_enabled() and itens, "garantia": gar,
             "consumiveis_por_comodo": srv.cons_comodo_enabled(), "agora": cons or gar, "resolvia": srv.resolvia_on(),
             "gerencia": srv.gerencia_recebe() is not None, "apps": srv.apps_enabled(), "pc": srv.pc_enabled(),
-            "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled(), "recalls": srv.recall_mensal(),
-            "indicadores": itens or cons or gar or (srv.deprec_enabled() and bens) or srv.recall_mensal()}  # 1.185.0: os valiosos, com os itens
+            "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled(), "recalls": srv.recall_ligado(),
+            "indicadores": itens or cons or gar or (srv.deprec_enabled() and bens) or srv.recall_ligado()}  # 1.185.0: os valiosos, com os itens
 
 
 def _podar(nome, entrada, on) -> dict:

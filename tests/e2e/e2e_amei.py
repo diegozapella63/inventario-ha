@@ -2,7 +2,9 @@
 "tinha que ter algum lugar como consultar os produtos que amei separados pela categoria"; "Amados e odiados… numa aba nova
 também e eu poder odiar uma marca um produto para nunca sugerir"): o coração na linha do consumível, o Amei e o Odiei na
 ficha com o porquê, os filtros Amados e Odiados, Mais › Amados e odiados (por categoria, com os arquivados) e as marcas e os
-produtos odiados (o Odiar marca ou produto, o nome recusado vazio, o tirar com o Desfazer). Os consumíveis inventados."""
+produtos odiados (o Odiar marca ou produto, o nome recusado vazio, o tirar com o Desfazer). 1.186.0: Marcas e Produtos em dois
+cartões, sem o botão no vazio, o Amar marca ou produto pelo Adicionar do alto e pelo + da barra, e a linha do consumível sem o
+estado e com a lixeira. Os consumíveis inventados."""
 import time
 
 from e2e_lib import OVERFLOW, main
@@ -78,17 +80,76 @@ async def body(r, p):
     r.eq(sorted(txt(t) for t in await pg.locator(".mscreen.amados .irow .nm").all_inner_texts()), ["Creme Mimi", "Sabonete Aurora"], "os amados, também o arquivado")
     r.check("Cheiro suave" in txt(await pg.inner_text(".mscreen.amados")), "com o porquê")
     r.eq(await pg.locator(".mscreen.amados .arq-tag").count(), 1, "o arquivado com a etiqueta")
+    # 1.186.0 (o dono: "tirar a info de acabou em xxx aqui no amados e odiados"): sem o estado do consumível (o Sabonete dura 30 dias)
+    r.eq(await pg.locator(".mscreen.amados .iv, .mscreen.amados .iv-btn, .mscreen.amados .z").count(), 0, "sem a coluna do estado nem a do vencimento")
+    painel = txt(await pg.inner_text("#am-painel"))
+    r.check(not any(t in painel for t in ("acabou em", "até ", "1 mês", "30 dias")), f"nenhum texto de estado ({painel})")
+    r.eq(await pg.locator(".mscreen.amados .zone[data-zk*='marca'], .mscreen.amados .zone[data-zk*='produto']").count(), 0, "nos Amados, sem marca nem produto, sem os cartões")
 
-    # os Odiados: o consumível e as marcas e os produtos
+    # 1.186.0 (o dono: "lá em cima deve aparecer adicionar amados igual aparece no adicionar odiados"): o Adicionar do alto
+    # nos Amados abre o Amar marca ou produto
+    topo = pg.locator(".top-actions .btn.nova")
+    r.eq((txt(await topo.inner_text()), await topo.get_attribute("data-act"), await topo.get_attribute("aria-label"), await topo.get_attribute("title")),
+         ("Adicionar", "amar-nova", "Adicionar: marca ou produto amado", "Amar marca ou produto"), "nos Amados, o Adicionar do alto é o Amar")
+    await topo.click()
+    await pg.wait_for_selector("#od-nome")
+    r.eq(txt(await pg.locator("dialog[open] .dlg-h h2").last.inner_text()), "Amar marca ou produto", "a janela do Amar")
+    r.eq(await pg.locator("dialog[open] .dlg-h h2 use[href='#i-heart']").count(), 1, "com o coração")
+    await pg.click("[data-od] ~ .dlg-f [data-ok]")
+    r.eq(txt(await pg.inner_text("[data-od] [data-err]")), "Escreva o nome da marca ou do produto.", "o nome é obrigatório")
+    await pg.fill("#od-nome", "Aurora")
+    await pg.fill("#od-por", "Rende muito")
+    await r.shot(pg, "amar-janela")
+    await pg.click("[data-od] ~ .dlg-f [data-ok]")
+    await pg.wait_for_selector('.toast:has-text("Aurora: amado")')
+    am = esperar(lambda: r.data().get("amados"), "o amado gravado")
+    r.eq([(o["tipo"], o["nome"], o.get("por"), bool(o.get("at"))) for o in am], [("marca", "Aurora", "Rende muito", True)], "gravado com o tipo, o porquê e o quando")
+    await pg.wait_for_selector(".mscreen.amados .zone[data-zk='marcas-amadas'] .od-li")
+    r.eq(txt(await pg.inner_text(".zone[data-zk='marcas-amadas'] .zone-h")), "Marcas 1 amada", "o cartão Marcas, com a contagem")
+    r.eq(txt(await pg.inner_text(".zone[data-zk='marcas-amadas'] .od-li")), "Aurora Rende muito", "a linha sem o tipo")
+    r.eq(await pg.locator(".zone[data-zk='produtos-amados']").count(), 0, "sem produto amado, sem o cartão Produtos")
+    r.eq([txt(t) for t in await pg.locator('[data-act="amados-ver"]').all_inner_texts()], ["Amados (3)", "Odiados (1)"], "a aba Amados conta a marca")
+    r.eq(await pg.locator(".od-nova").count(), 0, "sem o botão no fim da lista")
+
+    # 1.186.0: a lixeira na linha do consumível tira o Amei, com o Desfazer (o mesmo porquê)
+    linha_cre = pg.locator(f".gosto-li:has([data-id='{cre['id']}'])")
+    lixo = linha_cre.locator("[data-act='gosto-tirar']")
+    r.eq((await lixo.get_attribute("aria-label"), await lixo.get_attribute("title"), await lixo.get_attribute("tabindex")),
+         ("Tirar Creme Mimi dos amados", "Tirar dos amados", "-1"), "a lixeira com o nome")
+    await lixo.click()
+    await pg.wait_for_selector('.toast:has-text("Creme Mimi saiu dos amados")')
+    esperar(lambda: not por_id()[cre["id"]].get("gosto"), "o Amei saiu do consumível")
+    await pg.wait_for_function(f"() => !document.querySelector(\".gosto-li [data-id='{cre['id']}']\")")
+    r.eq([txt(t) for t in await pg.locator('[data-act="amados-ver"]').all_inner_texts()], ["Amados (2)", "Odiados (1)"], "a contagem muda")
+    await pg.locator(".toast", has_text="saiu dos amados").locator("button", has_text="Desfazer").click()
+    g = esperar(lambda: por_id()[cre["id"]].get("gosto"), "o Desfazer volta o Amei")
+    r.eq((g["v"], g.get("por")), ("amei", "Cheiro suave"), "com o mesmo porquê")
+    await pg.wait_for_selector(f".gosto-li [data-id='{cre['id']}']")
+    # tocar na linha ainda abre a ficha
+    await pg.click(f".gosto-li:has([data-id='{sab['id']}']) .irow")
+    await pg.wait_for_selector(".igosto")
+    r.check(pg.url.endswith(f"#/i/{sab['id']}"), "o toque no nome abre a ficha")
+    await pg.go_back()
+    await pg.wait_for_function("() => !document.querySelector('dialog[open]') && !!document.querySelector('.mscreen.amados')")
+
+    # os Odiados: o consumível e os cartões Marcas e Produtos
     await pg.focus("#am-amei")
     await pg.keyboard.press("ArrowRight")
     await pg.wait_for_selector('[data-act="amados-ver"][data-v="odiei"][aria-selected="true"]')
     r.eq(await pg.evaluate("document.activeElement.id"), "am-odiei", "a seta para o lado troca a aba, e o foco vai junto")
     r.eq([txt(t) for t in await pg.locator(".mscreen.amados .irow .nm").all_inner_texts()], ["Pilhas Rex"], "o consumível odiado")
-    r.eq(await pg.locator(".mscreen.amados .od-vazio").count(), 1, "sem marcas nem produtos ainda")
-    r.check(await pg.locator(".top-actions [data-act='odiar-nova']").is_visible(), "no computador, o Odiar marca ou produto no alto")
-    await pg.click(".top-actions [data-act='odiar-nova']")
+    r.eq(await pg.get_attribute(f"[data-act='gosto-tirar'][data-id='{pil['id']}']", "aria-label"), "Tirar Pilhas Rex dos odiados", "a lixeira dos odiados")
+    # 1.186.0 (o dono: "separar aba e produto em 2 cards"; "tirar esse botão daqui ele já aparece lá em cima")
+    cartoes = await pg.evaluate("[...document.querySelectorAll('.mscreen.amados .zone[data-zk=marcas], .mscreen.amados .zone[data-zk=produtos]')].map(z => [z.dataset.zk, z.querySelector('.zone-h h3').textContent.trim(), z.querySelector('.zs').textContent.trim(), z.querySelector('.zone-ic use').getAttribute('href')])")
+    r.eq(cartoes, [["marcas", "Marcas", "0 odiadas", "#i-tag"], ["produtos", "Produtos", "0 odiados", "#i-package"]], "dois cartões, cada um com o ícone e a contagem")
+    r.eq([txt(t) for t in await pg.locator(".mscreen.amados .od-vazio").all_inner_texts()], ["Nenhuma marca odiada.", "Nenhum produto odiado."], "vazios, cada um com a frase")
+    r.eq(await pg.locator(".od-nova, .zone .btn.nova").count(), 0, "vazio, sem o botão (o Adicionar do alto já odeia)")
+    topo = pg.locator(".top-actions .btn.nova")
+    r.eq((txt(await topo.inner_text()), await topo.get_attribute("data-act"), await topo.get_attribute("aria-label")),
+         ("Adicionar", "odiar-nova", "Adicionar: marca ou produto odiado"), "nos Odiados, o Adicionar do alto é o Odiar")
+    await topo.click()
     await pg.wait_for_selector("#od-nome")
+    r.eq(txt(await pg.locator("dialog[open] .dlg-h h2").last.inner_text()), "Odiar marca ou produto", "a janela do Odiar")
     await pg.click("[data-od] ~ .dlg-f [data-ok]")
     r.eq(txt(await pg.inner_text("[data-od] [data-err]")), "Escreva o nome da marca ou do produto.", "o nome é obrigatório")
     r.eq(await pg.get_attribute("#od-nome", "aria-invalid"), "true", "a borda vermelha")
@@ -101,9 +162,11 @@ async def body(r, p):
     await pg.wait_for_selector('.toast:has-text("Areia Mimi Fina: odiado")')
     od = esperar(lambda: r.data().get("odiados"), "o odiado gravado")
     r.eq([(o["tipo"], o["nome"], o.get("por")) for o in od], [("produto", "Areia Mimi Fina", "Faz muito pó")], "gravado com o tipo e o porquê")
-    await pg.wait_for_selector(".od-li")
-    r.eq(txt(await pg.inner_text(".od-li")), "Areia Mimi Fina Produto · Faz muito pó", "a linha do odiado")
-    r.eq(await pg.locator(".od-nova").count(), 0, "com algum, o botão do fim sai (o + já odeia)")
+    await pg.wait_for_selector(".zone[data-zk='produtos'] .od-li")
+    r.eq(txt(await pg.inner_text(".zone[data-zk='produtos'] .od-li")), "Areia Mimi Fina Faz muito pó", "a linha do odiado, sem o tipo")
+    r.eq(txt(await pg.inner_text(".zone[data-zk='produtos'] .zs")), "1 odiado", "a contagem dos Produtos")
+    r.eq([txt(t) for t in await pg.locator(".mscreen.amados .od-vazio").all_inner_texts()], ["Nenhuma marca odiada."], "as Marcas continuam vazias")
+    r.eq(await pg.locator(".od-nova").count(), 0, "com algum, também sem o botão")
     # tirar, com o Desfazer
     await pg.click('[data-act="odiado-tirar"]')
     await pg.wait_for_selector('.toast:has-text("Areia Mimi Fina saiu dos odiados")')
@@ -111,28 +174,51 @@ async def body(r, p):
     await pg.locator(".toast", has_text="saiu dos odiados").locator("button", has_text="Desfazer").click()
     volta = esperar(lambda: r.data().get("odiados"), "o Desfazer volta")
     r.eq((volta[0]["id"], volta[0].get("por")), (od[0]["id"], "Faz muito pó"), "com o mesmo id e o porquê")
-    await pg.wait_for_selector(".od-li")
+    await pg.wait_for_selector(".zone[data-zk='produtos'] .od-li")
     await r.shot(pg, "amados-odiados-pc", full_page=True)
     await ctx.close()
 
-    # 1.179.3 (o dono, no Escolher a marca do EconomIA: "Sim", marcar ali): o produto amado lá aparece nos Amados, em Marcas
-    # e produtos, «pelo EconomIA», com o tirar e o Desfazer
+    # 1.179.3 (o dono, no Escolher a marca do EconomIA: "Sim", marcar ali): o produto amado lá aparece nos Amados, no cartão
+    # Produtos, «pelo EconomIA», com o tirar e o Desfazer
     leite = "Leite Integral Vaca Feliz 1 L"
     r.app.request("POST", "api/amados", {"tipo": "produto", "nome": leite, "by": "EconomIA"})
     ctx, pg = await r.page(b, "cel", "dark")
     await r.open(pg, "#/amados", ".mscreen.amados")
-    r.eq([txt(t) for t in await pg.locator('[data-act="amados-ver"]').all_inner_texts()], ["Amados (3)", "Odiados (2)"], "o amado do EconomIA conta")
+    r.eq([txt(t) for t in await pg.locator('[data-act="amados-ver"]').all_inner_texts()], ["Amados (4)", "Odiados (2)"], "o amado do EconomIA conta")
     await pg.wait_for_selector('.od-li [data-lista="amados"]')
-    r.eq(txt(await pg.inner_text(".od-li")), f"{leite} Produto · pelo EconomIA", "a linha do amado, pelo EconomIA")
+    r.eq([txt(await pg.inner_text(f".zone[data-zk='{k}'] .zone-h")) for k in ("marcas-amadas", "produtos-amados")], ["Marcas 1 amada", "Produtos 1 amado"], "os dois cartões nos Amados")
+    r.eq(txt(await pg.inner_text(".zone[data-zk='produtos-amados'] .od-li")), f"{leite} pelo EconomIA", "a linha do amado, pelo EconomIA")
     r.check(await pg.evaluate(OVERFLOW), "no celular, sem rolagem para o lado")
-    await r.shot(pg, "amados-odiados-cel", full_page=True)
-    await pg.click('[data-act="odiado-tirar"][data-lista="amados"]')
-    await pg.wait_for_selector(f'.toast:has-text("{leite} saiu dos amados")')
-    esperar(lambda: not r.data().get("amados"), "tirado dos amados")
-    await pg.locator(".toast", has_text="saiu dos amados").locator("button", has_text="Desfazer").click()
-    volta = esperar(lambda: r.data().get("amados"), "o Desfazer volta")
-    r.eq((volta[0]["nome"], volta[0]["by"]), (leite, "EconomIA"), "volta igual, pelo EconomIA")
+    # no celular, a lixeira não empurra o nome para fora
+    caixas = await pg.evaluate("""[...document.querySelectorAll('.gosto-li')].map(li => { const a = li.querySelector('.irow').getBoundingClientRect(), b = li.querySelector('.od-tirar').getBoundingClientRect(),
+        n = li.querySelector('.nm').getBoundingClientRect(), l = li.getBoundingClientRect(); return [n.right <= b.left + 1, a.right <= b.left + 1, b.right <= l.right + 1, n.width > 80]; })""")
+    r.check(len(caixas) == 2 and all(all(c) for c in caixas), f"a lixeira ao lado do nome, dentro da linha ({caixas})")
+    # o + da barra abre a janela da aba
+    r.eq((await pg.get_attribute(".tabbar .tab-add", "aria-label"), await pg.get_attribute(".tabbar .tab-add", "title")),
+         ("Adicionar: marca ou produto amado", "Amar marca ou produto"), "o + da barra nos Amados")
+    await pg.click(".tabbar .tab-add")
+    await pg.wait_for_selector("#od-nome")
+    r.eq(txt(await pg.locator("dialog[open] .dlg-h h2").last.inner_text()), "Amar marca ou produto", "no celular, o + dos Amados abre o Amar")
+    await pg.click("dialog[open] [data-x]")
+    await pg.wait_for_selector("#od-nome", state="detached")
+    await pg.click("#am-odiei")
+    await pg.wait_for_selector('[data-act="amados-ver"][data-v="odiei"][aria-selected="true"]')
+    await pg.click(".tabbar .tab-add")
+    await pg.wait_for_selector("#od-nome")
+    r.eq(txt(await pg.locator("dialog[open] .dlg-h h2").last.inner_text()), "Odiar marca ou produto", "no celular, o + dos Odiados abre o Odiar")
+    await pg.click("dialog[open] [data-x]")
+    await pg.wait_for_selector("#od-nome", state="detached")
+    await r.shot(pg, "odiados-cel", full_page=True)
+    await pg.click("#am-amei")
     await pg.wait_for_selector('.od-li [data-lista="amados"]')
+    await r.shot(pg, "amados-odiados-cel", full_page=True)
+    await pg.click(f'.zone[data-zk="produtos-amados"] [data-act="odiado-tirar"]')
+    await pg.wait_for_selector(f'.toast:has-text("{leite} saiu dos amados")')
+    esperar(lambda: all(o["nome"] != leite for o in r.data().get("amados") or []), "tirado dos amados")
+    await pg.locator(".toast", has_text="saiu dos amados").locator("button", has_text="Desfazer").click()
+    volta = esperar(lambda: [o for o in r.data().get("amados") or [] if o["nome"] == leite], "o Desfazer volta")
+    r.eq((volta[0]["nome"], volta[0]["by"]), (leite, "EconomIA"), "volta igual, pelo EconomIA")
+    await pg.wait_for_selector('.zone[data-zk="produtos-amados"] .od-li')
     await ctx.close()
 
 

@@ -8,7 +8,7 @@ from _boot import AppServer, FakeHA
 
 SENSOR = "sensor.celular_da_ana_last_used_app"
 CASA, MUSICA = "com.exemplo.casaconectada", "com.exemplo.musicaja"
-DESLIGADOS = "Os apps do celular estão desligados. Para usar, ligue em Mais > Configurações > Opções."
+DESLIGADOS = "Os apps do celular estão desligados. Para usar, ligue em Mais › Configurações › Opções."
 
 
 def quando(**delta) -> str:

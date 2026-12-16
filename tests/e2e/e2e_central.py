@@ -12,7 +12,11 @@ from e2e_lib import OVERFLOW, SIZES, TMP, main
 
 SIZES["c390"] = (390, 844, True)  # o celular do dono
 PEDIDOS = []
-SAIU = "O Claude pelo CorrerIA não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA."
+NOTA_CENTRAL = "Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps."
+GEMINI = "Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing."
+CUSTO = "A lista é deste mês. O CorrerIA estima o custo."  # 1.186.0: a nota da lista do Custo pelo CorrerIA vem antes
+NOTAS = "[...document.querySelectorAll('#p-usage .uso-nota')].flatMap(p => p.innerHTML.split('<br>')).map(l => l.replace(/<[^>]+>/g, '').trim())"
+SAIU = "O Claude pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
 # o texto da opção escolhida cabe na caixa fechada (sem a seta): a largura do texto na fonte da caixa
 CABE = """(sel) => { const s = document.querySelector(sel), c = getComputedStyle(s), o = s.options[s.selectedIndex];
   const g = document.createElement('canvas').getContext('2d'); g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
@@ -99,10 +103,31 @@ async def body(r, p):
     ult = txt(await pg.text_content(".uso-ult li"))
     r.check("Conversar" in ult and "Claude pelo CorrerIA" in ult and "2 mil tokens" in ult and "≈" not in ult and "US$ 0,0042" in ult,
             f"Uso da IA: a chamada com o Claude, os tokens de verdade e o custo ({ult})")
-    ajuda = txt(await pg.text_content("#p-usage .help"))
+    ajuda = " ".join(await pg.evaluate(NOTAS))  # 1.186.0: as notas são parágrafos .uso-nota
     r.check("o consumo e o custo ficam no Uso da IA do CorrerIA" in ajuda and "Claude Console" not in ajuda, f"a nota do CorrerIA, sem a do Claude Console ({ajuda[:90]})")
     await pg.evaluate("document.querySelector('#p-usage').scrollIntoView()")
     await r.shot(pg, "central-uso")
+    # 1.186.0 (o dono: "quando coloquei as opções DIRETO na ia ele deixou somente aquele informativo lá embaixo, que é o
+    # certo … ajustar em todos os apps"): as IAs em uso todas pelo CorrerIA: só a nota do CorrerIA, mesmo com pedidos de
+    # antes ao Gemini do Home Assistant no mês; a de pesquisar pelo Home Assistant: a nota do Gemini também
+    uso = r.app.path("data", "uso_ia.json")
+    with open(uso, encoding="utf-8") as f:
+        u = json.load(f)
+    for d in u["days"].values():
+        d.setdefault("entities", {})["ai_task.google_ai_task"] = 2
+    with open(uso, "w", encoding="utf-8") as f:
+        json.dump(u, f)
+    await r.open(pg, "#/config/integracoes", ".more-tabs")
+    await pg.wait_for_selector(".uso-ult", timeout=10000)
+    r.eq(await pg.evaluate(NOTAS), [CUSTO, NOTA_CENTRAL], "todas pelo CorrerIA: só a nota do CorrerIA (o Gemini de antes não conta)")
+    r.api("PUT", "api/settings", {"ai_search": "ai_task.simulado"})
+    await r.open(pg, "#/config/integracoes", ".more-tabs")
+    await pg.wait_for_selector(".uso-ult", timeout=10000)
+    r.eq(await pg.evaluate(NOTAS), [CUSTO, NOTA_CENTRAL, GEMINI], "a de pesquisar pelo Home Assistant: a nota do Gemini também")
+    r.eq(await pg.evaluate("document.querySelector('#p-usage .uso-ult').nextElementSibling"), None, "e os Últimos pedidos continuam por último")
+    r.api("PUT", "api/settings", {"ai_search": ""})
+    await r.open(pg, "#/config/integracoes", ".more-tabs")
+    await pg.wait_for_selector("#p-ai .status.ok", timeout=8000)
     # -- o central.json some (a chave saiu do CorrerIA): Verificar de novo
     os.unlink(central)
     await pg.locator('#p-ai [data-act="ai-refresh"]').click()

@@ -1,4 +1,4 @@
-"""Mais > Configurações > Integrações > CorrerIA: o cartão no celular de 390 px e no computador, claro e escuro; desligado de
+"""Mais › Configurações › Integrações > CorrerIA: o cartão no celular de 390 px e no computador, claro e escuro; desligado de
 início e sem depender do Usar IA; ligar grava share/inventario/correria.json e desligar apaga (e a rota passa a responder
 401); a linha diz quem usou e quando, e muda sozinha quando o Claude lê algo; uma gravação pelo CorrerIA aparece na tela
 sem recarregar, com a origem Pelo CorrerIA e quem cadastrou."""
@@ -36,7 +36,7 @@ async def body(r, p):
     r.eq(" ".join((await card.locator("h2").text_content()).split()), "CorrerIA", "com o título CorrerIA")
     sw = pg.get_by_role("switch", name="Usar com o CorrerIA")
     r.check(not await sw.is_checked(), "desligado de início")
-    r.eq(" ".join((await card.locator(".ot > span").text_content()).split()), "Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda o inventário.",
+    r.eq(" ".join((await card.locator(".ot > span").text_content()).split()), "Veja e mude o inventário pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.",
          "desligado: o que ele faz, numa linha")
     r.eq(await card.locator('[data-slot="correria-uso"]').count(), 0, "desligado: sem a linha do último uso")
     r.check(not os.path.exists(share), "desligado: sem share/inventario/correria.json")
@@ -55,10 +55,10 @@ async def body(r, p):
     with open(share, encoding="utf-8") as f:
         info = json.load(f)
     r.eq((info["app"], info["ferramentas"]), ("inventario", "/api/integracao/ferramentas"), "o arquivo do contrato do CorrerIA")
-    r.eq(" ".join((await card.locator(".ot > span").text_content()).split()), "Pelo WhatsApp ou por uma IA com MCP, a IA lê e muda o inventário.",
+    r.eq(" ".join((await card.locator(".ot > span").text_content()).split()), "Veja e mude o inventário pela Conversa do CorrerIA, pelo WhatsApp ou por outra IA.",
          "ligado: a mesma frase, sem «Ligado»")
     uso = card.locator('[data-slot="correria-uso"]')
-    r.eq((await uso.text_content()).strip(), "Ainda não foi usado. Conecte no app CorrerIA.", "antes do primeiro uso, diz onde conectar")
+    r.eq((await uso.text_content()).strip(), "Nenhum pedido. Faça um pedido na Conversa do CorrerIA.", "antes do primeiro uso, diz onde pedir")
     await pg.click('label.switch:has([data-input="ai-on"])')
     await pg.locator(".toast", has_text="IA ligada").wait_for(timeout=8000)
     r.check(await sw.is_checked(), "religar a IA não mexe no CorrerIA")

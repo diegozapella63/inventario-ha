@@ -1,4 +1,4 @@
-"""Mais > Configurações > Opções > Atalho no celular (1.48.0): o caminho do app no Home Assistant (/app/<slug>, pelo nome do
+"""Mais › Configurações › Opções > Atalho no celular (1.48.0): o caminho do app no Home Assistant (/app/<slug>, pelo nome do
 contêiner), os passos e o Copiar; fora do Home Assistant, o cartão não aparece. Igual em todos os apps da família."""
 import e2e_lib
 from e2e_lib import OVERFLOW, main

@@ -18,6 +18,12 @@ from _boot import AppServer, ServerCase, b64, helpers
 ROOT = os.path.dirname(helpers.APP)
 OCTET = {"Content-Type": "application/octet-stream"}
 JSON = {"Content-Type": "application/json"}
+# 1.186.0: os erros de Importar e da pasta, os textos da família (iguais aos do CorrerIA e do OdisseIA)
+NAO_E_BACKUP = "Este arquivo não é um backup do InventarIA. Escolha o arquivo de um Exportar ou de um backup."
+DANIFICADO = "O arquivo está danificado. Exporte de novo e tente outra vez."
+INCOMPLETO = "O arquivo está incompleto ou não é um backup. Baixe de novo e tente outra vez."
+SEM_SHARE = ("O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e "
+             "reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.")
 
 
 def hoje_no_servidor(app) -> set[str]:
@@ -140,7 +146,7 @@ class SemPastaShare(unittest.TestCase):
         self.assertFalse(self.app.data()["features"]["share"])
         self.assertEqual(self.app.ok("GET", "api/backups"), {"backups": [], "dir": "share/inventario", "available": False})
         st, _, out = self.app.post("api/backups")
-        self.assertEqual((st, out["error"]), (500, "A pasta share não está disponível para o app."))
+        self.assertEqual((st, out["error"]), (500, SEM_SHARE))
 
     def test_importar_funciona_sem_copia_de_seguranca(self):
         z = helpers.zip_bytes({"inventario.json": json.dumps(casa())})
@@ -394,11 +400,11 @@ class Backups(DadosCase):
 
     def test_restaurar_zip_corrompido(self):
         nome = self.no_share("quebrado.zip", b"PK\x03\x04 isto nao e um zip de verdade")
-        self.erro("POST", "api/backups/restore", {"name": nome}, 400, "O arquivo não é um .zip válido.")
+        self.erro("POST", "api/backups/restore", {"name": nome}, 400, INCOMPLETO)
 
     def test_restaurar_zip_sem_inventario_nem_fotos(self):
         nome = self.no_share("outra-coisa.zip", helpers.zip_bytes({"notas.txt": "nada aqui"}))
-        self.erro("POST", "api/backups/restore", {"name": nome}, 400, "Este .zip não tem inventário nem fotos do InventarIA.")
+        self.erro("POST", "api/backups/restore", {"name": nome}, 400, NAO_E_BACKUP)
 
     def test_restaurar_zip_so_com_fotos_traz_as_fotos_e_nao_mexe_nos_itens(self):
         nome = self.no_share("so-fotos.zip", helpers.zip_bytes({"photos/so-fotos-1.jpg": helpers.jpeg(), "thumbs/so-fotos-1.jpg": helpers.jpeg()}))
@@ -410,7 +416,7 @@ class Backups(DadosCase):
 
     def test_restaurar_inventario_corrompido_dentro_do_zip(self):
         nome = self.no_share("json-quebrado.zip", helpers.zip_bytes({"inventario.json": "{quebrado"}))
-        self.erro("POST", "api/backups/restore", {"name": nome}, 400, "O inventario.json de dentro do .zip está corrompido.")
+        self.erro("POST", "api/backups/restore", {"name": nome}, 400, DANIFICADO)
 
     def test_restaurar_zip_com_pasta_e_lixo_do_mac(self):
         nome = self.no_share("de-um-mac.zip", helpers.zip_bytes({"backup/inventario.json": json.dumps(casa()), "__MACOSX/backup/._inventario.json": "lixo",
@@ -437,24 +443,24 @@ class Importar(DadosCase):
     def test_sem_inventario_recusado(self):
         for body in ({}, {"data": None}, {"data": []}, {"data": {"rooms": []}}, {"data": {"items": []}}, {"data": {"rooms": {}, "items": []}}):
             with self.subTest(body=body):
-                self.erro("POST", "api/import", body, 400, "Arquivo inválido: não parece um inventário exportado pelo app.")
+                self.erro("POST", "api/import", body, 400, NAO_E_BACKUP)
 
     def test_comodo_sem_id_ou_nome_recusado(self):
         for room in ({"id": "x"}, {"name": "X"}, "sala"):
             with self.subTest(room=room):
-                self.erro("POST", "api/import", {"data": {"rooms": [room], "items": []}}, 400, "Arquivo inválido: cômodo sem id ou nome.")
+                self.erro("POST", "api/import", {"data": {"rooms": [room], "items": []}}, 400, DANIFICADO)
 
     def test_item_sem_id_ou_de_comodo_desconhecido_recusado(self):
         rooms = [{"id": "r", "name": "R"}]
         for item in ({"room": "r", "name": "Sem id"}, {"id": "i", "room": "outro"}, "item"):
             with self.subTest(item=item):
                 self.erro("POST", "api/import", {"data": {"rooms": rooms, "items": [item]}}, 400,
-                          "Arquivo inválido: item sem id ou com cômodo desconhecido.")
+                          DANIFICADO)
 
     def test_recusado_nao_muda_nada(self):
         antes = self.app.stored()
         self.erro("POST", "api/import", {"data": {"rooms": [{"id": "r", "name": "R"}], "items": [{"id": "i", "room": "x"}]}}, 400,
-                  "Arquivo inválido: item sem id ou com cômodo desconhecido.")
+                  DANIFICADO)
         self.assertEqual(self.app.stored(), antes)
 
     def test_completa_o_que_falta_no_arquivo(self):
@@ -511,9 +517,10 @@ class EnvioEmPartes(DadosCase):
     def test_tamanho_em_texto_e_limite_de_4_gb(self):
         self.comecar(size="10")
         self.comecar(size=4 * 1024 ** 3)
-        for size in (4 * 1024 ** 3 + 1, None, "", [10]):
+        self.erro("POST", "api/upload", {"size": 4 * 1024 ** 3 + 1}, 400, "O arquivo passa de 4096 MB, o máximo para importar.")
+        for size in (None, "", [10], 0):
             with self.subTest(size=size):
-                self.erro("POST", "api/upload", {"size": size}, 400, "Tamanho de arquivo inválido.")
+                self.erro("POST", "api/upload", {"size": size}, 400, INCOMPLETO)
 
     def test_posicao_negativa_409_e_texto_400(self):
         uid = self.comecar()
@@ -571,7 +578,7 @@ class EnvioEmPartes(DadosCase):
 
     def test_restaurar_com_erro_apaga_o_envio(self):
         uid = enviar(self.app, b"{isto nao e json")
-        self.erro("POST", f"api/upload/{uid}/restore", None, 400, "Use um backup .zip ou um .json exportado pelo app.")
+        self.erro("POST", f"api/upload/{uid}/restore", None, 400, NAO_E_BACKUP)
         self.assertEqual(self.arquivos(uid), [])
         self.assertEqual(self.app.get(f"api/upload/{uid}")[0], 404)
 
@@ -593,7 +600,7 @@ class EnvioEmPartes(DadosCase):
 
     def test_zip_sem_inventario_nem_fotos_informa_400(self):
         uid = enviar(self.app, helpers.zip_bytes({"leia.txt": "nada"}))
-        self.erro("GET", f"api/upload/{uid}", None, 400, "Este .zip não tem inventário nem fotos do InventarIA.")
+        self.erro("GET", f"api/upload/{uid}", None, 400, NAO_E_BACKUP)
 
     def test_inicio_com_corpo_que_nao_e_json(self):
         st, _, out = self.app.request("POST", "api/upload", raw=b"size=10", headers=JSON)
@@ -640,7 +647,7 @@ class Versoes(DadosCase):
     def test_restaurar_versao_que_nao_e_inventario_recusado(self):
         nome = self.versao("inventario-20990101-000000.json", {"rooms": "x"})
         r0 = self.rev()
-        self.erro("POST", "api/history/restore", {"name": nome}, 400, "Arquivo inválido: não parece um inventário exportado pelo app.")
+        self.erro("POST", "api/history/restore", {"name": nome}, 400, NAO_E_BACKUP)
         self.assertEqual(self.rev(), r0)
 
     def test_restaurar_mensagens(self):

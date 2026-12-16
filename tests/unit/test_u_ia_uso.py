@@ -232,7 +232,7 @@ class Resumo(UnitBase):
     def test_sem_uso_tudo_zerado(self):
         u = S.usage_summary()
         zerado = {"calls": 0, "errors": 0, "quota": 0, "tokens": 0, "images": 0, "seconds": 0, "custo_usd": 0, "kinds": {}, "entities": {}}
-        self.assertEqual((u["today"], u["week"], u["month"]), (zerado, zerado, zerado))
+        self.assertEqual((u["today"], u["week"], u["month"]), (zerado, zerado, {**zerado, "custo_tipos": {}}))
         self.assertEqual((u["recent"], u["since"]), ([], None))
         self.assertEqual([d["calls"] for d in u["days"]], [0] * 7)
 
@@ -285,6 +285,48 @@ class Resumo(UnitBase):
         S.write_json_atomic(S.USAGE_FILE, {})
         u = S.usage_summary()
         self.assertEqual((u["today"]["calls"], u["recent"], u["since"]), (0, [], None))
+
+
+class CustoPorTipo(UnitBase):
+    """1.186.0 (o dono: "organizar isso aqui, olha a zona"): o custo e os tokens de cada tipo por dia (custo_tipos), só nos
+    pedidos com custo (os do CorrerIA), e a soma do mês no month.custo_tipos, para a lista do Custo pelo CorrerIA."""
+
+    def registra(self, kind, custo, entrada=1000, saida=200):
+        S.record_usage(kind, "correria.claude", 10, 10, 0, 1.0, "ok", uso={"entrada": entrada, "saida": saida, "custo_usd": custo})
+
+    def test_sem_custo_a_lista_fica_vazia(self):
+        self.assertEqual(S.usage_summary()["month"]["custo_tipos"], {})
+        S.record_usage("foto", "", 400, 400, 1, 1.0, "ok")  # pelo Home Assistant: sem custo
+        self.assertNotIn("custo_tipos", uso_salvo()["days"][dia()])
+        self.assertEqual(S.usage_summary()["month"]["custo_tipos"], {})
+
+    def test_um_tipo(self):
+        self.registra("chat", 0.0042)
+        self.assertEqual(uso_salvo()["days"][dia()]["custo_tipos"], {"chat": {"usd": 0.0042, "tokens": 1200}})
+        self.assertEqual(S.usage_summary()["month"]["custo_tipos"], {"chat": {"usd": 0.0042, "tokens": 1200}})
+
+    def test_varios_tipos_e_o_mesmo_tipo_somado(self):
+        self.registra("chat", 0.01)
+        self.registra("chat", 0.02, entrada=500, saida=100)
+        self.registra("foto", 0.005, entrada=3000, saida=0)
+        self.assertEqual(S.usage_summary()["month"]["custo_tipos"], {"chat": {"usd": 0.03, "tokens": 1800}, "foto": {"usd": 0.005, "tokens": 3000}})
+
+    def test_soma_os_dias_do_mes_e_o_mes_anterior_nao_entra(self):
+        hoje = dia()
+        outro = f"{hoje[:7]}-28" if hoje.endswith("-01") else f"{hoje[:7]}-01"
+        mes_passado = (datetime.strptime(hoje[:7] + "-01", "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+        grava_uso({hoje: {"calls": 1, "custo_usd": 0.5, "custo_tipos": {"chat": {"usd": 0.5, "tokens": 9000}}},
+                   outro: {"calls": 2, "custo_usd": 0.25, "custo_tipos": {"chat": {"usd": 0.2, "tokens": 1000}, "busca": {"usd": 0.05, "tokens": 300}}},
+                   mes_passado: {"calls": 3, "custo_usd": 9, "custo_tipos": {"chat": {"usd": 9, "tokens": 99999}, "foto": {"usd": 1, "tokens": 5}}},
+                   "2020-01-15": {"calls": 1, "custo_tipos": {"mercado": {"usd": 7, "tokens": 7}}}})
+        u = S.usage_summary()
+        self.assertEqual(u["month"]["custo_tipos"], {"chat": {"usd": 0.7, "tokens": 10000}, "busca": {"usd": 0.05, "tokens": 300}})
+        self.assertEqual(u["month"]["custo_usd"], 0.75)
+        self.assertNotIn("custo_tipos", u["today"], "só o mês leva a lista")
+
+    def test_tipo_estragado_no_arquivo_nao_derruba(self):
+        grava_uso({dia(): {"calls": 1, "custo_tipos": {"chat": "quebrado", "foto": {"usd": None}}}})
+        self.assertEqual(S.usage_summary()["month"]["custo_tipos"], {"foto": {"usd": 0, "tokens": 0}})
 
 
 class SensorDeUso(ComHA):
@@ -439,7 +481,7 @@ class PerguntaEmTexto(ComHA):
 
 class PerguntaSemHomeAssistant(UnitBase):
     def test_sem_acesso_a_api_da_503(self):
-        self.assertApiError(503, S.ai_call_text, "t", "x", "", msg_part="não tem acesso à API do Home Assistant")
+        self.assertApiError(503, S.ai_call_text, "t", "x", "", msg_part="não consegue falar com o Home Assistant")
 
 
 if __name__ == "__main__":

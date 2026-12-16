@@ -26,8 +26,8 @@ MAX_BYTES = 20 * 1024 * 1024
 TIPOS = ("image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf")
 TEMPO = 120  # segundos: a IA pode levar um tempo para ler um PDF
 LIMITE = "Pelo CorrerIA vão até 5 arquivos de cada vez (fotos e PDFs), 20 MB ao todo."
-FORA = "A IA pelo CorrerIA não respondeu."
-FORMATO = "A IA pelo CorrerIA não respondeu no formato esperado."
+FORA = "A IA pelo CorrerIA não respondeu. Tente de novo."
+FORMATO = "A IA pelo CorrerIA não respondeu no formato esperado. Tente de novo."
 NEGOU = "O CorrerIA não deixou: confira Chaves para os apps no CorrerIA."
 _SEM_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # a central fica dentro do Home Assistant
 
@@ -53,7 +53,7 @@ def arquivo(share_app):
 
 def saiu(ident):
     """A escolhida não está mais no central.json (a chave saiu do CorrerIA, ou a opção CorrerIA foi desligada aqui)."""
-    return f"O {IAS.get(ident, 'CorrerIA')} não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA."
+    return f"O {IAS.get(ident, 'CorrerIA')} não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
 
 
 def espera_texto(segundos):
@@ -198,7 +198,7 @@ def gerar(arq, ia, chave, app, pedido, arquivos=(), timeout=TEMPO, log=None):
         log(f"CorrerIA: a central respondeu {status}" + (f" ({erro})" if erro else ""))
     if status == 429:
         quando = espera_texto(out["espera"] if out.get("espera") is not None else depois)
-        raise Erro("cota", f"Limite do dia no CorrerIA, tente {'em ' + quando if quando else 'mais tarde'}.")
+        raise Erro("cota", f"O limite do dia no CorrerIA acabou. Tente de novo {'em ' + quando if quando else 'mais tarde'}.")
     if status in (401, 403):
         raise Erro("central_negou", NEGOU)
     if status == 400:

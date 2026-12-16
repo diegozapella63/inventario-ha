@@ -57,7 +57,7 @@ async def body(r, p):
     # 1.122.1: só com as categorias da casa, o + da barra cria a categoria e a lista fica sem o Nova categoria no fim
     await r.open(pg, "#/categorias", "#p-cats")
     r.eq(await pg.locator('#view [data-act="cat-new"]').count(), 0, "1.122.1: uma lista só, sem o Nova categoria no fim (o + cria)")
-    r.eq(await pg.get_attribute(".tabbar .tab-add", "aria-label"), "Nova categoria", "o + da barra diz Nova categoria")
+    r.eq(await pg.get_attribute(".tabbar .tab-add", "aria-label"), "Adicionar: nova categoria", "o + da barra diz que cria uma categoria")
     # 1.169.0 (o dono: "tirar nova categoria daqui, já que está lá em cima já"): com os consumíveis, as duas listas sem a Nova
     # categoria no fim; o + da barra abre a Nova categoria com o Tipo (Itens ou Consumíveis)
     r.api("PUT", "api/settings", {"consumiveis": True})

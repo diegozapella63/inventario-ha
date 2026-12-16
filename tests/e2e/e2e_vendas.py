@@ -47,7 +47,8 @@ async def body(r, p):
     r.check("Nada à venda" in await pg.inner_text(".mscreen"), "sem nada à venda, a tela diz como pôr")
     r.eq((await pg.text_content("#topbar h1")).strip(), "Vendas", "o título da tela")
     # 1.123.0 (o dono: "Opção aqui para adicionar um item a venda direto por essa tela"): o Pôr à venda da lista vazia e o +
-    r.eq(await pg.get_attribute(".tabbar .tab-add", "aria-label"), "Pôr à venda", "1.123.0: em Vendas, o + diz Pôr à venda")
+    r.eq((await pg.get_attribute(".tabbar .tab-add", "aria-label"), await pg.get_attribute(".tabbar .tab-add", "title")), ("Adicionar: item à venda", "Pôr à venda"),
+         "1.123.0: em Vendas, o + põe à venda (1.186.0: sempre Adicionar)")
     nome3 = next(i for i in r.data()["items"] if i["id"] == "sal-003")["name"]
     await pg.click('.mscreen .empty [data-act="venda-escolher"]')
     await pg.wait_for_selector("dialog.modal .venda-esc")

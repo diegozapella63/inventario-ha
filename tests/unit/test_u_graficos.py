@@ -134,7 +134,7 @@ class Gostos(unittest.TestCase):
               cons("Sem marca", cat="nada"), cons("Pilha", cat="sumiu", gosto={"v": "amei"})]
         s = G.gostos(cs, [{"tipo": "marca", "nome": "Marca Azul", "by": "EconomIA"}], [{"tipo": "produto", "nome": "Esponja Cinza"}], self.CATS)
         self.assertEqual(s["linhas"], [{"nome": "Limpeza", "a": 1, "o": 2}, {"nome": "Higiene e cuidados", "a": 1, "o": 0},
-                                       {"nome": "Outros", "a": 1, "o": 0}, {"nome": "Marcas e produtos", "a": 1, "o": 1}])
+                                       {"nome": "Outros", "a": 1, "o": 0}, {"nome": "Marcas", "a": 1, "o": 0}, {"nome": "Produtos", "a": 0, "o": 1}])
         self.assertEqual((s["amados"], s["odiados"], s["economia"], s["em_uso"]), (4, 3, 2, ["Detergente Lua"]))
         self.assertEqual((s["frase"], s["sinal"]), ("Detergente Lua é odiado e ainda está em uso: troque no Substituir.", "ruim"))
 

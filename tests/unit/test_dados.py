@@ -153,7 +153,7 @@ class Importar(UnitBase):
         self.assertEqual(S.inspect_file(self.arquivo("c.zip", so_fotos))["kind"], "photos")
         self.assertApiError(400, S.inspect_file, self.arquivo("d.zip", helpers.zip_bytes({"leia.txt": "nada"})))
         self.assertApiError(400, S.inspect_file, self.arquivo("e.json", "{não é json"))
-        self.assertApiError(400, S.inspect_file, self.arquivo("f.zip", helpers.zip_bytes({"inventario.json": "{quebrado"})), msg_part="corrompido")
+        self.assertApiError(400, S.inspect_file, self.arquivo("f.zip", helpers.zip_bytes({"inventario.json": "{quebrado"})), msg_part="danificado")
 
     def test_restaurar_zip_traz_fotos_e_troca_o_inventario(self):
         data = {"rooms": [{"id": "r", "name": "Novo"}], "items": [{"id": "i", "room": "r", "name": "N", "photos": ["nova.jpg"]}]}

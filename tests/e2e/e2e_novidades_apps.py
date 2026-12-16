@@ -22,7 +22,9 @@ async def body(r, p):
     sw = '[data-input="news-apps"]'
     r.check(not await pg.is_checked(sw), "Apps do celular começa desligado")
     txt = await pg.text_content("#p-apps")
-    r.check("Apps do celular" in txt and "Último app usado" in txt, "diz de onde vêm os apps (o sensor do app Home Assistant)")
+    # 1.186.0 (a skill textos, o IN5): sem o texto de cima; a frase da chave diz o que a IA faz (o sensor fica na Documentação)
+    r.check("Apps do celular" in txt and "A IA também confere as novidades dos apps que vocês usam no celular." in txt
+            and await pg.locator("#p-apps > .lead").count() == 0, "a frase da chave diz o que a IA faz, sem o texto de cima")
     r.eq((await pg.text_content("#p-apps h2")).strip(), "Apps do celular", "1.61.0: uma seção própria, depois de Novidades")
     await r.open(pg, "#/novidades", "#p-news")
     r.eq(await pg.locator("#p-news-apps").count(), 0, "desligada: sem a seção dos apps")
@@ -30,7 +32,7 @@ async def body(r, p):
 
     await r.open(pg, "#/config/opcoes", "#p-news-opts")
     await pg.click(f'label.switch:has({sw})')
-    await pg.locator(".toast", has_text="Apps do celular nas novidades").wait_for(timeout=4000)
+    await pg.locator(".toast", has_text="Apps do celular ligados").wait_for(timeout=4000)
     r.check(await pg.is_checked(sw), "liga")
     r.check(r.data()["settings"]["news_apps"] is True, "fica gravado")
     r.check("eletrônicos e os apps" in await pg.text_content("#p-news-opts"), "o Conferir sozinho também fala dos apps")
@@ -101,7 +103,7 @@ async def body(r, p):
     # a seção na tela das Novidades, antes da primeira conferência
     await r.open(pg, "#/novidades", "#p-news-apps")
     await pg.wait_for_selector('[data-slot="news-apps"] p', timeout=8000)
-    r.check("dos eletrônicos e dos apps do celular" in await pg.text_content("#p-news .lead"), "o texto do alto fala dos apps")
+    r.check("dos seus eletrônicos e dos apps do celular" in await pg.text_content("#p-news .lead"), "o texto do alto fala dos apps")
     r.eq((await pg.text_content("#p-news-apps h2")).strip(), "Apps do celular", "a seção depois dos equipamentos")
     sl = await pg.text_content('[data-slot="news-apps"]')
     r.check("Música Já" in sl and "4 apps novos entram na próxima conferência." in sl, f"o buscado sozinho já está na lista; os outros, na próxima ({sl.strip()[:80]})")

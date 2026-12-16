@@ -1,4 +1,4 @@
-"""Backups na pasta share (Mais > Configurações > Dados): Criar backup e Ver backups lado a lado (1.118.0); a lista na janela
+"""Backups na pasta share (Mais › Configurações › Dados): Criar backup e Ver backups lado a lado (1.118.0); a lista na janela
 Backups (vários, do mais novo ao mais antigo, até 10, com data e tamanho, sem outros arquivos da pasta), restaurar um antigo (pergunta antes, guarda uma cópia do atual), criar um novo; e a pasta
 share indisponível (botão desligado, importar continua)."""
 import copy
@@ -176,11 +176,13 @@ async def body(r, p):
         ctx, pg = await r.page(b, "cel", "light", accent="azul")
         await pg.goto(app.base + "#/config/dados")
         await pg.wait_for_selector('[data-act="backup-create"]', timeout=10000)
-        r.eq(" ".join((await pg.text_content("#p-backup .help")).split()), "A pasta share não está disponível.", "sem a pasta share: diz isso")
+        sem_share = ("O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e "
+                     "reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.")  # 1.186.0: o texto da família
+        r.eq(" ".join((await pg.text_content("#p-backup .help")).split()), sem_share, "sem a pasta share: diz o que fazer")
         r.check(await pg.is_disabled('[data-act="backup-create"]'), "e Criar backup fica desligado")
         r.eq(await pg.locator('[data-bk]').count(), 0, "sem backups na lista")
         st, _, out = app.post("api/backups")
-        r.eq((st, out.get("error")), (500, "A pasta share não está disponível para o app."), "o servidor também recusa criar backup")
+        r.eq((st, out.get("error")), (500, sem_share), "o servidor também recusa criar backup")
         await r.shot(pg, "sem-share")
         # importar continua: a cópia de antes fica nas versões
         js = os.path.join(tmp, "inventario.json")

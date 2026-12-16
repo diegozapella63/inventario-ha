@@ -222,7 +222,7 @@ async def body(r, p):
     await pg.fill("dialog.chat textarea", "e a garantia?")
     await pg.click('dialog.chat button[type="submit"]')  # no celular, quem envia é o botão
     await pg.wait_for_selector("dialog.chat .msg.err", timeout=15000)
-    r.check("cota da IA acabou" in await pg.text_content("dialog.chat .msg.err"), "erro em português, na conversa")
+    r.check("limite da IA acabou" in await pg.text_content("dialog.chat .msg.err"), "erro em português, na conversa")
     await r.shot(pg, "erro")
     ha.ai_error = None
     await pg.click("[data-retry]")

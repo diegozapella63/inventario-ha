@@ -25,7 +25,7 @@ async def body(r, p):
         T.aiCache = { at: Date.now(), data: { entities: [{ id: 'ai_task.claude_exemplo', name: 'Claude Exemplo' }], agents: [{ id: 'conversation.gpt', name: 'GPT Exemplo' }] } };
         res.push(T.aiName(''), T.aiName('padrão do Home Assistant'), T.aiName('ai_task.claude_exemplo'), T.aiName('conversation.gpt'), T.aiName('ai_task.simulado'), T.aiName('ai_task.outra_ia'));
         return res"""),
-         ["Ainda", "Ainda", "Claude hoje", "CorrerIA ontem", "WhatsApp", "0", "500", "2 mil", "2,5 mi", "", True,
+         ["Nenhum", "Nenhum", "Claude hoje", "CorrerIA ontem", "WhatsApp", "0", "500", "2 mil", "2,5 mi", "", True,
           "Padrão do Home Assistant", "Padrão do Home Assistant", "Claude Exemplo", "GPT Exemplo", "IA simulada (teste)", "outra ia"],
          "correriaUsoTxt, milTokens, whenShort e aiName")
 
@@ -37,12 +37,12 @@ async def body(r, p):
         u.recent.push({ at: new Date().toISOString(), kind: 'outro', entity: 'ai_task.claude_exemplo', result: 'estranho', seconds: 1.5, tokens: 10, images: 0 });
         u.week.kinds = { foto: 2, outro: 1 }; u.month.entities = { 'ai_task.claude_exemplo': 1 }; u.days[6].errors = 1;
         T.usageData = u; T.usageSel = '2000-01-01'; T.renderUsage(sl);
-        res.push(sl.textContent.includes('2 vezes sem cota'), sl.textContent.includes('3 com erro'), sl.textContent.includes('estranho'), sl.textContent.includes('Claude:'), sl.textContent.includes('outro'));
+        res.push(sl.textContent.includes('2 recusados pelo limite'), sl.textContent.includes('3 com erro'), sl.textContent.includes('estranho'), sl.textContent.includes('Claude:'), sl.textContent.includes('outro'));
         const sett = { ...T.S.settings }; T.S.settings.ai_entity = ''; T.S.settings.ai_search = ''; T.S.settings.ai_chat = '';
         const u2 = T.usageExample(); u2.recent = []; u2.week.entities = {}; u2.week.kinds = {};
         T.aiCache = { at: Date.now(), data: { entities: [{ id: 'ai_task.gemini_x', name: 'Gemini X' }] } }; T.usageData = u2; T.renderUsage(sl);
-        res.push(sl.textContent.includes('Gemini:'), sl.textContent.includes('Nenhuma chamada'));
-        T.aiCache = { at: Date.now(), data: { entities: [] } }; T.renderUsage(sl); res.push(sl.textContent.includes('painel do provedor'));
+        res.push(sl.textContent.includes('Gemini:'), sl.textContent.includes('Nenhum pedido'));
+        T.aiCache = { at: Date.now(), data: { entities: [] } }; T.renderUsage(sl); res.push(!sl.querySelector('.help') && !sl.textContent.includes('painel do provedor'));
         T.aiCache = { at: Date.now(), data: null }; T.renderUsage(sl);
         const u3 = T.usageExample(); u3.week.entities = { 'conversation.openai_x': 1 }; T.usageData = u3; T.renderUsage(sl); res.push(sl.textContent.includes('OpenAI:'));
         Object.assign(T.S.settings, sett); return res"""), [True, True, True, True, True, True, True, True, True, True, True],
@@ -66,7 +66,7 @@ async def body(r, p):
         T.newsPeople = null; T.S.settings.news_every = 0; T.S.settings.news_aviso = false; T.S.settings.news_para = [];
         Flimpa(); F('GET', '^api/news/people$', { __erro: 'x' }); await T.loadNewsTargets(); res.push(T.newsPeople.length); T.newsPeople = null;
         return res"""),
-         [0, "", True, True, "Você não está entre as pessoas do Home Assistant.", "person.ana", "", True, True, "Sem celular ligado a você no Home Assistant.",
+         [0, "", True, True, "Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).", "person.ana", "", True, True, "Nenhum celular ligado a você no Home Assistant.",
           True, "", False, "Não salvou", "A pessoa recebe o aviso", 0],
          "o Quem recebe: procurando, ninguém, sem celular, ninguém escolhido; o Testar; o horário fora da lista; os erros")
 
@@ -197,7 +197,7 @@ async def body(r, p):
         res.push(slot('memoria-ia').includes('Não consegui ler'), slot('usage').includes('Sem uso'));
         Flimpa(); F('GET', '^api/backups$', { __erro: 'Sem backups' }); location.hash = '#/config/dados'; await dorme(300); await T.loadDataPanels(); await dorme(50);
         res.push(slot('backups').includes('Sem backups'));
-        F('GET', '^api/backups$', { available: false }); await T.loadDataPanels(); await dorme(50); res.push(slot('backups').includes('não está disponível'));
+        F('GET', '^api/backups$', { available: false }); await T.loadDataPanels(); await dorme(50); res.push(slot('backups').includes('Confira se há espaço livre'));
         Flimpa(); return res"""), [True, 0, "Não consegui salvar.", "Cheia", "Lembrado", True, True, True, True],
          "a Memória da IA (a busca, vazia, os erros) e os cartões que não carregam")
 
@@ -214,7 +214,7 @@ async def body(r, p):
         res.push(await T.needAi(), !!topo()); await clica('.btn.primary[data-x]', 400);
         F('GET', '^api/ai/status$', { ready: true, entities: [] }); await T.aiStatus(true); res.push(await T.needAi());
         Flimpa(); await T.aiStatus(true); return res"""),
-         ["O app não tem acesso à API do Home Assistant.", "Nenhuma integração de IA encontrada no Home Assistant.",
+         ["O app não consegue falar com o Home Assistant. Reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.", "Nenhuma integração de IA encontrada no Home Assistant.",
           "A IA escolhida não aceita fotos. Escolha outra para ler fotos.", "As IAs configuradas não aceitam fotos.",
           "Não deu para consultar o Home Assistant.", "Caiu", "Na prévia, a leitura é simulada.", "Usando IA A.",
           "Usando a IA preferida do Home Assistant. A escolhida saiu do Home Assistant.", True, True, True, True, "error", False, "Sem resposta", False, True, True],
@@ -226,7 +226,7 @@ async def body(r, p):
         try { await T.uploadPhoto(new File(['x'], 'a.heic', { type: 'image/heic' })); } catch (e) { res.push(e.message.slice(0, 12)); }
         try { await T.uploadPhoto(new File(['x'], 'a.png', { type: 'image/png' })); } catch (e) { res.push(e.message.slice(0, 12)); }
         try { await T.uploadPhoto(null); } catch (e) { res.push(e.message.slice(0, 20)); }
-        return res"""), ["Escolha um arquivo d", "Foto em HEIC", "Não deu para", "Escolha um arquivo d"],
+        return res"""), ["Escolha uma foto em ", "Foto em HEIC", "Não deu para", "Escolha uma foto em "],
          "uploadPhoto: não é imagem, HEIC, imagem que não abre e sem arquivo")
 
     await ctx.close()

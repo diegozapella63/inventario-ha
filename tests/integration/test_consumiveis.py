@@ -1,4 +1,4 @@
-"""1.78.0, pelo HTTP: Usar consumíveis e Usar itens da casa (Mais > Configurações > Opções). A área Consumíveis, um
+"""1.78.0, pelo HTTP: Usar consumíveis e Usar itens da casa (Mais › Configurações › Opções). A área Consumíveis, um
 consumível nela, a leitura por IA (simulada), o que os outros apps leem (nunca os consumíveis; sem os itens da casa, só
 os bens), o relatório em PDF e a regra de pelo menos um tipo ligado."""
 import json

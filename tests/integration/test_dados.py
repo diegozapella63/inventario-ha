@@ -124,7 +124,7 @@ class Importar(ServerCase):
         self.assertEqual(self.app.get(f"api/upload/{uid}")[0], 400)
         st, _, out = self.app.post(f"api/upload/{uid}/restore")
         self.assertEqual(st, 400)
-        self.assertIn(".zip", out["error"])
+        self.assertIn("não é um backup do InventarIA", out["error"])  # 1.186.0: o texto da família
 
 
 class Versoes(ServerCase):

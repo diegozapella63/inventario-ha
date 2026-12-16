@@ -86,7 +86,7 @@ async def body(r, p):
         res.push(topo().querySelector('[data-cam-shots]').textContent, cam('done').textContent, topo().querySelector('[data-cam-hint]').textContent, cam('shoot').disabled);
         cam('done').click(); res.push((await p).length);
         md.getUserMedia = gum; return res"""),
-         ["Este aparelho não de", "pick", "A câmera só abre com", 0, "Sem permissão para a", "A câmera está sendo ", "Não consegui abrir a",
+         ["Este aparelho não de", "pick", "A câmera só abre aqu", 0, "Sem permissão para a", "A câmera está sendo ", "Não consegui abrir a",
           True, True, "+1", "Pronto (4)", "Limite de fotos deste item.", True, 4],
          "a câmera: sem câmera, http, sem permissão, ocupada, fechada no meio, a lanterna e o limite")
 

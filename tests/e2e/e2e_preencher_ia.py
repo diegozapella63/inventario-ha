@@ -129,12 +129,16 @@ async def body(r, p):
     await pg.click('[data-r="descartar"]')  # 1.121.0: «Salvar as mudanças?» › Descartar
     await ctx.close()
 
-    # -- editar um item que já tem foto: o botão já aparece
+    # -- 1.186.0 (o dono: "essas opções de digitalizar ali só deve aparecer ao adicionar um novo."): editar um item que já tem
+    # foto, sem a caixa da IA (nem o Digitalizar, nem a Dica); o Buscar na internet fica, e o título continua Fotos e IA
     ctx, pg = await r.page(b, "pc", "light", accent="azul")
     await r.open(pg, "#/i/sal-007", "dialog.sheet h1")
     await pg.click('dialog.sheet [data-act="item-edit"].primary')
     await pg.wait_for_selector("#f-name")
-    r.eq(await pg.locator('[data-ed="ai"]').count(), 1, "editar item com foto: Preencher com IA à vista")
+    r.check(await pg.locator("dialog [data-slot=photos] .ph img").count() > 0, "o item tem foto")
+    r.eq(await pg.locator('.aibox, [data-ed="ai"], [data-ed-hint]').count(), 0, "editar item com foto: sem a caixa, sem o Digitalizar com IA e sem a Dica")
+    r.eq(await pg.locator('dialog [data-ed="web"]').count(), 1, "o Buscar na internet continua nas fotos")
+    r.eq(await pg.locator("dialog .field.dobravel > .lbl", has_text="Fotos e IA").count(), 1, "o título continua Fotos e IA (o Buscar na internet usa a IA)")
     await r.shot(pg, "editar-computador")
     await pg.click('[data-ed="cancel"]')
     await ctx.close()
@@ -164,7 +168,7 @@ async def body(r, p):
     r.eq((await pg.locator("dialog .field.dobravel > .lbl", has_text="Fotos").first.text_content()).strip(), "Fotos", "IA desligada: o campo se chama só Fotos")
     await r.shot(pg, "ia-desligada")
     st, _, out = r.app.post("api/ai/identify", {"file": photo0, "mode": "single"})
-    r.eq((st, out.get("error")), (409, "A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."), "e o servidor recusa a leitura")
+    r.eq((st, out.get("error")), (409, "A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."), "e o servidor recusa a leitura")
     r.eq(len(ha.calls("POST", "/core/api/services/ai_task/generate_data")), n_calls, "nenhuma chamada à IA com ela desligada")
     await ctx.close()
     await b.close()

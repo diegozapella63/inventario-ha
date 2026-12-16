@@ -1,6 +1,7 @@
-"""1.183.0: o Manual e recall (busca.py e o server.py), com a central do CorrerIA e o Gemini de mentira, sem rede. Só itens
-inventados (a Geladeira Marca X modelo AB123); o número de série, o IMEI, o telefone, o cômodo, o valor e quem cadastrou
-nunca chegam ao pedido."""
+"""1.183.0: o Manual e recall (busca.py e o server.py), com a central do CorrerIA de mentira, sem rede. Só itens inventados
+(a Geladeira Marca X modelo AB123); o número de série, o IMEI, o telefone, o cômodo, o valor e quem cadastrou nunca chegam
+ao pedido. 1.186.0: sem a chave própria (a migração ao iniciar) e a conferência de recall com o componente da família (a
+cada N dias, no horário; o aviso só do recall novo, uma vez por item, também com as Novidades)."""
 from __future__ import annotations
 
 import json
@@ -21,15 +22,6 @@ DADOS = {"resumo": "A Marca X publica o manual do AB123 em PDF. Há um recall do
          "manual": {"url": MANUAL, "titulo": "Manual da geladeira AB123"},
          "recall": {"ha": True, "resumo": "Risco no compressor: a Marca X troca de graça.", "url": AVISO}}
 FONTES = [{"titulo": "marcax.example", "url": MANUAL}, {"titulo": "recall.example", "url": AVISO}]
-CHAVE = "AIzaFalsaDeTeste_0123456789abcdefghijklm"
-
-
-def gemini_ok(texto=None, chunks=True):
-    return {"candidates": [{"content": {"parts": [{"text": texto if texto is not None else "```json\n" + json.dumps(DADOS) + "\n```"}]},
-                            **({"groundingMetadata": {"groundingChunks": [{"web": {"uri": f["url"], "title": f["titulo"]}} for f in FONTES]
-                                                      + [{"retrievedContext": {}}]}} if chunks else {})}]}
-
-
 class Falso:
     """Um servidor de mentira (a central do CorrerIA ou o Gemini): guarda os pedidos e responde o que o teste pôs na fila."""
 
@@ -70,8 +62,8 @@ class Falso:
 class H:
     """O pedido de mentira para as rotas (read_body, send_json, user)."""
 
-    def __init__(self, body=None, user="Carla"):
-        self.body, self.out, self.st, self._user = body or {}, None, None, user
+    def __init__(self, body=None, user="Carla", headers=None):
+        self.body, self.out, self.st, self._user, self.headers = body or {}, None, None, user, headers or {}
 
     def read_body(self):
         return self.body
@@ -152,7 +144,7 @@ class Modulo(unittest.TestCase):
         self.assertIsNone(B.do_cache(None, "k", agora))
         with mock.patch.object(B, "CACHE_MAX", 2):
             for k in range(4):
-                B.guardar(est, f"m|{k}", {}, "propria", agora + timedelta(minutes=k))
+                B.guardar(est, f"m|{k}", {}, "correria", agora + timedelta(minutes=k))
         self.assertEqual(sorted(est["cache"]), ["m|2", "m|3"], "os mais antigos saem")
         itens = [{"name": "A", "brand": "Marca X", "model": "AB1"}, {"name": "A2", "brand": "marca x", "model": "ab-1"},
                  {"name": "B", "brand": "Marca Y", "model": "CD2"}, {"name": "C", "brand": "Marca Z", "model": "EF3"}, {"name": "Sem modelo"}]
@@ -164,6 +156,30 @@ class Modulo(unittest.TestCase):
         self.assertEqual(B.a_conferir(itens, est, agora, -3), [])
         self.assertEqual(B.recalls(itens, est), {"n": 1, "nomes": ["B"]})
         self.assertEqual(B.recalls(itens, {"cache": {"marca y|cd2": {"r": {"recall": None}}}}), {"n": 0, "nomes": []})
+        # 1.186.0: a conferência de recall usa o A cada (aqui, 6 dias): o de 3 dias fica, o de 40 volta
+        B.guardar(est, "marca x|ab1", {"recall": {"ha": False}}, "correria", agora - timedelta(days=8))
+        self.assertEqual([i["name"] for i in B.a_conferir(itens, est, agora, 5, 6)], ["B", "A"], "8 dias passam de 6; o mais antigo primeiro")
+        self.assertEqual([i["name"] for i in B.a_conferir(itens, est, agora, 5)], ["B"], "8 dias não passam de 30")
+
+    def test_o_recall_novo(self):
+        """1.186.0: o mesmo recall (pelo aviso; sem ele, pelo resumo) nunca é novo duas vezes."""
+        rec = {"ha": True, "resumo": "Risco no compressor.", "url": AVISO}
+        self.assertEqual((B.assinatura(rec), B.assinatura({"ha": True, "resumo": "Risco, no Compressor!"}), B.assinatura({"ha": False}), B.assinatura("x")),
+                         (AVISO, "risco no compressor", "", ""))
+        self.assertEqual(B.assinatura({"ha": True}), "recall")
+        est = {}
+        self.assertEqual(B.recall_novo(est, "k", None, {"recall": rec}), AVISO, "nunca visto: novo")
+        self.assertEqual(B.recall_novo(est, "k", None, {"recall": rec}), "", "visto numa conferência: não é novo")
+        est2 = {}
+        self.assertEqual(B.recall_novo(est2, "k", {"r": {"recall": rec}}, {"recall": rec}), "", "já estava na resposta de antes (a ficha): não é novo")
+        self.assertEqual(est2["recalls_vistos"], {"k": [AVISO]})
+        self.assertEqual(B.recall_novo(est, "k", None, {"recall": {"ha": False}}), "", "sem recall")
+        outro = {"ha": True, "resumo": "Outro defeito.", "url": "https://recall.example/outro"}
+        self.assertEqual(B.recall_novo(est, "k", {"r": {"recall": rec}}, {"recall": outro}), outro["url"], "outro recall do mesmo modelo: novo")
+        for k in range(12):
+            B.recall_novo(est, "k", None, {"recall": {"ha": True, "url": f"https://recall.example/{k}"}})
+        self.assertEqual(len(est["recalls_vistos"]["k"]), 10, "só os 10 últimos")
+        self.assertFalse(hasattr(B, "pelo_gemini"), "1.186.0: sem o pedido direto ao Google")
 
 
 # ---------------------------------------------------------------------------- no servidor
@@ -174,10 +190,9 @@ class Base(UnitBase):
         self.addCleanup(self.fake.stop)
         self.central = os.path.join(S.DATA_DIR, "central.json")
         self.grava_central()
-        for p in (mock.patch.object(S, "CENTRAL_ARQ", self.central), mock.patch.object(S, "GEMINI_BASE", self.fake.url)):
-            p.start()
-            self.addCleanup(p.stop)
-        S._recall_dia[0] = ""
+        p = mock.patch.object(S, "CENTRAL_ARQ", self.central)
+        p.start()
+        self.addCleanup(p.stop)
         self.store.settings["correria"] = True
         self.it = self.store.create_items([{"room": "cozinha", "name": "Geladeira Marca X modelo AB123", "cat": "utilidades", "brand": "Marca X",
                                             "model": "AB123", "value": 3217, "flag": "Presente do Beto",
@@ -198,49 +213,71 @@ class AEscolha(Base):
     def test_pelo_correria_quando_ele_oferece(self):
         info = S.busca_info()
         self.assertEqual((info["escolha"], info["modo"], info["central"], info["motivo"]), ("correria", "correria", True, ""))
+        self.assertNotIn("chave", info, "1.186.0: sem a chave própria")
         self.store.settings["correria"] = False
-        self.assertEqual((S.busca_escolha(), S.busca_modo()), ("desligado", "desligado"), "sem o CorrerIA ligado aqui, não oferece")
+        self.assertEqual((S.busca_escolha(), S.busca_modo(), S.busca_info()["motivo"]), ("desligado", "desligado", S.SEM_CORRERIA),
+                         "sem o CorrerIA ligado aqui, não oferece; a frase diz para ligar")
         self.store.settings["correria"] = True
         self.grava_central(buscar=False)
         self.assertEqual(S.busca_modo(), "desligado")
+        self.assertIn("Chaves para os apps", S.BUSCA_SEM_CENTRAL, "o caminho da tela no CorrerIA")
         self.store.settings["busca"] = "correria"
         self.assertEqual((S.busca_info()["modo"], S.busca_info()["motivo"]), ("desligado", S.BUSCA_SEM_CENTRAL), "escolhido e sem a central: diz por quê")
-        self.assertApiError(409, S.aplicar_ajustes, {"busca": "correria"})
+        self.assertApiError(409, S.aplicar_ajustes, {"busca": "correria"}, msg_part="Dividir com os outros apps")
+        self.store.settings["correria"] = False
+        self.assertApiError(409, S.aplicar_ajustes, {"busca": "correria"}, msg_part="Usar com o CorrerIA")
+        self.store.settings["correria"] = True
         self.grava_central()
         self.store.settings["ai"] = False
         self.assertEqual(S.busca_modo(), "desligado", "sem a IA, nada da IA")
 
     def test_as_opcoes(self):
-        self.assertApiError(400, S.aplicar_ajustes, {"busca": "outra"})
-        self.assertApiError(400, S.aplicar_ajustes, {"recall_mensal": "sim"})
-        self.assertApiError(400, S.aplicar_ajustes, {"recall_max": 7})
-        self.assertApiError(400, S.aplicar_ajustes, {"recall_max": True})
-        S.aplicar_ajustes({"busca": "desligado", "recall_mensal": True, "recall_max": 20})
-        self.assertEqual((S.busca_modo(), S.recall_max(), S.recall_mensal()), ("desligado", 20, False), "desligada, a conferência do mês não roda")
-        S.aplicar_ajustes({"busca": "propria"})
-        self.assertEqual(S.busca_modo(), "desligado", "chave própria sem a chave")
-        self.store.settings["recall_max"] = "9"
-        self.assertEqual(S.recall_max(), 10)
+        for ruim in ({"busca": "outra"}, {"busca": "propria"}, {"recall_every": 3}, {"recall_every": True}, {"recall_hora": "9h"},
+                     {"recall_aviso": "sim"}, {"recall_para": ["todos"]}, {"recall_para": "person.ana"}, {"recall_max": 7}, {"recall_max": True}):
+            self.assertApiError(400, S.aplicar_ajustes, ruim)
+        S.aplicar_ajustes({"busca": "desligado", "recall_every": 15, "recall_hora": "08:30", "recall_aviso": True,
+                           "recall_para": ["person.ana", "person.ana", "person.beto"], "recall_max": 20})
+        self.assertEqual((S.busca_modo(), S.recall_every(), S.recall_hora(), S.recall_aviso(), S.recall_para(), S.recall_max(), S.recall_ligado()),
+                         ("desligado", 15, "08:30", True, ["person.ana", "person.beto"], 20, False), "desligada, a conferência não roda")
+        S.aplicar_ajustes({"busca": "correria"})
+        self.assertTrue(S.recall_ligado())
+        info = S.busca_info()
+        self.assertEqual((info["recall_every"], info["recall_hora"], info["recall_aviso"], info["recall_para"]), (15, "08:30", True, ["person.ana", "person.beto"]))
+        self.store.settings.update(recall_max="9", recall_every="7", recall_hora="25:00", recall_para="x")
+        self.assertEqual((S.recall_max(), S.recall_every(), S.recall_hora(), S.recall_para()), (10, 0, "10:00", []), "o que não vale: o padrão")
+        self.assertNotIn("news_every", self.store.settings, "os ajustes dela, à parte dos das Novidades")
 
-    def test_a_chave_propria(self):
-        self.assertApiError(400, S.r_busca_chave, H({"chave": "curta"}), {})
-        S.r_busca_chave(H({"chave": "  " + CHAVE + " "}), {})
-        with open(S.GEMINI_KEY_ARQ, encoding="utf-8") as f:
-            self.assertEqual(f.read(), CHAVE)
-        if os.name != "nt":
-            self.assertEqual(os.stat(S.GEMINI_KEY_ARQ).st_mode & 0o777, 0o600)
-        h = H()
-        S.r_busca_get(h, {})
-        self.assertEqual((h.out["chave"], h.out["escolha"], h.out["modo"]), ("••••" + CHAVE[-4:], "propria", "propria"))
-        self.assertNotIn(CHAVE[:-4], json.dumps(h.out), "a chave não volta para a tela")
-        self.assertNotIn(CHAVE, json.dumps(S.STORE.settings), "nem fica nas opções")
-        S.r_busca_chave(H({"chave": CHAVE}), {})  # de novo: a escolha já era a própria
-        S.r_busca_chave_del(h, {})
-        S.r_busca_chave_del(h, {})  # já apagada
-        self.assertEqual((h.out["chave"], h.out["modo"]), ("", "desligado"))
-        with open(S.GEMINI_KEY_ARQ, "w", encoding="utf-8") as f:
-            f.write("lixo")
-        self.assertEqual(S.gemini_chave(), "")
+    def test_a_migracao(self):
+        """1.186.0, ao iniciar: a Chave própria vira Pelo CorrerIA (com a central) ou Desligado; o gemini.key some; o recall
+        do mês ligado vira a conferência a cada 30 dias, às 10:00."""
+        def chave():
+            with open(S.GEMINI_KEY_VELHA, "w", encoding="utf-8") as f:
+                f.write("AIzaFalsaDeTeste_0123456789abcdefghijklm")
+        chave()
+        self.store.settings.update(busca="propria", recall_mensal=True)
+        S.busca_migrar()
+        self.assertEqual((self.store.settings["busca"], self.store.settings["recall_every"], self.store.settings["recall_hora"]), ("correria", 30, "10:00"))
+        self.assertNotIn("recall_mensal", self.store.settings)
+        self.assertFalse(os.path.exists(S.GEMINI_KEY_VELHA), "a chave própria foi apagada")
+        with open(S.SETTINGS_FILE, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["busca"], "correria", "gravado")
+        chave()
+        self.store.settings.update(busca="propria", recall_mensal=False, correria=False)
+        S.busca_migrar()
+        self.assertEqual((self.store.settings["busca"], S.recall_every()), ("desligado", 30), "sem a central: desligado; o A cada de antes fica")
+        self.assertNotIn("recall_mensal", self.store.settings)
+        self.assertFalse(os.path.exists(S.GEMINI_KEY_VELHA))
+        self.store.settings.pop("recall_every")
+        self.store.settings["recall_mensal"] = False
+        S.busca_migrar()
+        self.assertEqual((S.recall_every(), "recall_mensal" in self.store.settings), (0, False), "desligado: continua desligada")
+        S.busca_migrar()  # nada a mudar, sem a chave: nada quebra
+
+    def test_as_rotas_da_chave_sairam(self):
+        rotas = [(m, p.pattern) for m, p, _ in S.ROUTES]
+        self.assertFalse([r for r in rotas if "busca/chave" in r[1]], "sem salvar nem apagar a chave")
+        self.assertIn(("POST", "/api/recall/notify-test"), rotas)
+        self.assertFalse(hasattr(S, "r_busca_chave") or hasattr(S, "gemini_chave"))
 
 
 class PelaCentral(Base):
@@ -269,10 +306,7 @@ class PelaCentral(Base):
         it.update({"serial": "SN998877665544", "imei": "111111111111111", "numero_serie": "XK-77", "phone": "00900000000"})
         self.resposta_central()
         S.buscar_manual(it)
-        S.r_busca_chave(H({"chave": CHAVE}), {})
-        self.fake.respostas.append((200, gemini_ok()))
-        S.buscar_manual(it, de_novo=True)
-        self.assertEqual([p["path"] for p in self.fake.pedidos], ["/api/central/buscar", "/models/gemini-2.5-flash:generateContent"])
+        self.assertEqual([p["path"] for p in self.fake.pedidos], ["/api/central/buscar"])
         tudo = self.fake.tudo()
         for segredo in ("998877665544", "111111111111111", "XK-77", "00900000000", "90000-0000", "Número de série", "serial", "imei", "IMEI",
                         "Geladeira Marca X modelo AB123", "Cozinha", "cozinha", "3217", "3.217", "Carla", "Beto", "Presente", self.it["id"]):
@@ -287,7 +321,7 @@ class PelaCentral(Base):
         self.assertApiError(502, S.buscar_manual, self.it, True, msg_part="não respondeu")
 
     def test_os_erros_da_central(self):
-        for st, corpo, status, parte in ((401, {}, 502, "não reconheceu"), (403, {}, 409, "desligada no CorrerIA"),
+        for st, corpo, status, parte in ((401, {}, 502, "não reconheceu"), (403, {}, 409, "Dividir com os outros apps"),
                                          (429, {"espera": 30}, 429, "30 segundos"), (429, {"espera": "x"}, 429, "60 segundos"),
                                          (503, b"nao json", 503, "sem a chave do Gemini"), (500, {"erro": "Quebrou lá."}, 502, "Quebrou lá."),
                                          (200, [1], 502, "estranha"), (200, b"{meio", 504, "a tempo")):
@@ -300,35 +334,6 @@ class PelaCentral(Base):
         self.assertApiError(400, S.buscar_manual, it, msg_part="marca e o modelo")
         self.store.settings["busca"] = "desligado"
         self.assertApiError(409, S.buscar_manual, self.it, msg_part="desligada")
-
-
-class PelaChavePropria(Base):
-    def setUp(self):
-        super().setUp()
-        S.r_busca_chave(H({"chave": CHAVE}), {})
-
-    def test_o_gemini_com_a_busca_do_google(self):
-        self.fake.respostas.append((200, gemini_ok()))
-        out = S.buscar_manual(self.it)
-        ped = self.fake.pedidos[0]
-        self.assertEqual((ped["path"], ped["headers"]["x-goog-api-key"]), ("/models/gemini-2.5-flash:generateContent", CHAVE), "a chave no cabeçalho")
-        self.assertNotIn("key=", ped["path"])
-        corpo = json.loads(ped["corpo"])
-        self.assertEqual(corpo["tools"], [{"google_search": {}}])
-        self.assertEqual(corpo["contents"][0]["parts"][0]["text"], "Marca: Marca X\nModelo: AB123\nCategoria: Utilidades")
-        self.assertEqual(([f["url"] for f in out["r"]["fontes"]], out["fonte"]), ([MANUAL, AVISO], "propria"))
-        self.assertEqual(S.usage_summary()["today"]["entities"].get("Gemini (chave própria)"), 1)
-
-    def test_os_erros_do_google(self):
-        for st, corpo, status, parte in ((400, {}, 502, "recusou a chave"), (403, {}, 502, "recusou a chave"), (429, {}, 429, "cota"),
-                                         (500, {}, 502, "respondeu 500"), (200, gemini_ok(" ", False), 502, "não respondeu desta vez"),
-                                         (200, {"candidates": "x"}, 502, "não respondeu desta vez"), (200, b"{meio", 504, "não respondeu")):
-            self.fake.respostas.append((st, corpo))
-            self.assertApiError(status, S.buscar_manual, self.it, True, msg_part=parte)
-        with mock.patch.object(S, "GEMINI_MODELO", "modelo com espaço"):
-            self.fake.respostas.append((200, gemini_ok(chunks=False)))
-            S.buscar_manual(self.it, True)
-        self.assertEqual(self.fake.pedidos[-1]["path"], "/models/gemini-2.5-flash:generateContent", "um modelo estranho: o padrão")
 
 
 class NoItem(Base):
@@ -393,24 +398,38 @@ class NoItem(Base):
         self.assertEqual(S.busca_categoria({"room": "nao-existe", "cat": "x"}), "")
 
 
-class RecallDoMes(Base):
+class ConferenciaDeRecall(Base):
+    """1.186.0 (o dono: "troca o recalls todo mes pelo nosso outro padrão de conferir recalls"): a cada N dias, no horário,
+    até N buscas por mês; o aviso no celular só do recall novo, uma vez por item (também com as Novidades)."""
+
     def setUp(self):
         super().setUp()
-        self.store.create_items([{"room": "sala", "name": "TV Marca Y", "cat": "eletronicos", "brand": "Marca Y", "model": "TV55"},
-                                 {"room": "quarto", "name": "Outra geladeira igual", "cat": "utilidades", "brand": "marca x", "model": "ab-123"}], "Carla")
+        self.tv, self.gel2 = self.store.create_items([
+            {"room": "sala", "name": "TV Marca Y", "cat": "eletronicos", "brand": "Marca Y", "model": "TV55"},
+            {"room": "quarto", "name": "Outra geladeira igual", "cat": "utilidades", "brand": "marca x", "model": "ab-123"}], "Carla")
+        self.avisos = []
+        p = mock.patch.object(S, "send_recall_notice", side_effect=lambda nome, resumo, iid="", **k: self.avisos.append((nome, resumo, iid)) or 1)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def liga(self, **kw):
+        S.aplicar_ajustes({"recall_every": 7, "recall_max": 5, **kw})
+
+    def sem_recall(self):
+        self.resposta_central(out={"texto": "", "dados": {"resumo": "Nada.", "recall": {"ha": False}}, "fontes": []})
 
     def test_desligada_de_inicio(self):
-        self.assertEqual((S.recall_conferir(), S.recall_tick("2026-11-04")), (0, 0))
+        self.assertEqual((S.recall_every(), S.recall_conferir(), S.recall_tick(datetime(2026, 11, 4, 12))), (0, 0, 0))
         self.assertIsNone(S.graficos_ctx()["recalls"])
         self.assertNotIn("recalls", [x["id"] for x in S.indicadores()["itens"]])
 
     def test_ate_n_por_mes_e_o_indicadores(self):
-        S.aplicar_ajustes({"recall_mensal": True, "recall_max": 5})
+        self.liga()
         self.resposta_central()
-        self.resposta_central(out={"texto": "", "dados": {"resumo": "Nada.", "recall": {"ha": False}}, "fontes": []})
+        self.sem_recall()
         agora = datetime(2026, 11, 4, 9)
         self.assertEqual(S.recall_conferir(agora), 2, "um por marca e modelo")
-        self.assertEqual(S.recall_conferir(agora), 0, "conferidos há menos de 30 dias")
+        self.assertEqual(S.recall_conferir(agora), 0, "conferidos há menos do A cada")
         self.assertEqual(S.busca_estado()["meses"], {"2026-11": 2})
         ids = {x["id"]: x for x in S.indicadores()["itens"]}
         self.assertEqual((ids["recalls"]["valor"], ids["recalls"]["sinal"]), (2, "ruim"), "as duas geladeiras da Marca X AB123")
@@ -419,17 +438,21 @@ class RecallDoMes(Base):
         self.assertTrue(F.ligados(S)["recalls"] and F.ligados(S)["indicadores"])
         self.assertIn("recall", F._d_indicadores(F.ligados(S)))
         self.assertEqual(S.busca_info()["recall_mes"], 2, "as buscas do mês (INV_HOJE: novembro)")
+        self.resposta_central()
+        self.sem_recall()
+        self.assertEqual(S.recall_conferir(agora + timedelta(days=7)), 2, "passou o A cada (7 dias): de novo, não só depois de 30")
 
     def test_o_limite_e_o_erro(self):
-        S.aplicar_ajustes({"recall_mensal": True, "recall_max": 5})
-        est = {"meses": {"2026-11": 4}}
-        S.write_json_atomic(S.BUSCA_ARQ, est)
+        self.liga()
+        S.write_json_atomic(S.BUSCA_ARQ, {"meses": {"2026-11": 4}})
         self.resposta_central()
         self.assertEqual(S.recall_conferir(datetime(2026, 11, 4, 9)), 1, "só o que falta para o limite")
+        self.assertEqual(S.busca_estado()["recall_ultima"], "2026-11-04T09:00:00", "sem erro: feita")
         self.resposta_central(429, {"espera": 10})
         self.resposta_central()
-        self.assertEqual(S.recall_conferir(datetime(2026, 12, 1, 9)), 0, "a cota: para e tenta noutro dia")
+        self.assertEqual(S.recall_conferir(datetime(2026, 12, 1, 9)), 0, "o limite do CorrerIA: para")
         self.assertEqual(S.busca_estado()["meses"]["2026-12"], 1, "a tentativa conta")
+        self.assertEqual(S.busca_estado()["recall_ultima"], "2026-11-04T09:00:00", "com erro: não fica como feita")
         est = S.busca_estado()
         est["meses"].update({f"2025-{m:02d}": 1 for m in range(1, 13)})
         S.write_json_atomic(S.BUSCA_ARQ, est)
@@ -437,11 +460,166 @@ class RecallDoMes(Base):
         S.recall_conferir(datetime(2026, 12, 2, 9))
         self.assertEqual(len(S.busca_estado()["meses"]), 12, "só os últimos 12 meses")
 
-    def test_uma_vez_por_dia(self):
-        S.aplicar_ajustes({"recall_mensal": True})
+    def test_a_agenda(self):
+        """A cada N dias, no horário: nunca feita, hoje a partir do horário; depois, N dias depois do dia da última; uma
+        tentativa espera 6 horas."""
+        self.liga(recall_hora="09:30")
+        self.assertFalse(S.recall_na_hora(datetime(2026, 11, 4, 9, 0)), "antes do horário")
+        self.assertTrue(S.recall_na_hora(datetime(2026, 11, 4, 9, 30)))
         with mock.patch.object(S, "recall_conferir", return_value=3) as conf:
-            self.assertEqual((S.recall_tick("2026-11-04"), S.recall_tick("2026-11-04"), S.recall_tick("2026-11-05")), (3, 0, 3))
-        self.assertEqual(conf.call_count, 2)
+            self.assertEqual(S.recall_tick(datetime(2026, 11, 4, 9, 45)), 3)
+            self.assertEqual(S.recall_tick(datetime(2026, 11, 4, 10, 15)), 0, "tentou há pouco: espera 6 horas")
+        self.assertEqual(conf.call_count, 1)
+        self.assertEqual(S.busca_estado()["recall_tentativa"], "2026-11-04T09:45:00")
+        est = S.busca_estado()
+        est["recall_ultima"] = "2026-11-04T09:46:00"
+        S.write_json_atomic(S.BUSCA_ARQ, est)
+        self.assertFalse(S.recall_na_hora(datetime(2026, 11, 10, 23, 0)), "antes dos 7 dias")
+        self.assertFalse(S.recall_na_hora(datetime(2026, 11, 11, 9, 0)), "no 7º dia, antes do horário")
+        self.assertTrue(S.recall_na_hora(datetime(2026, 11, 11, 9, 30)))
+        S.aplicar_ajustes({"recall_every": 30})
+        self.assertFalse(S.recall_na_hora(datetime(2026, 11, 11, 9, 30)), "a cada 30 dias")
+        self.assertTrue(S.recall_na_hora(datetime(2026, 12, 4, 9, 30)))
+        S.aplicar_ajustes({"busca": "desligado"})
+        self.assertFalse(S.recall_na_hora(datetime(2026, 12, 4, 9, 30)), "sem a busca com fonte, não confere")
+        with mock.patch.object(S, "recall_tick", side_effect=[RuntimeError("x"), KeyboardInterrupt]), mock.patch.object(S.time, "sleep"):
+            with self.assertRaises(KeyboardInterrupt):
+                S.recall_loop()
+
+    def test_o_aviso_so_do_recall_novo(self):
+        self.liga(recall_aviso=True, recall_para=["person.ana"])
+        self.resposta_central()  # a Marca X AB123: com recall
+        self.sem_recall()  # a TV
+        S.recall_conferir(datetime(2026, 11, 4, 9))
+        self.assertEqual(self.avisos, [("Geladeira Marca X modelo AB123 e Outra geladeira igual", DADOS["recall"]["resumo"], self.it["id"])],
+                         "um aviso por recall, com os nomes dos itens e o resumo, abrindo o primeiro")
+        self.resposta_central()
+        self.sem_recall()
+        S.recall_conferir(datetime(2026, 11, 11, 9))
+        self.assertEqual(len(self.avisos), 1, "o mesmo recall nunca avisa duas vezes")
+        outro = {**DADOS, "recall": {"ha": True, "resumo": "Outro defeito: a porta.", "url": "https://recall.example/porta"}}
+        self.resposta_central(out={"texto": json.dumps(outro), "dados": outro, "fontes": FONTES})
+        self.sem_recall()
+        S.recall_conferir(datetime(2026, 11, 18, 9))
+        self.assertEqual(self.avisos[-1][1], "Outro defeito: a porta.", "outro recall do mesmo modelo: avisa")
+        self.assertEqual(S.recall_avisados("recall", datetime(2026, 11, 18, 10)), {self.it["id"], self.gel2["id"]})
+
+    def test_sem_o_aviso_ou_ja_visto_na_ficha(self):
+        self.liga()
+        self.resposta_central()
+        S.buscar_manual(self.it)  # a pessoa abriu o Manual e recall na ficha: já viu o recall
+        S.aplicar_ajustes({"recall_aviso": True, "recall_para": ["person.ana"]})
+        self.sem_recall()  # a TV, nunca conferida, primeiro
+        self.resposta_central()
+        S.recall_conferir(datetime.now() + timedelta(days=8))
+        self.assertEqual(self.avisos, [], "o recall que já estava na resposta de antes não é novo")
+        S.aplicar_ajustes({"recall_aviso": False})
+        S.write_json_atomic(S.BUSCA_ARQ, {})
+        self.resposta_central()
+        self.sem_recall()
+        S.recall_conferir(datetime(2026, 11, 4, 9))
+        self.assertEqual(self.avisos, [], "Avisar no celular desligado")
+        self.assertEqual(S.busca_estado()["recalls_vistos"], {"marca x|ab123": [AVISO]}, "visto: não avisa depois, ao ligar")
+
+    def test_uma_vez_com_as_novidades(self):
+        """O item que as Novidades já avisaram por um recall não recebe o aviso daqui, e o contrário."""
+        self.liga(recall_aviso=True, recall_para=["person.ana"])
+        S.recall_marcar_avisados([self.it["id"], self.gel2["id"]], "novidades", datetime(2026, 10, 1, 9))
+        self.resposta_central()
+        self.sem_recall()
+        S.recall_conferir(datetime(2026, 11, 4, 9))
+        self.assertEqual(self.avisos, [], "as Novidades já avisaram este item")
+        self.assertEqual(S.recall_avisados("novidades", datetime(2027, 3, 1)), set(), "passados 90 dias, vale de novo")
+        S.recall_marcar_avisados([], "recall")
+        S.recall_marcar_avisados([f"x{k}" for k in range(505)], "recall")
+        self.assertEqual(len(S.busca_estado()["avisos_itens"]), 500, "só os 500 últimos")
+
+
+
+class AvisoDeRecall(Base):
+    """1.186.0: o aviso de recall no celular, com o componente da família (o mesmo envio das Novidades, ha_notify)."""
+
+    def test_o_aviso_no_celular(self):
+        self.store.settings.update(recall_para=["person.ana"])
+        pessoas = [{"id": "person.ana", "name": "Ana", "phones": ["mobile_app_cel_ana"]}, {"id": "person.beto", "name": "Beto", "phones": []}]
+        enviados = []
+        with mock.patch.object(S, "news_people", return_value=pessoas), mock.patch.object(S, "SUPERVISOR_TOKEN", "x"), \
+                mock.patch.object(S, "ingress_path", return_value="/app/a1b2_inventario"), \
+                mock.patch.object(S, "ha_request", side_effect=lambda m, p, body=None, **k: enviados.append((p, body))):
+            self.assertEqual(S.send_recall_notice("Geladeira", "Risco no compressor.", self.it["id"]), 1)
+            path, body = enviados[-1]
+            self.assertEqual(path, "/services/notify/mobile_app_cel_ana")
+            self.assertEqual((body["title"], body["message"]), ("InventarIA · ⚠️ Recall", "Geladeira: Risco no compressor."))
+            self.assertEqual((body["data"]["url"], body["data"]["channel"], body["data"]["tag"]),
+                             (f"/app/a1b2_inventario/i/{self.it['id']}", "Recalls", f"inventaria-recall-{self.it['id']}"), "abre a página do item")
+            h = H(headers={"X-Remote-User-Id": "u1"})
+            with mock.patch.object(S, "my_person", return_value=pessoas[0]):
+                S.r_recall_notify_test(h, {})
+            self.assertEqual((h.out["sent"], enviados[-1][1]["title"], enviados[-1][1]["data"]["url"]), (1, "InventarIA · ⚠️ Recall (teste)", "/app/a1b2_inventario/graficos"))
+            with mock.patch.object(S, "my_person", return_value=None):
+                self.assertApiError(400, S.r_recall_notify_test, H(), {}, msg_part="não está ligada a uma pessoa")
+            self.store.settings["recall_para"] = ["person.beto"]
+            self.assertApiError(400, S.send_recall_notice, "Geladeira", "x", msg_part="Ninguém escolhido tem celular")
+            self.store.settings["recall_para"] = []
+            self.assertApiError(400, S.send_recall_notice, "Geladeira", "x", msg_part="Escolha quem avisar")
+        self.assertEqual(S.recall_notice("TV", "", "")["message"], "TV: o fabricante chamou este modelo de volta.")
+        with mock.patch.object(S, "ingress_path", return_value=None):
+            self.assertIsNone(S.recall_notice("TV", "x", "abc")["link"])
+
+
+class ComAsNovidades(UnitBase):
+    """1.186.0: o item que só tem um recall novo nas Novidades, e que a conferência de recall já avisou, fica fora do aviso
+    das Novidades; o que as Novidades avisam por um recall fica marcado para a conferência não avisar de novo."""
+
+    def setUp(self):
+        super().setUp()
+        arq = os.path.join(S.DATA_DIR, "novidades-teste.json")
+        os.makedirs(S.DATA_DIR, exist_ok=True)
+        with open(arq, "w", encoding="utf-8") as f:
+            json.dump({"produto": "Produto de exemplo", "novidades": [
+                {"tipo": "recall", "titulo": "Recall do carregador", "resumo": "O fabricante chama de volta o lote com risco de aquecer.",
+                 "data": "2026-10-01", "fonte": "https://exemplo.com/recall", "boato": False}]}, f)
+        for p in (mock.patch.object(S, "AI_MOCK", True), mock.patch.object(S.time, "sleep", lambda s: None),
+                  mock.patch.dict(os.environ, {"INV_MOCK_NEWS": arq})):
+            p.start()
+            self.addCleanup(p.stop)
+        self.store.settings.update(news=True, news_aviso=True, news_para=["person.pessoa_de_teste"])
+
+    def conferir(self):
+        """A conferência sozinha, sem a thread (o aviso vem depois do «done»: aqui, tudo termina antes de voltar)."""
+        class Junto:
+            def __init__(self, target, args=(), daemon=None):
+                self.target, self.args = target, args
+
+            def start(self):
+                self.target(*self.args)
+        with mock.patch.object(S.threading, "Thread", Junto):
+            jid = S.news_batch_start(auto=True)["id"]
+        return S.WEB_JOBS[jid]
+
+    def test_um_aviso_so(self):
+        ids = [i["id"] for i in self.store.data["items"]]
+        S.recall_marcar_avisados(ids[:1], "recall")
+        with mock.patch.object(S, "send_news_notice") as aviso:
+            job = self.conferir()
+        self.assertGreater(job["summary"]["novos"], 1)
+        conferidos = set(S.news_read()["itens"])
+        self.assertEqual(aviso.call_args.args[0], job["summary"]["novos"], "nenhum avisado antes: todos contam")
+        self.assertEqual(S.recall_avisados("novidades"), conferidos, "os avisados pelas Novidades por um recall ficam marcados")
+        self.assertNotIn(ids[0], conferidos, "o marcado pela conferência de recall não é um eletrônico")
+        S.news_clear()
+        S.write_json_atomic(S.BUSCA_ARQ, {})
+        um = S.news_group_ids(sorted(conferidos)[0])
+        S.recall_marcar_avisados(um, "recall")
+        with mock.patch.object(S, "send_news_notice") as aviso:
+            job = self.conferir()
+        self.assertEqual(aviso.call_args.args[0], job["summary"]["novos"] - 1, "o equipamento que a conferência de recall já avisou não conta")
+        self.assertTrue(set(um).isdisjoint(S.recall_avisados("novidades")))
+        S.news_clear()
+        S.recall_marcar_avisados(ids, "recall")
+        with mock.patch.object(S, "send_news_notice") as aviso:
+            self.conferir()
+        self.assertFalse(aviso.called, "todos já avisados: nenhum aviso")
 
 
 class NaTela(UnitBase):
@@ -453,13 +631,16 @@ class NaTela(UnitBase):
             self.js = f.read()
 
     def test_o_cartao_e_a_ficha(self):
-        for parte in ('<h2>${secIc("search")}Busca com fonte (Gemini)</h2>', '["correria", "Pelo CorrerIA", "flash"], ["propria", "Chave própria", "user"], ["desligado", "Desligado", "close"]',
-                      "https://aistudio.google.com/apikey", 'data-act="item-manual-guardar"', "Guardar o link do manual",
+        for parte in ('<h2>${secIc("search")}Manual e recall</h2>', 'switchHtml("busca-on", on, "busca-h")', "Usar a busca com fonte",
+                      "Conferir recalls sozinho", 'switchHtml("recall-aviso", aviso, "recall-aviso-h")', 'quemRecebe("recall")',
+                      'API.post("api/recall/notify-test", { who: "eu" })', 'data-act="item-manual-guardar"', "Guardar o link do manual",
                       "const buscaOn = () => aiOn() && !!S.busca && S.busca.modo !== \"desligado\";", 'manual: "Manual e recall"',
                       'if (!cons && buscaOn()) { body.brand = F.brand.trim(); body.model = F.model.trim(); }',
                       "Pelo Gemini com a busca do Google"):
             self.assertIn(parte, self.js, parte)
         self.assertNotIn("api/manual/guardar\", { item: it.id, url: m.url, titulo: m.titulo, auto", self.js)
+        for fora in ("Chave própria", "aistudio.google.com/apikey", "api/busca/chave", "recall_mensal", "Conferir recalls todo mês"):
+            self.assertNotIn(fora, self.js, fora)
 
 
 if __name__ == "__main__":

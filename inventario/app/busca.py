@@ -1,10 +1,12 @@
 """1.183.0 (o dono aprovou o «Manual e recall»): a busca com fonte, pelo Gemini com a busca do Google, para as respostas de
-hoje virem com as fontes. A chave do Gemini vem do CorrerIA (a central: share/correria/central.json, sem segredo; o pedido
-vai a ele com a chave do correria.json daqui) ou é a chave própria (/data/gemini.key, 600; na tela, só ••••1234).
+hoje virem com as fontes. A chave do Gemini fica no CorrerIA (a central: share/correria/central.json, sem segredo; o pedido
+vai a ele com a chave do correria.json daqui). 1.186.0 (o dono: "pode tirar fora, ou usa do correria ou não usa"): saiu a
+chave própria (o /data/gemini.key e o pedido direto ao Google).
 
 Daqui só saem a marca, o modelo e a categoria do item: nunca o nome, os detalhes, o cômodo, o valor, quem cadastrou, o
 número de série, o IMEI ou o telefone (pergunta() recebe só os três; limpo() tira o que parece um deles). A resposta fica
-guardada por marca e modelo 30 dias (o cache em /data/busca.json, junto das conferências de recall de cada mês).
+guardada por marca e modelo 30 dias (o cache em /data/busca.json, junto das conferências de recall: as de cada mês e os
+recalls já vistos, recall_novo()).
 """
 from __future__ import annotations
 
@@ -15,13 +17,11 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
 
-MODELO_PADRAO = "gemini-2.5-flash"
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
 CACHE_DIAS = 30
 CACHE_MAX = 400
 ROTA_RE = re.compile(r"/api/[A-Za-z0-9/_-]{1,80}")
-MODELO_RE = re.compile(r"[A-Za-z0-9._-]{1,60}")
-CHAVE_RE = re.compile(r"[A-Za-z0-9_-]{30,100}")
+# a central desligada no CorrerIA (o 403 de lá) ou sem a busca no central.json: o que fazer, com o caminho da tela de lá
+LIGAR_NO_CORRERIA = "No CorrerIA, ligue Dividir com os outros apps em Configurações › Integrações › Chaves para os apps."
 # o que nunca sai daqui, nem guardado na marca ou no modelo: 7 dígitos ou mais (série, IMEI, telefone) e as palavras deles
 NUM_LONGO = re.compile(r"\d(?:[\s.\-/]?\d){6,}")
 PALAVRA_PROIBIDA = re.compile(r"\b(?:imei|n[uú]mero de s[eé]rie|serial|s/?n|tel(?:efone)?|cpf|cnpj)\b", re.I)
@@ -174,7 +174,7 @@ def _erro_central(e: urllib.error.HTTPError) -> Erro:
     if e.code == 401:
         return Erro(502, "O CorrerIA não reconheceu o InventarIA: desligue e ligue de novo o Usar com o CorrerIA, em Integrações.")
     if e.code == 403:
-        return Erro(409, "A central do Gemini está desligada no CorrerIA: ligue lá, em Configurações, ou use a chave própria.")
+        return Erro(409, LIGAR_NO_CORRERIA)
     if e.code == 429:
         try:
             espera = max(1, min(3600, int(corpo.get("espera") or 60)))
@@ -210,41 +210,6 @@ def pela_central(info: dict, chave: str, perg: str, instr: str, timeout: float =
     raise Erro(502, "O CorrerIA não respondeu. Confira se ele está ligado.")
 
 
-# ---------------------------------------------------------------- a chave própria
-def pelo_gemini(chave: str, modelo: str, perg: str, instr: str, base: str = GEMINI_URL, timeout: float = 90) -> dict:
-    """models/<modelo>:generateContent com a busca do Google; as fontes do groundingMetadata. A chave vai no cabeçalho,
-    nunca no endereço."""
-    modelo = modelo if MODELO_RE.fullmatch(modelo or "") else MODELO_PADRAO
-    corpo = {"systemInstruction": {"parts": [{"text": instr}]},
-             "contents": [{"role": "user", "parts": [{"text": perg}]}],
-             "tools": [{"google_search": {}}]}
-    req = urllib.request.Request(f"{base.rstrip('/')}/models/{modelo}:generateContent", method="POST",
-                                 data=json.dumps(corpo, ensure_ascii=False).encode(),
-                                 headers={"x-goog-api-key": chave, "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            out = json.loads(r.read(4_000_000))
-    except urllib.error.HTTPError as e:
-        e.close()
-        if e.code in (400, 401, 403):
-            raise Erro(502, "O Google recusou a chave do Gemini: confira a chave em Integrações (aistudio.google.com/apikey).") from None
-        if e.code == 429:
-            raise Erro(429, "A cota grátis do Gemini acabou por agora. Tente de novo mais tarde.") from None
-        raise Erro(502, f"O Google respondeu {e.code}. Tente de novo mais tarde.") from None
-    except (OSError, ValueError):
-        raise Erro(504, "O Google não respondeu. Tente de novo.") from None
-    cand = ((out or {}).get("candidates") or [{}])[0] if isinstance(out, dict) else {}
-    cand = cand if isinstance(cand, dict) else {}
-    partes = ((cand.get("content") or {}).get("parts") or []) if isinstance(cand.get("content"), dict) else []
-    texto = "".join(str(p.get("text") or "") for p in partes if isinstance(p, dict))
-    chunks = (cand.get("groundingMetadata") or {}).get("groundingChunks") if isinstance(cand.get("groundingMetadata"), dict) else None
-    fontes = [{"titulo": (c.get("web") or {}).get("title"), "url": (c.get("web") or {}).get("uri")}
-              for c in (chunks or []) if isinstance(c, dict) and isinstance(c.get("web"), dict)]
-    if not texto.strip():
-        raise Erro(502, "O Gemini não respondeu desta vez. Tente de novo.")
-    return {"texto": texto, "dados": None, "fontes": fontes, "modelo": modelo}
-
-
 # ---------------------------------------------------------------- o cache e as conferências do mês
 def _quando(v) -> datetime | None:
     try:
@@ -254,11 +219,11 @@ def _quando(v) -> datetime | None:
     return d.replace(tzinfo=None)
 
 
-def do_cache(estado: dict, chave: str, agora: datetime) -> dict | None:
-    """A resposta guardada desta marca e modelo, se tem menos de 30 dias ({em, r, fonte})."""
+def do_cache(estado: dict, chave: str, agora: datetime, dias: float = CACHE_DIAS) -> dict | None:
+    """A resposta guardada desta marca e modelo, se tem menos de 30 dias (ou de `dias`) ({em, r, fonte})."""
     e = (estado.get("cache") or {}).get(chave) if isinstance(estado, dict) else None
     q = _quando(e.get("em")) if isinstance(e, dict) else None
-    if not q or agora.replace(tzinfo=None) - q > timedelta(days=CACHE_DIAS) or not isinstance(e.get("r"), dict):
+    if not q or agora.replace(tzinfo=None) - q > timedelta(days=dias) or not isinstance(e.get("r"), dict):
         return None
     return e
 
@@ -271,16 +236,16 @@ def guardar(estado: dict, chave: str, r: dict, fonte: str, agora: datetime) -> d
     return cache[chave]
 
 
-def a_conferir(itens, estado: dict, agora: datetime, n: int) -> list:
-    """Os itens (um por marca e modelo) cuja resposta guardada passou de 30 dias, ou que nunca foram conferidos, o mais
-    antigo primeiro: até n."""
+def a_conferir(itens, estado: dict, agora: datetime, n: int, dias: float = CACHE_DIAS) -> list:
+    """Os itens (um por marca e modelo) cuja resposta guardada passou de 30 dias (1.186.0: ou de `dias`, o A cada da
+    conferência de recall), ou que nunca foram conferidos, o mais antigo primeiro: até n."""
     vistos, fila = set(), []
     for it in itens:
         k = chave_de(it.get("brand"), it.get("model"))
         if not k or k in vistos:
             continue
         vistos.add(k)
-        if do_cache(estado, k, agora) is None:
+        if do_cache(estado, k, agora, dias) is None:
             e = (estado.get("cache") or {}).get(k)
             fila.append((str((e or {}).get("em") or ""), it))
     fila.sort(key=lambda x: x[0])
@@ -293,3 +258,28 @@ def recalls(itens, estado: dict) -> dict:
     nomes = [str(it.get("name") or "") for it in itens
              if ((((cache.get(chave_de(it.get("brand"), it.get("model"))) or {}).get("r") or {}).get("recall")) or {}).get("ha") is True]
     return {"n": len(nomes), "nomes": nomes}
+
+
+# ---------------------------------------------------------------- 1.186.0: o aviso de um recall novo
+def assinatura(rec) -> str:
+    """O mesmo recall: pelo endereço do aviso; sem ele, pelo resumo (sem acento, maiúscula nem pontuação). "" sem recall."""
+    if not isinstance(rec, dict) or rec.get("ha") is not True:
+        return ""
+    return _url(rec.get("url")) or fold(rec.get("resumo"))[:160] or "recall"
+
+
+def recall_novo(estado: dict, chave: str, antes, r: dict) -> str:
+    """A assinatura do recall da resposta r quando ele é novo desde a última conferência: não estava na resposta de antes
+    desta marca e modelo e nenhuma conferência o viu (recalls_vistos, os 10 últimos de cada um). Senão, "". Marca como visto:
+    o mesmo recall nunca avisa duas vezes."""
+    sig = assinatura((r or {}).get("recall"))
+    if not sig:
+        return ""
+    todos = estado.setdefault("recalls_vistos", {})
+    vistos = todos.get(chave) if isinstance(todos.get(chave), list) else []
+    velho = assinatura(((antes or {}).get("r") or {}).get("recall")) if isinstance(antes, dict) else ""
+    novo = sig != velho and sig not in vistos
+    if sig not in vistos:
+        vistos.append(sig)
+    todos[chave] = vistos[-10:]
+    return sig if novo else ""

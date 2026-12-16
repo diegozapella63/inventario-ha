@@ -146,9 +146,9 @@ class CriarBackup(UnitBase):
         self.assertTrue(os.path.isfile(os.path.join(S.SHARE_DIR, b["name"])))
 
     def test_backup_que_falha_no_meio_nao_deixa_temporario(self):
-        with mock.patch.object(S, "write_zip", side_effect=OSError("disco cheio")):
-            with self.assertRaises(OSError):
-                S.create_backup()
+        with mock.patch.object(S, "write_zip", side_effect=OSError("disco cheio")), self.assertLogs("inventario", "WARNING"):
+            e = self.assertApiError(500, S.create_backup)  # 1.186.0: o texto da família, o detalhe vai para o registro
+        self.assertIn("Confira se há espaço livre", e.msg)
         self.assertEqual(os.listdir(S.SHARE_DIR), [])
 
 
@@ -216,7 +216,7 @@ class RestaurarBackup(UnitBase):
     def test_arquivo_que_nao_e_zip_nao_muda_nada(self):
         na_share("falso.zip", "isto não é um zip")
         rev = self.store.data["rev"]
-        self.assertApiError(400, S.restore_backup, "falso.zip", msg_part="não é um .zip válido")
+        self.assertApiError(400, S.restore_backup, "falso.zip", msg_part="incompleto ou não é um backup")
         self.assertEqual(self.store.data["rev"], rev)
         self.assertEqual(zips_na_share(), ["falso.zip"], "nem cópia de segurança")
 
@@ -229,7 +229,7 @@ class RestaurarBackup(UnitBase):
 
     def test_inventario_corrompido_nao_traz_fotos_nem_faz_copia(self):
         na_share("ruim.zip", helpers.zip_bytes({"inventario.json": '{"rooms": [', "photos/nova.jpg": helpers.jpeg()}))
-        self.assertApiError(400, S.restore_backup, "ruim.zip", msg_part="corrompido")
+        self.assertApiError(400, S.restore_backup, "ruim.zip", msg_part="danificado")
         self.assertFalse(S.photo_exists("nova.jpg"))
         self.assertEqual(zips_na_share(), ["ruim.zip"])
         self.assertEqual(self.store.history_list(), [])
@@ -326,7 +326,7 @@ class Versoes(UnitBase):
 
     def test_restaurar_versao_que_nao_e_inventario(self):
         self.versao("inventario-20260101-120000.json", {"rooms": "nada"})
-        self.assertApiError(400, self.restaurar, "inventario-20260101-120000.json", msg_part="não parece um inventário")
+        self.assertApiError(400, self.restaurar, "inventario-20260101-120000.json", msg_part="não é um backup do InventarIA")
         self.assertEqual(len(self.store.data["items"]), 38)
 
     def test_restaurar_versao_corrompida_responde_erro_claro(self):

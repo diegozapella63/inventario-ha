@@ -88,7 +88,8 @@ class Tela1138(unittest.TestCase):
     def test_no_comodo_o_adicionar_e_o_catalogar_so_no_alto(self):
         top = self.js[self.js.index("function renderTop()"):self.js.index("// ------------------------------------------------------------------ renderização das telas")]
         self.assertNotIn('r.name !== "room" ? `<div class="top-actions">', top)
-        self.assertIn('data-act="add-menu"${r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}', top)
+        # 1.186.0: o botão do alto sempre Adicionar, com a ação da tela (o addAqui); no cômodo, o menu com o cômodo
+        self.assertIn('${aq.act === "add-menu" && r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}', top)
         sala = self.js[self.js.index("function viewRoom(id)"):self.js.index("function zonesHtml(id)")]
         acoes = sala[sala.index('<section class="rhead">'):sala.index("</section>")]
         self.assertNotIn('data-act="item-new"', acoes)

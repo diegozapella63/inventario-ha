@@ -140,7 +140,7 @@ async def body(r, p):
         campo('details', ''); await ed('web', 300); await clica('[data-only]', 150); res.push(ultimo().slice(0, 30), topo().querySelector('#f-details').value);
         await acao(100); res.push(topo().querySelector('#f-details').value);
         await ed('cancel', 100); await resp('descartar'); await dorme(100);
-        return res"""), ["Escolha um arquivo de imagem (JPG ou PNG).", "2 arquivos não são imagens e ficaram de fora.", "O item já tem 12 fotos, o máximo.",
+        return res"""), ["Escolha uma foto em JPG ou PNG.", "2 arquivos não são imagens e ficaram de fora.", "O item já tem 12 fotos, o máximo.",
                          "A IA não reconheceu um item ne", "Exemplo simulado da prévia: no", "Rádio Exemplo", "300", "12", "Lido Exemplo",
                          "24", "Dados do produto preenchidos. ", "Detalhe Web", ""],
          "os arquivos que não são foto, as 12 fotos, a leitura da IA e os dados da internet")

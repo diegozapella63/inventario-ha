@@ -17,7 +17,7 @@ APPS = [
     ("EconomIA", "economia-ha", "Lista de compras com o melhor preço perto de casa."),
     ("MemorIA", "memoria-ha", "Cadernos de anotação que abrem na hora certa."),
     ("OdisseIA", "odisseia", "Filmes, séries e jogos: o que ver, jogar e onde."),
-    ("CorrerIA", "correria-ha", "Pergunte e peça a qualquer app, no chat ou no WhatsApp."),
+    ("CorrerIA", "correria-ha", "Pergunte e peça a qualquer app, na Conversa ou no WhatsApp."),
 ]
 WHY = ("Porque eu sou um programador sem tempo: vivo na correria. Então eu uso a IA para rodar tudo isso aqui. "
        "Ela escreve, testa e publica; eu dou as ideias e reclamo dos botões tortos.")

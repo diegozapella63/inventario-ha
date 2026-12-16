@@ -11,7 +11,7 @@ DIALOGS = [
     ("item-novo", "#/c/escritorio", lambda pg: adicionar(pg), "#f-name", "modal"),
     ("ficha", "#/i/sal-001", None, "dialog.sheet h1", "sheet"),
     ("catalogar", "#/c/quarto", lambda pg: adicionar(pg, "catalog"), '[data-ct="upload"]', "wide"),
-    ("falar", "#/", ".mic-top", ".voice", "wide"),
+    ("falar", "#/", ".mic-top", ".voice", "falar"),  # 1.186.0: o Falar até 440 px, no meio
     ("versoes", "#/config/dados", '[data-act="versions"]', "dialog .dlg-b", "narrow"),
     ("mover", "#/i/sal-002", 'dialog.sheet [data-act="item-move"]', "#mv-room", "narrow"),
     ("foto-comodo", "#/c/sala", ".strip .ph", "dialog.viewer", "viewer"),
@@ -62,7 +62,7 @@ DIALOG_CHECK = """(kind) => {
   // 1280 px, sem passar da tela ao lado da barra lateral
   const larga = d.classList.contains('larga') && innerWidth >= 1000;
   const lado = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side-w')) || 0;
-  const want = { modal: larga ? Math.min(1280, innerWidth - lado - 48) : 660, narrow: 460, wide: Math.min(980, innerWidth - 32) }[kind];
+  const want = { modal: larga ? Math.min(1280, innerWidth - lado - 48) : 660, narrow: 460, wide: Math.min(980, innerWidth - 32), falar: Math.min(440, innerWidth - 32) }[kind];
   if (want) {
     if (Math.abs(r.left - (innerWidth - r.right)) > 2) bad.push('janela não centralizada');
     if (Math.abs(r.width - want) > 1) bad.push('largura ' + Math.round(r.width) + ' em vez de ' + want);

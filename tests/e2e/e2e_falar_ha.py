@@ -19,6 +19,14 @@ def stt_posts(ha):
     return [c for c in ha.calls("POST", STT)]
 
 
+async def mede(pg):
+    """A janela aberta, depois da animação de abrir: a largura, o meio (diferença do meio da tela), se cabe e se é o Falar."""
+    await pg.wait_for_function("() => { const d = document.querySelector('dialog[open]'); return d && !d.getAnimations().length; }")
+    return await pg.evaluate("""() => { const d = document.querySelector('dialog[open]'), r = d.getBoundingClientRect(), W = document.documentElement.clientWidth;
+      return { w: Math.round(r.width), meio: Math.round((r.left + r.right) / 2 - W / 2), falar: d.classList.contains('falar'),
+               dentro: r.left >= -0.5 && r.right <= W + 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5 }; }""")
+
+
 async def body(r, p):
     ha = FakeHA()
     r.start(search=False, mock_ai=False, ha=ha)
@@ -155,8 +163,30 @@ async def body(r, p):
     await pg.click('[data-r="1"]')
     add, lead = await falar_says(pg)
     r.eq(add, "Diga o que tem e quanto vale; a IA separa os itens", "com uma IA pronta, Falar os itens diz que a IA separa")
-    r.eq(lead[0], "Quem transforma a fala em texto. Não muda o assistente de voz do Home Assistant.", "o cartão Falar com o texto dos outros apps")
+    r.eq(lead[0], "Quem transforma a sua fala em texto, na Conversa.", "o cartão Falar com o texto dos outros apps")
     r.check(lead[1].startswith("Transcreve com ") and "separa" not in lead[1], f"com a IA, a linha só diz quem transcreve ({lead[1]})")
+    await ctx.close()
+
+    # -- 1.186.0 (o dono: "a tela do falar pode ficar bem menor, para todos os apps"): no computador, o Falar (um passo da
+    # janela larga de catalogar) tem até 440 px, no meio; a revisão dos itens volta à largura de sempre; no celular, igual
+    ctx, pg = await r.page(b, "pc", "light", accent="azul", perms=["microphone"])
+    await r.open(pg, "#/", ".mic-top")
+    await pg.click(".mic-top")
+    await pg.wait_for_selector(".voice.on", timeout=8000)
+    m = await mede(pg)
+    r.eq([m["w"], abs(m["meio"]) <= 2, m["dentro"], m["falar"]], [440, True, True, True], f"computador: o Falar com 440 px, no meio, tudo dentro ({m})")
+    await r.shot(pg, "falar-pc", full_page=False)
+    await pg.wait_for_timeout(1300)
+    await pg.click('[data-ct="done"]')
+    await pg.wait_for_selector(".found li", timeout=15000)
+    m = await mede(pg)
+    r.check(m["w"] > 440 and not m["falar"], f"a revisão dos itens: a largura de sempre da janela de catalogar ({m})")
+    await pg.set_viewport_size({"width": 384, "height": 854})
+    await r.open(pg, "#/", ".mic-top")
+    await pg.click(".mic-top")
+    await pg.wait_for_selector(".voice.on", timeout=8000)
+    m = await mede(pg)
+    r.eq([m["w"], m["dentro"]], [384, True], f"celular: o Falar com a largura da tela, como antes ({m})")
     await ctx.close()
 
     # -- IA ligada, mas sem uma IA no Home Assistant que responda: a fala para texto continua, e o app separa pelas vírgulas
@@ -185,7 +215,7 @@ async def body(r, p):
     await r.open(pg, "#/", ".tag")
     r.eq(await pg.locator(".mic-top").count(), 0, "IA desligada: sem o microfone no alto")
     st, _, out = r.app.request("POST", "api/voice", raw=b"\x01\x00" * 16000, headers={"Content-Type": "application/octet-stream"})
-    r.eq((st, out.get("error")), (409, "A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."), "o servidor recusa o Falar")
+    r.eq((st, out.get("error")), (409, "A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."), "o servidor recusa o Falar")
     r.eq(len(stt_posts(ha)), n_stt, "sem mandar o áudio para a fala para texto")
     r.api("PUT", "api/settings", {"ai": True})
     await ctx.close()

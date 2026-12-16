@@ -5,6 +5,7 @@ de teste; os valores são inventados."""
 import json
 import os
 import threading
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
@@ -244,7 +245,7 @@ class Ferramentas(Base):
     def test_por_a_venda_sem_o_preco_com_o_valor_de_hoje(self):
         # com o Valor de hoje ligado (a depreciação do GerencIA), o valor de hoje, o mesmo da janela
         tv = self.store.update_item(self.it["id"], {"value": 1000}, "Ana")
-        tv["valueAt"] = "2025-11-04"  # o valor informado há um ano
+        tv["valueAt"] = (date.today() - timedelta(days=365)).isoformat()  # o valor informado há um ano (a data fixa venceu em 12/2026)
         S._ger.update(mtime=None, taxas=None)
         self.gerencia(depreciacao={tv["cat"]: 20})
         self.store.settings["deprec"] = True

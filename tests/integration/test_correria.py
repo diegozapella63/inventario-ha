@@ -1,4 +1,4 @@
-"""O CorrerIA pelo HTTP, com o servidor de verdade: a chave CorrerIA (Mais > Configurações > Integrações) liga e desliga o
+"""O CorrerIA pelo HTTP, com o servidor de verdade: a chave CorrerIA (Mais › Configurações › Integrações) liga e desliga o
 arquivo share/inventario/correria.json, as rotas GET e POST /api/integracao/ferramentas só abrem com a chave dele (401
 desligado, com a chave errada ou com a dos outros apps), cada ferramenta lê ou grava (a rev sobe só nas gravações), os
 erros vêm em {"erro"} (400 argumento, 404 ferramenta) e o último uso aparece para a tela (/api/data e /api/rev)."""

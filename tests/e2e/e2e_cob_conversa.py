@@ -79,7 +79,7 @@ async def body(r, p):
         await toca('[data-clip]'); await toca('[data-op="camera"]', 300); res.push(!!document.querySelector('[data-cam="close"]') || ultimo().length > 0); await clica('[data-cam="close"]', 150);
         await toca('[data-new]'); res.push(msgs().length);
         await toca('[data-x]', 150); return res"""),
-         [False, False, True, 0, "Primeira Exemplo / ", 1, "Arquivo grande demais (até 15 MB).", "Escolha uma foto ou um PDF.",
+         [False, False, True, 0, "Primeira Exemplo / ", 1, "O arquivo passa de 15 MB, o máximo para anexar.", "Escolha uma foto ou um PDF.",
           "A IA não respondeuTentar de novo", 1, 0, "Resposta Exemplo", True, 0],
          "a Conversa: desligada, sem perguntas, a resposta vazia, os arquivos, o erro e o Tentar de novo")
 
@@ -133,7 +133,7 @@ async def body(r, p):
         const S = (t) => T.splitSpoken(t).map((x) => x.name + (x.value ? '=' + x.value : '') + (x.details ? '[' + x.details + ']' : '')).join(' | ');
         res.push(S(''), S('cafeteira por 499 reais, azul; sofá 2.499,90. e tapete de uns três mil reais e duas luminárias'), S('mesa, sem valor nenhum, x'));
         return res"""),
-         ["O microfone está bloqueado. Pe", "Não achei um microfone neste a", "Não achei um microfone neste a", "O microfone está sendo usado p",
+         ["O microfone está bloqueado par", "Não achei um microfone neste a", "Não achei um microfone neste a", "O microfone está sendo usado p",
           "Não consegui abrir o microfone", "Não consegui abrir o microfone", "Não consegui abrir o microfone", "NoApi", False, True, True,
           "Automático: stt.exemplo", True, True, "", "Cafeteira=499 | Azul | Sofá 2.499,90 | Tapete=3000 | Duas luminárias", "Mesa | Sem valor nenhum"],
          "os erros do microfone, o cartão do Falar e o separar o que foi falado")

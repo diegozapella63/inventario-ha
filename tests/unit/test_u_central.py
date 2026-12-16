@@ -18,7 +18,7 @@ import central_ia as C  # noqa: E402  (o _boot põe inventario/app no caminho)
 USO = {"entrada": 1200, "saida": 300, "custo_usd": 0.0042}
 LIDO = {"items": [{"name": "Luminária de mesa", "details": "Luminária articulada preta.", "cat": "moveis", "qty": "1", "value": 120,
                    "zone": "", "existing": "", "confidence": "alta"}]}
-SAIU = "O Claude pelo CorrerIA não está mais disponível: confira a opção CorrerIA em Integrações e Chaves para os apps no CorrerIA."
+SAIU = "O Claude pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
 
 
 class CorreriaFalso:
@@ -168,8 +168,8 @@ class Caixas(ComCorreria):
     def test_a_de_pesquisar_nao_vai_pelo_correria(self):
         self.ajustar(ai_chat="correria.claude")
         e = self.assertApiError(409, S.search_entity)
-        self.assertEqual(e.msg, "O Claude pelo CorrerIA não pesquisa na internet. Escolha a IA Para pesquisar na internet em Mais > "
-                                "Configurações > Integrações.")
+        self.assertEqual(e.msg, "O Claude pelo CorrerIA não pesquisa na internet. Escolha a IA Para pesquisar na internet em Mais › "
+                                "Configurações › Integrações.")
         self.ajustar(ai_search="conversation.google_generative_ai")
         self.assertEqual(S.search_entity(), "conversation.google_generative_ai")
 
@@ -226,8 +226,8 @@ class PeloCorreria(ComCorreria):
         with mock.patch.object(S, "MEDIA_ROOT", os.path.join(S.MEDIA_ROOT, "nao-existe")):
             self.assertEqual(S.ai_identify({"file": "sala-1.jpg", "mode": "single"})["entity"], "correria.gemini")
             self.ajustar(ai_entity="ai_task.google_ai_task")
-            self.assertApiError(500, S.ai_identify, {"file": "sala-1.jpg", "mode": "single"}, msg_part="pasta media")
-            self.assertApiError(500, S.ai_identificar_item, {"item": it["id"]}, msg_part="pasta media")
+            self.assertApiError(500, S.ai_identify, {"file": "sala-1.jpg", "mode": "single"}, msg_part="pasta de mídia")
+            self.assertApiError(500, S.ai_identificar_item, {"item": it["id"]}, msg_part="pasta de mídia")
 
     def test_falar_triagem_prints_e_o_consumivel(self):
         self.ajustar(ai_chat="correria.claude")
@@ -263,7 +263,7 @@ class PeloCorreria(ComCorreria):
 
     def test_os_erros_com_o_texto_para_a_pessoa(self):
         self.ajustar(ai_chat="correria.claude")
-        casos = [((429, {"erro": "Limite.", "espera": 700}, {}), 429, "Limite do dia no CorrerIA, tente em 12 min."),
+        casos = [((429, {"erro": "Limite.", "espera": 700}, {}), 429, "O limite do dia no CorrerIA acabou. Tente de novo em 12 min."),
                  ((401, {"erro": "A chave não confere."}, {}), 502, C.NEGOU),
                  ((400, {"erro": "Pedido estranho."}, {}), 502, "O CorrerIA recusou o pedido: Pedido estranho."),
                  ((503, {"erro": "Sem a chave."}, {}), 502, C.FORA),
@@ -286,7 +286,7 @@ class UsoDaIA(ComCorreria):
         self.assertEqual(u["today"]["entities"], {"correria.claude": 1})
         # o limite do dia conta como sem cota, com o texto
         self.cr.responder = lambda c: (429, {"erro": "Limite.", "espera": 45}, {})
-        self.assertApiError(429, S.ai_from_speech, {"text": "x"}, msg_part="tente em 45 s")
+        self.assertApiError(429, S.ai_from_speech, {"text": "x"}, msg_part="Tente de novo em 45 s")
         c = S.usage_summary()["recent"][0]
         self.assertEqual((c["result"], "custo_usd" in c), ("cota", False))
         self.assertEqual(S.usage_summary()["today"]["quota"], 1)

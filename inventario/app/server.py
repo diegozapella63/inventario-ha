@@ -403,7 +403,8 @@ def clean_odiados(v) -> list:
 
 # 1.179.3 (o dono, no Escolher a marca do EconomIA 1.110.0: "Sim", marcar ali o amado e o odiado): as marcas e os produtos
 # amados que não são um consumível daqui (data["amados"], o mesmo formato e as mesmas regras dos odiados). Chegam pelo
-# POST /api/integracao/gostos do EconomIA; aparecem em Mais › Amados e odiados › Amados, em Marcas e produtos.
+# POST /api/integracao/gostos do EconomIA; aparecem em Mais › Amados e odiados › Amados, nos cartões Marcas e Produtos (1.186.0:
+# também o Amar marca ou produto da tela, pelo POST /api/amados).
 GOSTO_LISTA = {"amei": "amados", "odiei": "odiados"}
 
 
@@ -524,7 +525,7 @@ def fipe_de(cod: str, ano: int) -> dict:
 
 def fipe_item(iid: str) -> dict:
     if not bens_enabled():  # 1.179.5: com Usar bens desligado, nenhum pedido à Tabela FIPE
-        raise ApiError(409, "Os bens estão desligados. Para usar, ligue Usar bens em Mais > Configurações > Opções.")
+        raise ApiError(409, "Os bens estão desligados. Para usar, ligue Usar bens em Mais › Configurações › Opções.")
     it = STORE.item(str(iid or ""))
     if not it:
         raise ApiError(404, "Item não encontrado.")
@@ -970,7 +971,7 @@ class Store:
             if "name" in body or not cor:
                 name = self._cat_name(body, skip=cid, cons=cons)
                 if name != cat["name"] and cid in FIXED_CATS:
-                    raise ApiError(400, f"{CATS[cid]} é uma categoria fixa (as novidades e os recursos): não dá para renomear.")
+                    raise ApiError(400, f"{CATS[cid]} é uma categoria fixa das novidades e dos recursos. Não dá para renomear.")
                 cat["name"] = name
             if cor:
                 cat["cor"] = cor
@@ -993,7 +994,7 @@ class Store:
                 self.save()
                 return moved
             if cid in FIXED_CATS:
-                raise ApiError(400, f"{CATS[cid]} é uma categoria fixa (as novidades e os recursos): não dá para apagar.")
+                raise ApiError(400, f"{CATS[cid]} é uma categoria fixa das novidades e dos recursos. Não dá para apagar.")
             cats = self.cats()
             if not any(c["id"] == cid for c in cats):
                 raise ApiError(404, "Esta categoria não existe mais.")
@@ -1731,14 +1732,14 @@ class Store:
         with self.lock:
             if body.get("kind") == "bens":  # a área Bens: criada na primeira vez, depois devolve a mesma
                 if not bens_enabled():
-                    raise ApiError(409, "Os bens estão desligados. Para usar, ligue em Mais > Configurações > Opções.")
+                    raise ApiError(409, "Os bens estão desligados. Para usar, ligue em Mais › Configurações › Opções.")
                 return self._ensure_bens()
             if body.get("kind") == "consumiveis":  # a área Consumíveis: criada com o primeiro, depois devolve a mesma
                 if not consumiveis_enabled():
-                    raise ApiError(409, "Os consumíveis estão desligados. Para usar, ligue em Mais > Configurações > Opções.")
+                    raise ApiError(409, "Os consumíveis estão desligados. Para usar, ligue em Mais › Configurações › Opções.")
                 return self._ensure_consumiveis()
             if not itens_enabled():
-                raise ApiError(409, "Os itens da casa estão desligados. Para usar, ligue em Mais > Configurações > Opções.")
+                raise ApiError(409, "Os itens da casa estão desligados. Para usar, ligue em Mais › Configurações › Opções.")
             if body.get("kind"):
                 raise ApiError(400, "Tipo de cômodo inválido.")
             name = text(body.get("name"), 60, "nome do cômodo", required=True)
@@ -1844,15 +1845,20 @@ class Store:
     @staticmethod
     def check_inventory(data):
         if not isinstance(data, dict) or not isinstance(data.get("rooms"), list) or not isinstance(data.get("items"), list):
-            raise ApiError(400, "Arquivo inválido: não parece um inventário exportado pelo app.")
+            raise ApiError(400, NAO_E_BACKUP)  # 1.186.0: os textos da família (antes, «Arquivo inválido: …»)
+
+        def danificado(motivo):  # o detalhe vai para o registro; a tela diz o que fazer
+            log.warning("Importar: o inventário do arquivo tem %s", motivo)
+            return ApiError(400, DANIFICADO)
+
         def id_ok(v):  # o app grava texto; um número num .json feito à mão também vale (uma lista ou um objeto, não)
             return isinstance(v, (str, int)) and not isinstance(v, bool) and v != ""
         room_ids = set()
         for n, r in enumerate(data["rooms"]):
             if not isinstance(r, dict) or not id_ok(r.get("id")) or not r.get("name"):
-                raise ApiError(400, "Arquivo inválido: cômodo sem id ou nome.")
+                raise danificado("um cômodo sem id ou nome")
             if r["id"] in room_ids:
-                raise ApiError(400, "Arquivo inválido: dois cômodos com o mesmo id.")
+                raise danificado("dois cômodos com o mesmo id")
             if not r.get("code"):
                 r["code"] = free_code(str(r["id"])[:3], {x.get("code") for x in data["rooms"] if isinstance(x, dict) and x.get("code")})
             if not isinstance(r.get("photos"), list):  # a revisão: photos null num cômodo dava erro 500
@@ -1867,9 +1873,9 @@ class Store:
         item_ids = set()
         for i in data["items"]:
             if not isinstance(i, dict) or not id_ok(i.get("id")) or not id_ok(i.get("room")) or i["room"] not in room_ids:
-                raise ApiError(400, "Arquivo inválido: item sem id ou com cômodo desconhecido.")
+                raise danificado("um item sem id ou com cômodo desconhecido")
             if i["id"] in item_ids:
-                raise ApiError(400, "Arquivo inválido: dois itens com o mesmo id.")
+                raise danificado("dois itens com o mesmo id")
             item_ids.add(i["id"])
             if not isinstance(i.get("photos"), list):
                 i["photos"] = [i["photo"]] if i.get("photo") else []
@@ -2020,7 +2026,7 @@ def backups_list():
 
 def create_backup(prefix="inventario") -> dict:
     if not share_available():
-        raise ApiError(500, "A pasta share não está disponível para o app.")
+        raise ApiError(500, SEM_SHARE)
     os.makedirs(SHARE_DIR, exist_ok=True)
     name = f"{prefix}-{stamp()}.zip"
     n = 2
@@ -2032,11 +2038,14 @@ def create_backup(prefix="inventario") -> dict:
         with open(tmp, "wb") as f:
             write_zip(f)
         os.replace(tmp, os.path.join(SHARE_DIR, name))
-    except BaseException:
+    except BaseException as e:
         try:
             os.unlink(tmp)
         except OSError:
             pass
+        if isinstance(e, OSError):  # 1.186.0: a pasta share cheia ou fora (antes, o erro do sistema): o texto da família
+            log.warning("Backup: não gravou na pasta share: %s", e)
+            raise ApiError(500, SEM_SHARE) from None
         raise
     return next(b for b in backups_list() if b["name"] == name)
 
@@ -2074,8 +2083,12 @@ def _zip_inventory(z: zipfile.ZipFile):
         return None
     try:
         return STORE.check_inventory(json.loads(z.read(cands[0]).decode("utf-8-sig")))
-    except (UnicodeDecodeError, ValueError):
-        raise ApiError(400, "O inventario.json de dentro do .zip está corrompido.")
+    except NotImplementedError:  # antes do RuntimeError, que é a classe dele
+        raise ApiError(400, COMPACTADO) from None
+    except RuntimeError:  # o zipfile pede a senha
+        raise ApiError(400, COM_SENHA) from None
+    except (UnicodeDecodeError, ValueError, zipfile.BadZipFile, zlib.error, EOFError):
+        raise ApiError(400, DANIFICADO) from None
 
 
 def _extract_media(z: zipfile.ZipFile) -> int:
@@ -2085,7 +2098,7 @@ def _extract_media(z: zipfile.ZipFile) -> int:
             continue
         total += info.file_size
         if total > 8 * 1024 ** 3:
-            raise ApiError(400, "O .zip é grande demais para restaurar.")
+            raise ApiError(400, "As fotos e os anexos do arquivo passam de 8 GB, o máximo para importar.")
         dst = os.path.join(DATA_DIR, kind, name)
         if kind == "anexos":
             os.makedirs(ANEXOS_DIR, exist_ok=True)
@@ -2093,12 +2106,13 @@ def _extract_media(z: zipfile.ZipFile) -> int:
             try:
                 with z.open(info) as src, open(dst + ".tmp", "wb") as out:
                     shutil.copyfileobj(src, out)
-            except (zipfile.BadZipFile, zlib.error, EOFError):
+            except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError) as e:  # RuntimeError: a senha e o NotImplementedError
                 try:
                     os.unlink(dst + ".tmp")
                 except OSError:
                     pass
-                raise ApiError(400, f"O backup está corrompido: {'o anexo' if kind == 'anexos' else 'a foto'} {name} não abre.") from None
+                log.warning("Importar: %s %s não abre: %s", "o anexo" if kind == "anexos" else "a foto", name, e)
+                raise ApiError(400, COMPACTADO if isinstance(e, NotImplementedError) else COM_SENHA if isinstance(e, RuntimeError) else DANIFICADO) from None
             if kind == "anexos":
                 os.chmod(dst + ".tmp", 0o600)
             os.replace(dst + ".tmp", dst)
@@ -2110,8 +2124,8 @@ def _extract_media(z: zipfile.ZipFile) -> int:
 def _open_zip(path):
     try:
         return zipfile.ZipFile(path)
-    except zipfile.BadZipFile:
-        raise ApiError(400, "O arquivo não é um .zip válido.")
+    except (zipfile.BadZipFile, OSError):
+        raise ApiError(400, INCOMPLETO) from None
 
 
 def inspect_file(path: str) -> dict:
@@ -2125,13 +2139,22 @@ def inspect_file(path: str) -> dict:
                 return {"kind": "backup", "hasData": True, "items": len(data["items"]), "rooms": len(data["rooms"]), "photos": photos}
             if media:
                 return {"kind": "photos", "hasData": False, "items": 0, "rooms": 0, "photos": photos}
-        raise ApiError(400, "Este .zip não tem inventário nem fotos do InventarIA.")
+        raise ApiError(400, NAO_E_BACKUP)
+    data = _json_inventory(path)
+    return {"kind": "json", "hasData": True, "items": len(data["items"]), "rooms": len(data["rooms"]), "photos": 0}
+
+
+def _json_inventory(path: str):
+    """O inventário de um .json exportado. 1.186.0: um .zip sem o fim (começa com PK, mas o zipfile não abre) é o
+    INCOMPLETO; o resto que não é um inventário, o NAO_E_BACKUP (os textos da família)."""
+    with open(path, "rb") as f:
+        if f.read(2) == b"PK":
+            raise ApiError(400, INCOMPLETO)
     try:
         with open(path, encoding="utf-8-sig") as f:
-            data = STORE.check_inventory(json.load(f))
+            return STORE.check_inventory(json.load(f))
     except (UnicodeDecodeError, ValueError):
-        raise ApiError(400, "Use um backup .zip ou um .json exportado pelo app.")
-    return {"kind": "json", "hasData": True, "items": len(data["items"]), "rooms": len(data["rooms"]), "photos": 0}
+        raise ApiError(400, NAO_E_BACKUP) from None
 
 
 def restore_zip(path: str, prefix: str):
@@ -2141,7 +2164,7 @@ def restore_zip(path: str, prefix: str):
         data = _zip_inventory(z)
         if data is None:
             if not any(True for _ in _media_entries(z)):
-                raise ApiError(400, "Este .zip não tem inventário nem fotos do InventarIA.")
+                raise ApiError(400, NAO_E_BACKUP)
             return None, _extract_media(z), False
         safety = safety_backup(prefix)
         added = _extract_media(z)
@@ -2162,6 +2185,20 @@ def restore_backup(name: str):
 UPLOAD_ID = re.compile(r"[a-f0-9]{16}")
 UPLOAD_CHUNK = 4 * 1024 * 1024
 UPLOAD_MAX = 4 * 1024 ** 3
+# 1.186.0 (os textos da família, o dono: «sim, pode seguir»; _revisao/textos-familia.md): os erros do Importar e das pastas
+# do Home Assistant, iguais nos 8 apps; o detalhe vai para o registro
+NO_API = ("O app não consegue falar com o Home Assistant. Reinicie o InventarIA em Configurações › Aplicativos do Home "
+          "Assistant.")
+GRANDE_IMPORTAR = f"O arquivo passa de {UPLOAD_MAX // 1048576} MB, o máximo para importar."
+NAO_E_BACKUP = "Este arquivo não é um backup do InventarIA. Escolha o arquivo de um Exportar ou de um backup."
+DANIFICADO = "O arquivo está danificado. Exporte de novo e tente outra vez."
+INCOMPLETO = "O arquivo está incompleto ou não é um backup. Baixe de novo e tente outra vez."
+COMPACTADO = "O arquivo foi compactado de um jeito que o app não lê. Use o arquivo do Exportar como veio."
+COM_SENHA = "O .zip tem senha. Use um backup sem senha."
+SEM_MIDIA = ("O app não consegue gravar na pasta de mídia do Home Assistant, por onde os arquivos vão à IA. Confira se há "
+             "espaço livre e reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.")
+SEM_SHARE = ("O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e "
+             "reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.")
 
 
 def upload_paths(uid: str):
@@ -2230,7 +2267,7 @@ def so_material(instr):
 
 def ha_request(method: str, path: str, body=None, timeout=20):
     if not SUPERVISOR_TOKEN:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(HA_API + path, data=data, method=method, headers={
         "Authorization": f"Bearer {SUPERVISOR_TOKEN}", "Content-Type": "application/json"})
@@ -2277,7 +2314,7 @@ def ai_entities():
 # IAs»; «só no correria»): com a opção CorrerIA ligada e o share/correria/central.json de lá, o Claude e o Gemini do
 # CorrerIA entram nas caixas Para conversar e Para ler fotos e PDFs; as chaves ficam só lá (central_ia.py, igual nos apps
 # em Python). A de pesquisar não: pelo CorrerIA, a IA não busca na web.
-SEM_BUSCA_CENTRAL = ("{nome} não pesquisa na internet. Escolha a IA Para pesquisar na internet em Mais > Configurações > "
+SEM_BUSCA_CENTRAL = ("{nome} não pesquisa na internet. Escolha a IA Para pesquisar na internet em Mais › Configurações › "
                      "Integrações.")
 # o status de cada erro da central (o texto é o do central_ia, o mesmo dos apps em Node)
 STATUS_CENTRAL = {"gone": 409, "cota": 429, "invalid_format": 400}
@@ -2321,7 +2358,7 @@ def ia_gerar(tarefa: str, instrucoes: str, entity: str, arquivos=(), timeout=240
     try:
         if arquivos:
             if not os.path.isdir(MEDIA_ROOT):
-                raise ApiError(500, "A pasta media não está disponível para o app.")
+                raise ApiError(500, SEM_MIDIA)
             os.makedirs(os.path.join(MEDIA_ROOT, AI_TMP_REL), exist_ok=True)
             payload["attachments"] = []
             for dado, tipo in arquivos:
@@ -2484,7 +2521,8 @@ def r_odiado_del(h, oid, query):
 
 def r_amado_add(h, query):
     """1.179.3: POST /api/amados {tipo, nome, porque?, id?, at?, by?}: o Desfazer do Tirar dos amados (a marca ou o produto
-    amado no EconomIA)."""
+    amado no EconomIA). 1.186.0: também o Amar marca ou produto da tela, sem id, at nem by (o quando é agora e o quem, a pessoa
+    da tela); as mesmas regras dos odiados (o nome é obrigatório; o mesmo tipo e nome não repete)."""
     body = h.read_body() or {}
     with STORE.lock:
         out = {"amado": STORE.add_odiado(body, h.user(), "amados"), "rev": STORE.data["rev"]}
@@ -3089,13 +3127,13 @@ def visible_data(consumiveis: bool = True, arquivados: bool = False) -> tuple[li
 
 
 def sensors_enabled() -> bool:
-    """Sensores no Home Assistant: só com a opção ligada (Mais > Configurações > Integrações); vem desligada."""
+    """Sensores no Home Assistant: só com a opção ligada (Mais › Configurações › Integrações); vem desligada."""
     return STORE.settings.get("ha_sensors") is True
 
 
 def need_ai_on():
     if not ai_enabled():
-        raise ApiError(409, "A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações.")
+        raise ApiError(409, "A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações.")
 
 
 # -- Novidades nas Configurações (Opções): ligar e desligar, conferir sozinho de tempos em tempos e avisar no celular
@@ -3112,7 +3150,7 @@ def news_enabled() -> bool:
 def need_news_on():
     need_ai_on()
     if not news_enabled():
-        raise ApiError(409, "As novidades estão desligadas. Para usar, ligue em Mais > Configurações > Opções.")
+        raise ApiError(409, "As novidades estão desligadas. Para usar, ligue em Mais › Configurações › Opções.")
 
 
 def news_every() -> int:
@@ -3180,12 +3218,14 @@ def usage_day(ts=None) -> str:
     return time.strftime("%Y-%m-%d", time.gmtime(t - 3 * 3600))  # sem fuso no ambiente: horário de Brasília
 
 
-QUOTA_MSG = "A cota da IA acabou por agora. Tente de novo mais tarde (a cota grátis do Gemini volta de madrugada)."
+# 1.186.0 (o dono: «chamada» vira «pedido» e «cota» vira «limite»; a skill textos, regras 3 e 8): sem o parêntese da regra
+# de outro serviço
+QUOTA_MSG = "O limite da IA acabou por agora. Tente de novo mais tarde."
 
 
 def is_quota(msg) -> bool:
     t = str(msg or "").lower()
-    return "429" in t or "quota" in t or "resource_exhausted" in t or "rate limit" in t or "cota da ia acabou" in t
+    return "429" in t or "quota" in t or "resource_exhausted" in t or "rate limit" in t or "cota da ia acabou" in t or "limite da ia acabou" in t
 
 
 def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: int, seconds: float, result: str, uso=None):
@@ -3205,6 +3245,10 @@ def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: 
             d[k] = round(d.get(k, 0) + v, 1)
         if custo:
             d["custo_usd"] = round(d.get("custo_usd", 0) + custo, 6)
+            # 1.186.0 (o dono: "organizar isso aqui, olha a zona"): o custo e os tokens de cada tipo, para a lista do mês do
+            # Uso da IA (como a do CorrerIA e a do OdisseIA)
+            ct = d.setdefault("custo_tipos", {}).setdefault(kind, {"usd": 0, "tokens": 0})
+            ct["usd"], ct["tokens"] = round(ct["usd"] + custo, 6), ct["tokens"] + tokens
         name = entity or "padrão do Home Assistant"
         for group, key in (("kinds", kind), ("entities", name)):
             g = d.setdefault(group, {})
@@ -3273,7 +3317,17 @@ def usage_summary() -> dict:
                     t[group][name] = t[group].get(name, 0) + n
         return t
 
-    return {"today": total([today]), "week": total(week), "month": total([k for k in days if k[:7] == today[:7]]),
+    mes = [k for k in days if k[:7] == today[:7]]
+    month = total(mes)
+    # 1.186.0: a soma do mês do custo e dos tokens de cada tipo (só os pedidos com custo, os do CorrerIA)
+    tipos = {}
+    for k in mes:
+        for t, c in ((days.get(k) or {}).get("custo_tipos") or {}).items():
+            if isinstance(c, dict):
+                y = tipos.setdefault(t, {"usd": 0, "tokens": 0})
+                y["usd"], y["tokens"] = round(y["usd"] + float(c.get("usd") or 0), 6), y["tokens"] + int(c.get("tokens") or 0)
+    month["custo_tipos"] = tipos
+    return {"today": total([today]), "week": total(week), "month": month,
             "days": [{"day": k, **{c: (days.get(k) or {}).get(c, 0) for c in ("calls", "errors", "quota")}} for k in week],
             "recent": (u.get("recent") or [])[:12], "since": min(days) if days else None, "sensor": USAGE_SENSOR}
 
@@ -3696,7 +3750,7 @@ def ai_identify(body: dict) -> dict:
         items = clean_ai_items(res, room, consumivel=consumivel)
         return {"items": items, "room": common_room(items), "entity": "ai_task.simulado"}
     if not os.path.isdir(MEDIA_ROOT) and not central_ia.eh_central(entity):
-        raise ApiError(500, "A pasta media não está disponível para o app.")
+        raise ApiError(500, SEM_MIDIA)
     if not arq:
         with open(os.path.join(PHOTOS_DIR, file), "rb") as fh:
             arq = (fh.read(), "image/jpeg")
@@ -3704,7 +3758,7 @@ def ai_identify(body: dict) -> dict:
         data = ia_gerar("InventarIA: ler foto", prompt, entity, [arq])
         if data is None:
             call.result = "formato"
-            raise ApiError(502, "A IA não devolveu resposta.")
+            raise ApiError(502, "A IA não devolveu resposta. Tente de novo.")
         call.answer(data)
         try:
             parsed = extract_json(data)
@@ -3725,7 +3779,7 @@ def ai_ler_consumivel(body: dict) -> dict:
     dur}}, o produto que entra no lugar. Não grava nada: a pessoa confere e toca em Substituir."""
     need_ai_on()
     if not consumiveis_enabled():
-        raise ApiError(409, "Os consumíveis estão desligados. Ligue em Mais > Configurações > Opções.")
+        raise ApiError(409, "Os consumíveis estão desligados. Ligue em Mais › Configurações › Opções.")
     texto = text(body.get("texto"), 4000, "mensagem")
     anexos = chat_anexos(body)
     if not texto and not anexos:
@@ -3747,7 +3801,7 @@ def ai_ler_consumivel(body: dict) -> dict:
                     else ai_call_text("InventarIA: ler o consumível", prompt, entity, timeout=180))
             if data is None:
                 call.result = "formato"
-                raise ApiError(502, "A IA não devolveu resposta.")
+                raise ApiError(502, "A IA não devolveu resposta. Tente de novo.")
             call.answer(data)
     try:
         parsed = extract_json(data)
@@ -3817,7 +3871,7 @@ def identificar_clean(parsed, eh_cons: bool = False, eh_bem: bool = False) -> di
     if isinstance(obj, dict) and isinstance(obj.get("items"), list) and obj["items"] and isinstance(obj["items"][0], dict):
         obj = obj["items"][0]
     if not isinstance(obj, dict):
-        raise ApiError(502, "A IA não devolveu a identificação no formato esperado.")
+        raise ApiError(502, "A IA não respondeu no formato esperado. Tente de novo.")
     name = " ".join(str(obj.get("name") or "").split())[:200]
     details = re.sub(r"\n{3,}", "\n\n", str(obj.get("details") or "").replace("\r\n", "\n")).strip()[:4000]
     resumo = re.sub(r"\n{3,}", "\n\n", str(obj.get("resumo") or "").replace("\r\n", "\n")).strip()[:4000]
@@ -3875,7 +3929,7 @@ def ai_identificar_item(body: dict) -> dict:
             call.answer(res)
         return {"item": identificar_clean(res, eh_cons, eh_bem), "entity": "ai_task.simulado", "example": True}
     if not os.path.isdir(MEDIA_ROOT) and not central_ia.eh_central(entity):
-        raise ApiError(500, "A pasta media não está disponível para o app.")
+        raise ApiError(500, SEM_MIDIA)
     arquivos = []
     for f in fotos:
         with open(os.path.join(PHOTOS_DIR, f), "rb") as fh:
@@ -3884,7 +3938,7 @@ def ai_identificar_item(body: dict) -> dict:
         data = ia_gerar("InventarIA: identificar item", prompt, entity, arquivos)
         if data is None:
             call.result = "formato"
-            raise ApiError(502, "A IA não devolveu resposta.")
+            raise ApiError(502, "A IA não devolveu resposta. Tente de novo.")
         call.answer(data)
         try:
             parsed = extract_json(data)
@@ -3904,8 +3958,10 @@ VOICE_RATE = 16000
 VOICE_MIN = int(VOICE_RATE * 2 * 0.4)  # menos de 0,4 s: não falou nada
 VOICE_MAX = VOICE_RATE * 2 * 125  # pouco mais de 2 minutos
 HA_WS = os.environ.get("INV_HA_WS") or re.sub(r"^http", "ws", HA_API).rsplit("/api", 1)[0] + "/websocket"
-VOICE_HOWTO = ("Para falar, o Home Assistant precisa de um assistente de voz com fala para texto "
-               "(Configurações > Assistentes de voz; com o Home Assistant Cloud ele já vem pronto).")
+# 1.186.0 (os textos da família, o dono: «sim, pode seguir»): o motivo em frases curtas, sem parêntese, dizendo o que a
+# pessoa ganha (o mesmo nos 8 apps)
+VOICE_HOWTO = ("Para falar em vez de digitar, o Home Assistant precisa de um assistente de voz com fala para texto. "
+               "Crie um no Home Assistant, em Configurações › Assistentes de voz. Com o Home Assistant Cloud, ele já vem pronto.")
 _voice_cache = {"at": 0.0, "value": None}
 MOCK_SPEECH = "Sofá cinza de três lugares, uns dois mil reais. Televisão Samsung de 55 polegadas, três mil. E duas luminárias de chão."
 MOCK_VOICE_RESULT = {"room": "", "items": [
@@ -3998,7 +4054,7 @@ STT_LEGACY = {"cloud": "Home Assistant Cloud", "stt.home_assistant_cloud": "Home
 
 
 def stt_entities() -> list[dict]:
-    """As falas para texto do Home Assistant (entidades stt.*), para escolher em Mais > Configurações > Integrações > Falar."""
+    """As falas para texto do Home Assistant (entidades stt.*), para escolher em Mais › Configurações › Integrações › Falar."""
     out, states = [], ha_request("GET", "/states")
     for st in states if isinstance(states, list) else []:
         if not isinstance(st, dict):
@@ -4132,7 +4188,7 @@ def ai_from_speech(body: dict) -> dict:
             res = ai_call_text("InventarIA: itens falados", prompt, entity, timeout=180)
             if res is None:
                 call.result = "formato"
-                raise ApiError(502, "A IA não devolveu resposta.")
+                raise ApiError(502, "A IA não devolveu resposta. Tente de novo.")
         call.answer(res)
         try:
             parsed = extract_json(res)
@@ -4169,9 +4225,10 @@ def lote_andando(kind: str):
     """O id do lote desse tipo que está andando (e não foi parado), ou None. Chame dentro da WEB_LOCK."""
     return next((j for j, v in WEB_JOBS.items() if v.get("kind") == kind and v["stage"] == "busy" and not v.get("cancelled")), None)
 WEB_KINDS = {"jpeg": ("jpg", "image/jpeg"), "png": ("png", "image/png"), "webp": ("webp", "image/webp"), "avif": ("avif", "image/avif")}
-SEARCH_HOWTO = ("Na Anthropic, ligue \"Enable web search\" nas opções da tarefa de IA. No Google Gemini, a Pesquisa Google só "
-                "funciona num assistente de conversa: ligue \"Enable Google Search tool\" nele e escolha esse assistente em "
-                "Mais, Configurações, Integrações, IA para buscar fotos na internet.")
+# 1.186.0 (a skill textos, regras 5 e 8): frases curtas e o nome da caixa como a tela diz
+SEARCH_HOWTO = ("Na Anthropic, ligue \"Enable web search\" nas opções da tarefa de IA. No Gemini, ligue \"Enable Google Search "
+                "tool\" num assistente de conversa. Escolha esse assistente em Mais › Configurações › Integrações › IA, em Para "
+                "pesquisar na internet.")
 
 
 class WebError(Exception):
@@ -4664,7 +4721,7 @@ def web_job_start(body: dict) -> dict:
     details = " ".join(text(body.get("details"), 4000, "detalhes").split())[:300]
     qty = " ".join(str(body.get("qty") or "1").split())[:30] or "1"
     if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
     with WEB_LOCK:
@@ -4851,7 +4908,7 @@ def news_job_start(body: dict) -> dict:
     if it.get("cat") not in news_cats():
         raise ApiError(400, "As novidades são só dos eletrônicos.")
     if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
     details = " ".join(str(it.get("details") or "").split())[:300]
@@ -5038,7 +5095,8 @@ def news_mark(before, found: dict, at: str = "", fora=()) -> dict:
     news_keys) não entram; apagadas diz quantas ficaram de fora desta vez. 1.171.0: a mesma novidade é reconhecida também
     escrita de outro jeito (news_mesma) e fica com o desde e o nova de antes (Nova até a pessoa abrir, news_seen); a que
     não estava mas é de antes da mais recente que a pessoa já viu (visto_ate) não é Nova: não é novidade desde a última
-    leitura. novas_agora diz quantas são novas desta vez (o resumo do Conferir e o aviso no celular)."""
+    leitura. novas_agora diz quantas são novas desta vez (o resumo do Conferir e o aviso no celular); 1.186.0: novas_recall,
+    quantas delas são recall (o item que a conferência de recall já avisou não recebe outro aviso por elas)."""
     at = at or now_iso()
     fora = set(fora)
     todas = (found or {}).get("novidades") or []
@@ -5049,7 +5107,7 @@ def news_mark(before, found: dict, at: str = "", fora=()) -> dict:
     produto = news_palavras(found.get("produto")) | news_palavras(before.get("produto"))
     visto = news_visto_ate(before)
     limite = news_dia(visto, True)
-    out, agora = [], 0
+    out, agora, recall = [], 0, 0
     for n in found["novidades"]:
         old = next((o for o in prev if news_mesma(n, o, produto)), None)
         m = {k: v for k, v in n.items() if k not in ("nova", "desde")}
@@ -5064,8 +5122,9 @@ def news_mark(before, found: dict, at: str = "", fora=()) -> dict:
             if not (dia and limite and dia <= limite):
                 m["nova"] = True
                 agora += 1
+                recall += m.get("tipo") == "recall"
         out.append(m)
-    res = {**found, "novidades": out, "novas_agora": agora}
+    res = {**found, "novidades": out, "novas_agora": agora, "novas_recall": recall}
     if visto:
         res["visto_ate"] = visto
     return res
@@ -5314,7 +5373,7 @@ def rec_job_start(body: dict) -> dict:
     if it.get("cat") not in REC_CATS:
         raise ApiError(400, "Os recursos são dos eletrônicos, das utilidades e dos veículos.")
     if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
     details = " ".join(str(it.get("details") or "").split())[:300]
@@ -5472,7 +5531,7 @@ def avaliar(iid: str) -> dict:
     """O parecer novo de um consumível, guardado (o CorrerIA espera; a tela usa o par_job_start)."""
     it = par_item(iid)
     if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     return par_save(it["id"], ai_find_par(it, search_entity()))
 
 
@@ -5492,7 +5551,7 @@ def _par_job_run(jid: str, iid: str):
 def par_job_start(body: dict) -> dict:
     it = par_item(body.get("item"))
     if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
     with WEB_LOCK:
@@ -5508,7 +5567,7 @@ PAR_LOTE_MAX = 200
 
 def need_cons_on():
     if not consumiveis_enabled():
-        raise ApiError(409, "Ligue Usar consumíveis em Mais > Configurações > Opções.")
+        raise ApiError(409, "Ligue Usar consumíveis em Mais › Configurações › Opções.")
 
 
 def par_overview() -> dict:
@@ -5566,7 +5625,7 @@ def par_lote_start(body: dict) -> dict:
     need_ai_on()
     need_cons_on()
     if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     with WEB_LOCK:
         if lote_andando("par-lote"):
             return {"id": lote_andando("par-lote")}  # já tem uma avaliação andando: acompanha a mesma
@@ -5754,7 +5813,7 @@ def merc_item(iid: str) -> dict:
 def pesquisar_mercado(iid: str) -> dict:
     it = merc_item(iid)
     if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     return merc_save(it["id"], ai_find_merc(it, search_entity()))
 
 
@@ -5774,7 +5833,7 @@ def _merc_job_run(jid: str, iid: str):
 def merc_job_start(body: dict) -> dict:
     it = merc_item(body.get("item"))
     if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
     with WEB_LOCK:
@@ -5841,7 +5900,7 @@ def merc_lote_start(body: dict) -> dict:
     """Pesquisar vários: {itens: [ids]} os escolhidos, ou sem itens os das categorias fixas que ainda não têm preço."""
     need_ai_on()
     if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     with WEB_LOCK:
         if lote_andando("merc-lote"):
             return {"id": lote_andando("merc-lote")}
@@ -5986,7 +6045,7 @@ def ai_triage(items: list[dict]) -> set[str]:
                 raw = ai_call_text("InventarIA: escolher equipamentos", prompt, entity, timeout=180)
                 if raw is None:
                     call.result = "formato"
-                    raise ApiError(502, "A IA não devolveu resposta.")
+                    raise ApiError(502, "A IA não devolveu resposta. Tente de novo.")
                 call.answer(raw)
                 try:
                     data = extract_json(raw)
@@ -6002,7 +6061,7 @@ def ai_triage(items: list[dict]) -> set[str]:
 def _news_batch_run(jid: str):
     job = WEB_JOBS[jid]
     done = found = errors = 0
-    novos = []  # equipamentos com alguma novidade que não estava guardada (para o aviso)
+    novos = []  # equipamentos com alguma novidade que não estava guardada (para o aviso): (nome, ids, só recall, com recall)
     so = job.get("so") or ""  # 1.58.0: "itens" (Só equipamentos), "apps" (Só apps) ou "" (Todas as novidades)
     # 1.68.0: "recursos" (Só eletrônicos): os recursos dos eletrônicos que ainda não têm; Todas as novidades (não a sozinha)
     # busca os recursos também, depois das novidades
@@ -6127,7 +6186,7 @@ def _news_batch_run(jid: str):
                 ids = [m["id"] for m in alvo]
                 res = news_mark(news_before(ids), res, fora=news_fora(ids))
                 if res.get("novas_agora"):
-                    novos.append(nome)
+                    novos.append((nome, ids, res.get("novas_recall") == res["novas_agora"], bool(res.get("novas_recall"))))
                 for m in alvo:
                     news_save_result(m["id"], res, gen["itens"])
             else:
@@ -6150,8 +6209,13 @@ def _news_batch_run(jid: str):
                 write_json_atomic(NEWS_FILE, d)
         job.update(stage="done", msg="", summary=summary, progress={"feitos": done, "total": total, "atual": ""})
         if job.get("auto") and (novos or novos_apps) and news_aviso() and news_para():
+            # 1.186.0: o item que só tem recall novo e cujo recall a conferência de recall já avisou não conta de novo
+            ja = recall_avisados("recall")
+            avisar = [x for x in novos if not (x[2] and all(i in ja for i in x[1]))]
             try:
-                send_news_notice(len(novos), apps=len(novos_apps))
+                if avisar or novos_apps:
+                    send_news_notice(len(avisar), apps=len(novos_apps))
+                    recall_marcar_avisados([i for x in avisar if x[3] for i in x[1]], "novidades")
             except ApiError as e:
                 log.warning("aviso das novidades: %s", e.msg)
     except ApiError as e:
@@ -6351,7 +6415,7 @@ def ai_apps_triage(apps: list[tuple[str, str]]) -> dict:
                 raw = ai_call_text("InventarIA: escolher apps", prompt, entity, timeout=180)
                 if raw is None:
                     call.result = "formato"
-                    raise ApiError(502, "A IA não devolveu resposta.")
+                    raise ApiError(502, "A IA não devolveu resposta. Tente de novo.")
                 call.answer(raw)
                 try:
                     data = extract_json(raw)
@@ -6601,7 +6665,7 @@ def app_news_save(pkg: str, found: dict, gen: int | None = None):
 def need_apps_on():
     need_news_on()
     if not apps_enabled():
-        raise ApiError(409, "Os apps do celular estão desligados. Para usar, ligue em Mais > Configurações > Opções.")
+        raise ApiError(409, "Os apps do celular estão desligados. Para usar, ligue em Mais › Configurações › Opções.")
 
 
 def _app_news_job_run(jid: str, pkg: str, nome: str, entity: str):
@@ -6638,7 +6702,7 @@ def app_news_job_start(body: dict) -> dict:
         d = news_read()
         nome = app_name(pkg, apps, d["apps_triagem"], d["apps_nomes"])
     if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
     with WEB_LOCK:
@@ -6732,12 +6796,12 @@ def _ler_apps_com_ia(body: dict, prompt_de, tarefa: str, simulado: dict):
             call.answer(simulado)
         return simulado
     if imgs and not os.path.isdir(MEDIA_ROOT) and not central_ia.eh_central(entity):
-        raise ApiError(500, "A pasta media não está disponível para o app.")
+        raise ApiError(500, SEM_MIDIA)
     with AiCall("apps", entity, prompt, images=len(imgs)) as call:
         data = ia_gerar(tarefa, prompt, entity, imgs)
         if data is None:
             call.result = "formato"
-            raise ApiError(502, "A IA não devolveu resposta.")
+            raise ApiError(502, "A IA não devolveu resposta. Tente de novo.")
         call.answer(data)
         try:
             parsed = extract_json(data)
@@ -6817,7 +6881,7 @@ def pc_enabled() -> bool:
 def need_pc_on():
     need_news_on()
     if not pc_enabled():
-        raise ApiError(409, "Os apps do computador estão desligados. Para usar, ligue em Mais > Configurações > Opções.")
+        raise ApiError(409, "Os apps do computador estão desligados. Para usar, ligue em Mais › Configurações › Opções.")
 
 
 def pc_read() -> dict:
@@ -7002,12 +7066,17 @@ def send_news_notice(n: int, who: str | None = None, test: bool = False, apps: i
         people = {p["id"]: p for p in news_people()}
         phones = list(dict.fromkeys(ph for x in para for ph in (people.get(x) or {}).get("phones", [])))
         if not phones:
-            raise ApiError(400, "Ninguém escolhido tem celular ligado no Home Assistant (Configurações > Pessoas).")
-    note = news_notice(n, test, apps)
+            raise ApiError(400, "Ninguém escolhido tem celular ligado no Home Assistant (Configurações › Pessoas).")
+    data = {"tag": "inventaria-novidades", "group": "inventaria", "channel": "Novidades", "notification_icon": "mdi:tag-outline"}  # o ícone do app
+    return ha_notify(phones, news_notice(n, test, apps), data, "aviso das novidades")
+
+
+def ha_notify(phones, note: dict, data: dict, rotulo: str) -> int:
+    """Manda o aviso (title, message, link) a cada celular (notify.mobile_app_*). Devolve quantos receberam; nenhum, o erro."""
     if AI_MOCK and not SUPERVISOR_TOKEN:
         log.info("aviso simulado para %s: %s", ", ".join(phones), note["message"])  # dev/run.sh: sem Home Assistant
         return len(phones)
-    data = {"tag": "inventaria-novidades", "group": "inventaria", "channel": "Novidades", "notification_icon": "mdi:tag-outline"}  # o ícone do app
+    data = dict(data)
     if note["link"]:
         data.update(url=note["link"], clickAction=note["link"])
     sent, err = 0, None
@@ -7016,7 +7085,7 @@ def send_news_notice(n: int, who: str | None = None, test: bool = False, apps: i
             ha_request("POST", f"/services/notify/{ph}", {"title": note["title"], "message": note["message"], "data": data}, timeout=15)
             sent += 1
         except ApiError as e:
-            log.warning("aviso das novidades para %s: %s", ph, e.msg)
+            log.warning("%s para %s: %s", rotulo, ph, e.msg)
             err = e
     if not sent and err:
         raise err
@@ -7109,13 +7178,13 @@ def news_phones(who: str) -> list[str]:
     if who == "todos":
         phones = list(dict.fromkeys(ph for p in people for ph in p["phones"]))
         if not phones:
-            raise ApiError(400, "Ninguém da casa tem celular ligado no Home Assistant (Configurações > Pessoas).")
+            raise ApiError(400, "Ninguém da casa tem celular ligado no Home Assistant (Configurações › Pessoas).")
         return phones
     p = next((x for x in people if x["id"] == who), None)
     if not p:
         raise ApiError(400, "Essa pessoa não está mais no Home Assistant. Escolha outra em Avisar.")
     if not p["phones"]:
-        raise ApiError(400, f"Sem celular ligado a {p['name']} no Home Assistant (Configurações > Pessoas).")
+        raise ApiError(400, f"Sem celular ligado a {p['name']} no Home Assistant (Configurações › Pessoas).")
     return p["phones"]
 
 
@@ -7169,9 +7238,9 @@ def news_batch_start(auto: bool = False, so: str = "", itens=None) -> dict:
     if so not in ("", "itens", "apps", "pc", "recursos"):
         raise ApiError(400, "Escolha o que conferir: todas as novidades, só os equipamentos, só os apps ou só os eletrônicos.")
     if so == "apps" and not apps_enabled() and not pc_enabled():
-        raise ApiError(409, "Ligue Apps do celular ou Apps do computador em Mais > Configurações > Opções.")
+        raise ApiError(409, "Ligue Apps do celular ou Apps do computador em Mais › Configurações › Opções.")
     if so == "pc" and not pc_enabled():
-        raise ApiError(409, "Ligue Apps do computador em Mais > Configurações > Opções.")
+        raise ApiError(409, "Ligue Apps do computador em Mais › Configurações › Opções.")
     if itens is not None:
         rec = so == "recursos"
         if not rec and so != "pc":
@@ -7183,7 +7252,7 @@ def news_batch_start(auto: bool = False, so: str = "", itens=None) -> dict:
         if not itens:
             raise ApiError(400, "Escolha pelo menos um eletrônico." if rec else "Escolha pelo menos um app.")
     if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     with WEB_LOCK:
         if lote_andando("lote"):
             return {"id": lote_andando("lote")}  # já tem uma conferência andando: acompanha a mesma
@@ -7223,7 +7292,7 @@ def chat_anexos(body: dict) -> list:
             dado = b""
         tipo = tipo_do_arquivo(dado)
         if not tipo or len(dado) > 15 * 1024 * 1024:
-            raise ApiError(400, "Um dos arquivos não abriu. Use uma foto (JPG ou PNG) ou um PDF, até 15 MB.")
+            raise ApiError(400, "Um dos arquivos não abriu. Use uma foto em JPG ou PNG ou um PDF de até 15 MB.")
         nome = " ".join(str(a.get("nome") or "").split())[:80] or ("arquivo.pdf" if tipo == "application/pdf" else "foto.jpg")
         out.append((dado, tipo, nome))
     return out
@@ -7421,7 +7490,7 @@ def chat_com_arquivos(prompt: str, entity: str, anexos: list, tarefa: str = "Inv
     """A conversa com os arquivos junto (pelo caminho único, ia_gerar: a pasta media do Home Assistant, apagados depois,
     ou, pelo CorrerIA, em base64; o nome do arquivo não vai)."""
     if not os.path.isdir(MEDIA_ROOT) and not central_ia.eh_central(entity):
-        raise ApiError(500, "A pasta media não está disponível para o app.")
+        raise ApiError(500, SEM_MIDIA)
     return ia_gerar(tarefa, prompt, entity, [(dado, tipo) for dado, tipo, _ in anexos], timeout=180)
 
 
@@ -7448,7 +7517,7 @@ def ai_chat(body: dict, user: str | None) -> dict:
     # com arquivo, a IA de ler fotos (a da conversa pode não aceitar anexos)
     entity = photo_entity() if anexos else chat_entity()
     if not SUPERVISOR_TOKEN and not AI_MOCK and not central_ia.eh_central(entity):
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     with AiCall("chat", "ai_task.simulado" if simulado(entity) else entity, prompt, images=len(anexos)) as call:
         if simulado(entity):
             time.sleep(0.4)
@@ -7460,7 +7529,7 @@ def ai_chat(body: dict, user: str | None) -> dict:
             reply = str(res or "").strip()
             if not reply:
                 call.result = "formato"
-                raise ApiError(502, "A IA não devolveu resposta.")
+                raise ApiError(502, "A IA não devolveu resposta. Tente de novo.")
         call.answer(reply)
     return {"reply": reply[:6000], "entity": entity or "padrão do Home Assistant"}
 
@@ -7580,10 +7649,10 @@ def anexos_varrer(agora=None) -> int:
 def anexo_guardar(iid: str, dado: bytes, nome: str) -> dict:
     """POST /api/items/<id>/anexos (o arquivo cru no corpo; o nome na ?nome=): confere e guarda. Devolve o item."""
     if not anexos_enabled():
-        raise ApiError(409, "Os anexos estão desligados. Para usar, ligue Anexos em Mais > Configurações > Opções.")
+        raise ApiError(409, "Os anexos estão desligados. Para usar, ligue Anexos em Mais › Configurações › Opções.")
     tipo = tipo_do_arquivo(dado)
     if not tipo:
-        raise ApiError(400, "Use um PDF ou uma foto (JPG, PNG ou WebP).")
+        raise ApiError(400, "Use um PDF ou uma foto em JPG, PNG ou WebP.")
     if len(dado) > ANEXO_MAX:
         raise ApiError(413, "Cada anexo vai até 15 MB.")
     with STORE.lock:
@@ -7687,7 +7756,7 @@ def ai_ler_anexo(iid: str, file: str) -> dict:
     """POST /api/items/<id>/anexos/<file>/ler: a IA lê o anexo e devolve {sugestoes}; nada é gravado (a pessoa confere)."""
     need_ai_on()
     if not anexos_enabled():
-        raise ApiError(409, "Os anexos estão desligados. Para usar, ligue Anexos em Mais > Configurações > Opções.")
+        raise ApiError(409, "Os anexos estão desligados. Para usar, ligue Anexos em Mais › Configurações › Opções.")
     it, a = anexo_achar(iid, file)
     room = STORE.room(it.get("room"))
     prompt = anexo_prompt(it, room)
@@ -7698,14 +7767,14 @@ def ai_ler_anexo(iid: str, file: str) -> dict:
             call.answer(MOCK_ANEXO)
         return {"sugestoes": anexo_sugestoes(MOCK_ANEXO), "entity": "ai_task.simulado", "example": True}
     if not SUPERVISOR_TOKEN and not central_ia.eh_central(entity):
-        raise ApiError(503, "O app não tem acesso à API do Home Assistant.")
+        raise ApiError(503, NO_API)
     with open(os.path.join(ANEXOS_DIR, file), "rb") as fh:
         dado = fh.read()
     with AiCall("anexo", entity, prompt, images=1) as call:
         res = chat_com_arquivos(prompt, entity, [(dado, a["tipo"], a["nome"])], tarefa="InventarIA: ler anexo")
         if res is None:
             call.result = "formato"
-            raise ApiError(502, "A IA não devolveu resposta.")
+            raise ApiError(502, "A IA não devolveu resposta. Tente de novo.")
         call.answer(res)
         try:
             parsed = extract_json(res)
@@ -7763,12 +7832,12 @@ def nb_mandar(iid: str, file: str) -> dict:
     """POST /api/items/<id>/anexos/<file>/notebook: copia o anexo para share/inventario/notebook/entrada/<slug>.<ext> com o
     <slug>.json ({titulo, app, pedido_em}); o CorrerIA manda, apaga e diz como foi no estado.json dele."""
     if not anexos_enabled():
-        raise ApiError(409, "Os anexos estão desligados. Para usar, ligue Anexos em Mais > Configurações > Opções.")
+        raise ApiError(409, "Os anexos estão desligados. Para usar, ligue Anexos em Mais › Configurações › Opções.")
     if not nb_conectado():
         raise ApiError(409, "O Gemini Notebook não está conectado: ligue o CorrerIA aqui e conecte em CorrerIA › Integrações › Gemini Notebook.")
     it, a = anexo_achar(iid, file)
     if not share_available():
-        raise ApiError(500, "A pasta share não está disponível para o app.")
+        raise ApiError(500, SEM_SHARE)
     os.makedirs(NB_ENTRADA, exist_ok=True)
     slug = file.rsplit(".", 1)[0]
     quando = now_iso()
@@ -8377,7 +8446,7 @@ def r_news_notify_test(h, query):
     if who == "eu":  # Testar no meu celular: o de quem está na tela
         me = my_person(h.headers.get("X-Remote-User-Id") or "")
         if not me:
-            raise ApiError(400, "Você não está entre as pessoas do Home Assistant (Configurações > Pessoas).")
+            raise ApiError(400, "Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
         who = me["id"]
     if not WHO_RE.fullmatch(who):
         raise ApiError(400, "Escolha quem avisar.")
@@ -8513,7 +8582,7 @@ def r_settings_get(h, query):
 
 
 def aplicar_ajustes(body) -> dict:
-    """Mais > Configurações (e as ferramentas do CorrerIA, 1.116.0): confere, grava e põe para andar o que cada opção liga."""
+    """Mais › Configurações (e as ferramentas do CorrerIA, 1.116.0): confere, grava e põe para andar o que cada opção liga."""
     if not isinstance(body, dict):
         raise ApiError(400, "Pedido inválido.")
     upd = {}  # confere tudo antes: um campo ruim não deixa os outros valendo pela metade
@@ -8558,16 +8627,30 @@ def aplicar_ajustes(body) -> dict:
         if not isinstance(v, list) or len(v) > 50 or not all(isinstance(x, str) and PERSON_RE.fullmatch(x) for x in v):
             raise ApiError(400, "Escolha quem recebe entre as pessoas da casa.")
         upd["news_para"] = list(dict.fromkeys(v))
-    if "busca" in body:  # 1.183.0: de onde vem a chave do Gemini da busca com fonte
+    if "busca" in body:  # 1.183.0: a busca com fonte; 1.186.0: só Pelo CorrerIA ou Desligado (a chave própria saiu)
         if body["busca"] not in BUSCA_MODOS:
-            raise ApiError(400, "Escolha Pelo CorrerIA, Chave própria ou Desligado.")
+            raise ApiError(400, "Ligue ou desligue a busca com fonte.")
         if body["busca"] == "correria" and not busca_central():
-            raise ApiError(409, BUSCA_SEM_CENTRAL)
+            raise ApiError(409, busca_motivo())
         upd["busca"] = body["busca"]
-    if "recall_mensal" in body:
-        if not isinstance(body["recall_mensal"], bool):
+    # 1.186.0: a conferência de recall com o componente da família (a cada quantos dias, o horário, o aviso e quem recebe)
+    if "recall_every" in body:
+        if isinstance(body["recall_every"], bool) or body["recall_every"] not in RECALL_EVERY:
+            raise ApiError(400, "Escolha a cada quantos dias: 7, 15 ou 30.")
+        upd["recall_every"] = int(body["recall_every"])
+    if "recall_hora" in body:
+        if not isinstance(body["recall_hora"], str) or not HORA_RE.fullmatch(body["recall_hora"]):
+            raise ApiError(400, "Escolha o horário (como 09:30).")
+        upd["recall_hora"] = body["recall_hora"]
+    if "recall_aviso" in body:
+        if not isinstance(body["recall_aviso"], bool):
             raise ApiError(400, "Use verdadeiro ou falso nesta opção.")
-        upd["recall_mensal"] = body["recall_mensal"]
+        upd["recall_aviso"] = body["recall_aviso"]
+    if "recall_para" in body:
+        v = body["recall_para"]
+        if not isinstance(v, list) or len(v) > 50 or not all(isinstance(x, str) and PERSON_RE.fullmatch(x) for x in v):
+            raise ApiError(400, "Escolha quem recebe entre as pessoas da casa.")
+        upd["recall_para"] = list(dict.fromkeys(v))
     if "recall_max" in body:
         if isinstance(body["recall_max"], bool) or body["recall_max"] not in RECALL_MAX:
             raise ApiError(400, "Escolha quantos itens por mês: 5, 10, 20 ou 50.")
@@ -8636,7 +8719,7 @@ def graficos_ctx(hoje=None) -> dict:
         "deprec": graficos.depreciacao([i for i in pat if bens_room and i.get("room") == bens_room["id"]], hoje=hoje, valor_hoje=valor_hoje,
                                        taxa_de=lambda it: taxas.get(it.get("cat") or "outros", 10)) if taxas and bens_room else None,
         "consumo": graficos.consumo([i for i in todos if not i.get("archived")], hoje) if cons_on else None,
-        "recalls": busca.recalls([i for i in pat if i.get("model")], busca_estado()) if recall_mensal() else None,  # 1.183.0
+        "recalls": busca.recalls([i for i in pat if i.get("model")], busca_estado()) if recall_ligado() else None,  # 1.183.0; 1.186.0: a conferência sozinha
     }
 
 
@@ -8669,18 +8752,19 @@ def indicadores_talvez() -> None:
 
 # ---- 1.183.0 (o dono aprovou o «Manual e recall»: o Gemini com a busca do Google, para a resposta de hoje vir com as fontes):
 # a busca com fonte (busca.py). A chave vem do CorrerIA (a central dele, share/correria/central.json, com o Usar com o CorrerIA
-# ligado aqui) ou é a chave própria (/data/gemini.key, 600; na tela só ••••1234). Daqui só saem a marca, o modelo e a categoria.
-# A resposta fica 30 dias por marca e modelo em /data/busca.json, com as conferências de recall de cada mês (desligadas de início).
-GEMINI_KEY_ARQ = os.path.join(DATA_DIR, "gemini.key")
+# ligado aqui). 1.186.0 (o dono: "pode tirar fora, ou usa do correria ou não usa"): saiu a chave própria (/data/gemini.key);
+# quem a usava passa ao CorrerIA (com a central) ou fica desligado (busca_migrar). Daqui só saem a marca, o modelo e a
+# categoria. A resposta fica 30 dias por marca e modelo em /data/busca.json, com as conferências de recall.
+GEMINI_KEY_VELHA = os.path.join(DATA_DIR, "gemini.key")  # só para apagar a de antes da 1.186.0
 BUSCA_ARQ = os.path.join(DATA_DIR, "busca.json")
-GEMINI_BASE = os.environ.get("INV_GEMINI_URL") or busca.GEMINI_URL
-GEMINI_MODELO = os.environ.get("INV_GEMINI_MODELO") or busca.MODELO_PADRAO
-BUSCA_MODOS = ("correria", "propria", "desligado")
+BUSCA_MODOS = ("correria", "desligado")
 RECALL_MAX = (5, 10, 20, 50)
-RECALL_TICK = 3600
+RECALL_EVERY = NEWS_EVERY  # 1.186.0: a cada quantos dias (0 = a conferência sozinha desligada), como as Novidades
+RECALL_TICK = NEWS_TICK  # de quanto em quanto tempo o app olha se está na hora de conferir
+RECALL_AVISO_DIAS = 90  # o item que já recebeu o aviso de recall das Novidades (ou daqui) não recebe outro nesse tempo
 BUSCA_LOCK = threading.Lock()
-BUSCA_SEM_CENTRAL = "O CorrerIA não oferece a busca agora: ligue o Usar com o CorrerIA aqui e a central do Gemini no CorrerIA."
-_recall_dia = [""]
+SEM_CORRERIA = "Ligue o Usar com o CorrerIA, aqui em Integrações."
+BUSCA_SEM_CENTRAL = busca.LIGAR_NO_CORRERIA
 
 
 def marca_modelo(v, campo: str) -> str:
@@ -8705,13 +8789,11 @@ def busca_central() -> dict | None:
     return busca.central(CENTRAL_ARQ) if correria_enabled() else None
 
 
-def gemini_chave() -> str:
-    try:
-        with open(GEMINI_KEY_ARQ, encoding="utf-8") as f:
-            k = f.read().strip()
-    except OSError:
+def busca_motivo() -> str:
+    """Sem a central: o que fazer para ligar (o Usar com o CorrerIA daqui ou o Dividir com os outros apps de lá)."""
+    if busca_central():
         return ""
-    return k if busca.CHAVE_RE.fullmatch(k) else ""
+    return SEM_CORRERIA if not correria_enabled() else BUSCA_SEM_CENTRAL
 
 
 def busca_escolha() -> str:
@@ -8723,11 +8805,34 @@ def busca_escolha() -> str:
 
 
 def busca_modo() -> str:
-    """O que vale agora: correria, propria ou desligado (sem a IA, sem a central ou sem a chave, desligado)."""
+    """O que vale agora: correria ou desligado (sem a IA ou sem a central, desligado)."""
     m = busca_escolha()
-    if not ai_enabled() or (m == "correria" and not busca_central()) or (m == "propria" and not gemini_chave()):
+    if not ai_enabled() or (m == "correria" and not busca_central()):
         return "desligado"
     return m
+
+
+def busca_migrar():
+    """1.186.0, ao iniciar: a Chave própria saiu. Quem a escolheu passa ao Pelo CorrerIA, com a central; senão, Desligado; o
+    /data/gemini.key é apagado. O Conferir recalls todo mês ligado (recall_mensal) vira a conferência sozinha, a cada 30
+    dias às 10:00."""
+    central = busca_central() is not None
+    with STORE.lock:
+        s, mudou = STORE.settings, False
+        if s.get("busca") == "propria":
+            s["busca"] = "correria" if central else "desligado"
+            mudou = True
+        if "recall_mensal" in s:
+            if s.pop("recall_mensal") is True and "recall_every" not in s:
+                s["recall_every"], s["recall_hora"] = 30, NEWS_HORA
+            mudou = True
+        if mudou:
+            STORE.save_settings()
+    try:
+        os.unlink(GEMINI_KEY_VELHA)
+        log.info("busca com fonte: a chave própria do Gemini foi apagada (1.186.0)")
+    except OSError:
+        pass
 
 
 def recall_max() -> int:
@@ -8735,8 +8840,30 @@ def recall_max() -> int:
     return v if v in RECALL_MAX and not isinstance(v, bool) else 10
 
 
-def recall_mensal() -> bool:
-    return STORE.settings.get("recall_mensal") is True and busca_modo() != "desligado"
+# 1.186.0 (o dono: "troca o recalls todo mes pelo nosso outro padrão de conferir recalls … igual nossos padrões"): o
+# componente das Novidades, com os ajustes só dele: a cada quantos dias, o horário, o Avisar no celular e quem recebe
+def recall_every() -> int:
+    v = STORE.settings.get("recall_every")
+    return v if v in RECALL_EVERY and not isinstance(v, bool) else 0
+
+
+def recall_hora() -> str:
+    v = str(STORE.settings.get("recall_hora") or "")
+    return v if HORA_RE.fullmatch(v) else NEWS_HORA
+
+
+def recall_aviso() -> bool:
+    return STORE.settings.get("recall_aviso") is True
+
+
+def recall_para() -> list[str]:
+    v = STORE.settings.get("recall_para")
+    return list(dict.fromkeys(x for x in v if isinstance(x, str) and PERSON_RE.fullmatch(x))) if isinstance(v, list) else []
+
+
+def recall_ligado() -> bool:
+    """A conferência de recall sozinha vale agora (escolhida e com a busca com fonte ligada)?"""
+    return recall_every() > 0 and busca_modo() != "desligado"
 
 
 def busca_estado() -> dict:
@@ -8745,13 +8872,11 @@ def busca_estado() -> dict:
 
 
 def busca_info() -> dict:
-    """Para a tela: o que vale, a escolha, se a central oferece, o fim da chave própria e a conferência do mês."""
-    k, esc = gemini_chave(), busca_escolha()
+    """Para a tela: o que vale, a escolha, se a central oferece (sem ela, o que fazer) e a conferência de recall."""
     mes = news_today().isoformat()[:7]
-    return {"modo": busca_modo(), "escolha": esc, "central": busca_central() is not None, "chave": f"••••{k[-4:]}" if k else "",
-            "motivo": BUSCA_SEM_CENTRAL if esc == "correria" and not busca_central() else "",
-            "recall_mensal": STORE.settings.get("recall_mensal") is True, "recall_max": recall_max(),
-            "recall_mes": int(((busca_estado().get("meses") or {}).get(mes)) or 0)}
+    return {"modo": busca_modo(), "escolha": busca_escolha(), "central": busca_central() is not None, "motivo": busca_motivo(),
+            "recall_every": recall_every(), "recall_hora": recall_hora(), "recall_aviso": recall_aviso(), "recall_para": recall_para(),
+            "recall_max": recall_max(), "recall_mes": int(((busca_estado().get("meses") or {}).get(mes)) or 0)}
 
 
 def busca_categoria(it: dict) -> str:
@@ -8762,26 +8887,24 @@ def busca_categoria(it: dict) -> str:
         return STORE.cat_map().get(it.get("cat")) or ""
 
 
-def buscar_manual(it: dict, de_novo: bool = False) -> dict:
+def buscar_manual(it: dict, de_novo: bool = False, agora: datetime | None = None) -> dict:
     """O Manual e recall de um item: a resposta guardada (menos de 30 dias) ou uma busca nova. {em, r, fonte, cache}."""
-    modo = busca_modo()
-    if modo == "desligado":
-        raise ApiError(409, "A busca com fonte está desligada (Configurações › Integrações › Busca com fonte).")
+    if busca_modo() == "desligado":
+        raise ApiError(409, "A busca com fonte está desligada. Ligue em Mais › Configurações › Integrações › Manual e recall.")
     marca, modelo = busca.limpo(it.get("brand")), busca.limpo(it.get("model"))
     k = busca.chave_de(marca, modelo)
     if not marca or not k:
         raise ApiError(400, "Escreva a marca e o modelo do item (no Editar) para buscar o manual e os recalls.")
-    agora = datetime.now()
+    agora = agora or datetime.now()
     if not de_novo:
         with BUSCA_LOCK:
             e = busca.do_cache(busca_estado(), k, agora)
         if e:
             return {**e, "cache": True}
     perg, instr = busca.pergunta(marca, modelo, busca_categoria(it), IA_SO_MATERIAL)
-    with AiCall("manual", "Gemini (pelo CorrerIA)" if modo == "correria" else "Gemini (chave própria)", perg + instr) as call:
+    with AiCall("manual", "Gemini (pelo CorrerIA)", perg + instr) as call:
         try:
-            raw = (busca.pela_central(busca_central(), CORRERIA.chave(), perg, instr) if modo == "correria"
-                   else busca.pelo_gemini(gemini_chave(), GEMINI_MODELO, perg, instr, GEMINI_BASE))
+            raw = busca.pela_central(busca_central(), CORRERIA.chave(), perg, instr)
         except busca.Erro as e:
             call.result = "cota" if e.status == 429 else "erro"
             raise ApiError(e.status, e.msg) from None
@@ -8789,7 +8912,7 @@ def buscar_manual(it: dict, de_novo: bool = False) -> dict:
     r = busca.resposta(raw["texto"], raw.get("dados"), raw.get("fontes"))
     with BUSCA_LOCK:
         est = busca_estado()
-        e = busca.guardar(est, k, r, modo, agora)
+        e = busca.guardar(est, k, r, "correria", agora)
         write_json_atomic(BUSCA_ARQ, est)
     return {**e, "cache": False}
 
@@ -8848,32 +8971,73 @@ def r_busca_get(h, query):
     h.send_json(busca_info())
 
 
-def r_busca_chave(h, query):
-    """A chave própria do Gemini: só em /data (600); volta só o fim."""
-    k = str(h.read_body().get("chave") or "").strip()
-    if not busca.CHAVE_RE.fullmatch(k):
-        raise ApiError(400, "Cole a chave do Gemini inteira, como ela aparece no Google AI Studio.")
-    os.makedirs(DATA_DIR, exist_ok=True)
-    write_private(GEMINI_KEY_ARQ, k)
-    with STORE.lock:
-        if STORE.settings.get("busca") != "propria":
-            STORE.settings["busca"] = "propria"
-            STORE.save_settings()
-    h.send_json(busca_info())
+# -- 1.186.0: o aviso de um recall novo, no celular de quem recebe (o componente da família, como o das Novidades). O
+# mesmo item nunca recebe dois: nem o mesmo recall duas vezes (busca.recall_novo), nem este e o de um recall das
+# Novidades (avisos_itens no busca.json, RECALL_AVISO_DIAS)
+def recall_avisados(de: str, agora: datetime | None = None) -> set[str]:
+    """Os itens que receberam o aviso de um recall por `de` (recall ou novidades) nos últimos RECALL_AVISO_DIAS."""
+    agora = agora or datetime.now()
+    out = set()
+    for iid, v in (busca_estado().get("avisos_itens") or {}).items():
+        q = busca._quando((v or {}).get("em")) if isinstance(v, dict) else None
+        if q and v.get("de") == de and agora - q <= timedelta(days=RECALL_AVISO_DIAS):
+            out.add(iid)
+    return out
 
 
-def r_busca_chave_del(h, query):
-    try:
-        os.unlink(GEMINI_KEY_ARQ)
-    except OSError:
-        pass
-    h.send_json(busca_info())
+def recall_marcar_avisados(ids, de: str, agora: datetime | None = None):
+    ids = [str(x) for x in ids if x]
+    if not ids:
+        return
+    em = (agora or datetime.now()).isoformat(timespec="seconds")
+    with BUSCA_LOCK:
+        est = busca_estado()
+        av = est.get("avisos_itens") if isinstance(est.get("avisos_itens"), dict) else {}
+        for iid in ids:
+            av[iid] = {"em": em, "de": de}
+        for velho in sorted(av, key=lambda k: str((av[k] or {}).get("em") or ""))[:-500]:
+            del av[velho]
+        est["avisos_itens"] = av
+        write_json_atomic(BUSCA_ARQ, est)
+
+
+def recall_notice(nome: str, resumo: str, iid: str = "", test: bool = False) -> dict:
+    """O aviso: "Geladeira: Risco no compressor…", que abre a página do item (o teste abre os Gráficos, com os Recalls)."""
+    base = ingress_path()
+    link = (f"{base}/i/{iid}" if iid else f"{base}/graficos") if base else None
+    msg = f"{nome}: {resumo or 'o fabricante chamou este modelo de volta.'}"
+    return {"title": "InventarIA · ⚠️ Recall" + (" (teste)" if test else ""), "message": msg[:600], "link": link}
+
+
+def send_recall_notice(nome: str, resumo: str, iid: str = "", who: str | None = None, test: bool = False) -> int:
+    """Manda o aviso de recall para quem recebe (recall_para) ou, no Testar, para uma pessoa. Devolve quantos celulares."""
+    if who:
+        phones = news_phones(who)
+    else:
+        para = recall_para()
+        if not para:
+            raise ApiError(400, "Escolha quem avisar.")
+        people = {p["id"]: p for p in news_people()}
+        phones = list(dict.fromkeys(ph for x in para for ph in (people.get(x) or {}).get("phones", [])))
+        if not phones:
+            raise ApiError(400, "Ninguém escolhido tem celular ligado no Home Assistant (Configurações › Pessoas).")
+    data = {"tag": f"inventaria-recall-{iid or 'teste'}", "group": "inventaria", "channel": "Recalls", "notification_icon": "mdi:tag-outline"}
+    return ha_notify(phones, recall_notice(nome, resumo, iid, test), data, "aviso de recall")
+
+
+def r_recall_notify_test(h, query):
+    """Testar no meu celular, embaixo do Avisar no celular da conferência de recall."""
+    me = my_person(h.headers.get("X-Remote-User-Id") or "")
+    if not me:
+        raise ApiError(400, "Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
+    h.send_json({"ok": True, "sent": send_recall_notice("Geladeira de exemplo", "o fabricante troca uma peça de graça.", who=me["id"], test=True)})
 
 
 def recall_conferir(agora: datetime | None = None) -> int:
-    """A conferência de recall do mês (desligada de início): os itens com marca e modelo cuja resposta passou de 30 dias,
-    até N buscas por mês (as que deram erro também contam). Devolve quantas deram certo."""
-    if not recall_mensal():
+    """A conferência de recall (1.186.0: a cada N dias, no horário): os itens com marca e modelo cuja resposta passou do A
+    cada (ou nunca conferidos), um por marca e modelo, até N buscas por mês (as que deram erro também contam). Sem erro, ela
+    fica como feita (recall_ultima); o recall novo vai para o celular de quem recebe. Devolve quantas deram certo."""
+    if not recall_ligado():
         return 0
     agora = agora or datetime.now()
     mes = agora.strftime("%Y-%m")
@@ -8883,39 +9047,94 @@ def recall_conferir(agora: datetime | None = None) -> int:
     with STORE.lock:
         _rooms, pat = visible_data(consumiveis=False)
         pat = json.loads(json.dumps([i for i in pat if i.get("brand") and i.get("model")]))
-    certos = 0
-    for it in busca.a_conferir(pat, est, agora, recall_max() - feitos):
+    certos, erro, novos = 0, False, []
+    for it in busca.a_conferir(pat, est, agora, recall_max() - feitos, max(1, recall_every() - 1)):
+        k = busca.chave_de(it.get("brand"), it.get("model"))
         with BUSCA_LOCK:
             est = busca_estado()
+            antes = (est.get("cache") or {}).get(k)
             meses = est.setdefault("meses", {})
             meses[mes] = int(meses.get(mes) or 0) + 1
             for velho in sorted(meses)[:-12]:
                 del meses[velho]
             write_json_atomic(BUSCA_ARQ, est)
         try:
-            buscar_manual(it, de_novo=True)
+            out = buscar_manual(it, de_novo=True, agora=agora)
         except ApiError as e:
-            log.info("recall do mês: %s", e.msg)
-            break  # a cota, a chave ou a central: no mês que vem, ou amanhã
+            log.info("conferência de recall: %s", e.msg)
+            erro = True
+            break  # o limite, a central: tenta de novo daqui a 6 horas
         certos += 1
+        with BUSCA_LOCK:
+            est = busca_estado()
+            if busca.recall_novo(est, k, antes, out.get("r") or {}):
+                novos.append((k, (out.get("r") or {}).get("recall") or {}))
+            write_json_atomic(BUSCA_ARQ, est)
+    if not erro:
+        with BUSCA_LOCK:
+            est = busca_estado()
+            est["recall_ultima"] = agora.isoformat(timespec="seconds")
+            write_json_atomic(BUSCA_ARQ, est)
+    if novos and recall_aviso() and recall_para():
+        recall_avisar(novos, pat, agora)
     return certos
 
 
-def recall_tick(hoje: str) -> int:
-    """Uma vez por dia: a conferência do mês, se está ligada."""
-    if not recall_mensal() or _recall_dia[0] == hoje:
+def recall_avisar(novos, itens, agora: datetime | None = None) -> int:
+    """Um aviso por recall novo, com o nome do item (e dos iguais a ele) e o resumo; fica de fora o item que o recall das
+    Novidades já avisou. Devolve quantos avisos foram."""
+    ja = recall_avisados("novidades", agora)
+    n = 0
+    for k, rec in novos:
+        alvo = [i for i in itens if busca.chave_de(i.get("brand"), i.get("model")) == k]
+        if not alvo or all(i["id"] in ja for i in alvo):
+            continue
+        nomes = [i["name"] for i in alvo]
+        nome = nomes[0] if len(nomes) == 1 else f"{', '.join(nomes[:-1])} e {nomes[-1]}"
+        try:
+            send_recall_notice(nome, str(rec.get("resumo") or ""), alvo[0]["id"])
+        except ApiError as e:
+            log.warning("aviso de recall: %s", e.msg)
+            continue
+        recall_marcar_avisados([i["id"] for i in alvo], "recall", agora)
+        n += 1
+    return n
+
+
+def recall_na_hora(agora: datetime) -> bool:
+    """Está na hora da conferência de recall? A cada N dias, no horário (hora local): N dias depois do dia da última que
+    terminou, a partir do horário; nunca feita, hoje a partir do horário. Depois de uma tentativa, espera 6 horas."""
+    if not recall_ligado():
+        return False
+    est = busca_estado()
+    tent = busca._quando(est.get("recall_tentativa"))
+    if tent and agora - tent < timedelta(hours=6):
+        return False
+    h, m = (int(x) for x in recall_hora().split(":"))
+    last = busca._quando(est.get("recall_ultima"))
+    dia = (last.date() + timedelta(days=recall_every())) if last else agora.date()
+    return agora >= datetime(dia.year, dia.month, dia.day, h, m)
+
+
+def recall_tick(agora: datetime | None = None) -> int:
+    """Na hora: marca a tentativa e confere."""
+    agora = agora or datetime.now()
+    if not recall_na_hora(agora):
         return 0
-    _recall_dia[0] = hoje
-    return recall_conferir()
+    with BUSCA_LOCK:
+        est = busca_estado()
+        est["recall_tentativa"] = agora.isoformat(timespec="seconds")
+        write_json_atomic(BUSCA_ARQ, est)
+    return recall_conferir(agora)
 
 
 def recall_loop():
     while True:
         time.sleep(RECALL_TICK)
         try:
-            recall_tick(news_today().isoformat())
+            recall_tick()
         except Exception:  # noqa: BLE001
-            log.exception("recall do mês")
+            log.exception("conferência de recall")
 
 
 def r_relatorio_pdf(h, query):
@@ -9018,8 +9237,10 @@ def r_upload_start(h, query):
         size = int(body.get("size") or 0)
     except (TypeError, ValueError):
         size = 0
-    if size <= 0 or size > UPLOAD_MAX:
-        raise ApiError(400, "Tamanho de arquivo inválido.")
+    if size > UPLOAD_MAX:
+        raise ApiError(400, GRANDE_IMPORTAR)
+    if size <= 0:  # 1.186.0: um arquivo vazio (antes, «Tamanho de arquivo inválido.»)
+        raise ApiError(400, INCOMPLETO)
     cleanup_uploads()
     uid = secrets.token_hex(8)
     part, meta = upload_paths(uid)
@@ -9057,11 +9278,7 @@ def r_upload_restore(h, uid, query):
         if zipfile.is_zipfile(part):
             safety, added, replaced = restore_zip(part, "antes-de-importar")
         else:
-            try:
-                with open(part, encoding="utf-8-sig") as f:
-                    data = STORE.check_inventory(json.load(f))
-            except (UnicodeDecodeError, ValueError):
-                raise ApiError(400, "Use um backup .zip ou um .json exportado pelo app.")
+            data = _json_inventory(part)
             safety = safety_backup("antes-de-importar")
             STORE.replace_all(data, "import")
     finally:
@@ -9226,7 +9443,10 @@ INGRESS_PATH = re.compile(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}")
 NOVOS = (("item", "Item", "package", itens_enabled), ("bem", "Bem", "car", bens_enabled),
          ("consumivel", "Consumível", "droplet", consumiveis_enabled), ("comodo", "Cômodo", "door-open", itens_enabled),
          # 1.142.0 (o dono: "no correria no adicionar da parte de inventario, opção para adicionar item a venda"): o Pôr à venda
-         ("venda", "Item à venda", "tag", lambda: itens_enabled() or bens_enabled()))
+         ("venda", "Item à venda", "tag", lambda: itens_enabled() or bens_enabled()),
+         # 1.186.0 (o dono: "no correria no adicionar do inventaria ter a opção de adicionar amados e adicionar odiados"): o Amar e o
+         # Odiar marca ou produto, com a condição da tela Amados e odiados (os consumíveis ligados)
+         ("amado", "Marca ou produto amado", "heart", consumiveis_enabled), ("odiado", "Marca ou produto odiado", "thumbs-down", consumiveis_enabled))
 # 1.179.1 (o dono, com o print do Adicionar do CorrerIA: "Tirar app do computador aqui do menu"): o Novo app dos apps do
 # computador saiu do menu (era da 1.176.0); pelo chat, a ferramenta continua
 
@@ -9566,8 +9786,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/manual", r_manual_post),
     ("POST", r"/api/manual/guardar", r_manual_guardar),
     ("GET", r"/api/busca", r_busca_get),
-    ("POST", r"/api/busca/chave", r_busca_chave),
-    ("DELETE", r"/api/busca/chave", r_busca_chave_del),
+    ("POST", r"/api/recall/notify-test", r_recall_notify_test),  # 1.186.0: a chave própria saiu (/api/busca/chave)
     ("GET", r"/api/recursos", r_rec_get),
     ("GET", r"/api/recursos/todos", r_rec_all_get),  # 1.65.0: Novidades › Eletrônicos
     ("POST", r"/api/recursos", r_rec_start),
@@ -9606,13 +9825,14 @@ class Servidor(ThreadingHTTPServer):
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
     STORE.load()
+    busca_migrar()  # 1.186.0: sem a chave própria; o recall do mês vira a conferência sozinha
     cleanup_uploads()
     anexos_varrer()  # 1.180.0: os anexos sem item há mais de 30 dias
     web_jobs_cleanup(max_age=0)
     threading.Thread(target=usage_sensor_loop, daemon=True).start()
     threading.Thread(target=news_auto_loop, daemon=True).start()
     threading.Thread(target=conexao_loop, daemon=True).start()
-    threading.Thread(target=recall_loop, daemon=True).start()  # 1.183.0
+    threading.Thread(target=recall_loop, daemon=True).start()  # 1.183.0; 1.186.0: a cada N dias, no horário
     srv = Servidor(("0.0.0.0", PORT), Handler)
     log.info("InventarIA %s ouvindo na porta %d%s", VERSION, PORT, " (modo dev)" if DEV else "")
     try:

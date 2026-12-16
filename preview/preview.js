@@ -376,7 +376,7 @@
       }
     }
     if (method === "POST" && path === "api/rooms" && body.kind === "bens") { // a área Bens (fora de casa): criada uma vez
-      if (ST.settings.bens === false) fail("Os bens estão desligados. Para usar, ligue em Mais > Configurações > Opções.", 409);
+      if (ST.settings.bens === false) fail("Os bens estão desligados. Para usar, ligue em Mais › Configurações › Opções.", 409);
       let r = d.rooms.find((x) => x.kind === "bens");
       if (!r) {
         r = { id: room(d, "bens") ? "bens-2" : "bens", code: d.rooms.some((x) => x.code === "BEN") ? "BEN2" : "BEN", name: "Bens", kind: "bens", order: d.rooms.length, cover: 0, photos: [], updatedAt: now() };
@@ -387,7 +387,7 @@
       return { room: clone(r), rooms: clone(d.rooms), cats: clone(catsOf(d)), rev: bump() };
     }
     if (method === "POST" && path === "api/rooms" && body.kind === "consumiveis") { // 1.78.0: a área Consumíveis (o que se gasta): criada uma vez
-      if (ST.settings.consumiveis !== true) fail("Os consumíveis estão desligados. Para usar, ligue em Mais > Configurações > Opções.", 409);
+      if (ST.settings.consumiveis !== true) fail("Os consumíveis estão desligados. Para usar, ligue em Mais › Configurações › Opções.", 409);
       let r = d.rooms.find((x) => x.kind === "consumiveis");
       if (!r) {
         r = { id: room(d, "consumiveis") ? "consumiveis-2" : "consumiveis", code: d.rooms.some((x) => x.code === "CON") ? "CON2" : "CON", name: "Consumíveis", kind: "consumiveis", order: d.rooms.length, cover: 0, photos: [], updatedAt: now() };
@@ -451,7 +451,7 @@
       return { ready: true, preview: true, reason: null, entities: [{ id: "ai_task.exemplo", name: "Exemplo simulado", attachments: true }],
         agents: [{ id: "conversation.exemplo", name: "Assistente de exemplo" }], selected: ST.settings.ai_entity || "", chat: ST.settings.ai_chat || "", search: ST.settings.ai_search || "" };
     }
-    const aiOff = () => { if (ST.settings.ai === false) fail("A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações.", 409); };
+    const aiOff = () => { if (ST.settings.ai === false) fail("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações.", 409); };
     // a Memória da IA (uma lista só, de todos os apps): na prévia, fica na memória da página
     if (path === "api/memoria-ia") {
       ST.memoriaIa = ST.memoriaIa || [{ id: "m1", texto: "Creme é sempre da categoria Higiene", em: "2026-11-02T09:30:00-03:00", app: "InventarIA", quem: "Ana" }];
@@ -943,7 +943,7 @@
     if (method === "POST" && (m = /^api\/items\/([^/?]+)\/anexos(?:\?nome=(.*))?$/.exec(path))) {
       const id = decodeURIComponent(m[1]), it = d.items.find((x) => x.id === id) || (d.sold || []).find((x) => x.id === id);
       if (!it) fail("Este item não existe mais. Atualize a página.", 404);
-      if (ST.settings.anexos !== true) fail("Os anexos estão desligados. Para usar, ligue Anexos em Mais > Configurações > Opções.", 409);
+      if (ST.settings.anexos !== true) fail("Os anexos estão desligados. Para usar, ligue Anexos em Mais › Configurações › Opções.", 409);
       if ((it.anexos || []).length >= 6) fail("Cada item tem até 6 anexos. Apague um antes.");
       const blob = body instanceof Blob ? body : null;
       const h = blob ? new Uint8Array(await blob.slice(0, 12).arrayBuffer()) : new Uint8Array(0);
@@ -990,7 +990,7 @@
     if (path === "api/history/restore") fail(OFF + "a versão escolhida volta, e o app guarda antes uma cópia do que existe hoje.");
     if (path === "api/upload" || path.startsWith("api/upload/")) fail(OFF + "a importação traz o backup com fotos para dentro do app.");
     if (method === "POST" && path === "api/import") {
-      if (!body.data || !Array.isArray(body.data.rooms) || !Array.isArray(body.data.items)) fail("Arquivo inválido: não parece um inventário.");
+      if (!body.data || !Array.isArray(body.data.rooms) || !Array.isArray(body.data.items)) fail("Este arquivo não é um backup do InventarIA. Escolha o arquivo de um Exportar ou de um backup.");
       ST.data = clone(body.data);
       return { ok: true, rev: bump() };
     }

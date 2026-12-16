@@ -1,4 +1,4 @@
-"""Mais > Configurações > Integrações (com um Home Assistant de mentira), Aparência (o tema no aparelho, a cor do app para a casa toda,
+"""Mais › Configurações › Integrações (com um Home Assistant de mentira), Aparência (o tema no aparelho, a cor do app para a casa toda,
 as 12 cores da família e a Cor do dia) e Opções (zonas e categorias)."""
 import datetime
 import json
@@ -42,7 +42,8 @@ async def body(r, p):
     r.eq(caixa, [True, True, True, True, True, True], "Usar IA: o estado, o Verificar de novo e as IAs num quadro recuado embaixo dela")
     # 1.72.0: a IA de cada uso, como nos outros apps: Para conversar, Para ler fotos e PDFs e Para pesquisar na internet
     r.eq((await pg.text_content("#p-ai h2")).strip(), "IA", "o cartão se chama só IA")
-    titulos = await pg.evaluate("[...document.querySelectorAll('#p-ai .sub-box li .ot b')].map(b => b.textContent.trim()).slice(1)")
+    # 1.186.0: o nome em cima e a caixa embaixo (o e2e_ia_campos confere o lugar e a largura)
+    titulos = await pg.evaluate("[...document.querySelectorAll('#p-ai .ia-campos .field > label')].map(b => b.textContent.trim())")
     r.eq(titulos, ["Para conversar", "Para ler fotos e PDFs", "Para pesquisar na internet"], "as três IAs, na ordem da família")
     opts = await pg.evaluate("[...document.querySelectorAll('[data-input=ai-chat] option')].map(o => o.textContent)")
     r.eq(opts, ["Padrão do Home Assistant", "Google AI Task", "IA só de texto"], "Para conversar: as tarefas de IA")
@@ -71,9 +72,9 @@ async def body(r, p):
     await pg.wait_for_selector('[data-input="voice-stt"]', timeout=10000)
     st = " ".join((await pg.text_content('[data-slot="voice-panel"] li .ot')).split())
     r.eq(st, "Pronto para ouvir Transcreve com Home Assistant Cloud.", "Falar: quem transcreve, como nos outros apps")
-    r.eq((await pg.text_content("#p-voice > .lead")).strip(), "Quem transforma a fala em texto. Não muda o assistente de voz do Home Assistant.", "Falar: o mesmo texto dos outros apps")
-    r.eq((await pg.text_content("#p-correria > .lead")).strip(), "O CorrerIA junta os apps da casa no WhatsApp e em qualquer IA com MCP.", "CorrerIA: o mesmo texto dos outros apps")
-    r.eq((await pg.text_content("#p-usage > .lead")).strip(), "As chamadas do app para a IA. Os tokens são estimados.", "Uso da IA: o mesmo texto dos outros apps")
+    r.eq((await pg.text_content("#p-voice > .lead")).strip(), "Quem transforma a sua fala em texto, na Conversa.", "Falar: o mesmo texto dos outros apps")
+    r.eq(await pg.locator("#p-correria > .lead").count(), 0, "1.186.0: CorrerIA sem o texto de cima (a frase da chave diz tudo)")
+    r.eq((await pg.text_content("#p-usage > .lead")).strip(), "Quantas vezes o app usou a IA, dia a dia.", "Uso da IA: o mesmo texto dos outros apps")
     r.eq(await pg.locator("#p-voice .steps-box").count(), 0, "pronto: sem o Como configurar")
     engines = await pg.evaluate("[...document.querySelectorAll('[data-input=voice-stt] option')].map(o => o.textContent)")
     r.eq(engines, ["Automático: Home Assistant Cloud", "faster-whisper", "Home Assistant Cloud"], "Fala para texto: o automático (com quem é) e as do Home Assistant, em ordem")
@@ -87,14 +88,14 @@ async def body(r, p):
     await r.open(pg, "#/config/integracoes", ".more-tabs")
     await pg.wait_for_selector(".uso-tiles", timeout=10000)
     hoje = await pg.text_content(".uso-tiles .uso-tile .v")
-    r.eq(hoje.strip(), "1", "Uso da IA: 1 chamada hoje")
+    r.eq(hoje.strip(), "1", "Uso da IA: 1 pedido hoje")
     await pg.click(".uso-ult summary")
     ult = await pg.text_content(".uso-ult li")
-    r.check("Digitalizar com IA" in ult and "Google AI Task" in ult, f"última chamada, com a IA usada ({' '.join(ult.split())[:60]})")
-    r.check("Google AI Studio" in await pg.text_content("#p-usage .help"), "link do consumo exato do Gemini")
+    r.check("Digitalizar com IA" in ult and "Google AI Task" in ult, f"último pedido, com a IA usada ({' '.join(ult.split())[:60]})")
+    r.check("Google AI Studio" in " ".join(await pg.locator("#p-usage .uso-nota").all_text_contents()), "link do consumo exato do Gemini")
     await pg.locator(".uso-bar").first.click()
     cap = await pg.text_content(".uso-cap")
-    r.check("0 chamadas" in cap, f"tocar num dia mostra o dia ({cap.strip()})")
+    r.check("0 pedidos" in cap, f"tocar num dia mostra o dia ({cap.strip()})")
     await pg.evaluate("document.querySelector('#p-usage').scrollIntoView()")
     await r.shot(pg, "uso-ia")
 
@@ -119,6 +120,10 @@ async def body(r, p):
     # 1.61.1: como no ResolvIA, cada sensor numa linha, no quadro embaixo de Criar sensores
     linhas = await pg.locator("#p-sensors li.sub .sub-box.sensor-list .sensor-row code").all_inner_texts()
     r.eq(linhas, ["sensor.inventaria_ia_hoje", "binary_sensor.inventaria_recall"], "os sensores no quadro embaixo da chave")
+    # 1.186.0: sem o texto de cima; a frase da chave diz para que servem, e o do uso fala em pedidos e limite
+    r.eq([await pg.locator("#p-sensors > .lead").count(), " ".join((await pg.text_content("#p-sensors .ot > span")).split())],
+         [0, "O que o InventarIA acompanha aparece no Home Assistant, para usar em painéis e automações."], "Sensores: a frase da chave, sem o texto de cima")
+    r.eq((await pg.locator("#p-sensors .sensor-row span").first.text_content()).strip(), "pedidos à IA hoje, com erros, limite e tokens estimados", "o sensor do uso da IA")
     await pg.click('label.switch:has([data-input="sensors-on"])')
     await pg.locator(".toast", has_text="Sensores desligados").wait_for(timeout=8000)
     for _ in range(30):  # espera os dois saírem (o do recall pode sair um pouco depois)
@@ -134,7 +139,7 @@ async def body(r, p):
     for sel, label in (("[data-input=ai-entity]", "IA para ler fotos e PDFs"), ("#p-usage", "Uso da IA"), ("#p-sensors", "Sensores"), ('[data-act="catalog"]', "Catalogar no alto")):
         r.eq(await pg.locator(sel).count(), 0, f"IA desligada: sem {label}")
     r.eq(await pg.locator("#p-voice").count(), 0, "IA desligada: sem o Falar")
-    r.check("Ler fotos, catalogar, buscar na internet, Conversar e Falar." in await pg.text_content("#p-ai"), "e diz o que a IA faz, sem «Desligado»")
+    r.check("A IA lê fotos, cataloga os itens, pesquisa na internet e conversa com você." in await pg.text_content("#p-ai"), "e diz o que a IA faz, sem «Desligado»")
     await r.shot(pg, "ia-desligada", full_page=True)
     n = len(ha.calls("POST", "/core/api/services"))
     await pg.click('label.switch:has([data-input="ai-on"])')

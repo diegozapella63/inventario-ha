@@ -1,9 +1,8 @@
-"""1.183.0: o Manual e recall de ponta a ponta, no servidor de verdade, com a central do CorrerIA e o Gemini de mentira
-(sem rede). Itens inventados."""
+"""1.183.0: o Manual e recall de ponta a ponta, no servidor de verdade, com a central do CorrerIA de mentira (sem rede).
+1.186.0: sem a chave própria (as rotas saíram; ao iniciar, a escolha dela e o gemini.key migram). Itens inventados."""
 import json
 import os
 import shutil
-import sys
 import tempfile
 import threading
 import unittest
@@ -26,12 +25,8 @@ class Falso:
 
             def do_POST(self):
                 corpo = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode("utf-8")
-                dono.pedidos.append({"path": self.path, "auth": self.headers.get("Authorization"), "gkey": self.headers.get("x-goog-api-key"), "corpo": corpo})
-                if self.path.startswith("/models/"):
-                    out = {"candidates": [{"content": {"parts": [{"text": json.dumps(DADOS)}]},
-                                           "groundingMetadata": {"groundingChunks": [{"web": {"uri": MANUAL, "title": "marcax.example"}}]}}]}
-                else:
-                    out = {"texto": json.dumps(DADOS), "dados": DADOS, "fontes": [{"titulo": "marcax.example", "url": MANUAL}], "modelo": "gemini-2.5-flash"}
+                dono.pedidos.append({"path": self.path, "auth": self.headers.get("Authorization"), "corpo": corpo})
+                out = {"texto": json.dumps(DADOS), "dados": DADOS, "fontes": [{"titulo": "marcax.example", "url": MANUAL}], "modelo": "gemini-2.5-flash"}
                 raw = json.dumps(out).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
@@ -51,15 +46,18 @@ class Falso:
 
 
 class ManualERecall(ServerCase):
-    def test_pela_central_e_pela_chave_propria(self):
-        fake = Falso()
-        self.addCleanup(fake.stop)
+    def central(self, fake):
         pasta = tempfile.mkdtemp(prefix="inv-central-")
         self.addCleanup(shutil.rmtree, pasta, True)
         central = os.path.join(pasta, "central.json")
         with open(central, "w", encoding="utf-8") as f:
             json.dump({"versao": 1, "url": fake.url, "ip_url": None, "buscar": {"modelo": "gemini-2.5-flash", "rota": "/api/central/buscar"}}, f)
-        app = self.fresh(env={"INV_CENTRAL": central, "INV_GEMINI_URL": fake.url})
+        return central
+
+    def test_pela_central(self):
+        fake = Falso()
+        self.addCleanup(fake.stop)
+        app = self.fresh(env={"INV_CENTRAL": self.central(fake)})
         self.assertEqual(app.ok("GET", "api/data")["busca"]["modo"], "desligado", "sem o CorrerIA ligado aqui")
         app.ok("PUT", "api/settings", {"correria": True})
         self.assertEqual(app.ok("GET", "api/busca")["modo"], "correria", "ligado: pelo CorrerIA, sem escolher")
@@ -77,20 +75,40 @@ class ManualERecall(ServerCase):
         self.assertTrue(app.ok("GET", f"api/manual?item={it['id']}")["cache"])
         res = app.ok("POST", "api/manual/guardar", {"item": it["id"], "url": MANUAL, "titulo": "Manual AB123"})
         self.assertEqual(res["item"]["manual"]["url"], MANUAL)
-        # a chave própria: só o fim volta
-        st, _, out = app.post("api/busca/chave", {"chave": "curta"})
-        self.assertEqual(st, 400)
-        k = "AIzaFalsaDeTeste_0123456789abcdefghijklm"
-        info = app.ok("POST", "api/busca/chave", {"chave": k})
-        self.assertEqual((info["modo"], info["chave"]), ("propria", "••••jklm"))
-        if sys.platform != "win32":
-            self.assertEqual(os.stat(os.path.join(app.path("data"), "gemini.key")).st_mode & 0o777, 0o600)
-        out = app.ok("POST", "api/manual", {"item": it["id"], "de_novo": True})
-        self.assertEqual((fake.pedidos[-1]["path"], fake.pedidos[-1]["gkey"], out["fonte"]), ("/models/gemini-2.5-flash:generateContent", k, "propria"))
-        self.assertNotIn(k, json.dumps(app.ok("GET", "api/data")), "a chave não vai para a tela")
-        app.ok("PUT", "api/settings", {"recall_mensal": True, "recall_max": 20})
-        self.assertEqual((app.ok("GET", "api/busca")["recall_max"]), 20)
-        self.assertEqual(app.ok("DELETE", "api/busca/chave")["modo"], "desligado")
+        # 1.186.0: a chave própria saiu; a conferência de recall com o componente da família
+        for metodo in ("POST", "DELETE"):
+            self.assertEqual(app.request(metodo, "api/busca/chave", {"chave": "AIzaFalsaDeTeste_0123456789abcdefghijklm"})[0], 404, metodo)
+        self.assertEqual(app.put("api/settings", {"busca": "propria"})[0], 400)
+        info = app.ok("PUT", "api/settings", {"recall_every": 15, "recall_hora": "08:30", "recall_aviso": True, "recall_para": ["person.pessoa_de_teste"], "recall_max": 20})
+        self.assertEqual((info["recall_every"], info["recall_hora"]), (15, "08:30"))
+        b = app.ok("GET", "api/busca")
+        self.assertEqual((b["recall_every"], b["recall_hora"], b["recall_aviso"], b["recall_para"], b["recall_max"]), (15, "08:30", True, ["person.pessoa_de_teste"], 20))
+        self.assertNotIn("chave", b)
+        st, _, out = app.post("api/recall/notify-test", {"who": "eu"})
+        self.assertEqual(st, 400, "sem o Home Assistant, ninguém é pessoa da casa")
+        app.ok("PUT", "api/settings", {"busca": "desligado"})
+        self.assertEqual(app.ok("GET", "api/busca")["modo"], "desligado")
+
+    def test_ao_iniciar_a_chave_propria_sai(self):
+        """1.186.0: quem usava a Chave própria passa ao Pelo CorrerIA (com a central) ou fica desligado; o gemini.key some; o
+        Conferir recalls todo mês vira a conferência a cada 30 dias, às 10:00."""
+        fake = Falso()
+        self.addCleanup(fake.stop)
+        central = self.central(fake)
+        for com_central, esperado in ((True, "correria"), (False, "desligado")):
+            raiz = tempfile.mkdtemp(prefix="inventaria-")
+            os.makedirs(os.path.join(raiz, "data"))
+            with open(os.path.join(raiz, "data", "settings.json"), "w", encoding="utf-8") as f:
+                json.dump({"busca": "propria", "recall_mensal": True, "recall_max": 20, "correria": com_central}, f)
+            with open(os.path.join(raiz, "data", "gemini.key"), "w", encoding="utf-8") as f:
+                f.write("AIzaFalsaDeTeste_0123456789abcdefghijklm")
+            app = self.fresh(env={"INV_CENTRAL": central}, root=raiz)
+            b = app.ok("GET", "api/busca")
+            self.assertEqual((b["escolha"], b["recall_every"], b["recall_hora"], b["recall_max"]), (esperado, 30, "10:00", 20), esperado)
+            self.assertFalse(os.path.exists(os.path.join(raiz, "data", "gemini.key")), "a chave própria foi apagada")
+            with open(os.path.join(raiz, "data", "settings.json"), encoding="utf-8") as f:
+                s = json.load(f)
+            self.assertEqual((s["busca"], "recall_mensal" in s), (esperado, False))
 
 
 if __name__ == "__main__":

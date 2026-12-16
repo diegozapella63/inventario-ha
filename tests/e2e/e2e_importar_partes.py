@@ -1,4 +1,4 @@
-"""Importar um backup em partes (Mais > Configurações > Dados > Importar): vários arquivos de uma vez no seletor, na ordem das partes,
+"""Importar um backup em partes (Mais › Configurações › Dados > Importar): vários arquivos de uma vez no seletor, na ordem das partes,
 com o progresso do envio; uma parte sem o inventário só traz fotos; cancelar no meio pergunta antes, e nada muda
 (ou, em partes, o que já chegou fica)."""
 import asyncio

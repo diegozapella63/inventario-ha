@@ -1,4 +1,4 @@
-"""1.88.0: Consumíveis por cômodo (Mais > Configurações > Opções > Inventário, embaixo do Usar consumíveis; desligado de
+"""1.88.0: Consumíveis por cômodo (Mais › Configurações › Opções > Inventário, embaixo do Usar consumíveis; desligado de
 início): ligado, o consumível ganha o campo Cômodo onde é usado (Nenhum ou um cômodo da casa), a linha da lista e a ficha
 dizem o cômodo, e o /api/integracao/consumiveis leva o comodo. E os botões das fotos do cômodo (Editar cômodo) alinhados
 no celular: a Capa, a alça (1.132.0) e o Apagar na mesma linha e com a mesma altura, sem texto para fora do botão."""

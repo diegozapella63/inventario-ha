@@ -257,9 +257,11 @@ class Importar(UnitBase):
                             (lambda d: d["items"][0].update(id={"a": 1}), "item sem id")):
             d = copy.deepcopy(base)
             mexe(d)
-            with self.subTest(parte=parte), self.assertRaises(S.ApiError) as cm:
+            # 1.186.0: a tela diz o texto da família (danificado); o motivo vai para o registro
+            with self.subTest(parte=parte), self.assertRaises(S.ApiError) as cm, self.assertLogs("inventario", "WARNING") as logs:
                 S.Store.check_inventory(d)
-            self.assertIn(parte, cm.exception.msg)
+            self.assertIn("danificado", cm.exception.msg)
+            self.assertIn(parte, "\n".join(logs.output))
         d = copy.deepcopy(base)
         d["rooms"][0]["photos"], d["items"][0]["photos"], d["rev"] = None, None, "5"
         d = S.Store.check_inventory(d)

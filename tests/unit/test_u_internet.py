@@ -755,7 +755,7 @@ class CicloDaBusca(Base):
 
     def test_comecar_sem_acesso_ao_home_assistant(self):
         with mock.patch.object(S, "SUPERVISOR_TOKEN", None):
-            self.assertApiError(503, S.web_job_start, {"name": "Cafeteira"}, msg_part="não tem acesso")
+            self.assertApiError(503, S.web_job_start, {"name": "Cafeteira"}, msg_part="não consegue falar")
         self.assertEqual(S.WEB_JOBS, {})
 
     def test_comecar_devolve_id_e_fica_procurando(self):

@@ -21,7 +21,7 @@ async def body(r, p):
     r.eq(await pg.evaluate("[...document.querySelectorAll('#view .more-tabs [role=tab]')].map(t => [t.textContent.trim(), t.getAttribute('aria-selected')])"),
          [["Novidades", "true"], ["Recursos", "false"], ["Preços de mercado", "false"]], "as abas Novidades (a aberta), Recursos e Preços de mercado, sem as de Configurações")
     r.eq(await pg.locator("#view .chip, #p-news-cats").count(), 0, "sem escolher categorias")
-    r.check("dos eletrônicos" in await pg.text_content("#p-news .lead"), "diz que é dos eletrônicos")
+    r.check("dos seus eletrônicos" in await pg.text_content("#p-news .lead"), "diz que é dos eletrônicos")
     r.check("Toque em Conferir novidades" in await pg.text_content('[data-slot="news-list"]'), "antes da primeira vez, diz o que fazer")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "antes", full_page=True)

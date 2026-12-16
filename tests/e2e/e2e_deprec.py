@@ -1,4 +1,4 @@
-"""Mais > Configurações > Integrações > GerencIA > Valor de hoje (1.46.0): o cartão só aparece quando o GerencIA publica a
+"""Mais › Configurações › Integrações > GerencIA > Valor de hoje (1.46.0): o cartão só aparece quando o GerencIA publica a
 depreciação (share/gerencia/integracao.json), vem antes do CorrerIA e começa desligado. Ligado, o patrimônio vira o de hoje
 (Patrimônio hoje), com a perda por ano de cada categoria, composta, desde a data do valor; a ficha mostra o valor gravado,
 a data e a taxa; o relatório diz "valor de hoje"; o valor gravado não muda. Desligado, tudo volta. Casa e taxas inventadas."""

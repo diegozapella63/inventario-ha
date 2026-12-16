@@ -43,7 +43,7 @@ class Anexos(ServerCase):
 
     def test_recusas(self):
         st, _, out = self.manda(dado=b"PK\x03\x04 um docx inventado")
-        self.assertEqual((st, out["error"]), (400, "Use um PDF ou uma foto (JPG, PNG ou WebP)."))
+        self.assertEqual((st, out["error"]), (400, "Use um PDF ou uma foto em JPG, PNG ou WebP."))
         st, _, out = self.manda(dado=b"%PDF-" + b"0" * (15 * 1024 * 1024))
         self.assertEqual((st, out["error"]), (413, "Cada anexo vai até 15 MB."))
         st, _, out = self.manda(iid="nao-existe")

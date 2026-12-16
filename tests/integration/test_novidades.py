@@ -170,9 +170,9 @@ class Todos(ServerCase):
         """Eletrônicos é a categoria das novidades: não se renomeia nem se exclui, e volta se faltar na lista guardada."""
         app = self.fresh(mock_ai=True)
         st, _, body = app.request("DELETE", "api/cats/eletronicos")
-        self.assertEqual((st, body["error"]), (400, "Eletrônicos é uma categoria fixa (as novidades e os recursos): não dá para apagar."))
+        self.assertEqual((st, body["error"]), (400, "Eletrônicos é uma categoria fixa das novidades e dos recursos. Não dá para apagar."))
         st, _, body = app.request("PUT", "api/cats/eletronicos", {"name": "Aparelhos"})
-        self.assertEqual((st, body["error"]), (400, "Eletrônicos é uma categoria fixa (as novidades e os recursos): não dá para renomear."))
+        self.assertEqual((st, body["error"]), (400, "Eletrônicos é uma categoria fixa das novidades e dos recursos. Não dá para renomear."))
         self.assertEqual(app.data()["cats"][0], {"id": "eletronicos", "name": "Eletrônicos", "cor": "vermelho"})
         self.assertEqual(app.ok("POST", "api/news/all", {})["id"] != "", True, "e as novidades continuam")
 
@@ -258,7 +258,7 @@ class SemHomeAssistant(ServerCase):
     def test_sem_acesso_ao_home_assistant_503(self):
         st, _, body = self.app.request("POST", "api/news", {"item": ITEM})
         self.assertEqual(st, 503)
-        self.assertIn("API do Home Assistant", body["error"])
+        self.assertIn("não consegue falar com o Home Assistant", body["error"])
 
 
 class ComHomeAssistant(unittest.TestCase):

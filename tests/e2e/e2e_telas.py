@@ -14,6 +14,7 @@ DIALOGS = [
     ("bem-novo", "#/bens", '.mscreen [data-act="item-new"]', "#f-name"),
     ("consumivel-novo", "#/consumiveis", ".tabbar .plus:visible, .top-actions [data-act='add-menu']:visible", "#f-name"),
     ("odiar", "#/amados", "#view [data-act='odiar-nova']", "#od-nome"),  # 1.178.0: Amados e odiados, sem nenhum
+    ("amar", "#/amados", ".tabbar .plus:visible, .top-actions [data-act='amar-nova']:visible", "#od-nome"),  # 1.186.0: o Amar marca ou produto
     ("editar-item", "#/i/esc-001", 'dialog.sheet [data-act="item-edit"].primary', "#f-name"),
     ("catalogar", "#/c/quarto", lambda pg: adicionar(pg, "catalog"), '[data-ct="upload"]'),
     ("falar", "#/", ".mic-top", ".voice"),

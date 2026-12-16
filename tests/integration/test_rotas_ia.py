@@ -1,6 +1,6 @@
 """Rotas da IA, do Falar e das fotos da internet pelo HTTP, com o servidor de verdade: /api/ai/status, /api/ai/identify,
 /api/ai/usage, /api/ai/text, /api/voice/status, /api/voice e /api/web-photos*. Com a IA simulada do app (INV_AI_MOCK,
-a mesma da prévia), com a IA desligada (Mais > Configurações > Integrações > Usar IA) e sem Home Assistant."""
+a mesma da prévia), com a IA desligada (Mais › Configurações › Integrações > Usar IA) e sem Home Assistant."""
 import json
 import os
 import shutil
@@ -12,12 +12,15 @@ from zoneinfo import ZoneInfo
 
 from _boot import AppServer, FakeSite, ServerCase, helpers
 
+SEM_MIDIA = ("O app não consegue gravar na pasta de mídia do Home Assistant, por onde os arquivos vão à IA. Confira se há "
+             "espaço livre e reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.")
+
 OCTET = {"Content-Type": "application/octet-stream"}
 PCM = b"\x01\x00" * 16000  # 1 segundo de áudio
 VOICE_MIN = int(16000 * 2 * 0.4)
 VOICE_MAX = 16000 * 2 * 125
-DESLIGADA = "A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações."
-SEM_HA = "O app não tem acesso à API do Home Assistant."
+DESLIGADA = "A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."
+SEM_HA = "O app não consegue falar com o Home Assistant. Reinicie o InventarIA em Configurações › Aplicativos do Home Assistant."
 
 
 def escrever_busca(pasta, resposta) -> str:
@@ -362,7 +365,7 @@ class SemHomeAssistant(IaCase, ServerCase):
     def test_falar_explica_o_que_falta(self):
         st = self.app.ok("GET", "api/voice/status?fresh=1")
         self.assertEqual((st["ready"], st["engines"], st["missing"]), (False, [], False))
-        self.assertIn("Configurações > Assistentes de voz", st["reason"])
+        self.assertIn("Configurações › Assistentes de voz", st["reason"])
         self.erro("POST", "api/voice", None, 409, st["reason"], raw=PCM, headers=OCTET)
 
     def test_audio_curto_recusado_antes_de_procurar_a_fala(self):
@@ -371,7 +374,7 @@ class SemHomeAssistant(IaCase, ServerCase):
     def test_sem_pasta_media_explica(self):
         app = self.fresh(env={"INV_MEDIA": "/proc/inventaria-sem-media"})
         st, _, out = app.post("api/ai/identify", {"file": "sala-1.jpg"})
-        self.assertEqual((st, out["error"]), (500, "A pasta media não está disponível para o app."))
+        self.assertEqual((st, out["error"]), (500, SEM_MIDIA))
 
 
 if __name__ == "__main__":

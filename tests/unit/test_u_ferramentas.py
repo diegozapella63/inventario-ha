@@ -674,7 +674,7 @@ class Novas1101(Base):
         self.assertTrue(txt.startswith("Categoria criada: Ferramentas (turquesa)."), txt)
         self.assertEqual(self.chamar("categoria", {"acao": "mudar", "nome": "ferramentas", "novo_nome": "Oficina", "cor": "azul"}), "Categoria mudada: Ferramentas → Oficina (azul).")
         self.assertEqual(self.chamar("categoria", {"acao": "mudar", "nome": "Eletrônicos", "cor": "indigo"}), "Categoria mudada: Eletrônicos (indigo).", "a fixa muda a cor")
-        self.erro("categoria", {"acao": "mudar", "nome": "Eletrônicos", "novo_nome": "Aparelhos"}, "não dá para renomear")
+        self.erro("categoria", {"acao": "mudar", "nome": "Eletrônicos", "novo_nome": "Aparelhos"}, "Não dá para renomear")
         self.erro("categoria", {"acao": "mudar", "nome": "Oficina"}, "novo_nome e/ou cor")
         self.erro("categoria", {"acao": "apagar", "nome": "Outros"}, "não pode ser apagada")
         self.assertEqual(self.chamar("categoria", {"acao": "apagar", "nome": "Oficina"}), "Categoria apagada: Oficina.")

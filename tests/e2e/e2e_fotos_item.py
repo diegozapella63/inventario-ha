@@ -124,7 +124,7 @@ async def body(r, p):
     await pg.wait_for_timeout(400)
     r.eq(len(await pg.evaluate(SRCS)), 0, "soltar um PDF não vira foto")
     t = await toast_text(pg, 1500)
-    r.check("imagem" in t, f"soltar um PDF avisa que precisa ser uma imagem ({t})")
+    r.check("Escolha uma foto em JPG ou PNG." in t, f"soltar um PDF avisa que precisa ser uma foto ({t})")
     async with pg.expect_file_chooser() as fc:
         await pg.click('[data-ed="upload"]')
     await (await fc.value).set_files(texto)

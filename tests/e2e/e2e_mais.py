@@ -1,4 +1,4 @@
-"""Mais é um menu (Bens, Gráficos, Pesquisas da IA, Categorias, Relatório, Configurações, Sobre), com Voltar e os endereços antigos; Mais > Configurações > Dados: abas,
+"""Mais é um menu (Bens, Gráficos, Pesquisas da IA, Categorias, Relatório, Configurações, Sobre), com Voltar e os endereços antigos; Mais › Configurações › Dados: abas,
 exportar (CSV, JSON, ZIP), backup na pasta share, versões anteriores, importar; botões do mesmo tamanho e alinhados."""
 import csv
 import io
@@ -53,6 +53,10 @@ async def body(r, p):
         await pg.go_back()
         await pg.wait_for_selector(".menu-list")
     r.check(True, "Voltar volta ao menu")
+    # 1.186.0 (o dono: "O nome resolvia lá embaixo deve ficar com ia colorido igual o correria, vale para todos os apps")
+    cores = await pg.evaluate("""() => { const c = s => getComputedStyle(document.querySelector(s)).color;
+      return [document.querySelector('#view .foot b').textContent, c('#view .foot b .ia'), c('.brand-word span'), c('#view .foot b')]; }""")
+    r.check(cores[0] == "InventarIA" and cores[1] == cores[2] and cores[1] != cores[3], f"o «IA» do rodapé na cor da marca: {cores}")
     await pg.click('.menu-row[href="#/config"]')
     await pg.wait_for_selector(".more-tabs")
     await pg.click('.uplink[href="#/mais"]')
@@ -202,7 +206,10 @@ async def body(r, p):
     # Dados na ordem da família, com Começar do zero no fim: apaga tudo só depois de confirmar, com uma versão antes
     secs = await pg.evaluate("[...document.querySelectorAll('#mp .panel > h2')].map(h => h.textContent.trim())")
     r.eq(secs, ["Exportar", "Backup na pasta share", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"], "Dados: as seções na ordem da família")
-    r.check("Versões anteriores" in await pg.text_content("#p-zero .lead"), "Começar do zero diz que uma cópia fica em Versões anteriores")
+    r.eq((await pg.text_content("#p-zero .lead")).strip(), "Apaga os cômodos, os itens, os bens, os consumíveis e as vendas. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.",
+         "Começar do zero diz o que apaga, o que fica e que uma cópia fica em Versões anteriores")
+    r.eq((await pg.text_content("#p-history .lead")).strip(), "O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.",
+         "1.186.0: Versões anteriores diz quando o app guarda uma cópia")
     n0 = len(r.data()["items"])
     await pg.click('[data-act="erase-all"]')
     await pg.wait_for_selector('[data-r="1"]')

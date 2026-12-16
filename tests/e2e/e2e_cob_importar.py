@@ -75,8 +75,8 @@ async def body(r, p):
         ENVIO = { arquivos: { 'fotos.zip': { info: { hasData: false }, restaura: {} } } };
         await T.importFiles([arq('fotos.zip')]); await dorme(900); res.push(ultimo(), location.hash);
         delete window.INV_BACKEND;
-        return res"""), ["Um dos arquivos não é um backup .zip nem um .json exportado pelo app.",
-         "notas.txt não é um backup .zip nem um .json exportado pelo app.", "Importação cancelada. Nada mudou no inventário.", 1, 0,
+        return res"""), ["Este arquivo não é um backup do InventarIA. Escolha o arquivo de um Exportar ou de um backup.",
+         "notas.txt não é um backup do InventarIA. Escolha o arquivo de um Exportar ou de um backup.", "Importação cancelada. Nada mudou no inventário.", 1, 0,
          "A conexão oscilou. Tentando de novo…", "Arquivo grande demais", 0, 1, "Importação cancelada. Nada mudou no inventário.", 0,
          "Inventário importado: 3 itens em 2 cômodos, 1 foto", "#/", "Inventário importado: 1 item em 1 cômodo",
          "As fotos desse arquivo já estavam no inventário.", "#/"], "o Importar: o arquivo errado, cancelar, a conexão que oscila, parar no meio, só fotos e trocar")

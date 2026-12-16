@@ -267,7 +267,7 @@ class EletronicosFicaSempre(UnitBase):
             for f, args, msg in ((self.store.update_cat, (cid, {"name": "Aparelhos"}), "renomear"), (self.store.delete_cat, (cid,), "apagar")):
                 with self.assertRaises(S.ApiError) as e:
                     f(*args)
-                self.assertEqual((e.exception.status, e.exception.msg), (400, f"{nome} é uma categoria fixa (as novidades e os recursos): não dá para {msg}."))
+                self.assertEqual((e.exception.status, e.exception.msg), (400, f"{nome} é uma categoria fixa das novidades e dos recursos. Não dá para {msg}."))
             self.assertEqual(self.store.cat_map()[cid], nome)
 
 

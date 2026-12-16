@@ -15,6 +15,9 @@ window.abrir = (u) => { msgs = []; const v = document.getElementById("q"), f = v
 </script>"""
 
 DET = "#p-pc .pc-det"
+# o resumo de uma lista dentro do cartão: como o .uso-ult (Últimos pedidos), na cor do app (--tag-text), com a seta e o ícone
+RESUMO = """s => { const c = getComputedStyle(s), p = document.createElement('i'); p.style.color = 'var(--tag-text)'; s.appendChild(p);
+  const cor = getComputedStyle(p).color; p.remove(); return [c.display, c.listStyleType, c.fontWeight, c.gap, c.color === cor, s.querySelectorAll('svg').length]; }"""
 CARTAO = "#p-news-pc"
 
 
@@ -35,10 +38,12 @@ async def body(r, p):
 
     await r.open(pg, "#/config/opcoes", "#p-news-opts")
     await pg.click(f"label.switch:has({sw})")
-    await pg.locator(".toast", has_text="Apps do computador nas novidades").wait_for(timeout=4000)
+    await pg.locator(".toast", has_text="Apps do computador ligados").wait_for(timeout=4000)
     r.check(r.data()["settings"]["news_pc"] is True, "fica gravado")
     await pg.wait_for_selector(DET, timeout=8000)
     r.check(await pg.eval_on_selector(DET, "d => d.open"), "a lista vem aberta")
+    # 1.186.0 (o dono: "quem usou deve estar no mesmo padrão de como criar outra chave"): o resumo como o dos Últimos pedidos
+    r.eq(await pg.eval_on_selector(f"{DET} > summary", RESUMO), ["inline-flex", "none", "600", "6px", True, 2], "o resumo: a seta, o ícone e o título, na cor do app")
     r.check("Nenhum app do computador ainda." in await pg.text_content(DET), "vazia, diz que não há nenhum")
     r.eq(await pg.evaluate(TEXTS, f"{DET} .pc-acoes button"), ["Novo app", "Encontrar com IA"], "o Novo app e o Encontrar com IA")
     r.check(await pg.eval_on_selector(f"{DET} [data-act='pc-novo']", "b => b.classList.contains('nova')"), "o Novo app em laranja")

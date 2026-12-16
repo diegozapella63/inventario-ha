@@ -176,8 +176,11 @@ def gostos(cons, amados, odiados, cats):
         c = it.get("cat") if it.get("cat") in cats else "c-outros"
         por.setdefault(c, {"nome": cats.get(c, "Outros"), "a": 0, "o": 0})[k] += 1
     linhas = sorted(por.values(), key=lambda x: (-(x["a"] + x["o"]), x["nome"]))
-    if amados or odiados:
-        linhas.append({"nome": "Marcas e produtos", "a": len(amados), "o": len(odiados)})
+    # 1.186.0 (o dono: "separar aba e produto em 2 cards"): as marcas e depois os produtos, cada um na sua linha (só com algum)
+    for tipo, nome in (("marca", "Marcas"), ("produto", "Produtos")):
+        a, o = (sum(1 for x in lista if (x.get("tipo") if x.get("tipo") in ("marca", "produto") else "marca") == tipo) for lista in (amados, odiados))
+        if a or o:
+            linhas.append({"nome": nome, "a": a, "o": o})
     na, no = len(am) + len(amados), len(od) + len(odiados)
     if len(em_uso) == 1:
         frase, sinal = f"{em_uso[0].get('name') or ''} é odiado e ainda está em uso: troque no Substituir.", "ruim"

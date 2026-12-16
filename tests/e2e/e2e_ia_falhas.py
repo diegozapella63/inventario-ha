@@ -52,7 +52,7 @@ async def body(r, p):
 
     ha.ai_error = (500, QUOTA)
     msg = await read_error(pg)
-    r.check("cota" in msg.lower(), "cota excedida: o aviso diz em português que a cota da IA acabou")
+    r.check("limite da ia acabou" in msg.lower(), "cota excedida: o aviso diz em português que o limite da IA acabou")
     r.eq(await pg.locator("dialog details").count(), 0, "cota excedida: sem Ver resposta da IA (não houve resposta)")
     foot = await pg.evaluate("[...document.querySelectorAll('dialog .dlg-f .btn')].map(b => b.textContent.trim())")
     r.eq(foot, ["Voltar", "Tentar de novo"], "na falha: Voltar e Tentar de novo")
@@ -125,8 +125,8 @@ async def body(r, p):
         return " ".join((await t.first.text_content()).split())
 
     ha.ai_error = (500, QUOTA)
-    msg = await fill_error("cota da IA acabou")
-    r.check("cota da IA acabou" in msg, f"Preencher com IA, cota excedida: diz em português ({msg[:70]})")
+    msg = await fill_error("limite da IA acabou")
+    r.check("limite da IA acabou" in msg, f"Preencher com IA, cota excedida: diz em português ({msg[:70]})")
     r.eq(await pg.input_value("#f-name"), "", "e os campos ficam como estavam")
     await r.shot(pg, "preencher-cota")
     ha.ai_error = None
@@ -159,7 +159,7 @@ async def body(r, p):
 
     ha.ai_error = (500, QUOTA)
     msg = await web_error()
-    r.check("cota da IA acabou" in msg, f"busca, cota excedida: diz em português ({msg[:70]})")
+    r.check("limite da IA acabou" in msg, f"busca, cota excedida: diz em português ({msg[:70]})")
     r.check(await pg.locator(".wgrid, .wprod").count() == 0 and await pg.is_disabled("dialog [data-ok]"), "sem fotos, sem dados e Usar foto desligado")
     r.eq(await pg.locator(".wtip").count(), 0, "cota excedida: sem a dica da busca na web")
     await r.shot(pg, "busca-cota")
@@ -168,8 +168,8 @@ async def body(r, p):
     msg = await web_error(start=False)
     r.check(msg.startswith("A IA respondeu sem usar a busca na web."), f"Buscar de novo, resposta fora do formato: sem busca na web ({msg[:60]})")
     slot = await pg.text_content('[data-slot="web"]')
-    r.check("Mais, Configurações, Integrações" in slot, "e diz onde fica a IA de busca")
-    r.eq(slot.count("Mais, Configurações, Integrações"), 1, "diz uma vez só onde fica a IA de busca, sem aviso repetido")
+    r.check("Mais › Configurações › Integrações › IA" in slot, "e diz onde fica a IA de busca")
+    r.eq(slot.count("Mais › Configurações › Integrações › IA"), 1, "diz uma vez só onde fica a IA de busca, sem aviso repetido")
     reply["busca"] = json.dumps({"erro": "sem_busca"})
     msg = await web_error(start=False)
     r.check(msg.startswith("A IA não usou a busca na web."), f"a IA avisa que não buscou: diz o que ligar ({msg[:60]})")
@@ -189,7 +189,7 @@ async def body(r, p):
     await pg.wait_for_selector(".wbusy", timeout=5000)
     r.api("PUT", "api/settings", {"ai": False})
     await pg.wait_for_selector('[data-slot="web"] .formerr', timeout=20000)
-    r.eq((await pg.text_content('[data-slot="web"] .formerr')).strip(), "A IA está desligada. Para usar, ligue em Mais > Configurações > Integrações.", "IA desligada no meio da busca: o resultado não chega")
+    r.eq((await pg.text_content('[data-slot="web"] .formerr')).strip(), "A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações.", "IA desligada no meio da busca: o resultado não chega")
     r.eq(await pg.locator(".wgrid .wimg").count(), 0, "e nenhuma foto aparece")
     await r.shot(pg, "busca-ia-desligada")
     r.api("PUT", "api/settings", {"ai": True})

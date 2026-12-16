@@ -11,6 +11,12 @@ from datetime import date, timedelta
 import e2e_lib
 from e2e_lib import OVERFLOW, TMP, FakeHA, main
 
+# 1.186.0: o botão de adicionar de uma seção: a cor (e a de um .btn de prova no mesmo lugar), a largura, a da seção e a altura
+BOTAO_SECAO = """(sel) => { const b = document.querySelector(sel), box = b.parentElement, t = document.createElement('button'); t.className = 'btn'; t.textContent = 'x';
+  box.appendChild(t); const ref = getComputedStyle(t).backgroundColor; t.remove(); const cs = getComputedStyle(box);
+  return [getComputedStyle(b).backgroundColor, ref, Math.round(b.getBoundingClientRect().width), Math.round(box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)),
+    Math.round(b.getBoundingClientRect().height), b.classList.contains('nova'), !!b.querySelector('use[href="#i-plus"]')]; }"""
+
 e2e_lib.SIZES.setdefault("cel390", (390, 844, True))
 LISTAS = [{"entity_id": "todo.casa", "state": "0", "attributes": {"friendly_name": "Casa", "supported_features": 1 | 16}},
           {"entity_id": "todo.mercado", "state": "0", "attributes": {"friendly_name": "Mercado", "supported_features": 1}},
@@ -52,6 +58,10 @@ async def body(r, p):
     await pg.locator('[data-slot="item-news"] .btn').first.wait_for(timeout=8000)
     tam = await pg.locator(".dlg-b > .inews > .btn").evaluate_all("es => es.map(e => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; })")
     r.check(len(tam) == 4 and all(t == tam[0] for t in tam), f"Nova tarefa, Preço de mercado, Ver recursos e Buscar novidades do mesmo tamanho ({tam})")
+    # 1.186.0 (o dono: "tira os botões vermelhos dali, deixa em cor normal esses 3 botoes"): a Nova tarefa no botão de sempre, na largura da seção
+    bg, ref, bw, larg, bh, nova, mais = await pg.evaluate(BOTAO_SECAO, '[data-slot="item-tarefas"] [data-act="tarefa-nova"]')
+    r.check(bg == ref and bg != "rgb(200, 60, 10)" and not nova, f"1.186.0: a Nova tarefa na cor de um botão de sempre ({bg})")
+    r.check(abs(bw - larg) <= 1 and bh == 50 and mais, f"1.186.0: na largura da seção, com o +, da altura de sempre ({bw} de {larg}, {bh})")
     await sec.scroll_into_view_if_needed()
     await r.shot(pg, "ficha")
     # Nova tarefa: as listas do ResolvIA, todas à vista, com a cor de lá
@@ -149,14 +159,16 @@ async def body(r, p):
     await dlg.locator("[data-ok]").click()
     await pg.locator(".toast", has_text="Tarefa criada em Minha casa").wait_for(timeout=8000)
     r.eq(ha.todo_items["todo.casa"][-1].get("due"), alvo.isoformat(), "o prazo é o dia escolhido")
-    # 1.49.0: uma lista sem data com o prazo guardado no ResolvIA 2.59.0: o prazo aparece, com o aviso, e vai no evento
+    # 1.49.0: uma lista sem data com o prazo guardado no ResolvIA 2.59.0: o prazo aparece e vai no evento (1.186.0, T12: sem o
+    # aviso «Guardado no ResolvIA: a lista não aceita data.»)
     resolvia(listas=[PUBLICADAS[0], {**PUBLICADAS[1], "prazo_app": True}])
     await sec.locator('[data-act="tarefa-nova"]').click()
     await chips.first.wait_for(timeout=8000)
     await chips.filter(has_text="Mercado").click()
-    r.check(await dlg.locator("[data-tn-prazo]").is_visible() and await dlg.locator("[data-tn-app]").is_visible(), "Mercado: o prazo, guardado no ResolvIA")
+    r.check(await dlg.locator("[data-tn-prazo]").is_visible(), "Mercado: o prazo, guardado no ResolvIA")
+    r.check("Guardado no ResolvIA" not in await dlg.text_content(), "1.186.0: sem o aviso de que a lista não aceita data")
     await chips.filter(has_text="Minha casa").click()
-    r.check(await dlg.locator("[data-tn-app]").is_hidden(), "Minha casa: o prazo vai para a lista, sem o aviso")
+    r.check(await dlg.locator("[data-tn-prazo]").is_visible(), "Minha casa: o prazo vai para a lista")
     await chips.filter(has_text="Mercado").click()
     await dlg.locator("[data-tn-prazo] .chip", has_text="Amanhã").click()
     await dlg.locator("#tn-nome").fill("Comprar pilhas AA")

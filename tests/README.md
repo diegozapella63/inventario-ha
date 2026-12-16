@@ -99,6 +99,8 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_tablet` | todas as telas no tablet, retrato e paisagem |
 | `e2e_computador` | layout do computador em 1280 e 1920: barra lateral, botões do alto, janelas |
 | `e2e_telas` | todas as telas e janelas em todos os tamanhos e temas: nada passa da largura, janelas cabem, botões não se sobrepõem nem cortam |
+| `e2e_adicionar_topo` | o botão laranja do alto diz sempre «Adicionar» em cada tela (1280 px), com a ação, o aria-label e o title de cada uma; o + da barra com os mesmos nomes no celular |
+| `e2e_visor_tema` | a foto grande (o visor das fotos do cômodo) com as cores do tema, claro e escuro, em 390 e 1280 px |
 | `e2e_previa` | a prévia montada por `tools/build_preview.py` |
 | `e2e_por_dentro` | o `Run.por_dentro` (o `window.INV_T`: as funções e as variáveis de dentro do `app.js`, só nos testes) e o `INV_FAKE` (a API trocada por dentro) |
 | `e2e_cob_base`, `e2e_cob_moldura` | a cobertura da tela: o que quase nunca acontece nas funções de base, nas rotas, nos endereços, no alto das telas, nas janelas e nas sugestões |
