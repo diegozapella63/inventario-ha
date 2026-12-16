@@ -1259,10 +1259,12 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
    os dois de 180 px à direita */
 .opts .oa.lote-dois { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: 1 1 100%; }
 .opts .oa.lote-dois > .btn { width: auto; max-width: none; min-width: 0; justify-content: center; }
-/* 1.191.1 (o dono, com o print do Buscar recursos e do Limpar: "botoes com tamanhos divergentes"): no computador, 280 px cada,
-   a largura dos outros botões da tela (o Limpar, o .sec-acao.dois) */
-@media (min-width: 1000px) { .opts .oa.lote-dois { flex: none; grid-template-columns: repeat(2, 280px); } }
-@media (min-width: 1000px) { #p-news-clear .opts .oa.news-tres { flex: none; width: 280px; } }
+/* 1.191.1 (o dono, com o print do Buscar recursos e do Limpar: "botoes com tamanhos divergentes"): o par e o Limpar com a
+   mesma largura. 1.193.0 (o dono, com o print do Vários de uma vez do GerencIA: "fazer os botoes todos e os que faltam
+   ocupar a largura inteira do card"): também no computador, na largura toda do cartão (os 280 px à direita saíram) */
+.opts .oa.limpar-um { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 100%; }
+.mscreen .opts .oa:is(.lote-dois, .news-tres, .limpar-um) > .btn:not(.icon), .more-panel .opts .oa:is(.lote-dois, .news-tres, .limpar-um) > .btn:not(.icon) { width: auto; max-width: none; min-width: 0; justify-content: center; }
+@media (min-width: 1000px) { .more-panel .sub-box .opts .oa:is(.lote-dois, .news-tres, .limpar-um) > .btn:not(.icon) { width: auto; } .opts .oa.limpar-um { flex: 1 1 100%; } }
 /* 1.107.0: Pesquisas da IA › Pareceres: a nota na lista e a janela Escolher consumíveis */
 .pill.par-pill { display: inline-flex; align-items: center; gap: 3px; }
 .pill.par-pill .ic { width: 14px; height: 14px; color: var(--tag-text); }

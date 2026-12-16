@@ -1571,23 +1571,32 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       </section>
       </div>
     </section>
-    ${itensOn() ? `<section class="sec" id="home-comodos">
+    ${cartoesAgora({ comodos: itensOn() ? `<section class="sec" id="home-comodos">
       <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
       <ul class="rows">${D.rooms.map((r) => roomRow(r, maxRoom)).join("")}</ul>
       ${D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn nova room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}
-    </section>` : ""}
-    ${D.bensItems.length ? `<section class="sec" id="home-bens">
+    </section>` : "",
+    bens: D.bensItems.length ? `<section class="sec" id="home-bens">
       <div class="sec-h"><h2>${secIc("home")}Bens</h2><a class="aside" href="#/bens">Ver todos</a></div>
       <ul class="ilist">${D.bensItems.toSorted((a, b) => vl(b) - vl(a)).slice(0, 5).map((it) => itemRow(it, { mode: "bens" })).join("")}</ul>
-    </section>` : ""}
-    ${D.consItems.length ? `<section class="sec" id="home-cons">
+    </section>` : "",
+    cons: D.consItems.length ? `<section class="sec" id="home-cons">
       <div class="sec-h"><h2>${secIc("drop")}Consumíveis</h2><a class="aside" href="#/consumiveis">Ver todos</a></div>
       <ul class="ilist">${D.consItems.toSorted((a, b) => parseDate(b.createdAt) - parseDate(a.createdAt)).slice(0, 5).map((it) => itemRow(it, { mode: "cons" })).join("")}</ul>
-    </section>` : ""}
-    ${recent.length ? `<section class="sec" id="home-recentes">
+    </section>` : "",
+    recentes: recent.length ? `<section class="sec" id="home-recentes">
       <div class="sec-h"><h2>${secIc("clock")}Últimos cadastros</h2><a class="aside" href="#/buscar?ord=new">Ver todos</a></div>
       <ul class="ilist">${recent.map((it) => itemRow(it)).join("")}</ul>
-    </section>` : ""}`;
+    </section>` : "" })}`;
+  }
+  // 1.193.0: os cartões do Agora na Ordem dos cartões, sem os escondidos, e no fim o botão dela (o mesmo dos Gráficos)
+  function cartoesAgora(C) {
+    const st = S.settings || {};
+    AGORA_VISTOS = AGORA_CARTOES.filter(([id]) => C[id]);
+    AGORA_VISTOS = ordemGraficos(st.agora_ordem, AGORA_IDS).map((id) => AGORA_VISTOS.find((x) => x[0] === id)).filter(Boolean);
+    const h = graficosAMostrar({ graficos_ordem: st.agora_ordem, graficos_ocultos: st.agora_ocultos }, AGORA_IDS).map((id) => C[id] || "").join("");
+    return (h || (AGORA_VISTOS.length ? `<p class="muted ordem-vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p>` : ""))
+      + (AGORA_VISTOS.length ? `<button type="button" class="ordem-fim" data-act="agora-ordem">${ic("sliders-horizontal")}Ordem dos cartões</button>` : "");
   }
   const emptyMark = () => '<svg class="empty-mark" viewBox="0 0 74 50" aria-hidden="true"><path d="M18 2h52a2 2 0 0 1 2 2v42a2 2 0 0 1-2 2H18L2 33V17z" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="17" cy="25" r="5" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>';
 
@@ -3819,6 +3828,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     ["valiosos", "image", "Valiosos sem foto"], ["deprec", "clock", "Depreciação dos bens"],
     ["time", "history", "Patrimônio mês a mês"], ["valor", "wallet", "Onde está o valor"]];
   const GRAF_IDS = GRAF_CARTOES.map((x) => x[0]);
+  // 1.193.0: os cartões do Agora que mudam de ordem (o alto, com o Procurar e o Resumo, fica em cima); AGORA_VISTOS: os que a
+  // tela tem agora, escondidos também (as linhas da janela)
+  const AGORA_CARTOES = [["comodos", "rooms", "Cômodos"], ["bens", "home", "Bens"], ["cons", "drop", "Consumíveis"], ["recentes", "clock", "Últimos cadastros"]];
+  const AGORA_IDS = AGORA_CARTOES.map((x) => x[0]);
+  let AGORA_VISTOS = [];
   const GRAF_PAR = "acaba garantias valiosos".split(" "); // os que ficam dois a dois, em mosaico; os outros, na largura toda
   // os ids guardados que existem, sem repetir (um desconhecido sai)
   const cartoesGraf = (lista, todos = GRAF_IDS) => (Array.isArray(lista) ? lista.filter((id, i, a) => todos.includes(id) && a.indexOf(id) === i) : []);
@@ -3865,44 +3879,50 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
      e, sempre no fim, o Voltar à ordem de sempre (na ordem de sempre, desativado), que volta só a ordem. Arrastar é o alca e o
      arrastar dos cômodos (o evento arrastou, do grupo graf). */
   let ordemPinta = null;
-  function abrirOrdemGraficos() {
+  // 1.193.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): a mesma
+  // janela serve ao Agora (q = "agora"), com os cartões e os ajustes dele (agora_ordem, agora_ocultos)
+  const ordCfg = (q) => (q === "agora"
+    ? { ids: AGORA_IDS, vistos: AGORA_VISTOS, ordem: "agora_ordem", ocultos: "agora_ocultos", nota: "A ordem do Agora e quais cartões aparecem, para todos da casa." }
+    : { ids: GRAF_IDS, vistos: GRAF_VISTOS, ordem: "graficos_ordem", ocultos: "graficos_ocultos", nota: "A ordem dos Gráficos e quais cartões aparecem, para todos da casa." });
+  function abrirOrdemGraficos(q = "graficos") {
+    const cfg = ordCfg(q);
     const entry = openDialog({
       cls: "modal narrow ordem-graf", label: "Ordem dos cartões", onClose: () => { ordemPinta = null; },
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("grip", "Ordem dos cartões")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b"><p class="muted ord-nota">A ordem dos Gráficos e quais cartões aparecem, para todos da casa.</p><ol class="ord-lista" data-slot="ord"></ol>
+        <div class="dlg-b"><p class="muted ord-nota">${cfg.nota}</p><ol class="ord-lista" data-slot="ord"></ol>
         <button type="button" class="btn ord-voltar" data-ord-voltar>${ic("rotate-ccw")}Voltar à ordem de sempre</button></div></div>`,
     });
     const dlg = entry.dlg, lista = $('[data-slot="ord"]', dlg), voltar = $("[data-ord-voltar]", dlg);
     ordemPinta = (foco) => {
-      const st = S.settings || {}, oc = new Set(cartoesGraf(st.graficos_ocultos)), n = GRAF_VISTOS.length;
-      lista.innerHTML = GRAF_VISTOS.map(([id, icone, nome], i) => `<li class="ord-linha${oc.has(id) ? " off" : ""}" data-ordem="${i}" data-id="${id}">${secIc(icone)}<b class="ord-nome">${esc(nome)}</b>
+      const st = S.settings || {}, vistos = ordCfg(q).vistos, oc = new Set(cartoesGraf(st[cfg.ocultos], cfg.ids)), n = vistos.length;
+      lista.innerHTML = vistos.map(([id, icone, nome], i) => `<li class="ord-linha${oc.has(id) ? " off" : ""}" data-ordem="${i}" data-id="${id}">${secIc(icone)}<b class="ord-nome">${esc(nome)}</b>
         ${n > 1 ? alca("graf", nome) : ""}<label class="switch"><input type="checkbox" role="switch" switch data-mostrar="${id}" aria-label="${esc(`Mostrar ${nome}`)}"${oc.has(id) ? "" : " checked"}><span class="track" aria-hidden="true"></span></label></li>`).join("");
-      voltar.disabled = ordemGraficos(st.graficos_ordem).join() === GRAF_IDS.join();
+      voltar.disabled = ordemGraficos(st[cfg.ordem], cfg.ids).join() === cfg.ids.join();
       if (foco) $(`[data-id="${foco}"] .grip`, lista)?.focus({ preventScroll: true });
     };
     ordemPinta();
     dlg.addEventListener("click", (e) => {
       if (e.target.closest("[data-x]")) requestClose(entry, { force: true });
-      else if (e.target.closest("[data-ord-voltar]")) salvarGraficos({ graficos_ordem: [] }); // só a ordem: o escondido continua escondido
+      else if (e.target.closest("[data-ord-voltar]")) salvarGraficos({ [cfg.ordem]: [] }); // só a ordem: o escondido continua escondido
     });
-    dlg.addEventListener("change", (e) => { const t = e.target.closest("[data-mostrar]"); if (t) mostrarGrafico(t.dataset.mostrar, t.checked); });
+    dlg.addEventListener("change", (e) => { const t = e.target.closest("[data-mostrar]"); if (t) mostrarGrafico(t.dataset.mostrar, t.checked, q); });
     dlg.addEventListener("arrastou", (e) => {
-      const alvo = GRAF_VISTOS[e.detail.para];
-      if (e.detail.grupo === "graf" && alvo) soltarGrafico(e.detail.id, alvo[0], e.detail.teclado);
+      const alvo = ordCfg(q).vistos[e.detail.para];
+      if (e.detail.grupo === "graf" && alvo) soltarGrafico(e.detail.id, alvo[0], e.detail.teclado, q);
     });
   }
-  function mostrarGrafico(id, on) {
-    const oc = cartoesGraf((S.settings || {}).graficos_ocultos).filter((x) => x !== id);
-    salvarGraficos({ graficos_ocultos: on ? oc : oc.concat(id) });
+  function mostrarGrafico(id, on, q = "graficos") {
+    const cfg = ordCfg(q), oc = cartoesGraf((S.settings || {})[cfg.ocultos], cfg.ids).filter((x) => x !== id);
+    salvarGraficos({ [cfg.ocultos]: on ? oc : oc.concat(id) });
   }
-  function soltarGrafico(id, para, teclado = false) {
-    const nova = moverGrafico(ordemGraficos((S.settings || {}).graficos_ordem), id, para);
-    salvarGraficos({ graficos_ordem: nova.join() === GRAF_IDS.join() ? [] : nova }, teclado ? id : null);
+  function soltarGrafico(id, para, teclado = false, q = "graficos") {
+    const cfg = ordCfg(q), nova = moverGrafico(ordemGraficos((S.settings || {})[cfg.ordem], cfg.ids), id, para);
+    salvarGraficos({ [cfg.ordem]: nova.join() === cfg.ids.join() ? [] : nova }, teclado ? id : null);
   }
   // a tela e a janela mudam na hora; o servidor grava um pedido por vez (os seguidos entram na fila); se falhar, volta
   let grafFila = Promise.resolve();
   function salvarGraficos(patch, foco = null) {
-    const antes = { graficos_ordem: S.settings.graficos_ordem, graficos_ocultos: S.settings.graficos_ocultos };
+    const antes = Object.fromEntries(Object.keys(patch).map((k) => [k, S.settings[k]]));
     const pinta = (f) => { refreshAll(); if (ordemPinta) ordemPinta(f); };
     Object.assign(S.settings, patch);
     pinta(foco);
@@ -4228,7 +4248,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <ul class="opts"><li><div class="ot"><b>${oti("trash")}Apagar o que foi achado</b><span>As novidades encontradas e as escolhas da IA.</span></div>
         ${algumApp() ? `<div class="oa news-tres"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button>
           <button type="button" class="btn danger" data-act="news-clear" data-so="itens">${ic("trash")}Só equipamentos</button><button type="button" class="btn danger" data-act="news-clear" data-so="apps">${ic("trash")}Só apps</button></div>`
-          : `<div class="oa"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button></div>`}</li></ul>
+          : `<div class="oa limpar-um"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button></div>`}</li></ul>
     </section>`;
   }
   // Recursos: os eletrônicos (Novidades › Eletrônicos até a 1.106) e Buscar recursos (antes, Conferir novidades › Só eletrônicos)
@@ -4252,7 +4272,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `<section class="panel" id="${id}">
       <h2>${secIc("trash")}Limpar</h2>
       <ul class="opts"><li><div class="ot"><b>${oti("trash")}Apagar o que foi achado</b><span>${sub}</span></div>
-        <div class="oa"><button type="button" class="btn danger" data-act="${act}">${ic("trash")}${rot}</button></div></li></ul>
+        <div class="oa limpar-um"><button type="button" class="btn danger" data-act="${act}">${ic("trash")}${rot}</button></div></li></ul>
     </section>`;
   }
   async function clearPesquisa(qual) {
@@ -9535,6 +9555,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     switch (act) {
       case "add-menu": openAddMenu(); break;
       case "graf-ordem": abrirOrdemGraficos(); break; // 1.187.0: Gráficos › Ordem dos cartões
+      case "agora-ordem": abrirOrdemGraficos("agora"); break; // 1.193.0: Agora › Ordem dos cartões
       case "mem-add": memoriaAcao({ acao: "nova", texto: ($("#mem-texto") || {}).value || "" }, "A IA vai lembrar"); break;
       case "mem-del": memoriaAcao({ acao: "apagar", id: b.dataset.mid }, "Apagado da memória"); break;
       case "item-new": openEditor({ room: b.dataset.room || (base.name === "room" ? base.id : base.name === "bens" ? bensId() : base.name === "cons" ? consId() : null) }); break;

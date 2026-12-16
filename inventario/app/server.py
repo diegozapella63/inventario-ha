@@ -8368,7 +8368,10 @@ def r_data(h, query):
                              "anexos": STORE.settings.get("anexos") is True,
                              # 1.187.0: Gráficos › Ordem dos cartões (só os que existem; um cartão novo entra no fim, ligado)
                              "graficos_ordem": graficos.cartoes_graficos(STORE.settings.get("graficos_ordem")),
-                             "graficos_ocultos": graficos.cartoes_graficos(STORE.settings.get("graficos_ocultos"))},
+                             "graficos_ocultos": graficos.cartoes_graficos(STORE.settings.get("graficos_ocultos")),
+                             # 1.193.0: Agora › Ordem dos cartões
+                             "agora_ordem": graficos.cartoes_graficos(STORE.settings.get("agora_ordem"), graficos.AGORA_CARTOES),
+                             "agora_ocultos": graficos.cartoes_graficos(STORE.settings.get("agora_ocultos"), graficos.AGORA_CARTOES)},
                 "notebook": nb_info(),  # 1.180.0: o Mandar ao Gemini Notebook dos anexos (o CorrerIA conectado) e como foi
                 "gerencia_recebe": gerencia_recebe() is not None, "motivos": motivos(),  # 1.179.5: o porquê do que depende de outro app
                 "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "resolvia_tela": resolvia_tela(), "cronologia_tela": cronologia_tela(), "economia": economia_on(), "atalho": ingress_path(),
@@ -8837,6 +8840,12 @@ def aplicar_ajustes(body) -> dict:
             if not isinstance(body[key], list) or len(body[key]) > 50:
                 raise ApiError(400, "Pedido inválido.")
             upd[key] = graficos.ordem_para_guardar(body[key]) if key == "graficos_ordem" else graficos.cartoes_graficos(body[key])
+    for key in ("agora_ordem", "agora_ocultos"):  # 1.193.0: Agora › Ordem dos cartões, do mesmo jeito
+        if key in body:
+            if not isinstance(body[key], list) or len(body[key]) > 50:
+                raise ApiError(400, "Pedido inválido.")
+            todos = graficos.AGORA_CARTOES
+            upd[key] = graficos.ordem_para_guardar(body[key], todos) if key == "agora_ordem" else graficos.cartoes_graficos(body[key], todos)
     if "accent" in body:
         if body["accent"] not in ACCENTS:
             raise ApiError(400, "Escolha uma das cores do app.")

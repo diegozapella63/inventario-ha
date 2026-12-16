@@ -137,8 +137,8 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   engrenagem) e por último **Sobre**. É um cartão com uma linha por tela: o ícone num quadrado, o nome, uma linha do que é
   e a seta; embaixo do cartão, o nome do app, a versão e o que ele é (a linha dele no Sobre), nada técnico (o dono:
   "Coloca a versão e objetivo e não coisas técnicas"); no nome, o «IA» na cor do app, como na marca do alto (o dono: "O
-  nome resolvia lá embaixo deve ficar com ia colorido igual o correria, vale para todos os apps"); nas Configurações, nada embaixo. Os relatórios se chamam
-  **Relatório de/do …**. No computador, com a barra lateral à vista, o Mais não repete as telas que já estão nela (o
+  nome resolvia lá embaixo deve ficar com ia colorido igual o correria, vale para todos os apps"); nas Configurações, nada embaixo. O relatório se chama só
+  **Relatório**. No computador, com a barra lateral à vista, o Mais não repete as telas que já estão nela (o
   dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em todos os
   apps"): os Gráficos, o Relatório ou as Rondas saem do Mais e ficam só na barra; no celular, o Mais tem tudo.
 - **Sobre**, o mesmo em todos (o `about.js`): o cartão da CorrerIA Code (o raio no quadrado inclinado, Correr**IA** Code,
@@ -272,6 +272,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   revisa todos os apps").
 - O que só vale com uma chave ligada (o Horário e o A cada, o Quem recebe e o Testar, uma lista como Apps detectados)
   fica num quadro recuado logo abaixo dela.
+- **O estado em cima do campo** (o dono: "esse ligado perdido lá embaixo e em amarelo, esses caras devem ficar no padrão
+  acima da chave, igual no correria, revisa em todos os apps isso"): num cartão de integração com um token ou uma chave
+  de acesso, a linha do estado (pronta, salva, o erro) fica logo abaixo do texto de cima, antes do primeiro campo, como no
+  CorrerIA; nunca solta no fim do cartão nem em amarelo.
 - **Itens dentro de um campo** (o dono escolheu entre três desenhos: "gostei da opção A"): numa janela, o campo que junta
   várias opções (as Opções do Personalizar, por exemplo) mostra os itens no mesmo quadro recuado: um tom acima do cartão,
   a borda fina, os cantos arredondados, recuado até depois do ícone do título, e a linha fina entre um item e outro.
@@ -317,7 +321,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   CorrerIA, que não tem a barra, também no celular) é cheio,
   em `#c83c0a` com o texto branco, o mesmo em todos os apps (um laranja queimado, longe do Laranja e do Coral da
   paleta). O + da barra de baixo fica na cor do app; numa janela, o botão que grava (o Salvar, o Adicionar do pé) é o
-  verde.
+  verde. O adicionar de dentro de um cartão ou de uma ficha (o **Novo app** das Novidades, o **Adicionar foto**) é de
+  contorno, na cor normal (o dono: "o Novo app não deve ficar em vermelho, deixa na cor normal"; "adicionar foto tira de
+  vermelho").
 - **Passar o mouse não pinta nada** (o dono: "a borda dos botões quando passa com o mouse está estranha, bem em cima dos
   ícones… pode tirar"; "olha a borda quando passo com mouse… não definimos como padrão? revisar todos os apps"): nos
   botões, nas linhas, nos campos, nos cartões, nas caixas de seleção e nos dias do calendário, nem borda, nem contorno,
@@ -557,7 +563,9 @@ clara, curta e útil do texto de interface e o guia da Wikipédia dos sinais de 
 
 **Relatórios** (a página e o PDF, iguais em todos): o cabeçalho dos apps (o cartão com a faixa na cor do app, o ícone, o
 nome com o IA na cor · o que é o app, o título, a contagem e quando; sem o nome da casa), os números, os gráficos e, no
-fim, a marca da CorrerIA Code como no Sobre (no PDF, no pé de cada página, com o número). O app do Home Assistant no
+fim, a marca da CorrerIA Code como no Sobre (no PDF, no pé de cada página, com o número). O título é só **Relatório**,
+como no Mais e na barra lateral, nunca «Relatório do inventário» ou «da agenda» (o dono: "nesses titulos chamar só de
+Relatório, vale para todos os apps"); o nome do app já está em cima. O app do Home Assistant no
 Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
 - **O relatório é uma tela do app** (o dono: "pq o relatório do inventaria trás e deixa o menu lateral e quando eu faço
   isso no do memoria e no do resolvia ele faz totalmente diferente?"; à escolha: "Igual ao InventarIA"; o modelo é o
@@ -617,7 +625,13 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   o Claude e o Gemini pela central do CorrerIA, só a linha do CorrerIA; o dono: "o certo é o do memoria") e, no fim do
   cartão, depois de todo texto, **Últimas chamadas (n)** recolhidas, como no CorrerIA: a seta (gira ao abrir) e o relógio
   antes do nome, na cor do app (o dono: "deixa ele lá no final, abaixo do ultimo texto informativo", "em todos os apps
-  essa regra do ultimas chamadas").
+  essa regra do ultimas chamadas"). O visual é o do InventarIA: os quadros do alto (Hoje, 7 dias, o custo) no tom do
+  cartão, com a borda; as barras dos dias em cinza e a do dia escolhido na cor do app.
+- **Todos ou os que faltam** (o dono: "tirar o escolher quais, deve valer somente Todas as novidades e os que faltam"; "ou
+  é todos, ou é os que faltam."; "essas opções de escolher quais pode tirar fora de todas as abas"): numa lista que a IA
+  confere um por um (as Novidades, os Recursos, os Benefícios), o **Vários de uma vez** tem só **Todos** e **Os que
+  faltam**, lado a lado, do mesmo tamanho e na largura toda do cartão (o dono: "fazer os botoes todos e os que faltam
+  ocupar a largura inteira do card"); nunca o Escolher quais.
 
 ## Os apps conversam
 
@@ -639,7 +653,8 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   Assistant entre os rastreadores dela. Nada de escolher um celular nem mostrar nome de aparelho. O título começa pelo
   nome do app, uma vez só («ResolvIA · 📅 Vence hoje»), o ícone pequeno é o do app (`notification_icon`) e o canal e o
   grupo ficam como estão. O componente: a chave, o Horário (de meia em meia hora) e o A cada lado a lado, o Quem recebe
-  (um botão por pessoa) e o **Testar no meu celular**, num quadro recuado embaixo da chave.
+  (um botão por pessoa) e o **Testar no meu celular**, na largura toda (o dono: "botão testar no meu celular deixar na
+  largura completa"), num quadro recuado embaixo da chave.
 - **Sensores** do Home Assistant: opcionais (desligados de início), no fim de Integrações, com a lista do que o app cria.
 
 ## Arquivos iguais

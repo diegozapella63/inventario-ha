@@ -54,7 +54,9 @@ class Dados(ServerCase):
                                          # 1.180.0: os Anexos, desligados de início (De início, o básico)
                                          "anexos": False,
                                          # 1.187.0: a Ordem dos cartões dos Gráficos: a de sempre, todos à vista
-                                         "graficos_ordem": [], "graficos_ocultos": []})
+                                         "graficos_ordem": [], "graficos_ocultos": [],
+                                         # 1.193.0: a do Agora também
+                                         "agora_ordem": [], "agora_ocultos": []})
         self.assertIsNone(d["correria_uso"], "CorrerIA desligado: sem o último uso")
         self.assertIsNone(d["gerencia"], "sem o GerencIA: sem a depreciação")
         self.assertIsNone(d["atalho"], "fora do Home Assistant: sem o caminho do Atalho no celular")

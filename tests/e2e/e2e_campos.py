@@ -92,7 +92,9 @@ async def body(r, p):
     r.eq(await pg.locator('#view [data-act="cat-new"]').count(), 0, "1.169.0: no computador, também sem a Nova categoria no fim")
     r.eq(await pg.locator('#topbar [data-act="cat-new"]').count(), 1, "1.169.0: a Nova categoria fica no alto")
     # 1.191.1 (o dono, com o print do Buscar recursos: "botoes com tamanhos divergentes"; "mesma coisa na aba preços de
-    # mercado, recalls, manuais e parecer"): no computador, o Todos e o Os que faltam da largura do Limpar da mesma aba
+    # mercado, recalls, manuais e parecer"): no computador, o Todos e o Os que faltam do mesmo tamanho, e o Limpar da mesma
+    # aba na largura dos dois; 1.193.0 («fazer os botoes todos e os que faltam ocupar a largura inteira do card»): os três
+    # na largura toda do cartão
     vistas = set()
     for aba in ("novidades", "recursos", "pareceres", "mercado", "manuais", "recalls"):  # as que estão ligadas nos dados de teste
         await r.open(pg, "#/pesquisas/" + aba, ".oa.lote-dois")
@@ -100,11 +102,14 @@ async def body(r, p):
           const par = [...document.querySelectorAll('#view .oa.lote-dois > .btn')].map(w);
           const limpar = w(document.querySelector('#view section[id$="-clear"] .oa > .btn'));
           const aberta = document.querySelector('#view .more-tabs [role=tab][aria-selected="true"]');
-          return [par, limpar, aberta ? aberta.textContent.trim() : ""]; })()""")
+          const lote = document.querySelector('#view .oa.lote-dois'), li = lote.closest('li'), cl = getComputedStyle(li);
+          const dentro = Math.round(li.getBoundingClientRect().width - parseFloat(cl.paddingLeft) - parseFloat(cl.paddingRight));
+          return [par, limpar, aberta ? aberta.textContent.trim() : "", w(lote), dentro]; })()""")
         if m[2] in vistas:
             continue
         vistas.add(m[2])
-        r.check(len(m[0]) == 2 and m[0][0] == m[0][1] == m[1] == 280, f"{m[2]}: o Todos, o Os que faltam e o Limpar com 280 px ({m[:2]})")
+        r.check(len(m[0]) == 2 and abs(m[0][0] - m[0][1]) <= 1 and abs(m[3] - m[4]) <= 1 and m[3] > 600 and abs(m[1] - m[3]) <= 1,
+                f"{m[2]}: o Todos e o Os que faltam do mesmo tamanho, na largura toda do cartão, e o Limpar na mesma largura ({m})")
         if aba == "recursos":
             await r.shot(pg, "pesquisas-recursos-pc")
     r.check(len(vistas) >= 4, f"as abas conferidas ({sorted(vistas)})")

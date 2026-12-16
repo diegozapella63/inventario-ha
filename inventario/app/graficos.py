@@ -418,6 +418,9 @@ def registrar(log, ctx, hoje) -> bool:
 # app.js; o id é o do cartão, sem o g-). A Ordem dos cartões guarda nos ajustes do servidor a ordem (graficos_ordem; vazia, a de
 # sempre) e os escondidos (graficos_ocultos), os mesmos no celular e no computador. Um cartão novo entra aqui e no app.js.
 GRAF_CARTOES = ("kpis", "acaba", "garantias", "valiosos", "deprec", "time", "valor")  # 1.190.0: o gostos saiu
+# 1.193.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): os cartões
+# do Agora que mudam de ordem (o AGORA_CARTOES do app.js), guardados em agora_ordem e agora_ocultos, com as mesmas funções
+AGORA_CARTOES = ("comodos", "bens", "cons", "recentes")
 
 
 def cartoes_graficos(lista, todos=GRAF_CARTOES) -> list:

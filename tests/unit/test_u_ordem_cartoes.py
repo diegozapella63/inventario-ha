@@ -58,5 +58,25 @@ class OrdemDosCartoes(UnitBase):
         self.assertEqual(G.graficos_a_mostrar({}, todos), todos, "na ordem de sempre, o novo fica no lugar dele")
 
 
+
+class OrdemDoAgora(UnitBase):
+    """1.193.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): os
+    cartões de baixo do Agora, em agora_ordem e agora_ocultos, com as mesmas contas; os dos Gráficos não mudam."""
+
+    def test_os_cartoes_do_agora(self):
+        self.assertEqual(list(G.AGORA_CARTOES), ["comodos", "bens", "cons", "recentes"], "a ordem de hoje do Agora")
+        self.assertEqual(G.graficos_a_mostrar({}, G.AGORA_CARTOES), list(G.AGORA_CARTOES))
+
+    def test_a_ordem_e_os_escondidos_do_agora(self):
+        out = S.aplicar_ajustes({"agora_ordem": ["recentes", "x", "recentes", "comodos"], "agora_ocultos": ["bens", "kpis"]})
+        self.assertEqual((out["agora_ordem"], out["agora_ocultos"]), (["recentes", "comodos"], ["bens"]), "só os do Agora, sem repetir")
+        self.assertNotIn("graficos_ordem", S.STORE.settings, "a ordem dos Gráficos não muda")
+        self.assertEqual(S.aplicar_ajustes({"agora_ordem": list(G.AGORA_CARTOES)})["agora_ordem"], [], "a ordem de sempre fica vazia")
+        self.assertEqual(S.aplicar_ajustes({"graficos_ordem": ["valor", "kpis"]})["agora_ocultos"], ["bens"], "e a dos Gráficos não mexe na do Agora")
+        for ruim in (None, "comodos", 5, ["comodos"] * 51):
+            self.assertApiError(400, S.aplicar_ajustes, {"agora_ordem": ruim})
+            self.assertApiError(400, S.aplicar_ajustes, {"agora_ocultos": ruim})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.193.0
+
+- **Agora**: o botão **Ordem dos cartões** no fim da tela, como nos Gráficos. Arraste para mudar a ordem dos cartões de baixo, desligue os que não quer ver e use **Voltar à ordem de sempre**.
+- **Pesquisas da IA**: no computador, o **Todos**, o **Os que faltam** e o **Limpar** ocupam a largura toda do cartão, como no celular.
+
 ## 1.192.0
 
 - **Sensores no Home Assistant**: dois sensores novos, para painéis e automações:

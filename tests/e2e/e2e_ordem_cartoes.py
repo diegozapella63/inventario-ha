@@ -85,7 +85,7 @@ async def body(r, p):
     r.eq(await pg.evaluate("""(b => [b.tagName, b.textContent.trim(), b.querySelector('use').getAttribute('href'), b === b.parentElement.lastElementChild,
       getComputedStyle(b).minHeight])(document.querySelector('.mscreen.charts .ordem-fim'))"""),
          ["BUTTON", "Ordem dos cartões", "#i-sliders-horizontal", True, "50px"], "o botão Ordem dos cartões no fim da própria tela, com o ícone")
-    for h in ("#/", "#/config", "#/config/dados", "#/config/aparencia", "#/config/opcoes"):
+    for h in ("#/config", "#/config/dados", "#/config/aparencia", "#/config/opcoes"):  # 1.193.0: o Agora tem a dele
         await r.open(pg, h, ".tag, .more-tabs")
         r.check("Ordem dos cartões" not in await pg.evaluate("document.querySelector('#view').innerText"), f"nada da Ordem dos cartões em {h}")
 
