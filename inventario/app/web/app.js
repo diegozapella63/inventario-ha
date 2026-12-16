@@ -1133,7 +1133,7 @@ function recusar(campo, win = window) {
 
   function viewTitle(r) {
     if (r.name === "room") return D.roomById.get(r.id)?.name || "Cômodo";
-    return { home: "Agora", search: "Buscar", itens: "Itens", rooms: "Cômodos", report: "Relatório do inventário", menu: "Mais", bens: "Bens", cons: "Consumíveis", amados: "Amados e odiados", vendas: "Vendas", charts: "Gráficos", news: "Pesquisas da IA", cats: "Categorias", data: "Configurações", about: "Sobre" }[r.name] || "InventarIA";
+    return { home: "Agora", search: "Buscar", itens: "Itens", rooms: "Cômodos", report: "Relatório", menu: "Mais", bens: "Bens", cons: "Consumíveis", amados: "Amados e odiados", vendas: "Vendas", charts: "Gráficos", news: "Pesquisas da IA", cats: "Categorias", data: "Configurações", about: "Sobre" }[r.name] || "InventarIA";
   }
   // Topo de cada tela, igual nos apps da família (EconomIA, ResolvIA): nome do app com "IA" na cor
   // do app, saudação ao usuário do Home Assistant e o título grande da tela.
@@ -3455,7 +3455,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </div>
     <article class="report">
       <header class="rcab">${APP_ICON}<div><div class="rapp"><span class="wm">Inventar<b>IA</b></span> · inventário da casa</div>
-        <h2 class="rtit">Relatório do inventário</h2><p class="rmeta">${plural(D.houseCount, "item", "itens")} em ${plural(D.rooms.length, "cômodo", "cômodos")}${nc ? ` · ${plural(D.consItems.length, "consumível", "consumíveis")}` : ""}${deprecOn() ? " · valor de hoje" : ""} · ${when}</p></div></header>
+        <h2 class="rtit">Relatório</h2><p class="rmeta">${plural(D.houseCount, "item", "itens")} em ${plural(D.rooms.length, "cômodo", "cômodos")}${nc ? ` · ${plural(D.consItems.length, "consumível", "consumíveis")}` : ""}${deprecOn() ? " · valor de hoje" : ""} · ${when}</p></div></header>
       <div class="kpis rtotal">
         ${kpiCard("wallet", nb ? "Na casa" : "Patrimônio", moneyR(D.houseTotal))}
         ${kpiCard("package", "Itens", int(D.houseCount))}
@@ -3542,7 +3542,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ["#/graficos", "bars", "Gráficos", "O que pede atenção e onde está o valor."], // 1.182.0
       pesqOn() && ["#/pesquisas", "spark", "Pesquisas da IA", pesqDesc()],
       ["#/categorias", "grid", "Categorias", "Para agrupar os itens, cada uma com a sua cor."],
-      ["#/relatorio", "report", "Relatório do inventário", repItens() ? `Por cômodo, com ${LS.get("reportPhotos", true) ? "fotos e " : ""}gráficos. Baixa em PDF.` : "Os números e os gráficos. Baixa em PDF."], // sem Mostrar fotos, não promete fotos; sem Mostrar itens, nem os cômodos
+      ["#/relatorio", "report", "Relatório", repItens() ? `Por cômodo, com ${LS.get("reportPhotos", true) ? "fotos e " : ""}gráficos. Baixa em PDF.` : "Os números e os gráficos. Baixa em PDF."], // sem Mostrar fotos, não promete fotos; sem Mostrar itens, nem os cômodos
       ["#/config", "gear", "Configurações", "Integrações, dados e backup, aparência e opções."],
       ["#/sobre", "info", "Sobre", "CorrerIA Code, os apps e o GitHub."],
     ].filter(Boolean);

@@ -51,12 +51,12 @@ async def body(r, p):
     # -- o Mais: no celular, tudo; no computador, sem o que está na barra lateral
     await r.open(pg, "#/mais", ".menu-list")
     vis = "[...document.querySelectorAll('.menu-list > li')].filter(l => l.offsetParent).map(l => l.querySelector('b').textContent)"
-    r.check("Relatório do inventário" in await pg.evaluate(vis), "no celular, o Relatório no Mais")
+    r.check("Relatório" in await pg.evaluate(vis), "no celular, o Relatório no Mais")
     await ctx.close()
     ctx, pc = await r.page(b, "pc", "light", accent="azul")
     await r.open(pc, "#/mais", ".menu-list")
     itens = await pc.evaluate(vis)
-    r.check("Relatório do inventário" not in itens and "Gráficos" not in itens, f"no computador, o Relatório e os Gráficos (1.171.0) só na barra lateral ({itens})")
+    r.check("Relatório" not in itens and "Gráficos" not in itens, f"no computador, o Relatório e os Gráficos (1.171.0) só na barra lateral ({itens})")
     top = await pc.evaluate("getComputedStyle([...document.querySelectorAll('.menu-list > li')].find(l => l.offsetParent).querySelector('.menu-row')).borderTopWidth")
     r.eq(top, "0px", "a primeira linha que aparece fica sem a linha de cima")
     await r.shot(pc, "mais-computador")

@@ -68,7 +68,7 @@ class MostrarItens(unittest.TestCase):
                          "o cabeçalho, os números e os gráficos ficam iguais")
         raw = relatorio.gerar_pdf(d, ler_foto=thumb)
         t = textos(raw)
-        for s in ("(Relat\xf3rio do invent\xe1rio) Tj", "(38 itens em 6 c\xf4modos \xb7 07/11/2026 \xe0s 17:05) Tj", "(Patrim\xf4nio) Tj",
+        for s in ("(Relat\xf3rio) Tj", "(38 itens em 6 c\xf4modos \xb7 07/11/2026 \xe0s 17:05) Tj", "(Patrim\xf4nio) Tj",
                   "(Onde est\xe1 o valor) Tj", "(C\xf4modos) Tj", "(Categorias) Tj", "(Itens mais valiosos) Tj", "(DESENVOLVIMENTO DE SOFTWARES) Tj"):
             self.assertIn(s, t)
         # 14 pt: o nome de cada cômodo no alto da tabela dele

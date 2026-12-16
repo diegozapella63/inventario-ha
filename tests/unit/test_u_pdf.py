@@ -1,4 +1,4 @@
-"""O pdf.py (o mesmo arquivo do GerencIA) nas partes que o Relatório do inventário não usa todo dia: o texto que não cabe
+"""O pdf.py (o mesmo arquivo do GerencIA) nas partes que o Relatório não usa todo dia: o texto que não cabe
 (cortado com "…" ou quebrado em linhas), um JPG com enchimento antes das medidas, o que não é JPG, uma cor mal escrita,
 um texto vazio, um retângulo sem cantos arredondados e uma figura com menos de três pontos. Textos inventados."""
 import re

@@ -84,7 +84,7 @@ async def body(r, p):
         T.S.settings = st; await T.loadData(); return res"""), ["bens", "cons", "news", "rooms", "menu", "menu", "menu"], "parseHash das áreas e das Pesquisas (sem a IA, o menu)")
     r.eq(await js("return ['room', 'home', 'search', 'rooms', 'report', 'menu', 'bens', 'cons', 'vendas', 'charts', 'news', 'cats', 'data', 'about', 'zzz']"
                   ".map((name) => T.viewTitle({ name, id: 'nada' }))"),
-         ["Cômodo", "Agora", "Buscar", "Cômodos", "Relatório do inventário", "Mais", "Bens", "Consumíveis", "Vendas", "Gráficos", "Pesquisas da IA", "Categorias",
+         ["Cômodo", "Agora", "Buscar", "Cômodos", "Relatório", "Mais", "Bens", "Consumíveis", "Vendas", "Gráficos", "Pesquisas da IA", "Categorias",
           "Configurações", "Sobre", "InventarIA"], "viewTitle de cada tela")
 
     # o Procurar da barra lateral

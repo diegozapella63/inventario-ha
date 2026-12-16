@@ -19,8 +19,9 @@ class Tela11572(unittest.TestCase):
         cls.js, cls.css = ler("app.js"), ler("style.css")
 
     def test_o_relatorio_com_um_h1_so(self):
-        self.assertIn('<h2 class="rtit">Relatório do inventário</h2>', self.js)
-        self.assertNotRegex(self.js, r"<h1>Relatório do inventário</h1>")
+        self.assertIn('<h2 class="rtit">Relatório</h2>', self.js)  # 1.189.1 (o dono: «Relatório de inventário chama somente de Relatório»)
+        self.assertNotRegex(self.js, r"<h1>Relatório</h1>")
+        self.assertNotIn("Relatório do inventário", self.js, "o mesmo nome em todo lugar")
         self.assertRegex(self.css, r"\.report \.rtit \{ margin: 4px 0; font: 700 30px/1\.05 var\(--font-c\); \}", "a mesma letra de antes")
         self.assertNotIn(".report h1 {", self.css)
 

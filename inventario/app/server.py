@@ -7396,7 +7396,7 @@ def chat_context(screen: dict) -> str:
             f"{cats.get(k, 'Outros')}: {n} {'item' if n == 1 else 'itens'}, {_money(v)}" for k, (n, v) in sorted(conta.items(), key=lambda kv: -kv[1][1])) + ".")
     view = str(screen.get("view") or "")
     where = {"home": "Início", "search": "Buscar", "rooms": "Cômodos", "room": "um cômodo", "item": "a ficha de um item",
-             "report": "Relatório do inventário", "data": "Mais", "bens": "Bens (o que fica fora de casa)", "graficos": "Gráficos",
+             "report": "Relatório", "data": "Mais", "bens": "Bens (o que fica fora de casa)", "graficos": "Gráficos",
              "news": "Novidades", "categorias": "Categorias", "config": "Configurações"}.get(view, "o app")
     lines.append(f"A pessoa está em: {where}.")
     it = STORE.item(str(screen.get("item") or "")) if screen.get("item") else None

@@ -33,7 +33,7 @@ async def body(r, p):
     await pg.wait_for_selector(".menu-list")
     r.eq((await pg.text_content(".page-title")).strip(), "Mais", "a aba Mais abre um menu")
     rows = await pg.evaluate("[...document.querySelectorAll('.menu-row')].map(a => [a.querySelector('b').textContent, a.getAttribute('href')])")
-    r.eq(rows, [["Cômodos", "#/comodos"], ["Bens", "#/bens"], ["Vendas", "#/vendas"], ["Gráficos", "#/graficos"], ["Pesquisas da IA", "#/pesquisas"], ["Categorias", "#/categorias"], ["Relatório do inventário", "#/relatorio"], ["Configurações", "#/config"], ["Sobre", "#/sobre"]],
+    r.eq(rows, [["Cômodos", "#/comodos"], ["Bens", "#/bens"], ["Vendas", "#/vendas"], ["Gráficos", "#/graficos"], ["Pesquisas da IA", "#/pesquisas"], ["Categorias", "#/categorias"], ["Relatório", "#/relatorio"], ["Configurações", "#/config"], ["Sobre", "#/sobre"]],
          "com Cômodos (1.155.0: a barra tem os Itens), Bens, Vendas (1.115.0), Gráficos, Pesquisas da IA (1.107.0, antes Novidades), Categorias, Relatório, Configurações e, por último, Sobre")
     r.eq(await pg.locator("#view .more-tabs").count(), 0, "sem as abas de configurações no menu")
     r.eq(await pg.get_attribute('.tabbar a[data-tab="data"]', "aria-current"), "page", "a aba Mais fica marcada")
@@ -48,7 +48,7 @@ async def body(r, p):
         r.check(pg.url.endswith(href), f"{title} abre a sua tela ({href})")
         r.eq(await pg.get_attribute('.tabbar a[data-tab="data"]', "aria-current"), "page", f"{title}: a aba Mais continua marcada")
         # 1.155.0: o Relatório também com o título, o nome da linha do Mais
-        r.eq((await pg.text_content(".page-title")).strip(), "Relatório do inventário" if href == "#/relatorio" else title, f"{title}: com o título")
+        r.eq((await pg.text_content(".page-title")).strip(), "Relatório" if href == "#/relatorio" else title, f"{title}: com o título")
         r.check(await pg.locator('.uplink[href="#/mais"]').count() == 1, f"{title}: com o link de volta para Mais")
         await pg.go_back()
         await pg.wait_for_selector(".menu-list")

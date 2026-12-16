@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.189.1
+
+- **Relatório**: a tela, a linha do Mais e o PDF se chamam só **Relatório**, como na barra lateral (antes, **Relatório do inventário**).
+
 ## 1.189.0
 
 - **Pesquisas da IA**: as abas **Recalls** e **Manuais**, como a dos Preços de mercado, com a busca com fonte ligada. Cada uma lista os itens com marca e modelo e mostra o recall ou o manual de cada um.

@@ -21,7 +21,7 @@ inventario/CHANGELOG.md       o que mudou em cada versão (o HA mostra ao atuali
 inventario/DOCS.md            manual do usuário (aba Documentação no HA)
 inventario/app/server.py      servidor HTTP (Python, só biblioteca padrão): dados, fotos, IA, backups, integração
 inventario/app/web/           a tela: index.html, app.js (JavaScript puro, sem build), style.css, fontes
-inventario/app/relatorio.py   o Relatório do inventário em PDF (Baixar PDF): os números, os gráficos e os cômodos
+inventario/app/relatorio.py   o Relatório em PDF (Baixar PDF): os números, os gráficos e os cômodos
 inventario/app/ferramentas.py as ferramentas do CorrerIA (WhatsApp, Claude e Gemini): a lista e as regras; grava pelo Store do server.py
 inventario/app/pdf.py         PDF feito à mão (Helvetica, A4, fotos JPG): o mesmo arquivo do GerencIA; ao mudar, copie para lá
 inventario/app/web/selectsheet.js  as caixas de seleção no visual do app: arquivo igual em todos os apps (no ResolvIA e

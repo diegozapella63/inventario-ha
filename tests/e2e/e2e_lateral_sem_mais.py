@@ -11,7 +11,7 @@ async def body(r, p):
     b = await r.browser(p)
     ctx, pg = await r.page(b, "cel", "light", user="Ana")
     await r.open(pg, "#/relatorio", ".report")
-    r.eq((await pg.text_content("#topbar .page-title")).strip(), "Relatório do inventário", "o Relatório com o título no alto")
+    r.eq((await pg.text_content("#topbar .page-title")).strip(), "Relatório", "o Relatório com o título no alto")
     r.eq(await pg.locator("#topbar .page-title .sec-ic svg").count(), 1, "o título com o ícone")
     r.check(await pg.locator("#topbar .uplink").is_visible(), "no celular, o ‹ Mais no Relatório (veio do Mais)")
     await r.shot(pg, "relatorio-cel")
