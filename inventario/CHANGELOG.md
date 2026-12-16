@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.193.2
+
+- **Pesquisas da IA**: o **Os que faltam** fica de contorno, na cor normal, como o **Todos**.
+
 ## 1.193.1
 
 - **Caixas de seleção**: a mesma dos outros apps da família, que mostra a foto de cada opção quando ela tem uma.

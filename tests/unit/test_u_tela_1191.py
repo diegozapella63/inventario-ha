@@ -23,7 +23,9 @@ class Tela1191(unittest.TestCase):
 
     def test_pesquisas_so_com_todos_e_os_que_faltam(self):
         self.assertIn('<div class="oa lote-dois"><button type="button" class="btn" ${todos}>${ic("checks")}Todos</button>'
-                      '<button type="button" class="btn primary" ${faltam}>${ic("spark")}Os que faltam</button></div>', self.js)
+                      '<button type="button" class="btn" ${faltam}>${ic("spark")}Os que faltam</button></div>', self.js)
+        # 1.193.2 («Os que faltam não deve ficar em verde na tela de pesquisas da ia»): os dois de contorno
+        self.assertNotIn('class="btn primary" ${faltam}', self.js)
         for par in ('loteHtml(\'data-act="news-all" data-so="" data-todos="1"\', \'data-act="news-all" data-so=""\'',
                     'loteHtml(\'data-act="news-all" data-so="recursos" data-todos="1"\', \'data-act="news-all" data-so="recursos"\'',
                     "loteHtml('data-act=\"par-todos\"', 'data-act=\"par-faltam\"'",

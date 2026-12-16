@@ -4231,9 +4231,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // 1.191.0 (o dono: "padronizar os botoes, no novidades tem um tamanho, no buscar recursos de outros"; "essas opções de
   // escolher quais pode tirar fora de todas as abas"; "ou é todos, ou é os que faltam"): em toda aba das Pesquisas da IA, o
-  // mesmo par, do mesmo tamanho: Todos (pesquisa de novo todos) e Os que faltam
+  // mesmo par, do mesmo tamanho: Todos (pesquisa de novo todos) e Os que faltam. 1.193.2 (o dono, com o print: "Os que faltam não
+  // deve ficar em verde na tela de pesquisas da ia"): os dois de contorno, na cor normal
   const loteHtml = (todos, faltam, parar) => `<ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>${parar}</span></div>
-        <div class="oa lote-dois"><button type="button" class="btn" ${todos}>${ic("checks")}Todos</button><button type="button" class="btn primary" ${faltam}>${ic("spark")}Os que faltam</button></div></li></ul>`;
+        <div class="oa lote-dois"><button type="button" class="btn" ${todos}>${ic("checks")}Todos</button><button type="button" class="btn" ${faltam}>${ic("spark")}Os que faltam</button></div></li></ul>`;
   const appsTxt = () => (appsOn() && pcOn() ? " e dos apps do celular e do computador" : appsOn() ? " e dos apps do celular" : pcOn() ? " e dos apps do computador" : "");
   function pesqNovidades() {
     return `${pesqNovListas()}

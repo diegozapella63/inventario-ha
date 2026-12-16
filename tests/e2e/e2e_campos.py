@@ -104,12 +104,15 @@ async def body(r, p):
           const aberta = document.querySelector('#view .more-tabs [role=tab][aria-selected="true"]');
           const lote = document.querySelector('#view .oa.lote-dois'), li = lote.closest('li'), cl = getComputedStyle(li);
           const dentro = Math.round(li.getBoundingClientRect().width - parseFloat(cl.paddingLeft) - parseFloat(cl.paddingRight));
-          return [par, limpar, aberta ? aberta.textContent.trim() : "", w(lote), dentro]; })()""")
+          const fundos = [...document.querySelectorAll('#view .oa.lote-dois > .btn')].map((e) => getComputedStyle(e).backgroundColor + "|" + getComputedStyle(e).color);
+          return [par, limpar, aberta ? aberta.textContent.trim() : "", w(lote), dentro, fundos]; })()""")
         if m[2] in vistas:
             continue
         vistas.add(m[2])
         r.check(len(m[0]) == 2 and abs(m[0][0] - m[0][1]) <= 1 and abs(m[3] - m[4]) <= 1 and m[3] > 600 and abs(m[1] - m[3]) <= 1,
                 f"{m[2]}: o Todos e o Os que faltam do mesmo tamanho, na largura toda do cartão, e o Limpar na mesma largura ({m})")
+        # 1.193.2 («Os que faltam não deve ficar em verde na tela de pesquisas da ia»): os dois de contorno, iguais
+        r.check(len(m[5]) == 2 and m[5][0] == m[5][1] and "26, 127, 55" not in m[5][1], f"{m[2]}: o Os que faltam de contorno, como o Todos ({m[5]})")
         if aba == "recursos":
             await r.shot(pg, "pesquisas-recursos-pc")
     r.check(len(vistas) >= 4, f"as abas conferidas ({sorted(vistas)})")
