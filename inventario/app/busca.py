@@ -252,6 +252,23 @@ def guardar(estado: dict, chave: str, r: dict, fonte: str, agora: datetime, ia: 
     return cache[chave]
 
 
+PARTES = {"manual": None, "recall": {}}  # 1.190.0: as partes de uma resposta e o que fica no lugar de uma apagada
+
+
+def limpar_parte(e, so: str) -> None:
+    """1.190.0: o Limpar de uma aba (Manuais ou Recalls) apaga só essa parte da resposta e marca o limpo (o item volta para
+    os que faltam; a ficha busca de novo)."""
+    if isinstance(e, dict) and isinstance(e.get("r"), dict) and so in PARTES:
+        e["r"][so] = PARTES[so]
+        e["limpo"] = sorted(set(e.get("limpo") or []) | {so})
+
+
+def falta(estado: dict, chave: str, agora: datetime) -> bool:
+    """1.190.0: sem resposta guardada (ou velha), ou com uma parte apagada pelo Limpar."""
+    e = do_cache(estado, chave, agora)
+    return e is None or bool(e.get("limpo"))
+
+
 def a_conferir(itens, estado: dict, agora: datetime, n: int, dias: float = CACHE_DIAS) -> list:
     """Os itens (um por marca e modelo) cuja resposta guardada passou de 30 dias (1.186.0: ou de `dias`, o A cada da
     conferência de recall), ou que nunca foram conferidos, o mais antigo primeiro: até n."""

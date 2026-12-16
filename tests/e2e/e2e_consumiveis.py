@@ -257,8 +257,8 @@ async def body(r, p):
 
     # -- fora do patrimônio: gráficos, relatório e os outros apps
     await r.open(pg, "#/graficos", ".kpis")
-    # 1.181.0: o O que acaba e o Amados × odiados citam os consumíveis; os outros gráficos (o patrimônio) não
-    fora = await pg.evaluate("(() => { const v = document.querySelector('#view').cloneNode(true); v.querySelectorAll('#g-acaba, #g-gostos').forEach((g) => g.remove()); return v.textContent; })()")
+    # 1.181.0: o O que acaba cita os consumíveis; os outros gráficos (o patrimônio) não (1.190.0: o Amados × odiados saiu)
+    fora = await pg.evaluate("(() => { const v = document.querySelector('#view').cloneNode(true); v.querySelectorAll('#g-acaba').forEach((g) => g.remove()); return v.textContent; })()")
     r.check("Pasta térmica" not in txt(fora), "Gráficos sem os consumíveis no patrimônio")
     # 1.181.0: o Categorias dos consumíveis saiu (só contava); no lugar, o O que acaba e quando (pelo Dura até), e todo
     # gráfico é um cartão que fecha

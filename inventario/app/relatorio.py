@@ -207,7 +207,7 @@ ICONES = {
 IC_NUMERO = {"Na casa": "wallet", "Patrimônio": "wallet", "Itens": "package", "Cômodos": "rooms", "Bens": "home", "Consumíveis": "drop"}
 IC_GRAFICO = {"Cômodos": "rooms", "Categorias": "grid", "Itens mais valiosos": "gem", "Bens": "home", "Consumíveis": "drop", "Onde está o valor": "wallet",
               "O que acaba e quando": "hourglass", "Garantias vencendo": "receipt",
-              "Valiosos sem foto ou nota": "image", "Valiosos sem foto": "image", "Amados × odiados": "heart", "Depreciação dos bens": "clock"}
+              "Valiosos sem foto": "image", "Depreciação dos bens": "clock"}
 
 
 def icone_de(titulo, mapa):
@@ -226,12 +226,10 @@ def frase_linhas(g) -> list:
 
 
 def altura(g):
-    """A altura do cartão de um gráfico no PDF: o título, a frase e as linhas (ou a série, ou as duplas)."""
+    """A altura do cartão de um gráfico no PDF: o título, a frase e as linhas (ou a série)."""
     f = len(frase_linhas(g)) * 12 + (4 if g.get("frase") else 0)
     if "serie" in g:
         return 34 + f + SERIE_H + 6
-    if "duplas" in g:
-        return 34 + f + len(g["duplas"]) * LIN_G + 4
     return 34 + f + len(g["linhas"]) * LIN_G + 4
 
 
@@ -366,22 +364,6 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
                 doc.texto(px(k), py(s[k]["v"]) - 6, brl_k(s[k]["v"]), 7.5, True, FG, alinhar)
                 doc.texto(px(k), base + 11, "hoje" if k == kh else s[k]["rotulo"], 7.5, False, MUT, alinhar)
             doc.texto(ix, base + 24, "Depois de hoje, a previsão (a linha cinza).", 7.5, False, MUT)
-            return
-        if "duplas" in g:
-            mxd = max([x["a"] + x["o"] for x in g["duplas"]] + [1])
-            AM, OD = pdf.cor_rgb("#c2255c"), pdf.cor_rgb("#b3261e")
-            for x in g["duplas"]:
-                val = f"{plural(x['a'], 'amado', 'amados')} · {plural(x['o'], 'odiado', 'odiados')}"
-                vw = pdf.largura(val, 8.5, True) + 10
-                doc.texto(ix, cy + 9, pdf.cortar(x["nome"], iw - vw - 4, 9.5, True), 9.5, True, FG)
-                doc.texto(ix + iw, cy + 9, val, 8.5, True, FG, "direita")
-                doc.retangulo(ix, cy + 13.5, iw, 4, fundo=LIN2, raio=2)
-                wa, wo = iw * x["a"] / mxd, iw * x["o"] / mxd
-                if wa:
-                    doc.retangulo(ix, cy + 13.5, max(2, wa), 4, fundo=AM, raio=2)
-                if wo:
-                    doc.retangulo(ix + wa + (1.5 if wa else 0), cy + 13.5, max(2, wo), 4, fundo=_tom(OD, 0.75), raio=2)
-                cy += LIN_G
             return
         mx = g.get("mx") or max([l["v"] for l in g["linhas"]] + [1])
         for l in g["linhas"]:

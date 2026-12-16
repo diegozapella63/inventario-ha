@@ -46,7 +46,9 @@ class Tela1174_2(unittest.TestCase):
         j = j[:3000]
         self.assertIn('label: `Substituir ${it.name}`', j)
         self.assertIn('<h2>${dlgT("swap", esc(it.name))}</h2>', j)
-        self.assertIn('<p class="help sb-antigo">Vai para os arquivados. A avaliação dele fica guardada.</p>', j)
+        # 1.190.0 (o dono: «pode tirar essa info fora»): embaixo do título, nada; o «Vai para os arquivados…» saiu
+        self.assertNotIn("sb-antigo", self.js)
+        self.assertNotIn("Vai para os arquivados", self.js)
 
 
 if __name__ == "__main__":

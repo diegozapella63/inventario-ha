@@ -191,6 +191,9 @@ function recusar(campo, win = window) {
   const pct = (v, t) => (t > 0 ? (v / t) * 100 : 0);
   const pctFmt = (p) => (p === 0 ? "0%" : p < 1 ? "<1%" : `${Math.round(p)}%`);
   const ic = (n, cls = "") => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  // 1.190.0 (o dono, com o print da Duração estimada: «nao temos algum padrão que todos os botões tem que ter icones?»): o
+  // ícone pequeno e o nome de uma escolha em botões, como as que já tinham (o Hoje, o Lançar, a Garantia)
+  const icTxt = (n, t) => `${ic(n, "sm")}<span>${t}</span>`;
   const src = (f, kind = "thumbs") => (window.INV_PHOTO_URL && window.INV_PHOTO_URL(f, kind)) || `${kind}/${encodeURIComponent(f)}`;
   const parseDate = (s) => { const t = Date.parse(s || ""); return Number.isNaN(t) ? 0 : t; };
   const dfDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" });
@@ -1484,7 +1487,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   };
   // 1.59.1: a janela de uma caixa de seleção (selectsheet.js) abre com o ícone do que se escolhe, como as seções
   const SS_IC = { "search-tipo": "layers", "search-room": "rooms", "search-cat": "grid", "search-ord": "sort", "ai-entity": "camera", "ai-search": "search", "ai-chat": "chat",
-    "voice-stt": "mic", room: "rooms", cat: "grid", "news-hora": "clock", "news-every": "refresh", "recall-hora": "clock", "recall-every": "refresh", "recall-max": "calendar", "busca-ia": "spark" };
+    "voice-stt": "mic", room: "rooms", cat: "grid", "news-hora": "clock", "news-every": "refresh", "recall-hora": "clock", "recall-every": "refresh", "recall-max": "calendar" };
   if (window.__selectSheet) window.__selectSheet.icon = (sel) => {
     const k = SS_IC[sel.dataset.input] || SS_IC[sel.dataset.rf] || SS_IC[sel.dataset.ctIn] || SS_IC[sel.name];
     return k ? ic(k) : null;
@@ -2022,7 +2025,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const titulo = editar ? "À venda" : um ? "Pôr à venda" : `Pôr ${plural(its.length, "item", "itens")} à venda`;
     const pctCampo = comValor ? `<div class="field" data-f="pct"><span class="lbl" id="vp-pct-l">Percentual sobre o valor</span>
             <p class="help">${um ? `O valor do item: ${esc(money(base.get(it.id)))}.` : `Sobre o valor de cada um.${comValor < its.length ? ` ${plural(its.length - comValor, "item sem valor fica", "itens sem valor ficam")} sem preço.` : ""}`}</p>
-            <div class="chips vp-pcts" role="radiogroup" aria-labelledby="vp-pct-l">${PCTS.map((p) => `<label class="chip"><input type="radio" name="vp-pct" value="${p}">${pctRotulo(p)}</label>`).join("")}</div>
+            <div class="chips vp-pcts" role="radiogroup" aria-labelledby="vp-pct-l">${PCTS.map((p) => `<label class="chip"><input type="radio" name="vp-pct" value="${p}">${icTxt("tag", pctRotulo(p))}</label>`).join("")}</div>
             <div class="vp-outro"><input id="vp-pct" class="input" name="pct" inputmode="text" placeholder="Outro: -15 ou 15" autocomplete="off" aria-label="Outro percentual"><span aria-hidden="true">%</span></div></div>` : "";
     const entry = openDialog({
       cls: "modal narrow", label: titulo,
@@ -2354,10 +2357,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       cls: "modal narrow", label: `Substituir ${it.name}`,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("swap", esc(it.name))}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-sb><div class="form">
-          <p class="help sb-antigo">Vai para os arquivados. A avaliação dele fica guardada.</p>
           ${/* 1.178.0: trocar um amado (ou um odiado) mostra o porquê antes */ gostoDe(it) ? `<p class="sb-gosto ${gostoDe(it).v}">${ic(gostoDe(it).v === "amei" ? "heart" : "thumbs-down", "sm")}<span><b>${gostoDe(it).v === "amei" ? "Vocês amam este" : "Vocês odeiam este"}</b>${gostoDe(it).por ? `: ${esc(gostoDe(it).por)}` : "."}</span></p>` : ""}
           ${arq.length ? `<div class="field"><span class="lbl" id="sb-qual-l">No lugar dele</span>
-            <div class="chips grid sb-qual" role="radiogroup" aria-labelledby="sb-qual-l"><label class="chip"><input type="radio" name="sb-qual" value="" checked>Um novo</label>${arq.map((a) => `<label class="chip"><input type="radio" name="sb-qual" value="${esc(a.id)}">${(gostoDe(a) || {}).v === "amei" ? `${ic("heart", "sm amei-ic")}<span class="sr">Amado: </span>` : ""}${esc(a.name)}</label>`).join("")}</div></div>` : ""}
+            <div class="chips grid sb-qual" role="radiogroup" aria-labelledby="sb-qual-l"><label class="chip"><input type="radio" name="sb-qual" value="" checked>${icTxt("plus", "Um novo")}</label>${arq.map((a) => `<label class="chip"><input type="radio" name="sb-qual" value="${esc(a.id)}">${(gostoDe(a) || {}).v === "amei" ? `${ic("heart", "sm amei-ic")}<span class="sr">Amado: </span><span>${esc(a.name)}</span>` : icTxt("archive", esc(a.name))}</label>`).join("")}</div></div>` : ""}
           ${aiOn() ? `<div class="field imp-field" data-sb-ler><span class="lbl">${oti("scan")}Trazer de mensagem ou foto</span>
             <div class="imp-tiles">
               <button type="button" class="imp-tile" data-sb-imp="texto">${ic("paste")}<span>Colar mensagem</span></button>
@@ -2368,7 +2370,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <div class="field" data-sb-novo><label for="sb-nome">Nome do novo</label><input id="sb-nome" class="input" name="nome" maxlength="200" autocomplete="off" aria-required="true"></div>
           <div class="field" data-sb-fotos hidden><span class="lbl">Fotos do novo</span><div class="sb-fotos" data-slot="sb-fotos"></div></div>
           <div class="field"><span class="lbl" id="sb-dur-l">Duração estimada</span>
-            <div class="chips grid durs sb-dur" data-sc-grade role="radiogroup" aria-labelledby="sb-dur-l"><label class="chip"><input type="radio" name="sb-dur" value="" checked>A mesma</label>${DURS.map(([d, t]) => `<label class="chip"><input type="radio" name="sb-dur" value="${d}">${t}</label>`).join("")}<label class="chip sb-dur-outra-c"><input type="radio" name="sb-dur" value="outra">Outra</label></div>
+            <div class="chips grid durs sb-dur" data-sc-grade role="radiogroup" aria-labelledby="sb-dur-l"><label class="chip"><input type="radio" name="sb-dur" value="" checked>${icTxt("check", "A mesma")}</label>${DURS.map(([d, t]) => `<label class="chip"><input type="radio" name="sb-dur" value="${d}">${icTxt("calendar", t)}</label>`).join("")}<label class="chip sb-dur-outra-c"><input type="radio" name="sb-dur" value="outra">${icTxt("edit", "Outra")}</label></div>
             <div class="sub-box dur-outra" data-sb-dur-outra hidden><div class="row2">
               <div class="field"><label for="sb-dur-n">Quanto</label><input id="sb-dur-n" class="input" name="sbDurN" inputmode="numeric" maxlength="4" placeholder="Ex.: 45"></div>
               <div class="field"><label for="sb-dur-u">Unidade</label><select id="sb-dur-u" class="select" name="sbDurU"><option value="1">dias</option><option value="7">semanas</option><option value="30" selected>meses</option><option value="365">anos</option></select></div>
@@ -2566,10 +2568,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           </div>
           <div class="field dobravel" data-dur-nums><span class="lbl">${oti("clock")}Ajuste rápido</span>
             <div class="chips grid dur-saltos" role="group" aria-label="Ajuste rápido">
-              <button type="button" class="chip" data-dur="-30">−30 dias</button>
-              <button type="button" class="chip" data-dur="-7">−7 dias</button>
-              <button type="button" class="chip" data-dur="7">+7 dias</button>
-              <button type="button" class="chip" data-dur="30">+30 dias</button>
+              <button type="button" class="chip" data-dur="-30">${icTxt("minus", "−30 dias")}</button>
+              <button type="button" class="chip" data-dur="-7">${icTxt("minus", "−7 dias")}</button>
+              <button type="button" class="chip" data-dur="7">${icTxt("plus", "+7 dias")}</button>
+              <button type="button" class="chip" data-dur="30">${icTxt("plus", "+30 dias")}</button>
             </div>
           </div>
           <div class="field dobravel" data-dur-nums><span class="lbl">${oti("calendar")}Duração pronta</span>
@@ -2643,7 +2645,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           : `Nova duração estimada: ${durText(tot)}`;
         else if (modo === "data") hojeSub.textContent = `Acaba em ${durAte(preview)} · duração estimada: ${durText(tot)}`;
       }
-      if (pr) pr.innerHTML = DURS.map(([d, t]) => `<button type="button" class="chip${ativo === d ? " on" : ""}" data-dur-set="${d}" aria-pressed="${ativo === d}">${t}</button>`).join("");
+      if (pr) pr.innerHTML = DURS.map(([d, t]) => `<button type="button" class="chip${ativo === d ? " on" : ""}" data-dur-set="${d}" aria-pressed="${ativo === d}">${icTxt("calendar", t)}</button>`).join("");
       if (syncInputs && form) {
         const [q, u] = durPartes(ativo);
         form.qtd.value = String(q || "");
@@ -2740,14 +2742,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const base = new Map(its.map((i) => [i.id, Math.round((vl(i) || 0) * 100) / 100]));
     const semValor = its.filter((i) => !(base.get(i.id) > 0)).length;
     if (semValor === its.length) { toast(its.length === 1 ? "O item não tem valor para calcular o preço." : "Nenhum deles tem valor para calcular o preço."); return; }
-    const chip = (name, value, label, on = false) => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${label}</label>`;
+    const chip = (name, value, label, on = false, icone = "") => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${icone ? icTxt(icone, label) : label}</label>`;
     const entry = openDialog({
       cls: "modal narrow", label: `Alterar ${n}`,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bv><div class="form">
           <div class="field" data-f="pct"><span class="lbl" id="bv-l-pct">Percentual sobre o valor</span>
             <p class="help">O preço de venda de cada um sai do valor dele.${semValor ? ` ${semValor === 1 ? "Um sem valor fica com o preço de antes." : `${int(semValor)} sem valor ficam com o preço de antes.`}` : ""}</p>
-            <div class="chips vp-pcts" role="radiogroup" aria-labelledby="bv-l-pct">${chip("bv-pct", KEEP, "Manter", true)}${PCTS.map((p) => chip("bv-pct", p, pctRotulo(p))).join("")}</div>
+            <div class="chips vp-pcts" role="radiogroup" aria-labelledby="bv-l-pct">${chip("bv-pct", KEEP, "Manter", true, "check")}${PCTS.map((p) => chip("bv-pct", p, pctRotulo(p), false, "tag")).join("")}</div>
             <div class="vp-outro"><input id="bv-pct-n" class="input" inputmode="text" placeholder="Outro: -15 ou 15" autocomplete="off" aria-label="Outro percentual"><span aria-hidden="true">%</span></div></div>
           <div class="field dobravel" data-f="previa"><span class="lbl" id="bv-l-previa">${oti("tag")}Como vão ficar</span><ul class="vp-lista" data-vp-lista aria-labelledby="bv-l-previa"></ul></div>
         </div></form>
@@ -3189,25 +3191,25 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const its = todos.filter((i) => i && !isArea(i.room));
     if (!its.length) return;
     const n = plural(its.length, "item", "itens"), zOn = zonesOn();
-    const chip = (name, value, label, on = false) => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${label}</label>`;
+    const chip = (name, value, label, on = false, icone = "") => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${icone ? icTxt(icone, label) : label}</label>`;
     const zoneChips = (rid) => {
       const zl = (rid ? zonesOf(rid) : [...new Set(its.flatMap((i) => zonesOf(i.room)))]).sort((a, b) => a.localeCompare(b, "pt-BR"));
-      return chip("bk-zone", KEEP, "Manter", true) + chip("bk-zone", "", "Sem zona") + zl.map((z) => chip("bk-zone", z, esc(z))).join("") + chip("bk-zone", OTHER, "Outra");
+      return chip("bk-zone", KEEP, "Manter", true, "check") + chip("bk-zone", "", "Sem zona", false, "close") + zl.map((z) => chip("bk-zone", z, esc(z), false, "pin")).join("") + chip("bk-zone", OTHER, "Outra", false, "edit");
     };
     const entry = openDialog({
       cls: "modal narrow", label: `Alterar ${n}`,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bk><div class="form">
           <div class="field" data-f="room"><span class="lbl" id="bk-l-room">Cômodo</span>
-            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-room">${chip("bk-room", KEEP, "Manter", true)}${D.rooms.map((r) => chip("bk-room", r.id, esc(r.name))).join("")}</div>
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-room">${chip("bk-room", KEEP, "Manter", true, "check")}${D.rooms.map((r) => chip("bk-room", r.id, esc(r.name), false, "rooms")).join("")}</div>
             <p class="help" id="bk-help" hidden>Em outro cômodo, o item ganha um código novo${zOn ? " e fica sem zona, se não escolher uma" : ""}.</p></div>
           <div class="field" data-f="cat"><span class="lbl" id="bk-l-cat">Categoria</span>
-            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true)}${catsCasa(...its.map((i) => i.cat)).map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v))).join("")}</div></div>
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true, "check")}${catsCasa(...its.map((i) => i.cat)).map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v))).join("")}</div></div>
           ${zOn ? `<div class="field" data-f="zone"><span class="lbl" id="bk-l-zone">Zona</span>
             <div class="chips colunas" id="bk-zones" role="radiogroup" aria-labelledby="bk-l-zone">${zoneChips("")}</div>
             <input id="bk-zone-new" class="input" placeholder="Nome da zona" maxlength="120" autocomplete="off" aria-label="Nome da zona" hidden></div>` : ""}
           <div class="field" data-f="venda"><span class="lbl" id="bk-l-venda">À venda</span>
-            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-venda">${chip("bk-venda", KEEP, "Manter", true)}${chip("bk-venda", "sim", "Sim")}${chip("bk-venda", "nao", "Não")}</div></div>
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-venda">${chip("bk-venda", KEEP, "Manter", true, "check")}${chip("bk-venda", "sim", "Sim", false, "tag")}${chip("bk-venda", "nao", "Não", false, "close")}</div></div>
         </div></form>
         <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
     });
@@ -3263,16 +3265,16 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // data, que abre o mês, como no cadastro); cada campo começa em Manter, com o Desfazer
   function selEditBens(its) {
     const n = plural(its.length, "bem", "bens"), gar = garOn();
-    const chip = (name, value, label, on = false) => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${label}</label>`;
+    const chip = (name, value, label, on = false, icone = "") => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${icone ? icTxt(icone, label) : label}</label>`;
     const TIPOS = [["imoveis", "Imóvel", "home"], ["veiculos", "Veículo", "car"], ["outro", "Outro", "gem"]];
     const entry = openDialog({
       cls: "modal narrow", label: `Alterar ${n}`,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bk><div class="form">
           <div class="field" data-f="tipo"><span class="lbl" id="bk-l-tipo">Tipo</span>
-            <div class="chips grid" role="radiogroup" aria-labelledby="bk-l-tipo">${chip("bk-tipo", KEEP, "Manter", true)}${TIPOS.map(([k, t, i]) => chip("bk-tipo", k, `${ic(i, "sm")}<span>${t}</span>`)).join("")}</div></div>
+            <div class="chips grid" role="radiogroup" aria-labelledby="bk-l-tipo">${chip("bk-tipo", KEEP, "Manter", true, "check")}${TIPOS.map(([k, t, i]) => chip("bk-tipo", k, `${ic(i, "sm")}<span>${t}</span>`)).join("")}</div></div>
           ${gar ? `<div class="field" data-f="gar"><span class="lbl" id="bk-l-gar">Garantia até</span>
-            <div class="chips grid" role="radiogroup" aria-labelledby="bk-l-gar">${chip("bk-gar", KEEP, "Manter", true)}${GARANTIAS.map(([v, t, i]) => chip("bk-gar", v, `${ic(i, "sm")}<span${v === "outra" ? " data-gar-l" : ""}>${t}</span>`)).join("")}</div>
+            <div class="chips grid" role="radiogroup" aria-labelledby="bk-l-gar">${chip("bk-gar", KEEP, "Manter", true, "check")}${GARANTIAS.map(([v, t, i]) => chip("bk-gar", v, `${ic(i, "sm")}<span${v === "outra" ? " data-gar-l" : ""}>${t}</span>`)).join("")}</div>
             <div data-gar-cal hidden></div></div>` : ""}
         </div></form>
         <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
@@ -3330,18 +3332,18 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function selEditCons(its) {
     const n = plural(its.length, "consumível", "consumíveis"), porComodo = consComodoOn();
     const semDur = its.filter((i) => !durNum(i.dur)).length;
-    const chip = (name, value, label, on = false) => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${label}</label>`;
+    const chip = (name, value, label, on = false, icone = "") => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${icone ? icTxt(icone, label) : label}</label>`;
     const entry = openDialog({
       cls: "modal narrow", label: `Alterar ${n}`,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bk><div class="form">
           <div class="field" data-f="cat"><span class="lbl" id="bk-l-cat">Categoria</span>
-            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true)}${CCATS.map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v))).join("")}</div></div>
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true, "check")}${CCATS.map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v))).join("")}</div></div>
           ${porComodo ? `<div class="field" data-f="usado"><span class="lbl" id="bk-l-usado">Cômodo onde é usado</span>
-            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-usado">${chip("bk-usado", KEEP, "Manter", true)}${chip("bk-usado", "", "Nenhum")}${D.rooms.map((r) => chip("bk-usado", r.id, esc(r.name))).join("")}</div></div>` : ""}
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-usado">${chip("bk-usado", KEEP, "Manter", true, "check")}${chip("bk-usado", "", "Nenhum", false, "close")}${D.rooms.map((r) => chip("bk-usado", r.id, esc(r.name), false, "rooms")).join("")}</div></div>` : ""}
           ${semDur < its.length ? `<div class="field" data-f="dur"><span class="lbl" id="bk-l-dur">Duração estimada</span>
             <p class="help">Dias a mais ou a menos na de cada um; o Dura até anda junto.${semDur ? ` ${semDur === 1 ? "Um sem duração fica como está." : `${int(semDur)} sem duração ficam como estão.`}` : ""}</p>
-            <div class="chips passos" role="radiogroup" aria-labelledby="bk-l-dur">${chip("bk-dur", KEEP, "Manter", true)}${DIAS_LOTE.map((d) => chip("bk-dur", d, diasRotulo(d))).join("")}</div>
+            <div class="chips passos" role="radiogroup" aria-labelledby="bk-l-dur">${chip("bk-dur", KEEP, "Manter", true, "check")}${DIAS_LOTE.map((d) => chip("bk-dur", d, diasRotulo(d), false, d > 0 ? "plus" : "minus")).join("")}</div>
             <div class="vp-outro"><input id="bk-dur-n" class="input" name="dur" inputmode="text" placeholder="Outro: -10 ou 10" autocomplete="off" aria-label="Outro número de dias"><span aria-hidden="true">dias</span></div></div>` : ""}
         </div></form>
         <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
@@ -3681,50 +3683,18 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // 1.185.0 (o dono: o gráfico «valiosos sem foto ou nota»): os itens da casa de R$ 1 mil ou mais (o valor de hoje, como nos
   // outros gráficos; os bens e os consumíveis não entram) sem foto ou, com os Anexos, sem nenhum anexo (a nota fiscal), o mais
   // caro primeiro; cada linha abre o item. A mesma conta do graficos.valiosos (o PDF e a ferramenta indicadores do CorrerIA).
+  // 1.190.0 (o dono: «aqui deve ser valiosos sem foto, esquece esse de NOTA»): só a foto conta.
   const VALIOSO = 1000;
   function valiososData() {
     const caros = D.pat.filter((it) => !isBens(it.room)).map((it) => [it, vl(it)]).filter(([, v]) => v >= VALIOSO)
       .sort((a, b) => b[1] - a[1] || cmpTxt(a[0].name || "", b[0].name || ""));
     if (!caros.length) return null;
-    const nota = anxOn();
-    const linhas = caros.map(([it, v]) => {
-      const foto = !!(it.photos || []).length, anx = !nota || !!(it.anexos || []).length;
-      return { it, v, falta: !foto && !anx ? "sem foto e nota" : !foto ? "sem foto" : !anx ? "sem nota" : "" };
-    }).filter((x) => x.falta);
-    const [oQue, tem] = nota ? ["foto ou nota", "foto e nota"] : ["foto", "foto"], p = linhas[0];
+    const linhas = caros.filter(([it]) => !(it.photos || []).length).map(([it, v]) => ({ it, v })), p = linhas[0];
     const soma = linhas.reduce((s, x) => s + Math.round(x.v * 100) / 100, 0);
-    const [frase, sinal] = linhas.length === 1 ? [`${p.it.name || ""}, de ${moneyR(p.v)}, está ${p.falta}.`, "ruim"]
-      : linhas.length ? [`${plural(linhas.length, "item", "itens")} de R$ 1 mil ou mais estão sem ${oQue}, ${moneyR(soma)} ao todo; o mais caro, ${p.it.name || ""}.`, "ruim"]
-        : [caros.length === 1 ? `O item de R$ 1 mil ou mais tem ${tem}.` : `Os ${plural(caros.length, "item", "itens")} de R$ 1 mil ou mais têm ${tem}.`, "bom"];
-    return { linhas, total: caros.length, nota, frase, sinal };
-  }
-  // Amados × odiados: os consumíveis marcados (também os arquivados e os marcados pelo EconomIA), por categoria, e as marcas
-  // e os produtos de fora do inventário
-  function gostosData() {
-    if (!consOn()) return null;
-    const todos = (D.consItems || []).concat(D.arqItems || []);
-    const am = todos.filter((it) => (gostoDe(it) || {}).v === "amei"), od = todos.filter((it) => (gostoDe(it) || {}).v === "odiei");
-    const fa = S.amados || [], fo = S.odiados || [];
-    if (!am.length && !od.length && !fa.length && !fo.length) return null;
-    const emUso = od.filter((it) => !it.archived);
-    const eco = [...am, ...od].filter((it) => it.gosto.by === "EconomIA").length + [...fa, ...fo].filter((o) => o.by === "EconomIA").length;
-    const por = new Map();
-    for (const [it, k] of [...am.map((x) => [x, "a"]), ...od.map((x) => [x, "o"])]) {
-      const c = CCAT[it.cat] ? it.cat : "c-outros";
-      if (!por.has(c)) por.set(c, { nome: CCAT[c] || "Outros", a: 0, o: 0 });
-      por.get(c)[k]++;
-    }
-    const linhas = [...por.values()].sort((x, y) => y.a + y.o - (x.a + x.o) || cmpTxt(x.nome, y.nome));
-    // 1.186.0: as marcas e depois os produtos, cada um na sua linha (o graficos.py)
-    for (const [tipo, nome] of [["marca", "Marcas"], ["produto", "Produtos"]]) {
-      const de = (l) => l.filter((x) => (TIPO_ODIADO[x.tipo] ? x.tipo : "marca") === tipo).length, a = de(fa), o = de(fo);
-      if (a || o) linhas.push({ nome, a, o });
-    }
-    const na = am.length + fa.length, no = od.length + fo.length;
-    const [frase, sinal] = emUso.length === 1 ? [`${emUso[0].name || ""} é odiado e ainda está em uso: troque no Substituir.`, "ruim"]
-      : emUso.length ? [`${emUso.length} odiados ainda estão em uso: troque no Substituir.`, "ruim"]
-        : [`Nada do que vocês odeiam está em uso: ${plural(na, "amado", "amados")} e ${plural(no, "odiado", "odiados")}.`, "bom"];
-    return { linhas, eco, frase, sinal };
+    const [frase, sinal] = linhas.length === 1 ? [`${p.it.name || ""}, de ${moneyR(p.v)}, está sem foto.`, "ruim"]
+      : linhas.length ? [`${plural(linhas.length, "item", "itens")} de R$ 1 mil ou mais estão sem foto, ${moneyR(soma)} ao todo; o mais caro, ${p.it.name || ""}.`, "ruim"]
+        : [caros.length === 1 ? "O item de R$ 1 mil ou mais tem foto." : `Os ${plural(caros.length, "item", "itens")} de R$ 1 mil ou mais têm foto.`, "bom"];
+    return { linhas, total: caros.length, frase, sinal };
   }
   // Depreciação dos bens (com o Valor de hoje): o valor dos bens de 11 meses atrás a daqui a 12 (o 12º ponto é hoje); um bem
   // conta do dia do valor dele
@@ -3745,16 +3715,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         : ["Os bens não perdem valor nos próximos 12 meses.", "neutro"];
     return { serie, frase, sinal };
   }
-  // amados e odiados lado a lado, na mesma barra (o coração na cor do Amei, o odiado em vermelho)
-  function duplas(linhas) {
-    const max = Math.max(...linhas.map((x) => x.a + x.o), 1);
-    return `<ul class="hbars duplas">${linhas.map((x) => `<li><a class="hbar" href="#/amados" aria-label="${esc(`${x.nome}: ${plural(x.a, "amado", "amados")}, ${plural(x.o, "odiado", "odiados")}`)}">
-        <span class="hb-t"><b>${esc(x.nome)}</b></span>
-        <span class="hb-v dp-v"><span class="dp-a">${ic("heart", "sm")}${int(x.a)}</span><span class="dp-o">${ic("thumbs-down", "sm")}${int(x.o)}</span></span>
-        <span class="hb-bar dp-bar" aria-hidden="true"><i class="a" style="width:${((x.a / max) * 100).toFixed(2)}%"></i><i class="o" style="width:${((x.o / max) * 100).toFixed(2)}%"></i></span></a></li>`).join("")}</ul>`;
-  }
-  // os gráficos novos, na ordem: o que acaba, as garantias, os valiosos sem foto ou nota (1.185.0), os amados e odiados e a
-  // depreciação. A tela Gráficos e o
+  // os gráficos novos, na ordem: o que acaba, as garantias, os valiosos sem foto (1.185.0) e a depreciação (o Amados ×
+  // odiados saiu na 1.190.0: «popde tirar fora esse nos gráfricos e relatório»). A tela Gráficos e o
   // Relatório usam os mesmos (tabela: o Ver mês a mês da depreciação, só nos Gráficos)
   function graficosNovos(tabela = true) {
     const out = [], cap = (t) => `<p class="muted bands-cap">${t}</p>`;
@@ -3769,13 +3731,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         extra: anexo ? `<a class="btn sm hb-anx" data-act="anexo-baixar" href="${esc(anxUrl(it.id, anexo))}" download="${esc(anexo.nome)}" aria-label="${esc(`Baixar ${anexo.nome}`)}">${ic("download", "sm")}Baixar</a>` : "" })), true, GAR_JANELA)
         + (g.linhas.length > 10 ? cap(`E mais ${plural(g.linhas.length - 10, "garantia", "garantias")}.`) : "") : "" });
     const v = valiososData();
-    if (v) out.push({ id: "valiosos", icon: "image", title: v.nota ? "Valiosos sem foto ou nota" : "Valiosos sem foto", d: v,
-      body: v.linhas.length ? hbars(v.linhas.slice(0, 10).map(({ it, v: val, falta }) => ({ href: `#/i/${encodeURIComponent(it.id)}`, name: it.name,
-        sub: D.roomById.get(it.room)?.name || "", v: val, share: falta })))
+    if (v) out.push({ id: "valiosos", icon: "image", title: "Valiosos sem foto", d: v,
+      body: v.linhas.length ? hbars(v.linhas.slice(0, 10).map(({ it, v: val }) => ({ href: `#/i/${encodeURIComponent(it.id)}`, name: it.name,
+        sub: D.roomById.get(it.room)?.name || "", v: val, share: "" })))
         + (v.linhas.length > 10 ? cap(`E mais ${plural(v.linhas.length - 10, "item", "itens")}.`) : "") : "" });
-    const s = gostosData();
-    if (s) out.push({ id: "gostos", icon: "heart", title: "Amados × odiados", d: s,
-      body: duplas(s.linhas) + (s.eco ? cap(`${plural(s.eco, "marcado", "marcados")} pelo EconomIA.`) : "") });
     const dp = deprecData();
     if (dp) out.push({ id: "deprec", icon: "clock", title: "Depreciação dos bens", d: dp,
       body: `<div class="area" data-slot="area" data-serie="deprec" role="img" aria-label="${esc(`Valor dos bens mês a mês, de ${dp.serie[0].label} a ${dp.serie[23].label}, com a previsão a partir de ${dp.serie[12].label}: de ${moneyR(dp.serie[0].v)} a ${moneyR(dp.serie[23].v)}`)}"></div>
@@ -3855,10 +3814,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
      nome da linha da janela; a ordem e os escondidos ficam nos ajustes do servidor (graficos_ordem, graficos_ocultos), os
      mesmos em todo aparelho. As contas são as do graficos.py (cartoes_graficos, ordem_graficos, graficos_a_mostrar). */
   const GRAF_CARTOES = [["kpis", "gauge", "Resumo"], ["acaba", "hourglass", "O que acaba e quando"], ["garantias", "receipt", "Garantias vencendo"],
-    ["valiosos", "image", "Valiosos sem foto ou nota"], ["gostos", "heart", "Amados × odiados"], ["deprec", "clock", "Depreciação dos bens"],
+    ["valiosos", "image", "Valiosos sem foto"], ["deprec", "clock", "Depreciação dos bens"],
     ["time", "history", "Patrimônio mês a mês"], ["valor", "wallet", "Onde está o valor"]];
   const GRAF_IDS = GRAF_CARTOES.map((x) => x[0]);
-  const GRAF_PAR = ["acaba", "garantias", "valiosos", "gostos"]; // os que ficam dois a dois, em mosaico; os outros, na largura toda
+  const GRAF_PAR = "acaba garantias valiosos".split(" "); // os que ficam dois a dois, em mosaico; os outros, na largura toda
   // os ids guardados que existem, sem repetir (um desconhecido sai)
   const cartoesGraf = (lista, todos = GRAF_IDS) => (Array.isArray(lista) ? lista.filter((id, i, a) => todos.includes(id) && a.indexOf(id) === i) : []);
   // a ordem guardada primeiro; um cartão que ela não tem (um novo) vai para o fim
@@ -4304,15 +4263,19 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     toast(rec ? "Recursos limpos." : merc ? "Preços de mercado limpos." : "Pareceres limpos.");
   }
   // 1.189.0: o Limpar dos Recalls e dos Manuais (a mesma busca acha os dois); o link guardado na ficha fica
-  async function clearManuais() {
-    const ok = await confirmBox({ title: "Limpar os manuais e os recalls?", body: "O link guardado na ficha de cada item fica, e dá para buscar de novo.", ok: "Limpar", danger: true });
+  // 1.190.0 (o dono: «a aba é de manuais mas o botão mostra limpar manuais e recalls, wtf? mesma coisa na aba recalls»): o
+  // Limpar de cada aba apaga só o dela (so: manual ou recall)
+  async function clearManuais(so) {
+    const man = so === "manual";
+    const ok = await confirmBox({ title: man ? "Limpar os manuais?" : "Limpar os recalls?",
+      body: man ? "O link guardado na ficha de cada item fica, e dá para buscar de novo." : "Dá para buscar de novo.", ok: "Limpar", danger: true });
     if (!ok) return;
-    try { await API.del("api/manual?todos=1"); }
+    try { await API.del(`api/manual?todos=1&so=${so}`); }
     catch (e) { fail(e); return; }
     if (manJob) { manJob = null; clearTimeout(manTimer); renderManJob(null); } // o lote parou no servidor
     IMAN.id = null; IMAN.st = null;
     loadManAll();
-    toast("Manuais e recalls limpos.");
+    toast(man ? "Manuais limpos." : "Recalls limpos.");
   }
   // Pareceres: os consumíveis, com a nota de cada um, e Avaliar consumíveis (os sem parecer, ou os escolhidos)
   const pesqParLista = () => `
@@ -4368,9 +4331,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <div data-slot="man-job"></div>
     </section>`;
   const pesqRecalls = () => `${pesqRecallLista()}${manBuscarHtml("p-recall", "Buscar recalls", "Avisos de recall no Brasil, com as fontes.")}
-    ${limparHtml("p-recall-clear", "Os manuais e os recalls de todos os itens.", "man-clear", "Limpar manuais e recalls")}`;
+    ${limparHtml("p-recall-clear", "Os recalls de todos os itens.", "recall-clear", "Limpar recalls")}`;
   const pesqManuais = () => `${pesqManLista()}${manBuscarHtml("p-manual", "Buscar manuais", "O manual oficial de cada item, com as fontes.")}
-    ${limparHtml("p-manual-clear", "Os manuais e os recalls de todos os itens.", "man-clear", "Limpar manuais e recalls")}`;
+    ${limparHtml("p-manual-clear", "Os manuais de todos os itens.", "man-clear", "Limpar manuais")}`;
   let newsOv = null, newsJob = null, newsTimer = null, newsNums = null;
   async function loadNews() {
     try { newsOv = await API.get("api/news"); }
@@ -5062,18 +5025,21 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const rec = $('#view [data-slot="recall-list"]');
     if (rec) {
       // o recall primeiro, depois os buscados, e por último os que faltam
-      const ordem = (g) => (!g.r ? 2 : g.r.recall && g.r.recall.ha ? 0 : 1);
+      // 1.190.0: a parte apagada pelo Limpar da aba volta a faltar
+      const feito = (g) => !!g.r && !(g.r.limpo || []).includes("recall");
+      const ordem = (g) => (!feito(g) ? 2 : g.r.recall && g.r.recall.ha ? 0 : 1);
       rec.innerHTML = gs.length ? `<ul class="nlist">${gs.toSorted((a, b) => ordem(a) - ordem(b) || nome(a, b)).map((g) => {
-        const ha = g.r && g.r.recall ? g.r.recall.ha : null;
-        const st = !g.r ? "Ainda não buscado" : `${ha ? "Recall" : ha === false ? "Sem recall" : "Sem informação"} · ${whenShort(g.r.em)}`;
+        const ha = feito(g) && g.r.recall ? g.r.recall.ha : null;
+        const st = !feito(g) ? "Ainda não buscado" : `${ha ? "Recall" : ha === false ? "Sem recall" : "Sem informação"} · ${whenShort(g.r.em)}`;
         return manLinha(g, st, ha ? `<span class="pill warn">Recall</span>` : "");
       }).join("")}</ul>` : MAN_VAZIA;
     }
     const man = $('#view [data-slot="manual-list"]');
     if (man) {
-      const ordem = (g) => (!g.r ? 2 : g.r.manual ? 0 : 1);
+      const feito = (g) => !!g.r && !(g.r.limpo || []).includes("manual");
+      const ordem = (g) => (!feito(g) ? 2 : g.r.manual ? 0 : 1);
       man.innerHTML = gs.length ? `<ul class="nlist">${gs.toSorted((a, b) => ordem(a) - ordem(b) || nome(a, b)).map((g) => {
-        const st = !g.r ? "Ainda não buscado" : `${g.r.manual ? "Manual achado" : "Sem manual"} · ${whenShort(g.r.em)}`;
+        const st = !feito(g) ? "Ainda não buscado" : `${g.r.manual ? "Manual achado" : "Sem manual"} · ${whenShort(g.r.em)}`;
         return manLinha(g, st, g.naFicha ? `<span class="pill">Guardado na ficha</span>` : "");
       }).join("")}</ul>` : MAN_VAZIA;
     }
@@ -5132,8 +5098,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       cls: "modal", label: "Escolher itens",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("checks", "Escolher itens")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b">${buscaEscolhaHtml("Procurar item", "Nenhum item com esse nome.")}<div class="par-atalhos"><button type="button" class="btn" data-todos>${ic("checks")}Todos</button><button type="button" class="btn" data-faltam>${ic("search")}Sem busca</button></div>
-          <ul class="nlist par-esc">${gs.map(({ it, r }) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(it.id)}"${r ? "" : " checked"} data-tem="${r ? 1 : ""}">
-            <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(r ? `Buscado · ${whenShort(r.em)}` : "Ainda não buscado")}</span></span></label></li>`).join("")}</ul></div>
+          <ul class="nlist par-esc">${gs.map(({ it, r: r0 }) => { const r = r0 && !(r0.limpo || []).length ? r0 : null; return `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${esc(it.id)}"${r ? "" : " checked"} data-tem="${r ? 1 : ""}">
+            <span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(r ? `Buscado · ${whenShort(r.em)}` : "Ainda não buscado")}</span></span></label></li>`; }).join("")}</ul></div>
         <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok>${ic("spark")}<span>Buscar</span></button></div></div>`,
     });
     const dlg = entry.dlg, ok = $("[data-ok]", dlg), caixas = () => $$(".fcheck", dlg), vis = () => caixas().filter((c) => !c.closest("li").hidden);
@@ -5291,18 +5257,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
      o Horário e o A cada lado a lado e o limite do mês; Avisar no celular, Quem recebe e Testar no meu celular. */
   function buscaPanel() {
     const b = S.busca || {}, on = b.modo === "correria", every = on ? +b.recall_every || 0 : 0, aviso = !!b.recall_aviso;
-    // 1.188.0 (o dono: «Sim, Claude ou Gemini»): com o CorrerIA que diz quem busca (buscar.ia), a IA da busca embaixo da
-    // chave, só com as da lista e o nome das caixas da IA (com uma só, sem a caixa); a escolhida que saiu fica na caixa, só
-    // com o nome, e o porquê embaixo, como nas caixas da IA. Com o CorrerIA antigo, só o Gemini, sem a caixa
-    const ias = on ? b.ias || [] : [], comIA = ias.length > 1 || (on && !!b.ia_saiu);
+    // 1.188.0 (o dono: «Sim, Claude ou Gemini»): o Claude ou o Gemini pelo CorrerIA (buscar.ia). 1.190.0 (o dono: «pq voce
+    // nao tirou ainda a ia da busca aqui do recall? para considerar o padrão?»): a caixa embaixo da chave saiu; a
+    // busca usa a IA Para pesquisar na internet (Configurações › IA), e a escolhida que saiu diz por quê embaixo da chave
     const sw = switchHtml("busca-on", on, "busca-h");
-    let h = `<ul class="opts"><li${comIA ? ' class="tem-sub"' : ""}><div class="ot"><b id="busca-h">${oti("search")}Usar a busca com fonte</b><span${b.central ? "" : ' class="motivo"'}>${b.central ? "A ficha de um item com marca e modelo mostra o manual e os recalls." : esc(b.motivo || "")}</span></div>
+    let h = `<ul class="opts"><li><div class="ot"><b id="busca-h">${oti("search")}Usar a busca com fonte</b><span${b.central && !(on && b.ia_saiu) ? "" : ' class="motivo"'}>${!b.central ? esc(b.motivo || "") : on && b.ia_saiu ? esc(b.ia_saiu) : "A ficha de um item com marca e modelo mostra o manual e os recalls."}</span></div>
       <div class="oa">${b.central ? sw : sw.replace("<input ", "<input disabled ")}</div></li>`;
-    if (comIA) {
-      h += `<li class="sub"><div class="sub-box busca-ia"><div class="field"><label for="busca-ia">${oti("spark")}IA da busca</label><select id="busca-ia" class="select" data-input="busca-ia">
-        ${ias.map((x) => `<option value="${esc(x.id)}"${x.id === b.ia ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}${b.ia_saiu ? `<option value="${esc(b.ia)}" selected>${esc(IA_CENTRAL[b.ia] || b.ia)}</option>` : ""}
-        </select>${b.ia_saiu ? `<p class="help">${esc(b.ia_saiu)}</p>` : ""}</div></div></li>`;
-    }
     if (on) {
       const hora = b.recall_hora || "10:00", horas = NEWS_HORAS.includes(hora) ? NEWS_HORAS : [...NEWS_HORAS, hora].sort();
       const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? " selected" : ""}>${esc(label)}</option>`;
@@ -6356,14 +6316,15 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("images", `Fotos de ${esc(r?.name || "cômodo")}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
           <div class="dlg-b">${photos.length ? `<div class="pick">${photos.map((p, k) => `<label><input type="checkbox" value="${esc(p.file)}" aria-label="${esc(p.label || `Foto ${k + 1}`)}"><img src="${esc(src(p.file))}" alt="" width="72" height="72" loading="lazy" decoding="async">${p.label ? `<span>${esc(p.label)}</span>` : ""}</label>`).join("")}</div>`
             : `<p class="muted" style="margin:0">Este cômodo ainda não tem outras fotos.</p>`}</div>
-          <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Usar fotos</button></div></div>`,
+          <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}<span>Usar fotos</span></button></div></div>`,
         onClose: () => resolve(chosen),
       });
       const okBtn = $("[data-ok]", entry.dlg);
       entry.dlg.addEventListener("change", () => {
         const n = $$("input:checked", entry.dlg).length;
         okBtn.disabled = !n;
-        okBtn.textContent = n > 1 ? `Usar ${n} fotos` : "Usar foto";
+        // 1.190.0: só o nome muda; o ícone fica (o textContent no botão apagava o check)
+        $("span", okBtn).textContent = n > 1 ? `Usar ${n} fotos` : "Usar foto";
       });
       entry.dlg.addEventListener("click", (e) => {
         if (e.target.closest("[data-x]")) requestClose(entry, { force: true });
@@ -6445,7 +6406,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <button type="submit" class="btn" data-go>${ic("search")}<span class="lbl">Buscar</span></button></form>
             <div data-slot="web" aria-live="polite"></div></div>
           <div class="dlg-f so-salvar">
-            <button type="button" class="btn primary" data-ok disabled>${ic("check")}Usar foto</button></div></div>`,
+            <button type="button" class="btn primary" data-ok disabled>${ic("check")}<span>Usar foto</span></button></div></div>`,
         onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/web-photos/${job}`).catch(() => {}); resolve(got); },
       });
       const dlg = entry.dlg, form = $("[data-wq]", dlg), slot = $('[data-slot="web"]', dlg), ok = $("[data-ok]", dlg);
@@ -6509,7 +6470,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           const file = await uploadPhoto(new File([blob], `internet.${(blob.type.split("/")[1] || "jpg")}`, { type: blob.type || "image/jpeg" }));
           got = { file, src: r.page || r.image, product: wantsFill() ? product : null };
           requestClose(entry, { force: true });
-        } catch (e) { fail(e); ok.disabled = false; ok.textContent = "Usar foto"; }
+        } catch (e) { fail(e); ok.disabled = false; ok.innerHTML = `${ic("check")}<span>Usar foto</span>`; }
       }
       form.addEventListener("submit", (e) => { e.preventDefault(); start(); });
       dlg.addEventListener("click", (e) => {
@@ -7330,7 +7291,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           cls: "modal narrow", label: "Pôr na lista de compras",
           html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("cart", "Pôr na lista de compras")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
             <div class="dlg-b"><p class="muted" style="margin:0 0 12px">${esc(it.name)} — em qual lista?</p>
-              <div class="chips grid">${c.listas.map((n) => `<button type="button" class="chip" data-lc-lista="${esc(n)}">${esc(n)}</button>`).join("")}</div></div></div>`,
+              <div class="chips grid">${c.listas.map((n) => `<button type="button" class="chip" data-lc-lista="${esc(n)}">${icTxt("cart", esc(n))}</button>`).join("")}</div></div></div>`,
         });
         let indo = false;
         entry.dlg.addEventListener("click", async (e) => {
@@ -7606,7 +7567,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           : `<div class="gal"><div class="gal-none">${ic("image", "lg")}<span>Sem foto</span><div class="gal-acts">
               <button type="button" class="btn nova sm" data-act="item-edit" data-id="${esc(it.id)}">${ic("plus", "sm")}Adicionar foto</button>
               ${aiOn() ? `<button type="button" class="btn sm" data-act="web-photo" data-id="${esc(it.id)}">${ic("search", "sm")}Buscar na internet</button>` : ""}</div></div></div>`}</div>
-        ${(it.photos || []).length && aiOn() ? `<div class="gal-id"><button type="button" class="btn tema" data-act="item-identificar" data-id="${esc(it.id)}">${ic("scan")}Identificar com IA</button></div>` : ""}
+        ${(it.photos || []).length && aiOn() ? `<div class="gal-id"><button type="button" class="btn" data-act="item-identificar" data-id="${esc(it.id)}">${ic("scan")}Identificar com IA</button></div>` : ""}
         <div class="ihead"><h1>${esc(it.name)}</h1>
           <div class="ival">${room.kind === "consumiveis" // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
             ? (durNum(it.dur) ? `<span class="big">${esc(durText(it.dur))}</span><span class="unit">duração estimada</span>` : "")
@@ -7905,7 +7866,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // 1.83.0: e a Outra, com o número e a unidade num quadro logo abaixo (a duração que não é um atalho abre nela)
     if (F.durOutra === undefined) F.durOutra = !!durNum(F.dur) && !DURS.some(([k]) => k === durNum(F.dur));
     const durChips = () => [["", "Sem duração"], ...DURS, ["outra", "Outra"]]
-      .map(([k, t]) => `<label class="chip"><input type="radio" name="dur" value="${k}"${(F.durOutra ? k === "outra" : String(k) === String(F.dur || "")) ? " checked" : ""}>${esc(t)}</label>`).join("");
+      .map(([k, t]) => `<label class="chip"><input type="radio" name="dur" value="${k}"${(F.durOutra ? k === "outra" : String(k) === String(F.dur || "")) ? " checked" : ""}>${icTxt(k === "" ? "close" : k === "outra" ? "edit" : "calendar", esc(t))}</label>`).join("");
     const durOutra = () => {
       if (!F.durOutra) return "";
       const [n, un] = durPartes(F.dur);
@@ -9855,7 +9816,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "man-open": { const it = D.itemById.get(b.dataset.id); if (it) openManual(it); break; } // 1.189.0: Recalls e Manuais
       case "man-faltam": startManLote(null); break;
       case "man-escolher": escolherManual(); break;
-      case "man-clear": clearManuais(); break;
+      case "man-clear": clearManuais("manual"); break;
+      case "recall-clear": clearManuais("recall"); break;
       case "man-cancel": cancelManLote(); break;
       case "merc-escolher": escolherMercado(); break;
       case "rec-escolher": escolherRecursos(); break;
@@ -9971,7 +9933,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       catch (er) { fail(er); }
     }
     else if (k === "news-every") saveNews({ news_every: +t.value }, `Conferir a cada ${+t.value} dias`);
-    else if (k === "busca-ia") saveBusca(() => API.put("api/settings", { busca_ia: t.value }), () => "IA da busca atualizada"); // 1.188.0
     else if (k === "busca-on") saveBusca(() => API.put("api/settings", { busca: t.checked ? "correria" : "desligado" }), (x) => (x.modo === "correria" ? "Busca com fonte ligada" : "Busca com fonte desligada"));
     // 1.186.0: a conferência de recall, como o Conferir sozinho das Novidades (ligada, a cada 30 dias)
     else if (k === "recall-on") saveBusca(() => API.put("api/settings", { recall_every: t.checked ? 30 : 0 }), (x) => (x.recall_every ? `Conferir recalls sozinho: a cada ${x.recall_every} dias, às ${x.recall_hora}` : "Conferir recalls sozinho desligado"));

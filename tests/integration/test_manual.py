@@ -64,8 +64,9 @@ class ManualERecall(ServerCase):
         app.ok("PUT", "api/settings", {"correria": True})
         b = app.ok("GET", "api/busca")
         self.assertEqual(([x["nome"] for x in b["ias"]], b["ia"]), (["Claude pelo CorrerIA", "Gemini pelo CorrerIA"], "correria.gemini"))
-        self.assertEqual(app.put("api/settings", {"busca_ia": "correria.outra"})[0], 400)
-        self.assertEqual(app.ok("PUT", "api/settings", {"busca_ia": "correria.claude"})["busca_ia"], "correria.claude")
+        # 1.190.0: a busca usa a IA Para pesquisar na internet (o busca_ia saiu)
+        self.assertNotIn("busca_ia", app.ok("PUT", "api/settings", {"busca_ia": "correria.claude"}))
+        app.ok("PUT", "api/settings", {"ai_search": "correria.claude"})
         it = app.ok("POST", "api/items", {"room": "cozinha", "name": "Geladeira Marca X modelo AB123", "cat": "utilidades", "brand": "Marca X", "model": "AB123"})["item"]
         out = app.ok("POST", "api/manual", {"item": it["id"]})
         self.assertEqual((json.loads(fake.pedidos[-1]["corpo"])["ia"], out["ia"]), ("correria.claude", "correria.claude"))
@@ -96,6 +97,14 @@ class ManualERecall(ServerCase):
         app.ok("POST", "api/manual", {"item": it["id"]})
         app.ok("DELETE", "api/manual?todos=1")
         self.assertIsNone(app.ok("GET", "api/manual/todos")["itens"][it["id"]], "Limpar")
+        # 1.190.0: o Limpar de cada aba apaga só o dela; o item volta para os que faltam e a ficha busca de novo
+        app.ok("POST", "api/manual", {"item": it["id"]})
+        app.ok("DELETE", "api/manual?todos=1&so=recall")
+        x = app.ok("GET", "api/manual/todos")["itens"][it["id"]]
+        self.assertEqual((x["manual"]["url"], x["recall"]), (MANUAL, {}), "o Limpar dos Recalls deixa o manual")
+        self.assertIsNone(app.ok("GET", f"api/manual?item={it['id']}")["r"], "a ficha busca de novo")
+        app.ok("DELETE", "api/manual?todos=1&so=manual")
+        self.assertIsNone(app.ok("GET", "api/manual/todos")["itens"][it["id"]]["manual"], "o Limpar dos Manuais")
 
     def test_pela_central(self):
         fake = Falso()

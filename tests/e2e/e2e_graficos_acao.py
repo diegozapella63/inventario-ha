@@ -5,7 +5,9 @@ tracejada). Cada um com a frase do sinal, a mesma do graficos.py (a ferramenta i
 Categorias dos consumíveis saiu; o PDF com os mesmos; cada chave desligada tira o gráfico dela. 1.182.0: os quatro primeiro e,
 no fim, «Onde está o valor» (fechado de início; no Relatório e no PDF, aberto); no indicadores, as garantias de 30 dias, o
 consumo do mês e o mensal dos 12 meses. 1.185.0: os Valiosos sem foto ou nota (depois das garantias; cada linha abre o
-item; sem os Anexos, Valiosos sem foto; sem os itens da casa, sai). Casa e nomes inventados."""
+item; sem os Anexos, Valiosos sem foto; sem os itens da casa, sai). 1.190.0 (o dono: «aqui deve ser valiosos sem foto, esquece
+esse de NOTA»; «popde tirar fora esse nos gráfricos e relatório»): os Valiosos só pela foto, e o Amados × odiados saiu dos
+Gráficos, do Relatório, do PDF e do indicadores. Casa e nomes inventados."""
 import json
 import os
 import re
@@ -17,7 +19,7 @@ from e2e_lib import OVERFLOW, TMP, main
 
 PDF = b"%PDF-1.4\n% nota fiscal inventada\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 TAXAS = {"veiculos": 10, "eletronicos": 20, "moveis": 10}
-IDS = ["g-acaba", "g-garantias", "g-valiosos", "g-gostos"]
+IDS = ["g-acaba", "g-garantias", "g-valiosos"]
 
 
 def txt(s):
@@ -58,7 +60,7 @@ async def body(r, p):
                                                               "cliente": "CorrerIA"}, headers=chave)
         return {g["id"]: g for g in json.loads(res["texto"])["graficos"]}
     ind = indicadores()
-    r.eq(list(ind), ["o_que_acaba", "garantias_vencendo", "valiosos_sem_foto_ou_nota", "amados_odiados", "depreciacao"], "o indicadores com os cinco")
+    r.eq(list(ind), ["o_que_acaba", "garantias_vencendo", "valiosos_sem_foto", "depreciacao"], "o indicadores com os quatro")
     sem = json.loads(r.app.ok("POST", "api/integracao/ferramentas", {"nome": "indicadores", "argumentos": {}, "pessoa": {"id": "person.ana", "nome": "Ana"},
                                                                      "cliente": "CorrerIA"}, headers=chave)["texto"])
     its = {x["id"]: x for x in sem["itens"]}
@@ -66,11 +68,10 @@ async def body(r, p):
     r.eq((its["consumo_mes"]["valor"], its["consumo_mes"]["sinal"]), (3, "neutro"), "os 3 consumíveis comprados hoje, ainda sem a média")
     r.check(len(sem["mensal"]) == 12 and sem["mensal"][-1]["mes"] == hoje.isoformat()[:7] and sem["mensal"][-1]["parcial"]
             and "garantias_30_dias" in sem["mensal"][0], f"o mensal: 12 meses pelas datas, o de agora parcial ({[m['mes'] for m in sem['mensal']]})")
-    par = {"g-acaba": "o_que_acaba", "g-garantias": "garantias_vencendo", "g-valiosos": "valiosos_sem_foto_ou_nota", "g-gostos": "amados_odiados",
-           "g-deprec": "depreciacao"}
-    val = ind["valiosos_sem_foto_ou_nota"]
-    r.check(val["sinal"] == "ruim" and len(val["serie"]) >= 2 and {x["falta"] for x in val["serie"]} <= {"sem foto", "sem nota", "sem foto e nota"},
-            f"os valiosos sem foto ou nota ({val['frase']})")
+    par = {"g-acaba": "o_que_acaba", "g-garantias": "garantias_vencendo", "g-valiosos": "valiosos_sem_foto", "g-deprec": "depreciacao"}
+    val = ind["valiosos_sem_foto"]
+    r.check(val["sinal"] == "ruim" and len(val["serie"]) >= 2 and all("falta" not in x for x in val["serie"]) and "nota" not in val["frase"],
+            f"os valiosos sem foto ({val['frase']})")
 
     b = await r.browser(p)
     for size, scheme, w in (("cel", "dark", 390), ("pc", "light", 1280)):
@@ -83,7 +84,7 @@ async def body(r, p):
         r.eq(ordem[:4], IDS, f"{tag} os novos no começo do mosaico")
         r.eq(await pg.locator("#g-cons").count(), 0, f"{tag} sem o Categorias dos consumíveis")
         tela = await pg.evaluate("[...document.querySelectorAll('.charts section.panel')].map(s => s.id)")
-        r.eq([i for i in tela if i != "g-time"], ["g-kpis", *IDS, "g-deprec", "g-valor"], f"{tag} os quatro primeiro; Onde está o valor no fim")
+        r.eq([i for i in tela if i != "g-time"], ["g-kpis", *IDS, "g-deprec", "g-valor"], f"{tag} os três primeiro; Onde está o valor no fim")
         r.check("fechada" in (await pg.get_attribute("#g-valor", "class")).split() and await pg.locator("#g-bands").count() == 0,
                 f"{tag} Onde está o valor fechado de início; sem as Faixas de valor")
         for gid, iid in par.items():
@@ -102,12 +103,11 @@ async def body(r, p):
         r.eq(txt(await g.locator(".hb-v span").text_content()), "20 dias", f"{tag} quantos dias faltam")
         baixar = g.locator('[data-act="anexo-baixar"]')
         r.check((await baixar.get_attribute("href")).endswith(f"/anexos/{anexo['file']}"), f"{tag} o Baixar do anexo")
-        dup = await pg.evaluate("[...document.querySelectorAll('#g-gostos .hbar')].map(a => a.getAttribute('aria-label'))")
-        r.eq(dup, ["Limpeza: 1 amado, 1 odiado"], f"{tag} amados e odiados por categoria")
-        # 1.185.0: os valiosos, o mais caro primeiro, com o que falta; a linha abre o item
-        r.eq(txt(await pg.text_content("#g-valiosos > h2")), "Valiosos sem foto ou nota", f"{tag} o título com os Anexos")
+        r.eq(await pg.locator("#g-gostos").count(), 0, f"{tag} 1.190.0: sem o Amados × odiados")
+        # 1.185.0: os valiosos, o mais caro primeiro; a linha abre o item. 1.190.0: só a foto conta, também com os Anexos
+        r.eq(txt(await pg.text_content("#g-valiosos > h2")), "Valiosos sem foto", f"{tag} o título com os Anexos")
         linhas = await pg.evaluate("[...document.querySelectorAll('#g-valiosos .hbar')].map(a => [a.querySelector('.hb-t b').textContent, a.querySelector('.hb-v span').textContent, a.getAttribute('href')])")
-        r.eq([(n[:40], f) for n, f, _h in linhas], [(x["rotulo"], x["falta"]) for x in val["serie"]][:10], f"{tag} as linhas do graficos.py")
+        r.eq([(n[:40], f) for n, f, _h in linhas], [(x["rotulo"], "") for x in val["serie"]][:10], f"{tag} as linhas do graficos.py, sem o que falta (o título diz)")
         r.check(all(h.startswith("#/i/") for _n, _f, h in linhas), f"{tag} cada linha abre o item")
         r.eq(await pg.locator("#g-deprec .area path.ln.prev").count(), 1, f"{tag} a previsão tracejada")
         r.eq(await pg.locator("#g-deprec details.area-tab tbody tr").count(), 24, f"{tag} o mês a mês")
@@ -120,7 +120,7 @@ async def body(r, p):
             r.eq(txt(await pg.text_content(f"#r{gid} > p.lead")), ind[iid]["frase"], f"{tag} Relatório {gid}")
         r.eq(await pg.locator("#rg-cons").count(), 0, f"{tag} Relatório sem o Consumíveis")
         rep = await pg.evaluate("[...document.querySelectorAll('.report .rep-g')].map(s => s.id)")
-        r.eq(rep, ["rg-acaba", "rg-garantias", "rg-valiosos", "rg-gostos", "rg-deprec", "rg-valor"], f"{tag} Relatório: os mesmos, na mesma ordem")
+        r.eq(rep, ["rg-acaba", "rg-garantias", "rg-valiosos", "rg-deprec", "rg-valor"], f"{tag} Relatório: os mesmos, na mesma ordem")
         r.check(await pg.locator("#rg-rooms").is_visible(), f"{tag} Relatório: Onde está o valor aberto")
         r.check(await pg.evaluate(OVERFLOW), f"{tag} Relatório: nada passa da largura")
         await r.shot(pg, f"relatorio-{w}")
@@ -129,7 +129,8 @@ async def body(r, p):
     # o PDF com os mesmos gráficos
     st, _, raw = r.app.get("api/relatorio.pdf?fotos=0")
     t = b"\n".join(zlib.decompress(m.group(1)) for m in re.finditer(rb"stream\n(.*?)\nendstream", raw, re.S))
-    r.check(st == 200 and all(x in t for x in (b"O que acaba e quando", b"Garantias vencendo", b"Deprecia", b"com anexo", b"Valiosos sem foto ou nota")), "o PDF com os gráficos novos (a garantia com anexo)")
+    r.check(st == 200 and all(x in t for x in (b"O que acaba e quando", b"Garantias vencendo", b"Deprecia", b"com anexo", b"Valiosos sem foto")) and b"Amados" not in t and b"sem nota" not in t,
+            "o PDF com os gráficos novos (a garantia com anexo), sem o Amados × odiados e sem a nota")
     r.check(t.index(b"Deprecia") < t.index(b"Onde est") < t.index(b"Itens mais valiosos") and b"Faixas de valor" not in t,
             "o PDF: os quatro primeiro, depois Onde está o valor; sem as Faixas de valor")
 
@@ -144,7 +145,6 @@ async def body(r, p):
         else:
             r.eq(await pg.locator('#g-garantias [data-act="anexo-baixar"]').count(), 0, "anexos desligados: sem o Baixar")
             r.eq(txt(await pg.text_content("#g-valiosos > h2")), "Valiosos sem foto", "anexos desligados: só a foto conta")
-    r.eq(await pg.locator("#g-gostos").count(), 0, "sem os consumíveis, sem os amados e odiados")
     await ctx.close()
     await b.close()
 

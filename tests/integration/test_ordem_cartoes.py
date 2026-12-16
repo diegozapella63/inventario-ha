@@ -15,10 +15,10 @@ class OrdemDosCartoes(ServerCase):
         self.assertEqual(self.fresh().data()["settings"]["graficos_ocultos"], [])
 
     def test_gravar_e_ler_de_novo(self):
-        self.app.ok("PUT", "api/settings", {"graficos_ordem": ["valor", "x", "kpis", "valor"], "graficos_ocultos": ["gostos", "y"]})
-        self.assertEqual(self.ajustes(), (["valor", "kpis"], ["gostos"]), "os mesmos noutro aparelho, sem o que não é cartão")
+        self.app.ok("PUT", "api/settings", {"graficos_ordem": ["valor", "x", "kpis", "valor"], "graficos_ocultos": ["valiosos", "gostos", "y"]})
+        self.assertEqual(self.ajustes(), (["valor", "kpis"], ["valiosos"]), "os mesmos noutro aparelho, sem o que não é cartão (1.190.0: nem o gostos)")
         self.app.ok("PUT", "api/settings", {"graficos_ordem": []})
-        self.assertEqual(self.ajustes(), ([], ["gostos"]), "a ordem de sempre não muda os escondidos")
+        self.assertEqual(self.ajustes(), ([], ["valiosos"]), "a ordem de sempre não muda os escondidos")
         self.app.ok("PUT", "api/settings", {"graficos_ocultos": []})
         self.assertEqual(self.ajustes(), ([], []))
 

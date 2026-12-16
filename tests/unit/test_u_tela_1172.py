@@ -55,8 +55,10 @@ class Tela1172(unittest.TestCase):
         self.assertNotIn(":is(.zone", bloco)
         # a linha estreita: o ⋯ da venda e o consumível em duas linhas
         self.assertIn("container: linha / inline-size;", bloco)
-        for q in (700, 420, 540):
+        # 1.190.0: os botões da venda só com o ícone cabem até 420px (antes, o ⋯ já com 700px)
+        for q in (420, 540):
             self.assertIn(f"@container linha (max-width: {q}px) {{", bloco)
+        self.assertNotIn("@container linha (max-width: 700px)", bloco)
         self.assertIn("li.ia-li:has(> .iacts.durs) > .irow { flex: 1 0 100%;", bloco)
         # os Cômodos (a lista que se arrasta) ficam numa coluna
         self.assertIn(".ilist:not(.rooms)", sel)

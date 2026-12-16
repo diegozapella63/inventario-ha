@@ -5,7 +5,8 @@ boa ou ruim (sinal: bom, ruim ou neutro).
 
 - O que acaba e quando: os consumíveis pelo Dura até (os grupos do Vencimento).
 - Garantias vencendo: as que acabam nos próximos 90 dias, com o anexo do item, quando há.
-- Amados × odiados: os consumíveis marcados (também os arquivados e os marcados pelo EconomIA) e as marcas e os produtos.
+- Amados e odiados: os consumíveis marcados (também os arquivados e os marcados pelo EconomIA) e as marcas e os produtos; desde a
+  1.190.0, só nos números do indicadores (o gráfico saiu da tela, do Relatório e do PDF).
 - Depreciação dos bens: o valor dos bens de 11 meses atrás a daqui a 12 meses, com o Valor de hoje (a taxa do GerencIA).
 
 Também o registro do log dos indicadores (/data/indicadores.json, gravado pelo server.py): um por mês, 36 meses, para o
@@ -18,7 +19,11 @@ datas dos itens o que tem data (DATADOS: a garantia de cada um e o dia do valor 
 
 1.185.0 (o dono: o gráfico «valiosos sem foto ou nota»): os itens da casa de R$ 1 mil ou mais (VALIOSO, pelo valor de hoje,
 como nos outros gráficos) sem foto ou, com os Anexos, sem nenhum anexo (a nota fiscal); no indicadores,
-valiosos_sem_foto_ou_nota."""
+valiosos_sem_foto_ou_nota.
+
+1.190.0 (o dono: «aqui deve ser valiosos sem foto, esquece esse de NOTA»; do Amados × odiados: «popde tirar fora esse nos
+gráfricos e relatório»): os valiosos só pela foto (o id do indicadores passa a valiosos_sem_foto), e o Amados × odiados sai
+dos gráficos (GRAF_CARTOES), do PDF e do graficos: true."""
 from __future__ import annotations
 
 import calendar
@@ -123,38 +128,29 @@ def garantias(items, hoje, dias_de, anexo_de=lambda it: None):
             "mensal": mensal}
 
 
-def valiosos(items, valor_de, com_nota, sala_de=lambda it: ""):
-    """items: os itens da casa (sem os bens nem os consumíveis); valor_de(it): o valor de hoje; com_nota: os Anexos ligados
-    (sem eles, só a foto conta); sala_de(it): o nome do cômodo. As linhas: os de R$ 1 mil ou mais sem foto ou sem anexo, o
-    mais caro primeiro. None sem nenhum item de R$ 1 mil ou mais."""
+def valiosos(items, valor_de, sala_de=lambda it: ""):
+    """items: os itens da casa (sem os bens nem os consumíveis); valor_de(it): o valor de hoje; sala_de(it): o nome do cômodo.
+    As linhas: os de R$ 1 mil ou mais sem foto, o mais caro primeiro. None sem nenhum item de R$ 1 mil ou mais."""
     caros = sorted(((it, v) for it in items for v in [valor_de(it)] if v >= VALIOSO), key=lambda x: (-x[1], x[0].get("name") or ""))
     if not caros:
         return None
     linhas = []
     for it, v in caros:
-        foto, nota = bool(it.get("photos")), bool(it.get("anexos")) or not com_nota
-        if not (foto and nota):
-            falta = "sem foto e nota" if not (foto or nota) else "sem foto" if not foto else "sem nota"
-            linhas.append({"id": it.get("id"), "nome": it.get("name") or "", "v": round(v, 2), "falta": falta,
-                           "sala": sala_de(it)})
-    o_que, tem = ("foto ou nota", "foto e nota") if com_nota else ("foto", "foto")
+        if not it.get("photos"):
+            linhas.append({"id": it.get("id"), "nome": it.get("name") or "", "v": round(v, 2), "sala": sala_de(it)})
     soma = sum(x["v"] for x in linhas)
     if len(linhas) == 1:
         p = linhas[0]
-        frase, sinal = f"{p['nome']}, de {brl(p['v'], False)}, está {p['falta']}.", "ruim"
+        frase, sinal = f"{p['nome']}, de {brl(p['v'], False)}, está sem foto.", "ruim"
     elif linhas:
-        frase = (f"{plural(len(linhas), 'item', 'itens')} de R$ 1 mil ou mais estão sem {o_que}, {brl(soma, False)} ao todo; "
+        frase = (f"{plural(len(linhas), 'item', 'itens')} de R$ 1 mil ou mais estão sem foto, {brl(soma, False)} ao todo; "
                  f"o mais caro, {linhas[0]['nome']}.")
         sinal = "ruim"
     else:
         um = len(caros) == 1
-        frase = f"O item de R$ 1 mil ou mais tem {tem}." if um else f"Os {plural(len(caros), 'item', 'itens')} de R$ 1 mil ou mais têm {tem}."
+        frase = "O item de R$ 1 mil ou mais tem foto." if um else f"Os {plural(len(caros), 'item', 'itens')} de R$ 1 mil ou mais têm foto."
         sinal = "bom"
-    return {"linhas": linhas, "total": len(caros), "soma": round(soma, 2), "com_nota": com_nota, "frase": frase, "sinal": sinal}
-
-
-def titulo_valiosos(v) -> str:
-    return "Valiosos sem foto ou nota" if v["com_nota"] else "Valiosos sem foto"
+    return {"linhas": linhas, "total": len(caros), "soma": round(soma, 2), "frase": frase, "sinal": sinal}
 
 
 def _gosto(it):
@@ -256,11 +252,8 @@ def para_pdf(ctx) -> list:
                                 "pv": "hoje" if x["dias"] == 0 else plural(x["dias"], "dia", "dias")} for x in g["linhas"][:10]]})
     v = ctx.get("valiosos")
     if v:
-        out.append({"titulo": titulo_valiosos(v), "frase": v["frase"], "sinal": v["sinal"], "total": v["soma"],
-                    "linhas": [{"nome": x["nome"], "sub": x["sala"], "v": x["v"], "pv": x["falta"]} for x in v["linhas"][:10]]})
-    s = ctx.get("gostos")
-    if s:
-        out.append({"titulo": "Amados × odiados", "frase": s["frase"], "sinal": s["sinal"], "duplas": s["linhas"]})
+        out.append({"titulo": "Valiosos sem foto", "frase": v["frase"], "sinal": v["sinal"], "total": v["soma"],
+                    "linhas": [{"nome": x["nome"], "sub": x["sala"], "v": x["v"], "pv": ""} for x in v["linhas"][:10]]})
     d = ctx.get("deprec")
     if d:
         out.append({"titulo": "Depreciação dos bens", "frase": d["frase"], "sinal": d["sinal"], "serie": d["serie"]})
@@ -303,9 +296,9 @@ def itens(ctx) -> list:
                     "sinal": g["sinal"], "detalhe": _gar_nomes(g["linhas"])})
     v = ctx.get("valiosos")
     if v:  # 1.185.0
-        out.append({"id": "valiosos_sem_foto_ou_nota", "titulo": f"Itens de R$ 1 mil ou mais sem {'foto ou nota' if v['com_nota'] else 'foto'}",
+        out.append({"id": "valiosos_sem_foto", "titulo": "Itens de R$ 1 mil ou mais sem foto",
                     "valor": len(v["linhas"]), "unidade": "itens", "sinal": v["sinal"],
-                    "detalhe": _nomes([x["nome"] for x in v["linhas"]]) or f"os {v['total']} têm {'foto e nota' if v['com_nota'] else 'foto'}"})
+                    "detalhe": _nomes([x["nome"] for x in v["linhas"]]) or f"os {v['total']} têm foto"})
     rc = ctx.get("recalls")  # 1.183.0: a conferência de recall do mês (busca.recalls)
     if rc:
         out.append({"id": "recalls", "titulo": "Itens com recall aberto", "valor": rc["n"], "unidade": "itens",
@@ -340,14 +333,8 @@ def graficos_compactos(ctx) -> list:
                     "serie": [{"rotulo": x["nome"][:40], "dias": x["dias"], **({"anexo": True} if "anexo" in x else {})} for x in g["linhas"][:24]]})
     v = ctx.get("valiosos")
     if v:
-        out.append({"id": "valiosos_sem_foto_ou_nota", "titulo": titulo_valiosos(v),
-                    "pergunta": f"Que itens de R$ 1 mil ou mais estão sem {'foto ou nota' if v['com_nota'] else 'foto'}?",
-                    "sinal": v["sinal"], "frase": v["frase"], "serie": [{"rotulo": x["nome"][:40], "v": round(x["v"]), "falta": x["falta"]}
-                                                               for x in v["linhas"][:24]]})
-    s = ctx.get("gostos")
-    if s:
-        out.append({"id": "amados_odiados", "titulo": "Amados × odiados", "pergunta": "Quantos amados e odiados há em cada categoria?",
-                    "sinal": s["sinal"], "frase": s["frase"], "serie": [{"rotulo": x["nome"], "amados": x["a"], "odiados": x["o"]} for x in s["linhas"][:24]]})
+        out.append({"id": "valiosos_sem_foto", "titulo": "Valiosos sem foto", "pergunta": "Que itens de R$ 1 mil ou mais estão sem foto?",
+                    "sinal": v["sinal"], "frase": v["frase"], "serie": [{"rotulo": x["nome"][:40], "v": round(x["v"])} for x in v["linhas"][:24]]})
     d = ctx.get("deprec")
     if d:
         out.append({"id": "depreciacao", "titulo": "Depreciação dos bens", "pergunta": "Quanto valem os bens mês a mês, com a previsão de 12 meses?",
@@ -430,7 +417,7 @@ def registrar(log, ctx, hoje) -> bool:
 # dos cards»; «No resolvia também opção de inativar um card»): os cartões da tela Gráficos, na ordem de sempre (o GRAF_CARTOES do
 # app.js; o id é o do cartão, sem o g-). A Ordem dos cartões guarda nos ajustes do servidor a ordem (graficos_ordem; vazia, a de
 # sempre) e os escondidos (graficos_ocultos), os mesmos no celular e no computador. Um cartão novo entra aqui e no app.js.
-GRAF_CARTOES = ("kpis", "acaba", "garantias", "valiosos", "gostos", "deprec", "time", "valor")
+GRAF_CARTOES = ("kpis", "acaba", "garantias", "valiosos", "deprec", "time", "valor")  # 1.190.0: o gostos saiu
 
 
 def cartoes_graficos(lista, todos=GRAF_CARTOES) -> list:

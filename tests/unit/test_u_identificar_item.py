@@ -142,6 +142,10 @@ class IdentificarItemUnit(UnitBase):
         self.assertIn("function openIdentificar(it0)", js)
         self.assertIn('identificar: "Identificar item"', js)
         self.assertIn(".gal-id", css)
+        # 1.190.0 (o dono, com o print do botão laranja embaixo da foto: «pode tirar essa cor, deixa na cor normal»): o botão
+        # comum, sem o fundo do tema
+        self.assertIn('<div class="gal-id"><button type="button" class="btn" data-act="item-identificar"', js)
+        self.assertNotIn(".gal-id .btn.tema", css)
         self.assertIn('path === "api/ai/item"', prev)
         self.assertIn("buscaEscolhaHtml(", js)
         self.assertIn("ligarBuscaEscolha(dlg)", js)

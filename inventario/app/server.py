@@ -8618,11 +8618,10 @@ def aplicar_ajustes(body) -> dict:
         raise ApiError(400, "Pedido inválido.")
     upd = {}  # confere tudo antes: um campo ruim não deixa os outros valendo pela metade
     # 1.184.0: o Claude e o Gemini do CorrerIA para conversar e para ler fotos; 1.188.0: também para pesquisar (o CorrerIA
-    # que pesquisa) e para a busca com fonte (busca_ia: o Claude ou o Gemini da lista buscar.ia do central.json)
+    # que pesquisa); 1.190.0: a busca com fonte usa a de pesquisar (o busca_ia saiu)
     for key, rx, msg in (("ai_entity", r"ai_task\.[a-z0-9_]+|correria\.(claude|gemini)", "Entidade de IA inválida."),
                          ("ai_chat", r"ai_task\.[a-z0-9_]+|correria\.(claude|gemini)", "Entidade de IA inválida."),
                          ("ai_search", r"(ai_task|conversation)\.[a-z0-9_]+|correria\.(claude|gemini)", "Entidade de IA inválida."),
-                         ("busca_ia", r"correria\.(claude|gemini)", "Entidade de IA inválida."),
                          ("voice_stt", r"stt\.[a-z0-9_]+", "Fala para texto inválida.")):
         if key in body:
             e = str(body.get(key) or "")
@@ -8731,7 +8730,7 @@ _indicadores_em = [0.0]
 def graficos_ctx(hoje=None) -> dict:
     """{acaba, garantias, valiosos, gostos, deprec, consumo, recalls}: cada um None quando a chave dele está desligada ou não
     há o que mostrar (1.182.0: consumo, os consumíveis comprados este mês, só para o indicadores; 1.185.0: valiosos, os itens
-    da casa de R$ 1 mil ou mais sem foto ou nota)."""
+    da casa de R$ 1 mil ou mais sem foto)."""
     hoje = hoje or news_today()
     with STORE.lock:
         cons_on, itens, bens = consumiveis_enabled(), itens_enabled(), bens_enabled()
@@ -8753,7 +8752,7 @@ def graficos_ctx(hoje=None) -> dict:
         "garantias": graficos.garantias(pat, hoje, lambda it: warranty_days(it, hoje),
                                         lambda it: (it.get("anexos") or [None])[0] if anx else None) if gar_on else None,
         "valiosos": graficos.valiosos([i for i in pat if i.get("room") not in fora],
-                                      lambda it: item_hoje(it, taxas, hoje) if taxas else float(it.get("value") or 0), anx,
+                                      lambda it: item_hoje(it, taxas, hoje) if taxas else float(it.get("value") or 0),
                                       lambda it: salas.get(it.get("room"), "")) if itens else None,
         "gostos": graficos.gostos(todos, amados, odiados, cats) if cons_on else None,
         "deprec": graficos.depreciacao([i for i in pat if bens_room and i.get("room") == bens_room["id"]], hoje=hoje, valor_hoje=valor_hoje,
@@ -8882,8 +8881,11 @@ def busca_migrar():
 # fica escolhida, o cartão diz por quê e a busca responde 409, nunca com outra no lugar. Com o CorrerIA antigo (sem a
 # lista), como antes: só o Gemini, sem o "ia" e sem a escolha (a guardada fica para quando o CorrerIA voltar a ter a lista).
 def busca_ia() -> str:
-    """A IA escolhida para a busca com fonte (correria.claude ou correria.gemini); vazia, o padrão da central."""
-    v = STORE.settings.get("busca_ia")
+    """A IA da busca com fonte (correria.claude ou correria.gemini); vazia, o padrão da central. 1.190.0 (o dono: «pq voce
+    nao tirou ainda a ia da busca aqui do recall? para considerar o padrão?»): a IA Para pesquisar na internet (vazia, a de
+    conversar), como pede o PADROES.md (a IA de cada uso); a caixa do cartão saiu. Uma do Home Assistant não busca pelo
+    CorrerIA: aí vale o padrão da central."""
+    v = STORE.settings.get("ai_search") or STORE.settings.get("ai_chat") or ""
     return v if v in busca.IAS else ""
 
 
@@ -9004,7 +9006,8 @@ def r_manual_get(h, query):
     k = busca.chave_de(it.get("brand"), it.get("model"))
     with BUSCA_LOCK:
         e = busca.do_cache(busca_estado(), k, datetime.now()) if k and busca_modo() != "desligado" else None
-    h.send_json({**e, "cache": True} if e else {"r": None})
+    # 1.190.0: com uma parte apagada pelo Limpar, a ficha busca de novo (a busca traz as duas)
+    h.send_json({**e, "cache": True} if e and not e.get("limpo") else {"r": None})
 
 
 def r_manual_post(h, query):
@@ -9076,7 +9079,8 @@ def manual_overview(agora: datetime | None = None) -> dict:
         e = busca.do_cache(est, k, agora)
         r = (e or {}).get("r") or {}
         for it in ms:
-            itens[it["id"]] = {"em": e.get("em"), "ia": e.get("ia") or "", "manual": r.get("manual"), "recall": r.get("recall") or {}} if e else None
+            itens[it["id"]] = {"em": e.get("em"), "ia": e.get("ia") or "", "manual": r.get("manual"), "recall": r.get("recall") or {},
+                               "limpo": e.get("limpo") or []} if e else None  # limpo (1.190.0): a parte apagada pelo Limpar da aba
             grupos[it["id"]] = k
     job = next(({"id": j, "stage": v["stage"], "msg": v["msg"], "progress": v.get("progress")}
                 for j, v in web_jobs() if v.get("kind") == "manual-lote" and v["stage"] == "busy" and not v.get("cancelled")), None)
@@ -9130,7 +9134,7 @@ def manual_lote_start(body: dict, agora: datetime | None = None) -> dict:
         with BUSCA_LOCK:
             est = busca_estado()
         agora = agora or datetime.now()
-        todo = [ms for k, ms in grupos.items() if busca.do_cache(est, k, agora) is None]
+        todo = [ms for k, ms in grupos.items() if busca.falta(est, k, agora)]  # 1.190.0: também o que um Limpar apagou
         if not todo:
             raise ApiError(400, "Todos os itens com marca e modelo já foram buscados." if grupos else
                            "Nenhum item com marca e modelo. Escreva os dois no Editar do item.")
@@ -9166,8 +9170,10 @@ def manual_apagar(iid) -> dict:
     return {}
 
 
-def manual_limpar() -> dict:
-    """Apaga as respostas guardadas e para o lote. Os recalls já vistos e avisados ficam: nenhum aviso volta."""
+def manual_limpar(so: str = "") -> dict:
+    """Apaga as respostas guardadas e para o lote. Os recalls já vistos e avisados ficam: nenhum aviso volta. 1.190.0 (o
+    dono: «a aba é de manuais mas o botão mostra limpar manuais e recalls, wtf? mesma coisa na aba recalls»): so ("manual"
+    ou "recall") apaga só essa parte de cada resposta (busca.limpar_parte); o item volta para os que faltam."""
     for jid, job in web_jobs():
         if job.get("kind") == "manual-lote":
             job.update(cancelled=True, cleared=True)
@@ -9175,7 +9181,11 @@ def manual_limpar() -> dict:
     with BUSCA_LOCK:
         est = busca_estado()
         if est.get("cache"):
-            est["cache"] = {}
+            if so:
+                for e in est["cache"].values():
+                    busca.limpar_parte(e, so)
+            else:
+                est["cache"] = {}
             write_json_atomic(BUSCA_ARQ, est)
     return {}
 
@@ -9194,7 +9204,10 @@ def r_manual_status(h, jid, query):
 
 
 def r_manual_del(h, query):
-    h.send_json(manual_limpar() if (query.get("todos") or [""])[0] == "1" else manual_apagar((query.get("item") or [""])[0]))
+    # 1.190.0: ?so=manual ou ?so=recall, o Limpar de cada aba (sem, os dois)
+    so = (query.get("so") or [""])[0]
+    h.send_json(manual_limpar(so if so in busca.PARTES else "") if (query.get("todos") or [""])[0] == "1"
+                else manual_apagar((query.get("item") or [""])[0]))
 
 
 # -- 1.186.0: o aviso de um recall novo, no celular de quem recebe (o componente da família, como o das Novidades). O

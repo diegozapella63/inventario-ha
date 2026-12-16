@@ -13,34 +13,34 @@ IDS = list(G.GRAF_CARTOES)
 
 class OrdemDosCartoes(UnitBase):
     def test_o_padrao_e_a_ordem_de_hoje_com_todos_a_vista(self):
-        self.assertEqual(IDS, ["kpis", "acaba", "garantias", "valiosos", "gostos", "deprec", "time", "valor"], "a ordem de hoje da tela")
+        self.assertEqual(IDS, ["kpis", "acaba", "garantias", "valiosos", "deprec", "time", "valor"], "a ordem de hoje da tela (1.190.0: sem o Amados × odiados)")
         self.assertNotIn("graficos_ordem", S.STORE.settings, "uma casa nova não grava nada")
         for aj in ({}, None, {"graficos_ordem": [], "graficos_ocultos": []}, S.STORE.settings):
             self.assertEqual(G.graficos_a_mostrar(aj), IDS, aj)
         self.assertEqual(G.ordem_graficos([]), IDS)
 
     def test_a_ordem_e_os_escondidos_salvos(self):
-        out = S.aplicar_ajustes({"graficos_ordem": ["valor", "kpis"], "graficos_ocultos": ["gostos"]})
-        self.assertEqual((out["graficos_ordem"], out["graficos_ocultos"]), (["valor", "kpis"], ["gostos"]))
+        out = S.aplicar_ajustes({"graficos_ordem": ["valor", "kpis"], "graficos_ocultos": ["valiosos"]})
+        self.assertEqual((out["graficos_ordem"], out["graficos_ocultos"]), (["valor", "kpis"], ["valiosos"]))
         S.STORE = S.Store()
         S.STORE.load()  # de novo do disco, como ao abrir o app noutro aparelho
         st = S.STORE.settings
-        self.assertEqual((st["graficos_ordem"], st["graficos_ocultos"]), (["valor", "kpis"], ["gostos"]))
-        self.assertEqual(G.graficos_a_mostrar(st), ["valor", "kpis", "acaba", "garantias", "valiosos", "deprec", "time"],
+        self.assertEqual((st["graficos_ordem"], st["graficos_ocultos"]), (["valor", "kpis"], ["valiosos"]))
+        self.assertEqual(G.graficos_a_mostrar(st), ["valor", "kpis", "acaba", "garantias", "deprec", "time"],
                          "os guardados primeiro, os outros na ordem de sempre, sem o escondido")
 
     def test_esconder_nao_muda_a_ordem(self):
         S.aplicar_ajustes({"graficos_ocultos": ["acaba", "time"]})
-        self.assertEqual(G.graficos_a_mostrar(S.STORE.settings), ["kpis", "garantias", "valiosos", "gostos", "deprec", "valor"])
+        self.assertEqual(G.graficos_a_mostrar(S.STORE.settings), ["kpis", "garantias", "valiosos", "deprec", "valor"])
         self.assertEqual(G.ordem_graficos(S.STORE.settings.get("graficos_ordem")), IDS)
 
     def test_ids_desconhecidos_e_repetidos_saem(self):
         out = S.aplicar_ajustes({"graficos_ordem": ["valor", "nao-existe", "valor", 3, None, "kpis"], "graficos_ocultos": ["x", "time", "time"]})
         self.assertEqual((out["graficos_ordem"], out["graficos_ocultos"]), (["valor", "kpis"], ["time"]))
-        # o que ficou gravado de uma versão com outro cartão: a leitura também tira
-        S.STORE.settings.update(graficos_ordem=["sumiu", "deprec"], graficos_ocultos=["sumiu", "acaba"])
+        # o que ficou gravado de uma versão com outro cartão (1.190.0: o gostos, o Amados × odiados que saiu): a leitura também tira
+        S.STORE.settings.update(graficos_ordem=["gostos", "deprec"], graficos_ocultos=["gostos", "acaba"])
         self.assertEqual(G.cartoes_graficos(S.STORE.settings["graficos_ordem"]), ["deprec"])
-        self.assertEqual(G.graficos_a_mostrar(S.STORE.settings), ["deprec", "kpis", "garantias", "valiosos", "gostos", "time", "valor"])
+        self.assertEqual(G.graficos_a_mostrar(S.STORE.settings), ["deprec", "kpis", "garantias", "valiosos", "time", "valor"])
         for ruim in (None, "kpis", {"kpis": 1}, 5, ["kpis"] * 51):
             self.assertApiError(400, S.aplicar_ajustes, {"graficos_ordem": ruim})
             self.assertApiError(400, S.aplicar_ajustes, {"graficos_ocultos": ruim})
@@ -52,7 +52,7 @@ class OrdemDosCartoes(UnitBase):
     def test_um_cartao_novo_vai_para_o_fim_ligado(self):
         todos = IDS + ["novo"]
         aj = {"graficos_ordem": ["valor", "kpis"], "graficos_ocultos": ["acaba"]}
-        self.assertEqual(G.ordem_graficos(aj["graficos_ordem"], todos), ["valor", "kpis", "acaba", "garantias", "valiosos", "gostos", "deprec", "time", "novo"])
+        self.assertEqual(G.ordem_graficos(aj["graficos_ordem"], todos), ["valor", "kpis", "acaba", "garantias", "valiosos", "deprec", "time", "novo"])
         self.assertEqual(G.graficos_a_mostrar(aj, todos)[-1], "novo", "no fim e à vista")
         self.assertNotIn("acaba", G.graficos_a_mostrar(aj, todos))
         self.assertEqual(G.graficos_a_mostrar({}, todos), todos, "na ordem de sempre, o novo fica no lugar dele")

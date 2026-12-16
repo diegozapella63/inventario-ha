@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.190.0
+
+- **Toda escolha em botões tem o ícone**, como os outros botões: a **Duração estimada** (no consumível e no **Substituir**), os ajustes rápidos da duração, o **No lugar dele**, o **Percentual sobre o valor** do **Pôr à venda**, as listas do **Pôr na lista de compras** e as escolhas do **Alterar** de vários itens (o **Manter**, o cômodo, a zona, o **À venda**, a duração).
+- **Fotos**: o **Usar foto** e o **Usar 2 fotos** não perdem mais o ícone ao escolher as fotos.
+- **Substituir**: embaixo do nome, saiu a frase «Vai para os arquivados. A avaliação dele fica guardada.».
+- **Ficha do item**: o **Identificar com IA**, embaixo das fotos, fica na cor normal dos botões, sem o fundo laranja.
+- **Gráficos** e **Relatório**: o **Valiosos sem foto ou nota** passa a ser **Valiosos sem foto**: só a foto conta, com ou sem os **Anexos**. Cada linha mostra o item, o cômodo e o valor.
+- **Gráficos** e **Relatório**: saiu o **Amados × odiados**, também do PDF. Os amados e os odiados continuam em **Mais › Amados e odiados**.
+- **Itens** e **Bens**: na linha, o **Pôr à venda** fica só com o ícone, também no computador. Num item à venda, no computador, o **Vendido**, o **Alterar venda** e o **Tirar da venda** ficam direto na linha, só com o ícone, sem abrir o ⋯.
+- **Pesquisas da IA › Manuais** e **Recalls**: o **Limpar** de cada aba apaga só o dela: **Limpar manuais** nos Manuais e **Limpar recalls** nos Recalls. O item limpo volta para **Os que faltam**.
+- **Configurações › Integrações › Manual e recall**: saiu a caixa **IA da busca**. A busca usa a IA de **Para pesquisar na internet**, em **Configurações › IA**, como as outras pesquisas do app.
+
 ## 1.189.2
 
 - **Compras no EconomIA**, na janela de um consumível: o **Em qual lista?** não fica mais colado nas listas, e cada lista é um botão como os outros da janela, com a borda, o mesmo tamanho e o texto legível. A caixa fica à mesma distância dos botões que a lista de cima.

@@ -54,16 +54,27 @@ async def body(r, p):
     r.eq(await pg.evaluate(VISIVEIS, "#results li.ia-li:first-child"), [], "no celular, a linha do Buscar sem o lápis")
     await ctx.close()
 
-    # no computador largo (1.172.0: a lista em duas colunas): os três com o nome num item à venda, o Pôr à venda com o nome
-    # nos outros, e o lápis no fim
+    # no computador largo (1.172.0: a lista em duas colunas): os três com o nome num item à venda, o Pôr à venda só com o
+    # ícone nos outros (1.190.0, o dono: «deve ser só o icone ali no por a venda»), e o lápis no fim
     r.api("PUT", f"api/items/{dois}", {"sale": True})
     ctx, pg = await r.page(b, "largo", "dark")
     await r.open(pg, "#/itens", "#results .ia-li")
     r.eq(await pg.evaluate(VISIVEIS, linha(dois)), ["venda-vendido", "venda-por", "venda-tirar", "item-edit"], "no computador largo, os três na linha (sem o ⋯) e o lápis")
-    r.eq([txt(x) for x in await pg.locator(f"{linha(dois)} .ia-b.ia-lg").all_text_contents()], ["Vendido", "Alterar venda", "Tirar da venda"], "com os nomes")
+    # 1.190.0 (o dono: «em telas grandes, deixa esses botões direto na tela principal (somente o botão e o icone)»)
+    r.eq(await pg.evaluate(f"[...document.querySelectorAll('{linha(dois)} .ia-b.ia-lg')].map(b => [b.getAttribute('aria-label'), getComputedStyle(b.querySelector('.ia-t')).display, Math.round(b.getBoundingClientRect().width)])"),
+         [["Vendido", "none", 40], ["Alterar venda", "none", 40], ["Tirar da venda", "none", 40]], "só com o ícone, com o nome para o leitor de tela")
     outra = sala[2]["id"]
-    r.eq(txt(await pg.text_content(f'{linha(outra)} [data-act="venda-por"]')), "Pôr à venda", "o Pôr à venda com o nome")
+    pv = f'{linha(outra)} [data-act="venda-por"]'
+    r.eq(await pg.evaluate(f"(b => [getComputedStyle(b.querySelector('.ia-t')).display, Math.round(b.getBoundingClientRect().width), b.getAttribute('aria-label')])(document.querySelector('{pv}'))"),
+         ["none", 40, "Pôr à venda"], "o Pôr à venda só com o ícone, redondo, com o nome para o leitor de tela")
     await r.shot(pg, "itens-venda-pc")
+    await ctx.close()
+    # num computador comum (1280 px, a lista também em duas colunas): os três direto na linha, sem o ⋯
+    ctx, pg = await r.page(b, "pc", "light")
+    await r.open(pg, "#/itens", "#results .ia-li")
+    r.eq(await pg.evaluate(VISIVEIS, linha(dois)), ["venda-vendido", "venda-por", "venda-tirar", "item-edit"], "[1280] os três na linha, sem o ⋯")
+    r.check(await pg.evaluate(OVERFLOW), "[1280] nada passa da largura")
+    await r.shot(pg, "itens-venda-1280")
     await ctx.close()
     await b.close()
 

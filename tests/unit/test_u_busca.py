@@ -342,7 +342,7 @@ class PelaCentral(Base):
         self.assertEqual(S.usage_summary()["today"]["quota"], 2, "o 429 conta como cota")
         # 1.188.0: pelo Claude, o texto diz o Claude
         self.grava_central(ia=["correria.claude", "correria.gemini"])
-        self.store.settings["busca_ia"] = "correria.claude"
+        self.store.settings["ai_search"] = "correria.claude"
         self.resposta_central(503, {"erro": "Sem a chave."})
         self.assertApiError(503, S.buscar_manual, self.it, True, msg_part="sem a chave do Claude, ou o Claude não respondeu")
 
@@ -355,14 +355,27 @@ class PelaCentral(Base):
 
 class AIADaBusca(Base):
     """1.188.0 (o dono, sobre a busca com fonte: «Sim, Claude ou Gemini»): com o buscar.ia do central.json, a IA da busca é
-    o Claude ou o Gemini pelo CorrerIA (busca_ia nos ajustes) e o pedido leva o "ia" só com a escolha; a escolhida que sai
-    da lista fica escolhida e a busca responde 409; com o CorrerIA antigo, como antes (só o Gemini, sem o "ia")."""
+    o Claude ou o Gemini pelo CorrerIA e o pedido leva o "ia" só com a escolha; a escolhida que sai da lista fica escolhida
+    e a busca responde 409; com o CorrerIA antigo, como antes (só o Gemini, sem o "ia"). 1.190.0 (o dono: «pq voce nao tirou
+    ainda a ia da busca aqui do recall? para considerar o padrão?»): a escolha é a IA Para pesquisar na internet (ai_search;
+    vazia, a de conversar); uma do Home Assistant não busca pelo CorrerIA, e vale o padrão da central."""
+
+    def test_a_de_pesquisar_ou_a_de_conversar(self):
+        self.grava_central(ia=["correria.claude", "correria.gemini"])
+        self.store.settings.update(ai_search="", ai_chat="correria.claude")
+        self.assertEqual(S.busca_ia(), "correria.claude", "vazia: a de conversar")
+        self.store.settings.update(ai_search="correria.gemini")
+        self.assertEqual(S.busca_ia(), "correria.gemini", "a de pesquisar manda")
+        self.store.settings.update(ai_search="ai_task.google_ai_task", ai_chat="correria.claude")
+        self.assertEqual((S.busca_ia(), S.busca_info()["ia"]), ("", "correria.gemini"), "uma do Home Assistant: o padrão da central")
+        self.store.settings["busca_ia"] = "correria.claude"
+        self.assertEqual(S.busca_ia(), "", "o busca_ia de antes não vale mais")
 
     def corpo(self):
         return json.loads(self.fake.pedidos[-1]["corpo"])
 
     def test_o_correria_antigo_como_antes(self):
-        self.store.settings["busca_ia"] = "correria.claude"
+        self.store.settings["ai_search"] = "correria.claude"
         info = S.busca_info()
         self.assertEqual((info["ias"], info["ia"], info["ia_saiu"]), ([], "", ""), "sem a lista: sem a escolha")
         self.resposta_central()
@@ -378,14 +391,14 @@ class AIADaBusca(Base):
         self.resposta_central()
         S.buscar_manual(self.it)
         self.assertNotIn("ia", self.corpo(), "sem escolha, sem o ia")
-        S.aplicar_ajustes({"busca_ia": "correria.claude"})
+        S.aplicar_ajustes({"ai_search": "correria.claude"})
         self.assertEqual(S.busca_info()["ia"], "correria.claude")
         self.resposta_central(out={"texto": json.dumps(DADOS), "dados": DADOS, "fontes": FONTES, "modelo": "claude-de-teste"})
         out = S.buscar_manual(self.it, de_novo=True)
         self.assertEqual((self.corpo()["ia"], out["ia"], out["r"]["manual"]["url"]), ("correria.claude", "correria.claude", MANUAL))
         self.assertEqual(S.usage_summary()["today"]["entities"], {"Gemini pelo CorrerIA": 1, "Claude pelo CorrerIA": 1}, "no Uso da IA")
         # só o Claude na lista e nada escolhido: o padrão é ele, sem o ia
-        S.aplicar_ajustes({"busca_ia": ""})
+        S.aplicar_ajustes({"ai_search": ""})
         self.grava_central(ia=["correria.claude"])
         self.assertEqual(S.busca_info()["ia"], "correria.claude")
         self.resposta_central()
@@ -394,7 +407,7 @@ class AIADaBusca(Base):
 
     def test_a_escolhida_que_saiu(self):
         self.grava_central(ia=["correria.claude"])
-        S.aplicar_ajustes({"busca_ia": "correria.gemini"})
+        S.aplicar_ajustes({"ai_search": "correria.gemini"})
         saiu = "O Gemini pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
         info = S.busca_info()
         self.assertEqual((info["ia"], info["ia_saiu"], [x["id"] for x in info["ias"]]), ("correria.gemini", saiu, ["correria.claude"]),
@@ -852,12 +865,34 @@ class NaTela(UnitBase):
                       'API.post("api/recall/notify-test", { who: "eu" })', 'data-act="item-manual-guardar"', "Guardar o link do manual",
                       "const buscaOn = () => aiOn() && !!S.busca && S.busca.modo !== \"desligado\";", 'manual: "Manual e recall"',
                       'if (!cons && buscaOn()) { body.brand = F.brand.trim(); body.model = F.model.trim(); }',
-                      "Pelo Gemini com a busca do Google", "Pelo Claude com a busca na web",  # 1.188.0: a IA da busca
-                      'IA da busca</label><select id="busca-ia" class="select" data-input="busca-ia">', 'API.put("api/settings", { busca_ia: t.value })'):
+                      "Pelo Gemini com a busca do Google", "Pelo Claude com a busca na web"):
             self.assertIn(parte, self.js, parte)
         self.assertNotIn("api/manual/guardar\", { item: it.id, url: m.url, titulo: m.titulo, auto", self.js)
-        for fora in ("Chave própria", "aistudio.google.com/apikey", "api/busca/chave", "recall_mensal", "Conferir recalls todo mês"):
+        for fora in ("Chave própria", "aistudio.google.com/apikey", "api/busca/chave", "recall_mensal", "Conferir recalls todo mês",
+                     "IA da busca", 'data-input="busca-ia"', "busca_ia: t.value", "Limpar manuais e recalls"):  # 1.190.0
             self.assertNotIn(fora, self.js, fora)
+
+
+
+class LimparUmaParte(unittest.TestCase):
+    """1.190.0 (o dono: «a aba é de manuais mas o botão mostra limpar manuais e recalls, wtf? mesma coisa na aba recalls»)."""
+
+    def test_limpar_so_os_manuais_ou_so_os_recalls(self):
+        agora = datetime(2026, 12, 16, 10, 0)
+        est = {}
+        B.guardar(est, "k", {"manual": {"url": "https://exemplo.com/m.pdf"}, "recall": {"ha": True, "resumo": "Bateria"}}, "", agora)
+        self.assertFalse(B.falta(est, "k", agora))
+        B.limpar_parte(est["cache"]["k"], "manual")
+        e = est["cache"]["k"]
+        self.assertEqual((e["r"]["manual"], e["r"]["recall"]["resumo"], e["limpo"]), (None, "Bateria", ["manual"]), "o recall fica")
+        self.assertTrue(B.falta(est, "k", agora), "volta para os que faltam")
+        B.limpar_parte(e, "recall")
+        B.limpar_parte(e, "outra")
+        self.assertEqual((e["r"]["recall"], e["limpo"]), ({}, ["manual", "recall"]))
+        B.limpar_parte(None, "manual")
+        B.guardar(est, "k", {"manual": None, "recall": {}}, "", agora)
+        self.assertNotIn("limpo", est["cache"]["k"], "a busca de novo traz as duas")
+        self.assertTrue(B.falta(est, "outra", agora), "sem resposta")
 
 
 if __name__ == "__main__":

@@ -4,9 +4,9 @@ correria ou não usa"; "troca o recalls todo mes pelo nosso outro padrão de con
 busca com fonte (sem a Chave própria; sem a central do CorrerIA, desligada e com o que fazer) e o Conferir recalls sozinho
 como as Novidades: Horário e A cada lado a lado, o Até, Avisar no celular, Quem recebe e Testar no meu celular. A central
 do CorrerIA e o Home Assistant são de mentira (sem rede); a geladeira e as pessoas são inventadas. 1.188.0 (o dono: «Sim,
-Claude ou Gemini»): com o buscar.ia do CorrerIA, a IA da busca embaixo da chave (o Claude ou o Gemini pelo CorrerIA), o
-pedido com o "ia" e a ficha dizendo quem buscou; a escolhida que saiu fica na caixa só com o nome; com o CorrerIA antigo,
-sem a escolha e sem o "ia"; o título sem «(Gemini)»."""
+Claude ou Gemini»): com o buscar.ia do CorrerIA, o pedido com o "ia" e a ficha dizendo quem buscou; com o CorrerIA antigo,
+sem o "ia"; o título sem «(Gemini)». 1.190.0: a busca usa a IA Para pesquisar na internet (a caixa do cartão saiu); a
+escolhida que saiu da lista da busca: a frase da chave diz por quê."""
 import json
 import os
 import tempfile
@@ -175,62 +175,56 @@ async def body(r, p):
             privado = " ".join(PEDIDOS)
             r.check("Geladeira" not in privado and "Cozinha" not in privado and "Ana" not in privado, "o pedido sem o nome do item, o cômodo nem quem usa")
         await ctx.close()
-    # -- 1.188.0: o CorrerIA com o buscar.ia: a IA da busca embaixo da chave
+    # -- 1.188.0: o CorrerIA com o buscar.ia (o Claude ou o Gemini). 1.190.0 (o dono: «pq voce nao tirou ainda a ia da busca
+    # aqui do recall? para considerar o padrão?»): sem a caixa no cartão; a busca usa a IA Para pesquisar na internet
     def grava_central(ias):
         with open(central, "w", encoding="utf-8") as f:
             json.dump({"versao": 1, "url": url, "ip_url": None, "buscar": {"modelo": "gemini-2.5-flash", "rota": "/api/central/buscar", "ia": ias}}, f)
     grava_central(["correria.claude", "correria.gemini"])
+    frase = "A ficha de um item com marca e modelo mostra o manual e os recalls."
     for aparelho, tema in (("c390", "dark"), ("estreito", "light")):
         ctx, pg = await r.page(b, aparelho, tema, accent="azul")
         await r.open(pg, "#/config/integracoes", ".more-tabs")
         card = pg.locator("#p-busca")
-        sel = card.locator('[data-input="busca-ia"]')
-        await sel.scroll_into_view_if_needed()
-        r.eq(await sel.evaluate("s => [...s.options].map(o => [o.value, o.textContent.trim()])"),
-             [["correria.claude", "Claude pelo CorrerIA"], ["correria.gemini", "Gemini pelo CorrerIA"]], f"{aparelho}: a IA da busca, com o nome das caixas da IA")
-        r.eq(await sel.input_value(), "correria.gemini", f"{aparelho}: sem escolha, o padrão da central")
-        r.eq(await pg.evaluate(SUB), [["busca-on", True]], f"{aparelho}: num quadro recuado embaixo de Usar a busca com fonte")
+        await card.scroll_into_view_if_needed()
+        r.eq((await card.locator('[data-input="busca-ia"], .busca-ia').count(), "IA da busca" in txt(await card.text_content())), (0, False),
+             f"{aparelho}: sem a caixa da IA da busca")
+        r.eq(txt(await card.locator("li:has([data-input=busca-on]) .ot > span").text_content()), frase, f"{aparelho}: a frase da chave")
         r.check(await pg.evaluate(OVERFLOW), f"{aparelho}: sem rolagem para o lado")
         await r.shot(pg, f"manual-ia-{aparelho}")
         await ctx.close()
     ctx, pg = await r.page(b, "c390", "dark", accent="azul")
-    await r.open(pg, "#/config/integracoes", ".more-tabs")
-    card = pg.locator("#p-busca")
-    await card.locator('[data-input="busca-ia"]').scroll_into_view_if_needed()
-    await pg.select_option('[data-input="busca-ia"]', "correria.claude")
-    await pg.locator(".toast", has_text="IA da busca atualizada").wait_for(timeout=5000)
-    r.eq(r.api("GET", "api/settings").get("busca_ia"), "correria.claude", "a escolha fica nos ajustes do servidor")
-    # a ficha: a busca de novo vai pelo Claude e diz quem buscou
+    r.api("PUT", "/api/settings", {"ai_search": "correria.claude"})
+    # a ficha: a busca de novo vai pela IA Para pesquisar na internet (o Claude) e diz quem buscou
     await r.open(pg, f"#/i/{gel['id']}", "dialog.sheet h1")
     sec = pg.locator('[data-slot="item-manual"]')
     await sec.locator(".news-foot").wait_for(timeout=8000)
     antes = len(PEDIDOS)
     await sec.locator('[data-act="item-manual"][data-novo]').click()
     await pg.wait_for_function("() => (document.querySelector('[data-slot=item-manual] .news-foot') || {}).textContent?.startsWith('Pelo Claude')", timeout=8000)
-    r.eq((len(PEDIDOS) - antes, json.loads(PEDIDOS[-1]).get("ia")), (1, "correria.claude"), "o pedido leva o ia escolhido")
+    r.eq((len(PEDIDOS) - antes, json.loads(PEDIDOS[-1]).get("ia")), (1, "correria.claude"), "o pedido leva a IA de pesquisar")
     r.check(txt(await sec.locator(".news-foot").text_content()).startswith("Pelo Claude com a busca na web, "), "a ficha diz que foi o Claude")
     await sec.scroll_into_view_if_needed()
     await r.shot(pg, "manual-ficha-claude")
     await pg.go_back()
     await pg.wait_for_timeout(300)
-    # a escolhida saiu da lista: fica na caixa, só com o nome, e o porquê embaixo; nada vai
+    # a de pesquisar saiu da lista da busca: a frase da chave diz por quê; nada vai
     grava_central(["correria.gemini"])
     await r.open(pg, "#/config/integracoes", ".more-tabs")
-    sel = card.locator('[data-input="busca-ia"]')
-    await sel.scroll_into_view_if_needed()
-    r.eq(await sel.evaluate("s => [s.value, s.options[s.selectedIndex].textContent.trim(), s.options.length]"), ["correria.claude", "Claude pelo CorrerIA", 2],
-         "a escolhida que saiu fica na caixa, só com o nome")
+    card = pg.locator("#p-busca")
+    await card.scroll_into_view_if_needed()
     saiu = "O Claude pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
-    r.eq(txt(await card.locator(".busca-ia .help").text_content()), saiu, "o porquê embaixo da caixa")
+    span = card.locator("li:has([data-input=busca-on]) .ot > span")
+    r.eq((txt(await span.text_content()), await span.get_attribute("class")), (saiu, "motivo"), "o porquê embaixo da chave")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "manual-ia-saiu")
     antes = len(PEDIDOS)
     st, _, out = r.app.request("POST", "api/manual", {"item": gel["id"], "de_novo": True})
     r.eq((st, out.get("error"), len(PEDIDOS)), (409, saiu, antes), "a busca recusa, sem outra IA no lugar")
-    # só uma IA na lista e nada escolhido: sem a caixa
-    r.api("PUT", "/api/settings", {"busca_ia": ""})
+    # sem a de pesquisar nem a de conversar pelo CorrerIA: a busca vai pelo padrão da central
+    r.api("PUT", "/api/settings", {"ai_search": ""})
     await r.open(pg, "#/config/integracoes", ".more-tabs")
-    r.eq(await card.locator('[data-input="busca-ia"]').count(), 0, "uma IA só: sem a caixa")
+    r.eq(txt(await card.locator("li:has([data-input=busca-on]) .ot > span").text_content()), frase, "sem a escolhida que saiu, a frase de sempre")
     await ctx.close()
     # sem a central do CorrerIA: a chave desligada, sem tocar, e a frase diz o que fazer
     for correria, buscar, motivo in ((False, True, "Ligue o Usar com o CorrerIA, aqui em Integrações."),

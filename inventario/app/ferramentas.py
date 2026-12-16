@@ -109,7 +109,7 @@ def _d_indicadores(on) -> str:
     o_que = _e([x for x, k in (("os consumíveis que já acabaram e os que acabam nos próximos 14 dias, quantos foram comprados este "
                                 "mês (contra a média), os amados e os odiados (e os odiados ainda em uso)", "consumiveis"),
                                ("as garantias que acabam nos próximos 30 e 90 dias", "garantia"),
-                               ("os itens da casa de R$ 1 mil ou mais sem foto ou nota fiscal", "areas"),
+                               ("os itens da casa de R$ 1 mil ou mais sem foto", "areas"),
                                ("o valor dos bens hoje e quanto eles perdem nos próximos 12 meses (a depreciação do GerencIA)", "valor_hoje"),
                                ("os itens com recall aberto (recalls, a conferência de recall pela busca com fonte)", "recalls"))
                 if on[k]])

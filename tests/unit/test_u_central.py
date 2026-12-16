@@ -138,14 +138,11 @@ class Caixas(ComCorreria):
                              "o Home Assistant fora: as do CorrerIA continuam na caixa")
 
     def test_o_que_cada_caixa_aceita(self):
-        # 1.188.0: também a de pesquisar (pelo CorrerIA que pesquisa) e a da busca com fonte (busca_ia)
+        # 1.188.0: também a de pesquisar (pelo CorrerIA que pesquisa); 1.190.0: o busca_ia saiu (a busca usa a de pesquisar)
         S.aplicar_ajustes({"ai_chat": "correria.claude", "ai_entity": "correria.gemini", "ai_search": "correria.claude", "busca_ia": "correria.gemini"})
-        self.assertEqual([self.store.settings[k] for k in ("ai_chat", "ai_entity", "ai_search", "busca_ia")],
-                         ["correria.claude", "correria.gemini", "correria.claude", "correria.gemini"])
-        S.aplicar_ajustes({"busca_ia": ""})
-        self.assertEqual(self.store.settings["busca_ia"], "", "vazia: o padrão da central")
-        for k, v in (("ai_search", "correria.outra"), ("ai_chat", "correria.outra"), ("ai_entity", "correria.claude.x"), ("busca_ia", "ai_task.google_ai_task"),
-                     ("busca_ia", "conversation.google_generative_ai")):
+        self.assertEqual([self.store.settings[k] for k in ("ai_chat", "ai_entity", "ai_search")], ["correria.claude", "correria.gemini", "correria.claude"])
+        self.assertNotIn("busca_ia", self.store.settings, "não grava mais")
+        for k, v in (("ai_search", "correria.outra"), ("ai_chat", "correria.outra"), ("ai_entity", "correria.claude.x")):
             self.assertApiError(400, S.aplicar_ajustes, {k: v}, msg_part="Entidade de IA inválida")
 
     def test_a_escolhida_que_saiu_nunca_vira_outra(self):

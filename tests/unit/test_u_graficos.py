@@ -2,7 +2,7 @@
 todas»): as contas do graficos.py (o que acaba e quando, as garantias vencendo, os amados × odiados e a depreciação dos bens),
 cada uma com a frase do sinal; o PDF com os mesmos; a ferramenta indicadores do CorrerIA (só o que está ligado, o mensal do
 log, o graficos compacto); o log de cada mês. 1.182.0: as garantias de 30 dias, o consumo do mês contra a média e o mensal
-dos 12 meses tirado das datas dos itens (o log só para o que não tem data). 1.185.0: os valiosos sem foto ou nota. Casa e
+dos 12 meses tirado das datas dos itens (o log só para o que não tem data). 1.185.0: os valiosos sem foto ou nota; 1.190.0: só sem foto, e sem o Amados × odiados. Casa e
 nomes inventados."""
 import json
 import os
@@ -89,7 +89,8 @@ class Garantias(unittest.TestCase):
 
 
 class Valiosos(unittest.TestCase):
-    """1.185.0 (o dono: o gráfico «valiosos sem foto ou nota»): os de R$ 1 mil ou mais sem foto ou sem anexo."""
+    """1.185.0 (o dono: o gráfico «valiosos sem foto ou nota»): os de R$ 1 mil ou mais sem foto ou sem anexo. 1.190.0 (o dono:
+    «aqui deve ser valiosos sem foto, esquece esse de NOTA»): só a foto conta; o anexo não muda nada."""
     NOTA = [{"file": "b" * 24 + ".pdf", "nome": "Nota.pdf"}]
     ITENS = [{"id": "tv", "name": "TV da sala", "value": 3500, "photos": ["tv.jpg"]},
              {"id": "note", "name": "Notebook da Ana", "value": 4200, "anexos": NOTA},
@@ -98,29 +99,23 @@ class Valiosos(unittest.TestCase):
              {"id": "mesa", "name": "Mesa", "value": 1000, "photos": ["mesa.jpg"], "anexos": NOTA},
              {"id": "abajur", "name": "Abajur", "value": 300}]
 
-    def v(self, its, nota=True):
-        return G.valiosos(its, lambda it: it["value"], nota, lambda it: "Sala")
+    def v(self, its):
+        return G.valiosos(its, lambda it: it["value"], lambda it: "Sala")
 
-    def test_o_mais_caro_primeiro_com_o_que_falta(self):
+    def test_o_mais_caro_primeiro_so_os_sem_foto(self):
         v = self.v(self.ITENS)
-        self.assertEqual([(x["nome"], x["v"], x["falta"], x["sala"]) for x in v["linhas"]],
-                         [("Notebook da Ana", 4200, "sem foto", "Sala"), ("TV da sala", 3500, "sem nota", "Sala"),
-                          ("Bicicleta do Beto", 1500, "sem foto e nota", "Sala")])
-        self.assertEqual((v["total"], v["soma"], v["sinal"]), (5, 9200, "ruim"), "a de R$ 1 mil conta; o abajur, não")
-        self.assertEqual(v["frase"], "3 itens de R$ 1 mil ou mais estão sem foto ou nota, R$ 9.200 ao todo; o mais caro, Notebook da Ana.")
-        self.assertEqual(G.titulo_valiosos(v), "Valiosos sem foto ou nota")
-        # sem os Anexos, só a foto conta
-        v = self.v(self.ITENS, nota=False)
-        self.assertEqual([(x["nome"], x["falta"]) for x in v["linhas"]], [("Notebook da Ana", "sem foto"), ("Bicicleta do Beto", "sem foto")])
+        self.assertEqual(v["linhas"], [{"id": "note", "nome": "Notebook da Ana", "v": 4200, "sala": "Sala"},
+                                       {"id": "bici", "nome": "Bicicleta do Beto", "v": 1500, "sala": "Sala"}],
+                         "a TV com foto e sem anexo fica de fora; o Notebook com anexo e sem foto, dentro")
+        self.assertEqual((v["total"], v["soma"], v["sinal"]), (5, 5700, "ruim"), "a de R$ 1 mil conta; o abajur, não")
         self.assertEqual(v["frase"], "2 itens de R$ 1 mil ou mais estão sem foto, R$ 5.700 ao todo; o mais caro, Notebook da Ana.")
-        self.assertEqual(G.titulo_valiosos(v), "Valiosos sem foto")
 
     def test_um_todos_em_dia_e_nenhum_valioso(self):
-        self.assertEqual(self.v(self.ITENS[:1])["frase"], "TV da sala, de R$ 3.500, está sem nota.")
+        self.assertEqual(self.v(self.ITENS[1:2])["frase"], "Notebook da Ana, de R$ 4.200, está sem foto.")
         ok = self.v(self.ITENS[3:4])
-        self.assertEqual((ok["linhas"], ok["frase"], ok["sinal"]), ([], "O item de R$ 1 mil ou mais tem foto e nota.", "bom"))
-        self.assertEqual(self.v(self.ITENS[3:5])["frase"], "Os 2 itens de R$ 1 mil ou mais têm foto e nota.")
-        self.assertEqual(self.v(self.ITENS[:1], nota=False)["frase"], "O item de R$ 1 mil ou mais tem foto.")
+        self.assertEqual((ok["linhas"], ok["frase"], ok["sinal"]), ([], "O item de R$ 1 mil ou mais tem foto.", "bom"))
+        self.assertEqual(self.v(self.ITENS[3:5])["frase"], "Os 2 itens de R$ 1 mil ou mais têm foto.")
+        self.assertEqual(self.v(self.ITENS[:1])["frase"], "O item de R$ 1 mil ou mais tem foto.", "com foto e sem nota: em dia")
         self.assertIsNone(self.v(self.ITENS[5:]), "nenhum de R$ 1 mil ou mais: sem o gráfico")
         self.assertIsNone(self.v([]))
 
@@ -201,16 +196,16 @@ def ctx_cheio():
                  [], [{"tipo": "marca", "nome": "Marca Azul"}], Gostos.CATS)
     d = G.depreciacao([{"id": "carro", "cat": "veiculos", "value": 50000, "valueAt": "2025-01-09"}], lambda it: 10, HOJE, S.valor_hoje)
     c = G.consumo([cons("Sabão Sol", durAt="2026-12-02"), cons("Café", durAt="2026-12-08"), cons("Sal", durAt="2026-10-01")], HOJE)
-    v = G.valiosos(Valiosos.ITENS, lambda it: it["value"], True, lambda it: "Sala")
+    v = G.valiosos(Valiosos.ITENS, lambda it: it["value"], lambda it: "Sala")
     return {"acaba": a, "garantias": g, "valiosos": v, "gostos": s, "deprec": d, "consumo": c}
 
 
 class Pdf(unittest.TestCase):
     def test_o_pdf_com_os_graficos_novos(self):
         novos = G.para_pdf(ctx_cheio())
-        self.assertEqual([g["titulo"] for g in novos], ["O que acaba e quando", "Garantias vencendo", "Valiosos sem foto ou nota", "Amados × odiados",
-                                                    "Depreciação dos bens"])
-        self.assertEqual(novos[2]["linhas"][0], {"nome": "Notebook da Ana", "sub": "Sala", "v": 4200, "pv": "sem foto"})
+        self.assertEqual([g["titulo"] for g in novos], ["O que acaba e quando", "Garantias vencendo", "Valiosos sem foto", "Depreciação dos bens"],
+                         "1.190.0: sem o Amados × odiados")
+        self.assertEqual(novos[2]["linhas"][0], {"nome": "Notebook da Ana", "sub": "Sala", "v": 4200, "pv": ""})
         self.assertEqual(novos[0]["linhas"][0], {"nome": "Já acabou", "sub": "Pilhas", "v": 1})
         self.assertEqual({k: novos[1]["linhas"][1][k] for k in ("nome", "sub", "txt", "pv")}, {"nome": "TV da sala", "sub": "com anexo", "txt": "08/01", "pv": "30 dias"})
         self.assertEqual(novos[1]["linhas"][0]["pv"], "hoje")
@@ -219,7 +214,7 @@ class Pdf(unittest.TestCase):
         d = relatorio.dados(rooms, items, {"moveis": "Móveis"}, novos=novos,
                             consumiveis=[{"id": "c1", "room": "cons", "seq": 1, "name": "Sabonete", "cat": "c-higiene", "dur": 30}],
                             cons_room={"id": "cons", "name": "Consumíveis", "code": "CON", "kind": "consumiveis"}, cons_cats={"c-higiene": "Higiene"})
-        self.assertEqual([g["titulo"] for g in d["graficos"]][:5], [g["titulo"] for g in novos], "no começo")
+        self.assertEqual([g["titulo"] for g in d["graficos"]][:4], [g["titulo"] for g in novos], "no começo")
         self.assertNotIn("Consumíveis", [g["titulo"] for g in d["graficos"]], "o Consumíveis por categoria saiu (só contava)")
         for g in novos:
             self.assertGreater(relatorio.altura(g), 34 + 12, g["titulo"])
@@ -227,8 +222,10 @@ class Pdf(unittest.TestCase):
         raw = relatorio.gerar_pdf(d)
         txt = b"\n".join(zlib.decompress(m.group(1)) for m in re.finditer(rb"stream\n(.*?)\nendstream", raw, re.S))
         for t in (b"O que acaba e quando", b"Garantias vencendo", b"Deprecia", b"hora de comprar de novo", b"com anexo", b"hoje",
-                  b"1 amado", b"previs", b"Valiosos sem foto ou nota", b"sem foto e nota"):
+                  b"previs", b"Valiosos sem foto"):
             self.assertIn(t, txt, t)
+        for t in (b"amado", b"odiado", b"sem nota", b"ou nota"):
+            self.assertNotIn(t, txt, t)
         self.assertIn(b"0.702 0.149 0.118 rg", txt, "a frase ruim em vermelho")
         self.assertEqual(relatorio.icone_de("Garantias vencendo", relatorio.IC_GRAFICO), relatorio.ICONES["receipt"])
         self.assertEqual(relatorio.icone_de("Valiosos sem foto", relatorio.IC_GRAFICO), relatorio.ICONES["image"], "o da tela")
@@ -248,11 +245,12 @@ class Indicadores(unittest.TestCase):
         self.assertEqual((out["app"], out["em"]), ("inventario", "2026-12-09"))
         ids = {x["id"]: x for x in out["itens"]}
         self.assertEqual(list(ids), ["consumiveis_acabaram", "acabam_14_dias", "consumo_mes", "garantias_30_dias", "garantias_90_dias",
-                                     "valiosos_sem_foto_ou_nota", "odiados_em_uso", "amados", "odiados", "bens_valor_hoje", "bens_12_meses"])
-        self.assertEqual({k: ids["valiosos_sem_foto_ou_nota"][k] for k in ("titulo", "valor", "unidade", "sinal", "detalhe")},
-                         {"titulo": "Itens de R$ 1 mil ou mais sem foto ou nota", "valor": 3, "unidade": "itens", "sinal": "ruim",
-                          "detalhe": "Notebook da Ana, TV da sala, Bicicleta do Beto"})
-        tudo_ok = G.itens({"valiosos": G.valiosos(Valiosos.ITENS[3:5], lambda it: it["value"], False)})[0]
+                                     "valiosos_sem_foto", "odiados_em_uso", "amados", "odiados", "bens_valor_hoje", "bens_12_meses"],
+                         "1.190.0: os números dos amados e odiados ficam (só o gráfico saiu)")
+        self.assertEqual({k: ids["valiosos_sem_foto"][k] for k in ("titulo", "valor", "unidade", "sinal", "detalhe")},
+                         {"titulo": "Itens de R$ 1 mil ou mais sem foto", "valor": 2, "unidade": "itens", "sinal": "ruim",
+                          "detalhe": "Notebook da Ana, Bicicleta do Beto"})
+        tudo_ok = G.itens({"valiosos": G.valiosos(Valiosos.ITENS[3:5], lambda it: it["value"])})[0]
         self.assertEqual((tudo_ok["titulo"], tudo_ok["valor"], tudo_ok["sinal"], tudo_ok["detalhe"]),
                          ("Itens de R$ 1 mil ou mais sem foto", 0, "bom", "os 2 têm foto"))
         self.assertEqual((ids["acabam_14_dias"]["valor"], ids["acabam_14_dias"]["detalhe"], ids["acabam_14_dias"]["sinal"]), (2, "Sabonete, Detergente", "ruim"))
@@ -278,8 +276,8 @@ class Indicadores(unittest.TestCase):
         self.assertEqual(ids["consumo_mes"]["detalhe"], "Café, Sabão Sol; ainda sem a média dos meses de antes")
         self.assertNotIn("graficos", out)
         out = G.indicadores(ctx, HOJE, None, True)
-        self.assertEqual([g["id"] for g in out["graficos"]], ["o_que_acaba", "garantias_vencendo", "valiosos_sem_foto_ou_nota", "amados_odiados", "depreciacao"])
-        self.assertEqual(out["graficos"][2]["serie"][0], {"rotulo": "Notebook da Ana", "v": 4200, "falta": "sem foto"})
+        self.assertEqual([g["id"] for g in out["graficos"]], ["o_que_acaba", "garantias_vencendo", "valiosos_sem_foto", "depreciacao"])
+        self.assertEqual(out["graficos"][2]["serie"][0], {"rotulo": "Notebook da Ana", "v": 4200})
         self.assertTrue(all(len(g["serie"]) <= 24 and g["frase"] and g["pergunta"] for g in out["graficos"]))
         self.assertLess(len(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode()), 6000, "pequeno")
         self.assertEqual(len(out["mensal"]), 12, "sem o log, o mensal sai das datas")
@@ -347,12 +345,12 @@ class NoServidor(UnitBase):
         self.assertEqual(c["garantias"]["linhas"][0]["dias"], 27)
         self.assertEqual(c["gostos"]["em_uso"], ["Pilhas"])
         self.assertIsNone(c["deprec"], "sem o Valor de hoje")
-        self.assertEqual([(x["id"], x["falta"], x["sala"]) for x in c["valiosos"]["linhas"]],
-                         [("qua-005", "sem foto", "Quarto"), ("coz-007", "sem foto", "Cozinha"), ("qua-006", "sem foto", "Quarto")],
-                         "só os itens da casa (o carro dos bens fica de fora); sem os Anexos, só a foto")
+        self.assertEqual([(x["id"], x["sala"]) for x in c["valiosos"]["linhas"]],
+                         [("qua-005", "Quarto"), ("coz-007", "Cozinha"), ("qua-006", "Quarto")],
+                         "só os itens da casa (o carro dos bens fica de fora), os sem foto")
         S.STORE.settings["anexos"] = True
         v = S.graficos_ctx()["valiosos"]
-        self.assertEqual((v["com_nota"], len(v["linhas"]), v["total"]), (True, 11, 11), "com os Anexos, os sem anexo também")
+        self.assertEqual((v["linhas"], v["total"]), (c["valiosos"]["linhas"], 11), "1.190.0: com os Anexos, a mesma lista (só a foto conta)")
         self.taxas()
         self.assertEqual(S.graficos_ctx()["deprec"]["n"], 1)
         self.assertEqual(c["consumo"], {"n": 1, "nomes": ["Sabão Sol"]}, "comprado no mês de hoje (novembro)")
@@ -375,7 +373,9 @@ class NoServidor(UnitBase):
         self.assertNotIn("graficos", json.loads(F.chamar(S, "indicadores", {"graficos": "sim"}, None, "CorrerIA")), "só com true")
         S.STORE.settings.update(consumiveis=False, garantia=False)
         self.assertIn("indicadores", {f["nome"] for f in F.lista(S)}, "1.185.0: os itens da casa bastam (os valiosos)")
-        self.assertIn("sem foto ou nota", next(f for f in F.lista(S) if f["nome"] == "indicadores")["descricao"])
+        d = next(f for f in F.lista(S) if f["nome"] == "indicadores")["descricao"]
+        self.assertIn("R$ 1 mil ou mais sem foto", d)
+        self.assertNotIn("nota", d, "1.190.0: sem a nota")
         S.STORE.settings["itens"] = False
         self.assertNotIn("indicadores", {f["nome"] for f in F.lista(S)}, "nada ligado: sai da lista")
         with self.assertRaises(F.ErroFerramenta) as e:
