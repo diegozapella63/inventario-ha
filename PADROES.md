@@ -127,10 +127,17 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   cômodo; numa categoria, num grupo ou num filtro, o que está escolhido nele; num bloco, o bloco. A pessoa ainda pode
   trocar. Fora de uma tela assim, abre como sempre. O texto da tela vazia diz o botão que está à vista (no computador
   não há o + embaixo).
+- **O Adicionar do alto se chama Adicionar** (o dono: "em todos os apps o botão de adicionar lá do topo não pode ficar
+  sendo renomeado, deve sempre se chamar Adicionar"): o texto à vista é sempre **Adicionar**, em toda tela; o que ele cria
+  muda com a tela (a regra de cima), e só o nome para o leitor de tela diz o quê («Adicionar: nova lista»; o `title`, «Nova
+  lista»). Abrindo o menu de tipos, os dois dizem «Adicionar». Os botões dentro da tela (o **Nova <coisa>** do fim da
+  lista, o da tela vazia, o de uma seção da ficha) continuam com o nome do que criam. O modelo é o `botaoAdicionar` do
+  CorrerIA.
 - **Mais** é um menu: as funções do app (cada uma com a sua tela), depois **Configurações** (o ícone de ajustes, não a
   engrenagem) e por último **Sobre**. É um cartão com uma linha por tela: o ícone num quadrado, o nome, uma linha do que é
   e a seta; embaixo do cartão, o nome do app, a versão e o que ele é (a linha dele no Sobre), nada técnico (o dono:
-  "Coloca a versão e objetivo e não coisas técnicas"); nas Configurações, nada embaixo. Os relatórios se chamam
+  "Coloca a versão e objetivo e não coisas técnicas"); no nome, o «IA» na cor do app, como na marca do alto (o dono: "O
+  nome resolvia lá embaixo deve ficar com ia colorido igual o correria, vale para todos os apps"); nas Configurações, nada embaixo. Os relatórios se chamam
   **Relatório de/do …**. No computador, com a barra lateral à vista, o Mais não repete as telas que já estão nela (o
   dono: "se as opções aparecem na barra lateral na tela, não faz sentido aparecer no mais, ajustar isto em todos os
   apps"): os Gráficos, o Relatório ou as Rondas saem do Mais e ficam só na barra; no celular, o Mais tem tudo.
@@ -391,6 +398,13 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   neles) tem a alça (`grip-vertical`) na linha; segurar a alça e arrastar leva a linha, os outros abrem espaço, e soltar
   grava a ordem nova. Vale no dedo e no mouse (pelo ponteiro). Nunca botões de subir, descer ou levar para o alto. O
   modelo é o dos itens de uma lista do ResolvIA (o `_dragStart`).
+- **Ordem dos cartões** (o dono: "em todos os apps na parte de gráficos ter a opção de ordem dos cards"; "Tem que ficar na
+  aba no botão lá debaixo"; "No resolvia também opção de inativar um card"; "E em todos os apps onde fizemos a ordem dos
+  cards também deve ter o botão voltar ao original, o mesmo do resolvia"): o Agora e os Gráficos têm o botão **Ordem dos
+  cartões** no fim da aba, nunca nas Configurações. Ele abre a janela com uma linha por cartão: o ícone, o nome, a alça
+  para arrastar e a chave **Mostrar**. Desligado, o cartão sai da aba e fica na janela, apagado. No fim da janela, sempre à
+  vista, **Voltar à ordem de sempre**: volta só a ordem e, na ordem de sempre, fica apagado. O Relatório e o PDF seguem a
+  ordem de sempre. O modelo é o do ResolvIA (o `_renderOrderSheet`).
 - Escolhas curtas (categoria, cômodo, quem, onde, a cor) são botões direto na tela, não uma caixa de seleção.
 - **Escolhas em botões** (o dono, com o print do O placar fecha: "colocar os botões no modelo padrão, isso tem que estar no
   nosso padroes.md, esse jeito sem borda não fica bom"; à pergunta, "Em todo lugar"): toda escolha em botões (as dos
