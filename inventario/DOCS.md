@@ -389,7 +389,7 @@ Num bem do tipo **Veículo**, o editor tem o campo **Tabela FIPE**: escreva o c�
 
 **Aba nova pela barra lateral**: no computador, o botão do meio do mouse (ou Ctrl + clique) numa linha da barra lateral abre aquela tela numa aba nova do navegador, dentro do Home Assistant.
 
-**Pôr à venda com percentual**: na janela Pôr à venda, o **Preço de venda** já vem com o valor do item (o de hoje, com o Valor de hoje ligado); você pode trocar ou apagar (sem preço, continua à venda). O Percentual sobre o valor (−30% a +30%, ou outro) calcula o preço de venda a partir do valor do item. Em Buscar › Selecionar, o **Pôr à venda** põe vários itens de uma vez, cada um com o preço pelo seu valor.
+**Pôr à venda com percentual e preço de mercado**: na janela Pôr à venda, o **Preço de venda** já vem com o valor do item (o de hoje, com o Valor de hoje ligado); você pode trocar ou apagar (sem preço, continua à venda). O Percentual sobre o valor (−30% a +30%, ou outro) calcula o preço de venda a partir do valor do item. Com o **SerpApi** (Preço de mercado) ou a **IA** ligados, a seção **Preço de mercado** na própria janela mostra o último preço pesquisado ou tem o botão **Buscar preço de mercado** (e **Usar este preço** para preencher o campo de venda na hora). Em Buscar › Selecionar, o **Pôr à venda** põe vários itens de uma vez, cada um com o preço pelo seu valor.
 
 ## Manual e recall
 
@@ -410,6 +410,16 @@ A busca é feita pelo CorrerIA, com o Gemini e a busca do Google (ou com o Claud
 **Conferir recalls sozinho** (no mesmo cartão, desligado de início), como o **Conferir sozinho** das Novidades: escolha o **Horário** e **A cada** (7, 15 ou 30 dias) e, embaixo, **Até** quantos itens por mês (5, 10, 20 ou 50 buscas). No horário, a cada tantos dias, o app confere os itens com marca e modelo ainda não conferidos ou com a resposta mais velha que o intervalo, um por marca e modelo, sem passar do limite do mês. O CorrerIA recebe quantos itens têm recall aberto (`recalls` nos Indicadores) e o recall aparece no cartão **Recalls** de Gráficos.
 
 **Avisar no celular** (embaixo do Conferir recalls sozinho): quando a conferência acha um recall novo, quem está em **Quem recebe** (um botão por pessoa da casa; de início, quem ligou) recebe um aviso com o nome do item e o resumo do recall; tocar abre a ficha do item. O mesmo recall nunca avisa duas vezes, nem o que você já viu na ficha. Se as Novidades e a conferência acharem recall no mesmo item, o aviso vem uma vez só (vale por 90 dias). **Testar no meu celular** manda um aviso de exemplo para o seu celular. Até a 1.185, o **Conferir recalls todo mês** ligado vira, ao atualizar, a conferência a cada 30 dias, às 10:00.
+
+## Integrações gratuitas: Google Cloud Vision e SerpApi
+
+Em **Mais › Configurações › Integrações**, além da IA, dá para ligar duas APIs opcionais com cota gratuita (cada chave fica guardada só no Home Assistant, em `segredos.json`, e nunca volta ao navegador):
+
+- **Google Cloud Vision (Identificar pela foto)**: cota gratuita de **1.000 fotos por mês** (Web Detection e logotipos). Com a chave salva, o botão **Identificar pela foto** na ficha do item consulta o Google Cloud Vision primeiro, sem gastar tokens de IA (enviando apenas a foto do item em base64). Se você escrever uma pergunta ou dica no campo abaixo, o app usa o resultado do Vision como contexto extra para a IA. Funciona mesmo com **Usar IA** desligado.
+- **SerpApi (Fotos da internet e Preço de mercado)**: plano gratuito de **250 buscas por mês** (50 por hora). Com a chave salva, você liga separadamente:
+  - **Fotos da internet**: busca fotos limpas pelo Google Imagens (`google_images`) sem precisar abrir páginas pela IA.
+  - **Preço de mercado (Google Shopping e Amazon)**: consulta preços reais de venda no Brasil (`google_shopping` em `google.com.br` com reserva na `amazon.com.br`), calcula mínimo, mediano e máximo e salva na ficha do item e na janela **Pôr à venda**. Funciona mesmo com **Usar IA** desligado.
+- **Cotas das integrações**: quando uma das integrações está ligada, o quadro no topo de **Integrações** mostra quanto da cota foi usado no mês (o saldo real lido da conta no SerpApi, sem gastar busca, e a contagem local do Google Cloud Vision).
 
 ## Adicionar pelo CorrerIA
 

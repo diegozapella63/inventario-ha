@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.194.0
+
+- **Google Cloud Vision**: identifica marca e modelo pela foto do item antes de chamar a IA (1.000 fotos/mês grátis, enviando só a foto em base64), inclusive com **Usar IA** desligado.
+- **SerpApi (Fotos da internet e Preço de mercado)**: busca fotos limpas pelo Google Imagens e preços reais no Google Shopping e na Amazon Brasil (250 buscas/mês grátis), funcionando também com a IA desligada.
+- **Pôr à venda**: nova seção **Preço de mercado** na própria janela, com **Buscar preço de mercado** e **Usar este preço**.
+- **Cotas das integrações**: quadro no topo de **Integrações** com o consumo mensal do SerpApi (saldo real da conta) e do Google Cloud Vision.
+- **CorrerIA**: novas ferramentas `preco_mercado` e `cotas` para consultar preço de mercado de um item e cotas das integrações pelo chat.
+
 ## 1.193.2
 
 - **Pesquisas da IA**: o **Os que faltam** fica de contorno, na cor normal, como o **Todos**.

@@ -81,7 +81,7 @@ def vence_grupo(fim, hoje) -> str:
 # depois da revisão: «Sim, todos»): as descrições que dependem das chaves daqui. Com tudo ligado (TODOS), o texto de sempre
 # (o da lista sem o servidor); com uma chave desligada, sem o que ela liga, como o toolList(on) do ResolvIA.
 TODOS = {k: True for k in ("ia", "areas", "bens", "consumiveis", "patrimonio", "novidades", "zonas", "garantia", "consumiveis_por_comodo",
-                           "agora", "resolvia", "gerencia", "apps", "pc", "valor_hoje", "anexos", "indicadores", "recalls")}
+                           "agora", "resolvia", "gerencia", "apps", "pc", "valor_hoje", "anexos", "indicadores", "recalls", "mercado")}
 
 
 def _e(partes) -> str:
@@ -273,6 +273,15 @@ FERRAMENTAS = [
                   "inventario_editar_item com valor).",
      "entrada": _obj({"id": _ITEM, "codigo": {"type": "string", "description": "O código FIPE, como 005340-6."},
                       "ano": {"type": "integer", "minimum": 1950, "maximum": 2100, "description": "O ano-modelo."}})},
+    {"nome": "preco_mercado", "titulo": "Preço de mercado", "grava": False,
+     "descricao": "Consulta o preço de mercado de um item da casa ou de um bem no Brasil (pelo SerpApi — Google Shopping e Amazon — "
+                  "ou pela IA do InventarIA): devolve mínimo, mediano, máximo, resumo, fontes e quando foi pesquisado. Devolve o já "
+                  "guardado; sem ele (ou com nova: true), pesquisa na hora. Não muda o valor do item (para pôr à venda, use "
+                  "inventario_por_a_venda).",
+     "entrada": _obj({"id": _ID, "nova": {"type": "boolean", "description": "Pesquisar de novo, mesmo com um preço guardado."}}, ["id"])},
+    {"nome": "cotas", "titulo": "Cotas das integrações", "grava": False,
+     "descricao": "Quanto da cota gratuita das APIs configuradas no InventarIA já foi usado (Google Cloud Vision e SerpApi).",
+     "entrada": _obj({})},
     {"nome": "tarefas_do_item", "titulo": "Tarefas do item", "grava": False,
      "descricao": "As tarefas abertas no ResolvIA ligadas a um item (a troca do filtro, o conserto), com a lista e o prazo, e as "
                   "listas onde dá para criar uma. Só com Usar equipamentos ligado no ResolvIA; um consumível não tem.",
@@ -543,6 +552,7 @@ PRECISA = {
     "apagar_vendido": ("patrimonio",), "receber_venda": ("patrimonio", "gerencia"),
     "tarefas_do_item": ("resolvia",), "criar_tarefa_do_item": ("resolvia",), "concluir_tarefa_do_item": ("resolvia",),
     "anexos": ("anexos",),
+    "preco_mercado": ("patrimonio", "mercado"),
 }
 SO_COM = {**dict.fromkeys(("novidades", "conferir_novidades", "apps_novidades", "apps_computador"), "novidades"),
           **dict.fromkeys(("ler_arquivo", "apagar_pesquisa", "recursos", "buscar_recursos"), "ia"),
@@ -564,6 +574,7 @@ DESLIGADO = {
     "resolvia": "Ligue Usar equipamentos no ResolvIA (Mais › Configurações › Integrações › InventarIA) para ver e criar tarefas dos itens.",
     "gerencia": GERENCIA_NAO_COMPARTILHA,
     "anexos": "Os anexos estão desligados no InventarIA (Mais › Configurações › Opções › Anexos).",
+    "mercado": "Ligue o SerpApi (Preço de mercado) ou a IA no InventarIA (Mais › Configurações › Integrações) para pesquisar preços de mercado.",
 }
 # os campos de cada chave: desligada, saem das ferramentas que ficam (o mudar_opcoes fica inteiro: é ele que liga)
 PODA = (("consumiveis", {"duracao_dias", "usado_em", "arquivados", "gosto", "acaba_em_dias", "vencimento", "mais_dias", "consumiveis"}),
@@ -582,6 +593,7 @@ def ligados(srv) -> dict:
             "consumiveis_por_comodo": srv.cons_comodo_enabled(), "agora": cons or gar, "resolvia": srv.resolvia_on(),
             "gerencia": srv.gerencia_recebe() is not None, "apps": srv.apps_enabled(), "pc": srv.pc_enabled(),
             "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled(), "recalls": srv.recall_ligado(),
+            "mercado": srv.ai_enabled() or srv.serpapi_mercado_on(),
             "indicadores": itens or cons or gar or (srv.deprec_enabled() and bens) or srv.recall_ligado()}  # 1.185.0: os valiosos, com os itens
 
 
@@ -1534,6 +1546,44 @@ def _novo_comodo(srv, a, quem) -> str:
 
 
 # ---------------------------------------------------------------- comprei, cômodos e categorias (1.101.0)
+
+def _preco_mercado(srv, a) -> str:
+    """Preço de mercado de um item da casa ou de um bem (SerpApi ou IA), fora da trava do Store."""
+    with srv.STORE.lock:
+        it = dict(_achar_item(srv, a.get("id")))
+        cod = srv.STORE.tag(it)
+    if _eh_cons(srv, it):
+        raise ErroFerramenta(f"{it.get('name')} é um consumível: o Preço de mercado vale para itens da casa e bens.")
+    m = {} if a.get("nova") is True else srv.merc_of(it["id"])
+    novo = not m
+    if novo:
+        m = srv.pesquisar_mercado(it["id"])
+    out = {"item": it.get("name"), "id": it["id"], "codigo": cod, "valor_gravado": _num(it.get("value")),
+           "pesquisado_em": (m.get("at") or "")[:10], "novo": novo,
+           **{k: m.get(k) for k in ("produto", "preco_min", "preco_medio", "preco_max", "resumo", "origem") if m.get(k) not in (None, "")}}
+    if m.get("fontes"):
+        out["fontes"] = [f.get("url") for f in m["fontes"] if isinstance(f, dict) and f.get("url")]
+    return _json(out)
+
+
+def _cotas(srv) -> str:
+    """Cotas das APIs configuradas no InventarIA (sem chaves)."""
+    apis = []
+    if srv.vision_chave():
+        c = srv.vision_cota() or {"usadas": 0, "limite": srv.VISION_LIMITE_MES, "restam": srv.VISION_LIMITE_MES}
+        apis.append({"nome": "Google Cloud Vision", "periodo": "mes", "usadas": c["usadas"], "limite": c["limite"], "restam": c["restam"], "real": False})
+    if srv.serpapi_chave():
+        c = None
+        try:
+            c = srv.serpapi_conta(forcar=False)
+        except Exception:  # noqa: BLE001
+            c = srv.serpapi_estado().get("cota")
+        if isinstance(c, dict) and c.get("mes"):
+            apis.append({"nome": "SerpApi", "periodo": "mes", "usadas": c.get("usadas", 0), "limite": c["mes"], "restam": c.get("restam", 0), "real": True})
+        else:
+            apis.append({"nome": "SerpApi", "periodo": "mes", "usadas": None, "limite": None, "restam": None, "real": True})
+    return _json({"app": "InventarIA", "apis": apis})
+
 
 def _avaliar(srv, a) -> str:
     """1.103.0: o parecer da IA sobre um consumível (o guardado, ou um novo pela busca na web), fora da trava do Store."""
@@ -2751,6 +2801,13 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
             return _fipe(srv, a)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
+    if nome == "preco_mercado":
+        try:
+            return _preco_mercado(srv, a)
+        except srv.ApiError as e:
+            raise ErroFerramenta(e.msg) from None
+    if nome == "cotas":
+        return _cotas(srv)
     if nome in ("tarefas_do_item", "criar_tarefa_do_item", "concluir_tarefa_do_item"):  # 1.113.0: falam com o Home Assistant, fora da trava do Store
         try:
             if nome == "concluir_tarefa_do_item":

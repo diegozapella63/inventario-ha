@@ -971,6 +971,8 @@
       if (m[3] === "/notebook") fail(OFF + "o arquivo vai ao Gemini Notebook pelo CorrerIA, quando ele está conectado.");
     }
     if (method === "GET" && path === "api/notebook") return { conectado: false, envios: {} };
+    if (path === "api/integracoes") return { vision: { tem_chave: false }, serpapi: { tem_chave: false, fotos: true, mercado: true } };
+    if (method === "POST" && path === "api/integracoes/testar") return { ok: false, msg: OFF + "o teste confere a chave." };
     if (path === "api/settings") {
       if (method === "PUT") {
         const t = { itens: ST.settings.itens !== false, bens: ST.settings.bens !== false, consumiveis: ST.settings.consumiveis === true, ...body };

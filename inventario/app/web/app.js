@@ -374,6 +374,9 @@ function recusar(campo, win = window) {
   const TIPO = { itens: ["#/itens", "package", "Itens"], bens: ["#/bens", "home", "Bens"], cons: ["#/consumiveis", "drop", "Consumíveis"] };
   const eBusca = (n) => n === "search" || n === "itens"; // a tela Itens é o Buscar com os itens da casa
   const correriaOn = () => S.settings.correria === true; // Mais > Configurações > Integrações > CorrerIA (desligado de início)
+  const visionOn = () => !!(S.apis && S.apis.vision);
+  const serpFotosOn = () => !!(S.apis && S.apis.serpapi_fotos);
+  const serpMercOn = () => !!(S.apis && S.apis.serpapi_mercado);
   // Valor de hoje (Mais > Configurações > Integrações > GerencIA, desligado de início): com a depreciação que o GerencIA
   // publica (a perda por ano, em %, de cada categoria; negativa: valoriza), o valor perde a taxa por ano, composta, desde
   // a data do valor (valueAt). A mesma conta do bens.valor_hoje do GerencIA e do valor_hoje do server.py. Só na tela: o
@@ -2036,6 +2039,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <p class="help">${um ? `O valor do item: ${esc(money(base.get(it.id)))}.` : `Sobre o valor de cada um.${comValor < its.length ? ` ${plural(its.length - comValor, "item sem valor fica", "itens sem valor ficam")} sem preço.` : ""}`}</p>
             <div class="chips vp-pcts" role="radiogroup" aria-labelledby="vp-pct-l">${PCTS.map((p) => `<label class="chip"><input type="radio" name="vp-pct" value="${p}">${icTxt("tag", pctRotulo(p))}</label>`).join("")}</div>
             <div class="vp-outro"><input id="vp-pct" class="input" name="pct" inputmode="text" placeholder="Outro: -15 ou 15" autocomplete="off" aria-label="Outro percentual"><span aria-hidden="true">%</span></div></div>` : "";
+    const podeMerc = um && (aiOn() || serpMercOn());
+    let mercJob = null, mercTimer = null, mercGen = 0;
     const entry = openDialog({
       cls: "modal narrow", label: titulo,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", titulo)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
@@ -2043,14 +2048,62 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           ${pctCampo}
           ${"" /* 1.138.2 (o dono, no Pôr à venda: "sugerir o valor atual do item"): o preço pedido começa no valor (a base do
                   percentual, o de hoje com o Valor de hoje ligado); À venda (editar) mostra o gravado; sem valor, vazio */}
-          ${um ? `<div class="field"><label for="vp-preco">Preço de venda</label><div class="money"><input id="vp-preco" class="input" name="preco" inputmode="decimal" value="${esc(moneyInput(editar ? s.price : base.get(it.id)))}" placeholder="Opcional" autocomplete="off"></div></div>`
+          ${um ? `<div class="field"><label for="vp-preco">Preço de venda</label><div class="money"><input id="vp-preco" class="input" name="preco" inputmode="decimal" value="${esc(moneyInput(editar ? s.price : base.get(it.id)))}" placeholder="Opcional" autocomplete="off"></div>${podeMerc ? `<div class="vp-merc" data-vp-merc></div>` : ""}</div>`
             : `<ul class="vp-lista" data-vp-lista></ul>`}
           <div class="field"><label for="vp-nota">Observação</label><textarea id="vp-nota" class="input grow" rows="1" name="nota" maxlength="200" placeholder="Opcional" autocomplete="off">${esc(s.note || "")}</textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
         <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}${editar ? "Salvar" : "Pôr à venda"}</button></div></div>`,
+      onClose: () => { mercGen++; clearTimeout(mercTimer); if (mercJob) API.del(`api/mercado/${mercJob}`).catch(() => {}); mercJob = null; },
     });
     const form = $("[data-vp]", entry.dlg), err = $("[data-err]", entry.dlg);
+    const mercSlot = $("[data-vp-merc]", entry.dlg);
+    const pintaVpMerc = (m) => {
+      if (!mercSlot) return;
+      if (m && m.preco_medio) {
+        const faixa = m.preco_min && m.preco_max && m.preco_min !== m.preco_max ? ` (entre ${money(m.preco_min)} e ${money(m.preco_max)})` : "";
+        mercSlot.innerHTML = `<p class="help">Preço de mercado: <b>${esc(money(m.preco_medio))}</b>${esc(faixa)}.</p>
+          <div class="sec-acao dois"><button type="button" class="btn" data-vp-usar="${m.preco_medio}">${ic("check")}Usar este preço</button>
+            <button type="button" class="btn" data-vp-buscar>${ic("refresh")}Buscar de novo</button></div>`;
+      } else {
+        mercSlot.innerHTML = `<div class="sec-acao"><button type="button" class="btn" data-vp-buscar>${ic("search")}Buscar preço de mercado</button></div>`;
+      }
+    };
+    const buscaVpMerc = async () => {
+      if (!mercSlot) return;
+      const my = ++mercGen;
+      clearTimeout(mercTimer);
+      if (mercJob) { API.del(`api/mercado/${mercJob}`).catch(() => {}); mercJob = null; }
+      mercSlot.innerHTML = `<p class="help">Pesquisando preço de mercado…</p>`;
+      try { mercJob = (await API.post("api/mercado", { item: it.id })).id; }
+      catch (e) { if (my === mercGen) mercSlot.innerHTML = `<p class="formerr">${esc(e.message)}</p><div class="sec-acao"><button type="button" class="btn" data-vp-buscar>${ic("search")}Buscar preço de mercado</button></div>`; return; }
+      const poll = async () => {
+        if (my !== mercGen) return;
+        let st;
+        try { st = await API.get(`api/mercado/${mercJob}`); }
+        catch (e) { if (my === mercGen) mercSlot.innerHTML = `<p class="formerr">${esc(e.message)}</p>`; return; }
+        if (my !== mercGen) return;
+        if (st.stage === "busy") { mercTimer = setTimeout(poll, 1000); return; }
+        API.del(`api/mercado/${mercJob}`).catch(() => {}); mercJob = null;
+        if (st.stage === "error") { mercSlot.innerHTML = `<p class="formerr">${esc(st.msg || "Não deu para pesquisar.")}</p><div class="sec-acao"><button type="button" class="btn" data-vp-buscar>${ic("search")}Buscar preço de mercado</button></div>`; return; }
+        pintaVpMerc(st.mercado || {});
+      };
+      poll();
+    };
+    if (mercSlot) {
+      pintaVpMerc(null);
+      API.get(`api/mercado?item=${encodeURIComponent(it.id)}`).then((r) => { if (document.contains(entry.dlg) && r && r.preco_medio) pintaVpMerc(r); }).catch(() => {});
+      mercSlot.addEventListener("click", (e) => {
+        const usar = e.target.closest("[data-vp-usar]");
+        if (usar) {
+          form.preco.value = moneyInput(+usar.dataset.vpUsar);
+          $$('input[name="vp-pct"]', entry.dlg).forEach((r) => (r.checked = false));
+          if (form.pct) form.pct.value = "";
+          return;
+        }
+        if (e.target.closest("[data-vp-buscar]")) buscaVpMerc();
+      });
+    }
     const pct = () => { const r = $('input[name="vp-pct"]:checked', entry.dlg); return r ? +r.value : form.pct ? pctDe(form.pct.value) : null; };
     const lista = () => {
       const ul = $("[data-vp-lista]", entry.dlg);
@@ -4868,7 +4921,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     loadMercAll();
   }
   function openMerc(it) {
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
+    if (!(aiOn() || serpMercOn())) { toast("Ligue a IA ou o SerpApi em Mais › Configurações › Integrações."); return; }
     let job = null, timer = null, gen = 0, atual = null;
     const entry = openDialog({
       cls: "modal", label: "Preço de mercado",
@@ -5155,6 +5208,21 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <p class="lead">A IA do CorrerIA procura na internet e mostra as fontes.</p>
       <div data-slot="busca-panel">${buscaPanel()}</div>
     </section>` : ""}
+    <section class="panel" id="p-cotas" hidden>
+      <h2>${secIc("bars")}Cotas das integrações</h2>
+      <p class="lead">Quanto já foi usado neste mês nas integrações externas.</p>
+      <div data-slot="cotas-panel"></div>
+    </section>
+    <section class="panel" id="p-vision">
+      <h2>${secIc("scan")}Google Cloud Vision</h2>
+      <p class="lead">Identifica marca e modelo pelas fotos do item. Até 1.000 fotos grátis por mês em <a class="site" href="https://console.cloud.google.com/apis/library/vision.googleapis.com" target="_blank" rel="noopener noreferrer">console.cloud.google.com</a>.</p>
+      <div data-slot="vision-panel"><p class="muted">Carregando…</p></div>
+    </section>
+    <section class="panel" id="p-serpapi">
+      <h2>${secIc("search")}Fotos e preço de mercado (SerpApi)</h2>
+      <p class="lead">Busca fotos do produto e preços de mercado no Brasil sem gastar busca web da IA. A chave grátis (250 buscas/mês) fica em <a class="site" href="https://serpapi.com/users/sign_up?plan=free" target="_blank" rel="noopener noreferrer">serpapi.com</a>.</p>
+      <div data-slot="serpapi-panel"><p class="muted">Carregando…</p></div>
+    </section>
     ${sensores.length ? `<section class="panel" id="p-sensors">
       <h2>${secIc("gauge")}Sensores no Home Assistant</h2>
       <ul class="opts"><li${sensorsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="sensors-h">${oti("gauge")}Criar sensores</b><span>O que o InventarIA acompanha aparece no Home Assistant, para usar em painéis e automações.</span></div>
@@ -5976,8 +6044,134 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       try { usageData = PREVIEW ? usageExample() : await API.get("api/ai/usage"); if (document.contains(uslot)) renderUsage(uslot); }
       catch (e) { if (document.contains(uslot)) uslot.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
     }
+    if (em("integracoes")) loadExtApis();
     aplicarBuscas(); // 1.121.0: os cartões que chegaram depois também passam pela busca
   }
+  const OCULTO_CHAVE = "••••••••••••••••";
+  let extInteg = null;
+  function renderCotasInteg(j) {
+    const sec = $("#p-cotas"), slot = sec && $('[data-slot="cotas-panel"]', sec);
+    if (!sec || !slot) return;
+    const vis = (j && j.vision) || {}, sp = (j && j.serpapi) || {};
+    const tiles = [];
+    if (vis.tem_chave) {
+      const c = vis.cota || { usadas: 0, limite: 1000, restam: 1000 };
+      tiles.push({ k: "Google Vision", v: `${c.usadas}/${c.limite}`, s: `restam ${c.restam} fotos no mês`, al: c.restam <= 50 });
+    }
+    if (sp.tem_chave) {
+      const c = sp.cota;
+      tiles.push(c && c.mes
+        ? { k: "SerpApi", v: `${c.usadas || 0}/${c.mes}`, s: `restam ${c.restam} buscas no mês`, al: c.restam <= 20 }
+        : { k: "SerpApi", v: "Ligado", s: "toque em Testar para ver o saldo", al: false });
+    }
+    sec.hidden = !tiles.length;
+    slot.innerHTML = tiles.length ? `<div class="uso-tiles cotas-tiles">${tiles.map((t) => `<div class="uso-tile din"><span class="k">${esc(t.k)}</span><span class="v">${esc(t.v)}</span><span class="s${t.al ? " alerta" : ""}">${esc(t.s)}</span></div>`).join("")}</div>` : "";
+  }
+  function renderExtApis(j) {
+    extInteg = j || { vision: {}, serpapi: {} };
+    const vis = extInteg.vision || {}, sp = extInteg.serpapi || {};
+    S.apis = { vision: !!vis.tem_chave, serpapi_fotos: !!sp.tem_chave && sp.fotos !== false, serpapi_mercado: !!sp.tem_chave && sp.mercado !== false };
+    renderCotasInteg(extInteg);
+    const vslot = $('#view [data-slot="vision-panel"]');
+    if (vslot) {
+      const vc = vis.cota;
+      const vst = PREVIEW ? "No Home Assistant, cole aqui a chave do Google Cloud Vision."
+        : vis.tem_chave ? `Ligado.${vc ? ` Usado neste mês: ${vc.usadas} de ${vc.limite} fotos (restam ${vc.restam}).` : ""}` : "Desligado.";
+      vslot.innerHTML = `<p class="api-st${vis.tem_chave ? " ok" : ""}" id="vis-st">${esc(vst)}</p>
+        <div class="field"><label for="vis-key">${oti("key")}Chave${vis.tem_chave ? ' <span class="badge">Guardada</span>' : ""}</label>
+          <input id="vis-key" class="input" type="password" autocomplete="off" spellcheck="false" value="${vis.tem_chave ? OCULTO_CHAVE : ""}" placeholder="${vis.tem_chave ? "" : "Cole aqui"}"></div>
+        <div class="sec-acao dois"><button type="button" class="btn primary" data-api-act="vis-save">${ic("check")}Salvar e testar</button>
+          <button type="button" class="btn" data-api-act="vis-test">${ic("refresh")}Testar</button>
+          ${vis.tem_chave ? `<button type="button" class="btn danger" data-api-act="vis-del">${ic("trash")}Apagar</button>` : ""}</div>`;
+      const vk = $("#vis-key", vslot);
+      if (vk) {
+        vk.addEventListener("focus", () => { if (vk.value === OCULTO_CHAVE) vk.value = ""; });
+        vk.addEventListener("blur", () => { if (!vk.value && vis.tem_chave) vk.value = OCULTO_CHAVE; });
+      }
+    }
+    const sslot = $('#view [data-slot="serpapi-panel"]');
+    if (sslot) {
+      const sc = sp.cota, ft = sp.fotos !== false, mc = sp.mercado !== false;
+      const sst = PREVIEW ? "No Home Assistant, cole aqui a chave do SerpApi."
+        : sp.tem_chave ? `Ligado (${ft && mc ? "Fotos e Preço de mercado" : ft ? "Fotos" : mc ? "Preço de mercado" : "nenhuma opção ligada"}).${sc && sc.mes ? ` Usado neste mês: ${sc.usadas || 0} de ${sc.mes} buscas (restam ${sc.restam}).` : ""}` : "Desligado.";
+      sslot.innerHTML = `<p class="api-st${sp.tem_chave && (ft || mc) ? " ok" : ""}" id="serp-st">${esc(sst)}</p>
+        <div class="field"><label for="serp-key">${oti("key")}Chave${sp.tem_chave ? ' <span class="badge">Guardada</span>' : ""}</label>
+          <input id="serp-key" class="input" type="password" autocomplete="off" spellcheck="false" value="${sp.tem_chave ? OCULTO_CHAVE : ""}" placeholder="${sp.tem_chave ? "" : "Cole aqui"}"></div>
+        ${sp.tem_chave ? `<div class="sub-op"><div class="sub-box"><ul class="opts">
+          <li><div class="ot"><b id="serp-ft-h">${oti("photo")}Fotos da internet</b><span>Busca fotos do produto no Google Imagens.</span></div>
+            <div class="oa">${switchHtml("serp-fotos", ft, "serp-ft-h")}</div></li>
+          <li><div class="ot"><b id="serp-mc-h">${oti("wallet")}Preço de mercado</b><span>Pesquisa preços no Google Shopping e na Amazon Brasil.</span></div>
+            <div class="oa">${switchHtml("serp-mercado", mc, "serp-mc-h")}</div></li>
+        </ul></div></div>` : ""}
+        <div class="sec-acao dois"><button type="button" class="btn primary" data-api-act="serp-save">${ic("check")}Salvar e testar</button>
+          <button type="button" class="btn" data-api-act="serp-test">${ic("refresh")}Testar</button>
+          ${sp.tem_chave ? `<button type="button" class="btn danger" data-api-act="serp-del">${ic("trash")}Apagar</button>` : ""}</div>`;
+      const sk = $("#serp-key", sslot);
+      if (sk) {
+        sk.addEventListener("focus", () => { if (sk.value === OCULTO_CHAVE) sk.value = ""; });
+        sk.addEventListener("blur", () => { if (!sk.value && sp.tem_chave) sk.value = OCULTO_CHAVE; });
+      }
+    }
+  }
+  async function loadExtApis() {
+    if (PREVIEW) { renderExtApis({ vision: { tem_chave: false }, serpapi: { tem_chave: false, fotos: true, mercado: true } }); return; }
+    try { renderExtApis(await API.get("api/integracoes")); } catch (e) { /* silencioso */ }
+  }
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest && e.target.closest("[data-api-act]");
+    if (!btn) return;
+    if (PREVIEW) { toast("Só no Home Assistant."); return; }
+    const act = btn.dataset.apiAct;
+    const setSt = (id, msg, ok) => { const el = $(id); if (!el) return; el.className = "api-st" + (ok === true ? " ok" : ok === false ? " bad" : ""); el.textContent = msg; };
+    if (act === "vis-save") {
+      const k = ($("#vis-key")?.value || "").trim();
+      if (!k) { setSt("#vis-st", "Cole a chave do Google Cloud Vision.", false); return; }
+      try {
+        if (k !== OCULTO_CHAVE) renderExtApis(await API.put("api/integracoes", { vision: { key: k.replace(/\s/g, "") } }));
+        setSt("#vis-st", "Testando com o Google Cloud Vision…");
+        const r = await API.post("api/integracoes/testar", { servico: "vision" });
+        if (r.cota && extInteg) { extInteg.vision = { ...extInteg.vision, cota: r.cota }; renderCotasInteg(extInteg); }
+        setSt("#vis-st", r.msg || "Sem resposta.", !!r.ok);
+      } catch (err) { setSt("#vis-st", err.message, false); }
+    } else if (act === "vis-test") {
+      setSt("#vis-st", "Testando com o Google Cloud Vision…");
+      try {
+        const r = await API.post("api/integracoes/testar", { servico: "vision" });
+        if (r.cota && extInteg) { extInteg.vision = { ...extInteg.vision, cota: r.cota }; renderCotasInteg(extInteg); }
+        setSt("#vis-st", r.msg || "Sem resposta.", !!r.ok);
+      } catch (err) { setSt("#vis-st", err.message, false); }
+    } else if (act === "vis-del") {
+      try { renderExtApis(await API.put("api/integracoes", { vision: null })); toast("Chave do Google Cloud Vision apagada."); }
+      catch (err) { toast(err.message); }
+    } else if (act === "serp-save") {
+      const k = ($("#serp-key")?.value || "").trim();
+      if (!k) { setSt("#serp-st", "Cole a chave do SerpApi.", false); return; }
+      try {
+        if (k !== OCULTO_CHAVE) renderExtApis(await API.put("api/integracoes", { serpapi: { key: k.replace(/\s/g, "") } }));
+        setSt("#serp-st", "Testando com o SerpApi…");
+        const r = await API.post("api/integracoes/testar", { servico: "serpapi" });
+        if (r.cota && extInteg) { extInteg.serpapi = { ...extInteg.serpapi, cota: r.cota }; renderCotasInteg(extInteg); }
+        setSt("#serp-st", r.msg || "Sem resposta.", !!r.ok);
+      } catch (err) { setSt("#serp-st", err.message, false); }
+    } else if (act === "serp-test") {
+      setSt("#serp-st", "Testando com o SerpApi…");
+      try {
+        const r = await API.post("api/integracoes/testar", { servico: "serpapi" });
+        if (r.cota && extInteg) { extInteg.serpapi = { ...extInteg.serpapi, cota: r.cota }; renderCotasInteg(extInteg); }
+        setSt("#serp-st", r.msg || "Sem resposta.", !!r.ok);
+      } catch (err) { setSt("#serp-st", err.message, false); }
+    } else if (act === "serp-del") {
+      try { renderExtApis(await API.put("api/integracoes", { serpapi: null })); toast("Chave do SerpApi apagada."); }
+      catch (err) { toast(err.message); }
+    }
+  });
+  document.addEventListener("change", async (e) => {
+    const t = e.target;
+    if (!t || !t.dataset || (t.dataset.input !== "serp-fotos" && t.dataset.input !== "serp-mercado")) return;
+    if (PREVIEW) return;
+    const patch = t.dataset.input === "serp-fotos" ? { fotos: !!t.checked } : { mercado: !!t.checked };
+    try { renderExtApis(await API.put("api/integracoes", { serpapi: patch })); } catch (err) { toast(err.message); }
+  });
   const fmtSize = (n) => (n > 1048576 ? `${(n / 1048576).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
   // ------------------------------------------------------------------ IA
@@ -7480,8 +7674,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <div data-slot="gallery">${(it.photos || []).length ? galleryHtml(it, 0)
           : `<div class="gal"><div class="gal-none">${ic("image", "lg")}<span>Sem foto</span><div class="gal-acts">
               <button type="button" class="btn sm" data-act="item-edit" data-id="${esc(it.id)}">${ic("plus", "sm")}Adicionar foto</button>
-              ${aiOn() ? `<button type="button" class="btn sm" data-act="web-photo" data-id="${esc(it.id)}">${ic("search", "sm")}Buscar na internet</button>` : ""}</div></div></div>`}</div>
-        ${(it.photos || []).length && aiOn() ? `<div class="gal-id"><button type="button" class="btn" data-act="item-identificar" data-id="${esc(it.id)}">${ic("scan")}Identificar com IA</button></div>` : ""}
+              ${aiOn() || serpFotosOn() ? `<button type="button" class="btn sm" data-act="web-photo" data-id="${esc(it.id)}">${ic("search", "sm")}Buscar na internet</button>` : ""}</div></div></div>`}</div>
+        ${(it.photos || []).length && (aiOn() || visionOn()) ? `<div class="gal-id"><button type="button" class="btn" data-act="item-identificar" data-id="${esc(it.id)}">${ic("scan")}${aiOn() ? "Identificar com IA" : "Identificar pela foto"}</button></div>` : ""}
         <div class="ihead"><h1>${esc(it.name)}</h1>
           <div class="ival">${room.kind === "consumiveis" // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
             ? (durNum(it.dur) ? `<span class="big">${esc(durText(it.dur))}</span><span class="unit">duração estimada</span>` : "")
@@ -7542,7 +7736,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   // preencher daí atualizado"): analisa a(s) foto(s) do item com a IA, mostra a explicação completa e os campos atualizados
   // para conferir/editar antes de salvar (com Desfazer)
   function openIdentificar(it0) {
-    if (!aiOn() || !(it0.photos || []).length) return;
+    if (!(aiOn() || visionOn()) || !(it0.photos || []).length) return;
     const room = D.roomById.get(it0.room) || { id: it0.room, kind: "" };
     const cons = room.kind === "consumiveis", bem = room.kind === "bens";
     let gen = 0, busy = false, last = null;
@@ -7589,7 +7783,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (busy) return;
       const my = ++gen;
       busy = true; err.hidden = true; saveBtn.disabled = true; againBtn.disabled = true;
-      slot.innerHTML = `<div class="wbusy"><span class="spin lg"></span><p><b>Identificando pela foto…</b><span>A IA está lendo a foto.</span></p></div>`;
+      slot.innerHTML = `<div class="wbusy"><span class="spin lg"></span><p><b>Identificando pela foto…</b><span>${visionOn() && !hintIn.value.trim() ? "O Google Cloud Vision está analisando a foto." : "A IA está lendo a foto."}</span></p></div>`;
       try {
         const res = await API.post("api/ai/item", { item: it0.id, hint: hintIn.value.trim() });
         if (my !== gen || !document.contains(dlg)) return;
@@ -7868,7 +8062,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         + (CAMERA ? `<button type="button" class="add" data-ed="camera">${ic("camera")}Tirar foto</button>` : "")
         + `<button type="button" class="add" data-ed="upload">${ic(COARSE ? "image" : "upload")}Escolher fotos</button>`
         + (hasRoomPhotos ? `<button type="button" class="add" data-ed="roomphotos">${ic("images")}Fotos do cômodo</button>` : "")
-        + (F.photos.length < 12 && aiOn() ? `<button type="button" class="add" data-ed="web">${ic("search")}Buscar na internet</button>` : "");
+        + (F.photos.length < 12 && (aiOn() || serpFotosOn()) ? `<button type="button" class="add" data-ed="web">${ic("search")}Buscar na internet</button>` : "");
       renderAi();
     };
     // 1.186.0 (o dono: "essas opções de digitalizar ali só deve aparecer ao adicionar um novo."): o Digitalizar com IA e a Dica

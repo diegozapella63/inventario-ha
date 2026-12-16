@@ -108,6 +108,13 @@ FIPE_DIAS = 7
 PAR_FILE = os.path.join(DATA_DIR, "pareceres.json")  # 1.103.0: o parecer da IA de cada consumível (não entra no inventário)
 REC_FILE = os.path.join(DATA_DIR, "recursos.json")  # os recursos de cada equipamento, ditos pela IA (não entra no inventário)
 MERC_FILE = os.path.join(DATA_DIR, "precos_mercado.json")  # 1.165.0: preço médio de venda de usados no Brasil, pela IA (não entra no inventário)
+SEGREDOS_FILE = os.path.join(DATA_DIR, "segredos.json")  # chaves de APIs externas (600; nunca saem para a tela)
+APIS_CACHE_FILE = os.path.join(DATA_DIR, "apis_cache.json")  # cota mensal de Google Cloud Vision e SerpApi
+VISION_API = os.environ.get("INV_VISION_API", "https://vision.googleapis.com/v1/images:annotate")
+SERPAPI_API = os.environ.get("INV_SERPAPI", "https://serpapi.com/search.json")
+SERPAPI_CONTA = os.environ.get("INV_SERPAPI_CONTA", "https://serpapi.com/account")
+VISION_LIMITE_MES = 1000
+APIS_LOCK = threading.Lock()
 APPS_FILE = os.path.join(DATA_DIR, "apps.json")  # os apps usados nos celulares, pelo sensor Último app usado (não entra no inventário)
 APPS_PC_FILE = os.path.join(DATA_DIR, "apps_pc.json")  # 1.176.0: os apps do computador, escritos pela pessoa ou lidos pela IA (não entra no inventário)
 PHOTOS_DIR = os.path.join(DATA_DIR, "photos")
@@ -4060,19 +4067,318 @@ def identificar_clean(parsed, eh_cons: bool = False, eh_bem: bool = False) -> di
     }
 
 
+def segredos_ler() -> dict:
+    d = read_json(SEGREDOS_FILE, {})
+    return d if isinstance(d, dict) else {}
+
+
+def segredos_gravar(d: dict) -> None:
+    write_json_atomic(SEGREDOS_FILE, d)
+    try:
+        os.chmod(SEGREDOS_FILE, 0o600)
+    except OSError:
+        pass
+
+
+def _mes_atual() -> str:
+    return news_today().isoformat()[:7]
+
+
+def vision_chave() -> str | None:
+    v = segredos_ler().get("vision")
+    return str(v.get("key") or "").strip() or None if isinstance(v, dict) else None
+
+
+def vision_cota() -> dict | None:
+    d = (read_json(APIS_CACHE_FILE, {}) or {}).get("vision")
+    if not isinstance(d, dict) or d.get("mes") != _mes_atual():
+        return None
+    usadas = int(d.get("usadas") or 0)
+    return {"usadas": usadas, "limite": VISION_LIMITE_MES, "restam": max(0, VISION_LIMITE_MES - usadas)}
+
+
+def _vision_contar() -> dict:
+    mes = _mes_atual()
+    with APIS_LOCK:
+        tudo = read_json(APIS_CACHE_FILE, {}) or {}
+        atual = tudo.get("vision") if isinstance(tudo.get("vision"), dict) and tudo["vision"].get("mes") == mes else {"mes": mes, "usadas": 0}
+        atual["usadas"] = int(atual.get("usadas") or 0) + 1
+        tudo["vision"] = atual
+        write_json_atomic(APIS_CACHE_FILE, tudo)
+        return {"usadas": atual["usadas"], "limite": VISION_LIMITE_MES, "restam": max(0, VISION_LIMITE_MES - atual["usadas"])}
+
+
+def vision_estado() -> dict:
+    tem = bool(vision_chave())
+    cota = vision_cota() if tem else None
+    return dict({"tem_chave": tem}, **({"cota": cota} if cota else {}))
+
+
+def vision_analisar(img_bytes: bytes) -> dict:
+    chave = vision_chave()
+    if not chave:
+        raise ApiError(400, "Falta a chave do Google Cloud Vision em Mais › Configurações › Integrações.")
+    corpo = {
+        "requests": [{
+            "image": {"content": base64.b64encode(img_bytes).decode("ascii")},
+            "features": [{"type": "WEB_DETECTION", "maxResults": 8}, {"type": "LOGO_DETECTION", "maxResults": 3}],
+        }]
+    }
+    url = VISION_API + ("&" if "?" in VISION_API else "?") + urllib.parse.urlencode({"key": chave})
+    req = urllib.request.Request(url, data=json.dumps(corpo).encode("utf-8"), method="POST",
+                                 headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "InventarIA"})
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            d = json.loads(r.read(3_000_000).decode("utf-8") or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            msg = str(((json.loads(e.read(20000).decode("utf-8") or "{}") or {}).get("error") or {}).get("message") or "")[:140]
+        except Exception:  # noqa: BLE001
+            msg = ""
+        if e.code in (400, 401, 403):
+            raise ApiError(502, f"O Google recusou a chave do Vision ({e.code}{': ' + msg if msg else ''}).") from e
+        if e.code == 429:
+            raise ApiError(429, "Acabou o limite do Google Cloud Vision por agora. Tente mais tarde.") from e
+        raise ApiError(502, f"O Google Cloud Vision respondeu com erro {e.code}.") from e
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise ApiError(502, f"Não consegui falar com o Google Cloud Vision ({e}).") from e
+    _vision_contar()
+    resps = d.get("responses") if isinstance(d, dict) else None
+    r0 = resps[0] if isinstance(resps, list) and resps and isinstance(resps[0], dict) else {}
+    if isinstance(r0.get("error"), dict):
+        raise ApiError(502, f"O Google Cloud Vision respondeu com erro: {str(r0['error'].get('message') or '')[:140]}")
+    return r0
+
+
+def vision_identificar(img_bytes: bytes, eh_cons: bool = False, eh_bem: bool = False) -> dict | None:
+    r0 = vision_analisar(img_bytes)
+    wd = r0.get("webDetection") if isinstance(r0.get("webDetection"), dict) else {}
+    logos = [str(x.get("description") or "").strip() for x in (r0.get("logoAnnotations") or []) if isinstance(x, dict) and x.get("description")]
+    guesses = [str(x.get("label") or "").strip() for x in (wd.get("bestGuessLabels") or []) if isinstance(x, dict) and x.get("label")]
+    ents = [str(x.get("description") or "").strip() for x in (wd.get("webEntities") or []) if isinstance(x, dict) and x.get("description") and float(x.get("score") or 0) >= 0.4]
+    pages = [str(x.get("pageTitle") or "").strip() for x in (wd.get("pagesWithMatchingImages") or []) if isinstance(x, dict) and x.get("pageTitle")]
+    nome = (guesses[0] if guesses else (ents[0] if ents else (logos[0] if logos else ""))).strip()
+    if not nome:
+        return None
+    if logos and logos[0].lower() not in nome.lower():
+        nome = f"{logos[0]} {nome}"
+    partes = []
+    if logos:
+        partes.append("Marca provável: " + ", ".join(dict.fromkeys(logos[:2])))
+    extras = [e for e in ents if e.lower() not in nome.lower()][:4]
+    if extras:
+        partes.append("Relacionados: " + ", ".join(extras))
+    if pages:
+        partes.append("Páginas parecidas: " + "; ".join(re.sub(r"<[^>]+>", "", p)[:80] for p in pages[:2]))
+    resumo = " · ".join(partes) or f"Identificado pelo Google Cloud Vision como {nome}."
+    return identificar_clean({"name": nome[:200], "details": resumo[:1200], "resumo": resumo[:1200], "cat": "", "value": 0}, eh_cons, eh_bem)
+
+
+# JPEG 1x1 válido para testar a chave do Google Cloud Vision
+_TEST_JPG = base64.b64decode(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/"
+    "wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q=="
+)
+
+
+def testar_vision() -> dict:
+    try:
+        vision_analisar(_TEST_JPG)
+    except ApiError as e:
+        return {"ok": False, "msg": e.msg}
+    c = vision_cota()
+    msg = f"Pronta: {c['usadas']} de {c['limite']} fotos usadas neste mês (restam {c['restam']})." if c else "Pronta: o Google Cloud Vision aceitou a chave."
+    return dict({"ok": True, "msg": msg}, **({"cota": c} if c else {}))
+
+
+def serpapi_conf() -> dict:
+    s = segredos_ler().get("serpapi")
+    return s if isinstance(s, dict) else {}
+
+
+def serpapi_chave() -> str | None:
+    return str(serpapi_conf().get("key") or "").strip() or None
+
+
+def serpapi_fotos_on() -> bool:
+    return bool(serpapi_chave()) and serpapi_conf().get("fotos") is not False
+
+
+def serpapi_mercado_on() -> bool:
+    return bool(serpapi_chave()) and serpapi_conf().get("mercado") is not False
+
+
+def serpapi_estado() -> dict:
+    s = serpapi_conf()
+    tem = bool(str(s.get("key") or "").strip())
+    cota = (read_json(APIS_CACHE_FILE, {}) or {}).get("serpapi_conta") if tem else None
+    out = {"tem_chave": tem, "fotos": s.get("fotos") is not False, "mercado": s.get("mercado") is not False}
+    if isinstance(cota, dict) and cota.get("mes"):
+        out["cota"] = cota
+    return out
+
+
+def serpapi_pede(url: str, params: dict) -> dict:
+    req = urllib.request.Request(url + "?" + urllib.parse.urlencode(params),
+                                 headers={"Accept": "application/json", "User-Agent": "InventarIA"})
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            d = json.loads(r.read(4_000_000).decode("utf-8") or "{}")
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise ApiError(502, "O SerpApi recusou a chave. Confira em serpapi.com.") from e
+        if e.code == 429:
+            raise ApiError(429, "Acabou o limite de buscas do SerpApi por agora. Tente de novo mais tarde.") from e
+        raise ApiError(502, f"O SerpApi respondeu com erro {e.code}.") from e
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise ApiError(502, f"Não consegui falar com o SerpApi ({e}).") from e
+    d = d if isinstance(d, dict) else {}
+    erro = str(d.get("error") or "").strip()
+    if erro:
+        lo = erro.lower()
+        if "api key" in lo:
+            raise ApiError(502, "O SerpApi recusou a chave. Confira em serpapi.com.")
+        if "run out" in lo or "exceeded" in lo or "limit" in lo:
+            raise ApiError(429, "Acabou o limite de buscas do SerpApi por agora. Tente de novo mais tarde.")
+        raise ApiError(502, f"O SerpApi recusou a consulta: {erro[:160]}")
+    return d
+
+
+def serpapi_conta() -> dict:
+    chave = serpapi_chave()
+    if not chave:
+        raise ApiError(400, "Falta a chave do SerpApi em Mais › Configurações › Integrações.")
+    d = serpapi_pede(SERPAPI_CONTA, {"api_key": chave})
+    def _i(v):
+        try:
+            return int(v) if v is not None else None
+        except (TypeError, ValueError):
+            return None
+    restam = _i(d.get("total_searches_left"))
+    if restam is None:
+        restam = _i(d.get("plan_searches_left"))
+    mes = _i(d.get("searches_per_month"))
+    usadas = _i(d.get("this_month_usage"))
+    if usadas is None and mes is not None and restam is not None:
+        usadas = max(0, mes - restam)
+    cota = {"usadas": usadas, "restam": restam, "mes": mes}
+    if mes:
+        with APIS_LOCK:
+            tudo = read_json(APIS_CACHE_FILE, {}) or {}
+            tudo["serpapi_conta"] = cota
+            write_json_atomic(APIS_CACHE_FILE, tudo)
+    return cota
+
+
+def serpapi_busca(params: dict) -> dict:
+    chave = serpapi_chave()
+    if not chave:
+        raise ApiError(400, "Falta a chave do SerpApi em Mais › Configurações › Integrações.")
+    d = serpapi_pede(SERPAPI_API, dict(params, api_key=chave))
+    with APIS_LOCK:
+        tudo = read_json(APIS_CACHE_FILE, {}) or {}
+        conta = tudo.get("serpapi_conta")
+        if isinstance(conta, dict) and conta.get("mes"):
+            conta["usadas"] = int(conta.get("usadas") or 0) + 1
+            if conta.get("restam") is not None:
+                conta["restam"] = max(0, int(conta["restam"]) - 1)
+            write_json_atomic(APIS_CACHE_FILE, tudo)
+    return d
+
+
+def testar_serpapi() -> dict:
+    try:
+        c = serpapi_conta()
+    except ApiError as e:
+        return {"ok": False, "msg": e.msg}
+    usadas, restam, mes = c.get("usadas"), c.get("restam"), c.get("mes")
+    if restam is not None and mes:
+        if restam <= 0:
+            return {"ok": False, "msg": f"A chave vale, mas acabaram as buscas deste mês ({usadas or mes} de {mes}).", "cota": c}
+        return {"ok": True, "msg": f"Pronta: {usadas or 0} de {mes} buscas usadas neste mês (restam {restam}).", "cota": c}
+    return {"ok": True, "msg": "Pronta: a chave do SerpApi foi aceita."}
+
+
+def serpapi_find_images(name: str, details: str = "") -> dict:
+    q = " ".join(f"{name} {details}".split())[:100]
+    d = serpapi_busca({"engine": "google_images", "google_domain": "google.com.br", "gl": "br", "hl": "pt", "q": q})
+    pares = []
+    for x in (d.get("images_results") or [])[:16]:
+        if not isinstance(x, dict):
+            continue
+        u = _fix_url(x.get("original") or x.get("thumbnail"))
+        page = _fix_url(x.get("link")) or ""
+        if u:
+            pares.append((u, page))
+    if not pares:
+        raise ApiError(404, "O SerpApi não achou fotos desse produto. Tente buscar só pela marca e o modelo.")
+    return {"pages": [], "images": [], "pairs": pares, "product": None}
+
+
+def serpapi_find_merc(it: dict) -> dict:
+    marca, modelo = str(it.get("brand") or "").strip(), str(it.get("model") or "").strip()
+    termo = " ".join(f"{marca} {modelo}".split()) if marca and modelo else str(it.get("name") or "").strip()
+    termo = termo[:100]
+    d = serpapi_busca({"engine": "google_shopping", "google_domain": "google.com.br", "gl": "br", "hl": "pt", "q": termo})
+    origem = "Google Shopping Brasil"
+    brutos = [x for x in (d.get("shopping_results") or []) if isinstance(x, dict)]
+    itens_p = []
+    for x in brutos:
+        p = _merc_num(x.get("extracted_price") if x.get("extracted_price") is not None else x.get("price"))
+        u = _fix_url(x.get("product_link") or x.get("link"))
+        tit = " ".join(str(x.get("source") or x.get("title") or "").split())[:120]
+        if p:
+            itens_p.append((p, u, tit))
+    if len(itens_p) < 2:
+        d2 = serpapi_busca({"engine": "amazon", "amazon_domain": "amazon.com.br", "language": "pt_BR", "k": termo})
+        for x in (d2.get("organic_results") or []):
+            if not isinstance(x, dict):
+                continue
+            p = _merc_num(x.get("extracted_price") if x.get("extracted_price") is not None else x.get("price"))
+            u = _fix_url(x.get("link_clean") or x.get("link"))
+            tit = " ".join(str(x.get("title") or "Amazon Brasil").split())[:120]
+            if p:
+                itens_p.append((p, u, tit))
+        if itens_p and not brutos:
+            origem = "Amazon Brasil"
+    if not itens_p:
+        raise ApiError(404, "Não achei anúncios desse produto no SerpApi. Ponha a marca e o modelo e tente de novo.")
+    itens_p.sort(key=lambda t: t[0])
+    med0 = itens_p[len(itens_p) // 2][0]
+    # tira acessórios muito baratos (< 25% da mediana) que puxam o valor para baixo
+    validos = [t for t in itens_p if t[0] >= med0 * 0.25] or itens_p
+    precos = [t[0] for t in validos]
+    medio = round(precos[len(precos) // 2], 2)
+    fontes = [{"url": u, "titulo": tit} for _, u, tit in validos if u][:4]
+    resumo = f"Preço de mercado em {len(precos)} anúncios ({origem}), entre R$ {min(precos):,.2f} e R$ {max(precos):,.2f}.".replace(",", "X").replace(".", ",").replace("X", ".")
+    return merc_clean({"produto": termo, "preco_medio": medio, "preco_min": min(precos), "preco_max": max(precos), "resumo": resumo, "fontes": fontes})
+
+
 def ai_identificar_item(body: dict) -> dict:
-    need_ai_on()
     iid = str((body or {}).get("item") or "").strip()
     it = STORE.item(iid)
     if not it:
         raise ApiError(404, "Item não encontrado.")
     fotos = [f for f in (it.get("photos") or []) if photo_exists(f)][:4]
     if not fotos:
-        raise ApiError(400, "Adicione uma foto ao item antes de identificar com IA.")
+        raise ApiError(400, "Adicione uma foto ao item antes de identificar.")
     hint = text((body or {}).get("hint"), 400, "dica")
     room = STORE.room(it.get("room"))
     eh_cons = bool(room and room.get("kind") == "consumiveis")
     eh_bem = bool(room and room.get("kind") == "bens")
+    if vision_chave():
+        with open(os.path.join(PHOTOS_DIR, fotos[0]), "rb") as fh:
+            img = fh.read()
+        achado = vision_identificar(img, eh_cons, eh_bem)
+        if achado and not hint:
+            return {"item": achado, "entity": "Google Cloud Vision", "via": "vision"}
+        if achado and hint:
+            hint = f"{hint} (Google Vision sugeriu: {achado['name']})"[:400]
+        if not ai_enabled():
+            if achado:
+                return {"item": achado, "entity": "Google Cloud Vision", "via": "vision"}
+            raise ApiError(422, "O Google Cloud Vision não conseguiu identificar este item pela foto.")
+    need_ai_on()
     prompt = identificar_prompt(it, room, hint)
     entity = photo_entity()
     if simulado(entity):
@@ -4823,12 +5129,12 @@ def web_dedupe(imgs: list) -> list:
 def _web_job_run(jid: str, name: str, details: str, entity: str, qty: str = "1", cons: bool = False):
     job = WEB_JOBS[jid]
     try:
-        found = ai_find_pages(name, details, entity, qty, cons)
+        found = serpapi_find_images(name, details) if entity == "_serpapi" else ai_find_pages(name, details, entity, qty, cons)
         job["product"] = found.get("product")
         if job.get("cancelled"):
             return
         job["msg"] = "Conferindo as fotos das páginas…"
-        cands: list[tuple[str, str]] = []
+        cands: list[tuple[str, str]] = list(found.get("pairs") or [])
         resto: list[tuple[str, str]] = []  # 1.84.0: as outras fotos de cada página, depois das primeiras de todas
         with ThreadPoolExecutor(max_workers=6) as ex:
             futs = [(p, ex.submit(page_images, p)) for p in found["pages"]]
@@ -4884,25 +5190,29 @@ def _web_job_run(jid: str, name: str, details: str, entity: str, qty: str = "1",
 
 
 def web_job_start(body: dict) -> dict:
-    need_ai_on()
+    usar_serp = serpapi_fotos_on()
+    if not usar_serp:
+        need_ai_on()
     name = text(body.get("name"), 200, "nome", required=True)
     details = " ".join(text(body.get("details"), 4000, "detalhes").split())[:300]
     qty = " ".join(str(body.get("qty") or "1").split())[:30] or "1"
-    if not SUPERVISOR_TOKEN and not AI_MOCK:
+    if not usar_serp and not SUPERVISOR_TOKEN and not AI_MOCK:
         raise ApiError(503, NO_API)
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
     with WEB_LOCK:
-        WEB_JOBS[jid] = {"stage": "busy", "msg": "Procurando o produto na internet…", "results": [], "at": time.time()}
-    threading.Thread(target=_web_job_run, args=(jid, name, details, search_entity(), qty, body.get("consumivel") is True), daemon=True).start()
+        WEB_JOBS[jid] = {"stage": "busy", "msg": "Procurando o produto na internet…", "results": [], "at": time.time(), "serpapi": usar_serp}
+    ent = "_serpapi" if usar_serp else search_entity()
+    threading.Thread(target=_web_job_run, args=(jid, name, details, ent, qty, body.get("consumivel") is True), daemon=True).start()
     return {"id": jid}
 
 
 def web_job(jid: str) -> dict:
-    need_ai_on()  # desligou a IA no meio da busca: o resultado (fotos e dados do produto) não chega
     job = WEB_JOBS.get(jid)
     if not job:
         raise ApiError(404, "Esta busca terminou. Busque de novo.")
+    if not job.get("serpapi"):
+        need_ai_on()  # desligou a IA no meio da busca: o resultado (fotos e dados do produto) não chega
     return job
 
 
@@ -5969,7 +6279,8 @@ def merc_clear() -> dict:
 
 
 def merc_item(iid: str) -> dict:
-    need_ai_on()
+    if not serpapi_mercado_on():
+        need_ai_on()
     it = STORE.item(str(iid or ""))
     if not it:
         raise ApiError(404, "Item não encontrado.")
@@ -5980,6 +6291,8 @@ def merc_item(iid: str) -> dict:
 
 def pesquisar_mercado(iid: str) -> dict:
     it = merc_item(iid)
+    if serpapi_mercado_on():
+        return merc_save(it["id"], serpapi_find_merc(it))
     if not SUPERVISOR_TOKEN and not AI_MOCK:
         raise ApiError(503, NO_API)
     return merc_save(it["id"], ai_find_merc(it, search_entity()))
@@ -6000,7 +6313,7 @@ def _merc_job_run(jid: str, iid: str):
 
 def merc_job_start(body: dict) -> dict:
     it = merc_item(body.get("item"))
-    if not SUPERVISOR_TOKEN and not AI_MOCK:
+    if not serpapi_mercado_on() and not SUPERVISOR_TOKEN and not AI_MOCK:
         raise ApiError(503, NO_API)
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
@@ -6012,7 +6325,8 @@ def merc_job_start(body: dict) -> dict:
 
 def merc_overview() -> dict:
     """Os itens das categorias fixas (Eletrônicos, Utilidades e Veículos) com o preço de mercado guardado de cada um."""
-    need_ai_on()
+    if not serpapi_mercado_on():
+        need_ai_on()
     d = read_json(MERC_FILE, None)
     d = d if isinstance(d, dict) else {}
     vis = visible_data(consumiveis=False)[1]
@@ -6066,9 +6380,10 @@ def _merc_lote_run(jid: str, grupos: list[list[dict]]):
 
 def merc_lote_start(body: dict) -> dict:
     """Pesquisar vários: {itens: [ids]} os escolhidos, ou sem itens os das categorias fixas que ainda não têm preço."""
-    need_ai_on()
-    if not SUPERVISOR_TOKEN and not AI_MOCK:
-        raise ApiError(503, NO_API)
+    if not serpapi_mercado_on():
+        need_ai_on()
+        if not SUPERVISOR_TOKEN and not AI_MOCK:
+            raise ApiError(503, NO_API)
     with WEB_LOCK:
         if lote_andando("merc-lote"):
             return {"id": lote_andando("merc-lote")}
@@ -8379,6 +8694,7 @@ def r_data(h, query):
                 "memoria": memoria_info() is not None, "memoria_painel": memoria_painel(), "memoria_tela": memoria_tela(),
                 "correria_uso": correria_uso() if correria_enabled() else None,
                 "busca": busca_info(),  # 1.183.0: a busca com fonte (o Manual e recall)
+                "apis": {"vision": bool(vision_chave()), "serpapi_fotos": serpapi_fotos_on(), "serpapi_mercado": serpapi_mercado_on()},
                 "features": {"ai": bool(SUPERVISOR_TOKEN) or AI_MOCK, "share": share_available()}})
     h.send_json(out)
 
@@ -8542,6 +8858,58 @@ def r_ai_identify(h, query):
 
 def r_ai_ler_consumivel(h, query):
     h.send_json(ai_ler_consumivel(h.read_body() or {}))
+
+
+def r_integracoes_get(h, query):
+    h.send_json({"vision": vision_estado(), "serpapi": serpapi_estado()})
+
+
+def r_integracoes_put(h, query):
+    dado = h.read_body() or {}
+    if not isinstance(dado, dict):
+        raise ApiError(400, "Dados inválidos.")
+    seg = segredos_ler()
+    if "vision" in dado:
+        novo = dado.get("vision")
+        if not novo:
+            seg.pop("vision", None)
+        else:
+            chave = re.sub(r"\s", "", str(novo.get("key") or ""))[:160]
+            if not chave:
+                raise ApiError(400, "Falta a chave do Google Cloud Vision.")
+            seg["vision"] = {"key": chave}
+    if "serpapi" in dado:
+        novo = dado.get("serpapi")
+        if not novo:
+            seg.pop("serpapi", None)
+            with APIS_LOCK:
+                tudo = read_json(APIS_CACHE_FILE, {}) or {}
+                if "serpapi_conta" in tudo:
+                    tudo.pop("serpapi_conta", None)
+                    write_json_atomic(APIS_CACHE_FILE, tudo)
+        else:
+            atual = seg.get("serpapi") if isinstance(seg.get("serpapi"), dict) else {}
+            chave = re.sub(r"\s", "", str(novo.get("key") or ""))[:160] or str(atual.get("key") or "")
+            if not chave:
+                raise ApiError(400, "Falta a chave do SerpApi.")
+            seg["serpapi"] = {
+                "key": chave,
+                "fotos": bool(novo["fotos"]) if "fotos" in novo else atual.get("fotos", True),
+                "mercado": bool(novo["mercado"]) if "mercado" in novo else atual.get("mercado", True),
+            }
+    segredos_gravar(seg)
+    h.send_json({"ok": True, "vision": vision_estado(), "serpapi": serpapi_estado()})
+
+
+def r_integracoes_testar(h, query):
+    dado = h.read_body() or {}
+    serv = str(dado.get("servico") or "")
+    if serv == "vision":
+        h.send_json(testar_vision())
+    elif serv == "serpapi":
+        h.send_json(testar_serpapi())
+    else:
+        raise ApiError(400, "Serviço inválido.")
 
 
 def r_ai_identificar_item(h, query):
@@ -10129,6 +10497,9 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("DELETE", r"/api/rooms/([A-Za-z0-9_-]+)", r_room_delete),
     ("POST", r"/api/rooms/([A-Za-z0-9_-]+)/photos", r_room_photo),
     ("POST", r"/api/photos", r_photo),
+    ("GET", r"/api/integracoes", r_integracoes_get),
+    ("PUT", r"/api/integracoes", r_integracoes_put),
+    ("POST", r"/api/integracoes/testar", r_integracoes_testar),
     ("GET", r"/api/ai/status", r_ai_status),
     ("POST", r"/api/ai/identify", r_ai_identify),
     ("GET", r"/api/ai/usage", r_ai_usage),

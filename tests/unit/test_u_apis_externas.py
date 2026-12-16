@@ -1,0 +1,246 @@
+"""Google Cloud Vision (identificar por foto) e SerpApi (Fotos da internet e Preço de mercado) no InventarIA."""
+import json
+import os
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
+
+from _boot import UnitBase, server as S
+
+
+class _FakeApi:
+    """Servidor HTTP local simples para simular Google Cloud Vision e SerpApi."""
+
+    def __init__(self):
+        self.rotas = {}
+        self.pedidos = []
+        self._srv = None
+
+    def __enter__(self):
+        dono = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _resp(self, metodo):
+                n = int(self.headers.get("Content-Length") or 0)
+                corpo = self.rfile.read(n).decode("utf-8", "replace") if n else ""
+                caminho = self.path.split("?", 1)[0]
+                dono.pedidos.append((metodo, self.path, corpo))
+                fn = dono.rotas.get(caminho)
+                if not fn:
+                    b = b'{"error": "not found"}'
+                    self.send_response(404)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(b)))
+                    self.end_headers()
+                    self.wfile.write(b)
+                    return
+                r = fn(self.path, corpo)
+                cod, dado = r if isinstance(r, tuple) else (200, r)
+                b = json.dumps(dado).encode("utf-8")
+                self.send_response(cod)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+
+            def do_GET(self):
+                self._resp("GET")
+
+            def do_POST(self):
+                self._resp("POST")
+
+        self._srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.base = f"http://127.0.0.1:{self._srv.server_address[1]}"
+        threading.Thread(target=self._srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+        return self
+
+    def __exit__(self, *a):
+        self._srv.shutdown()
+        self._srv.server_close()
+
+
+class ApisExternasUnit(UnitBase):
+    def setUp(self):
+        super().setUp()
+        self.tv = self.item("sal-007")
+        self.foto = "vision1234567890.jpg"
+        os.makedirs(S.PHOTOS_DIR, exist_ok=True)
+        with open(os.path.join(S.PHOTOS_DIR, self.foto), "wb") as fp:
+            fp.write(S._TEST_JPG)
+        self.store.update_item(self.tv["id"], {"photos": [self.foto]}, "Ana")
+
+    def test_vision_identificar_testar_cota_e_erros(self):
+        with _FakeApi() as api, mock.patch.object(S, "VISION_API", api.base + "/vision"):
+            # sem chave
+            self.assertFalse(S.testar_vision()["ok"])
+
+            S.segredos_gravar({"vision": {"key": "chave-vision"}})
+            api.rotas["/vision"] = lambda p, c: {
+                "responses": [{
+                    "logoAnnotations": [{"description": "MarcaX"}],
+                    "webDetection": {
+                        "bestGuessLabels": [{"label": "Cafeteira Expressa 2000"}],
+                        "webEntities": [{"description": "Cafeteira", "score": 0.9}, {"description": "Inox", "score": 0.6}],
+                        "pagesWithMatchingImages": [{"pageTitle": "<b>Cafeteira Expressa</b> - Loja"}],
+                    },
+                }]
+            }
+            r = S.testar_vision()
+            self.assertTrue(r["ok"])
+            self.assertEqual(r["cota"]["usadas"], 1)
+            self.assertEqual(r["cota"]["limite"], 1000)
+
+            # funciona mesmo com IA desligada
+            self.store.settings["ai"] = False
+            res = S.ai_identificar_item({"item": self.tv["id"]})
+            self.assertEqual(res["via"], "vision")
+            self.assertIn("MarcaX", res["item"]["name"])
+            self.assertIn("Cafeteira Expressa 2000", res["item"]["name"])
+            self.assertEqual(S.vision_estado()["cota"]["usadas"], 2)
+
+            # resposta sem match com IA desligada -> 422
+            api.rotas["/vision"] = lambda p, c: {"responses": [{"webDetection": {}}]}
+            self.assertApiError(422, S.ai_identificar_item, {"item": self.tv["id"]})
+
+            # erros HTTP e erro no payload
+            api.rotas["/vision"] = lambda p, c: (403, {"error": {"message": "API key invalid"}})
+            self.assertFalse(S.testar_vision()["ok"])
+            api.rotas["/vision"] = lambda p, c: (429, {"error": {"message": "Quota"}})
+            self.assertFalse(S.testar_vision()["ok"])
+            api.rotas["/vision"] = lambda p, c: {"responses": [{"error": {"message": "Bad image"}}]}
+            self.assertFalse(S.testar_vision()["ok"])
+
+    def test_serpapi_conta_fotos_e_mercado(self):
+        with _FakeApi() as api, mock.patch.object(S, "SERPAPI_API", api.base + "/serp"), \
+                mock.patch.object(S, "SERPAPI_CONTA", api.base + "/account"):
+            self.assertFalse(S.testar_serpapi()["ok"])
+            S.segredos_gravar({"serpapi": {"key": "chave-serp", "fotos": True, "mercado": True}})
+
+            api.rotas["/account"] = lambda p, c: {"searches_per_month": 250, "this_month_usage": 15, "total_searches_left": 235}
+            r = S.testar_serpapi()
+            self.assertTrue(r["ok"])
+            self.assertEqual(r["cota"]["restam"], 235)
+
+            # Fotos da internet via Google Imagens
+            api.rotas["/serp"] = lambda p, c: {
+                "images_results": [
+                    {"original": "https://exemplo.com/foto1.jpg", "link": "https://exemplo.com/prod1"},
+                    {"thumbnail": "https://exemplo.com/foto2.jpg", "link": "https://exemplo.com/prod2"},
+                ]
+            }
+            imgs = S.serpapi_find_images("TV 55", "4K")
+            self.assertEqual(len(imgs["pairs"]), 2)
+            self.assertEqual(S.serpapi_estado()["cota"]["usadas"], 16)
+
+            # Preço de mercado via Google Shopping (com IA desligada e filtro de acessório barato)
+            self.store.settings["ai"] = False
+            api.rotas["/serp"] = lambda p, c: {
+                "shopping_results": [
+                    {"title": "Capa controle TV", "extracted_price": 25.0, "source": "Loja A", "product_link": "https://loja.com/capa"},
+                    {"title": "TV 55 4K", "extracted_price": 2400.0, "source": "Amazon.com.br", "product_link": "https://amazon.com.br/dp/B000000001"},
+                    {"title": "TV 55 4K", "extracted_price": 2600.0, "source": "Magalu", "product_link": "https://magazineluiza.com.br/tv"},
+                    {"title": "TV 55 4K", "extracted_price": 2800.0, "source": "Casas Bahia", "product_link": "https://casasbahia.com.br/tv"},
+                ]
+            }
+            m = S.pesquisar_mercado(self.tv["id"])
+            self.assertEqual(m["preco_medio"], 2600.0)
+            self.assertEqual(m["preco_min"], 2400.0)
+            self.assertEqual(m["preco_max"], 2800.0)
+            self.assertEqual(len(m["fontes"]), 3)
+            self.assertEqual(S.serpapi_estado()["cota"]["usadas"], 17)
+
+            # Fallback para Amazon quando Google Shopping volta vazio
+            def serp_fb(p, c):
+                if "engine=google_shopping" in p:
+                    return {"shopping_results": []}
+                return {"organic_results": [
+                    {"title": "TV 55", "extracted_price": 2500.0, "link_clean": "https://www.amazon.com.br/dp/B000000002/"},
+                ]}
+
+            api.rotas["/serp"] = serp_fb
+            m2 = S.serpapi_find_merc(self.tv)
+            self.assertEqual(m2["preco_medio"], 2500.0)
+            self.assertIn("Amazon Brasil", m2["resumo"])
+
+            # Limite esgotado e erro de chave
+            api.rotas["/account"] = lambda p, c: {"searches_per_month": 250, "plan_searches_left": 0}
+            self.assertFalse(S.testar_serpapi()["ok"])
+            api.rotas["/account"] = lambda p, c: (401, {"error": "Invalid API key"})
+            self.assertFalse(S.testar_serpapi()["ok"])
+            api.rotas["/account"] = lambda p, c: (429, {"error": "Limit"})
+            self.assertFalse(S.testar_serpapi()["ok"])
+
+    def test_rotas_integracoes_nao_vazam_chaves(self):
+        class _H:
+            def __init__(self, body=None):
+                self._b = body
+                self.out = None
+                self.cod = 200
+
+            def read_body(self):
+                return self._b
+
+            def send_json(self, d, cod=200):
+                self.out, self.cod = d, cod
+
+        h = _H({"vision": {"key": "segredo-vis"}, "serpapi": {"key": "segredo-serp", "fotos": True, "mercado": False}})
+        S.r_integracoes_put(h, {})
+        self.assertTrue(h.out["vision"]["tem_chave"])
+        self.assertTrue(h.out["serpapi"]["tem_chave"])
+        self.assertFalse(h.out["serpapi"]["mercado"])
+        self.assertNotIn("segredo-vis", str(h.out))
+        self.assertNotIn("segredo-serp", str(h.out))
+
+        # atualiza só opção mercado mantendo chave
+        h2 = _H({"serpapi": {"mercado": True}})
+        S.r_integracoes_put(h2, {})
+        self.assertTrue(h2.out["serpapi"]["mercado"])
+        self.assertEqual(S.serpapi_chave(), "segredo-serp")
+
+        # GET não vaza chaves
+        h3 = _H()
+        S.r_integracoes_get(h3, {})
+        self.assertTrue(h3.out["vision"]["tem_chave"])
+        self.assertNotIn("segredo", str(h3.out))
+
+        # Apagar limpa chaves
+        h4 = _H({"vision": None, "serpapi": None})
+        S.r_integracoes_put(h4, {})
+        self.assertFalse(h4.out["vision"]["tem_chave"])
+        self.assertFalse(h4.out["serpapi"]["tem_chave"])
+
+    def test_ferramentas_preco_mercado_e_cotas(self):
+        import ferramentas as F
+        with _FakeApi() as api, mock.patch.object(S, "SERPAPI_API", api.base + "/serp"), \
+             mock.patch.object(S, "SERPAPI_CONTA", api.base + "/account"):
+            S.segredos_gravar({"vision": {"key": "k-vis"}, "serpapi": {"key": "k-serp", "fotos": True, "mercado": True}})
+            self.store.settings["ai"] = False
+            api.rotas["/account"] = lambda p, c: {"searches_per_month": 250, "this_month_usage": 12, "total_searches_left": 238}
+            api.rotas["/serp"] = lambda p, c: {
+                "shopping_results": [
+                    {"title": "TV 55 4K", "extracted_price": 2400.0, "source": "Loja A", "product_link": "https://loja.com/a"},
+                    {"title": "TV 55 4K", "extracted_price": 2600.0, "source": "Loja B", "product_link": "https://loja.com/b"},
+                ]
+            }
+            nomes = {f["nome"] for f in F.lista(S)}
+            self.assertIn("preco_mercado", nomes)
+            self.assertIn("cotas", nomes)
+            res = json.loads(F.chamar(S, "preco_mercado", {"id": self.tv["id"]}))
+            self.assertTrue(res["novo"])
+            self.assertEqual(res["preco_medio"], 2600.0)
+            res2 = json.loads(F.chamar(S, "preco_mercado", {"id": self.tv["id"]}))
+            self.assertFalse(res2["novo"])
+            cotas = json.loads(F.chamar(S, "cotas", {}))
+            self.assertEqual(cotas["app"], "InventarIA")
+            self.assertEqual({x["nome"] for x in cotas["apis"]}, {"Google Cloud Vision", "SerpApi"})
+            self.assertNotIn("k-vis", str(cotas))
+            self.assertNotIn("k-serp", str(cotas))
+
+
+if __name__ == "__main__":
+    unittest.main()
