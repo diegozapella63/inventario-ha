@@ -71,7 +71,8 @@ async def body(r, p):
     # -- o mosaico de «Onde está o valor»: cada parte na coluna mais curta
     cs = await pg.evaluate(CARTOES, "#rg-valor .valor-parte")
     r.eq([c["id"] for c in cs], ["rg-rooms", "rg-cats", "rg-top", "rg-bens"], "as partes na ordem de sempre")
-    confere_mosaico(r, cs, 22, "relatório")
+    # 1.191.0: no relatório, cada parte num cartão com borda, com os 18 px de sempre entre um e outro (PADROES.md, Espaçamentos)
+    confere_mosaico(r, cs, 18, "relatório")
     await r.shot(pg, "relatorio-mosaico", full_page=True)
 
     # -- desligado: sem as tabelas e sem o Mostrar fotos; os números e os gráficos ficam

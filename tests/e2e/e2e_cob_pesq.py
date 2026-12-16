@@ -88,7 +88,7 @@ async def body(r, p):
         return r1.concat([nada.hidden, lista.hidden])"""), [True, True, True, True, True, True, False],
          "a busca do alto: um deixado de fora abre a lista, nada casa, a lista que carrega fica, vazia volta")
     r.eq(await js("""const res = [];
-        T.newsOv = { ...NOV, cats: [], pendentes: true }; T.renderNews(); res.push(slot('news-list').includes('Toque em Conferir'));
+        T.newsOv = { ...NOV, cats: [], pendentes: true }; T.renderNews(); res.push(slot('news-list').includes('Toque em Os que faltam'));
         T.newsOv = { ...NOV, cats: [] }; T.renderNews(); res.push(slot('news-list').includes('Nenhum item'));
         T.newsOv = { cats: [] }; T.renderNews(); res.push(slot('news-list').includes('Nenhum item'));
         T.newsOv = null; T.renderNews(); res.push(true);

@@ -155,8 +155,9 @@ async def body(r, p):
     r.api("PUT", f"api/items/{dois}", {"sale": True})
     ctx, pg = await r.page(b, "pc", "light")
     await r.open(pg, "#/c/sala", "#zones .ia-li")
-    # 1.172.0: com 1280 px, a lista em duas colunas; na coluna, o à venda com o ⋯ e o lápis
-    r.eq(await pg.evaluate(VISIVEIS, linha(dois)), ["linha-venda", "item-edit"], "C: com 1280 px, numa coluna da lista, o ⋯ e o lápis")
+    # 1.172.0: com 1280 px, a lista em duas colunas; 1.190.0 (o dono: «em telas grandes, deixa esses botões direto na tela
+    # principal (somente o botão e o icone)»): na coluna, o Vendido, o Alterar venda e o Tirar da venda redondos, e o lápis
+    r.eq(await pg.evaluate(VISIVEIS, linha(dois)), ["venda-vendido", "venda-por", "venda-tirar", "item-edit"], "C: com 1280 px, numa coluna da lista, os botões da venda e o lápis")
     outra = next(i["id"] for i in sala[2:] if i["room"] == "sala")
     r.eq(txt(await pg.text_content(f'{linha(outra)} [data-act="venda-por"]')), "Pôr à venda", "B: o Pôr à venda com o nome")
     cols = await pg.evaluate("[...document.querySelectorAll('#zones .zone .ilist > li')].map(e => [Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().width)])")
