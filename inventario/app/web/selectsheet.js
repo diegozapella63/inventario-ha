@@ -66,6 +66,7 @@ dialog.ss-wrap::backdrop{background:transparent;overflow:hidden;overscroll-behav
 .ss-group{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ss-mut);padding:12px 12px 4px}
 .ss-opt{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:10px 12px;border:0;border-radius:14px;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1.3;text-align:left;cursor:pointer}
 .ss-opt span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ss-opt .ss-foto{flex:none;width:40px;height:40px;border-radius:6px;object-fit:cover;background:var(--ss-soft)}
 .ss-opt:focus-visible{outline:none}
 html[data-foco="teclado"] .ss-opt:focus-visible{background:var(--ss-soft2)}
 html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
@@ -229,6 +230,14 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
       b.disabled = o.disabled;
       b.innerHTML = `<span></span>${ICON_OK}`;
       b.firstChild.textContent = o.label || o.textContent;
+      // a foto da opção (data-foto, o endereço; EconomIA 1.125.0: o consumível do InventarIA): a que não carrega sai
+      if (o.dataset && o.dataset.foto) {
+        const im = document.createElement("img");
+        Object.assign(im, { className: "ss-foto", alt: "", width: 40, height: 40, loading: "lazy", decoding: "async" });
+        im.addEventListener("error", () => im.remove());
+        im.src = o.dataset.foto;
+        b.prepend(im);
+      }
       b.dataset.ssTexto = plano(`${b.firstChild.textContent} ${grupo}`);
       b.addEventListener("click", () => choose(o.value));
       if (o.selected) selectedBtn = b;

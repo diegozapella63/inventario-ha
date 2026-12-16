@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.193.1
+
+- **Caixas de seleção**: a mesma dos outros apps da família, que mostra a foto de cada opção quando ela tem uma.
+
 ## 1.193.0
 
 - **Agora**: o botão **Ordem dos cartões** no fim da tela, como nos Gráficos. Arraste para mudar a ordem dos cartões de baixo, desligue os que não quer ver e use **Voltar à ordem de sempre**.
