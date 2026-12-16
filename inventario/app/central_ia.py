@@ -6,8 +6,17 @@ erros são os do lib/correria.js dos apps em Node.
 Igual nos apps em Python (tools/iguais.py): nada aqui é de um app só. O app diz onde está o arquivo (arquivo(share do
 app)), se a opção CorrerIA está ligada nele, a chave do correria.json dele e o id dele. Só biblioteca padrão.
 
-  opcoes(arq)                                    as entradas das caixas de seleção: [{id, nome, imagens, central, modelo}]
-  gerar(arq, ia, chave, app, pedido, arquivos)   o pedido do ai_task.generate_data -> {data, ia, modelo, uso}
+GerencIA 1.173.0 (o dono: «no inventaria não deveria aparecer no para pesquisar na internet o Claude pelo Correria?»; «Sim,
+Claude ou Gemini»): o pesquisar do CorrerIA 1.138.0. Com o central.json dizendo "gerar": {"pesquisar": true}, o ler() e
+cada entrada do opcoes() levam pesquisar: True (sem ele, o CorrerIA antigo, nada muda); gerar(..., pesquisar=True) pede a
+IA de pesquisar na internet (o Claude com a busca na web, o Gemini com a Busca do Google) e vai sem anexos (com eles, a
+central devolve 400); sem o pesquisar no central.json, é a escolhida que saiu (Erro gone). Qual pedido é uma pesquisa e
+quais caixas mostram o quê ficam no app.
+
+  opcoes(arq)                                    as entradas das caixas de seleção: [{id, nome, imagens, central, modelo,
+                                                 pesquisar?}]
+  gerar(arq, ia, chave, app, pedido, arquivos, pesquisar=False)
+                                                 o pedido do ai_task.generate_data -> {data, ia, modelo, uso}
 """
 import base64
 import json
@@ -77,8 +86,9 @@ def _url(u):
 
 
 def ler(arq):
-    """O central.json conferido: {url, ip_url, rota, ia: [{id, nome, modelo}]} (ia vazia sem gerar ou sem endereço), ou
-    None (sem o arquivo: o CorrerIA sem chave nenhuma, ou não instalado)."""
+    """O central.json conferido: {url, ip_url, rota, ia: [{id, nome, modelo}], pesquisar?: True} (ia vazia sem gerar ou
+    sem endereço; pesquisar, GerencIA 1.173.0: o gerar aceita o pesquisar), ou None (sem o arquivo: o CorrerIA sem chave
+    nenhuma, ou não instalado)."""
     try:
         with open(arq, encoding="utf-8") as f:
             c = json.load(f)
@@ -95,14 +105,16 @@ def ler(arq):
             continue
         nome = " ".join(x["nome"].split())[:60] if isinstance(x.get("nome"), str) and x["nome"].strip() else IAS[x["id"]]
         ia.append({"id": x["id"], "nome": nome, "modelo": x["modelo"][:80] if isinstance(x.get("modelo"), str) else ""})
-    return {"url": url, "ip_url": ip_url, "rota": rota, "ia": ia}
+    return {"url": url, "ip_url": ip_url, "rota": rota, "ia": ia, **({"pesquisar": True} if g.get("pesquisar") is True else {})}
 
 
 def opcoes(arq):
     """O Claude e o Gemini do CorrerIA para as caixas de seleção, ao lado das tarefas de IA do Home Assistant: só o que o
-    central.json lista. Quem chama confere antes a opção CorrerIA do app (desligada: arq None, nada)."""
+    central.json lista. Quem chama confere antes a opção CorrerIA do app (desligada: arq None, nada). pesquisar: True
+    (GerencIA 1.173.0) quando o CorrerIA pesquisa na internet: a caixa de pesquisar do app também as mostra."""
     c = ler(arq) if arq else None
-    return [{"id": x["id"], "nome": x["nome"], "imagens": True, "central": True, "modelo": x["modelo"]} for x in (c or {}).get("ia", [])]
+    p = {"pesquisar": True} if (c or {}).get("pesquisar") else {}
+    return [{"id": x["id"], "nome": x["nome"], "imagens": True, "central": True, "modelo": x["modelo"], **p} for x in (c or {}).get("ia", [])]
 
 
 def anexos(arquivos):
@@ -153,19 +165,22 @@ def _tempo_esgotado(e):
     return isinstance(r, (TimeoutError, socket.timeout)) or "timed out" in str(r)
 
 
-def gerar(arq, ia, chave, app, pedido, arquivos=(), timeout=TEMPO, log=None):
+def gerar(arq, ia, chave, app, pedido, arquivos=(), timeout=TEMPO, log=None, pesquisar=False):
     """Um pedido à central: POST <url><gerar.rota> (o ip_url só quando o url não atende; num tempo esgotado, não: o
     CorrerIA pode já estar gerando) -> {data, ia, modelo, uso: {entrada, saida, custo_usd}}. pedido: o mesmo do
     ai_task.generate_data ({task_name, instructions, structure?}); arquivos: os de anexos(). arq None: a opção CorrerIA
-    desligada no app. Nunca outra IA no lugar da escolhida: o que falha é um Erro, com o texto para a pessoa. O log diz o
+    desligada no app. pesquisar (GerencIA 1.173.0): a IA de pesquisar na internet, sem os arquivos; só com o pesquisar no
+    central.json. Nunca outra IA no lugar da escolhida: o que falha é um Erro, com o texto para a pessoa. O log diz o
     status e o erro do CorrerIA, nunca a chave."""
     c = ler(arq) if arq else None
-    if not c or not any(x["id"] == ia for x in c["ia"]):
+    if not c or not any(x["id"] == ia for x in c["ia"]) or (pesquisar and not c.get("pesquisar")):
         raise Erro("gone", saiu(ia))
     corpo = {"ia": ia, "task_name": str(pedido.get("task_name") or ""), "instructions": str(pedido.get("instructions") or "")}
     if pedido.get("structure"):
         corpo["structure"] = pedido["structure"]
-    lista = anexos(arquivos)
+    if pesquisar:  # GerencIA 1.173.0: a busca na web do Claude ou a Busca do Google do Gemini; anexos não vão junto
+        corpo["pesquisar"] = True
+    lista = [] if pesquisar else anexos(arquivos)
     if lista:
         corpo["anexos"] = lista
     dados = json.dumps(corpo, ensure_ascii=False).encode("utf-8")

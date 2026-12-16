@@ -2,7 +2,10 @@
 central.json, as caixas Para conversar e Para ler fotos e PDFs mostram «Claude pelo CorrerIA» e «Gemini pelo CorrerIA»
 (a de pesquisar, não); escolhido, a Conversa vai pelo CorrerIA (de mentira, sem rede) e o Uso da IA mostra os tokens e o
 custo; o central.json some, «Verificar de novo»: a escolhida fica na caixa só com o nome, que cabe fechada no celular de
-390 px, e o porquê vai no alto do cartão. Dados inventados."""
+390 px, e o porquê vai no alto do cartão. 1.188.0 (o dono: «no inventaria não deveria aparecer no para pesquisar na internet o
+Claude pelo Correria?»): com o CorrerIA que pesquisa (gerar.pesquisar), a caixa Para pesquisar na internet também mostra os
+dois e a busca vai com o pesquisar; com o CorrerIA antigo, não, e a escolhida para pesquisar fica na caixa só com o nome.
+Dados inventados."""
 import json
 import os
 import threading
@@ -17,6 +20,10 @@ GEMINI = "Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard �
 CUSTO = "A lista é deste mês. O CorrerIA estima o custo."  # 1.186.0: a nota da lista do Custo pelo CorrerIA vem antes
 NOTAS = "[...document.querySelectorAll('#p-usage .uso-nota')].flatMap(p => p.innerHTML.split('<br>')).map(l => l.replace(/<[^>]+>/g, '').trim())"
 SAIU = "O Claude pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
+# 1.188.0: embaixo da caixa de pesquisar, com o CorrerIA antigo (a de conversar pelo CorrerIA) e com o que pesquisa
+NOTA_ANTIGO = "Para o Claude pelo CorrerIA pesquisar na internet, atualize o CorrerIA. Ou escolha aqui uma IA do Home Assistant com a busca na web."
+NOTA_PESQUISA = "Para pesquisar, as IAs do Home Assistant precisam da busca na web ligada lá."
+PRECO = {"preco_medio": 980, "preco_min": 850, "preco_max": 1100, "resumo": "A média dos anúncios de usados."}
 # o texto da opção escolhida cabe na caixa fechada (sem a seta): a largura do texto na fonte da caixa
 CABE = """(sel) => { const s = document.querySelector(sel), c = getComputedStyle(s), o = s.options[s.selectedIndex];
   const g = document.createElement('canvas').getContext('2d'); g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
@@ -31,7 +38,7 @@ class Correria(BaseHTTPRequestHandler):
     def do_POST(self):
         corpo = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         PEDIDOS.append((self.path, self.headers.get("X-App"), corpo))
-        out = {"data": "A casa tem 38 itens.", "ia": corpo.get("ia"), "modelo": "modelo-de-teste",
+        out = {"data": PRECO if corpo.get("pesquisar") else "A casa tem 38 itens.", "ia": corpo.get("ia"), "modelo": "modelo-de-teste",
                "uso": {"entrada": 1800, "saida": 200, "custo_usd": 0.0042}}
         dado = json.dumps(out).encode()
         self.send_response(200)
@@ -56,9 +63,9 @@ async def body(r, p):
     url = f"http://127.0.0.1:{srv.server_address[1]}"
     central = os.path.join(TMP, f"central-{os.getpid()}.json")
 
-    def gravar():
+    def gravar(pesquisar=False):  # pesquisar: o CorrerIA 1.138.0 (o gerar.pesquisar); sem ele, o antigo
         with open(central, "w", encoding="utf-8") as f:
-            json.dump({"versao": 1, "url": url, "ip_url": None, "gerar": {"rota": "/api/central/gerar"},
+            json.dump({"versao": 1, "url": url, "ip_url": None, "gerar": {"rota": "/api/central/gerar", **({"pesquisar": True} if pesquisar else {})},
                        "ia": [{"id": "correria.claude", "nome": "Claude (pelo CorrerIA)", "modelo": "modelo-claude"},
                               {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "modelo-gemini"}]}, f)
     gravar()
@@ -125,6 +132,52 @@ async def body(r, p):
     await pg.wait_for_selector(".uso-ult", timeout=10000)
     r.eq(await pg.evaluate(NOTAS), [CUSTO, NOTA_CENTRAL, GEMINI], "a de pesquisar pelo Home Assistant: a nota do Gemini também")
     r.eq(await pg.evaluate("document.querySelector('#p-usage .uso-ult').nextElementSibling"), None, "e os Últimos pedidos continuam por último")
+    r.api("PUT", "api/settings", {"ai_search": ""})
+    await r.open(pg, "#/config/integracoes", ".more-tabs")
+    await pg.wait_for_selector("#p-ai .status.ok", timeout=8000)
+    # -- 1.188.0: o CorrerIA antigo não pesquisa; a frase embaixo da caixa diz para atualizar
+    nota = lambda: pg.evaluate("document.querySelector('[data-input=ai-search]').closest('.field').querySelector('.help').textContent")  # noqa: E731
+    r.eq(txt(await nota()), NOTA_ANTIGO, "o CorrerIA antigo: a frase diz para atualizar o CorrerIA")
+    # o CorrerIA que pesquisa: a caixa de pesquisar também mostra os dois, e a busca vai com o pesquisar, sem anexos
+    gravar(pesquisar=True)
+    await pg.locator('#p-ai [data-act="ai-refresh"]').click()
+    await pg.wait_for_selector('[data-input="ai-search"] option[value="correria.gemini"]', state="attached", timeout=8000)
+    r.eq(await opcoes(pg, "ai-search"), ["Igual à de conversar", "IA simulada (teste)", "Claude pelo CorrerIA", "Gemini pelo CorrerIA", "Assistente simulado (teste)"],
+         "Para pesquisar na internet: o Claude e o Gemini pelo CorrerIA, com o mesmo nome das outras caixas")
+    r.eq(txt(await nota()), NOTA_PESQUISA, "a frase fala só das IAs do Home Assistant")
+    await pg.select_option('[data-input="ai-search"]', "correria.gemini")
+    await pg.locator(".toast", has_text="IA para pesquisar na internet atualizada").wait_for(timeout=5000)
+    r.eq(r.data()["settings"]["ai_search"], "correria.gemini", "a de pesquisar fica gravada")
+    r.check(await pg.evaluate(OVERFLOW), "o cartão sem rolagem para o lado")
+    await pg.locator('[data-input="ai-search"]').scroll_into_view_if_needed()
+    await r.shot(pg, "central-pesquisar")
+    tv = r.api("POST", "/api/items", {"room": "sala", "name": "TV de exemplo", "cat": "eletronicos"})["item"]
+
+    async def mercado():
+        jid = r.api("POST", "api/mercado", {"item": tv["id"]})["id"]
+        for _ in range(100):
+            job = r.api("GET", f"api/mercado/{jid}")
+            if job["stage"] != "busy":
+                return job
+            await pg.wait_for_timeout(100)
+        return job
+    antes = len(PEDIDOS)
+    job = await mercado()
+    corpo = PEDIDOS[-1][2]
+    r.eq((job["stage"], len(PEDIDOS) - antes, corpo["task_name"], corpo["ia"], corpo.get("pesquisar"), "anexos" in corpo),
+         ("done", 1, "InventarIA: preço de mercado", "correria.gemini", True, False), "o preço de mercado pelo Gemini do CorrerIA, com o pesquisar")
+    # o CorrerIA voltou a ser o antigo: a escolhida para pesquisar fica na caixa, só com o nome, e nada vai
+    gravar()
+    await pg.locator('#p-ai [data-act="ai-refresh"]').click()
+    await pg.wait_for_function("() => !document.querySelector('[data-input=ai-search] option[value=\"correria.claude\"]')", timeout=8000)
+    SAIU_G = SAIU.replace("Claude", "Gemini")
+    r.check(SAIU_G in txt(await pg.text_content("#p-ai .sub-box li .ot")), "o porquê no alto do cartão")
+    r.eq(await pg.evaluate("(() => { const s = document.querySelector('[data-input=ai-search]'); return [s.value, s.options[s.selectedIndex].textContent, [...s.options].filter(o => o.value.startsWith('correria.')).length]; })()"),
+         ["correria.gemini", "Gemini pelo CorrerIA", 1], "a escolhida fica na caixa só com o nome; as do CorrerIA saem dela")
+    antes = len(PEDIDOS)
+    job = await mercado()
+    r.eq((job["stage"], job["msg"], len(PEDIDOS)), ("error", SAIU_G, antes), "nada vai, nem outra IA no lugar")
+    await r.shot(pg, "central-pesquisar-saiu")
     r.api("PUT", "api/settings", {"ai_search": ""})
     await r.open(pg, "#/config/integracoes", ".more-tabs")
     await pg.wait_for_selector("#p-ai .status.ok", timeout=8000)

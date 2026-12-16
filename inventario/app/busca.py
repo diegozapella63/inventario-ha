@@ -1,7 +1,9 @@
 """1.183.0 (o dono aprovou o «Manual e recall»): a busca com fonte, pelo Gemini com a busca do Google, para as respostas de
 hoje virem com as fontes. A chave do Gemini fica no CorrerIA (a central: share/correria/central.json, sem segredo; o pedido
 vai a ele com a chave do correria.json daqui). 1.186.0 (o dono: "pode tirar fora, ou usa do correria ou não usa"): saiu a
-chave própria (o /data/gemini.key e o pedido direto ao Google).
+chave própria (o /data/gemini.key e o pedido direto ao Google). 1.188.0 (o dono, sobre a busca com fonte: «Sim, Claude ou
+Gemini»): com o CorrerIA 1.138.0, o central.json lista em buscar.ia as IAs que buscam (o Claude com a busca na web, o
+Gemini com a Busca do Google) e o pedido pode levar "ia"; sem a lista (o CorrerIA antigo), só o Gemini, sem o "ia".
 
 Daqui só saem a marca, o modelo e a categoria do item: nunca o nome, os detalhes, o cômodo, o valor, quem cadastrou, o
 número de série, o IMEI ou o telefone (pergunta() recebe só os três; limpo() tira o que parece um deles). A resposta fica
@@ -20,6 +22,8 @@ from datetime import datetime, timedelta
 CACHE_DIAS = 30
 CACHE_MAX = 400
 ROTA_RE = re.compile(r"/api/[A-Za-z0-9/_-]{1,80}")
+IAS = ("correria.claude", "correria.gemini")  # 1.188.0: as IAs da busca com fonte (o buscar.ia do central.json)
+NOMES = {"correria.claude": "Claude", "correria.gemini": "Gemini"}
 # a central desligada no CorrerIA (o 403 de lá) ou sem a busca no central.json: o que fazer, com o caminho da tela de lá
 LIGAR_NO_CORRERIA = "No CorrerIA, ligue Dividir com os outros apps em Configurações › Integrações › Chaves para os apps."
 # o que nunca sai daqui, nem guardado na marca ou no modelo: 7 dígitos ou mais (série, IMEI, telefone) e as palavras deles
@@ -146,7 +150,8 @@ def links(r: dict) -> set[str]:
 
 # ---------------------------------------------------------------- a central do CorrerIA
 def central(arq: str) -> dict | None:
-    """O central.json do CorrerIA, quando ele oferece a busca ({urls, rota, modelo}); senão None."""
+    """O central.json do CorrerIA, quando ele oferece a busca ({urls, rota, modelo, ia?}); senão None. ia (1.188.0): as
+    IAs que podem buscar (buscar.ia, só os dois ids, sem repetir); sem ela, o CorrerIA antigo (só o Gemini)."""
     try:
         with open(arq, encoding="utf-8") as f:
             info = json.load(f)
@@ -159,13 +164,21 @@ def central(arq: str) -> dict | None:
     urls = [str(u).rstrip("/") for u in (info.get("url"), info.get("ip_url")) if isinstance(u, str) and re.match(r"https?://\S+$", u)]
     if not ROTA_RE.fullmatch(rota) or not urls:
         return None
-    return {"urls": urls, "rota": rota, "modelo": _txt(b.get("modelo"), 60)}
+    ias = list(dict.fromkeys(x for x in b["ia"] if x in IAS)) if isinstance(b.get("ia"), list) else []
+    return {"urls": urls, "rota": rota, "modelo": _txt(b.get("modelo"), 60), **({"ia": ias} if ias else {})}
+
+
+def ia_padrao(info: dict | None) -> str:
+    """A IA que a central usa quando o pedido vai sem o "ia" (o contrato): o Gemini, quando ele pode buscar (e sempre no
+    CorrerIA antigo); senão, a primeira da lista."""
+    lista = (info or {}).get("ia") or []
+    return "correria.gemini" if not lista or "correria.gemini" in lista else lista[0]
 
 
 SEM_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def _erro_central(e: urllib.error.HTTPError) -> Erro:
+def _erro_central(e: urllib.error.HTTPError, ia: str = "correria.gemini") -> Erro:
     try:
         corpo = json.loads(e.read(20_000) or b"{}")
     except (ValueError, OSError):
@@ -181,14 +194,16 @@ def _erro_central(e: urllib.error.HTTPError) -> Erro:
         except (TypeError, ValueError):
             espera = 60
         return Erro(429, f"O CorrerIA pediu um tempo: tente de novo em {espera} segundos.", espera)
-    if e.code == 503:
-        return Erro(503, "O CorrerIA está sem a chave do Gemini, ou o Google não respondeu. Tente de novo mais tarde.")
+    if e.code == 503:  # 1.188.0: a IA que buscava (o Claude ou o Gemini)
+        quem = "o Google" if ia == "correria.gemini" else "o " + NOMES.get(ia, "CorrerIA")
+        return Erro(503, f"O CorrerIA está sem a chave do {NOMES.get(ia, 'Gemini')}, ou {quem} não respondeu. Tente de novo mais tarde.")
     return Erro(502, str(corpo.get("erro") or f"O CorrerIA respondeu {e.code}.")[:200])
 
 
-def pela_central(info: dict, chave: str, perg: str, instr: str, timeout: float = 90) -> dict:
-    """POST <url><rota> (depois o ip_url), com a chave do correria.json: {texto, dados?, fontes, modelo}."""
-    corpo = json.dumps({"pergunta": perg, "instrucoes": instr, "formato": "json"}, ensure_ascii=False).encode()
+def pela_central(info: dict, chave: str, perg: str, instr: str, timeout: float = 90, ia: str | None = None) -> dict:
+    """POST <url><rota> (depois o ip_url), com a chave do correria.json: {texto, dados?, fontes, modelo}. ia (1.188.0): o
+    Claude ou o Gemini escolhido, só com o buscar.ia do central.json (sem ela, a central usa o ia_padrao)."""
+    corpo = json.dumps({"pergunta": perg, "instrucoes": instr, "formato": "json", **({"ia": ia} if ia else {})}, ensure_ascii=False).encode()
     for base in info["urls"]:
         req = urllib.request.Request(base + info["rota"], data=corpo, method="POST", headers={
             "Authorization": "Bearer " + chave, "X-App": "inventario", "Content-Type": "application/json"})
@@ -196,7 +211,7 @@ def pela_central(info: dict, chave: str, perg: str, instr: str, timeout: float =
             with SEM_PROXY.open(req, timeout=timeout) as r:
                 out = json.loads(r.read(2_000_000))
         except urllib.error.HTTPError as e:
-            erro = _erro_central(e)
+            erro = _erro_central(e, ia or ia_padrao(info))
             e.close()
             raise erro from None
         except urllib.error.URLError:
@@ -228,9 +243,10 @@ def do_cache(estado: dict, chave: str, agora: datetime, dias: float = CACHE_DIAS
     return e
 
 
-def guardar(estado: dict, chave: str, r: dict, fonte: str, agora: datetime) -> dict:
+def guardar(estado: dict, chave: str, r: dict, fonte: str, agora: datetime, ia: str = "") -> dict:
+    """A resposta de uma marca e modelo, com a hora; ia (1.188.0): quem buscou (a ficha diz se foi o Claude ou o Gemini)."""
     cache = estado.setdefault("cache", {})
-    cache[chave] = {"em": agora.isoformat(timespec="seconds"), "r": r, "fonte": fonte}
+    cache[chave] = {"em": agora.isoformat(timespec="seconds"), "r": r, "fonte": fonte, **({"ia": ia} if ia in IAS else {})}
     for velho in sorted(cache, key=lambda k: str((cache[k] or {}).get("em") or ""))[:-CACHE_MAX]:
         del cache[velho]
     return cache[chave]

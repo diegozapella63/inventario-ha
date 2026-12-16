@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.188.0
+
+- **Para pesquisar na internet** (Configurações › Integrações › IA): com o CorrerIA 1.138.0 ou mais novo, a caixa mostra também o **Claude pelo CorrerIA** e o **Gemini pelo CorrerIA**. Eles pesquisam as fotos da internet, as novidades, os recursos, o parecer e o preço de mercado, sem ligar nada no Home Assistant.
+- **Igual à de conversar**: com a de conversar pelo CorrerIA, as pesquisas na internet também vão por ela.
+- **Manual e recall**: escolha a **IA da busca** embaixo de **Usar a busca com fonte**: **Claude pelo CorrerIA** ou **Gemini pelo CorrerIA**. A ficha diz qual IA buscou.
+- Com um CorrerIA de antes, nada muda: a busca é pelo Gemini, e a caixa de pesquisar só mostra as IAs do Home Assistant. A frase embaixo dela diz para atualizar o CorrerIA.
+
 ## 1.187.0
 
 - **Gráficos › Ordem dos cartões**: o botão fica no fim da própria tela, como no ResolvIA. Arraste um cartão pela alça para mudar a ordem; vale para todos da casa, no celular e no computador.

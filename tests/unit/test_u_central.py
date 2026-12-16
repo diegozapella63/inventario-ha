@@ -2,7 +2,9 @@
 caminho único do server.py, o ia_gerar), contra um CorrerIA de mentira em 127.0.0.1 (sem rede): as caixas com e sem o
 central.json e a opção CorrerIA, o corpo e os cabeçalhos, cada uso da IA (ler foto, identificar, Conversa com e sem
 arquivo, Falar, prints dos apps, triagem, ler o consumível), a escolhida que saiu (nunca outra no lugar), a de pesquisar
-(não busca na web), os erros e o Uso da IA com os tokens de verdade e o custo. Dados inventados."""
+(não busca na web), os erros e o Uso da IA com os tokens de verdade e o custo. 1.188.0: a de pesquisar pelo CorrerIA que
+pesquisa (o gerar.pesquisar do central.json): cada busca na internet com o "pesquisar" e sem anexos; com o CorrerIA antigo,
+como antes. Dados inventados."""
 import base64
 import json
 import os
@@ -56,12 +58,13 @@ class CorreriaFalso:
         self.srv.server_close()
 
 
-def central(arq, url, ia=("correria.claude", "correria.gemini")):
-    """O central.json como o CorrerIA grava (os nomes de lá: o app mostra o nome de todos os apps)."""
+def central(arq, url, ia=("correria.claude", "correria.gemini"), pesquisar=False):
+    """O central.json como o CorrerIA grava (os nomes de lá: o app mostra o nome de todos os apps). pesquisar: o do CorrerIA
+    1.138.0 (o gerar.pesquisar); sem ele, o CorrerIA antigo."""
     os.makedirs(os.path.dirname(arq), exist_ok=True)
     nomes = {"correria.claude": "Claude (pelo CorrerIA)", "correria.gemini": "Gemini (pelo CorrerIA)"}
     with open(arq, "w", encoding="utf-8") as f:
-        json.dump({"versao": 1, "url": url, "ip_url": None, "gerar": {"rota": "/api/central/gerar"},
+        json.dump({"versao": 1, "url": url, "ip_url": None, "gerar": {"rota": "/api/central/gerar", **({"pesquisar": True} if pesquisar else {})},
                    "ia": [{"id": i, "nome": nomes[i], "modelo": "modelo-" + i[9:]} for i in ia]}, f)
     return arq
 
@@ -135,9 +138,14 @@ class Caixas(ComCorreria):
                              "o Home Assistant fora: as do CorrerIA continuam na caixa")
 
     def test_o_que_cada_caixa_aceita(self):
-        S.aplicar_ajustes({"ai_chat": "correria.claude", "ai_entity": "correria.gemini"})
-        self.assertEqual((self.store.settings["ai_chat"], self.store.settings["ai_entity"]), ("correria.claude", "correria.gemini"))
-        for k, v in (("ai_search", "correria.claude"), ("ai_chat", "correria.outra"), ("ai_entity", "correria.claude.x")):
+        # 1.188.0: também a de pesquisar (pelo CorrerIA que pesquisa) e a da busca com fonte (busca_ia)
+        S.aplicar_ajustes({"ai_chat": "correria.claude", "ai_entity": "correria.gemini", "ai_search": "correria.claude", "busca_ia": "correria.gemini"})
+        self.assertEqual([self.store.settings[k] for k in ("ai_chat", "ai_entity", "ai_search", "busca_ia")],
+                         ["correria.claude", "correria.gemini", "correria.claude", "correria.gemini"])
+        S.aplicar_ajustes({"busca_ia": ""})
+        self.assertEqual(self.store.settings["busca_ia"], "", "vazia: o padrão da central")
+        for k, v in (("ai_search", "correria.outra"), ("ai_chat", "correria.outra"), ("ai_entity", "correria.claude.x"), ("busca_ia", "ai_task.google_ai_task"),
+                     ("busca_ia", "conversation.google_generative_ai")):
             self.assertApiError(400, S.aplicar_ajustes, {k: v}, msg_part="Entidade de IA inválida")
 
     def test_a_escolhida_que_saiu_nunca_vira_outra(self):
@@ -165,13 +173,126 @@ class Caixas(ComCorreria):
         st = S.ai_status()
         self.assertEqual((st["missing"], st["selected"], st["gone"]), ("ai_task.que_saiu", "", ""))
 
-    def test_a_de_pesquisar_nao_vai_pelo_correria(self):
+    def test_com_o_correria_antigo_a_de_pesquisar_nao_vai_pelo_correria(self):
+        """O CorrerIA sem o pesquisar no central.json: a de pesquisar vazia com a de conversar pelo CorrerIA para (1.188.0: o
+        texto diz para atualizar o CorrerIA)."""
         self.ajustar(ai_chat="correria.claude")
         e = self.assertApiError(409, S.search_entity)
-        self.assertEqual(e.msg, "O Claude pelo CorrerIA não pesquisa na internet. Escolha a IA Para pesquisar na internet em Mais › "
-                                "Configurações › Integrações.")
+        self.assertEqual(e.msg, "Para o Claude pelo CorrerIA pesquisar na internet, atualize o CorrerIA. Ou escolha a IA Para pesquisar "
+                                "na internet em Mais › Configurações › Integrações.")
         self.ajustar(ai_search="conversation.google_generative_ai")
         self.assertEqual(S.search_entity(), "conversation.google_generative_ai")
+
+
+# o que a central de mentira devolve a cada busca na internet (pelo nome da tarefa)
+RESPOSTAS = {"InventarIA: buscar foto": {"paginas": ["https://loja.example/cafeteira-ab12"]},
+             "InventarIA: novidades": {"produto": "Cafeteira Marca X AB12", "novidades": []},
+             "InventarIA: novidades de app": {"produto": "App de exemplo", "novidades": []},
+             "InventarIA: recursos": {"recursos": [{"nome": "Timer", "detalhe": "Desliga sozinha."}]},
+             "InventarIA: avaliar": {"nota": 4, "resumo": "Boa para o dia a dia."},
+             "InventarIA: preço de mercado": {"preco_medio": 980, "preco_min": 850, "preco_max": 1100, "resumo": "A média dos anúncios."}}
+PESQUISAS = list(RESPOSTAS)
+
+
+class Pesquisar(ComCorreria):
+    """1.188.0 (o dono: «no inventaria não deveria aparecer no para pesquisar na internet o Claude pelo Correria?»; «Sim,
+    Claude ou Gemini»): com o CorrerIA que pesquisa, o Claude e o Gemini de lá também na caixa de pesquisar, e cada busca na
+    internet vai com o "pesquisar" e sem anexos; com o CorrerIA antigo, como antes."""
+
+    def setUp(self):
+        super().setUp()
+        central(self.arq, self.cr.url, pesquisar=True)
+        self.cr.responder = lambda c: (200, {"data": RESPOSTAS.get(c["task_name"], LIDO), "ia": c["ia"], "modelo": "modelo-x", "uso": USO}, {})
+        self.it = self.store.create_items([{"room": "sala", "name": "Cafeteira Marca X AB12", "cat": "eletronicos"}], "Ana")[0]
+
+    def buscas(self, entity):
+        """Cada uso da IA de pesquisar: as fotos da internet, as novidades de um equipamento e de um app, os recursos, o parecer
+        e o preço de mercado."""
+        S.ai_find_pages("Cafeteira", "", entity)
+        S.ai_find_news("Cafeteira", "", entity)
+        S.ai_find_app_news("App de exemplo", "com.exemplo.app", entity)
+        S.ai_find_rec("Cafeteira", "", entity)
+        S.ai_find_par(self.it, entity)
+        S.ai_find_merc(self.it, entity)
+
+    def test_a_caixa_de_pesquisar_so_com_o_correria_que_pesquisa(self):
+        pesq = lambda: [(e["id"], e.get("pesquisar")) for e in S.ai_status()["entities"] if e.get("central")]  # noqa: E731
+        self.assertEqual(pesq(), [("correria.claude", True), ("correria.gemini", True)])
+        central(self.arq, self.cr.url)
+        self.assertEqual(pesq(), [("correria.claude", None), ("correria.gemini", None)], "o CorrerIA antigo")
+        self.ajustar(ai_search="correria.gemini")
+        st = S.ai_status()
+        self.assertEqual((st["ready"], st["search"], st["gone"]), (True, "correria.gemini", C.saiu("correria.gemini")),
+                         "a escolhida que perdeu o pesquisar é a que saiu: fica escolhida e o cartão diz por quê")
+        central(self.arq, self.cr.url, pesquisar=True)
+        self.assertEqual(S.ai_status()["gone"], "")
+        self.ajustar(ai_search="", ai_chat="correria.gemini")
+        central(self.arq, self.cr.url)
+        self.assertEqual(S.ai_status()["gone"], "", "para conversar, o mesmo Gemini continua valendo")
+
+    def test_cada_pesquisa_vai_com_o_pesquisar(self):
+        self.ajustar(ai_search="correria.claude")
+        self.assertEqual(S.search_entity(), "correria.claude")
+        self.buscas(S.search_entity())
+        self.assertEqual([(c["task_name"], c["ia"], c.get("pesquisar"), "anexos" in c) for _, _, c in self.cr.pedidos],
+                         [(t, "correria.claude", True, False) for t in PESQUISAS])
+        self.assertEqual(self.pedidos_ha(), [], "nada pelo Home Assistant")
+        self.assertEqual(S.usage_summary()["today"]["entities"], {"correria.claude": 6}, "no Uso da IA, com o Claude")
+        # a de conversar pelo CorrerIA (o Falar, a Conversa): sem o pesquisar
+        self.ajustar(ai_chat="correria.gemini")
+        S.ai_from_speech({"text": "uma luminária"})
+        S.ai_chat({"messages": [{"role": "user", "text": "oi"}]}, None)
+        self.assertEqual([c.get("pesquisar") for _, _, c in self.cr.pedidos[-2:]], [None, None])
+        # a vazia é a de conversar: pelo CorrerIA que pesquisa, com o pesquisar
+        self.ajustar(ai_search="")
+        self.assertEqual(S.search_entity(), "correria.gemini")
+        S.ai_find_merc(self.it, S.search_entity())
+        self.assertEqual((self.cr.pedidos[-1][2]["ia"], self.cr.pedidos[-1][2].get("pesquisar")), ("correria.gemini", True))
+        # pelo Home Assistant, como antes
+        self.ajustar(ai_search="ai_task.google_ai_task")
+        self.ha.ai_reply = lambda kind, payload: json.dumps(RESPOSTAS["InventarIA: preço de mercado"])
+        n = len(self.cr.pedidos)
+        S.ai_find_merc(self.it, S.search_entity())
+        self.assertEqual(len(self.cr.pedidos), n)
+        self.assertEqual((self.pedidos_ha()[-1]["body"]["entity_id"], "pesquisar" in self.pedidos_ha()[-1]["body"]), ("ai_task.google_ai_task", False))
+
+    def test_com_o_correria_antigo_como_antes(self):
+        central(self.arq, self.cr.url)
+        self.ajustar(ai_search="correria.claude")
+        self.assertEqual(S.search_entity(), "correria.claude", "a escolhida fica escolhida")
+        for buscar in (lambda: S.ai_find_merc(self.it, S.search_entity()), lambda: S.ai_find_pages("Cafeteira", "", S.search_entity())):
+            e = self.assertApiError(409, buscar)
+            self.assertEqual(e.msg, SAIU)
+        self.assertEqual((self.cr.pedidos, self.pedidos_ha()), ([], []), "nada vai, nem outra IA no lugar")
+        self.ajustar(ai_search="", ai_chat="correria.claude")
+        self.assertApiError(409, S.search_entity, msg_part="atualize o CorrerIA")
+        self.ajustar(correria=False, ai_search="correria.claude")
+        central(self.arq, self.cr.url, pesquisar=True)
+        self.assertApiError(409, S.ai_find_merc, self.it, S.search_entity(), msg_part="não está mais disponível")
+        self.assertEqual(self.cr.pedidos, [], "a opção CorrerIA desligada aqui: a escolhida saiu")
+
+    def test_a_ia_simulada_so_faz_as_vezes_do_home_assistant(self):
+        with mock.patch.object(S, "AI_MOCK", True), mock.patch.object(S.time, "sleep", lambda s: None):
+            self.ajustar(ai_search="correria.gemini")
+            self.buscas(S.search_entity())
+            self.assertEqual(len(self.cr.pedidos), len(PESQUISAS), "o Gemini do CorrerIA vai de verdade à central")
+            self.ajustar(ai_search="")
+            S.ai_find_merc(self.it, S.search_entity())
+            S.ai_find_app_news("App de exemplo", "com.exemplo.app", S.search_entity())
+            self.assertEqual(len(self.cr.pedidos), len(PESQUISAS), "a simulada responde as outras")
+
+    def test_sem_a_busca_na_web_tente_de_novo(self):
+        """Pelo CorrerIA, a busca vai ligada no pedido: o erro não manda ligar a busca no Home Assistant."""
+        self.ajustar(ai_search="correria.claude")
+        self.cr.responder = lambda c: (200, {"data": {"erro": "sem_busca"}, "uso": USO}, {})
+        for buscar in (lambda e: S.ai_find_pages("Cafeteira", "", e), lambda e: S.ai_find_news("Cafeteira", "", e),
+                       lambda e: S.ai_find_rec("Cafeteira", "", e), lambda e: S.ai_find_par(self.it, e), lambda e: S.ai_find_merc(self.it, e)):
+            e = self.assertApiError(502, buscar, S.search_entity())
+            self.assertEqual(e.msg, "A IA não usou a busca na web. Tente de novo.")
+        self.cr.responder = lambda c: (200, {"data": "Não achei nada.", "uso": USO}, {})
+        for buscar in (lambda e: S.ai_find_pages("Cafeteira", "", e), lambda e: S.ai_find_news("Cafeteira", "", e)):
+            self.assertEqual(self.assertApiError(502, buscar, S.search_entity()).msg, "A IA respondeu sem usar a busca na web. Tente de novo.")
+        self.assertIn("Enable web search", S.como_buscar("ai_task.google_ai_task"), "pelo Home Assistant, como ligar a busca lá")
 
 
 class PeloCorreria(ComCorreria):

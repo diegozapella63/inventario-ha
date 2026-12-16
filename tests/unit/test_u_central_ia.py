@@ -1,6 +1,7 @@
 """1.184.0: o central_ia.py sozinho (o mesmo arquivo do GerencIA; igual nos apps em Python, como o lib/correria.js dos apps
 em Node), contra um CorrerIA de mentira em 127.0.0.1: o central.json, as opções, o corpo e os cabeçalhos, os anexos, o url
-e depois o ip_url, o tempo esgotado, cada erro e a escolhida que saiu. Dados inventados."""
+e depois o ip_url, o tempo esgotado, cada erro e a escolhida que saiu. 1.188.0 (o do GerencIA 1.173.0): o pesquisar.
+Dados inventados."""
 import base64
 import json
 import os
@@ -19,11 +20,11 @@ LIDO = {"itens": [{"nome": "Cafeteira da Ana", "valor": 250}]}
 USO = {"entrada": 1200, "saida": 300, "custo_usd": 0.0042}
 
 
-def central(arq, url, ip_url=None, ia=("correria.claude", "correria.gemini"), rota="/api/central/gerar"):
+def central(arq, url, ip_url=None, ia=("correria.claude", "correria.gemini"), rota="/api/central/gerar", gerar=None):
     os.makedirs(os.path.dirname(arq), exist_ok=True)
     nomes = {"correria.claude": "Claude (pelo CorrerIA)", "correria.gemini": "Gemini (pelo CorrerIA)"}
     with open(arq, "w", encoding="utf-8") as f:
-        json.dump({"versao": 1, "url": url, "ip_url": ip_url, "gerar": {"rota": rota},
+        json.dump({"versao": 1, "url": url, "ip_url": ip_url, "gerar": gerar or {"rota": rota},
                    "ia": [{"id": i, "nome": nomes[i], "modelo": "modelo-" + i[9:]} for i in ia]}, f)
     return arq
 
@@ -113,6 +114,42 @@ class Modulo(unittest.TestCase):
         self.assertFalse(any("chave-de-teste" in x for x in self.logs), "o log nunca tem a chave")
         self.cr.responder = lambda c: (200, {"data": "texto", "uso": {"entrada": "x", "saida": -3, "custo_usd": "0.5"}}, {})
         self.assertEqual(self.gerar(), {"data": "texto", "ia": "correria.claude", "modelo": "", "uso": {"entrada": 0, "saida": 0, "custo_usd": 0.5}})
+
+    def test_1_188_0_pesquisar(self):
+        """1.188.0 (o central_ia.py do GerencIA 1.173.0; o dono: «Sim, Claude ou Gemini»): o pesquisar só com o
+        gerar.pesquisar true do central.json; o pedido leva "pesquisar": true e nenhum anexo (com eles, a central devolve
+        400); sem o pesquisar no central.json (o CorrerIA antigo), é a escolhida que saiu e nada vai."""
+        central(self.arq, self.cr.url)
+        self.assertNotIn("pesquisar", C.ler(self.arq), "o CorrerIA antigo")
+        self.assertEqual([x.get("pesquisar") for x in C.opcoes(self.arq)], [None, None])
+        for p, esperado in ((True, {"pesquisar": True}), ("sim", {}), (1, {}), (False, {})):
+            central(self.arq, self.cr.url, gerar={"rota": "/api/central/gerar", "pesquisar": p})
+            self.assertEqual({k: v for k, v in C.ler(self.arq).items() if k == "pesquisar"}, esperado, p)
+        central(self.arq, self.cr.url, gerar={"rota": "/api/central/gerar", "pesquisar": True})
+        self.assertEqual([(x["id"], x.get("pesquisar")) for x in C.opcoes(self.arq)], [("correria.claude", True), ("correria.gemini", True)])
+        estrutura = {"preco": {"selector": {"number": {}}}}
+        r = C.gerar(self.arq, "correria.gemini", "chave-de-teste-1234", "inventario", {"task_name": "InventarIA: preço de mercado", "instructions": "Busque.",
+                    "structure": estrutura}, [(JPG, "image/jpeg")], timeout=5, log=self.logs.append, pesquisar=True)
+        self.assertEqual(r["data"], LIDO)
+        self.assertEqual(self.cr.pedidos[-1][2], {"ia": "correria.gemini", "task_name": "InventarIA: preço de mercado", "instructions": "Busque.",
+                                                  "structure": estrutura, "pesquisar": True}, "sem os anexos")
+        self.gerar(arquivos=[(JPG, "image/jpeg")])
+        self.assertEqual(("pesquisar" in self.cr.pedidos[-1][2], len(self.cr.pedidos[-1][2]["anexos"])), (False, 1), "sem pesquisar: como antes")
+        central(self.arq, self.cr.url)
+        n = len(self.cr.pedidos)
+        with self.assertRaises(C.Erro) as e:
+            C.gerar(self.arq, "correria.claude", "k", "inventario", {"instructions": "Busque."}, pesquisar=True)
+        self.assertEqual((e.exception.codigo, str(e.exception)), ("gone", C.saiu("correria.claude")))
+        self.assertEqual(len(self.cr.pedidos), n, "nada foi pedido")
+        self.gerar()
+        self.assertNotIn("pesquisar", self.cr.pedidos[-1][2], "o CorrerIA antigo, sem pesquisar: como antes")
+
+    def test_o_mes_da_tabela_de_precos(self):
+        # o precos_de do CorrerIA 1.141.0 passa quando é um mês
+        central(self.arq, self.cr.url)
+        for pd, esperado in (("2026-11", {"precos_de": "2026-11"}), ("2026-13", {}), ("novembro", {}), (202611, {}), (None, {})):
+            self.cr.responder = lambda c, pd=pd: (200, {"data": "texto", "uso": {"custo_usd": 0.5, "precos_de": pd}}, {})
+            self.assertEqual(self.gerar()["uso"], dict({"entrada": 0, "saida": 0, "custo_usd": 0.5}, **esperado), pd)
 
     def test_os_anexos_em_base64(self):
         central(self.arq, self.cr.url)

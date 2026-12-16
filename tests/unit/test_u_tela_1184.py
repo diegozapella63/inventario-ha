@@ -1,7 +1,9 @@
 """1.184.0 (o dono: «tem que ter como configurar os dois [Claude e Gemini] e em todos os apps… lá nas caixas de seleção das
 IAs»; «só no correria»): na tela, o Claude e o Gemini do CorrerIA nas caixas Para conversar e Para ler fotos e PDFs (a de
 pesquisar sem eles), a escolhida que saiu só com o nome na caixa e o porquê no alto do cartão, e o Uso da IA com o nome, os
-tokens de verdade, o custo e a nota do CorrerIA. O que a tela faz de verdade está no e2e_central."""
+tokens de verdade, o custo e a nota do CorrerIA. 1.188.0: a de pesquisar com eles quando o CorrerIA pesquisa (o pesquisar
+das entities) e, no Uso da IA, a busca com fonte («Claude pelo CorrerIA») também do CorrerIA. O que a tela faz de verdade
+está no e2e_central."""
 import os
 import unittest
 
@@ -24,8 +26,9 @@ class Tela1184(unittest.TestCase):
 
     def test_as_caixas(self):
         f = corpo(self.js, "function renderAiPanel(slot, st)")
-        self.assertIn("const semCentral = ents.filter((e) => !e.central);", f)
-        self.assertIn("semCentral.map((e) => opt(e, st.search))", f, "a de pesquisar sem o CorrerIA (não busca na web)")
+        self.assertIn("const paraPesquisar = ents.filter((e) => !e.central || e.pesquisar)", f)
+        self.assertIn("paraPesquisar.map((e) => opt(e, st.search))", f, "a de pesquisar com o CorrerIA só quando ele pesquisa (1.188.0)")
+        self.assertIn("${saiu(st.search, paraPesquisar)}", f)
         self.assertIn("${saiu(st.chat)}", f)
         self.assertIn("${saiu(st.selected)}", f)
         self.assertFalse("não encontrada" in self.js, "a escolhida que saiu: só o nome (o sufixo cortava em 390 px)")
@@ -44,7 +47,8 @@ class Tela1184(unittest.TestCase):
         self.assertIn('${IA_CENTRAL[c.entity] ? "" : "≈ "}${milTokens(c.tokens)} tokens', f, "os tokens de verdade, sem o ≈")
         self.assertIn('${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ""}', f)
         self.assertIn("Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.", f)
-        self.assertIn("const ids = todos.filter((id) => !IA_CENTRAL[id])", f, "o Claude pelo CorrerIA não leva ao Claude Console")
+        self.assertIn("const doCorreria = (id) => !!IA_CENTRAL[id] || Object.values(IA_CENTRAL).includes(id);", f, "1.188.0: também a busca com fonte")
+        self.assertIn("const ids = todos.filter((id) => !doCorreria(id))", f, "o Claude pelo CorrerIA não leva ao Claude Console")
         self.assertIn('const usd = (v) => `US$ ${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;', self.js)
 
 

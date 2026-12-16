@@ -1481,7 +1481,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   };
   // 1.59.1: a janela de uma caixa de seleção (selectsheet.js) abre com o ícone do que se escolhe, como as seções
   const SS_IC = { "search-tipo": "layers", "search-room": "rooms", "search-cat": "grid", "search-ord": "sort", "ai-entity": "camera", "ai-search": "search", "ai-chat": "chat",
-    "voice-stt": "mic", room: "rooms", cat: "grid", "news-hora": "clock", "news-every": "refresh", "recall-hora": "clock", "recall-every": "refresh", "recall-max": "calendar" };
+    "voice-stt": "mic", room: "rooms", cat: "grid", "news-hora": "clock", "news-every": "refresh", "recall-hora": "clock", "recall-every": "refresh", "recall-max": "calendar", "busca-ia": "spark" };
   if (window.__selectSheet) window.__selectSheet.icon = (sel) => {
     const k = SS_IC[sel.dataset.input] || SS_IC[sel.dataset.rf] || SS_IC[sel.dataset.ctIn] || SS_IC[sel.name];
     return k ? ic(k) : null;
@@ -5088,9 +5088,18 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
      o Horário e o A cada lado a lado e o limite do mês; Avisar no celular, Quem recebe e Testar no meu celular. */
   function buscaPanel() {
     const b = S.busca || {}, on = b.modo === "correria", every = on ? +b.recall_every || 0 : 0, aviso = !!b.recall_aviso;
+    // 1.188.0 (o dono: «Sim, Claude ou Gemini»): com o CorrerIA que diz quem busca (buscar.ia), a IA da busca embaixo da
+    // chave, só com as da lista e o nome das caixas da IA (com uma só, sem a caixa); a escolhida que saiu fica na caixa, só
+    // com o nome, e o porquê embaixo, como nas caixas da IA. Com o CorrerIA antigo, só o Gemini, sem a caixa
+    const ias = on ? b.ias || [] : [], comIA = ias.length > 1 || (on && !!b.ia_saiu);
     const sw = switchHtml("busca-on", on, "busca-h");
-    let h = `<ul class="opts"><li><div class="ot"><b id="busca-h">${oti("search")}Usar a busca com fonte</b><span${b.central ? "" : ' class="motivo"'}>${b.central ? "A ficha de um item com marca e modelo mostra o manual e os recalls." : esc(b.motivo || "")}</span></div>
+    let h = `<ul class="opts"><li${comIA ? ' class="tem-sub"' : ""}><div class="ot"><b id="busca-h">${oti("search")}Usar a busca com fonte</b><span${b.central ? "" : ' class="motivo"'}>${b.central ? "A ficha de um item com marca e modelo mostra o manual e os recalls." : esc(b.motivo || "")}</span></div>
       <div class="oa">${b.central ? sw : sw.replace("<input ", "<input disabled ")}</div></li>`;
+    if (comIA) {
+      h += `<li class="sub"><div class="sub-box busca-ia"><div class="field"><label for="busca-ia">${oti("spark")}IA da busca</label><select id="busca-ia" class="select" data-input="busca-ia">
+        ${ias.map((x) => `<option value="${esc(x.id)}"${x.id === b.ia ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}${b.ia_saiu ? `<option value="${esc(b.ia)}" selected>${esc(IA_CENTRAL[b.ia] || b.ia)}</option>` : ""}
+        </select>${b.ia_saiu ? `<p class="help">${esc(b.ia_saiu)}</p>` : ""}</div></div></li>`;
+    }
     if (on) {
       const hora = b.recall_hora || "10:00", horas = NEWS_HORAS.includes(hora) ? NEWS_HORAS : [...NEWS_HORAS, hora].sort();
       const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? " selected" : ""}>${esc(label)}</option>`;
@@ -5227,7 +5236,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // CorrerIA (as do mês e da semana não contam). A nota de cada provedor só para a IA que o app chama pelo Home Assistant
     const conv = S.settings.ai_chat || "", emUso = [conv, S.settings.ai_entity || conv, S.settings.ai_search || conv];
     const todos = emUso.every((id) => IA_CENTRAL[id]) ? emUso : [...Object.keys(u.month.entities || {}), ...Object.keys(u.week.entities || {}), ...emUso];
-    const ids = todos.filter((id) => !IA_CENTRAL[id]), central = todos.some((id) => IA_CENTRAL[id]);
+    // 1.188.0: a busca com fonte (o Manual e recall) entra no uso com o nome, «Claude pelo CorrerIA»: também é do CorrerIA
+    const doCorreria = (id) => !!IA_CENTRAL[id] || Object.values(IA_CENTRAL).includes(id);
+    const ids = todos.filter((id) => !doCorreria(id)), central = todos.some(doCorreria);
     // 1.79.0: uma linha para cada provedor das IAs em uso (a de conversar, a de ler fotos e a de pesquisar podem ser de
     // provedores diferentes), com o endereço que cada um documenta: a API do Gemini no Google AI Studio (Dashboard >
     // Usage; os créditos, em Billing), a do Claude no Claude Console (Usage; o saldo dos créditos, em Settings > Billing)
@@ -5932,12 +5943,16 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const opt = (e, sel) => `<option value="${esc(e.id)}"${e.id === sel ? " selected" : ""}>${esc(e.name)}</option>`;
     // 1.184.0: o Claude ou o Gemini do CorrerIA que saiu fica na caixa só com o nome (o porquê vai no alto do cartão: um
     // sufixo depois do nome cortava no celular de 390 px)
-    const saiu = (sel) => (sel && IA_CENTRAL[sel] && !ents.some((e) => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(IA_CENTRAL[sel])}</option>` : "");
-    const semCentral = ents.filter((e) => !e.central); // para pesquisar, não: pelo CorrerIA, a IA não busca na web
+    const saiu = (sel, lista = ents) => (sel && IA_CENTRAL[sel] && !lista.some((e) => e.id === sel) ? `<option value="${esc(sel)}" selected>${esc(IA_CENTRAL[sel])}</option>` : "");
+    // 1.188.0 (o dono: «no inventaria não deveria aparecer no para pesquisar na internet o Claude pelo Correria?»; «Sim,
+    // Claude ou Gemini»): na de pesquisar, as do CorrerIA só com o CorrerIA que pesquisa (o pesquisar das entidades, do
+    // central.json); com o CorrerIA antigo, ficam fora dela, e a escolhida que perdeu o pesquisar é a que saiu
+    const paraPesquisar = ents.filter((e) => !e.central || e.pesquisar), correriaPesquisa = ents.some((e) => e.central && e.pesquisar);
     // 1.186.0 (o dono: "no inventaria a IA deixa igual aqui, o titulo 'para conversar' em cima e o campo embaixo"): como no
     // GerencIA e no OdisseIA, o nome em cima e a caixa embaixo, na largura do quadro, sem a dica de cada uma; embaixo da de
     // pesquisar, uma linha só (os passos da busca na web ficam na Documentação)
-    const nota = IA_CENTRAL[st.chat] && !st.search ? `O ${IA_CENTRAL[st.chat]} não pesquisa na internet: escolha aqui uma do Home Assistant com a busca na web.`
+    const nota = correriaPesquisa ? "Para pesquisar, as IAs do Home Assistant precisam da busca na web ligada lá."
+      : IA_CENTRAL[st.chat] && !st.search ? `Para o ${IA_CENTRAL[st.chat]} pesquisar na internet, atualize o CorrerIA. Ou escolha aqui uma IA do Home Assistant com a busca na web.`
       : "Para pesquisar, a IA precisa da busca na web ligada no Home Assistant.";
     slot.innerHTML = `<ul class="opts">
       <li><div class="ot"><b><span class="status ${cls}"><i></i>${st.ready ? "Pronta para ler fotos" : "Não configurada"}</span></b><span>${esc(aiReasonText(st))}</span></div>
@@ -5953,8 +5968,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         </select></div>` : ""}
       <div class="field"><label for="ai-search">${oti("search")}Para pesquisar na internet</label><select id="ai-search" class="select" data-input="ai-search">
           <option value="">Igual à de conversar</option>
-          ${semCentral.length ? `<optgroup label="Tarefas de IA">${semCentral.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}
-          ${agents.length ? `<optgroup label="Assistentes de conversa">${agents.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}
+          ${paraPesquisar.length ? `<optgroup label="Tarefas de IA">${paraPesquisar.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}
+          ${agents.length ? `<optgroup label="Assistentes de conversa">${agents.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}${saiu(st.search, paraPesquisar)}
         </select><p class="help">${esc(nota)}</p></div></div>` : ""}
       <ul class="opts"><li class="oa-fim"><div class="oa"><button class="btn" data-act="ai-refresh">${ic("refresh")}Verificar de novo</button></div></li>
     </ul>${st.ready ? "" : `<div style="margin-top:12px"><b>Como configurar</b>${AI_STEPS}</div>`}`;
@@ -6331,9 +6346,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // servidor se a ficha fechar, e o resultado fica guardado.
   // -- Recursos (1.54.0): a IA diz o que o equipamento tem (funções, modos, conexões), em Eletrônicos, Utilidades e Veículos,
   // só com a IA ligada. Fica guardado no servidor até o item mudar; Ver de novo pergunta outra vez.
-  // -- Manual e recall (1.183.0): a busca com fonte (o Gemini com a busca do Google) acha o manual oficial e os recalls no
-  // Brasil de um item da casa ou de um bem com a marca e o modelo, com as fontes. A resposta fica 30 dias no servidor (por marca
-  // e modelo); «Guardar o link do manual» grava na ficha só com o toque (nada é guardado sozinho).
+  // -- Manual e recall (1.183.0): a busca com fonte (o Gemini com a busca do Google; 1.188.0, ou o Claude com a busca na web,
+  // st.ia) acha o manual oficial e os recalls no Brasil de um item da casa ou de um bem com a marca e o modelo, com as fontes.
+  // A resposta fica 30 dias no servidor (por marca e modelo); «Guardar o link do manual» grava na ficha só com o toque (nada é
+  // guardado sozinho).
   const buscaOn = () => aiOn() && !!S.busca && S.busca.modo !== "desligado";
   const manualOn = (it) => buscaOn() && !isCons(it.room);
   const IMAN = { id: null, st: null, gen: 0 };
@@ -6357,7 +6373,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         : `<button type="button" class="btn sm" data-act="item-manual-guardar" data-id="${esc(it.id)}">${ic("check", "sm")}Guardar o link do manual</button>`}</div>`
         : `<p class="muted">Nenhum manual oficial apareceu na busca.</p>`}
       ${(r.fontes || []).length ? `<p class="man-fontes-h">Fontes</p><ul class="man-fontes">${r.fontes.map((f) => `<li>${linkFora(f.url, f.titulo)}</li>`).join("")}</ul>` : ""}
-      <p class="muted news-foot">Pelo Gemini com a busca do Google, ${esc(whenShort(st.em))}${st.cache ? " (guardado)" : ""}.</p>
+      <p class="muted news-foot">${st.ia === "correria.claude" ? "Pelo Claude com a busca na web" : "Pelo Gemini com a busca do Google"}, ${esc(whenShort(st.em))}${st.cache ? " (guardado)" : ""}.</p>
       <div class="inews-acts">${btn("refresh", "Buscar de novo", true)}${tirar}</div>`;
   }
   function paintItemManual() {
@@ -9740,6 +9756,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       catch (er) { fail(er); }
     }
     else if (k === "news-every") saveNews({ news_every: +t.value }, `Conferir a cada ${+t.value} dias`);
+    else if (k === "busca-ia") saveBusca(() => API.put("api/settings", { busca_ia: t.value }), () => "IA da busca atualizada"); // 1.188.0
     else if (k === "busca-on") saveBusca(() => API.put("api/settings", { busca: t.checked ? "correria" : "desligado" }), (x) => (x.modo === "correria" ? "Busca com fonte ligada" : "Busca com fonte desligada"));
     // 1.186.0: a conferência de recall, como o Conferir sozinho das Novidades (ligada, a cada 30 dias)
     else if (k === "recall-on") saveBusca(() => API.put("api/settings", { recall_every: t.checked ? 30 : 0 }), (x) => (x.recall_every ? `Conferir recalls sozinho: a cada ${x.recall_every} dias, às ${x.recall_hora}` : "Conferir recalls sozinho desligado"));

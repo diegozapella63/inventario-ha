@@ -2313,20 +2313,23 @@ def ai_entities():
 # 1.184.0 (o dono: «tem que ter como configurar os dois [Claude e Gemini] e em todos os apps… lá nas caixas de seleção das
 # IAs»; «só no correria»): com a opção CorrerIA ligada e o share/correria/central.json de lá, o Claude e o Gemini do
 # CorrerIA entram nas caixas Para conversar e Para ler fotos e PDFs; as chaves ficam só lá (central_ia.py, igual nos apps
-# em Python). A de pesquisar não: pelo CorrerIA, a IA não busca na web.
-SEM_BUSCA_CENTRAL = ("{nome} não pesquisa na internet. Escolha a IA Para pesquisar na internet em Mais › Configurações › "
-                     "Integrações.")
+# em Python). 1.188.0 (o dono: «no inventaria não deveria aparecer no para pesquisar na internet o Claude pelo Correria?»;
+# «Sim, Claude ou Gemini»): na de pesquisar também, quando o CorrerIA pesquisa (o gerar.pesquisar do central.json,
+# CorrerIA 1.138.0: o pedido vai com o pesquisar); com o CorrerIA antigo, a de pesquisar não (o SEM_BUSCA_CENTRAL).
+SEM_BUSCA_CENTRAL = ("Para o {nome} pesquisar na internet, atualize o CorrerIA. Ou escolha a IA Para pesquisar na internet em "
+                     "Mais › Configurações › Integrações.")
 # o status de cada erro da central (o texto é o do central_ia, o mesmo dos apps em Node)
 STATUS_CENTRAL = {"gone": 409, "cota": 429, "invalid_format": 400}
 
 
 def ai_centrais() -> list[dict]:
     """O Claude e o Gemini do CorrerIA para as caixas de seleção: só com a opção CorrerIA ligada aqui e o que o
-    central.json lista. O nome é o de todos os apps (Claude pelo CorrerIA), curto para caber na caixa do celular."""
+    central.json lista. O nome é o de todos os apps (Claude pelo CorrerIA), curto para caber na caixa do celular. 1.188.0:
+    pesquisar: True quando o CorrerIA pesquisa na internet (a caixa Para pesquisar na internet também as mostra)."""
     if not correria_enabled():
         return []
-    return [{"id": c["id"], "name": central_ia.IAS[c["id"]], "attachments": True, "central": True, "modelo": c["modelo"]}
-            for c in central_ia.opcoes(CENTRAL_ARQ)]
+    return [{"id": c["id"], "name": central_ia.IAS[c["id"]], "attachments": True, "central": True, "modelo": c["modelo"],
+             **({"pesquisar": True} if c.get("pesquisar") else {})} for c in central_ia.opcoes(CENTRAL_ARQ)]
 
 
 def simulado(entity: str) -> bool:
@@ -2335,18 +2338,20 @@ def simulado(entity: str) -> bool:
     return AI_MOCK and not central_ia.eh_central(entity)
 
 
-def ia_gerar(tarefa: str, instrucoes: str, entity: str, arquivos=(), timeout=240):
+def ia_gerar(tarefa: str, instrucoes: str, entity: str, arquivos=(), timeout=240, pesquisar=False):
     """O caminho único da IA (1.184.0): toda chamada que gera (ler fotos e PDFs, a Conversa, o Falar, as triagens, as
     buscas) passa por aqui. Uma tarefa de IA do Home Assistant (ai_task.generate_data; os arquivos [(bytes, mime)] vão
     pela pasta media e são apagados depois) ou, com correria.claude e correria.gemini, a central do CorrerIA (os
     arquivos em base64, a chave do correria.json daqui). Nunca outra IA no lugar da escolhida: o Claude ou o Gemini que
-    saiu do CorrerIA é um erro, com o texto para a pessoa. Devolve o data da resposta (None sem ele)."""
+    saiu do CorrerIA é um erro, com o texto para a pessoa. Devolve o data da resposta (None sem ele). pesquisar (1.188.0,
+    as buscas na internet pela IA Para pesquisar na internet): pelo CorrerIA, o Claude com a busca na web e o Gemini com a
+    Busca do Google (sem o pesquisar no central.json, é a escolhida que saiu); pelo Home Assistant, nada muda."""
     payload = {"task_name": tarefa, "instructions": so_material(instrucoes)}
     call = getattr(_IA_AGORA, "call", None)
     if central_ia.eh_central(entity):
         try:
             r = central_ia.gerar(CENTRAL_ARQ if correria_enabled() else None, entity, CORRERIA.chave(), "inventario", payload,
-                                 [(b, t) for b, t in arquivos], timeout=timeout, log=log.info)
+                                 [(b, t) for b, t in arquivos], timeout=timeout, log=log.info, pesquisar=pesquisar)
         except central_ia.Erro as e:
             if call and e.codigo == "cota":
                 call.result = "cota"
@@ -3487,6 +3492,9 @@ def ai_status():
     for x in (sel, chat):  # o Claude ou o Gemini do CorrerIA que saiu fica escolhido (nunca outra no lugar) e o cartão diz por quê
         if central_ia.eh_central(x) and not any(e["id"] == x for e in ents):
             gone = gone or central_ia.saiu(x)
+    # 1.188.0: a de pesquisar pelo CorrerIA só enquanto ele pesquisa (sem o pesquisar no central.json, é a escolhida que saiu)
+    if central_ia.eh_central(search) and not any(e["id"] == search and e.get("pesquisar") for e in ents):
+        gone = gone or central_ia.saiu(search)
     if sel and not central_ia.eh_central(sel) and not any(e["id"] == sel for e in ents):
         missing, sel = sel, ""  # a escolhida saiu do Home Assistant: vale a de conversar, como no Falar
     if chat and not central_ia.eh_central(chat) and not any(e["id"] == chat for e in ents):
@@ -4238,6 +4246,12 @@ SEARCH_HOWTO = ("Na Anthropic, ligue \"Enable web search\" nas opções da taref
                 "pesquisar na internet.")
 
 
+def como_buscar(entity: str) -> str:
+    """O que fazer quando a IA respondeu sem a busca na web: pelo Home Assistant, ligar a busca na IA de lá; 1.188.0: pelo
+    CorrerIA, a busca já vai ligada no pedido (o pesquisar), e só resta tentar de novo."""
+    return "Tente de novo." if central_ia.eh_central(entity) else SEARCH_HOWTO
+
+
 class WebError(Exception):
     pass
 
@@ -4494,8 +4508,9 @@ def site_of(url: str) -> str:
     return re.sub(r"^(www\d?|m)\.", "", host)
 
 
-def ai_call_text(task_name: str, instructions: str, entity: str, timeout=300):
-    """Pergunta à IA escolhida: uma tarefa de IA (ai_task) ou um assistente de conversa (conversation)."""
+def ai_call_text(task_name: str, instructions: str, entity: str, timeout=300, pesquisar=False):
+    """Pergunta à IA escolhida: uma tarefa de IA (ai_task) ou um assistente de conversa (conversation). pesquisar (1.188.0):
+    um pedido de pesquisar na internet (pelo CorrerIA, com o pesquisar; o ia_gerar)."""
     if entity.startswith("conversation."):
         res = ha_request("POST", "/services/conversation/process?return_response",
                          {"text": so_material(instructions), "agent_id": entity}, timeout=timeout)
@@ -4504,7 +4519,7 @@ def ai_call_text(task_name: str, instructions: str, entity: str, timeout=300):
         if resp.get("response_type") == "error":
             raise ApiError(502, "O assistente de conversa respondeu com erro: " + " ".join(speech.split())[:160])
         return speech
-    return ia_gerar(task_name, instructions, entity, timeout=timeout)
+    return ia_gerar(task_name, instructions, entity, timeout=timeout, pesquisar=pesquisar)
 
 
 def web_prompt(name: str, details: str, qty: str = "1", cons: bool = False) -> str:
@@ -4558,20 +4573,20 @@ def web_product(data: dict, cons: bool = False) -> dict | None:
 
 def ai_find_pages(name: str, details: str, entity: str, qty: str = "1", cons: bool = False) -> dict:
     prompt = web_prompt(name, details, qty, cons)
-    with AiCall("busca", "ai_task.simulado" if AI_MOCK else entity, prompt) as call:
-        if AI_MOCK:
+    with AiCall("busca", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
+        if simulado(entity):  # 1.188.0: o Claude e o Gemini do CorrerIA vão de verdade à central (com o pesquisar)
             time.sleep(0.4)
             data = read_json(os.environ.get("INV_MOCK_SEARCH") or "", {}) or {}
             call.answer(data)
         else:
-            raw = ai_call_text("InventarIA: buscar foto", prompt, entity)
+            raw = ai_call_text("InventarIA: buscar foto", prompt, entity, pesquisar=True)
             call.answer(str(raw or ""))
             try:
                 data = extract_json(raw)
             except ApiError:
                 call.result = "sem_busca"
                 log.info("busca de fotos: resposta da IA fora do formato: %s", " ".join(str(raw or "").split())[:400])
-                raise ApiError(502, "A IA respondeu sem usar a busca na web. " + SEARCH_HOWTO) from None
+                raise ApiError(502, "A IA respondeu sem usar a busca na web. " + como_buscar(entity)) from None
         if not isinstance(data, dict):
             data = {}
         pages, images = [], []
@@ -4585,16 +4600,22 @@ def ai_find_pages(name: str, details: str, entity: str, qty: str = "1", cons: bo
                 images.append(u)
         if data.get("erro") or not (pages or images):
             call.result = "sem_busca"
-            raise ApiError(502, "A IA não usou a busca na web. " + SEARCH_HOWTO)
+            raise ApiError(502, "A IA não usou a busca na web. " + como_buscar(entity))
     return {"pages": pages[:8], "images": images[:6], "product": web_product(data, cons)}
 
 
 def search_entity() -> str:
-    """A IA Para pesquisar na internet (as fotos da internet e as novidades); vazia, a de conversar. 1.184.0: a de conversar
-    pelo CorrerIA não busca na web: o pedido para, dizendo para escolher a de pesquisar (nunca outra no lugar)."""
-    e = STORE.settings.get("ai_search") or chat_entity()
-    if central_ia.eh_central(e):
-        raise ApiError(409, SEM_BUSCA_CENTRAL.format(nome="O " + central_ia.IAS[e]))
+    """A IA Para pesquisar na internet (as fotos da internet, as novidades dos equipamentos e dos apps, os recursos, o
+    parecer e o preço de mercado: cada um pede com pesquisar=True); vazia, a de conversar. 1.184.0: a de conversar pelo
+    CorrerIA não busca na web: o pedido para, dizendo para escolher a de pesquisar (nunca outra no lugar). 1.188.0 (o dono:
+    «no inventaria não deveria aparecer no para pesquisar na internet o Claude pelo Correria?»; «Sim, Claude ou Gemini»):
+    como o ia_pesquisar do GerencIA 1.173.0, a escolhida pelo CorrerIA sempre vai (sem o pesquisar no central.json, é a
+    escolhida que saiu: o ia_gerar responde 409); a vazia é a de conversar, que pelo CorrerIA pesquisa só quando o CorrerIA
+    pesquisa (com o antigo, o pedido para, como antes)."""
+    escolhida = STORE.settings.get("ai_search") or ""
+    e = escolhida or chat_entity()
+    if central_ia.eh_central(e) and not escolhida and not any(c["id"] == e and c.get("pesquisar") for c in ai_centrais()):
+        raise ApiError(409, SEM_BUSCA_CENTRAL.format(nome=central_ia.IAS[e]))
     return e
 
 
@@ -4869,23 +4890,23 @@ def news_clean(data) -> dict:
 def ai_find_news(name: str, details: str, entity: str, prompt: str | None = None, task: str = "InventarIA: novidades") -> dict:
     """As novidades de um equipamento (ou, com outro pedido, de um app do celular), pela IA com busca na web."""
     prompt = prompt or news_prompt(name, details)
-    with AiCall("novidades", "ai_task.simulado" if AI_MOCK else entity, prompt) as call:
-        if AI_MOCK:
+    with AiCall("novidades", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
+        if simulado(entity):
             time.sleep(0.4)
             data = read_json(os.environ.get("INV_MOCK_NEWS") or "", None) or MOCK_NEWS
             call.answer(data)
         else:
-            raw = ai_call_text(task, prompt, entity)
+            raw = ai_call_text(task, prompt, entity, pesquisar=True)
             call.answer(str(raw or ""))
             try:
                 data = extract_json(raw)
             except ApiError:
                 call.result = "sem_busca"
                 log.info("novidades: resposta da IA fora do formato: %s", " ".join(str(raw or "").split())[:400])
-                raise ApiError(502, "A IA respondeu sem usar a busca na web. " + SEARCH_HOWTO) from None
+                raise ApiError(502, "A IA respondeu sem usar a busca na web. " + como_buscar(entity)) from None
         if isinstance(data, dict) and data.get("erro"):
             call.result = "sem_busca"
-            raise ApiError(502, "A IA não usou a busca na web. " + SEARCH_HOWTO)
+            raise ApiError(502, "A IA não usou a busca na web. " + como_buscar(entity))
     return news_clean(data)
 
 
@@ -5286,13 +5307,13 @@ def rec_clean(data) -> dict:
 
 def ai_find_rec(name: str, details: str, entity: str) -> dict:
     prompt = rec_prompt(name, details)
-    with AiCall("recursos", "ai_task.simulado" if AI_MOCK else entity, prompt) as call:
-        if AI_MOCK:
+    with AiCall("recursos", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
+        if simulado(entity):
             time.sleep(0.3)
             data = MOCK_REC
             call.answer(data)
         else:
-            raw = ai_call_text("InventarIA: recursos", prompt, entity)
+            raw = ai_call_text("InventarIA: recursos", prompt, entity, pesquisar=True)
             call.answer(str(raw or "") if not isinstance(raw, dict) else raw)
             try:
                 data = raw if isinstance(raw, dict) else extract_json(raw)
@@ -5302,7 +5323,7 @@ def ai_find_rec(name: str, details: str, entity: str) -> dict:
                 raise ApiError(502, "A IA respondeu fora do formato. Tente de novo.") from None
             if isinstance(data, dict) and data.get("erro"):
                 call.result = "sem_busca"
-                raise ApiError(502, "A IA não usou a busca na web. " + SEARCH_HOWTO)
+                raise ApiError(502, "A IA não usou a busca na web. " + como_buscar(entity))
     found = rec_clean(data)
     if not found["recursos"]:
         raise ApiError(502, "A IA não achou os recursos deste item. Ponha a marca e o modelo no nome ou nos detalhes e tente de novo.")
@@ -5458,13 +5479,13 @@ def par_clean(data) -> dict:
 
 def ai_find_par(it: dict, entity: str) -> dict:
     prompt = par_prompt(it)
-    with AiCall("parecer", "ai_task.simulado" if AI_MOCK else entity, prompt) as call:
-        if AI_MOCK:
+    with AiCall("parecer", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
+        if simulado(entity):
             time.sleep(0.3)
             data = MOCK_PAR
             call.answer(data)
         else:
-            raw = ai_call_text("InventarIA: avaliar", prompt, entity)
+            raw = ai_call_text("InventarIA: avaliar", prompt, entity, pesquisar=True)
             call.answer(str(raw or "") if not isinstance(raw, dict) else raw)
             try:
                 data = raw if isinstance(raw, dict) else extract_json(raw)
@@ -5474,7 +5495,7 @@ def ai_find_par(it: dict, entity: str) -> dict:
                 raise ApiError(502, "A IA respondeu fora do formato. Tente de novo.") from None
             if isinstance(data, dict) and data.get("erro"):
                 call.result = "sem_busca"
-                raise ApiError(502, "A IA não usou a busca na web. " + SEARCH_HOWTO)
+                raise ApiError(502, "A IA não usou a busca na web. " + como_buscar(entity))
     found = par_clean(data)
     if not found["resumo"] and not found["fortes"] and not found["fracos"]:
         raise ApiError(502, "A IA não achou avaliações deste produto. Ponha a marca no nome ou nos detalhes e tente de novo.")
@@ -5741,13 +5762,13 @@ def merc_clean(data) -> dict:
 
 def ai_find_merc(it: dict, entity: str) -> dict:
     prompt = merc_prompt(it)
-    with AiCall("mercado", "ai_task.simulado" if AI_MOCK else entity, prompt) as call:
-        if AI_MOCK:
+    with AiCall("mercado", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
+        if simulado(entity):
             time.sleep(0.3)
             data = MOCK_MERC
             call.answer(data)
         else:
-            raw = ai_call_text("InventarIA: preço de mercado", prompt, entity)
+            raw = ai_call_text("InventarIA: preço de mercado", prompt, entity, pesquisar=True)
             call.answer(str(raw or "") if not isinstance(raw, dict) else raw)
             try:
                 data = raw if isinstance(raw, dict) else extract_json(raw)
@@ -5757,7 +5778,7 @@ def ai_find_merc(it: dict, entity: str) -> dict:
                 raise ApiError(502, "A IA respondeu fora do formato. Tente de novo.") from None
             if isinstance(data, dict) and data.get("erro"):
                 call.result = "sem_busca"
-                raise ApiError(502, "A IA não usou a busca na web. " + SEARCH_HOWTO)
+                raise ApiError(502, "A IA não usou a busca na web. " + como_buscar(entity))
     found = merc_clean(data)
     if not found["preco_medio"]:
         raise ApiError(502, "A IA não achou o preço de usado deste item. Ponha a marca e o modelo no nome ou nos detalhes e tente de novo.")
@@ -6492,7 +6513,7 @@ def pc_news_prompt(nome: str) -> str:
 
 
 def ai_find_app_news(nome: str, pacote: str, entity: str) -> dict:
-    if AI_MOCK and not os.environ.get("INV_MOCK_NEWS"):
+    if simulado(entity) and not os.environ.get("INV_MOCK_NEWS"):
         with AiCall("novidades", "ai_task.simulado", app_news_prompt(nome, pacote)) as call:
             time.sleep(0.2)
             call.answer(MOCK_APP_NEWS)
@@ -8596,10 +8617,12 @@ def aplicar_ajustes(body) -> dict:
     if not isinstance(body, dict):
         raise ApiError(400, "Pedido inválido.")
     upd = {}  # confere tudo antes: um campo ruim não deixa os outros valendo pela metade
-    # 1.184.0: o Claude e o Gemini do CorrerIA para conversar e para ler fotos (para pesquisar, não: não buscam na web)
+    # 1.184.0: o Claude e o Gemini do CorrerIA para conversar e para ler fotos; 1.188.0: também para pesquisar (o CorrerIA
+    # que pesquisa) e para a busca com fonte (busca_ia: o Claude ou o Gemini da lista buscar.ia do central.json)
     for key, rx, msg in (("ai_entity", r"ai_task\.[a-z0-9_]+|correria\.(claude|gemini)", "Entidade de IA inválida."),
                          ("ai_chat", r"ai_task\.[a-z0-9_]+|correria\.(claude|gemini)", "Entidade de IA inválida."),
-                         ("ai_search", r"(ai_task|conversation)\.[a-z0-9_]+", "Entidade de IA inválida."),
+                         ("ai_search", r"(ai_task|conversation)\.[a-z0-9_]+|correria\.(claude|gemini)", "Entidade de IA inválida."),
+                         ("busca_ia", r"correria\.(claude|gemini)", "Entidade de IA inválida."),
                          ("voice_stt", r"stt\.[a-z0-9_]+", "Fala para texto inválida.")):
         if key in body:
             e = str(body.get(key) or "")
@@ -8852,6 +8875,28 @@ def busca_migrar():
         pass
 
 
+# 1.188.0 (o dono, sobre a busca com fonte: «Sim, Claude ou Gemini»): com o buscar.ia do central.json (CorrerIA 1.138.0),
+# a IA da busca é escolhida no cartão (busca_ia nos ajustes: o Claude ou o Gemini pelo CorrerIA; vazia, o padrão da central,
+# o busca.ia_padrao) e o pedido leva o "ia" só com a escolha. A escolhida que sai da lista segue a regra das caixas da IA:
+# fica escolhida, o cartão diz por quê e a busca responde 409, nunca com outra no lugar. Com o CorrerIA antigo (sem a
+# lista), como antes: só o Gemini, sem o "ia" e sem a escolha (a guardada fica para quando o CorrerIA voltar a ter a lista).
+def busca_ia() -> str:
+    """A IA escolhida para a busca com fonte (correria.claude ou correria.gemini); vazia, o padrão da central."""
+    v = STORE.settings.get("busca_ia")
+    return v if v in busca.IAS else ""
+
+
+def busca_ia_pedido(info: dict | None) -> tuple[str | None, str]:
+    """(o "ia" que vai no pedido, a IA que busca): sem a lista buscar.ia, (None, o Gemini); com ela, a escolhida (409 quando
+    ela saiu da lista) ou, sem escolha, (None, o padrão da central)."""
+    lista, esc = (info or {}).get("ia"), busca_ia()
+    if not lista or not esc:
+        return None, busca.ia_padrao(info)
+    if esc not in lista:
+        raise ApiError(409, central_ia.saiu(esc))
+    return esc, esc
+
+
 def recall_max() -> int:
     v = STORE.settings.get("recall_max")
     return v if v in RECALL_MAX and not isinstance(v, bool) else 10
@@ -8889,9 +8934,15 @@ def busca_estado() -> dict:
 
 
 def busca_info() -> dict:
-    """Para a tela: o que vale, a escolha, se a central oferece (sem ela, o que fazer) e a conferência de recall."""
+    """Para a tela: o que vale, a escolha, se a central oferece (sem ela, o que fazer) e a conferência de recall. 1.188.0: ias
+    (as IAs da lista buscar.ia, com o nome das caixas da IA; vazia no CorrerIA antigo), ia (a que busca: a escolhida ou o
+    padrão da central) e ia_saiu (o porquê, quando a escolhida saiu da lista)."""
     mes = news_today().isoformat()[:7]
-    return {"modo": busca_modo(), "escolha": busca_escolha(), "central": busca_central() is not None, "motivo": busca_motivo(),
+    info = busca_central()
+    lista, esc = (info or {}).get("ia") or [], busca_ia()
+    return {"modo": busca_modo(), "escolha": busca_escolha(), "central": info is not None, "motivo": busca_motivo(),
+            "ias": [{"id": x, "nome": central_ia.IAS[x]} for x in lista], "ia": (esc or busca.ia_padrao(info)) if lista else "",
+            "ia_saiu": central_ia.saiu(esc) if esc and lista and esc not in lista else "",
             "recall_every": recall_every(), "recall_hora": recall_hora(), "recall_aviso": recall_aviso(), "recall_para": recall_para(),
             "recall_max": recall_max(), "recall_mes": int(((busca_estado().get("meses") or {}).get(mes)) or 0)}
 
@@ -8919,9 +8970,11 @@ def buscar_manual(it: dict, de_novo: bool = False, agora: datetime | None = None
         if e:
             return {**e, "cache": True}
     perg, instr = busca.pergunta(marca, modelo, busca_categoria(it), IA_SO_MATERIAL)
-    with AiCall("manual", "Gemini (pelo CorrerIA)", perg + instr) as call:
+    info = busca_central()
+    ia, quem = busca_ia_pedido(info)  # 1.188.0: o Claude ou o Gemini (a escolhida que saiu: 409, nada vai)
+    with AiCall("manual", central_ia.IAS[quem], perg + instr) as call:  # no Uso da IA, com o nome das caixas da IA
         try:
-            raw = busca.pela_central(busca_central(), CORRERIA.chave(), perg, instr)
+            raw = busca.pela_central(info, CORRERIA.chave(), perg, instr, ia=ia)
         except busca.Erro as e:
             call.result = "cota" if e.status == 429 else "erro"
             raise ApiError(e.status, e.msg) from None
@@ -8929,7 +8982,7 @@ def buscar_manual(it: dict, de_novo: bool = False, agora: datetime | None = None
     r = busca.resposta(raw["texto"], raw.get("dados"), raw.get("fontes"))
     with BUSCA_LOCK:
         est = busca_estado()
-        e = busca.guardar(est, k, r, "correria", agora)
+        e = busca.guardar(est, k, r, "correria", agora, quem)
         write_json_atomic(BUSCA_ARQ, est)
     return {**e, "cache": False}
 

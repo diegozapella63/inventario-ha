@@ -1,7 +1,8 @@
 """1.183.0: o Manual e recall (busca.py e o server.py), com a central do CorrerIA de mentira, sem rede. Só itens inventados
 (a Geladeira Marca X modelo AB123); o número de série, o IMEI, o telefone, o cômodo, o valor e quem cadastrou nunca chegam
 ao pedido. 1.186.0: sem a chave própria (a migração ao iniciar) e a conferência de recall com o componente da família (a
-cada N dias, no horário; o aviso só do recall novo, uma vez por item, também com as Novidades)."""
+cada N dias, no horário; o aviso só do recall novo, uma vez por item, também com as Novidades). 1.188.0: a IA da busca (o
+Claude ou o Gemini pelo CorrerIA, com o buscar.ia do central.json); com o CorrerIA antigo, como antes."""
 from __future__ import annotations
 
 import json
@@ -133,6 +134,14 @@ class Modulo(unittest.TestCase):
             self.assertIsNone(B.central(arq), ruim)
         grava({"versao": 1, "url": "http://correria:8097/", "ip_url": "http://172.30.33.5:8097", "buscar": {"modelo": "gemini-2.5-flash", "rota": "/api/central/buscar"}})
         self.assertEqual(B.central(arq), {"urls": ["http://correria:8097", "http://172.30.33.5:8097"], "rota": "/api/central/buscar", "modelo": "gemini-2.5-flash"})
+        self.assertEqual(B.ia_padrao(B.central(arq)), "correria.gemini", "o CorrerIA antigo: o Gemini")
+        # 1.188.0: o buscar.ia (só os dois ids, sem repetir); vazia ou de outro jeito, como o CorrerIA antigo
+        for ias, esperado in ((["correria.claude", "ai_task.x", "correria.claude", "correria.gemini"], ["correria.claude", "correria.gemini"]),
+                              (["correria.claude"], ["correria.claude"]), ("correria.claude", None), (["outra"], None), ([], None)):
+            grava({"url": "http://correria:8097", "buscar": {"rota": "/api/central/buscar", "ia": ias}})
+            self.assertEqual(B.central(arq).get("ia"), esperado, ias)
+        self.assertEqual([B.ia_padrao(x) for x in (None, {"ia": ["correria.claude"]}, {"ia": ["correria.claude", "correria.gemini"]})],
+                         ["correria.gemini", "correria.claude", "correria.gemini"], "sem o ia no pedido: o Gemini quando ele busca")
 
     def test_o_cache_e_o_mes(self):
         agora, est = datetime(2026, 11, 4, 10), {}
@@ -198,12 +207,13 @@ class Base(UnitBase):
                                             "model": "AB123", "value": 3217, "flag": "Presente do Beto",
                                             "details": "Número de série SN998877665544, IMEI 111111111111111, assistência 00 90000-0000"}], "Carla")[0]
 
-    def grava_central(self, urls=None, buscar=True):
+    def grava_central(self, urls=None, buscar=True, ia=None):
+        """ia (1.188.0): o buscar.ia do CorrerIA 1.138.0; sem ela, o CorrerIA antigo."""
         os.makedirs(S.DATA_DIR, exist_ok=True)
         u = urls or [self.fake.url]
         with open(self.central, "w", encoding="utf-8") as f:
             json.dump({"versao": 1, "url": u[0], "ip_url": u[1] if len(u) > 1 else None,
-                       **({"buscar": {"modelo": "gemini-2.5-flash", "rota": "/api/central/buscar"}} if buscar else {})}, f)
+                       **({"buscar": {"modelo": "gemini-2.5-flash", "rota": "/api/central/buscar", **({"ia": ia} if ia else {})}} if buscar else {})}, f)
 
     def resposta_central(self, st=200, out=None):
         self.fake.respostas.append((st, out if out is not None else {"texto": json.dumps(DADOS), "dados": DADOS, "fontes": FONTES, "modelo": "gemini-2.5-flash"}))
@@ -297,7 +307,8 @@ class PelaCentral(Base):
         novo = S.buscar_manual(self.it, de_novo=True)
         self.assertEqual((novo["r"]["resumo"], novo["r"]["manual"], len(self.fake.pedidos)), ("Sem JSON, só texto.", None, 2))
         uso = S.usage_summary()["today"]
-        self.assertEqual((uso["kinds"].get("manual"), uso["entities"].get("Gemini (pelo CorrerIA)")), (2, 2), "no Uso da IA")
+        self.assertEqual((uso["kinds"].get("manual"), uso["entities"].get("Gemini pelo CorrerIA")), (2, 2), "no Uso da IA, com o nome das caixas da IA")
+        self.assertEqual((out["ia"], novo["ia"]), ("correria.gemini", "correria.gemini"), "quem buscou fica guardado (a ficha diz)")
 
     def test_nunca_sai_serie_imei_telefone_comodo_valor_nem_dono(self):
         """O pedido leva só a marca, o modelo e a categoria: os campos de série e IMEI (até os que um app antigo deixou no item),
@@ -323,17 +334,74 @@ class PelaCentral(Base):
     def test_os_erros_da_central(self):
         for st, corpo, status, parte in ((401, {}, 502, "não reconheceu"), (403, {}, 409, "Dividir com os outros apps"),
                                          (429, {"espera": 30}, 429, "30 segundos"), (429, {"espera": "x"}, 429, "60 segundos"),
-                                         (503, b"nao json", 503, "sem a chave do Gemini"), (500, {"erro": "Quebrou lá."}, 502, "Quebrou lá."),
+                                         (503, b"nao json", 503, "sem a chave do Gemini, ou o Google não respondeu"), (500, {"erro": "Quebrou lá."}, 502, "Quebrou lá."),
                                          (200, [1], 502, "estranha"), (200, b"{meio", 504, "a tempo")):
             self.resposta_central(st, corpo)
             self.assertApiError(status, S.buscar_manual, self.it, True, msg_part=parte)
         self.assertEqual(S.usage_summary()["today"]["quota"], 2, "o 429 conta como cota")
+        # 1.188.0: pelo Claude, o texto diz o Claude
+        self.grava_central(ia=["correria.claude", "correria.gemini"])
+        self.store.settings["busca_ia"] = "correria.claude"
+        self.resposta_central(503, {"erro": "Sem a chave."})
+        self.assertApiError(503, S.buscar_manual, self.it, True, msg_part="sem a chave do Claude, ou o Claude não respondeu")
 
     def test_sem_marca_modelo_e_desligado(self):
         it = dict(self.it, brand="")
         self.assertApiError(400, S.buscar_manual, it, msg_part="marca e o modelo")
         self.store.settings["busca"] = "desligado"
         self.assertApiError(409, S.buscar_manual, self.it, msg_part="desligada")
+
+
+class AIADaBusca(Base):
+    """1.188.0 (o dono, sobre a busca com fonte: «Sim, Claude ou Gemini»): com o buscar.ia do central.json, a IA da busca é
+    o Claude ou o Gemini pelo CorrerIA (busca_ia nos ajustes) e o pedido leva o "ia" só com a escolha; a escolhida que sai
+    da lista fica escolhida e a busca responde 409; com o CorrerIA antigo, como antes (só o Gemini, sem o "ia")."""
+
+    def corpo(self):
+        return json.loads(self.fake.pedidos[-1]["corpo"])
+
+    def test_o_correria_antigo_como_antes(self):
+        self.store.settings["busca_ia"] = "correria.claude"
+        info = S.busca_info()
+        self.assertEqual((info["ias"], info["ia"], info["ia_saiu"]), ([], "", ""), "sem a lista: sem a escolha")
+        self.resposta_central()
+        out = S.buscar_manual(self.it)
+        self.assertEqual(("ia" in self.corpo(), out["ia"]), (False, "correria.gemini"), "sem o ia, mesmo com uma guardada: o Gemini")
+
+    def test_a_escolhida_vai_no_pedido(self):
+        self.grava_central(ia=["correria.claude", "correria.gemini"])
+        info = S.busca_info()
+        self.assertEqual((info["ias"], info["ia"], info["ia_saiu"]),
+                         ([{"id": "correria.claude", "nome": "Claude pelo CorrerIA"}, {"id": "correria.gemini", "nome": "Gemini pelo CorrerIA"}], "correria.gemini", ""),
+                         "sem escolha: o padrão da central, com o nome das caixas da IA")
+        self.resposta_central()
+        S.buscar_manual(self.it)
+        self.assertNotIn("ia", self.corpo(), "sem escolha, sem o ia")
+        S.aplicar_ajustes({"busca_ia": "correria.claude"})
+        self.assertEqual(S.busca_info()["ia"], "correria.claude")
+        self.resposta_central(out={"texto": json.dumps(DADOS), "dados": DADOS, "fontes": FONTES, "modelo": "claude-de-teste"})
+        out = S.buscar_manual(self.it, de_novo=True)
+        self.assertEqual((self.corpo()["ia"], out["ia"], out["r"]["manual"]["url"]), ("correria.claude", "correria.claude", MANUAL))
+        self.assertEqual(S.usage_summary()["today"]["entities"], {"Gemini pelo CorrerIA": 1, "Claude pelo CorrerIA": 1}, "no Uso da IA")
+        # só o Claude na lista e nada escolhido: o padrão é ele, sem o ia
+        S.aplicar_ajustes({"busca_ia": ""})
+        self.grava_central(ia=["correria.claude"])
+        self.assertEqual(S.busca_info()["ia"], "correria.claude")
+        self.resposta_central()
+        self.assertEqual(S.buscar_manual(self.it, de_novo=True)["ia"], "correria.claude")
+        self.assertNotIn("ia", self.corpo())
+
+    def test_a_escolhida_que_saiu(self):
+        self.grava_central(ia=["correria.claude"])
+        S.aplicar_ajustes({"busca_ia": "correria.gemini"})
+        saiu = "O Gemini pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
+        info = S.busca_info()
+        self.assertEqual((info["ia"], info["ia_saiu"], [x["id"] for x in info["ias"]]), ("correria.gemini", saiu, ["correria.claude"]),
+                         "fica escolhida e o cartão diz por quê")
+        e = self.assertApiError(409, S.buscar_manual, self.it, True)
+        self.assertEqual((e.msg, self.fake.pedidos), (saiu, []), "nada vai, nem outra IA no lugar")
+        self.grava_central(ia=["correria.claude", "correria.gemini"])
+        self.assertEqual(S.busca_info()["ia_saiu"], "", "voltou para a lista: vale de novo")
 
 
 class NoItem(Base):
@@ -636,7 +704,8 @@ class NaTela(UnitBase):
                       'API.post("api/recall/notify-test", { who: "eu" })', 'data-act="item-manual-guardar"', "Guardar o link do manual",
                       "const buscaOn = () => aiOn() && !!S.busca && S.busca.modo !== \"desligado\";", 'manual: "Manual e recall"',
                       'if (!cons && buscaOn()) { body.brand = F.brand.trim(); body.model = F.model.trim(); }',
-                      "Pelo Gemini com a busca do Google"):
+                      "Pelo Gemini com a busca do Google", "Pelo Claude com a busca na web",  # 1.188.0: a IA da busca
+                      'IA da busca</label><select id="busca-ia" class="select" data-input="busca-ia">', 'API.put("api/settings", { busca_ia: t.value })'):
             self.assertIn(parte, self.js, parte)
         self.assertNotIn("api/manual/guardar\", { item: it.id, url: m.url, titulo: m.titulo, auto", self.js)
         for fora in ("Chave própria", "aistudio.google.com/apikey", "api/busca/chave", "recall_mensal", "Conferir recalls todo mês"):

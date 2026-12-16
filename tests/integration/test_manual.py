@@ -1,5 +1,6 @@
 """1.183.0: o Manual e recall de ponta a ponta, no servidor de verdade, com a central do CorrerIA de mentira (sem rede).
-1.186.0: sem a chave própria (as rotas saíram; ao iniciar, a escolha dela e o gemini.key migram). Itens inventados."""
+1.186.0: sem a chave própria (as rotas saíram; ao iniciar, a escolha dela e o gemini.key migram). 1.188.0: a IA da busca (o
+Claude ou o Gemini pelo CorrerIA). Itens inventados."""
 import json
 import os
 import shutil
@@ -46,13 +47,28 @@ class Falso:
 
 
 class ManualERecall(ServerCase):
-    def central(self, fake):
+    def central(self, fake, ia=None):
         pasta = tempfile.mkdtemp(prefix="inv-central-")
         self.addCleanup(shutil.rmtree, pasta, True)
         central = os.path.join(pasta, "central.json")
         with open(central, "w", encoding="utf-8") as f:
-            json.dump({"versao": 1, "url": fake.url, "ip_url": None, "buscar": {"modelo": "gemini-2.5-flash", "rota": "/api/central/buscar"}}, f)
+            json.dump({"versao": 1, "url": fake.url, "ip_url": None, "buscar": {"modelo": "gemini-2.5-flash", "rota": "/api/central/buscar", **({"ia": ia} if ia else {})}}, f)
         return central
+
+    def test_a_ia_da_busca(self):
+        """1.188.0 (o dono: «Sim, Claude ou Gemini»): com o buscar.ia, a escolha vai nos ajustes do servidor e no pedido."""
+        fake = Falso()
+        self.addCleanup(fake.stop)
+        app = self.fresh(env={"INV_CENTRAL": self.central(fake, ["correria.claude", "correria.gemini"])})
+        app.ok("PUT", "api/settings", {"correria": True})
+        b = app.ok("GET", "api/busca")
+        self.assertEqual(([x["nome"] for x in b["ias"]], b["ia"]), (["Claude pelo CorrerIA", "Gemini pelo CorrerIA"], "correria.gemini"))
+        self.assertEqual(app.put("api/settings", {"busca_ia": "correria.outra"})[0], 400)
+        self.assertEqual(app.ok("PUT", "api/settings", {"busca_ia": "correria.claude"})["busca_ia"], "correria.claude")
+        it = app.ok("POST", "api/items", {"room": "cozinha", "name": "Geladeira Marca X modelo AB123", "cat": "utilidades", "brand": "Marca X", "model": "AB123"})["item"]
+        out = app.ok("POST", "api/manual", {"item": it["id"]})
+        self.assertEqual((json.loads(fake.pedidos[-1]["corpo"])["ia"], out["ia"]), ("correria.claude", "correria.claude"))
+        self.assertEqual(app.ok("GET", f"api/manual?item={it['id']}")["ia"], "correria.claude", "a ficha diz quem buscou")
 
     def test_pela_central(self):
         fake = Falso()
