@@ -2064,10 +2064,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (m && m.preco_medio) {
         const faixa = m.preco_min && m.preco_max && m.preco_min !== m.preco_max ? ` (entre ${money(m.preco_min)} e ${money(m.preco_max)})` : "";
         mercSlot.innerHTML = `<p class="help">Preço de mercado: <b>${esc(money(m.preco_medio))}</b>${esc(faixa)}.</p>
-          <div class="sec-acao dois"><button type="button" class="btn" data-vp-usar="${m.preco_medio}">${ic("check")}Usar este preço</button>
+          <div class="vp-merc-bts"><button type="button" class="btn" data-vp-usar="${m.preco_medio}">${ic("check")}Usar este preço</button>
             <button type="button" class="btn" data-vp-buscar>${ic("refresh")}Buscar de novo</button></div>`;
       } else {
-        mercSlot.innerHTML = `<div class="sec-acao"><button type="button" class="btn" data-vp-buscar>${ic("search")}Buscar preço de mercado</button></div>`;
+        mercSlot.innerHTML = `<div class="vp-merc-bts"><button type="button" class="btn" data-vp-buscar>${ic("search")}Buscar preço de mercado</button></div>`;
       }
     };
     const buscaVpMerc = async () => {

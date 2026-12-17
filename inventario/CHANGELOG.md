@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.197.1
+
+- **Pôr à venda › Preço de mercado**: os botões **Usar este preço** e **Buscar de novo** (e **Buscar preço de mercado**) agora ocupam a largura inteira da janela.
+
 ## 1.197.0
 
 - **Gráficos › Cotas das integrações**: o quadro de cotas saiu de **Configurações › Integrações** e foi para a aba **Gráficos**, no mesmo visual de barras do CorrerIA (com suporte à **Ordem dos cartões**).
