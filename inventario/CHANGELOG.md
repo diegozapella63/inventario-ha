@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.199.1
+
+- **NFC-e detalhada (SC e portais XSLT) com códigos de barras**:
+  - Normalização de códigos **GTIN-14** com zero à esquerda (`0789…` / `0762…`, padrão enviado pela SEFAZ) para **EAN-13**, permitindo identificar os produtos nas bases de código de barras.
+  - Detecção correta do modelo (`65` NFC-e vs `55` NF-e) e do estabelecimento (sem confundir com o destinatário) ao ler a tela **NFC-e detalhada**, mantendo itens de supermercado como consumíveis por padrão e corrigindo tags vazias (`<br>`, `<input>`, `<link>`) no parser HTML.
+  - Busca de EAN ajustada (menor concorrência, nova tentativa automática em limite temporário `429`/`503` e cache de 24 h para não encontrados) para não perder itens em compras grandes.
+
 ## 1.199.0
 
 - **Códigos de barras nas notas fiscais (SI5 Global + Open Products/Pet Facts)**:

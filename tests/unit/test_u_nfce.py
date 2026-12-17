@@ -37,9 +37,86 @@ class _RespFalsa(io.BytesIO):
 class TestNfceEan(unittest.TestCase):
     def test_ean_valido_gs1(self):
         self.assertEqual(nfce.ean_valido("7891000100103"), "7891000100103")  # EAN-13 válido
+        self.assertEqual(nfce.ean_valido("07891000100103"), "7891000100103")  # GTIN-14 com 0 à esquerda -> EAN-13
+        self.assertEqual(nfce.ean_valido("00011210115606"), "0011210115606")  # GTIN-14 UPC -> EAN-13
         self.assertEqual(nfce.ean_valido("7891000100104"), "")  # dígito verificador errado
         self.assertEqual(nfce.ean_valido("0000000000000"), "")
         self.assertEqual(nfce.ean_valido("9600710"), "")  # código interno de 7 dígitos (não é EAN)
+
+    def test_nfce_detalhada_sc_modelo_65_com_gtin14_e_destinatario(self):
+        html_sc = """<!DOCTYPE html><html><head><link id="favicon" href="x"></link></head><body>
+        <div id="aba_nft_0"><div id="NFe">
+          <fieldset><legend>Dados da Nota</legend><table class="box"><tr>
+            <td><label>Modelo</label><span>65</span></td>
+            <td><label>Série</label><span>25</span></td>
+            <td><label>Número</label><span>56520</span></td>
+            <td><label>Data de Emissão</label><span>13/12/2026 09:30:23-03:00</span></td>
+            <td><label>Valor\xa0Total\xa0da\xa0Nota\xa0Fiscal\xa0</label><span>72,900</span></td>
+          </tr></table></fieldset>
+          <fieldset><legend>Emitente</legend><table class="box"><tr>
+            <td><label>CNPJ</label><span>12.345.678/0001-90</span></td>
+            <td><label>Nome / Razão Social</label><span>SUPERMERCADO CENTRAL LTDA</span></td>
+          </tr></table></fieldset>
+          <fieldset><legend>Destinatário</legend><table class="box"><tr>
+            <td><label>CPF</label><span>000.000.000-00</span></td>
+            <td><label>Nome / Razão Social</label><span>CARLOS CLIENTE</span></td>
+          </tr></table></fieldset>
+          <fieldset><table class="box"><tr><td><span>242261<input type="hidden" id="nProt" value="1"></span></td></tr></table></fieldset>
+        </div></div>
+        <div id="aba_nft_3"><div id="Prod">
+          <table class="toggle box"><tr>
+            <td class="fixo-prod-serv-descricao"><span>BISC.RECH.CHOC</span></td>
+            <td class="fixo-prod-serv-qtd"><span>1,0000</span></td>
+            <td class="fixo-prod-serv-uc"><span>UN</span></td>
+            <td class="fixo-prod-serv-vb"><span>4,580</span></td>
+          </tr></table>
+          <table class="toggable box"><tr><td>
+            <table class="box"><tr><td><label>Código do Produto</label><span>1731610</span></td></tr></table><br>
+            <table class="box"><tr>
+              <td><label>Código EAN Comercial</label><span>07891000100103</span></td>
+              <td><label>Valor unitário de comercialização</label><span>4,5800000000</span></td>
+            </tr></table>
+          </td></tr></table>
+          <table class="toggle box"><tr>
+            <td class="fixo-prod-serv-descricao"><span>ABOBRINHA ITAL</span></td>
+            <td class="fixo-prod-serv-qtd"><span>1,2000</span></td>
+            <td class="fixo-prod-serv-uc"><span>KG</span></td>
+            <td class="fixo-prod-serv-vb"><span>8,400</span></td>
+          </tr></table>
+          <table class="toggable box"><tr><td>
+            <table class="box"><tr><td><label>Código do Produto</label><span>53384</span></td></tr></table><br>
+            <table class="box"><tr>
+              <td><label>Código EAN Comercial</label><span>SEM GTIN</span></td>
+              <td><label>Valor unitário de comercialização</label><span>7,0000000000</span></td>
+            </tr></table>
+          </td></tr></table>
+          <table class="toggle box"><tr>
+            <td class="fixo-prod-serv-descricao"><span>JARRA DE VIDRO 1L</span></td>
+            <td class="fixo-prod-serv-qtd"><span>1,0000</span></td>
+            <td class="fixo-prod-serv-uc"><span>UN</span></td>
+            <td class="fixo-prod-serv-vb"><span>59,920</span></td>
+          </tr></table>
+          <table class="toggable box"><tr><td>
+            <table class="box"><tr><td><label>Código do Produto</label><span>99001</span></td></tr></table><br>
+            <table class="box"><tr>
+              <td><label>Código EAN Comercial</label><span>SEM GTIN</span></td>
+              <td><label>Valor unitário de comercialização</label><span>59,9200000000</span></td>
+            </tr></table>
+          </td></tr></table>
+        </div></div></body></html>"""
+        nota = nfce.parse_conteudo(html_sc, url="https://sat.sef.sc.gov.br/tax.NET/Sat.NFe.Web/Consultas/Nfe_DetalheCert.aspx?rq=abc")
+        self.assertEqual(nota["modelo"], "65")
+        self.assertEqual(nota["emitente"], "Supermercado Central Ltda")  # não pega o Destinatário
+        self.assertEqual(nota["cnpj"], "12.345.678/0001-90")
+        self.assertEqual(nota["data"], "13/12/2026")
+        self.assertEqual(nota["numero"], "56520")
+        self.assertEqual(nota["serie"], "25")
+        self.assertEqual(nota["total"], 72.90)
+        self.assertEqual(len(nota["itens"]), 3)
+        bisc, abob, jarra = nota["itens"]
+        self.assertEqual((bisc["ean"], bisc["destino"], bisc["preco_unit"]), ("7891000100103", "consumivel", 4.58))
+        self.assertEqual((abob["ean"], abob["destino"], abob["qtd"], abob["un"]), ("", "consumivel", 1.2, "KG"))
+        self.assertEqual((jarra["ean"], jarra["destino"]), ("", "item"))
 
     def test_nfe_modelo_55_chave_e_html_portal_nacional(self):
         chave_nfe = "42261212345678000190550010000456781000456789"

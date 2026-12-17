@@ -89,7 +89,8 @@ EAN_FONTES = (
     ("Open Pet Food Facts", "https://world.openpetfoodfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
 )
 SI5_API = os.environ.get("INV_SI5_API", "https://global.si5.com.br/api").rstrip("/")
-EAN_CACHE_TTL = 90 * 86400  # 90 dias
+EAN_CACHE_TTL = 90 * 86400  # 90 dias para achados
+EAN_CACHE_MISS_TTL = 86400  # 1 dia para não achados (evita travar por timeout pontual)
 EAN_LOCK = threading.Lock()
 
 
@@ -101,7 +102,8 @@ class SI5Error(Exception):
 
 
 def ean_valido(cod) -> str:
-    """Confere se um código é um GTIN/EAN válido (8, 12, 13 ou 14 dígitos com dígito verificador GS1)."""
+    """Confere se um código é um GTIN/EAN válido (8, 12, 13 ou 14 dígitos com dígito verificador GS1).
+    Normaliza GTIN-14 com zero à esquerda (ex.: 0789… usado na SEFAZ) para EAN-13."""
     dig = re.sub(r"\D", "", str(cod or ""))
     if len(dig) not in (8, 12, 13, 14) or dig == "0" * len(dig):
         return ""
@@ -109,7 +111,11 @@ def ean_valido(cod) -> str:
     for i, ch in enumerate(reversed(dig[:-1])):
         soma += int(ch) * (3 if i % 2 == 0 else 1)
     dv = (10 - (soma % 10)) % 10
-    return dig if dv == int(dig[-1]) else ""
+    if dv != int(dig[-1]):
+        return ""
+    if len(dig) == 14 and dig.startswith("0"):
+        return dig[1:]
+    return dig
 
 
 def _url_segura(url):
@@ -331,6 +337,9 @@ def parse_xml(conteudo):
     }
 
 
+_VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+
+
 class _ParserDanfeHtml(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -356,6 +365,8 @@ class _ParserDanfeHtml(HTMLParser):
         t = tag.lower()
         if t in ("script", "style"):
             self._em_script = True
+            return
+        if t in _VOID_TAGS:
             return
         self._pilha.append(t)
         aid = attrs.get("id") or ""
@@ -388,6 +399,8 @@ class _ParserDanfeHtml(HTMLParser):
         t = tag.lower()
         if t in ("script", "style"):
             self._em_script = False
+            return
+        if t in _VOID_TAGS:
             return
         if self._span_alvo and t in ("span", "div", "td"):
             val = " ".join("".join(self._buf).split())
@@ -445,6 +458,8 @@ class _ParserNfePortalHtml(HTMLParser):
         if t in ("script", "style"):
             self._em_script = True
             return
+        if t in _VOID_TAGS:
+            return
         self._pilha.append(t)
         aid = attrs.get("id") or ""
         cls = set((attrs.get("class") or "").split())
@@ -474,6 +489,8 @@ class _ParserNfePortalHtml(HTMLParser):
         if t in ("script", "style"):
             self._em_script = False
             return
+        if t in _VOID_TAGS:
+            return
         if t == "td" and self._td_alvo and self._atual is not None:
             val = " ".join("".join(self._val_buf).split())
             if val:
@@ -489,6 +506,8 @@ class _ParserNfePortalHtml(HTMLParser):
                 lbl_l = self._ultimo_lbl.lower()
                 if self._modo_tab == "toggable" and self._atual is not None:
                     if "ean comercial" in lbl_l:
+                        self._atual["ean"] = val
+                    elif "ean tribut" in lbl_l and (not self._atual.get("ean") or str(self._atual.get("ean")).upper() == "SEM GTIN"):
                         self._atual["ean"] = val
                     elif "código do produto" in lbl_l or "codigo do produto" in lbl_l:
                         self._atual["codigo"] = val
@@ -551,25 +570,11 @@ def parse_html(html, url=""):
     if itens:
         modelo = "65"
     else:
-        # Tenta o formato do Portal Nacional da NF-e (modelo 55: #Prod / fixo-prod-serv-*)
+        # Tenta o formato detalhado (Portal Nacional da NF-e 55 e consulta detalhada da NFC-e 65, ex.: SC)
         pn = _ParserNfePortalHtml()
         pn.feed(bruto)
         if pn.itens:
-            modelo = "55"
-            for r in pn.itens:
-                ean = "" if str(r.get("ean") or "").upper() == "SEM GTIN" else r.get("ean") or ""
-                item = _finalizar_item(
-                    r["nome"],
-                    codigo=r.get("codigo") or "",
-                    ean=ean,
-                    qtd=_num_br(r.get("qtd")) or 1.0,
-                    un=r.get("un") or "UN",
-                    preco_unit=_num_br(r.get("unit")) or 0.0,
-                    preco_total=_num_br(r.get("valor")) or 0.0,
-                    modelo="55",
-                )
-                if item:
-                    itens.append(item)
+            modelo_pn = ""
             for lbl, val in pn.pares:
                 if not emitente and ("nome / razão social" in lbl or "nome / razao social" in lbl or "nome fantasia" in lbl):
                     emitente = val
@@ -581,10 +586,29 @@ def parse_html(html, url=""):
                     num_extra = val
                 elif not ser_extra and lbl in ("série", "serie"):
                     ser_extra = val
-                elif total_html is None and ("valor total da nfe" in lbl or "valor total da nf-e" in lbl):
+                elif not modelo_pn and lbl == "modelo" and val.strip() in ("55", "65"):
+                    modelo_pn = val.strip()
+                elif total_html is None and (
+                    "valor total da nfe" in lbl or "valor total da nf-e" in lbl or "valor total da nota fiscal" in lbl
+                ):
                     total_html = _num_br(val)
                 elif not chave and "chave de acesso" in lbl:
                     chave = _formatar_chave(val)
+            modelo = modelo_pn or (chave[20:22] if len(chave) == 44 else "") or "55"
+            for r in pn.itens:
+                ean = "" if str(r.get("ean") or "").upper() == "SEM GTIN" else r.get("ean") or ""
+                item = _finalizar_item(
+                    r["nome"],
+                    codigo=r.get("codigo") or "",
+                    ean=ean,
+                    qtd=_num_br(r.get("qtd")) or 1.0,
+                    un=r.get("un") or "UN",
+                    preco_unit=_num_br(r.get("unit")) or 0.0,
+                    preco_total=_num_br(r.get("valor")) or 0.0,
+                    modelo=modelo,
+                )
+                if item:
+                    itens.append(item)
 
     if not itens:
         baixo = texto.lower()
@@ -733,7 +757,7 @@ def _montar_nome_ean(prod):
     return " ".join(partes)[:140]
 
 
-def consultar_ean(ean, abrir=None, timeout=4, si5_fn=None):
+def consultar_ean(ean, abrir=None, timeout=6, si5_fn=None):
     """Consulta um código EAN/GTIN (SI5 Global quando configurada + Open Food/Beauty/Products/Pet Facts).
     Devolve {nome, marca, quantidade, categoria, fonte} ou None."""
     cod = ean_valido(ean)
@@ -750,12 +774,20 @@ def consultar_ean(ean, abrir=None, timeout=4, si5_fn=None):
     for fonte, modelo in EAN_FONTES:
         url = modelo.format(ean=cod)
         req = urllib.request.Request(url, headers={"User-Agent": "InventarIA-HA/1.0 (https://github.com/diegozapella63/inventario-ha)"})
-        try:
-            with fn(req, timeout=timeout) as r:
-                dado = json.loads(r.read().decode("utf-8", "replace") or "{}")
-        except (urllib.error.URLError, OSError, ValueError, TimeoutError):
-            continue
-        if dado.get("status") != 1 or not isinstance(dado.get("product"), dict):
+        dado = None
+        for tent in range(2):
+            try:
+                with fn(req, timeout=timeout) as r:
+                    dado = json.loads(r.read().decode("utf-8", "replace") or "{}")
+                break
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 503) and tent == 0:
+                    time.sleep(0.7)
+                    continue
+                break
+            except (urllib.error.URLError, OSError, ValueError, TimeoutError):
+                break
+        if not isinstance(dado, dict) or dado.get("status") != 1 or not isinstance(dado.get("product"), dict):
             continue
         prod = dado["product"]
         nome = _montar_nome_ean(prod)
@@ -799,7 +831,7 @@ def _gravar_cache(arq, d):
         pass
 
 
-def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=4, si5_fn=None):
+def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=6, si5_fn=None):
     """Completa o nome completo dos itens que possuem EAN válido usando SI5 Global (se configurada) e Open Facts (com cache).
     Devolve quantos itens foram identificados pelo EAN."""
     agora = time.time()
@@ -813,15 +845,16 @@ def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=4, si5_fn=None
             continue
         it["ean"] = cod
         reg = cache.get(cod)
-        if isinstance(reg, dict) and agora - float(reg.get("em") or 0) < EAN_CACHE_TTL:
-            if reg.get("info") is not None or not usa_si5 or reg.get("si5"):
+        if isinstance(reg, dict):
+            ttl = EAN_CACHE_TTL if reg.get("info") is not None else EAN_CACHE_MISS_TTL
+            if agora - float(reg.get("em") or 0) < ttl and (reg.get("info") is not None or not usa_si5 or reg.get("si5")):
                 continue
         if cod not in faltam:
             faltam.append(cod)
 
     novos = {}
     if faltam:
-        with ThreadPoolExecutor(max_workers=min(6, len(faltam))) as pool:
+        with ThreadPoolExecutor(max_workers=min(3, len(faltam))) as pool:
             futs = {pool.submit(consultar_ean, cod, abrir, timeout, si5_fn): cod for cod in faltam[:40]}
             for fut, cod in futs.items():
                 try:
