@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.199.5
+
+- **Nota fiscal**: botão principal renomeado de **Abrir no Chrome virtual** para **Abrir NFC-e/NF-e**.
+
 ## 1.199.4
 
 - **Nota fiscal (backup pela chave, Voltar no título e botões na largura inteira)**:
