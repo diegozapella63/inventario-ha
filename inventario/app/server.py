@@ -53,6 +53,7 @@ import relatorio
 import graficos
 import busca
 import central_ia
+import nfce
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -92,6 +93,8 @@ MEMORIA_APP_ARQ = os.environ.get("INV_MEMORIA") or os.path.join(os.path.dirname(
 CRONOLOGIA_ARQ = os.environ.get("INV_CRONOLOGIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "cronologia", "integracao.json")
 # o central.json do CorrerIA (1.183.0): a central da chave do Gemini, sem segredo; com o `buscar`, a busca com fonte vai por ele
 CENTRAL_ARQ = os.environ.get("INV_CENTRAL") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "correria", "central.json")
+CHROME_CORRERIA_ARQ = os.environ.get("INV_CHROME_CORRERIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "correria", "chrome.json")
+EAN_CACHE_FILE = os.path.join(DATA_DIR, "ean_cache.json")
 MEDIA_ROOT = os.environ.get("INV_MEDIA", "/media")
 PORT = int(os.environ.get("INV_PORT", "8099"))
 ALLOWED_IPS = {ip.strip() for ip in os.environ.get("INV_ALLOW", "172.30.32.2").split(",") if ip.strip()}
@@ -10230,7 +10233,9 @@ NOVOS = (("item", "Item", "package", itens_enabled), ("bem", "Bem", "car", bens_
          ("venda", "Item à venda", "tag", lambda: itens_enabled() or bens_enabled()),
          # 1.186.0 (o dono: "no correria no adicionar do inventaria ter a opção de adicionar amados e adicionar odiados"): o Amar e o
          # Odiar marca ou produto, com a condição da tela Amados e odiados (os consumíveis ligados); 1.194.1: Item amado e Item odiado
-         ("amado", "Item amado", "heart", consumiveis_enabled), ("odiado", "Item odiado", "thumbs-down", consumiveis_enabled))
+         ("amado", "Item amado", "heart", consumiveis_enabled), ("odiado", "Item odiado", "thumbs-down", consumiveis_enabled),
+         # 1.196.0: Cupom fiscal (NFC-e / NF-e) movido do CorrerIA para o InventarIA (aparece no + Adicionar do CorrerIA)
+         ("cupom", "Cupom fiscal (NFC-e)", "receipt", lambda: itens_enabled() or consumiveis_enabled()))
 # 1.179.1 (o dono, com o print do Adicionar do CorrerIA: "Tirar app do computador aqui do menu"): o Novo app dos apps do
 # computador saiu do menu (era da 1.176.0); pelo chat, a ferramenta continua
 
@@ -10471,6 +10476,263 @@ def r_integracao_comprado(h, query):
     h.send_json({"versao": VERSION, "id": novo["id"], "nome": novo.get("name"), "duracao_dias": clean_dur(novo.get("dur")), "duracao": dur_text(novo.get("dur")), "dura_ate": dur_until(novo)})
 
 
+# ---------------------------------------------------------------------------
+# 1.196.0: Cupom fiscal (NFC-e / NF-e) pelo Chrome virtual do CorrerIA ou XML/HTML + EAN (Open Food Facts) + IA
+def correria_chrome_info() -> dict | None:
+    """Lê share/correria/chrome.json (url interna, ip_url, tela /api/hassio_ingress/... e estado do Chrome virtual)."""
+    if not correria_enabled():
+        return None
+    d = read_json_ok(CHROME_CORRERIA_ARQ)
+    if not isinstance(d, dict) or not (d.get("url") or d.get("ip_url")):
+        return None
+    return d
+
+
+def correria_chrome_chamar(metodo: str, rota: str, corpo: dict | None = None, timeout: int = 20) -> dict:
+    """Chama /api/central/chrome/* no CorrerIA pela rede interna, autenticado com a chave da integração."""
+    info = correria_chrome_info()
+    if not info:
+        raise ApiError(409, "Ligue a integração com o CorrerIA (Configurações › Integrações) e atualize o CorrerIA para usar o Chrome virtual. Você ainda pode importar o XML ou HTML aqui.")
+    chave = CORRERIA.chave()
+    if not chave:
+        raise ApiError(409, "A chave da integração com o CorrerIA não está pronta. Desligue e ligue o CorrerIA em Configurações › Integrações.")
+    payload = json.dumps(corpo or {}, ensure_ascii=False).encode("utf-8") if metodo == "POST" else None
+    headers = {"X-App": "inventario", "Authorization": f"Bearer {chave}"}
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+    ultimo_erro = None
+    for base in [x for x in (info.get("url"), info.get("ip_url")) if isinstance(x, str) and x.startswith(("http://", "https://"))]:
+        url = base.rstrip("/") + rota
+        req = urllib.request.Request(url, data=payload, headers=headers, method=metodo)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8", "replace") or "{}")
+        except urllib.error.HTTPError as e:
+            try:
+                err_d = json.loads(e.read().decode("utf-8", "replace") or "{}")
+                msg = str(err_d.get("erro") or "")
+            except ValueError:
+                msg = ""
+            raise ApiError(e.code if 400 <= e.code < 500 else 502, msg or f"O CorrerIA recusou o pedido ({e.code}).") from None
+        except (urllib.error.URLError, OSError, TimeoutError, ValueError) as e:
+            ultimo_erro = e
+    raise ApiError(503, f"Não consegui falar com o Chrome virtual no CorrerIA agora ({ultimo_erro}).")
+
+
+def r_nfce_estado(h, query):
+    info = correria_chrome_info()
+    chrome_st = {"disponivel": False, "ligado": False, "pronto": False, "tela": ""}
+    if info:
+        chrome_st = {
+            "disponivel": bool(info.get("disponivel")),
+            "ligado": bool(info.get("ligado")),
+            "pronto": False,
+            "tela": str(info.get("tela") or ""),
+        }
+        if chrome_st["disponivel"] and chrome_st["ligado"]:
+            try:
+                vivo = correria_chrome_chamar("GET", "/api/central/chrome/estado", timeout=5)
+                chrome_st.update({
+                    "disponivel": bool(vivo.get("disponivel", chrome_st["disponivel"])),
+                    "ligado": bool(vivo.get("ligado", chrome_st["ligado"])),
+                    "pronto": bool(vivo.get("pronto")),
+                    "tela": str(vivo.get("tela") or chrome_st["tela"]),
+                })
+            except ApiError:
+                pass
+    with STORE.lock:
+        comodos = [{"id": r["id"], "name": r["name"]} for r in STORE.data["rooms"] if not r.get("kind")]
+    h.send_json({
+        "chrome": chrome_st,
+        "correria_ligado": correria_enabled(),
+        "itens_on": itens_enabled(),
+        "cons_on": consumiveis_enabled(),
+        "ia_on": ai_enabled(),
+        "comodos": comodos,
+    })
+
+
+def r_nfce_ligar(h, query):
+    h.read_body()
+    h.send_json(correria_chrome_chamar("POST", "/api/central/chrome/ligar", {}, timeout=25))
+
+
+def r_nfce_tela(h, query):
+    body = h.read_body() or {}
+    h.send_json(correria_chrome_chamar("POST", "/api/central/chrome/tela", {"largura": body.get("largura"), "altura": body.get("altura")}, timeout=10))
+
+
+def r_nfce_abrir(h, query):
+    body = h.read_body() or {}
+    try:
+        alvo = nfce.normalizar_destino(body.get("url") or body.get("chave"))
+    except ValueError as e:
+        raise ApiError(400, str(e)) from None
+    r = correria_chrome_chamar("POST", "/api/central/chrome/abrir", {"url": alvo["url"]}, timeout=25)
+    h.send_json(r)
+
+
+def r_nfce_ler(h, query):
+    body = h.read_body() or {}
+    conteudo = body.get("conteudo")
+    url_pref = str(body.get("url") or "").strip()
+    if isinstance(conteudo, str) and conteudo.strip():
+        try:
+            nota = nfce.parse_conteudo(conteudo, url=url_pref)
+        except ValueError as e:
+            raise ApiError(400, str(e)) from None
+    else:
+        lido = correria_chrome_chamar("POST", "/api/central/chrome/ler", {"url": url_pref}, timeout=20)
+        try:
+            nota = nfce.parse_conteudo(lido.get("html") or "", url=lido.get("url") or url_pref)
+        except ValueError as e:
+            raise ApiError(400, str(e)) from None
+    ean_achados = nfce.enriquecer_por_ean(nota["itens"], EAN_CACHE_FILE)
+    nota["ean_achados"] = ean_achados
+    h.send_json({"nota": nota})
+
+
+def r_nfce_identificar(h, query):
+    """Completa nomes abreviados de cupom fiscal usando EAN (grátis, Open Food/Beauty Facts) e, nos restantes, a IA."""
+    body = h.read_body() or {}
+    itens_in = body.get("itens")
+    if not isinstance(itens_in, list) or not itens_in:
+        raise ApiError(400, "Nenhum item para identificar.")
+    itens = [dict(x) for x in itens_in[:100] if isinstance(x, dict)]
+    ean_achados = nfce.enriquecer_por_ean(itens, EAN_CACHE_FILE)
+    pendentes = [(i, it) for i, it in enumerate(itens) if not it.get("ean_achado") and str(it.get("nome_original") or it.get("nome") or "").strip()]
+    ia_achados = 0
+    if pendentes and ai_enabled():
+        linhas = "\n".join(f"{i}: {str(it.get('nome_original') or it.get('nome'))[:120]}" for i, it in pendentes[:60])
+        cats_cons = ", ".join(c["id"] for c in STORE.cons_cats())
+        cats_casa = ", ".join(c["id"] for c in STORE.cats())
+        prompt = (
+            "Você recebe linhas abreviadas de um cupom fiscal brasileiro (NFC-e). "
+            "Para cada índice, devolva o nome completo e legível do produto em português do Brasil (sem abreviações como FGO, BOV, BISC.RECH, REFRIG, CONJ.POTES, VD), "
+            "diga se é 'consumivel' (alimento, bebida, limpeza, higiene, farmácia, pet, descartável) ou 'item' (objeto durável da casa como jarra, pote, pano de prato, utensílio, ferramenta, eletrônico), "
+            f"e escolha a melhor categoria (para consumivel use uma de: {cats_cons}; para item use uma de: {cats_casa}).\n"
+            'Responda APENAS com JSON no formato: {"itens":[{"i":0,"nome":"...","destino":"consumivel","cat":"c-despensa"}]}\n\n'
+            f"Linhas do cupom:\n{linhas}"
+        )
+        entity = chat_entity()
+        with AiCall("cupom", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
+            if simulado(entity):
+                parsed = {"itens": [{"i": i, "nome": nfce.limpar_nome(it.get("nome_original") or it.get("nome")), "destino": it.get("destino") or "consumivel", "cat": "c-despensa"} for i, it in pendentes]}
+            else:
+                res = ai_call_text("InventarIA: identificar itens de cupom fiscal", prompt, entity, timeout=120)
+                if not res:
+                    call.result = "formato"
+                    raise ApiError(502, "A IA não devolveu resposta. Tente de novo.")
+                call.answer(res)
+                parsed = extract_json(res)
+        valid_c = {c["id"] for c in STORE.cons_cats()}
+        valid_i = {c["id"] for c in STORE.cats()}
+        for row in (parsed.get("itens") if isinstance(parsed, dict) else []) or []:
+            if not isinstance(row, dict) or not isinstance(row.get("i"), int):
+                continue
+            idx = row["i"]
+            if not (0 <= idx < len(itens)):
+                continue
+            novo_nome = " ".join(str(row.get("nome") or "").split())[:140]
+            if novo_nome:
+                itens[idx]["nome"] = novo_nome
+                itens[idx]["ia_achado"] = True
+                ia_achados += 1
+            dest = row.get("destino")
+            if dest in ("consumivel", "item"):
+                itens[idx]["destino"] = dest
+            cat = str(row.get("cat") or "").strip()
+            if (itens[idx].get("destino") == "item" and cat in valid_i) or (itens[idx].get("destino") != "item" and cat in valid_c):
+                itens[idx]["cat"] = cat
+    h.send_json({"itens": itens, "ean_achados": ean_achados, "ia_achados": ia_achados})
+
+
+def r_nfce_salvar(h, query):
+    """Cadastra os itens conferidos do cupom fiscal direto no InventarIA (Consumíveis e/ou Cômodo escolhido)."""
+    body = h.read_body() or {}
+    itens_in = body.get("itens")
+    if not isinstance(itens_in, list) or not itens_in:
+        raise ApiError(400, "Escolha pelo menos um item para adicionar.")
+    room_id = str(body.get("room") or "").strip()
+    emitente = " ".join(str(body.get("emitente") or "").split())[:80]
+    data_n = " ".join(str(body.get("data") or "").split())[:20]
+    origem = " · ".join(x for x in (emitente, data_n) if x)
+
+    cons_room = STORE.create_room({"kind": "consumiveis"}) if consumiveis_enabled() else None
+    valid_c = {c["id"] for c in STORE.cons_cats()}
+    valid_i = {c["id"] for c in STORE.cats()}
+    bodies, n_cons, n_itens = [], 0, 0
+
+    for raw in itens_in[:120]:
+        if not isinstance(raw, dict):
+            continue
+        nome = " ".join(str(raw.get("nome") or "").split())[:200]
+        if not nome:
+            continue
+        dest = "item" if raw.get("destino") == "item" else "consumivel"
+        un = " ".join(str(raw.get("un") or "UN").split()).upper()[:10] or "UN"
+        try:
+            qtd = float(raw.get("qtd") or 1)
+        except (TypeError, ValueError):
+            qtd = 1.0
+        if qtd <= 0:
+            qtd = 1.0
+        try:
+            val = round(float(raw.get("valor") or 0), 2)
+        except (TypeError, ValueError):
+            val = 0.0
+        q_txt = str(int(qtd)) if qtd == int(qtd) else f"{qtd:.3f}".rstrip("0").rstrip(".").replace(".", ",")
+        ean = nfce.ean_valido(raw.get("ean"))
+        if dest == "consumivel":
+            if not cons_room:
+                raise ApiError(409, "Ligue Consumíveis nas Configurações para adicionar consumíveis do cupom.")
+            det_parts = [f"{q_txt} {un}" if (q_txt != "1" or un != "UN") else ""]
+            if val > 0:
+                det_parts.append("R$ " + f"{val:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."))
+            if ean:
+                det_parts.append(f"EAN {ean}")
+            if origem:
+                det_parts.append(origem)
+            cat = str(raw.get("cat") or "").strip()
+            bodies.append({
+                "room": cons_room["id"],
+                "name": nome,
+                "cat": cat if cat in valid_c else "c-outros",
+                "details": " · ".join(x for x in det_parts if x)[:4000],
+            })
+            n_cons += 1
+        else:
+            if not room_id:
+                raise ApiError(400, "Escolha o cômodo para adicionar os itens da casa.")
+            det_parts = ["Cupom fiscal"]
+            if ean:
+                det_parts.append(f"EAN {ean}")
+            if origem:
+                det_parts.append(origem)
+            cat = str(raw.get("cat") or "").strip()
+            entry = {
+                "room": room_id,
+                "name": nome,
+                "qty": f"{q_txt} {un}" if un != "UN" else q_txt,
+                "cat": cat if cat in valid_i else "outros",
+                "details": " · ".join(det_parts)[:4000],
+            }
+            if val > 0:
+                entry["value"] = val
+            bodies.append(entry)
+            n_itens += 1
+
+    if not bodies:
+        raise ApiError(400, "Nenhum item válido para adicionar.")
+    criados = []
+    with STORE.lock:
+        for i in range(0, len(bodies), 60):
+            criados.extend(STORE.create_items(bodies[i:i + 60], h.user()))
+        rev = STORE.data["rev"]
+        rooms = list(STORE.data["rooms"])
+    h.send_json({"ok": True, "consumiveis": n_cons, "itens": n_itens, "items": criados, "rooms": rooms, "rev": rev}, 201)
+
+
 ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/data", r_data),
     ("GET", r"/api/economia/compras", r_economia_compras),
@@ -10492,6 +10754,13 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/integracao/ferramentas", r_ferramentas_usar),
     ("POST", r"/api/items", r_item_create),
     ("POST", r"/api/items/batch", r_items_batch),
+    ("GET", r"/api/nfce/estado", r_nfce_estado),  # 1.196.0: cupom fiscal (NFC-e / NF-e)
+    ("POST", r"/api/nfce/ligar", r_nfce_ligar),
+    ("POST", r"/api/nfce/tela", r_nfce_tela),
+    ("POST", r"/api/nfce/abrir", r_nfce_abrir),
+    ("POST", r"/api/nfce/ler", r_nfce_ler),
+    ("POST", r"/api/nfce/identificar", r_nfce_identificar),
+    ("POST", r"/api/nfce/salvar", r_nfce_salvar),
     ("POST", r"/api/items/bulk", r_items_bulk),
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/sell", r_item_sell),  # 1.115.0: Vendas
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/archive", r_item_archive),  # 1.157.0: Arquivar e Substituir

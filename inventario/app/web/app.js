@@ -9553,6 +9553,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       itensOn() && voiceReady() && ["voice", "mic", "Falar os itens", `Diga o que tem e quanto vale; ${voiceSplit(st)}`],
       bensOn() && base.name !== "rooms" && !rid && ["bem", "home", "Adicionar bem", "Casa, terreno, carro: o que fica fora de casa"], // por último: o que não é item da casa; nos cômodos, só itens
       consOn() && base.name !== "rooms" && !rid && ["cons", "drop", "Adicionar consumível", "Pasta térmica, creme, pilhas: o que se gasta"],
+      (consOn() || (itensOn() && (aiOn() || bensOn()))) && base.name !== "rooms" && !rid && ["cupom", "receipt", "Cupom fiscal (NFC-e)", "Leia o QR Code, abra no Chrome virtual ou importe o XML/HTML"],
     ].filter(Boolean);
     if (opts.length === 1) { openEditor({ room: { item: rid, bem: bensId(), cons: consId() }[opts[0][0]], cat: opts[0][0] === "item" ? cat : "" }); return; } // uma opção só: direto nela, sem um menu de uma linha
     const entry = openDialog({
@@ -9567,7 +9568,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const b = e.target.closest("[data-go]");
       if (!b) return;
       const go = b.dataset.go;
-      finalizeThen(entry, () => { if (go === "item") openEditor({ room: rid, cat }); else if (go === "bem") openEditor({ room: bensId() }); else if (go === "cons") openEditor({ room: consId() }); else if (go === "catalog") openCatalog({ room: rid }); else if (go === "voice") openCatalog({ room: rid, voice: true }); });
+      finalizeThen(entry, () => { if (go === "item") openEditor({ room: rid, cat }); else if (go === "bem") openEditor({ room: bensId() }); else if (go === "cons") openEditor({ room: consId() }); else if (go === "catalog") openCatalog({ room: rid }); else if (go === "voice") openCatalog({ room: rid, voice: true }); else if (go === "cupom") openCupomFiscal({ room: rid }); });
     });
   }
 
@@ -10329,6 +10330,376 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     loadVoice();
   }
 
+  // ------------------------------------------------------------------ 1.196.0: Cupom fiscal (NFC-e / NF-e)
+  function openCupomFiscal(opts = {}) {
+    const st = {
+      passo: "inicio", url: "", ocupado: "", erro: "", info: "",
+      chrome: { disponivel: false, ligado: false, pronto: false, tela: "" },
+      iaOn: aiOn(), comodos: D.rooms.map((r) => ({ id: r.id, name: r.name })),
+      nota: null, itens: [], room: opts.room || (D.rooms[0] ? D.rooms[0].id : ""),
+      resultado: null, qrAtivo: false, qrStream: null, qrTimer: null,
+      chromeTimer: null, chromeObs: null, pendenteUrl: "",
+    };
+    const pararQr = () => {
+      st.qrAtivo = false;
+      if (st.qrTimer) { clearTimeout(st.qrTimer); st.qrTimer = null; }
+      if (st.qrStream) { st.qrStream.getTracks().forEach((t) => t.stop()); st.qrStream = null; }
+    };
+    const pararChrome = () => {
+      if (st.chromeTimer) { clearInterval(st.chromeTimer); st.chromeTimer = null; }
+      if (st.chromeObs) { st.chromeObs.disconnect(); st.chromeObs = null; }
+    };
+    const entry = openDialog({
+      cls: "modal wide nfce-modal", label: "Cupom fiscal (NFC-e)",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("receipt", "Cupom fiscal (NFC-e)")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b nfce-corpo"></div></div>`,
+      onClose: () => { pararQr(); pararChrome(); },
+    });
+    const corpo = $(".nfce-corpo", entry.dlg);
+
+    const carregarEstado = async () => {
+      try {
+        const d = await API.get("api/nfce/estado");
+        st.chrome = d.chrome || st.chrome;
+        st.iaOn = !!d.ia_on;
+        if (Array.isArray(d.comodos) && d.comodos.length) {
+          st.comodos = d.comodos;
+          if (!st.room || !st.comodos.some((c) => c.id === st.room)) st.room = st.comodos[0].id;
+        }
+      } catch (_) {}
+      pintar();
+    };
+
+    const ligarChrome = async () => {
+      try {
+        const r = await API.post("api/nfce/ligar", {});
+        st.chrome = { ...st.chrome, ...r };
+        if (r.pronto) {
+          if (st.pendenteUrl) {
+            const u = st.pendenteUrl; st.pendenteUrl = "";
+            await API.post("api/nfce/abrir", { url: u }).catch((e) => { st.erro = e.message; });
+          }
+          pintar(); return;
+        }
+        if (st.chromeTimer) clearInterval(st.chromeTimer);
+        st.chromeTimer = setInterval(async () => {
+          try {
+            const e2 = await API.get("api/nfce/estado");
+            st.chrome = e2.chrome || st.chrome;
+            if (st.chrome.pronto) {
+              clearInterval(st.chromeTimer); st.chromeTimer = null;
+              if (st.pendenteUrl) {
+                const u = st.pendenteUrl; st.pendenteUrl = "";
+                await API.post("api/nfce/abrir", { url: u }).catch((e) => { st.erro = e.message; });
+              }
+              pintar();
+            }
+          } catch (_) {}
+        }, 1200);
+      } catch (e) {
+        st.erro = e.message || "Não consegui ligar o Chrome virtual.";
+        st.passo = "inicio";
+      }
+      pintar();
+    };
+
+    const abrirNoChrome = async (raw) => {
+      const txt = String(raw != null ? raw : st.url || "").trim();
+      st.url = txt; st.erro = ""; st.info = "";
+      if (!txt) { st.erro = "Cole o link do QR Code ou a chave de 44 dígitos da nota."; pintar(); return; }
+      pararQr();
+      st.ocupado = "Abrindo no Chrome virtual…"; pintar();
+      try {
+        const r = await API.post("api/nfce/abrir", { url: txt });
+        st.ocupado = "";
+        st.chrome = { ...st.chrome, ...(r.chrome || {}), tela: r.tela || st.chrome.tela };
+        st.passo = "chrome";
+        if (r.aguardando) { st.pendenteUrl = r.url || txt; ligarChrome(); }
+        else { st.chrome.pronto = true; }
+      } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui abrir a nota."; }
+      pintar();
+    };
+
+    const iniciarQr = async () => {
+      st.erro = ""; st.info = "";
+      if (typeof BarcodeDetector !== "function" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        st.erro = "Este navegador não suporta leitura de QR Code pela câmera. Leia pela câmera do celular e cole o link aqui.";
+        pintar(); return;
+      }
+      try {
+        st.qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        st.qrAtivo = true; pintar();
+        const det = new BarcodeDetector({ formats: ["qr_code"] });
+        const ler = async () => {
+          if (!st.qrAtivo) return;
+          const vid = $("#nfce-qr-vid", entry.dlg);
+          if (vid && vid.readyState >= 2) {
+            try {
+              const cods = await det.detect(vid);
+              if (cods && cods.length && cods[0].rawValue) {
+                const val = String(cods[0].rawValue).trim();
+                pararQr(); st.url = val;
+                if (st.chrome.disponivel && st.chrome.ligado && st.chrome.tela) abrirNoChrome(val);
+                else pintar();
+                return;
+              }
+            } catch (_) {}
+          }
+          st.qrTimer = setTimeout(ler, 350);
+        };
+        st.qrTimer = setTimeout(ler, 400);
+      } catch (_) {
+        pararQr();
+        st.erro = "Não consegui abrir a câmera. Permita o acesso ou cole o link do QR Code.";
+        pintar();
+      }
+    };
+
+    const aplicarNota = (nota) => {
+      st.nota = nota;
+      st.itens = (nota.itens || []).map((it) => ({
+        ok: true, nome: it.nome || "", nome_original: it.nome_original || it.nome || "",
+        qtd: it.qtd || 1, un: it.un || "UN", valor: it.preco_total || 0,
+        ean: it.ean || "", ean_achado: !!it.ean_achado, ean_fonte: it.ean_fonte || "",
+        ia_achado: !!it.ia_achado, cat: it.cat || "",
+        destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (it.destino === "item" ? "item" : "consumivel"),
+      }));
+      st.passo = "revisar"; st.erro = ""; st.ocupado = "";
+      st.info = nota.ean_achados ? `${nota.ean_achados} ${nota.ean_achados === 1 ? "produto identificado" : "produtos identificados"} automaticamente pelo código EAN.` : "";
+      pintar();
+    };
+
+    const lerArquivo = async (arq) => {
+      if (!arq) return;
+      st.erro = ""; st.info = ""; st.ocupado = "Lendo arquivo e conferindo códigos EAN…"; pintar();
+      try {
+        const txt = await arq.text();
+        const r = await API.post("api/nfce/ler", { conteudo: txt });
+        aplicarNota(r.nota);
+      } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui ler este arquivo."; pintar(); }
+    };
+
+    const lerChrome = async () => {
+      st.erro = ""; st.info = ""; st.ocupado = "Lendo a nota aberta e conferindo códigos EAN…"; pintar();
+      try {
+        const r = await API.post("api/nfce/ler", { url: st.url });
+        aplicarNota(r.nota);
+      } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui ler o cupom aberto."; pintar(); }
+    };
+
+    const completarNomes = async () => {
+      st.erro = ""; st.info = ""; st.ocupado = "Identificando nomes completos (EAN / IA)…"; pintar();
+      try {
+        const r = await API.post("api/nfce/identificar", { itens: st.itens });
+        if (Array.isArray(r.itens)) {
+          st.itens = st.itens.map((it, i) => r.itens[i] ? {
+            ...it,
+            nome: r.itens[i].nome || it.nome,
+            ean: r.itens[i].ean || it.ean,
+            ean_achado: !!r.itens[i].ean_achado,
+            ean_fonte: r.itens[i].ean_fonte || it.ean_fonte,
+            ia_achado: !!r.itens[i].ia_achado,
+            cat: r.itens[i].cat || it.cat,
+            destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (r.itens[i].destino === "item" ? "item" : r.itens[i].destino === "consumivel" ? "consumivel" : it.destino),
+          } : it);
+        }
+        const partes = [];
+        if (r.ean_achados) partes.push(`${r.ean_achados} por EAN`);
+        if (r.ia_achados) partes.push(`${r.ia_achados} pela IA`);
+        st.info = partes.length ? `Nomes completos identificados: ${partes.join(" e ")}.` : "Nenhum nome novo encontrado para completar.";
+        st.ocupado = "";
+      } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui completar os nomes."; }
+      pintar();
+    };
+
+    const salvar = async () => {
+      const sel = st.itens.filter((i) => i.ok && i.nome.trim());
+      if (!sel.length) { st.erro = "Marque pelo menos um item para adicionar."; pintar(); return; }
+      const temItem = sel.some((i) => i.destino === "item");
+      if (temItem && !st.room) { st.erro = "Escolha o cômodo para os itens da casa."; pintar(); return; }
+      st.erro = ""; st.info = ""; st.ocupado = "Adicionando no InventarIA…"; pintar();
+      try {
+        const r = await API.post("api/nfce/salvar", {
+          emitente: (st.nota && st.nota.emitente) || "",
+          data: (st.nota && st.nota.data) || "",
+          room: st.room,
+          itens: sel.map((i) => ({ nome: i.nome.trim(), qtd: i.qtd, un: i.un, valor: i.valor, destino: i.destino, ean: i.ean, cat: i.cat })),
+        });
+        setRev(r.rev);
+        if (Array.isArray(r.rooms)) S.rooms = r.rooms;
+        if (Array.isArray(r.items)) r.items.forEach((it) => { S.items.push(it); if (JANELA) janelaAdicionou(it.name, it.id); });
+        derive(); refreshAll();
+        st.ocupado = ""; st.resultado = r; st.passo = "feito";
+        const msg = [];
+        if (r.consumiveis) msg.push(`${r.consumiveis} ${r.consumiveis === 1 ? "consumível" : "consumíveis"}`);
+        if (r.itens) msg.push(`${r.itens} ${r.itens === 1 ? "item" : "itens"}`);
+        toast(`Adicionados: ${msg.join(" e ")}`);
+      } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui adicionar os itens."; }
+      pintar();
+    };
+
+    function pintar() {
+      const errH = st.erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>${esc(st.erro)}</span></div>` : "";
+      const infoH = st.info ? `<div class="nfce-alert ok">${ic("check", "sm")}<span>${esc(st.info)}</span></div>` : "";
+      const podeChrome = !!(st.chrome.disponivel && st.chrome.ligado && st.chrome.tela);
+
+      if (st.passo === "chrome") {
+        let wrap = $(".nfce-chrome-wrap", corpo);
+        if (!wrap) {
+          corpo.innerHTML = `<div class="nfce-chrome-topo">
+              <p class="help">Resolva a verificação no Chrome virtual (se a SEFAZ pedir) e, quando os itens aparecerem, toque em <b>Ler cupom aberto</b>. Dica: em SC você também pode baixar o XML no fim da nota e importar para ler os códigos EAN.</p>
+              <div class="nfce-acoes-topo">
+                <button type="button" class="btn pri" data-nfce="ler-chrome">${ic("check", "sm")}Ler cupom aberto</button>
+                <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Voltar</button>
+              </div>
+              <div class="nfce-msg"></div>
+            </div>
+            <div class="nfce-chrome-wrap"></div>`;
+          wrap = $(".nfce-chrome-wrap", corpo);
+        }
+        $(".nfce-msg", corpo).innerHTML = errH + (st.ocupado ? `<p class="nfce-busy">${esc(st.ocupado)}</p>` : "");
+        const btLer = $('[data-nfce="ler-chrome"]', corpo);
+        if (btLer) btLer.disabled = !st.chrome.pronto || !!st.ocupado;
+        let ifr = $("iframe", wrap);
+        if (st.chrome.pronto && st.chrome.tela) {
+          if (!ifr) {
+            wrap.innerHTML = "";
+            ifr = document.createElement("iframe");
+            ifr.src = `${st.chrome.tela}/chrome/?embed=1`;
+            ifr.title = "Chrome virtual — Cupom fiscal";
+            ifr.setAttribute("allow", "autoplay; fullscreen; clipboard-read; clipboard-write");
+            wrap.appendChild(ifr);
+            if (typeof ResizeObserver === "function") {
+              let ult = "", esp = null;
+              st.chromeObs = new ResizeObserver(() => {
+                clearTimeout(esp);
+                esp = setTimeout(() => {
+                  const l = Math.round(ifr.clientWidth), a = Math.round(ifr.clientHeight), k = `${l}x${a}`;
+                  if (!ifr.isConnected || l < 100 || a < 100 || k === ult) return;
+                  ult = k;
+                  API.post("api/nfce/tela", { largura: l, altura: a }).catch(() => { ult = ""; });
+                }, 350);
+              });
+              st.chromeObs.observe(ifr);
+            }
+          }
+        } else if (!$(".nfce-carrega", wrap)) {
+          wrap.innerHTML = `<div class="nfce-carrega"><span class="spin"></span><div><b>Ligando o Chrome virtual…</b><small>Leva alguns segundos na primeira vez.</small></div></div>`;
+        }
+        return;
+      }
+
+      pararChrome();
+      if (st.passo === "inicio") {
+        corpo.innerHTML = `${errH}${infoH}
+          <p class="help">Leia o QR Code, cole o link da SEFAZ para abrir no <b>Chrome virtual</b> ou importe o arquivo <b>XML / HTML</b> da nota. Quando a nota tem código <b>EAN</b> (como no XML), o nome completo do produto é identificado automaticamente.</p>
+          ${st.qrAtivo ? `<div class="nfce-qr-box"><video id="nfce-qr-vid" playsinline muted autoplay></video>
+            <button type="button" class="btn" data-nfce="qr-parar">${ic("close", "sm")}Fechar câmera</button></div>` : ""}
+          <div class="field"><label for="nfce-url">Link do QR Code ou chave de 44 dígitos</label>
+            <input id="nfce-url" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="https://sat.sef.sc.gov.br/nfce/consulta?p=… ou 44 dígitos" value="${esc(st.url)}"></div>
+          <div class="nfce-bts">
+            ${podeChrome ? `<button type="button" class="btn pri" data-nfce="ir-chrome"${st.ocupado ? " disabled" : ""}>${ic("external", "sm")}Abrir no Chrome virtual</button>` : ""}
+            <button type="button" class="btn" data-nfce="qr"${st.ocupado ? " disabled" : ""}>${ic("scan", "sm")}Ler QR Code</button>
+            <label class="btn nfce-arq-lbl">${ic("upload", "sm")}Importar XML / HTML<input type="file" id="nfce-arq" accept=".xml,.html,.htm,text/xml,application/xml,text/html" hidden></label>
+          </div>
+          ${podeChrome ? `<button type="button" class="btn ghost nfce-ja" data-nfce="ja-aberto">${ic("external", "sm")}Já abri a nota no Chrome virtual</button>`
+            : `<p class="help">Para abrir o link da SEFAZ direto aqui, ligue o <b>CorrerIA</b> em Configurações › Integrações e o <b>Chrome virtual</b> no CorrerIA. Você sempre pode importar o arquivo XML/HTML.</p>`}
+          ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}`;
+        iconesCampos(corpo);
+        if (st.qrAtivo && st.qrStream) {
+          const vid = $("#nfce-qr-vid", entry.dlg);
+          if (vid && vid.srcObject !== st.qrStream) { vid.srcObject = st.qrStream; vid.play().catch(() => {}); }
+        }
+        return;
+      }
+
+      if (st.passo === "revisar" && st.nota) {
+        const n = st.nota, sel = st.itens.filter((i) => i.ok && i.nome.trim());
+        const nCons = sel.filter((i) => i.destino === "consumivel").length, nIt = sel.filter((i) => i.destino === "item").length;
+        const resumoBt = !sel.length ? "Marque os itens"
+          : nCons && nIt ? `Adicionar ${nCons} consumíveis e ${nIt} ${nIt === 1 ? "item" : "itens"}`
+          : nCons ? `Adicionar ${nCons} ${nCons === 1 ? "consumível" : "consumíveis"}`
+          : `Adicionar ${nIt} ${nIt === 1 ? "item" : "itens"}`;
+        const temPendente = st.itens.some((i) => !i.ean_achado && !i.ia_achado);
+        const podeIdentificar = temPendente && (st.iaOn || st.itens.some((i) => i.ean && !i.ean_achado));
+        corpo.innerHTML = `${errH}${infoH}
+          <div class="nfce-resumo">
+            <div><b>${esc(n.emitente)}</b><small>${[n.data, `${st.itens.length} ${st.itens.length === 1 ? "item" : "itens"}`, n.cnpj].filter(Boolean).map(esc).join(" · ")}</small></div>
+            <strong class="nfce-tot">${esc(money(n.total))}</strong>
+          </div>
+          <div class="nfce-barra">
+            <button type="button" class="chip" data-nfce="marcar" data-v="1">${ic("check", "sm")}Marcar todos</button>
+            <button type="button" class="chip" data-nfce="marcar" data-v="0">${ic("close", "sm")}Desmarcar</button>
+            ${consOn() ? `<button type="button" class="chip" data-nfce="dest-todos" data-v="consumivel">${ic("drop", "sm")}Todos consumíveis</button>` : ""}
+            ${itensOn() ? `<button type="button" class="chip" data-nfce="dest-todos" data-v="item">${ic("package", "sm")}Todos itens</button>` : ""}
+            ${podeIdentificar ? `<button type="button" class="chip nfce-id-bt" data-nfce="identificar"${st.ocupado ? " disabled" : ""}>${ic("spark", "sm")}Completar nomes${st.iaOn ? " (EAN / IA)" : " (EAN)"}</button>` : ""}
+          </div>
+          ${nIt > 0 ? `<div class="field nfce-comodo"><label for="nfce-room">Cômodo para os itens da casa</label>
+            <select id="nfce-room" class="select">${st.comodos.length ? st.comodos.map((c) => `<option value="${esc(c.id)}"${c.id === st.room ? " selected" : ""}>${esc(c.name)}</option>`).join("") : '<option value="">Nenhum cômodo</option>'}</select></div>` : ""}
+          ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
+          <ul class="nfce-lista">${st.itens.map((it, idx) => `<li class="nfce-li${it.ok ? "" : " off"}">
+            <input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? " checked" : ""} aria-label="Selecionar ${esc(it.nome)}">
+            <div class="nfce-li-c">
+              <input type="text" class="input nfce-nome" data-nfce-nome="${idx}" value="${esc(it.nome)}" aria-label="Nome do item">
+              <small>${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}</small>
+            </div>
+            ${consOn() && itensOn() ? `<button type="button" class="nfce-dest${it.destino === "item" ? " item" : ""}" data-nfce="dest" data-v="${idx}" title="Trocar entre Consumível e Item da casa">${ic(it.destino === "item" ? "package" : "drop", "sm")}${it.destino === "item" ? "Item" : "Consumível"}</button>` : ""}
+          </li>`).join("")}</ul>
+          <div class="nfce-pe">
+            <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Outro cupom</button>
+            <button type="button" class="btn pri" data-nfce="salvar"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || resumoBt)}</button>
+          </div>`;
+        iconesCampos(corpo);
+        return;
+      }
+
+      if (st.passo === "feito" && st.resultado) {
+        const r = st.resultado, partes = [];
+        const nomeCom = (st.comodos.find((c) => c.id === st.room) || {}).name || "";
+        if (r.consumiveis) partes.push(`${r.consumiveis} ${r.consumiveis === 1 ? "consumível" : "consumíveis"}`);
+        if (r.itens) partes.push(`${r.itens} ${r.itens === 1 ? "item" : "itens"}${nomeCom ? ` em ${nomeCom}` : ""}`);
+        corpo.innerHTML = `<div class="nfce-alert ok">${ic("check", "sm")}<span>Adicionados no InventarIA: <b>${esc(partes.join(" e "))}</b>.</span></div>
+          <div class="nfce-pe">
+            <button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outro cupom</button>
+            <button type="button" class="btn pri" data-nfce="fechar">${ic("check", "sm")}Concluir</button>
+          </div>`;
+      }
+    }
+
+    entry.dlg.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-nfce]");
+      if (!b) return;
+      const a = b.dataset.nfce;
+      if (a === "fechar") { requestClose(entry, { force: true }); return; }
+      if (a === "ir-chrome") { abrirNoChrome(($("#nfce-url", entry.dlg) || {}).value); return; }
+      if (a === "ja-aberto") { pararQr(); st.erro = ""; st.passo = "chrome"; if (!st.chrome.pronto) ligarChrome(); pintar(); return; }
+      if (a === "qr") { iniciarQr(); return; }
+      if (a === "qr-parar") { pararQr(); pintar(); return; }
+      if (a === "ler-chrome") { lerChrome(); return; }
+      if (a === "identificar") { completarNomes(); return; }
+      if (a === "salvar") { salvar(); return; }
+      if (a === "voltar") { pararQr(); pararChrome(); st.passo = "inicio"; st.erro = ""; st.info = ""; st.ocupado = ""; pintar(); return; }
+      if (a === "marcar") { const v = b.dataset.v === "1"; st.itens.forEach((i) => { i.ok = v; }); pintar(); return; }
+      if (a === "dest-todos") { const v = b.dataset.v === "item" ? "item" : "consumivel"; st.itens.forEach((i) => { i.destino = v; }); pintar(); return; }
+      if (a === "dest") { const it = st.itens[Number(b.dataset.v)]; if (it) { it.destino = it.destino === "item" ? "consumivel" : "item"; pintar(); } }
+    });
+    entry.dlg.addEventListener("input", (e) => {
+      if (e.target.id === "nfce-url") { st.url = e.target.value; return; }
+      if (e.target.dataset.nfceNome != null) { const it = st.itens[Number(e.target.dataset.nfceNome)]; if (it) it.nome = e.target.value; }
+    });
+    entry.dlg.addEventListener("change", (e) => {
+      if (e.target.id === "nfce-arq") { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) lerArquivo(f); return; }
+      if (e.target.id === "nfce-room") { st.room = e.target.value; return; }
+      if (e.target.dataset.nfceChk != null) { const it = st.itens[Number(e.target.dataset.nfceChk)]; if (it) { it.ok = e.target.checked; pintar(); } }
+    });
+    entry.dlg.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.id === "nfce-url") { e.preventDefault(); abrirNoChrome(e.target.value); }
+    });
+
+    pintar();
+    carregarEstado();
+  }
+
   // 1.141.0: o Adicionar pelo CorrerIA (o contrato no AGENTS.md do CorrerIA). NOVOS_JANELA: cada tipo do correria.json
   // (NOVOS no server.py), com a tela que fica atrás no /novo/<tipo> e o que abre; um tipo desligado não abre.
   const NOVOS_JANELA = {
@@ -10344,6 +10715,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // Odiar marca ou produto, com a mesma condição da tela Amados e odiados (os consumíveis ligados)
     amado: ["#/amados", consOn, () => { abaAmados("amei"); openOdiar("amados"); }],
     odiado: ["#/amados", consOn, () => { abaAmados("odiei"); openOdiar("odiados"); }],
+    cupom: ["#/consumiveis", () => itensOn() || consOn(), () => openCupomFiscal()],
   };
   // a tela de trás (o /novo/amado sem a janela) na aba certa
   function abaAmados(k) { if (amadosVer() !== k) { LS.set("amados-ver", k); if (base.name === "amados") renderView(false); } }

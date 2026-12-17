@@ -1,0 +1,587 @@
+"""1.196.0: leitura de cupom fiscal (NFC-e e NF-e) pelo Chrome virtual (via CorrerIA) ou arquivo XML/HTML,
+com identificação automática por código EAN/GTIN via Open Food Facts / Open Beauty Facts (grátis, sem chave).
+
+Não burla CAPTCHA nem faz scraping em massa: o usuário abre a nota no Chrome virtual, resolve qualquer
+verificação da SEFAZ manualmente e aciona a leitura da página aberta, ou importa o XML/HTML baixado.
+"""
+from concurrent.futures import ThreadPoolExecutor
+from html.parser import HTMLParser
+import ipaddress
+import json
+import os
+import re
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+
+PORTAIS_UF = {
+    "12": "https://www.sefaznet.ac.gov.br/nfce/consulta",
+    "27": "https://nfce.sefaz.al.gov.br/portalNFCE/",
+    "13": "https://sistemas.sefaz.am.gov.br/nfceweb/formConsulta.do",
+    "29": "https://nfe.sefaz.ba.gov.br/servicos/nfce/default.aspx",
+    "23": "https://nfce.sefaz.ce.gov.br/pages/consultaNota.jsf",
+    "53": "https://dec.fazenda.df.gov.br/nfce/",
+    "32": "https://app.sefaz.es.gov.br/ConsultaNFCe/",
+    "52": "https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe",
+    "21": "https://www.nfce.sefaz.ma.gov.br/portal/consultarnfce.jsp",
+    "51": "https://www.sefaz.mt.gov.br/nfce/consultanfce",
+    "50": "https://www.dfe.ms.gov.br/nfce/consulta/",
+    "31": "https://portalsped.fazenda.mg.gov.br/portalnfce",
+    "15": "https://appnfc.sefa.pa.gov.br/portal/view/consultas/nfce/consultanfce.seam",
+    "25": "https://www.sefaz.pb.gov.br/nfce",
+    "41": "https://www.fazenda.pr.gov.br/nfce/consulta",
+    "26": "https://nfce.sefaz.pe.gov.br/nfce/consulta",
+    "22": "https://www.sefaz.pi.gov.br/nfce/consulta",
+    "33": "https://consultadfe.fazenda.rj.gov.br/consultaNFCe/paginas/consultaQRCode.faces",
+    "24": "https://nfce.set.rn.gov.br/consultarNFCe.aspx",
+    "43": "https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx",
+    "11": "https://www.nfce.sefin.ro.gov.br/consultanfce/consulta.jsp",
+    "14": "https://www.sefaz.rr.gov.br/nfce/servlet/wp_consulta_nfce",
+    "42": "https://sat.sef.sc.gov.br/nfce/consulta",
+    "35": "https://www.nfce.fazenda.sp.gov.br/NFCeConsultaPublica/Paginas/ConsultaPublica.aspx",
+    "28": "https://www.nfce.se.gov.br/portal/portalNoticias.jsp",
+    "17": "https://www.sefaz.to.gov.br/nfce/consulta",
+}
+PORTAL_NFE_NACIONAL = "https://www.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx"
+
+PALAVRAS_ITEM = (
+    "pano copa", "pano de prato", "jarra", "pote", "potes", "conj.potes", "conjunto de potes",
+    "panela", "frigideira", "copo", "copos", "taca", "taça", "prato", "talher", "garfo", "faca",
+    "colher", "toalha", "travesseiro", "lencol", "lençol", "cobertor", "edredom", "lampada", "lâmpada",
+    "cabo ", "adaptador", "carregador", "extensao", "extensão", "regua", "régua", "tomada", "fone ",
+    "ferramenta", "chave de fenda", "martelo", "alicate", "balde", "vassoura", "rodo", "cabide",
+    "organizador", "caixa plast", "lixeira", "escorredor", "forma ", "assadeira", "garrafa term",
+    "garrafa térm", "mop ", "tapete", "cortina", "vaso ", "tesoura", "pilha recarreg",
+)
+
+SIGLAS_CURTAS = {"KG", "G", "MG", "ML", "L", "UN", "CX", "PC", "PCT", "LT", "GF", "LED", "USB", "HDMI", "UV", "TV", "HD", "SSD", "PET", "BOV", "FGO", "SC", "RS", "PR", "SP", "RJ", "MG"}
+PREPOSICOES = {"de", "da", "do", "das", "dos", "e", "em", "com", "sem", "para", "por", "a", "ao", "na", "no"}
+UNIDADES_DISCRETAS = {"UN", "UND", "UNID", "CX", "PC", "PÇ", "PCT", "FR", "LT", "GF", "FD", "DZ", "PT", "EMB", "BD", "SC"}
+URL_NOTA_RE = re.compile(r"(nfce|nfe|sefaz|sef\.|fazenda\.|sat\.sef|svrs|dfe\.|sefin|sefa\.|danfe)", re.I)
+
+EAN_FONTES = (
+    ("Open Food Facts", "https://world.openfoodfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
+    ("Open Beauty Facts", "https://world.openbeautyfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
+)
+EAN_CACHE_TTL = 90 * 86400  # 90 dias
+EAN_LOCK = threading.Lock()
+
+
+def ean_valido(cod) -> str:
+    """Confere se um código é um GTIN/EAN válido (8, 12, 13 ou 14 dígitos com dígito verificador GS1)."""
+    dig = re.sub(r"\D", "", str(cod or ""))
+    if len(dig) not in (8, 12, 13, 14) or dig == "0" * len(dig):
+        return ""
+    soma = 0
+    for i, ch in enumerate(reversed(dig[:-1])):
+        soma += int(ch) * (3 if i % 2 == 0 else 1)
+    dv = (10 - (soma % 10)) % 10
+    return dig if dv == int(dig[-1]) else ""
+
+
+def _url_segura(url):
+    p = urllib.parse.urlparse(url)
+    if p.scheme not in ("http", "https") or not p.hostname:
+        raise ValueError("Endereço inválido. Cole um link http:// ou https:// da nota fiscal.")
+    host = p.hostname.lower().strip("[]")
+    if host in ("localhost", "127.0.0.1", "::1", "0.0.0.0") or host.endswith((".local", ".internal")):
+        raise ValueError("Endereço local não é aceito.")
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            raise ValueError("Endereço de rede interna não é aceito.")
+    except ValueError as e:
+        if "rede interna" in str(e):
+            raise
+    return url
+
+
+def normalizar_destino(texto):
+    """Recebe o link do QR Code ou a chave de acesso de 44 dígitos e devolve {url, chave}."""
+    t = " ".join(str(texto or "").split())
+    if not t:
+        raise ValueError("Cole o link do QR Code ou a chave de 44 dígitos da nota.")
+    if re.match(r"^https?://", t, re.I):
+        url = _url_segura(t)
+        m = re.search(r"(\d{44})", url)
+        return {"url": url, "chave": m.group(1) if m else ""}
+    dig = re.sub(r"\D", "", t)
+    if len(dig) == 44:
+        uf, modelo = dig[:2], dig[20:22]
+        if modelo == "55":
+            return {"url": PORTAL_NFE_NACIONAL, "chave": dig}
+        return {"url": PORTAIS_UF.get(uf, PORTAL_NFE_NACIONAL), "chave": dig}
+    raise ValueError("Cole o link completo do QR Code (https://…) ou os 44 dígitos da chave de acesso.")
+
+
+def _num_br(txt):
+    s = re.sub(r"[^\d.,-]", "", str(txt or ""))
+    if not s:
+        return None
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def limpar_nome(nome):
+    """Transforma nomes em CAIXA ALTA de cupom fiscal em texto legível, preservando siglas e medidas."""
+    t = " ".join(str(nome or "").split())
+    if not t:
+        return ""
+    letras = [c for c in t if c.isalpha()]
+    if not letras or sum(1 for c in letras if c.isupper()) / len(letras) < 0.75:
+        return t[:140]
+    palavras = t.split(" ")
+    out = []
+    for i, w in enumerate(palavras):
+        limpa = re.sub(r"[^A-Za-zÀ-ÿ0-9]", "", w)
+        up = limpa.upper()
+        if up in SIGLAS_CURTAS or re.match(r"^\d+[A-Z]{1,3}$", up):
+            out.append(w.upper())
+        elif i > 0 and w.lower() in PREPOSICOES:
+            out.append(w.lower())
+        else:
+            out.append(w.capitalize())
+    return " ".join(out)[:140]
+
+
+def sugerir_destino(nome):
+    s = " " + str(nome or "").lower() + " "
+    for kw in PALAVRAS_ITEM:
+        if kw in s:
+            return "item"
+    return "consumivel"
+
+
+def _formatar_chave(ch):
+    dig = re.sub(r"\D", "", str(ch or ""))
+    return dig if len(dig) == 44 else ""
+
+
+def _agrupar_itens(itens):
+    agrupados, por_chave = [], {}
+    for it in itens:
+        cod = str(it.get("ean") or it.get("codigo") or "").strip()
+        un = str(it.get("un") or "UN").upper().strip() or "UN"
+        pu = round(float(it.get("preco_unit") or 0), 4)
+        chave = (cod, str(it.get("nome_original") or "").upper(), un, pu) if cod and un in UNIDADES_DISCRETAS else None
+        if chave and chave in por_chave:
+            dest = por_chave[chave]
+            dest["qtd"] = round(dest["qtd"] + float(it["qtd"]), 3)
+            dest["preco_total"] = round(dest["preco_total"] + float(it["preco_total"]), 2)
+        else:
+            copia = dict(it)
+            agrupados.append(copia)
+            if chave:
+                por_chave[chave] = copia
+    return agrupados
+
+
+def _finalizar_item(nome_orig, codigo="", ean="", qtd=1.0, un="UN", preco_unit=0.0, preco_total=0.0):
+    orig = " ".join(str(nome_orig or "").split())
+    if not orig:
+        return None
+    q = round(float(qtd), 3) if qtd and qtd > 0 else 1.0
+    if q == int(q):
+        q = int(q)
+    pu = round(float(preco_unit or 0), 2)
+    pt = round(float(preco_total or 0), 2)
+    if not pt and pu:
+        pt = round(pu * float(q), 2)
+    if not pu and pt and q:
+        pu = round(pt / float(q), 2)
+    ean_ok = ean_valido(ean) or ean_valido(codigo)
+    return {
+        "nome": limpar_nome(orig),
+        "nome_original": orig[:160],
+        "codigo": str(codigo or "").strip()[:40],
+        "ean": ean_ok,
+        "qtd": q,
+        "un": (str(un or "UN").strip().upper() or "UN")[:10],
+        "preco_unit": pu,
+        "preco_total": pt,
+        "destino": sugerir_destino(orig),
+    }
+
+
+def parse_xml(conteudo):
+    """Lê um XML oficial de NF-e ou NFC-e (nfeProc / NFe / infNFe)."""
+    txt = str(conteudo or "").strip()
+    if "<!DOCTYPE" in txt.upper() or "<!ENTITY" in txt.upper():
+        raise ValueError("XML com declarações externas não é aceito.")
+    try:
+        raiz = ET.fromstring(txt)
+    except ET.ParseError as e:
+        raise ValueError(f"XML inválido: {e}") from None
+
+    def tag(el):
+        return el.tag.rsplit("}", 1)[-1] if isinstance(el.tag, str) else ""
+
+    def achar(el, caminho):
+        atual = el
+        for parte in caminho.split("/"):
+            if atual is None:
+                return None
+            atual = next((c for c in atual if tag(c) == parte), None)
+        return atual
+
+    def txt_de(el, caminho):
+        n = achar(el, caminho)
+        return " ".join((n.text or "").split()) if n is not None and n.text else ""
+
+    inf = next((el for el in raiz.iter() if tag(el) == "infNFe"), None)
+    if inf is None:
+        raise ValueError("Este XML não parece ser uma NF-e ou NFC-e.")
+
+    chave = _formatar_chave(str(inf.attrib.get("Id") or "").removeprefix("NFe"))
+    emit = achar(inf, "emit")
+    ide = achar(inf, "ide")
+    tot = achar(inf, "total/ICMSTot")
+    emitente = txt_de(emit, "xFant") or txt_de(emit, "xNome")
+    cnpj = txt_de(emit, "CNPJ")
+    if len(cnpj) == 14:
+        cnpj = f"{cnpj[:2]}.{cnpj[2:5]}.{cnpj[5:8]}/{cnpj[8:12]}-{cnpj[12:]}"
+    dh = txt_de(ide, "dhEmi") or txt_de(ide, "dEmi")
+    data_br = f"{dh[8:10]}/{dh[5:7]}/{dh[:4]}" if re.match(r"^\d{4}-\d{2}-\d{2}", dh) else dh[:10]
+    numero = txt_de(ide, "nNF")
+    serie = txt_de(ide, "serie")
+    total = _num_br(txt_de(tot, "vNF")) or 0.0
+
+    itens = []
+    for det in (c for c in inf if tag(c) == "det"):
+        prod = achar(det, "prod")
+        if prod is None:
+            continue
+        ean = txt_de(prod, "cEAN")
+        if ean.upper() == "SEM GTIN":
+            ean = ""
+        item = _finalizar_item(
+            txt_de(prod, "xProd"),
+            codigo=txt_de(prod, "cProd"),
+            ean=ean,
+            qtd=_num_br(txt_de(prod, "qCom")) or 1.0,
+            un=txt_de(prod, "uCom") or "UN",
+            preco_unit=_num_br(txt_de(prod, "vUnCom")) or 0.0,
+            preco_total=_num_br(txt_de(prod, "vProd")) or 0.0,
+        )
+        if item:
+            itens.append(item)
+    if not itens:
+        raise ValueError("Nenhum item encontrado no XML da nota.")
+    itens = _agrupar_itens(itens)
+    if not total:
+        total = round(sum(i["preco_total"] for i in itens), 2)
+    return {
+        "origem": "xml",
+        "emitente": limpar_nome(emitente) or "Estabelecimento",
+        "cnpj": cnpj,
+        "data": data_br,
+        "numero": numero,
+        "serie": serie,
+        "chave": chave,
+        "total": round(total, 2),
+        "qtd_linhas": len(itens),
+        "itens": itens,
+    }
+
+
+class _ParserDanfeHtml(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.emitente = ""
+        self.chave = ""
+        self.total = None
+        self.itens = []
+        self.texto_tudo = []
+        self._em_script = False
+        self._pilha = []
+        self._em_tabela = False
+        self._tab_prof = 0
+        self._tr_atual = None
+        self._span_alvo = None
+        self._buf = []
+
+    def _tem_classe(self, attrs, *nomes):
+        cls = set((attrs.get("class") or "").split())
+        return any(n in cls for n in nomes)
+
+    def handle_starttag(self, tag, attrs_list):
+        attrs = dict(attrs_list)
+        t = tag.lower()
+        if t in ("script", "style"):
+            self._em_script = True
+            return
+        self._pilha.append(t)
+        aid = attrs.get("id") or ""
+        if t == "table" and (aid in ("tabResult", "myTable") or "tabResult" in aid):
+            self._em_tabela = True
+            self._tab_prof = len(self._pilha)
+        elif t == "tr" and (self._em_tabela or aid.lower().startswith("item")):
+            self._tr_atual = {"nome": "", "cod": "", "qtd": "", "un": "", "unit": "", "valor": ""}
+        elif self._tr_atual is not None and t in ("span", "td"):
+            if self._tem_classe(attrs, "txtTit", "txtTit2") and not self._tr_atual["nome"]:
+                self._span_alvo, self._buf = "nome", []
+            elif self._tem_classe(attrs, "RCod"):
+                self._span_alvo, self._buf = "cod", []
+            elif self._tem_classe(attrs, "Rqtd"):
+                self._span_alvo, self._buf = "qtd", []
+            elif self._tem_classe(attrs, "RUN"):
+                self._span_alvo, self._buf = "un", []
+            elif self._tem_classe(attrs, "RvlUnit"):
+                self._span_alvo, self._buf = "unit", []
+            elif self._tem_classe(attrs, "valor"):
+                self._span_alvo, self._buf = "valor", []
+        elif not self.emitente and (aid == "u20" or self._tem_classe(attrs, "txtTopo")):
+            self._span_alvo, self._buf = "emitente", []
+        elif not self.chave and self._tem_classe(attrs, "chave"):
+            self._span_alvo, self._buf = "chave", []
+        elif self.total is None and self._tem_classe(attrs, "txtMax"):
+            self._span_alvo, self._buf = "total", []
+
+    def handle_endtag(self, tag):
+        t = tag.lower()
+        if t in ("script", "style"):
+            self._em_script = False
+            return
+        if self._span_alvo and t in ("span", "div", "td"):
+            val = " ".join("".join(self._buf).split())
+            if self._span_alvo == "emitente" and val:
+                self.emitente = val
+            elif self._span_alvo == "chave" and val:
+                self.chave = _formatar_chave(val) or self.chave
+            elif self._span_alvo == "total" and val:
+                self.total = _num_br(val)
+            elif self._tr_atual is not None and self._span_alvo in self._tr_atual and val:
+                self._tr_atual[self._span_alvo] = val
+            self._span_alvo, self._buf = None, []
+        if t == "tr" and self._tr_atual is not None:
+            r = self._tr_atual
+            if r["nome"]:
+                self.itens.append(r)
+            self._tr_atual = None
+        if self._em_tabela and len(self._pilha) == self._tab_prof and t == "table":
+            self._em_tabela = False
+        if self._pilha:
+            self._pilha.pop()
+
+    def handle_data(self, data):
+        if self._em_script:
+            return
+        if self._span_alvo:
+            self._buf.append(data)
+        if data.strip():
+            self.texto_tudo.append(data.strip())
+
+
+def parse_html(html, url=""):
+    """Lê o HTML renderizado de uma página pública de NFC-e (padrão nacional XSLT 2.07)."""
+    bruto = str(html or "")
+    if not bruto.strip():
+        raise ValueError("A página aberta está vazia.")
+    p = _ParserDanfeHtml()
+    p.feed(bruto)
+    texto = " ".join(p.texto_tudo)
+
+    itens = []
+    for r in p.itens:
+        m_cod = re.search(r"(\d+)", r["cod"])
+        m_qtd = re.search(r"(\d[\d.,]*)", r["qtd"])
+        un = re.sub(r"^UN\s*:\s*", "", r["un"], flags=re.I).strip() or "UN"
+        m_unit = re.search(r"(\d[\d.,]*)", r["unit"])
+        m_val = re.search(r"(\d[\d.,]*)", r["valor"])
+        item = _finalizar_item(
+            r["nome"],
+            codigo=m_cod.group(1) if m_cod else "",
+            qtd=_num_br(m_qtd.group(1)) if m_qtd else 1.0,
+            un=un,
+            preco_unit=_num_br(m_unit.group(1)) if m_unit else 0.0,
+            preco_total=_num_br(m_val.group(1)) if m_val else 0.0,
+        )
+        if item:
+            itens.append(item)
+
+    if not itens:
+        baixo = texto.lower()
+        if any(k in baixo for k in ("captcha", "não sou um robô", "nao sou um robo", "recaptcha", "hcaptcha", "verificação", "digite o código")):
+            raise ValueError("A página ainda está na verificação da SEFAZ. Resolva no Chrome virtual, espere os itens aparecerem e toque em Ler cupom aberto.")
+        raise ValueError("Não encontrei os itens da nota na aba aberta. Abra a consulta da NFC-e no Chrome virtual e espere a lista de itens aparecer.")
+
+    itens = _agrupar_itens(itens)
+    m_cnpj = re.search(r"CNPJ\s*:\s*([\d./-]+)", texto, re.I)
+    m_data = re.search(r"Emiss[ãa]o\s*:\s*(\d{2}/\d{2}/\d{4})", texto, re.I)
+    m_num = re.search(r"N[úu]mero\s*:\s*(\d+)", texto, re.I)
+    m_ser = re.search(r"S[ée]rie\s*:\s*(\d+)", texto, re.I)
+    chave = p.chave
+    if not chave:
+        m_ch = re.search(r"(\d{4}(?:\s*\d{4}){10})", texto) or re.search(r"(\d{44})", str(url or ""))
+        if m_ch:
+            chave = _formatar_chave(m_ch.group(1))
+    total = p.total if p.total is not None else round(sum(i["preco_total"] for i in itens), 2)
+    return {
+        "origem": "html",
+        "emitente": limpar_nome(p.emitente) or "Estabelecimento",
+        "cnpj": m_cnpj.group(1) if m_cnpj else "",
+        "data": m_data.group(1) if m_data else "",
+        "numero": m_num.group(1) if m_num else "",
+        "serie": m_ser.group(1) if m_ser else "",
+        "chave": chave,
+        "total": round(float(total), 2),
+        "qtd_linhas": len(itens),
+        "itens": itens,
+    }
+
+
+def parse_conteudo(conteudo, url=""):
+    txt = str(conteudo or "").lstrip("\ufeff \t\r\n")
+    if not txt:
+        raise ValueError("Nenhum conteúdo recebido da nota.")
+    inicio = txt[:600].lower()
+    if "<nfeproc" in inicio or "<infnfe" in inicio or (inicio.startswith("<?xml") and "<nfe" in inicio):
+        return parse_xml(txt)
+    return parse_html(txt, url=url)
+
+
+# ---------- Identificação gratuita por EAN/GTIN (Open Food Facts + Open Beauty Facts) ----------
+def _categoria_off(tags, fonte):
+    if fonte == "Open Beauty Facts":
+        return "c-higiene"
+    t = " ".join(str(x).lower() for x in (tags or []))
+    if any(k in t for k in ("clean", "deterg", "limp", "laundry", "dish")):
+        return "c-limpeza"
+    if any(k in t for k in ("hygiene", "soap", "shampoo", "tooth", "cosmet", "body-care")):
+        return "c-higiene"
+    if any(k in t for k in ("pet", "dog", "cat-food")):
+        return "c-pets"
+    if any(k in t for k in ("supplement", "vitamin", "medicine", "pharma")):
+        return "c-farmacia"
+    return "c-despensa"
+
+
+def _montar_nome_ean(prod):
+    nome = " ".join(str(prod.get("product_name_pt") or prod.get("product_name") or "").split())
+    marca = " ".join(str(prod.get("brands") or "").split(",")[0].split())
+    qtd = " ".join(str(prod.get("quantity") or "").split())
+    if not nome:
+        return ""
+    baixo = nome.lower()
+    partes = [nome]
+    if marca and marca.lower() not in baixo:
+        partes.append(marca)
+    if qtd and qtd.lower().replace(" ", "") not in baixo.replace(" ", ""):
+        partes.append(qtd)
+    return " ".join(partes)[:140]
+
+
+def consultar_ean(ean, abrir=None, timeout=4):
+    """Consulta um código EAN/GTIN no Open Food Facts e Open Beauty Facts (grátis, sem chave).
+    Devolve {nome, marca, quantidade, categoria, fonte} ou None."""
+    cod = ean_valido(ean)
+    if not cod:
+        return None
+    fn = abrir or urllib.request.urlopen
+    for fonte, modelo in EAN_FONTES:
+        url = modelo.format(ean=cod)
+        req = urllib.request.Request(url, headers={"User-Agent": "InventarIA-HA/1.0 (https://github.com/diegozapella63/inventario-ha)"})
+        try:
+            with fn(req, timeout=timeout) as r:
+                dado = json.loads(r.read().decode("utf-8", "replace") or "{}")
+        except (urllib.error.URLError, OSError, ValueError, TimeoutError):
+            continue
+        if dado.get("status") != 1 or not isinstance(dado.get("product"), dict):
+            continue
+        prod = dado["product"]
+        nome = _montar_nome_ean(prod)
+        if not nome:
+            continue
+        return {
+            "nome": nome,
+            "marca": " ".join(str(prod.get("brands") or "").split(",")[0].split())[:60],
+            "quantidade": " ".join(str(prod.get("quantity") or "").split())[:40],
+            "categoria": _categoria_off(prod.get("categories_tags"), fonte),
+            "fonte": fonte,
+        }
+    return None
+
+
+def _ler_cache(arq):
+    if not arq:
+        return {}
+    try:
+        with open(arq, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _gravar_cache(arq, d):
+    if not arq:
+        return
+    try:
+        os.makedirs(os.path.dirname(arq), exist_ok=True)
+        # limita cache a 2000 EANs mais recentes
+        if len(d) > 2000:
+            ordenado = sorted(d.items(), key=lambda kv: float((kv[1] or {}).get("em") or 0), reverse=True)
+            d = dict(ordenado[:2000])
+        tmp = f"{arq}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+        os.replace(tmp, arq)
+    except OSError:
+        pass
+
+
+def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=4):
+    """Completa o nome completo dos itens que possuem EAN válido usando Open Food Facts / Open Beauty Facts (com cache).
+    Devolve quantos itens foram identificados pelo EAN."""
+    agora = time.time()
+    with EAN_LOCK:
+        cache = _ler_cache(cache_arq)
+    faltam = []
+    for it in itens or []:
+        cod = ean_valido(it.get("ean") or it.get("codigo"))
+        if not cod:
+            continue
+        it["ean"] = cod
+        reg = cache.get(cod)
+        if isinstance(reg, dict) and agora - float(reg.get("em") or 0) < EAN_CACHE_TTL:
+            continue
+        if cod not in faltam:
+            faltam.append(cod)
+
+    novos = {}
+    if faltam:
+        with ThreadPoolExecutor(max_workers=min(6, len(faltam))) as pool:
+            futs = {pool.submit(consultar_ean, cod, abrir, timeout): cod for cod in faltam[:40]}
+            for fut, cod in futs.items():
+                try:
+                    novos[cod] = fut.result()
+                except Exception:  # noqa: BLE001
+                    novos[cod] = None
+        with EAN_LOCK:
+            cache = _ler_cache(cache_arq)
+            for cod, info in novos.items():
+                cache[cod] = {"em": round(agora), "info": info}
+            _gravar_cache(cache_arq, cache)
+
+    achados = 0
+    for it in itens or []:
+        cod = it.get("ean") or ""
+        reg = cache.get(cod) if cod else None
+        info = reg.get("info") if isinstance(reg, dict) else None
+        if isinstance(info, dict) and info.get("nome"):
+            it["nome"] = info["nome"]
+            it["ean_achado"] = True
+            it["ean_fonte"] = info.get("fonte") or "Open Food Facts"
+            if info.get("marca"):
+                it["marca"] = info["marca"]
+            if info.get("categoria") and it.get("destino") != "item":
+                it["cat"] = info["categoria"]
+            achados += 1
+    return achados

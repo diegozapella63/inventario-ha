@@ -1,0 +1,148 @@
+"""1.196.0: Cupom fiscal (NFC-e / NF-e) no InventarIA com identificação gratuita por EAN (Open Food/Beauty Facts) e IA."""
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+APP = os.path.join(os.path.dirname(__file__), "..", "..", "inventario", "app")
+if APP not in sys.path:
+    sys.path.insert(0, APP)
+
+import nfce  # noqa: E402
+
+
+XML_COM_EAN = """<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe><infNFe Id="NFe42261212345678000190650020000123451000123456" versao="4.00">
+    <ide><nNF>12345</nNF><serie>2</serie><dhEmi>2026-12-16T10:15:00-03:00</dhEmi></ide>
+    <emit><CNPJ>12345678000190</CNPJ><xNome>MERCADO EXEMPLO LTDA</xNome></emit>
+    <det nItem="1"><prod><cProd>10</cProd><cEAN>7891000100103</cEAN><xProd>CAFE TORRADO 500G</xProd><uCom>UN</uCom><qCom>2</qCom><vUnCom>24.50</vUnCom><vProd>49.00</vProd></prod></det>
+    <det nItem="2"><prod><cProd>20</cProd><cEAN>SEM GTIN</cEAN><xProd>JARRA DE VIDRO 1L</xProd><uCom>UN</uCom><qCom>1</qCom><vUnCom>32.90</vUnCom><vProd>32.90</vProd></prod></det>
+    <total><ICMSTot><vNF>81.90</vNF></ICMSTot></total>
+  </infNFe></NFe>
+</nfeProc>"""
+
+
+class _RespFalsa(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.close()
+
+
+class TestNfceEan(unittest.TestCase):
+    def test_ean_valido_gs1(self):
+        self.assertEqual(nfce.ean_valido("7891000100103"), "7891000100103")  # EAN-13 válido
+        self.assertEqual(nfce.ean_valido("7891000100104"), "")  # dígito verificador errado
+        self.assertEqual(nfce.ean_valido("0000000000000"), "")
+        self.assertEqual(nfce.ean_valido("9600710"), "")  # código interno de 7 dígitos (não é EAN)
+
+    def test_enriquecer_por_ean_com_cache(self):
+        chamadas = []
+
+        def abrir_fake(req, timeout=4):
+            chamadas.append(req.full_url)
+            return _RespFalsa(json.dumps({
+                "status": 1,
+                "product": {
+                    "product_name_pt": "Café Torrado e Moído Tradicional",
+                    "brands": "Marca Exemplo",
+                    "quantity": "500 g",
+                    "categories_tags": ["en:coffees"],
+                },
+            }).encode("utf-8"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = os.path.join(tmp, "ean_cache.json")
+            nota = nfce.parse_conteudo(XML_COM_EAN)
+            n = nfce.enriquecer_por_ean(nota["itens"], cache_arq=cache, abrir=abrir_fake)
+            self.assertEqual(n, 1)
+            self.assertEqual(len(chamadas), 1)
+            cafe, jarra = nota["itens"]
+            self.assertEqual(cafe["nome"], "Café Torrado e Moído Tradicional Marca Exemplo 500 g")
+            self.assertTrue(cafe["ean_achado"])
+            self.assertEqual(cafe["cat"], "c-despensa")
+            self.assertFalse(jarra.get("ean_achado"))
+            self.assertEqual(jarra["destino"], "item")
+
+            # segunda vez usa o cache sem chamar a rede de novo
+            nota2 = nfce.parse_conteudo(XML_COM_EAN)
+            n2 = nfce.enriquecer_por_ean(nota2["itens"], cache_arq=cache, abrir=abrir_fake)
+            self.assertEqual((n2, len(chamadas)), (1, 1))
+            self.assertEqual(nota2["itens"][0]["nome"], "Café Torrado e Moído Tradicional Marca Exemplo 500 g")
+
+from _boot import UnitBase, server as S  # noqa: E402
+
+
+class _H:
+    def __init__(self, corpo=None):
+        self._c = corpo or {}
+        self.code = None
+        self.data = None
+
+    def read_body(self):
+        return self._c
+
+    def user(self):
+        return "Ana"
+
+    def send_json(self, d, code=200):
+        self.code, self.data = code, d
+
+
+class TestNfceServidor(UnitBase):
+    def test_rotas_nfce_e_novos_no_servidor(self):
+        self.store.settings.update(itens=True, consumiveis=True, ai=True)
+        tipos = [x["tipo"] for x in S.correria_novos()]
+        self.assertIn("cupom", tipos)
+
+        h_est = _H()
+        S.r_nfce_estado(h_est, {})
+        self.assertEqual(h_est.code, 200)
+        self.assertTrue(h_est.data["cons_on"])
+        self.assertGreaterEqual(len(h_est.data["comodos"]), 1)
+
+        sala = next(r for r in self.store.data["rooms"] if not r.get("kind"))
+        h = _H({
+            "emitente": "Mercado Exemplo",
+            "data": "16/12/2026",
+            "room": sala["id"],
+            "itens": [
+                {"nome": "Café Torrado 500 g", "qtd": 2, "un": "UN", "valor": 49.0, "destino": "consumivel", "ean": "7891000100103", "cat": "c-despensa"},
+                {"nome": "Jarra de vidro 1L", "qtd": 1, "un": "UN", "valor": 32.9, "destino": "item", "cat": "cozinha"},
+            ],
+        })
+        S.r_nfce_salvar(h, {})
+        self.assertEqual(h.code, 201)
+        self.assertEqual((h.data["consumiveis"], h.data["itens"]), (1, 1))
+        nomes = [i["name"] for i in h.data["items"]]
+        self.assertEqual(nomes, ["Café Torrado 500 g", "Jarra de vidro 1L"])
+        self.assertIn("EAN 7891000100103", h.data["items"][0]["details"])
+
+    def test_ler_xml_e_identificar_com_ia(self):
+        self.store.settings.update(itens=True, consumiveis=True, ai=True)
+        h_ler = _H({"conteudo": XML_COM_EAN})
+        with mock.patch.object(nfce, "enriquecer_por_ean", return_value=0):
+            S.r_nfce_ler(h_ler, {})
+        self.assertEqual(h_ler.code, 200)
+        nota = h_ler.data["nota"]
+        self.assertEqual(len(nota["itens"]), 2)
+        self.assertEqual(nota["itens"][0]["ean"], "7891000100103")
+
+        h_id = _H({"itens": [{"nome": "BISC.RECH.OREO", "codigo": "1234", "ean": "", "destino": "consumivel"}]})
+        with mock.patch.object(S, "ai_enabled", return_value=True), \
+             mock.patch.object(S, "chat_entity", return_value="conversation.fake"), \
+             mock.patch.object(S, "ai_call_text", return_value='{"itens":[{"i":0,"nome":"Biscoito Recheado Oreo","cat":"c-despensa","destino":"consumivel"}]}'):
+            S.r_nfce_identificar(h_id, {})
+        self.assertEqual(h_id.code, 200)
+        self.assertEqual(h_id.data["ia_achados"], 1)
+        self.assertEqual(h_id.data["itens"][0]["nome"], "Biscoito Recheado Oreo")
+        self.assertTrue(h_id.data["itens"][0]["ia_achado"])
+
+
+if __name__ == "__main__":
+    unittest.main()

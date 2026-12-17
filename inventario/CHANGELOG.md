@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.196.0
+
+- **Cupom fiscal (NFC-e / NF-e)** movido do CorrerIA para o **InventarIA**: agora disponível em **+ Adicionar › Cupom fiscal (NFC-e)** e também no **+ Adicionar › InventarIA** do CorrerIA.
+  - Leia o QR Code pela câmera, cole o link ou chave de 44 dígitos para abrir no **Chrome virtual** (via CorrerIA), resolva a verificação da SEFAZ na sua frente e toque em **Ler cupom aberto**, ou importe o arquivo **XML / HTML**.
+  - **Identificação automática por código EAN (grátis)**: quando a nota traz código EAN/GTIN (como no XML), o InventarIA consulta automaticamente **Open Food Facts** e **Open Beauty Facts** (com cache local) para trazer o nome completo, marca, peso/volume e categoria.
+  - **Completar nomes (EAN / IA)**: na revisão dos itens, também é possível expandir nomes abreviados de cupom HTML sem EAN usando a IA ligada no InventarIA.
+  - Envia os itens conferidos direto para **Consumíveis** e/ou para o cômodo escolhido.
+
 ## 1.195.0
 
 - **Identificar com IA (Google Cloud Vision)**: com a IA ligada, o Cloud Vision não substitui mais a resposta da IA por etiquetas cruas em inglês — passa a enviar pistas auxiliares (logos e páginas parecidas) para a IA conferir na foto e devolver nome, detalhes e categoria em português; com a IA desligada, continua funcionando como fallback.
