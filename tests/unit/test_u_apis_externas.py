@@ -103,7 +103,24 @@ class ApisExternasUnit(UnitBase):
             self.assertIn("Cafeteira Expressa 2000", res["item"]["name"])
             self.assertEqual(S.vision_estado()["cota"]["usadas"], 2)
 
+            # 1.195.0: com a IA ligada, Vision entra só como pista auxiliar no prompt da IA (não devolve tags cruas em inglês)
+            self.store.settings["ai"] = True
+            prompts_vistos = []
+            def fake_gerar(nome, prompt, entity, arquivos):
+                prompts_vistos.append(prompt)
+                return {"name": "Cafeteira Expressa MarcaX", "details": "Cafeteira em inox.", "cat": "cozinha", "value": 450, "resumo": "Cafeteira em inox."}
+            with mock.patch.object(S, "photo_entity", return_value="ai_task.teste"), \
+                 mock.patch.object(S, "MEDIA_ROOT", S.PHOTOS_DIR), \
+                 mock.patch.object(S, "ia_gerar", side_effect=fake_gerar):
+                res_ia = S.ai_identificar_item({"item": self.tv["id"]})
+            self.assertNotEqual(res_ia.get("via"), "vision")
+            self.assertEqual(res_ia["item"]["name"], "Cafeteira Expressa MarcaX")
+            self.assertEqual(res_ia["item"]["cat"], "cozinha")
+            self.assertIn("MarcaX", prompts_vistos[0])
+            self.assertIn("confira olhando a foto real", prompts_vistos[0])
+
             # resposta sem match com IA desligada -> 422
+            self.store.settings["ai"] = False
             api.rotas["/vision"] = lambda p, c: {"responses": [{"webDetection": {}}]}
             self.assertApiError(422, S.ai_identificar_item, {"item": self.tv["id"]})
 
@@ -151,6 +168,7 @@ class ApisExternasUnit(UnitBase):
             self.assertEqual(m["preco_medio"], 2600.0)
             self.assertEqual(m["preco_min"], 2400.0)
             self.assertEqual(m["preco_max"], 2800.0)
+            self.assertEqual(m["resumo"], "Preço de mercado em 3 anúncios (Google Shopping Brasil), entre R$ 2.400,00 e R$ 2.800,00.")
             self.assertEqual(len(m["fontes"]), 3)
             self.assertEqual(S.serpapi_estado()["cota"]["usadas"], 17)
 

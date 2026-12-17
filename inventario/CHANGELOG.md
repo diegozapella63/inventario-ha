@@ -1,5 +1,15 @@
 # Mudanças
 
+## 1.195.0
+
+- **Identificar com IA (Google Cloud Vision)**: com a IA ligada, o Cloud Vision não substitui mais a resposta da IA por etiquetas cruas em inglês — passa a enviar pistas auxiliares (logos e páginas parecidas) para a IA conferir na foto e devolver nome, detalhes e categoria em português; com a IA desligada, continua funcionando como fallback.
+- **Preço de mercado**: campo de valor editável em R$ ao lado de **Usar este valor** (já preenchido com a média encontrada) para digitar e aplicar qualquer valor que quiser no item, e correção na pontuação do resumo do Google Shopping Brasil.
+- **SerpApi em Configurações › Integrações**: indica claramente onde o SerpApi (Google Shopping Brasil, Amazon e Google Imagens) é usado no InventarIA (**Preço de mercado (usados)** e **Fotos da internet**), com o aviso de que desligado volta para a IA.
+- **Catalogar itens com IA**: removido o botão `<` (voltar) largo do rodapé da tela de revisão dos itens encontrados.
+- **Substituir › Colar mensagem**: removida a frase de ajuda acima do campo de mensagem.
+- **Amados e Odiados**: os cartões **Marcas** e **Produtos** agora só aparecem quando houver alguma marca ou produto neles (como já acontecia em **Amados**), sem mostrar «Nenhuma marca odiada» nem «Nenhum produto odiado» quando você já tem um item odiado na aba.
+- **Editar item › Marca e modelo**: novo botão **Buscar manual e recall** direto dentro da edição do item (salva marca/modelo se alterados e já abre a busca).
+
 ## 1.194.1
 
 - **Adicionar pelo CorrerIA**: «Marca ou produto amado» e «Marca ou produto odiado» agora se chamam **Item amado** e **Item odiado**.

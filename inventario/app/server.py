@@ -3991,7 +3991,7 @@ MOCK_IDENTIFICADO = {
 }
 
 
-def identificar_prompt(it: dict, room: dict | None, hint: str = "") -> str:
+def identificar_prompt(it: dict, room: dict | None, hint: str = "", pistas_vision: str = "") -> str:
     eh_cons = bool(room and room.get("kind") == "consumiveis")
     eh_bem = bool(room and room.get("kind") == "bens")
     if eh_cons:
@@ -4012,6 +4012,12 @@ def identificar_prompt(it: dict, room: dict | None, hint: str = "") -> str:
     ]
     if hint:
         parts.append(f"Pergunta ou dica da pessoa: {hint}")
+    if pistas_vision:
+        parts.append(
+            "Pistas automáticas do Google Cloud Vision (podem estar em inglês, genéricas ou erradas — "
+            "confira olhando a foto real, responda sempre em português e ignore tudo que não bater com o objeto da imagem): "
+            + pistas_vision[:350]
+        )
     extra_campo = ('- "dur": duração estimada em dias (7, 15, 30, 90, 180 ou 365; 0 se não der para estimar).'
                    if eh_cons else
                    '- "value": estimativa realista do valor de mercado no Brasil em reais (número inteiro; 0 se não der para estimar).')
@@ -4148,6 +4154,20 @@ def vision_analisar(img_bytes: bytes) -> dict:
     if isinstance(r0.get("error"), dict):
         raise ApiError(502, f"O Google Cloud Vision respondeu com erro: {str(r0['error'].get('message') or '')[:140]}")
     return r0
+
+
+def vision_pistas(img_bytes: bytes) -> str:
+    """Extrai pistas curtas (logos e páginas parecidas) do Cloud Vision para enriquecer o prompt da IA."""
+    r0 = vision_analisar(img_bytes)
+    wd = r0.get("webDetection") if isinstance(r0.get("webDetection"), dict) else {}
+    logos = [str(x.get("description") or "").strip() for x in (r0.get("logoAnnotations") or []) if isinstance(x, dict) and x.get("description")]
+    pages = [re.sub(r"<[^>]+>", "", str(x.get("pageTitle") or "")).strip()[:80] for x in (wd.get("pagesWithMatchingImages") or []) if isinstance(x, dict) and x.get("pageTitle")]
+    partes = []
+    if logos:
+        partes.append("logos: " + ", ".join(dict.fromkeys(logos[:2])))
+    if pages:
+        partes.append("páginas parecidas: " + "; ".join(dict.fromkeys(pages[:2])))
+    return " · ".join(partes)
 
 
 def vision_identificar(img_bytes: bytes, eh_cons: bool = False, eh_bem: bool = False) -> dict | None:
@@ -4350,7 +4370,9 @@ def serpapi_find_merc(it: dict) -> dict:
     precos = [t[0] for t in validos]
     medio = round(precos[len(precos) // 2], 2)
     fontes = [{"url": u, "titulo": tit} for _, u, tit in validos if u][:4]
-    resumo = f"Preço de mercado em {len(precos)} anúncios ({origem}), entre R$ {min(precos):,.2f} e R$ {max(precos):,.2f}.".replace(",", "X").replace(".", ",").replace("X", ".")
+    def _brl(v: float) -> str:
+        return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    resumo = f"Preço de mercado em {len(precos)} anúncios ({origem}), entre {_brl(min(precos))} e {_brl(max(precos))}."
     return merc_clean({"produto": termo, "preco_medio": medio, "preco_min": min(precos), "preco_max": max(precos), "resumo": resumo, "fontes": fontes})
 
 
@@ -4366,20 +4388,22 @@ def ai_identificar_item(body: dict) -> dict:
     room = STORE.room(it.get("room"))
     eh_cons = bool(room and room.get("kind") == "consumiveis")
     eh_bem = bool(room and room.get("kind") == "bens")
+    pistas_vision = ""
     if vision_chave():
         with open(os.path.join(PHOTOS_DIR, fotos[0]), "rb") as fh:
             img = fh.read()
-        achado = vision_identificar(img, eh_cons, eh_bem)
-        if achado and not hint:
-            return {"item": achado, "entity": "Google Cloud Vision", "via": "vision"}
-        if achado and hint:
-            hint = f"{hint} (Google Vision sugeriu: {achado['name']})"[:400]
         if not ai_enabled():
+            achado = vision_identificar(img, eh_cons, eh_bem)
             if achado:
                 return {"item": achado, "entity": "Google Cloud Vision", "via": "vision"}
             raise ApiError(422, "O Google Cloud Vision não conseguiu identificar este item pela foto.")
+        # 1.195.0: com a IA ligada, o Cloud Vision entra só como pista auxiliar (nunca substitui a IA por etiquetas em inglês)
+        try:
+            pistas_vision = vision_pistas(img)
+        except ApiError:
+            pistas_vision = ""
     need_ai_on()
-    prompt = identificar_prompt(it, room, hint)
+    prompt = identificar_prompt(it, room, hint, pistas_vision=pistas_vision)
     entity = photo_entity()
     if simulado(entity):
         with AiCall("identificar", "ai_task.simulado", prompt, images=len(fotos)) as call:

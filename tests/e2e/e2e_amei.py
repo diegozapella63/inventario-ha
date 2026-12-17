@@ -139,10 +139,8 @@ async def body(r, p):
     r.eq(await pg.evaluate("document.activeElement.id"), "am-odiei", "a seta para o lado troca a aba, e o foco vai junto")
     r.eq([txt(t) for t in await pg.locator(".mscreen.amados .irow .nm").all_inner_texts()], ["Pilhas Rex"], "o consumível odiado")
     r.eq(await pg.get_attribute(f"[data-act='gosto-tirar'][data-id='{pil['id']}']", "aria-label"), "Tirar Pilhas Rex dos odiados", "a lixeira dos odiados")
-    # 1.186.0 (o dono: "separar aba e produto em 2 cards"; "tirar esse botão daqui ele já aparece lá em cima")
-    cartoes = await pg.evaluate("[...document.querySelectorAll('.mscreen.amados .zone[data-zk=marcas], .mscreen.amados .zone[data-zk=produtos]')].map(z => [z.dataset.zk, z.querySelector('.zone-h h3').textContent.trim(), z.querySelector('.zs').textContent.trim(), z.querySelector('.zone-ic use').getAttribute('href')])")
-    r.eq(cartoes, [["marcas", "Marcas", "0 odiadas", "#i-tag"], ["produtos", "Produtos", "0 odiados", "#i-package"]], "dois cartões, cada um com o ícone e a contagem")
-    r.eq([txt(t) for t in await pg.locator(".mscreen.amados .od-vazio").all_inner_texts()], ["Nenhuma marca odiada.", "Nenhum produto odiado."], "vazios, cada um com a frase")
+    # 1.195.0: sem marcas nem produtos odiados, os cartões Marcas e Produtos não aparecem vazios
+    r.eq(await pg.locator(".mscreen.amados .zone[data-zk=marcas], .mscreen.amados .zone[data-zk=produtos]").count(), 0, "sem cartões Marcas/Produtos vazios")
     r.eq(await pg.locator(".od-nova, .zone .btn.nova").count(), 0, "vazio, sem o botão (o Adicionar do alto já odeia)")
     topo = pg.locator(".top-actions .btn.nova")
     r.eq((txt(await topo.inner_text()), await topo.get_attribute("data-act"), await topo.get_attribute("aria-label")),
@@ -165,7 +163,7 @@ async def body(r, p):
     await pg.wait_for_selector(".zone[data-zk='produtos'] .od-li")
     r.eq(txt(await pg.inner_text(".zone[data-zk='produtos'] .od-li")), "Areia Mimi Fina Faz muito pó", "a linha do odiado, sem o tipo")
     r.eq(txt(await pg.inner_text(".zone[data-zk='produtos'] .zs")), "1 odiado", "a contagem dos Produtos")
-    r.eq([txt(t) for t in await pg.locator(".mscreen.amados .od-vazio").all_inner_texts()], ["Nenhuma marca odiada."], "as Marcas continuam vazias")
+    r.eq(await pg.locator(".mscreen.amados .zone[data-zk=marcas]").count(), 0, "Marcas vazio não aparece")
     r.eq(await pg.locator(".od-nova").count(), 0, "com algum, também sem o botão")
     # tirar, com o Desfazer
     await pg.click('[data-act="odiado-tirar"]')

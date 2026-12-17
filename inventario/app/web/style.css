@@ -1000,8 +1000,11 @@ dialog[open]::backdrop { opacity: 1; }
    sem o Cancelar no pé, o botão principal na largura da janela; no Catalogar, o Outra foto e o Adicionar dividem a linha */
 .dlg-f > .btn.primary:only-child { flex: 1 1 auto; justify-content: center; }
 .dlg-f:has(> [data-ct="back"]):has(> [data-ct="add"]) { display: grid; grid-template-columns: 1fr 1fr; }
-/* 1.179.1: com o Adicionar e abrir outro, o Outra foto só com o ícone (58 px) e os dois do mesmo tamanho */
-.dlg-f:has(> [data-ct="outro"]) { grid-template-columns: 58px 1fr 1fr; }
+/* 1.195.0: na revisão do Catalogar, Adicionar e abrir outro e Adicionar dividem a largura igualmente; no Falar (com microfone so-ic), 58 px 1fr 1fr */
+.dlg-f:has(> [data-ct="outro"]) { display: grid; grid-template-columns: 1fr 1fr; }
+.dlg-f:has(> [data-ct="outro"]) > .btn { min-width: 0; justify-content: center; }
+.dlg-f:has(> [data-ct="back"].so-ic):has(> [data-ct="outro"]) { grid-template-columns: 58px 1fr 1fr; }
+.dlg-f:has(> [data-ct="back"]:not(.so-ic)):has(> [data-ct="outro"]) { grid-template-columns: auto 1fr 1fr; }
 .dlg-f:has(> [data-ct="outro"]) > .btn.so-ic { padding: 0; }
 .dlg-f:has(> [data-ct="back"]):has(> [data-ct="add"]) > .btn { min-width: 0; justify-content: center; }
 /* 1.150.3 (o dono, na janela da categoria: "não seria o botão de apagar sem label na esquerda e o botão de salvar ocupando a
@@ -1328,6 +1331,15 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 .merc-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .merc-val b { font: 700 24px/1.1 var(--font-c, inherit); font-variant-numeric: tabular-nums; color: var(--ink); }
 .merc-val span { font-size: 13.5px; color: var(--muted); }
+/* 1.195.0: campo de valor manual ao lado de Usar este valor (altura padrão de 50 px) */
+.merc-usar-row { display: grid; grid-template-columns: minmax(126px, 170px) minmax(0, 1fr); gap: 8px; margin-top: 8px; align-items: stretch; }
+.merc-inp-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
+.merc-rs { position: absolute; left: 12px; font-size: 14px; font-weight: 600; color: var(--muted); pointer-events: none; }
+.input.merc-inp { width: 100%; height: 50px; padding-left: 38px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.btn.merc-usar-btn { width: 100%; min-width: 0; justify-content: center; height: 50px; }
+@media (max-width: 359px) { .merc-usar-row { grid-template-columns: 1fr; } }
+.sub-tit { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.btn.f-man-btn { margin-top: 8px; width: 100%; justify-content: center; }
 .itasks > [data-slot] > .muted { margin: 8px 0 0; }
 .inews > .muted { margin: 8px 0 0; } /* Recursos e Novidades ainda não procurados: o que vem ali */
 .tlist { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }

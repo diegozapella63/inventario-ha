@@ -78,7 +78,7 @@ async def body(r, p):
 
     # -- a janela do preço de um item
     r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(MI.a), sl = () => topo().querySelector('[data-slot="merc"]').textContent;
-        const ai = T.S.settings.ai; T.S.settings.ai = false; T.openMerc(it); T.S.settings.ai = ai; res.push(!topo(), ultimo().includes('IA está desligada'));
+        const ai = T.S.settings.ai; T.S.settings.ai = false; T.openMerc(it); T.S.settings.ai = ai; res.push(!topo(), ultimo().includes('Ligue a IA ou o SerpApi'));
         F('GET', 'api/mercado\\\\?item=', { preco_medio: 777, preco_min: 600, preco_max: 900, resumo: 'Usados em bom estado', at: '2026-11-01T10:00:00',
           fontes: [{ url: 'https://exemplo.com.br/a', site: 'Exemplo' }, { url: 'https://b.exemplo.com.br' }] });
         T.openMerc(it); await dorme(80);
@@ -90,8 +90,10 @@ async def body(r, p):
         F('POST', '^api/mercado$', { id: 'mj' }); F('DELETE', '^api/mercado/mj$', {});
         Fseq('GET', '^api/mercado/mj$', [{ stage: 'busy' }, { stage: 'done', mercado: { preco_medio: it.value + 111, at: '2026-12-01T10:00:00' } }]);
         await clica('[data-again]', 1600); res.push(sl().includes('Pesquisado em'), !!topo().querySelector('[data-act="merc-usar"]'));
-        await clica('[data-act="merc-usar"]', 400); res.push(T.D.itemById.get(it.id).value === it.value + 111, !topo().querySelector('[data-act="merc-usar"]'));
-        await acao(400); res.push(T.D.itemById.get(it.id).value === it.value);
+        await clica('[data-act="merc-usar"]', 400); res.push(T.D.itemById.get(it.id).value === it.value + 111, !!topo().querySelector('[data-merc-val]'));
+        topo().querySelector('[data-merc-val]').value = '450,50'; await clica('[data-act="merc-usar"]', 400);
+        const manualOk = T.D.itemById.get(it.id).value === 450.5;
+        await acao(400); res.push(manualOk && T.D.itemById.get(it.id).value === it.value + 111);
         await clica('[data-x]', 400); res.push(!!topo());
         return res"""), [True, True, True, True, True, True, True, True, True, True, True, True, True, True, False],
          "openMerc: IA desligada, o guardado, o Apagar (Cancelar, erro e apagado), Pesquisar de novo, Usar este valor e Desfazer")
@@ -133,7 +135,7 @@ async def body(r, p):
     r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(MI.c), sl = () => document.querySelector('dialog[open] [data-slot="item-merc"]').textContent;
         F('GET', 'api/mercado\\\\?item=', {}); location.hash = '#/i/' + encodeURIComponent(it.id); await dorme(700);
         res.push(sl().includes('Pesquisar preço de usado'));
-        const ai = T.S.settings.ai; T.S.settings.ai = false; await T.searchItemMerc(it); T.S.settings.ai = ai; res.push(ultimo().includes('IA está desligada'));
+        const ai = T.S.settings.ai; T.S.settings.ai = false; await T.searchItemMerc(it); T.S.settings.ai = ai; res.push(ultimo().includes('Ligue a IA ou o SerpApi'));
         F('POST', '^api/mercado$', { __erro: 'Sem busca na web' }); await T.searchItemMerc(it); await dorme(50); res.push(sl().includes('Sem busca na web'));
         F('POST', '^api/mercado$', { id: 'mf' }); F('GET', '^api/mercado/mf$', { __erro: 'Caiu' }); await T.searchItemMerc(it); await dorme(80); res.push(sl().includes('Caiu'));
         F('GET', '^api/mercado/mf$', { stage: 'error', msg: 'Sem anúncios' }); F('DELETE', '^api/mercado/mf$', {}); await T.searchItemMerc(it); await dorme(80); res.push(sl().includes('Sem anúncios'));

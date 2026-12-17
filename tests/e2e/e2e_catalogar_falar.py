@@ -49,15 +49,7 @@ async def body(r, p):
     await pg.fill('[data-ri="0"][data-rf="value"]', "120")
     r.check(await pg.is_checked('[data-ct-in="keep"]'), "Guardar esta foto nas fotos do cômodo vem marcado")
     await r.shot(pg, "catalogar-revisar")
-    # Outra foto volta sem perder o cômodo; ler de novo
-    await pg.click('[data-ct="back"]')
-    await pg.wait_for_selector('[data-ct="read"]')
-    r.check(await pg.locator(".cat-photo img").count() == 1, "Outra foto volta com a foto escolhida")
-    await pg.click('[data-ct="read"]')
-    await pg.wait_for_selector(".found li", timeout=15000)
-    await pg.uncheck('.fcheck[data-ri="1"]')
-    await pg.fill('.fname[data-ri="0"]', "Luminária articulada")
-    await pg.fill('[data-ri="0"][data-rf="value"]', "120")
+    r.eq(await pg.locator('dialog[open] .dlg-f [data-ct="back"]').count(), 0, "sem botão voltar largo na revisão do Catalogar")
     # descartar pergunta
     await pg.click('.dlg-h [data-ct="cancel"]')
     await pg.wait_for_selector('[data-r="0"]', timeout=4000)
@@ -91,11 +83,10 @@ async def body(r, p):
     await pg.click('[data-ct="read"]')
     await pg.wait_for_selector(".found li", timeout=15000)
     r.eq(await pg.locator('[data-ct-in="keep"]').count(), 0, "foto que já é do cômodo: sem Guardar esta foto")
-    # 1.179.1 (o dono: "Já falei 200x que vale pra tudo"): o Adicionar e abrir outro grava os marcados e volta para a foto,
-    # no mesmo cômodo, sem fechar; o Outra foto fica só com o ícone
+    # 1.195.0: na revisão do Catalogar, só Adicionar e abrir outro e Adicionar, do mesmo tamanho
     pe = await pg.evaluate("[...document.querySelectorAll('dialog[open] .dlg-f .btn')].map(b => [b.dataset.ct, b.textContent.trim(), b.getAttribute('aria-label'), Math.round(b.getBoundingClientRect().width)])")
-    r.check([x[:3] for x in pe[:2]] == [["back", "", "Outra foto"], ["outro", "Adicionar e abrir outro", None]] and pe[2][0] == "add" and abs(pe[1][3] - pe[2][3]) <= 1,
-            f"o Outra foto com o ícone, o outro e o Adicionar do mesmo tamanho ({pe})")
+    r.check([x[:2] for x in pe] == [["outro", "Adicionar e abrir outro"], ["add", pe[1][1]]] and abs(pe[0][3] - pe[1][3]) <= 1,
+            f"Adicionar e abrir outro e Adicionar do mesmo tamanho, sem botão voltar ({pe})")
     n0, marcados = len(r.data()["items"]), await pg.locator(".found .fcheck:checked").count()
     await pg.click('[data-ct="outro"]')
     await pg.locator(".toast", has_text="Adicionado. Pode adicionar o próximo.").wait_for(timeout=6000)

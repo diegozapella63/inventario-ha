@@ -2266,8 +2266,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <div class="tabs-wrap"><div class="more-tabs amados-abas" role="tablist" aria-label="Gostos">${abas}</div></div>
       <div class="more-panel" id="am-painel" role="tabpanel" aria-labelledby="am-${v}">
       ${lista.length ? `<div class="ssum"><span class="ssum-n">${plural(lista.length, "consumível", "consumíveis")}</span></div>`
-        // 1.179.0 (o dono: "E os espaçamentos estão fora do padrão"): sem nenhum, a mesma linha da contagem (40 px, 8 em cima e embaixo)
-        : `<div class="ssum am-nada"><span class="ssum-n">${v === "amei" ? "Nenhum consumível amado ainda." : "Nenhum consumível odiado."}</span></div>`}
+        // 1.195.0: só mostra frase de vazio quando não há consumível nem marca/produto na aba
+        : (!marcas ? `<div class="ssum am-nada"><span class="ssum-n">${v === "amei" ? "Nenhum item amado ainda." : "Nenhum item odiado."}</span></div>` : "")}
       ${groups.map(([key, name, its]) => grupoHtml("amados-fechados", key, name, "drop", plural(its.length, "consumível", "consumíveis"),
         `<ul class="ilist">${its.sort(porNome).map((it) => itemRow(it, { mode: "gosto" })).join("")}</ul>`, "", corCat(key.slice(2)))).join("")}
       ${marcas}
@@ -2281,12 +2281,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function marcasCartoes(lista, v) {
     migraFechados();
     const odeia = v === "odiei";
-    return MARCAS_CARTOES.map(([tipo, titulo, am, od, vazio]) => {
+    return MARCAS_CARTOES.map(([tipo, titulo, am, od]) => {
       const os = lista.filter((o) => (TIPO_ODIADO[o.tipo] ? o.tipo : "marca") === tipo).toSorted((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-      if (!os.length && !odeia) return "";
+      // 1.195.0 (o dono: "adicionei um item já existente e ele disse que nenhuma marca ou produto? ta errado"): só mostra Marcas e Produtos quando tiver algum, igual nos Amados
+      if (!os.length) return "";
       const [um, varios] = odeia ? od : am, chave = `${tipo}s${odeia ? "" : tipo === "marca" ? "-amadas" : "-amados"}`;
       return grupoHtml("amados-fechados", chave, titulo, TIPO_ODIADO[tipo][1], plural(os.length, um, varios),
-        os.length ? `<ul class="ilist odlist">${os.map((o) => odiadoRow(o, odeia ? "odiados" : "amados")).join("")}</ul>` : `<p class="help od-vazio">${vazio}</p>`);
+        `<ul class="ilist odlist">${os.map((o) => odiadoRow(o, odeia ? "odiados" : "amados")).join("")}</ul>`);
     }).join("");
   }
   // o fechado de antes (1.178.0, um cartão Marcas e produtos: «marcas» e «marcas-amadas») fecha os dois cartões de agora
@@ -2514,7 +2515,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const sub = openDialog({
         cls: "modal narrow", label: "Colar mensagem",
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("paste", "Colar mensagem")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-          <form class="dlg-b" data-sb-msg><div class="form"><p class="help">Cole a mensagem da compra, do WhatsApp ou da nota. A IA acha o produto.</p>
+          <form class="dlg-b" data-sb-msg><div class="form">
             <div class="field"><label for="sb-msg">Mensagem</label><textarea id="sb-msg" class="input grow" rows="4" maxlength="4000" aria-required="true"></textarea></div></div></form>
           <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("spark")}Ler com IA</button></div></div>`,
       });
@@ -4690,6 +4691,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (e.target.closest("[data-apagar]") && await dismissRec(it)) show(`<p class="muted">Recursos apagados.</p>`, true);
       if (e.target.closest("[data-item]")) { finalizeThen(entry, () => nav(`#/i/${encodeURIComponent(it.id)}`)); return; } // a ficha; o Voltar volta para as Pesquisas da IA
     });
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target && e.target.matches("[data-merc-val]")) {
+        e.preventDefault();
+        const btn = $("[data-act='merc-usar']", slot);
+        if (btn) btn.click();
+      }
+    });
     const my0 = gen;
     API.get(`api/recursos?item=${encodeURIComponent(it.id)}`).then((r) => { if (my0 === gen) { if (r && r.recursos && r.recursos.length) render(r); else start(); } }).catch(() => { if (my0 === gen) start(); });
   }
@@ -4810,6 +4818,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (e.target.closest("[data-again]")) start();
       if (e.target.closest("[data-apagar]") && await dismissPar(it)) show(`<p class="muted">Parecer apagado.</p>`, true);
       if (e.target.closest("[data-item]")) { finalizeThen(entry, () => nav(`#/i/${encodeURIComponent(it.id)}`)); return; } // a ficha; o Voltar volta para as Pesquisas da IA
+    });
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target && e.target.matches("[data-merc-val]")) {
+        e.preventDefault();
+        const btn = $("[data-act='merc-usar']", slot);
+        if (btn) btn.click();
+      }
     });
     const my0 = gen;
     API.get(`api/parecer?item=${encodeURIComponent(it.id)}`).then((r) => { if (my0 === gen) { if (r && (r.resumo || (r.fortes || []).length)) show(parBody(r), true, true); else start(); } }).catch(() => { if (my0 === gen) start(); });
@@ -4958,8 +4973,23 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
       if (e.target.closest("[data-again]")) start();
       if (e.target.closest("[data-apagar]") && await dismissMerc(it)) { atual = null; show(`<p class="muted">Preço de mercado apagado.</p>`, true); }
-      if (e.target.closest("[data-act='merc-usar']")) { const cur = D.itemById.get(it.id) || it; if (atual && atual.preco_medio) { await usarMerc(cur, atual.preco_medio); pintar(atual); } return; }
+      if (e.target.closest("[data-act='merc-usar']")) {
+        const cur = D.itemById.get(it.id) || it;
+        const inp = $("[data-merc-val]", slot);
+        const v = inp ? parseMercValor(inp.value) : (atual && atual.preco_medio);
+        if (!v) { toast("Digite um valor maior que zero."); if (inp) inp.focus(); return; }
+        await usarMerc(cur, v);
+        pintar(atual);
+        return;
+      }
       if (e.target.closest("[data-item]")) { finalizeThen(entry, () => nav(`#/i/${encodeURIComponent(it.id)}`)); return; }
+    });
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target && e.target.matches("[data-merc-val]")) {
+        e.preventDefault();
+        const btn = $("[data-act='merc-usar']", slot);
+        if (btn) btn.click();
+      }
     });
     const my0 = gen;
     API.get(`api/mercado?item=${encodeURIComponent(it.id)}`).then((r) => { if (my0 === gen) { if (r && r.preco_medio) pintar(r); else start(); } }).catch(() => { if (my0 === gen) start(); });
@@ -5109,6 +5139,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (e.target.closest("[data-act='item-manual-guardar']")) { if (atual && atual.r && atual.r.manual && await guardarManual(it, false, atual.r.manual)) { pintar(atual); renderManAll(); } return; }
       if (e.target.closest("[data-item]")) { finalizeThen(entry, () => nav(`#/i/${encodeURIComponent(it.id)}`)); return; }
     });
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target && e.target.matches("[data-merc-val]")) {
+        e.preventDefault();
+        const btn = $("[data-act='merc-usar']", slot);
+        if (btn) btn.click();
+      }
+    });
     const my0 = gen;
     API.get(`api/manual?item=${encodeURIComponent(it.id)}`).then((r) => { if (my0 === gen) { if (r && r.r) pintar(r); else start(); } }).catch(() => { if (my0 === gen) start(); });
   }
@@ -5215,12 +5252,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>
     <section class="panel" id="p-vision">
       <h2>${secIc("scan")}Google Cloud Vision</h2>
-      <p class="lead">Identifica marca e modelo pelas fotos do item. Até 1.000 fotos grátis por mês em <a class="site" href="https://console.cloud.google.com/apis/library/vision.googleapis.com" target="_blank" rel="noopener noreferrer">console.cloud.google.com</a>.</p>
+      <p class="lead">Ajuda a IA a reconhecer marca e modelo nas fotos (ou identifica sozinho se a IA estiver desligada). Até 1.000 fotos grátis por mês em <a class="site" href="https://console.cloud.google.com/apis/library/vision.googleapis.com" target="_blank" rel="noopener noreferrer">console.cloud.google.com</a>.</p>
       <div data-slot="vision-panel"><p class="muted">Carregando…</p></div>
     </section>
     <section class="panel" id="p-serpapi">
-      <h2>${secIc("search")}Fotos e preço de mercado (SerpApi)</h2>
-      <p class="lead">Busca fotos do produto e preços de mercado no Brasil sem gastar busca web da IA. A chave grátis (250 buscas/mês) fica em <a class="site" href="https://serpapi.com/users/sign_up?plan=free" target="_blank" rel="noopener noreferrer">serpapi.com</a>.</p>
+      <h2>${secIc("search")}SerpApi (Google Shopping e Imagens)</h2>
+      <p class="lead">Escolha abaixo onde o SerpApi (Google Imagens, Google Shopping Brasil e Amazon) é usado no InventarIA. A chave grátis (250 buscas/mês) fica em <a class="site" href="https://serpapi.com/users/sign_up?plan=free" target="_blank" rel="noopener noreferrer">serpapi.com</a>.</p>
       <div data-slot="serpapi-panel"><p class="muted">Carregando…</p></div>
     </section>
     ${sensores.length ? `<section class="panel" id="p-sensors">
@@ -6097,11 +6134,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       sslot.innerHTML = `<p class="api-st${sp.tem_chave && (ft || mc) ? " ok" : ""}" id="serp-st">${esc(sst)}</p>
         <div class="field"><label for="serp-key">${oti("key")}Chave${sp.tem_chave ? ' <span class="badge">Guardada</span>' : ""}</label>
           <input id="serp-key" class="input" type="password" autocomplete="off" spellcheck="false" value="${sp.tem_chave ? OCULTO_CHAVE : ""}" placeholder="${sp.tem_chave ? "" : "Cole aqui"}"></div>
-        ${sp.tem_chave ? `<div class="sub-op"><div class="sub-box"><ul class="opts">
-          <li><div class="ot"><b id="serp-ft-h">${oti("photo")}Fotos da internet</b><span>Busca fotos do produto no Google Imagens.</span></div>
-            <div class="oa">${switchHtml("serp-fotos", ft, "serp-ft-h")}</div></li>
-          <li><div class="ot"><b id="serp-mc-h">${oti("wallet")}Preço de mercado</b><span>Pesquisa preços no Google Shopping e na Amazon Brasil.</span></div>
+        ${sp.tem_chave ? `<div class="sub-op"><div class="sub-box"><p class="sub-tit">Onde o SerpApi é usado no InventarIA</p><ul class="opts">
+          <li><div class="ot"><b id="serp-mc-h">${oti("wallet")}Preço de mercado (usados)</b><span>Usa o Google Shopping Brasil e a Amazon em <b>Pesquisas da IA › Preço de mercado</b>, na ficha do item e em <b>Pôr à venda</b>. Desligado, pesquisa pela IA.</span></div>
             <div class="oa">${switchHtml("serp-mercado", mc, "serp-mc-h")}</div></li>
+          <li><div class="ot"><b id="serp-ft-h">${oti("photo")}Fotos da internet</b><span>Usa o Google Imagens ao buscar fotos na ficha do item. Desligado, busca direto nos sites.</span></div>
+            <div class="oa">${switchHtml("serp-fotos", ft, "serp-ft-h")}</div></li>
         </ul></div></div>` : ""}
         <div class="sec-acao dois"><button type="button" class="btn primary" data-api-act="serp-save">${ic("check")}Salvar e testar</button>
           <button type="button" class="btn" data-api-act="serp-test">${ic("refresh")}Testar</button>
@@ -6849,14 +6886,25 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // 1.165.0: Preço de mercado (usado no Brasil), na ficha de qualquer item da casa ou bem, só com a IA ligada; fica guardado
   // até o item mudar. Usar este valor muda o valor gravado só quando a pessoa toca, com Desfazer (como a Tabela FIPE).
-  const mercOn = (it) => aiOn() && !isCons(it.room);
+  const mercOn = (it) => (aiOn() || serpMercOn()) && !isCons(it.room);
   const IMERC = { id: null, st: null, gen: 0, timer: null };
+  function parseMercValor(raw) {
+    const s = String(raw ?? "").trim().replace(/R\$\s*/gi, "").replace(/\s+/g, "");
+    if (!s) return NaN;
+    const norm = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
+    const n = Number(norm);
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : NaN;
+  }
   function mercBody(m, it) {
     const cur = (it && D.itemById.get(it.id)) || it;
     const fontes = (m.fontes || []).length ? `<p class="rec-src">Fontes: ${m.fontes.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener" tabindex="-1">${esc(f.site || f.url)}</a>`).join(", ")}</p>` : "";
     const faixa = m.preco_min && m.preco_max ? `<p class="par-preco">${ic("tag", "sm")}<span>Faixa encontrada: <b>${esc(money(m.preco_min))} a ${esc(money(m.preco_max))}</b></span></p>` : "";
-    const usar = cur && m.preco_medio && Math.abs((+cur.value || 0) - m.preco_medio) >= 0.005
-      ? `<button type="button" class="btn fipe-usar" data-act="merc-usar" data-id="${esc(cur.id)}" data-v="${esc(String(m.preco_medio))}">${ic("check", "sm")}Usar este valor</button>` : "";
+    const valPadrao = m.preco_medio ? (+m.preco_medio).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
+    const usar = cur && m.preco_medio
+      ? `<div class="merc-usar-row">
+          <div class="merc-inp-wrap"><span class="merc-rs" aria-hidden="true">R$</span><input type="text" inputmode="decimal" class="input merc-inp" data-merc-val value="${esc(valPadrao)}" placeholder="${esc(valPadrao)}" aria-label="Valor para aplicar no item"></div>
+          <button type="button" class="btn merc-usar-btn" data-act="merc-usar" data-id="${esc(cur.id)}" data-v="${esc(String(m.preco_medio))}">${ic("check", "sm")}Usar este valor</button>
+        </div>` : "";
     return `<div class="par">
       ${m.preco_medio ? `<div class="merc-val"><b>${esc(money(m.preco_medio))}</b><span>média de venda usado no Brasil</span></div>` : ""}
       ${faixa}${usar}
@@ -6892,7 +6940,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }).catch(() => {});
   }
   async function searchItemMerc(it) {
-    if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
+    if (!(aiOn() || serpMercOn())) { toast("Ligue a IA ou o SerpApi em Mais › Configurações › Integrações."); return; }
     stopItemMerc();
     const my = IMERC.gen;
     Object.assign(IMERC, { id: it.id, st: { busy: true } });
@@ -7043,6 +7091,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (e.target.closest("[data-item]")) { finalizeThen(entry, () => nav(`#/i/${encodeURIComponent(it.id)}`)); return; } // a ficha do item; o Voltar volta para as Novidades
       if (e.target.closest("[data-again]")) start();
       if (e.target.closest("[data-apagar]")) dismissNews(it).then((r) => { if (r) render(r); });
+    });
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target && e.target.matches("[data-merc-val]")) {
+        e.preventDefault();
+        const btn = $("[data-act='merc-usar']", slot);
+        if (btn) btn.click();
+      }
     });
     const my0 = gen;
     // o que já foi conferido fica guardado no servidor: abre na hora, sem chamar a IA
@@ -8028,7 +8083,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             ${cons || !buscaOn() ? "" : `<div class="field dobravel${F.brand || F.model ? "" : " shut"}" data-lembra="nao" data-f="marca" id="f-marca-f"><span class="lbl" id="f-marca-l">Marca e modelo</span>
               <div class="row2"><div class="field"><label for="f-brand">Marca</label><input id="f-brand" class="input" name="brand" maxlength="60" autocomplete="off" value="${esc(F.brand)}" placeholder="Ex.: Marca X"></div>
                 <div class="field"><label for="f-model">Modelo</label><input id="f-model" class="input" name="model" maxlength="60" autocomplete="off" value="${esc(F.model)}" placeholder="Ex.: AB123"></div></div>
-              <p class="help">Para o Manual e recall. Nunca o número de série ou o IMEI.</p><p class="err" data-err="brand" hidden></p></div>`}
+              <p class="help">Para o Manual e recall. Nunca o número de série ou o IMEI.</p><p class="err" data-err="brand" hidden></p>
+              ${F.id ? `<button type="button" class="btn f-man-btn" data-ed="manual">${ic("search")}Buscar manual e recall</button>` : ""}</div>`}
             ${cons || !anxOn() ? "" : `<div class="field dobravel anx-form${(item && (item.anexos || []).length) ? "" : " shut"}" data-lembra="nao" data-f="anexos"><span class="lbl" id="f-anx-l">${oti("clip")}Anexos</span>
               ${F.id ? `<div data-anexos="${esc(F.id)}">${anexosMiolo(D.itemById.get(F.id) || item)}</div>` : `<div data-slot="anx-novos">${anxNovosHtml()}</div>`}</div>`}
             <div class="field dobravel${F.flag ? "" : " shut"}" data-lembra="nao" data-f="flag"><span class="lbl" id="f-flag-l">Observação</span><textarea id="f-flag" class="input grow" rows="1" name="flag" maxlength="200" aria-labelledby="f-flag-l" placeholder="Algo para lembrar sobre este item">${esc(F.flag)}</textarea></div>
@@ -8301,6 +8357,32 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       else if (act === "tipo") { F.cat = b.dataset.v || otherCat; F.dirty = true; slot("tipo").innerHTML = tipoBtns(); const ff = $("#f-fipe-f", dlg); if (ff) ff.hidden = F.cat !== "veiculos"; }
       else if (act === "save") save(false);
       else if (act === "again") save(true);
+      else if (act === "manual") {
+        const br = F.brand.trim(), md = F.model.trim();
+        fieldErr("brand", "");
+        if (!br || !md) {
+          fieldErr("brand", "Escreva a marca e o modelo para buscar o manual e os recalls.");
+          recusar(!br ? form.brand : form.model);
+          return;
+        }
+        let cur = D.itemById.get(F.id);
+        if (!cur) return;
+        if (br !== (cur.brand || "") || md !== (cur.model || "")) {
+          b.disabled = true;
+          try {
+            const res = await API.put(`api/items/${encodeURIComponent(F.id)}`, { brand: br, model: md, _base: F.base });
+            setRev(res.rev); upsertItem(res.item); derive(); refreshAll();
+            F.base = res.item.updatedAt;
+            cur = res.item;
+          } catch (err) {
+            fieldErr("brand", err.message || "Não consegui salvar a marca e o modelo.");
+            return;
+          } finally {
+            if (document.contains(b)) b.disabled = false;
+          }
+        }
+        openManual(cur);
+      }
       else if (act === "upload") pickFiles(addFiles);
       else if (act === "camera") camera(addFiles, { max: 12 - F.photos.length, title: "Fotos do item" });
       else if (act === "anx-add" || act === "anx-cam") { // 1.180.0: os anexos de um item novo, guardados aqui até salvar
@@ -8927,10 +9009,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             </div></li>`).join("")}</ul>
           ${!C.file || !house(all) || (D.roomById.get(all)?.photos || []).some((p) => p.file === C.file) ? "" : `<label class="check" style="margin-top:16px"><input type="checkbox" data-ct-in="keep"${C.keep ? " checked" : ""}> Guardar esta foto nas fotos de ${esc(roomName(all))}</label>`}`
           : `<p class="muted">${C.voice ? "Não achei itens no que você falou." : "Nenhum objeto encontrado. Tente uma foto mais próxima ou uma dica."}</p>`}`;
-        // 1.179.1 (o dono: "Já falei 200x que vale pra tudo"): o Adicionar e abrir outro, com contorno, antes do Adicionar; o
-        // Outra foto (e o Falar de novo) fica só com o ícone, à esquerda, para os dois do mesmo tamanho caberem
-        const volta = C.voice ? "Falar de novo" : "Outra foto";
-        foot.innerHTML = `<button type="button" class="btn so-ic" data-ct="back" aria-label="${volta}" title="${volta}">${ic(C.voice ? "mic" : "back", "sm")}</button>
+        // 1.195.0 (o dono: "tirar esse botão de dentro do catalogar itens com IA"): na revisão do Catalogar com itens, só Adicionar e abrir outro e Adicionar
+        const volta = C.voice
+          ? `<button type="button" class="btn so-ic" data-ct="back" aria-label="Falar de novo" title="Falar de novo">${ic("mic", "sm")}</button>`
+          : (!C.results.length ? `<button type="button" class="btn" data-ct="back">${ic("image", "sm")}Outra foto</button>` : "");
+        foot.innerHTML = `${volta}
           <button type="button" class="btn outro" data-ct="outro"${on ? "" : " disabled"}>${ic("plus")}Adicionar e abrir outro</button>
           <button type="button" class="btn primary" data-ct="add"${on ? "" : " disabled"}>${ic("plus")}${on > 1 ? `Adicionar ${on} itens` : on === 1 ? "Adicionar 1 item" : "Adicionar"}</button>`;
       }
@@ -9803,7 +9886,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-rec-del": if (item) dismissRec(item); break;
       case "item-par-del": if (item) dismissPar(item); break;
       case "item-merc-del": if (item) dismissMerc(item); break;
-      case "merc-usar": if (item && !b.closest("dialog.modal")) usarMerc(item, +b.dataset.v); break;
+      case "merc-usar":
+        if (item && !b.closest("dialog.modal")) {
+          const box = b.closest(".merc-usar-row"), inp = box && $("[data-merc-val]", box);
+          const v = inp ? parseMercValor(inp.value) : +b.dataset.v;
+          if (!v) { toast("Digite um valor maior que zero."); if (inp) inp.focus(); break; }
+          usarMerc(item, v);
+        }
+        break;
       case "fipe-usar": if (item) usarFipe(item); break;
       case "venda-por": if (item) openVendaPor(item); break; // 1.115.0: Vendas
       case "venda-escolher": openVendaEscolher(); break; // 1.123.0
