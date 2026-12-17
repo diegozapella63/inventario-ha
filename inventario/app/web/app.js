@@ -5245,12 +5245,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>` : ""}
     <section class="panel" id="p-vision">
       <h2>${secIc("scan")}Google Cloud Vision</h2>
-      <p class="lead">Ajuda a IA a reconhecer marca e modelo nas fotos (ou identifica sozinho se a IA estiver desligada). Até 1.000 fotos grátis por mês em <a class="site" href="https://console.cloud.google.com/apis/library/vision.googleapis.com" target="_blank" rel="noopener noreferrer">console.cloud.google.com</a>.</p>
+      <p class="lead">Ajuda a reconhecer marca e modelo nas fotos. Até 1.000 fotos grátis por mês em <a class="site" href="https://console.cloud.google.com/apis/library/vision.googleapis.com" target="_blank" rel="noopener noreferrer">console.cloud.google.com</a>.</p>
       <div data-slot="vision-panel"><p class="muted">Carregando…</p></div>
     </section>
     <section class="panel" id="p-serpapi">
       <h2>${secIc("search")}SerpApi (Google Shopping e Imagens)</h2>
-      <p class="lead">Escolha abaixo onde o SerpApi (Google Imagens, Google Shopping Brasil e Amazon) é usado no InventarIA. A chave grátis (250 buscas/mês) fica em <a class="site" href="https://serpapi.com/users/sign_up?plan=free" target="_blank" rel="noopener noreferrer">serpapi.com</a>.</p>
+      <p class="lead">Busca preços no Google Shopping e na Amazon, e fotos no Google Imagens. Até 250 buscas grátis por mês em <a class="site" href="https://serpapi.com/users/sign_up?plan=free" target="_blank" rel="noopener noreferrer">serpapi.com</a>.</p>
       <div data-slot="serpapi-panel"><p class="muted">Carregando…</p></div>
     </section>
     ${sensores.length ? `<section class="panel" id="p-sensors">
@@ -6107,7 +6107,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         const pct = Math.min(100, Math.round((u * 100) / Math.max(1, lim)));
         rows.push({ nome: "SerpApi (Google Shopping e Imagens)", val: `${u.toLocaleString("pt-BR")}/${lim.toLocaleString("pt-BR")}`, pct, sub: `restam ${r.toLocaleString("pt-BR")} buscas no mês`, alerta: pct >= 80 || r === 0 });
       } else {
-        rows.push({ nome: "SerpApi (Google Shopping e Imagens)", val: "Ligado", pct: 0, sub: "toque em Testar em Configurações › Integrações para ver o saldo", alerta: false });
+        rows.push({ nome: "SerpApi (Google Shopping e Imagens)", val: "Ligado", pct: 0, sub: "Toque em Testar em Configurações › Integrações para ver o limite.", alerta: false });
       }
     }
     if (!rows.length) return "";
@@ -6172,9 +6172,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <div class="field"><label for="serp-key">${oti("key")}Chave${sp.tem_chave ? ' <span class="api-badge">Guardada</span>' : ""}</label>
           <input id="serp-key" class="input" type="password" autocomplete="off" spellcheck="false" value="${sp.tem_chave ? OCULTO_CHAVE : ""}" placeholder="${sp.tem_chave ? "" : "Cole aqui"}"></div>
         ${sp.tem_chave ? `<div class="sub-box api-sub"><p class="sub-tit">Onde o SerpApi é usado no InventarIA</p><ul class="opts">
-          <li><div class="ot"><b id="serp-mc-h">${oti("wallet")}Preço de mercado (usados)</b><span>Usa o Google Shopping Brasil e a Amazon em Pesquisas da IA › Preço de mercado, na ficha do item e em Pôr à venda. Desligado, pesquisa pela IA.</span></div>
+          <li><div class="ot"><b id="serp-mc-h">${oti("wallet")}Preço de mercado (usados)</b><span>Pesquisa preços no Google Shopping e na Amazon na ficha do item, em Pôr à venda e em Pesquisas da IA.</span></div>
             <div class="oa">${switchHtml("serp-mercado", mc, "serp-mc-h")}</div></li>
-          <li><div class="ot"><b id="serp-ft-h">${oti("image")}Fotos da internet</b><span>Usa o Google Imagens ao buscar fotos na ficha do item. Desligado, busca direto nos sites.</span></div>
+          <li><div class="ot"><b id="serp-ft-h">${oti("image")}Fotos da internet</b><span>Busca fotos no Google Imagens na ficha do item.</span></div>
             <div class="oa">${switchHtml("serp-fotos", ft, "serp-ft-h")}</div></li>
         </ul></div>` : ""}
         <div class="api-acoes"><button type="button" class="btn primary" data-api-act="serp-save">${ic("check")}Salvar e testar</button>
@@ -7879,7 +7879,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (busy) return;
       const my = ++gen;
       busy = true; err.hidden = true; saveBtn.disabled = true; againBtn.disabled = true;
-      slot.innerHTML = `<div class="wbusy"><span class="spin lg"></span><p><b>Identificando pela foto…</b><span>${visionOn() && !hintIn.value.trim() ? "O Google Cloud Vision está analisando a foto." : "A IA está lendo a foto."}</span></p></div>`;
+      slot.innerHTML = `<div class="wbusy"><span class="spin lg"></span><p><b>Identificando pela foto…</b><span>Analisando a foto para identificar o item…</span></p></div>`;
       try {
         const res = await API.post("api/ai/item", { item: it0.id, hint: hintIn.value.trim() });
         if (my !== gen || !document.contains(dlg)) return;
@@ -10512,13 +10512,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (it.destino === "item" ? "item" : "consumivel"),
       }));
       st.passo = "revisar"; st.erro = ""; st.ocupado = "";
-      st.info = nota.ean_achados ? `${nota.ean_achados} ${nota.ean_achados === 1 ? "produto identificado" : "produtos identificados"} automaticamente pelo código EAN.` : "";
+      st.info = nota.ean_achados ? `${nota.ean_achados} ${nota.ean_achados === 1 ? "produto identificado" : "produtos identificados"} pelo código de barras.` : "";
       pintar();
     };
 
     const lerArquivo = async (arq) => {
       if (!arq) return;
-      st.erro = ""; st.info = ""; st.ocupado = "Lendo arquivo e conferindo códigos EAN…"; pintar();
+      st.erro = ""; st.info = ""; st.ocupado = "Lendo o arquivo…"; pintar();
       try {
         const txt = await arq.text();
         const r = await API.post("api/nfce/ler", { conteudo: txt });
@@ -10527,15 +10527,15 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     };
 
     const lerChrome = async () => {
-      st.erro = ""; st.info = ""; st.ocupado = "Lendo a nota aberta e conferindo códigos EAN…"; pintar();
+      st.erro = ""; st.info = ""; st.ocupado = "Lendo a nota…"; pintar();
       try {
         const r = await API.post("api/nfce/ler", { url: st.url });
         aplicarNota(r.nota);
-      } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui ler o cupom aberto."; pintar(); }
+      } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui ler a nota aberta."; pintar(); }
     };
 
     const completarNomes = async () => {
-      st.erro = ""; st.info = ""; st.ocupado = "Identificando nomes completos (EAN / IA)…"; pintar();
+      st.erro = ""; st.info = ""; st.ocupado = "Identificando nomes completos…"; pintar();
       try {
         const r = await API.post("api/nfce/identificar", { itens: st.itens });
         if (Array.isArray(r.itens)) {
@@ -10551,7 +10551,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           } : it);
         }
         const partes = [];
-        if (r.ean_achados) partes.push(`${r.ean_achados} por EAN`);
+        if (r.ean_achados) partes.push(`${r.ean_achados} pelo código de barras`);
         if (r.ia_achados) partes.push(`${r.ia_achados} pela IA`);
         st.info = partes.length ? `Nomes completos identificados: ${partes.join(" e ")}.` : "Nenhum nome novo encontrado para completar.";
         st.ocupado = "";
@@ -10597,8 +10597,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         if (!wrap) {
           corpo.innerHTML = `<div class="nfce-chrome-topo">
               <p class="help">${ehNfe
-                ? "Cole a chave no portal da NF-e, resolva o captcha, abra a aba <b>Produtos e Serviços</b> e toque em <b>Ler nota aberta</b> (ou importe o XML da NF-e)."
-                : "Resolva a verificação no Chrome virtual (se a SEFAZ pedir) e, quando os itens aparecerem, toque em <b>Ler nota aberta</b>. Dica: você também pode baixar o XML e importar para ler os códigos EAN."}</p>
+                ? "Cole a chave no portal, confirme que não é robô, abra <b>Produtos e Serviços</b> e toque em <b>Ler nota aberta</b>."
+                : "Confirme a tela no Chrome virtual se pedir. Quando os itens aparecerem, toque em <b>Ler nota aberta</b>."}</p>
               ${st.chave ? `<div class="nfce-chave-row"><code>${esc(st.chave)}</code><button type="button" class="btn sm" data-nfce="copiar-chave">${ic("copy", "sm")}Copiar chave</button></div>` : ""}
               <div class="nfce-acoes-topo">
                 <button type="button" class="btn pri" data-nfce="ler-chrome">${ic("check", "sm")}Ler nota aberta</button>
@@ -10644,7 +10644,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       pararChrome();
       if (st.passo === "inicio") {
         corpo.innerHTML = `${errH}${infoH}
-          <p class="help">Leia o <b>QR Code</b> (NFC-e) ou o <b>código de barras</b> (DANFE da NF-e), cole o link ou a chave de 44 dígitos para abrir no <b>Chrome virtual</b>, ou importe o arquivo <b>XML / HTML</b> da nota. Com código <b>EAN</b>, o nome completo do produto é preenchido automaticamente.</p>
+          <p class="help">Leia o <b>QR Code</b> ou o <b>código de barras</b> da nota, cole a chave de 44 dígitos ou importe o arquivo <b>XML/HTML</b>.</p>
           ${st.qrAtivo ? `<div class="nfce-qr-box"><video id="nfce-qr-vid" playsinline muted autoplay></video>
             <button type="button" class="btn" data-nfce="qr-parar">${ic("close", "sm")}Fechar câmera</button></div>` : ""}
           <div class="field"><label for="nfce-url">Link do QR Code ou chave de 44 dígitos (NF-e / NFC-e)</label>
@@ -10655,7 +10655,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <label class="btn nfce-arq-lbl">${ic("upload", "sm")}Importar XML / HTML<input type="file" id="nfce-arq" accept=".xml,.html,.htm,text/xml,application/xml,text/html" hidden></label>
           </div>
           ${podeChrome ? `<button type="button" class="btn ghost nfce-ja" data-nfce="ja-aberto">${ic("external", "sm")}Já abri a nota no Chrome virtual</button>`
-            : `<p class="help">Para abrir o link da SEFAZ direto aqui, ligue o <b>CorrerIA</b> em Configurações › Integrações e o <b>Chrome virtual</b> no CorrerIA. Você sempre pode importar o arquivo XML/HTML.</p>`}
+            : `<p class="help">Para abrir a nota direto aqui, ligue o <b>CorrerIA</b> em Configurações › Integrações e o <b>Chrome virtual</b> no CorrerIA. Você também pode importar o XML/HTML.</p>`}
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}`;
         iconesCampos(corpo);
         if (st.qrAtivo && st.qrStream) {

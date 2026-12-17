@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.198.2
+
+- **Textos (revisão `IN1–IN8`)**: textos mais curtos, sem jargões (`DANFE`, `EAN`, `captcha`, `SEFAZ`) e sem explicações redundantes nas telas de **Nota fiscal**, **Google Cloud Vision**, **SerpApi**, **Gráficos › Cotas das integrações** e **Identificar com IA**.
+
 ## 1.198.1
 
 - **Ficha do item › Manual e recall**: quando há apenas um botão na seção (como **Manual e recall** antes de guardar o link), ele agora ocupa a largura inteira em vez de metade da linha.
