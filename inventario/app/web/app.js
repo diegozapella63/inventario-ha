@@ -10434,7 +10434,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   // ------------------------------------------------------------------ 1.196.0: Cupom fiscal (NFC-e / NF-e)
   function openCupomFiscal(opts = {}) {
     const st = {
-      passo: "inicio", url: "", chave: "", modelo: "", ocupado: "", erro: "", info: "",
+      passo: "inicio", url: String(opts.url || "").trim(), chave: "", modelo: "", ocupado: "", erro: "", info: "",
       chrome: { disponivel: false, ligado: false, pronto: false, tela: "" },
       gerencia: { ligado: false, contas: [], categorias: [] },
       pendentes: [],
@@ -10993,6 +10993,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
 
     pintar();
     carregarEstado();
+    if (st.url) abrirNoChrome(st.url);
   }
 
   // 1.141.0: o Adicionar pelo CorrerIA (o contrato no AGENTS.md do CorrerIA). NOVOS_JANELA: cada tipo do correria.json
@@ -11010,7 +11011,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // Odiar marca ou produto, com a mesma condição da tela Amados e odiados (os consumíveis ligados)
     amado: ["#/amados", consOn, () => { abaAmados("amei"); openOdiar("amados"); }],
     odiado: ["#/amados", consOn, () => { abaAmados("odiei"); openOdiar("odiados"); }],
-    cupom: ["#/consumiveis", () => itensOn() || consOn(), () => openCupomFiscal()],
+    cupom: ["#/consumiveis", () => itensOn() || consOn(), () => openCupomFiscal({ url: new URLSearchParams(location.search).get("nfce") || "" })],
   };
   // a tela de trás (o /novo/amado sem a janela) na aba certa
   function abaAmados(k) { if (amadosVer() !== k) { LS.set("amados-ver", k); if (base.name === "amados") renderView(false); } }
