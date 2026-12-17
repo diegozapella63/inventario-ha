@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.199.0
+
+- **Códigos de barras nas notas fiscais (SI5 Global + Open Products/Pet Facts)**:
+  - Adicionadas as bases abertas **Open Products Facts** (limpeza, casa e bens) e **Open Pet Food Facts** (ração e pet) sem precisar de chave, junto com Open Food Facts e Open Beauty Facts.
+  - Nova integração opcional **SI5 Global (códigos de barras)** em **Configurações › Integrações** (catálogo brasileiro com nome completo, marca e categoria; até 100 consultas grátis por dia), com faixa colorida de uso diário, presença em **Gráficos › Cotas das integrações** e na ferramenta `cotas` do **CorrerIA**.
+  - Corrigida a atualização ao vivo da faixa de uso após clicar em **Testar** em **Google Cloud Vision** e **SerpApi**.
+
 ## 1.198.2
 
 - **Textos (revisão `IN1–IN8`)**: textos mais curtos, sem jargões (`DANFE`, `EAN`, `captcha`, `SEFAZ`) e sem explicações redundantes nas telas de **Nota fiscal**, **Google Cloud Vision**, **SerpApi**, **Gráficos › Cotas das integrações** e **Identificar com IA**.

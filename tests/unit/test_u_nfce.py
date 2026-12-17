@@ -188,6 +188,61 @@ class TestNfceServidor(UnitBase):
         self.assertEqual(h_id.data["itens"][0]["nome"], "Biscoito Recheado Oreo")
         self.assertTrue(h_id.data["itens"][0]["ia_achado"])
 
+    def test_si5_global_e_open_products_pet_facts(self):
+        # Open Products Facts e Open Pet Food Facts estao em EAN_FONTES
+        nomes_fontes = [f[0] for f in nfce.EAN_FONTES]
+        self.assertIn("Open Products Facts", nomes_fontes)
+        self.assertIn("Open Pet Food Facts", nomes_fontes)
+        self.assertEqual(nfce._categoria_off([], "Open Pet Food Facts"), "c-pets")
+
+        # consultar_si5 parseia produto, marca, categoria e NCM
+        class _Resp:
+            def __init__(self, payload):
+                self._b = json.dumps(payload).encode("utf-8")
+            def read(self, *_):
+                return self._b
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                return False
+
+        chamadas = []
+        def _abrir_si5(req, timeout=5):
+            chamadas.append((req.full_url, req.get_header("Authorization")))
+            return _Resp({"gtin": "7891000100103", "produto": "Leite Condensado Moça 395g", "marca": "Nestlé", "categoria": "ALIMENTOS", "ncm": "04029900"})
+
+        res = nfce.consultar_si5("7891000100103", "tok_si5_123", abrir=_abrir_si5)
+        self.assertEqual(res["fonte"], "SI5 Global")
+        self.assertIn("Nestlé", res["nome"])
+        self.assertEqual(res["categoria"], "c-despensa")
+        self.assertEqual(res["ncm"], "04029900")
+        self.assertEqual(chamadas[0][1], "Bearer tok_si5_123")
+
+        # integracoes PUT/GET/testar + cotas para CorrerIA
+        h_put = _H({"si5": {"key": "tok_si5_123"}})
+        S.r_integracoes_put(h_put, {})
+        self.assertEqual(h_put.code, 200)
+        self.assertTrue(h_put.data["si5"]["tem_chave"])
+
+        with mock.patch.object(nfce, "consultar_si5", return_value=res):
+            h_tst = _H({"servico": "si5"})
+            S.r_integracoes_testar(h_tst, {})
+        self.assertTrue(h_tst.data["ok"])
+        self.assertEqual(h_tst.data["cota"]["usadas"], 1)
+        self.assertEqual(h_tst.data["cota"]["restam"], 99)
+
+        import ferramentas as F
+        cot = json.loads(F._cotas(S))
+        si5_cot = [a for a in cot["apis"] if "SI5 Global" in a["nome"]]
+        self.assertEqual(len(si5_cot), 1)
+        self.assertEqual(si5_cot[0]["periodo"], "dia")
+        self.assertEqual(si5_cot[0]["usadas"], 1)
+
+        # apagar chave
+        h_del = _H({"si5": None})
+        S.r_integracoes_put(h_del, {})
+        self.assertFalse(h_del.data["si5"]["tem_chave"])
+
 
 if __name__ == "__main__":
     unittest.main()

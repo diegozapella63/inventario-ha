@@ -116,7 +116,9 @@ APIS_CACHE_FILE = os.path.join(DATA_DIR, "apis_cache.json")  # cota mensal de Go
 VISION_API = os.environ.get("INV_VISION_API", "https://vision.googleapis.com/v1/images:annotate")
 SERPAPI_API = os.environ.get("INV_SERPAPI", "https://serpapi.com/search.json")
 SERPAPI_CONTA = os.environ.get("INV_SERPAPI_CONTA", "https://serpapi.com/account")
+SI5_API = os.environ.get("INV_SI5_API", "https://global.si5.com.br/api").rstrip("/")
 VISION_LIMITE_MES = 1000
+SI5_LIMITE_DIA = 100
 APIS_LOCK = threading.Lock()
 APPS_FILE = os.path.join(DATA_DIR, "apps.json")  # os apps usados nos celulares, pelo sensor Último app usado (não entra no inventário)
 APPS_PC_FILE = os.path.join(DATA_DIR, "apps_pc.json")  # 1.176.0: os apps do computador, escritos pela pessoa ou lidos pela IA (não entra no inventário)
@@ -4102,6 +4104,66 @@ def segredos_gravar(d: dict) -> None:
 
 def _mes_atual() -> str:
     return news_today().isoformat()[:7]
+
+
+def _dia_atual() -> str:
+    return news_today().isoformat()[:10]
+
+
+def si5_chave() -> str | None:
+    s = segredos_ler().get("si5")
+    return str(s.get("key") or "").strip() or None if isinstance(s, dict) else None
+
+
+def si5_cota() -> dict | None:
+    d = (read_json(APIS_CACHE_FILE, {}) or {}).get("si5")
+    if not isinstance(d, dict) or d.get("dia") != _dia_atual():
+        return None
+    usadas = int(d.get("usadas") or 0)
+    return {"usadas": usadas, "limite": SI5_LIMITE_DIA, "restam": max(0, SI5_LIMITE_DIA - usadas)}
+
+
+def _si5_contar() -> dict:
+    dia = _dia_atual()
+    with APIS_LOCK:
+        tudo = read_json(APIS_CACHE_FILE, {}) or {}
+        atual = tudo.get("si5") if isinstance(tudo.get("si5"), dict) and tudo["si5"].get("dia") == dia else {"dia": dia, "usadas": 0}
+        atual["usadas"] = int(atual.get("usadas") or 0) + 1
+        tudo["si5"] = atual
+        write_json_atomic(APIS_CACHE_FILE, tudo)
+        return {"usadas": atual["usadas"], "limite": SI5_LIMITE_DIA, "restam": max(0, SI5_LIMITE_DIA - atual["usadas"])}
+
+
+def si5_estado() -> dict:
+    tem = bool(si5_chave())
+    cota = si5_cota() if tem else None
+    return dict({"tem_chave": tem}, **({"cota": cota} if cota else {}))
+
+
+def si5_consultar(ean: str) -> dict | None:
+    chave = si5_chave()
+    if not chave:
+        return None
+    c = si5_cota()
+    if c and c["restam"] <= 0:
+        return None
+    achado = nfce.consultar_si5(ean, chave, base_url=SI5_API)
+    _si5_contar()
+    return achado
+
+
+def testar_si5() -> dict:
+    chave = si5_chave()
+    if not chave:
+        return {"ok": False, "msg": "Falta a chave da SI5 Global."}
+    try:
+        achado = nfce.consultar_si5("7891000100103", chave, base_url=SI5_API, timeout=10)
+    except nfce.SI5Error as e:
+        return {"ok": False, "msg": e.msg}
+    c = _si5_contar()
+    ex = f" ({achado['nome']})" if isinstance(achado, dict) and achado.get("nome") else ""
+    msg = f"Pronta{ex}: {c['usadas']} de {c['limite']} consultas usadas hoje (restam {c['restam']})."
+    return {"ok": True, "msg": msg, "cota": c}
 
 
 def vision_chave() -> str | None:
@@ -8977,7 +9039,7 @@ def r_ai_ler_consumivel(h, query):
 
 
 def r_integracoes_get(h, query):
-    h.send_json({"vision": vision_estado(), "serpapi": serpapi_estado()})
+    h.send_json({"vision": vision_estado(), "serpapi": serpapi_estado(), "si5": si5_estado()})
 
 
 def r_integracoes_put(h, query):
@@ -9013,8 +9075,17 @@ def r_integracoes_put(h, query):
                 "fotos": bool(novo["fotos"]) if "fotos" in novo else atual.get("fotos", True),
                 "mercado": bool(novo["mercado"]) if "mercado" in novo else atual.get("mercado", True),
             }
+    if "si5" in dado:
+        novo = dado.get("si5")
+        if not novo:
+            seg.pop("si5", None)
+        else:
+            chave = re.sub(r"\s", "", str(novo.get("key") or ""))[:240]
+            if not chave:
+                raise ApiError(400, "Falta a chave da SI5 Global.")
+            seg["si5"] = {"key": chave}
     segredos_gravar(seg)
-    h.send_json({"ok": True, "vision": vision_estado(), "serpapi": serpapi_estado()})
+    h.send_json({"ok": True, "vision": vision_estado(), "serpapi": serpapi_estado(), "si5": si5_estado()})
 
 
 def r_integracoes_testar(h, query):
@@ -9024,6 +9095,8 @@ def r_integracoes_testar(h, query):
         h.send_json(testar_vision())
     elif serv == "serpapi":
         h.send_json(testar_serpapi())
+    elif serv == "si5":
+        h.send_json(testar_si5())
     else:
         raise ApiError(400, "Serviço inválido.")
 
@@ -10676,19 +10749,19 @@ def r_nfce_ler(h, query):
             nota = nfce.parse_conteudo(lido.get("html") or "", url=lido.get("url") or url_pref)
         except ValueError as e:
             raise ApiError(400, str(e)) from None
-    ean_achados = nfce.enriquecer_por_ean(nota["itens"], EAN_CACHE_FILE)
+    ean_achados = nfce.enriquecer_por_ean(nota["itens"], EAN_CACHE_FILE, si5_fn=si5_consultar if si5_chave() else None)
     nota["ean_achados"] = ean_achados
     h.send_json({"nota": nota})
 
 
 def r_nfce_identificar(h, query):
-    """Completa nomes abreviados de cupom fiscal usando EAN (grátis, Open Food/Beauty Facts) e, nos restantes, a IA."""
+    """Completa nomes abreviados de cupom fiscal usando código de barras (SI5 Global + Open Facts) e, nos restantes, a IA."""
     body = h.read_body() or {}
     itens_in = body.get("itens")
     if not isinstance(itens_in, list) or not itens_in:
         raise ApiError(400, "Nenhum item para identificar.")
     itens = [dict(x) for x in itens_in[:100] if isinstance(x, dict)]
-    ean_achados = nfce.enriquecer_por_ean(itens, EAN_CACHE_FILE)
+    ean_achados = nfce.enriquecer_por_ean(itens, EAN_CACHE_FILE, si5_fn=si5_consultar if si5_chave() else None)
     pendentes = [(i, it) for i, it in enumerate(itens) if not it.get("ean_achado") and str(it.get("nome_original") or it.get("nome") or "").strip()]
     ia_achados = 0
     if pendentes and ai_enabled():

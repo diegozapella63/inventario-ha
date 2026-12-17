@@ -85,9 +85,19 @@ URL_NOTA_RE = re.compile(r"(nfce|nfe|sefaz|sef\.|fazenda\.|sat\.sef|svrs|dfe\.|s
 EAN_FONTES = (
     ("Open Food Facts", "https://world.openfoodfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
     ("Open Beauty Facts", "https://world.openbeautyfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
+    ("Open Products Facts", "https://world.openproductsfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
+    ("Open Pet Food Facts", "https://world.openpetfoodfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
 )
+SI5_API = os.environ.get("INV_SI5_API", "https://global.si5.com.br/api").rstrip("/")
 EAN_CACHE_TTL = 90 * 86400  # 90 dias
 EAN_LOCK = threading.Lock()
+
+
+class SI5Error(Exception):
+    def __init__(self, status: int, msg: str):
+        super().__init__(msg)
+        self.status = status
+        self.msg = msg
 
 
 def ean_valido(cod) -> str:
@@ -621,10 +631,12 @@ def parse_conteudo(conteudo, url=""):
     return parse_html(txt, url=url)
 
 
-# ---------- Identificação gratuita por EAN/GTIN (Open Food Facts + Open Beauty Facts) ----------
+# ---------- Identificação por EAN/GTIN (SI5 Global + Open Food/Beauty/Products/Pet Facts) ----------
 def _categoria_off(tags, fonte):
     if fonte == "Open Beauty Facts":
         return "c-higiene"
+    if fonte == "Open Pet Food Facts":
+        return "c-pets"
     t = " ".join(str(x).lower() for x in (tags or []))
     if any(k in t for k in ("clean", "deterg", "limp", "laundry", "dish")):
         return "c-limpeza"
@@ -635,6 +647,75 @@ def _categoria_off(tags, fonte):
     if any(k in t for k in ("supplement", "vitamin", "medicine", "pharma")):
         return "c-farmacia"
     return "c-despensa"
+
+
+def _categoria_si5(cat, nome=""):
+    t = f"{cat or ''} {nome or ''}".lower()
+    if any(k in t for k in ("limpez", "deterg", "desinf", "amaciant", "sabão em pó", "sabao em po", "alvejant")):
+        return "c-limpeza"
+    if any(k in t for k in ("higien", "cosmet", "cosmét", "perfum", "shampoo", "xampu", "sabonet", "dental", "fralda")):
+        return "c-higiene"
+    if any(k in t for k in ("pet", "ração", "racao", "cães", "caes", "gatos", "animal")):
+        return "c-pets"
+    if any(k in t for k in ("farm", "medicam", "suplement", "vitamin", "saúde", "saude")):
+        return "c-farmacia"
+    return "c-despensa"
+
+
+def consultar_si5(ean, token, abrir=None, timeout=5, base_url=None):
+    """Consulta um código EAN/GTIN na API SI5 Global (Bearer token).
+    Devolve {nome, marca, quantidade, categoria, ncm, imagem_url, fonte} ou None (404).
+    Levanta SI5Error em erro de autenticação, cota ou conexão."""
+    cod = ean_valido(ean)
+    tok = str(token or "").strip()
+    if not cod or not tok:
+        return None
+    base = (base_url or SI5_API).rstrip("/")
+    url = f"{base}/produtos/{cod}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {tok}",
+            "Accept": "application/json",
+            "User-Agent": "InventarIA-HA/1.0",
+        },
+    )
+    fn = abrir or urllib.request.urlopen
+    try:
+        with fn(req, timeout=timeout) as r:
+            dado = json.loads(r.read(2_000_000).decode("utf-8", "replace") or "{}")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        if e.code in (401, 403):
+            raise SI5Error(e.code, "A SI5 Global recusou a chave. Confira em global.si5.com.br.") from e
+        if e.code == 429:
+            raise SI5Error(429, "O limite diário da SI5 Global foi atingido.") from e
+        raise SI5Error(e.code, f"A SI5 Global respondeu erro {e.code}.") from e
+    except (urllib.error.URLError, OSError, TimeoutError) as e:
+        raise SI5Error(502, "Não consegui falar com a SI5 Global agora.") from e
+    except ValueError as e:
+        raise SI5Error(502, "A SI5 Global devolveu uma resposta inválida.") from e
+    if isinstance(dado.get("data"), dict):
+        dado = dado["data"]
+    if not isinstance(dado, dict):
+        return None
+    nome = " ".join(str(dado.get("produto") or dado.get("descricao") or dado.get("nome") or "").split())
+    marca = " ".join(str(dado.get("marca") or "").split())[:60]
+    if not nome:
+        return None
+    if marca and marca.lower() not in nome.lower():
+        nome = f"{nome} {marca}"
+    nome = nome[:140]
+    return {
+        "nome": nome,
+        "marca": marca,
+        "quantidade": "",
+        "categoria": _categoria_si5(dado.get("categoria"), nome),
+        "ncm": re.sub(r"\D", "", str(dado.get("ncm") or ""))[:12],
+        "imagem_url": str(dado.get("imagem_url") or dado.get("imagem") or "").strip()[:400],
+        "fonte": "SI5 Global",
+    }
 
 
 def _montar_nome_ean(prod):
@@ -652,12 +733,19 @@ def _montar_nome_ean(prod):
     return " ".join(partes)[:140]
 
 
-def consultar_ean(ean, abrir=None, timeout=4):
-    """Consulta um código EAN/GTIN no Open Food Facts e Open Beauty Facts (grátis, sem chave).
+def consultar_ean(ean, abrir=None, timeout=4, si5_fn=None):
+    """Consulta um código EAN/GTIN (SI5 Global quando configurada + Open Food/Beauty/Products/Pet Facts).
     Devolve {nome, marca, quantidade, categoria, fonte} ou None."""
     cod = ean_valido(ean)
     if not cod:
         return None
+    if callable(si5_fn):
+        try:
+            achado = si5_fn(cod)
+            if isinstance(achado, dict) and achado.get("nome"):
+                return achado
+        except Exception:  # noqa: BLE001
+            pass
     fn = abrir or urllib.request.urlopen
     for fonte, modelo in EAN_FONTES:
         url = modelo.format(ean=cod)
@@ -711,10 +799,11 @@ def _gravar_cache(arq, d):
         pass
 
 
-def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=4):
-    """Completa o nome completo dos itens que possuem EAN válido usando Open Food Facts / Open Beauty Facts (com cache).
+def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=4, si5_fn=None):
+    """Completa o nome completo dos itens que possuem EAN válido usando SI5 Global (se configurada) e Open Facts (com cache).
     Devolve quantos itens foram identificados pelo EAN."""
     agora = time.time()
+    usa_si5 = callable(si5_fn)
     with EAN_LOCK:
         cache = _ler_cache(cache_arq)
     faltam = []
@@ -725,14 +814,15 @@ def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=4):
         it["ean"] = cod
         reg = cache.get(cod)
         if isinstance(reg, dict) and agora - float(reg.get("em") or 0) < EAN_CACHE_TTL:
-            continue
+            if reg.get("info") is not None or not usa_si5 or reg.get("si5"):
+                continue
         if cod not in faltam:
             faltam.append(cod)
 
     novos = {}
     if faltam:
         with ThreadPoolExecutor(max_workers=min(6, len(faltam))) as pool:
-            futs = {pool.submit(consultar_ean, cod, abrir, timeout): cod for cod in faltam[:40]}
+            futs = {pool.submit(consultar_ean, cod, abrir, timeout, si5_fn): cod for cod in faltam[:40]}
             for fut, cod in futs.items():
                 try:
                     novos[cod] = fut.result()
@@ -741,7 +831,7 @@ def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=4):
         with EAN_LOCK:
             cache = _ler_cache(cache_arq)
             for cod, info in novos.items():
-                cache[cod] = {"em": round(agora), "info": info}
+                cache[cod] = {"em": round(agora), "info": info, **({"si5": True} if usa_si5 else {})}
             _gravar_cache(cache_arq, cache)
 
     achados = 0

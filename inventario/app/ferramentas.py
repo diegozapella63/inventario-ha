@@ -1582,6 +1582,9 @@ def _cotas(srv) -> str:
             apis.append({"nome": "SerpApi", "periodo": "mes", "usadas": c.get("usadas", 0), "limite": c["mes"], "restam": c.get("restam", 0), "real": True})
         else:
             apis.append({"nome": "SerpApi", "periodo": "mes", "usadas": None, "limite": None, "restam": None, "real": True})
+    if srv.si5_chave():
+        c = srv.si5_cota() or {"usadas": 0, "limite": srv.SI5_LIMITE_DIA, "restam": srv.SI5_LIMITE_DIA}
+        apis.append({"nome": "SI5 Global (códigos de barras)", "periodo": "dia", "usadas": c["usadas"], "limite": c["limite"], "restam": c["restam"], "real": False})
     return _json({"app": "InventarIA", "apis": apis})
 
 

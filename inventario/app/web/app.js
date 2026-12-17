@@ -5253,6 +5253,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <p class="lead">Busca preços no Google Shopping e na Amazon, e fotos no Google Imagens. Até 250 buscas grátis por mês em <a class="site" href="https://serpapi.com/users/sign_up?plan=free" target="_blank" rel="noopener noreferrer">serpapi.com</a>.</p>
       <div data-slot="serpapi-panel"><p class="muted">Carregando…</p></div>
     </section>
+    <section class="panel" id="p-si5">
+      <h2>${secIc("scan")}SI5 Global (códigos de barras)</h2>
+      <p class="lead">Identifica produtos brasileiros pelo código de barras nas notas fiscais. Até 100 consultas grátis por dia em <a class="site" href="https://global.si5.com.br/" target="_blank" rel="noopener noreferrer">global.si5.com.br</a>.</p>
+      <div data-slot="si5-panel"><p class="muted">Carregando…</p></div>
+    </section>
     ${sensores.length ? `<section class="panel" id="p-sensors">
       <h2>${secIc("gauge")}Sensores no Home Assistant</h2>
       <ul class="opts"><li${sensorsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="sensors-h">${oti("gauge")}Criar sensores</b><span>O que o InventarIA acompanha aparece no Home Assistant, para usar em painéis e automações.</span></div>
@@ -6093,7 +6098,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // "tirar da tela de config, deve ir para gráficos, no mesmo padrão do correria"): barras iguais ao CorrerIA
   function cotasGraficoHtml(j) {
     if (!j) return "";
-    const vis = j.vision || {}, sp = j.serpapi || {}, rows = [];
+    const vis = j.vision || {}, sp = j.serpapi || {}, si5 = j.si5 || {}, rows = [];
     if (vis.tem_chave) {
       const c = vis.cota || { usadas: 0, limite: 1000, restam: 1000 };
       const u = Number(c.usadas) || 0, lim = Number(c.limite) || 1000, r = Number(c.restam != null ? c.restam : Math.max(0, lim - u));
@@ -6110,13 +6115,19 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         rows.push({ nome: "SerpApi (Google Shopping e Imagens)", val: "Ligado", pct: 0, sub: "Toque em Testar em Configurações › Integrações para ver o limite.", alerta: false });
       }
     }
+    if (si5.tem_chave) {
+      const c = si5.cota || { usadas: 0, limite: 100, restam: 100 };
+      const u = Number(c.usadas) || 0, lim = Number(c.limite) || 100, r = Number(c.restam != null ? c.restam : Math.max(0, lim - u));
+      const pct = Math.min(100, Math.round((u * 100) / Math.max(1, lim)));
+      rows.push({ nome: "SI5 Global (códigos de barras)", val: `${u.toLocaleString("pt-BR")}/${lim.toLocaleString("pt-BR")}`, pct, sub: `restam ${r.toLocaleString("pt-BR")} consultas hoje`, alerta: pct >= 80 || r === 0 });
+    }
     if (!rows.length) return "";
     rows.sort((a, b) => b.pct - a.pct);
     const nAl = rows.filter((x) => x.alerta).length;
     const resumo = nAl ? `${nAl} perto do limite` : `${rows.length} ${rows.length === 1 ? "integração configurada" : "integrações configuradas"}`;
     return `<section class="panel" id="g-cotas">
       <h2>${secIc("gauge")}Cotas das integrações</h2>
-      <p class="lead">${esc(resumo)} neste mês.</p>
+      <p class="lead">${esc(resumo)}.</p>
       <ul class="vis-bar">${rows.map((x) => `<li${x.alerta ? ' class="atrasado"' : ""}>
         <div class="vis-b-l"><span>${esc(x.nome)}</span><b>${esc(x.val)}</b></div>
         <span class="vis-b-t"><i style="width:${x.pct}%"></i></span>
@@ -6126,9 +6137,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   function renderExtApis(j) {
     const tinhaCotas = !!cotasGraficoHtml(extInteg);
-    extInteg = j || { vision: {}, serpapi: {} };
-    const vis = extInteg.vision || {}, sp = extInteg.serpapi || {};
-    S.apis = { vision: !!vis.tem_chave, serpapi_fotos: !!sp.tem_chave && sp.fotos !== false, serpapi_mercado: !!sp.tem_chave && sp.mercado !== false };
+    extInteg = j || { vision: {}, serpapi: {}, si5: {} };
+    const vis = extInteg.vision || {}, sp = extInteg.serpapi || {}, si5 = extInteg.si5 || {};
+    S.apis = { vision: !!vis.tem_chave, serpapi_fotos: !!sp.tem_chave && sp.fotos !== false, serpapi_mercado: !!sp.tem_chave && sp.mercado !== false, si5: !!si5.tem_chave };
     if (base.name === "charts") {
       const temAgora = !!cotasGraficoHtml(extInteg);
       const sec = $("#g-cotas");
@@ -6186,9 +6197,27 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         sk.addEventListener("blur", () => { if (!sk.value && sp.tem_chave) sk.value = OCULTO_CHAVE; });
       }
     }
+    const islot = $('#view [data-slot="si5-panel"]');
+    if (islot) {
+      const ic5 = si5.cota || (si5.tem_chave ? { usadas: 0, limite: 100, restam: 100 } : null);
+      const ist = PREVIEW ? "No Home Assistant, cole aqui a chave da SI5 Global."
+        : si5.tem_chave ? "Ligado · usado nas notas fiscais." : "Desligado.";
+      islot.innerHTML = `<p class="api-st${si5.tem_chave ? " ok" : ""}" id="si5-st">${esc(ist)}</p>
+        ${si5.tem_chave && ic5 ? faixaCotaApi("Usado hoje", ic5.usadas, ic5.limite, ic5.restam, "consultas") : ""}
+        <div class="field"><label for="si5-key">${oti("key")}Chave${si5.tem_chave ? ' <span class="api-badge">Guardada</span>' : ""}</label>
+          <input id="si5-key" class="input" type="password" autocomplete="off" spellcheck="false" value="${si5.tem_chave ? OCULTO_CHAVE : ""}" placeholder="${si5.tem_chave ? "" : "Cole aqui"}"></div>
+        <div class="api-acoes"><button type="button" class="btn primary" data-api-act="si5-save">${ic("check")}Salvar e testar</button>
+          <button type="button" class="btn" data-api-act="si5-test">${ic("refresh")}Testar</button>
+          ${si5.tem_chave ? `<button type="button" class="btn danger" data-api-act="si5-del">${ic("trash")}Apagar</button>` : ""}</div>`;
+      const ik = $("#si5-key", islot);
+      if (ik) {
+        ik.addEventListener("focus", () => { if (ik.value === OCULTO_CHAVE) ik.value = ""; });
+        ik.addEventListener("blur", () => { if (!ik.value && si5.tem_chave) ik.value = OCULTO_CHAVE; });
+      }
+    }
   }
   async function loadExtApis() {
-    if (PREVIEW) { renderExtApis({ vision: { tem_chave: false }, serpapi: { tem_chave: false, fotos: true, mercado: true } }); return; }
+    if (PREVIEW) { renderExtApis({ vision: { tem_chave: false }, serpapi: { tem_chave: false, fotos: true, mercado: true }, si5: { tem_chave: false } }); return; }
     try { renderExtApis(await API.get("api/integracoes")); } catch (e) { /* silencioso */ }
   }
   document.addEventListener("click", async (e) => {
@@ -6204,14 +6233,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         if (k !== OCULTO_CHAVE) renderExtApis(await API.put("api/integracoes", { vision: { key: k.replace(/\s/g, "") } }));
         setSt("#vis-st", "Testando com o Google Cloud Vision…");
         const r = await API.post("api/integracoes/testar", { servico: "vision" });
-        if (r.cota && extInteg) { extInteg.vision = { ...extInteg.vision, cota: r.cota }; renderCotasInteg(extInteg); }
+        if (r.cota && extInteg) { extInteg.vision = { ...extInteg.vision, cota: r.cota }; renderExtApis(extInteg); }
         setSt("#vis-st", r.msg || "Sem resposta.", !!r.ok);
       } catch (err) { setSt("#vis-st", err.message, false); }
     } else if (act === "vis-test") {
       setSt("#vis-st", "Testando com o Google Cloud Vision…");
       try {
         const r = await API.post("api/integracoes/testar", { servico: "vision" });
-        if (r.cota && extInteg) { extInteg.vision = { ...extInteg.vision, cota: r.cota }; renderCotasInteg(extInteg); }
+        if (r.cota && extInteg) { extInteg.vision = { ...extInteg.vision, cota: r.cota }; renderExtApis(extInteg); }
         setSt("#vis-st", r.msg || "Sem resposta.", !!r.ok);
       } catch (err) { setSt("#vis-st", err.message, false); }
     } else if (act === "vis-del") {
@@ -6224,18 +6253,38 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         if (k !== OCULTO_CHAVE) renderExtApis(await API.put("api/integracoes", { serpapi: { key: k.replace(/\s/g, "") } }));
         setSt("#serp-st", "Testando com o SerpApi…");
         const r = await API.post("api/integracoes/testar", { servico: "serpapi" });
-        if (r.cota && extInteg) { extInteg.serpapi = { ...extInteg.serpapi, cota: r.cota }; renderCotasInteg(extInteg); }
+        if (r.cota && extInteg) { extInteg.serpapi = { ...extInteg.serpapi, cota: r.cota }; renderExtApis(extInteg); }
         setSt("#serp-st", r.msg || "Sem resposta.", !!r.ok);
       } catch (err) { setSt("#serp-st", err.message, false); }
     } else if (act === "serp-test") {
       setSt("#serp-st", "Testando com o SerpApi…");
       try {
         const r = await API.post("api/integracoes/testar", { servico: "serpapi" });
-        if (r.cota && extInteg) { extInteg.serpapi = { ...extInteg.serpapi, cota: r.cota }; renderCotasInteg(extInteg); }
+        if (r.cota && extInteg) { extInteg.serpapi = { ...extInteg.serpapi, cota: r.cota }; renderExtApis(extInteg); }
         setSt("#serp-st", r.msg || "Sem resposta.", !!r.ok);
       } catch (err) { setSt("#serp-st", err.message, false); }
     } else if (act === "serp-del") {
       try { renderExtApis(await API.put("api/integracoes", { serpapi: null })); toast("Chave do SerpApi apagada."); }
+      catch (err) { toast(err.message); }
+    } else if (act === "si5-save") {
+      const k = ($("#si5-key")?.value || "").trim();
+      if (!k) { setSt("#si5-st", "Cole a chave da SI5 Global.", false); return; }
+      try {
+        if (k !== OCULTO_CHAVE) renderExtApis(await API.put("api/integracoes", { si5: { key: k.replace(/\s/g, "") } }));
+        setSt("#si5-st", "Testando com a SI5 Global…");
+        const r = await API.post("api/integracoes/testar", { servico: "si5" });
+        if (r.cota && extInteg) { extInteg.si5 = { ...extInteg.si5, cota: r.cota }; renderExtApis(extInteg); }
+        setSt("#si5-st", r.msg || "Sem resposta.", !!r.ok);
+      } catch (err) { setSt("#si5-st", err.message, false); }
+    } else if (act === "si5-test") {
+      setSt("#si5-st", "Testando com a SI5 Global…");
+      try {
+        const r = await API.post("api/integracoes/testar", { servico: "si5" });
+        if (r.cota && extInteg) { extInteg.si5 = { ...extInteg.si5, cota: r.cota }; renderExtApis(extInteg); }
+        setSt("#si5-st", r.msg || "Sem resposta.", !!r.ok);
+      } catch (err) { setSt("#si5-st", err.message, false); }
+    } else if (act === "si5-del") {
+      try { renderExtApis(await API.put("api/integracoes", { si5: null })); toast("Chave da SI5 Global apagada."); }
       catch (err) { toast(err.message); }
     }
   });
