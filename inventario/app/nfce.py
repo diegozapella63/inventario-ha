@@ -891,6 +891,36 @@ def _gravar_cache(arq, d):
         pass
 
 
+def aplicar_cache_ean(itens, cache_arq=None):
+    """Aplica nos itens apenas o que já existe na base local de EAN (sem fazer nenhuma consulta externa).
+    Devolve quantos itens foram preenchidos pela base local."""
+    if not cache_arq or not itens:
+        return 0
+    agora = time.time()
+    with EAN_LOCK:
+        cache = _ler_cache(cache_arq)
+    achados = 0
+    for it in itens:
+        if not isinstance(it, dict) or it.get("ean_achado") or it.get("ia_achado"):
+            continue
+        cod = ean_valido(it.get("ean") or it.get("codigo"))
+        if not cod:
+            continue
+        it["ean"] = cod
+        reg = cache.get(cod)
+        info = reg.get("info") if isinstance(reg, dict) and agora - float(reg.get("em") or 0) < EAN_CACHE_TTL else None
+        if isinstance(info, dict) and info.get("nome"):
+            it["nome"] = info["nome"]
+            it["ean_achado"] = True
+            it["ean_fonte"] = info.get("fonte") or "Open Food Facts"
+            if info.get("marca"):
+                it["marca"] = info["marca"]
+            if info.get("categoria") and it.get("destino") != "item":
+                it["cat"] = info["categoria"]
+            achados += 1
+    return achados
+
+
 def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=6, si5_fn=None):
     """Completa o nome completo dos itens que possuem EAN válido usando SI5 Global (se configurada) e Open Facts (com cache).
     Devolve quantos itens foram identificados pelo EAN."""

@@ -308,15 +308,29 @@ class TestNfceServidor(UnitBase):
         self.assertTrue(h_ab2.data["em_cache"])
         self.assertIn("lancado_gerencia", h_ab2.data["nota"])
 
-        h_id = _H({"itens": [{"nome": "BISC.RECH.OREO", "codigo": "1234", "ean": "", "destino": "consumivel"}]})
+        h_id = _H({"chave": "42261212345678000190650020000123451000123456", "indices": [1], "itens": [{"nome": "JARRA DE VIDRO 1L", "codigo": "20", "ean": "", "destino": "item"}]})
         with mock.patch.object(S, "ai_enabled", return_value=True), \
              mock.patch.object(S, "chat_entity", return_value="conversation.fake"), \
-             mock.patch.object(S, "ai_call_text", return_value='{"itens":[{"i":0,"nome":"Biscoito Recheado Oreo","cat":"c-despensa","destino":"consumivel"}]}'):
+             mock.patch.object(S, "ai_call_text", return_value='{"itens":[{"i":0,"nome":"Jarra de Vidro Temperado 1L","cat":"cozinha","destino":"item"}]}'):
             S.r_nfce_identificar(h_id, {})
         self.assertEqual(h_id.code, 200)
         self.assertEqual(h_id.data["ia_achados"], 1)
-        self.assertEqual(h_id.data["itens"][0]["nome"], "Biscoito Recheado Oreo")
+        self.assertEqual(h_id.data["itens"][0]["nome"], "Jarra de Vidro Temperado 1L")
         self.assertTrue(h_id.data["itens"][0]["ia_achado"])
+
+        # reabrir a nota do backup já traz o nome completado pela IA (sem precisar pesquisar de novo)
+        h_ab3 = _H({"url": "42261212345678000190650020000123451000123456"})
+        S.r_nfce_abrir(h_ab3, {})
+        self.assertEqual(h_ab3.data["nota"]["itens"][1]["nome"], "Jarra de Vidro Temperado 1L")
+        self.assertTrue(h_ab3.data["nota"]["itens"][1]["ia_achado"])
+
+        # se o EAN já estiver salvo no ean_cache.json local, aplicar_cache_ean já preenche sem rede
+        with open(S.EAN_CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump({"7891000100103": {"em": int(nfce.time.time()), "info": {"nome": "Café Torrado Especial 500g", "fonte": "Open Food Facts", "categoria": "c-despensa"}}}, f)
+        h_ab4 = _H({"url": "42261212345678000190650020000123451000123456"})
+        S.r_nfce_abrir(h_ab4, {})
+        self.assertEqual(h_ab4.data["nota"]["itens"][0]["nome"], "Café Torrado Especial 500g")
+        self.assertTrue(h_ab4.data["nota"]["itens"][0]["ean_achado"])
 
     def test_si5_global_e_open_products_pet_facts(self):
         # Open Products Facts e Open Pet Food Facts estao em EAN_FONTES

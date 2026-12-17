@@ -10762,6 +10762,7 @@ def _nfce_cache_ler(chave):
         if not isinstance(nota, dict) or not isinstance(nota.get("itens"), list) or not nota["itens"]:
             return None
         out = json.loads(json.dumps(nota, ensure_ascii=False))
+        nfce.aplicar_cache_ean(out.get("itens") or [], EAN_CACHE_FILE)
         if isinstance(reg.get("lancado_gerencia"), dict):
             out["lancado_gerencia"] = dict(reg["lancado_gerencia"])
         return out
@@ -10825,6 +10826,47 @@ def _nfce_cache_atualizar(chave, campos):
         reg = dados.get(ch) if isinstance(dados.get(ch), dict) else {"em": int(time.time()), "nota": {}}
         reg.update(campos)
         dados[ch] = reg
+        try:
+            os.makedirs(os.path.dirname(NFCE_CACHE_FILE), exist_ok=True)
+            tmp = f"{NFCE_CACHE_FILE}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(dados, f, ensure_ascii=False)
+            os.replace(tmp, NFCE_CACHE_FILE)
+        except OSError:
+            pass
+
+
+def _nfce_cache_mesclar_itens(chave, indices, itens_novos):
+    """Persiste no backup da nota os nomes, destinos, categorias e flags EAN/IA já identificados."""
+    ch = re.sub(r"\D", "", str(chave or ""))
+    if len(ch) != 44 or not isinstance(itens_novos, list) or not itens_novos:
+        return
+    with _NFCE_CACHE_LOCK:
+        try:
+            with open(NFCE_CACHE_FILE, encoding="utf-8") as f:
+                dados = json.load(f)
+        except (OSError, ValueError):
+            return
+        if not isinstance(dados, dict) or not isinstance(dados.get(ch), dict):
+            return
+        nota = dados[ch].get("nota")
+        lista = nota.get("itens") if isinstance(nota, dict) and isinstance(nota.get("itens"), list) else None
+        if not lista:
+            return
+        mudou = False
+        for pos, it in enumerate(itens_novos):
+            if not isinstance(it, dict):
+                continue
+            orig_idx = indices[pos] if isinstance(indices, list) and pos < len(indices) and isinstance(indices[pos], int) else pos
+            if not (0 <= orig_idx < len(lista)) or not isinstance(lista[orig_idx], dict):
+                continue
+            alvo = lista[orig_idx]
+            for k in ("nome", "ean", "ean_achado", "ean_fonte", "ia_achado", "cat", "destino", "marca"):
+                if k in it and it[k] not in (None, ""):
+                    alvo[k] = it[k]
+                    mudou = True
+        if not mudou:
+            return
         try:
             os.makedirs(os.path.dirname(NFCE_CACHE_FILE), exist_ok=True)
             tmp = f"{NFCE_CACHE_FILE}.{os.getpid()}.tmp"
@@ -10920,7 +10962,7 @@ def r_nfce_ler(h, query):
             nota = nfce.parse_conteudo(lido.get("html") or "", url=lido.get("url") or url_pref)
         except ValueError as e:
             raise ApiError(400, str(e)) from None
-    nota["ean_achados"] = 0
+    nota["ean_achados"] = nfce.aplicar_cache_ean(nota["itens"], EAN_CACHE_FILE)
     lanc = _nfce_cache_gravar(nota)
     if lanc:
         nota["lancado_gerencia"] = lanc
@@ -10979,6 +11021,9 @@ def r_nfce_identificar(h, query):
             cat = str(row.get("cat") or "").strip()
             if (itens[idx].get("destino") == "item" and cat in valid_i) or (itens[idx].get("destino") != "item" and cat in valid_c):
                 itens[idx]["cat"] = cat
+    chave_n = re.sub(r"\D", "", str(body.get("chave") or ""))
+    if len(chave_n) == 44:
+        _nfce_cache_mesclar_itens(chave_n, body.get("indices"), itens)
     h.send_json({"itens": itens, "ean_achados": ean_achados, "ia_achados": ia_achados})
 
 

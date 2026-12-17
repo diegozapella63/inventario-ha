@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.201.1
+
+- **Nota fiscal (reaproveitamento imediato da base local de EAN e IA)**:
+  - Ao ler ou reabrir uma nota, os produtos cujo EAN **já existe na sua base local** (`ean_cache.json`) já vêm preenchidos automaticamente — sem fazer nenhuma consulta externa nem gastar cota.
+  - Ao clicar em **Completar nomes (EAN / IA)**, os resultados (tanto EAN quanto IA) passam a ficar salvos também no backup daquela nota (`nfce_cache.json`), então fechar e reabrir depois traz tudo já preenchido sem pesquisar de novo.
+
 ## 1.201.0
 
 - **Nota fiscal › Pendentes de lançamento**: a tela inicial agora lista as notas já salvas no backup interno que ainda faltam lançar no InventarIA — basta tocar para abrir direto na revisão (sem reconsultar a SEFAZ) ou clicar no `×` para dispensar; removido o texto de instrução redundante do topo.

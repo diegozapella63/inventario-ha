@@ -10654,7 +10654,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (!idxs.length) { st.erro = "Marque pelo menos um item pendente para completar."; pintar(); return; }
       st.erro = ""; st.info = ""; st.ocupado = "Identificando nomes completos…"; pintar();
       try {
-        const r = await API.post("api/nfce/identificar", { itens: idxs.map((i) => st.itens[i]) });
+        const r = await API.post("api/nfce/identificar", {
+          chave: (st.nota && st.nota.chave) || st.chave || "",
+          indices: idxs,
+          itens: idxs.map((i) => st.itens[i]),
+        });
         if (Array.isArray(r.itens)) {
           idxs.forEach((origIdx, pos) => {
             const ret = r.itens[pos], it = st.itens[origIdx];
