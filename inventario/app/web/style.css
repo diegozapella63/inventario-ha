@@ -553,10 +553,42 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
 .uso-tile .v { font: 700 30px/1.05 var(--font-c); color: var(--ink); }
 .uso-tile .s { font-size: 12.5px; line-height: 1.3; color: var(--muted); }
 .uso-tile .s.alerta { color: var(--danger); font-weight: 600; }
-.cotas-tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin-bottom: 0; }
 .api-st { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
 .api-st.ok { color: var(--ok, #1a7f37); font-weight: 600; }
 .api-st.bad { color: var(--danger); font-weight: 600; }
+/* 1.197.0: faixa colorida de cota (igual ao CorrerIA) e cartão Cotas das integrações nos Gráficos */
+.api-cota { --c: var(--ok, #1a7f37); display: grid; gap: 8px; margin: 0 0 14px; padding: 11px 13px; border-radius: 12px;
+  background: color-mix(in srgb, var(--c) 11%, var(--paper)); border: 1px solid color-mix(in srgb, var(--c) 32%, var(--line)); }
+.api-cota.aviso { --c: var(--warn, #c27803); }
+.api-cota.erro { --c: var(--danger); }
+.api-cota-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; }
+.api-cota-k { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--c); }
+.api-cota-v { font: 700 17px/1.15 var(--font-c); color: var(--ink); font-variant-numeric: tabular-nums; }
+.api-cota-r { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--c); font-variant-numeric: tabular-nums; }
+.api-cota-bar { height: 7px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--c) 18%, transparent); }
+.api-cota-bar i { display: block; height: 100%; border-radius: 999px; background: var(--c); min-width: 0; transition: width .2s; }
+.api-badge { display: inline-flex; align-items: center; margin-left: 6px; padding: 2px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; background: var(--tag-soft); color: var(--tag-text); }
+.api-sub { margin-top: 14px; }
+.api-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 14px; }
+.api-acoes > .btn { width: 100%; height: 48px; justify-content: center; font-size: 15px; padding: 0 12px; }
+.api-acoes > .btn.danger { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+@media (min-width: 1000px) {
+  .api-acoes { display: flex; justify-content: flex-end; gap: 10px; }
+  .api-acoes > .btn { width: auto; min-width: 138px; padding: 0 18px; }
+}
+.vis-bar { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 12px; }
+.vis-bar li { display: grid; gap: 4px; min-width: 0; }
+.vis-b-l { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.vis-b-l > span { overflow-wrap: anywhere; font-weight: 500; }
+.vis-b-l b { flex: none; font: 700 18px/1.1 var(--font-c); font-variant-numeric: tabular-nums; }
+.vis-bar small { color: var(--muted); font-size: 13.5px; }
+.vis-b-t { position: relative; display: block; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; }
+.vis-b-t i { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
+.vis-bar li.atrasado .vis-b-l b { color: var(--danger); }
+.vis-bar li.atrasado .vis-b-t i { background: var(--danger); }
+.nfce-chave-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0; }
+.nfce-chave-row code { flex: 1 1 220px; padding: 6px 10px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); font-size: 12.5px; word-break: break-all; }
 .uso-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; align-items: end; height: 118px; padding-top: 6px; border-bottom: 1px solid var(--line); }
 .uso-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .uso-bar i { display: block; width: 100%; max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--bar-muted); transition: background 0.15s; }

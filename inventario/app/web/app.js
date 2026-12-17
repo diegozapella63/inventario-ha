@@ -1372,6 +1372,7 @@ function recusar(campo, win = window) {
       box?.focus({ preventScroll: true });
     }
     if (base.name === "data") loadDataPanels();
+    if (base.name === "charts") loadExtApis();
     if (base.name === "news") loadPesq();
     if (base.name === "charts" || base.name === "report") drawArea();
     if (base.name === "charts" || base.name === "report") mosaico();
@@ -3867,20 +3868,17 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <h2>${secIc("wallet")}Onde está o valor</h2>
       <div class="valor-partes mosaico">${ondeValor(c, "g", true)}</div>
     </section>`;
+    const cotasH = cotasGraficoHtml(extInteg);
+    if (cotasH) C.cotas = cotasH;
     return `<div class="mscreen charts">
     ${dobrar}
     ${cartoesGraficos(C, nomes)}
     </div>`;
   }
-  /* 1.187.0 (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na aba lá embaixo num botão
-     ordem dos cards»; «Tem que ficar na aba no botão lá debaixo»; «No resolvia também opção de inativar um card»; «E em todos
-     os apps onde fizemos a ordem dos cards também deve ter o botão voltar ao original, o mesmo do resolvia»): a Ordem dos
-     cartões do ResolvIA 2.165.3 (o _renderOrderSheet) e do GerencIA 1.172.0. Os cartões na ordem de sempre, com o ícone e o
-     nome da linha da janela; a ordem e os escondidos ficam nos ajustes do servidor (graficos_ordem, graficos_ocultos), os
-     mesmos em todo aparelho. As contas são as do graficos.py (cartoes_graficos, ordem_graficos, graficos_a_mostrar). */
   const GRAF_CARTOES = [["kpis", "gauge", "Resumo"], ["acaba", "hourglass", "O que acaba e quando"], ["garantias", "receipt", "Garantias vencendo"],
     ["valiosos", "image", "Valiosos sem foto"], ["deprec", "clock", "Depreciação dos bens"],
-    ["time", "history", "Patrimônio mês a mês"], ["valor", "wallet", "Onde está o valor"]];
+    ["time", "history", "Patrimônio mês a mês"], ["valor", "wallet", "Onde está o valor"],
+    ["cotas", "gauge", "Cotas das integrações"]];
   const GRAF_IDS = GRAF_CARTOES.map((x) => x[0]);
   // 1.193.0: os cartões do Agora que mudam de ordem (o alto, com o Procurar e o Resumo, fica em cima); AGORA_VISTOS: os que a
   // tela tem agora, escondidos também (as linhas da janela)
@@ -5245,11 +5243,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <p class="lead">A IA do CorrerIA procura na internet e mostra as fontes.</p>
       <div data-slot="busca-panel">${buscaPanel()}</div>
     </section>` : ""}
-    <section class="panel" id="p-cotas" hidden>
-      <h2>${secIc("bars")}Cotas das integrações</h2>
-      <p class="lead">Quanto já foi usado neste mês nas integrações externas.</p>
-      <div data-slot="cotas-panel"></div>
-    </section>
     <section class="panel" id="p-vision">
       <h2>${secIc("scan")}Google Cloud Vision</h2>
       <p class="lead">Ajuda a IA a reconhecer marca e modelo nas fotos (ou identifica sozinho se a IA estiver desligada). Até 1.000 fotos grátis por mês em <a class="site" href="https://console.cloud.google.com/apis/library/vision.googleapis.com" target="_blank" rel="noopener noreferrer">console.cloud.google.com</a>.</p>
@@ -6086,38 +6079,81 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   const OCULTO_CHAVE = "••••••••••••••••";
   let extInteg = null;
-  function renderCotasInteg(j) {
-    const sec = $("#p-cotas"), slot = sec && $('[data-slot="cotas-panel"]', sec);
-    if (!sec || !slot) return;
-    const vis = (j && j.vision) || {}, sp = (j && j.serpapi) || {};
-    const tiles = [];
+  function faixaCotaApi(rot, usadas, limite, restam, unid) {
+    const u = Math.max(0, Number(usadas) || 0), lim = Math.max(1, Number(limite) || 1);
+    const r = Math.max(0, Number(restam != null ? restam : lim - u) || 0);
+    const pct = Math.min(100, Math.round((u * 100) / lim));
+    const cls = pct >= 90 || r === 0 ? " erro" : pct >= 70 ? " aviso" : "";
+    return `<div class="api-cota${cls}">
+      <div class="api-cota-top"><span class="api-cota-k">${esc(rot)}</span><b class="api-cota-v">${u.toLocaleString("pt-BR")} de ${lim.toLocaleString("pt-BR")} ${esc(unid)}</b><span class="api-cota-r">restam ${r.toLocaleString("pt-BR")}</span></div>
+      <div class="api-cota-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
+    </div>`;
+  }
+  // 1.197.0 (o dono: "no inventaria ter nos graficos as cotas de integrações das integrações do inventaria";
+  // "tirar da tela de config, deve ir para gráficos, no mesmo padrão do correria"): barras iguais ao CorrerIA
+  function cotasGraficoHtml(j) {
+    if (!j) return "";
+    const vis = j.vision || {}, sp = j.serpapi || {}, rows = [];
     if (vis.tem_chave) {
       const c = vis.cota || { usadas: 0, limite: 1000, restam: 1000 };
-      tiles.push({ k: "Google Vision", v: `${c.usadas}/${c.limite}`, s: `restam ${c.restam} fotos no mês`, al: c.restam <= 50 });
+      const u = Number(c.usadas) || 0, lim = Number(c.limite) || 1000, r = Number(c.restam != null ? c.restam : Math.max(0, lim - u));
+      const pct = Math.min(100, Math.round((u * 100) / Math.max(1, lim)));
+      rows.push({ nome: "Google Cloud Vision", val: `${u.toLocaleString("pt-BR")}/${lim.toLocaleString("pt-BR")}`, pct, sub: `restam ${r.toLocaleString("pt-BR")} fotos no mês`, alerta: pct >= 80 || r === 0 });
     }
     if (sp.tem_chave) {
       const c = sp.cota;
-      tiles.push(c && c.mes
-        ? { k: "SerpApi", v: `${c.usadas || 0}/${c.mes}`, s: `restam ${c.restam} buscas no mês`, al: c.restam <= 20 }
-        : { k: "SerpApi", v: "Ligado", s: "toque em Testar para ver o saldo", al: false });
+      if (c && c.mes) {
+        const u = Number(c.usadas) || 0, lim = Number(c.mes) || 250, r = Number(c.restam != null ? c.restam : Math.max(0, lim - u));
+        const pct = Math.min(100, Math.round((u * 100) / Math.max(1, lim)));
+        rows.push({ nome: "SerpApi (Google Shopping e Imagens)", val: `${u.toLocaleString("pt-BR")}/${lim.toLocaleString("pt-BR")}`, pct, sub: `restam ${r.toLocaleString("pt-BR")} buscas no mês`, alerta: pct >= 80 || r === 0 });
+      } else {
+        rows.push({ nome: "SerpApi (Google Shopping e Imagens)", val: "Ligado", pct: 0, sub: "toque em Testar em Configurações › Integrações para ver o saldo", alerta: false });
+      }
     }
-    sec.hidden = !tiles.length;
-    slot.innerHTML = tiles.length ? `<div class="uso-tiles cotas-tiles">${tiles.map((t) => `<div class="uso-tile din"><span class="k">${esc(t.k)}</span><span class="v">${esc(t.v)}</span><span class="s${t.al ? " alerta" : ""}">${esc(t.s)}</span></div>`).join("")}</div>` : "";
+    if (!rows.length) return "";
+    rows.sort((a, b) => b.pct - a.pct);
+    const nAl = rows.filter((x) => x.alerta).length;
+    const resumo = nAl ? `${nAl} perto do limite` : `${rows.length} ${rows.length === 1 ? "integração configurada" : "integrações configuradas"}`;
+    return `<section class="panel" id="g-cotas">
+      <h2>${secIc("gauge")}Cotas das integrações</h2>
+      <p class="lead">${esc(resumo)} neste mês.</p>
+      <ul class="vis-bar">${rows.map((x) => `<li${x.alerta ? ' class="atrasado"' : ""}>
+        <div class="vis-b-l"><span>${esc(x.nome)}</span><b>${esc(x.val)}</b></div>
+        <span class="vis-b-t"><i style="width:${x.pct}%"></i></span>
+        <small>${esc(x.sub)}</small>
+      </li>`).join("")}</ul>
+    </section>`;
   }
   function renderExtApis(j) {
+    const tinhaCotas = !!cotasGraficoHtml(extInteg);
     extInteg = j || { vision: {}, serpapi: {} };
     const vis = extInteg.vision || {}, sp = extInteg.serpapi || {};
     S.apis = { vision: !!vis.tem_chave, serpapi_fotos: !!sp.tem_chave && sp.fotos !== false, serpapi_mercado: !!sp.tem_chave && sp.mercado !== false };
-    renderCotasInteg(extInteg);
+    if (base.name === "charts") {
+      const temAgora = !!cotasGraficoHtml(extInteg);
+      const sec = $("#g-cotas");
+      if (temAgora !== tinhaCotas || (temAgora && !sec)) { renderView(false); return; }
+      if (sec && temAgora) {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = cotasGraficoHtml(extInteg);
+        if (tmp.firstElementChild) {
+          const fechado = sec.classList.contains("fechada");
+          sec.replaceWith(tmp.firstElementChild);
+          foldPanels();
+          if (fechado) $("#g-cotas")?.classList.add("fechada");
+        }
+      }
+    }
     const vslot = $('#view [data-slot="vision-panel"]');
     if (vslot) {
-      const vc = vis.cota;
+      const vc = vis.cota || (vis.tem_chave ? { usadas: 0, limite: 1000, restam: 1000 } : null);
       const vst = PREVIEW ? "No Home Assistant, cole aqui a chave do Google Cloud Vision."
-        : vis.tem_chave ? `Ligado.${vc ? ` Usado neste mês: ${vc.usadas} de ${vc.limite} fotos (restam ${vc.restam}).` : ""}` : "Desligado.";
+        : vis.tem_chave ? "Ligado · usado como pista para a IA nas fotos." : "Desligado.";
       vslot.innerHTML = `<p class="api-st${vis.tem_chave ? " ok" : ""}" id="vis-st">${esc(vst)}</p>
-        <div class="field"><label for="vis-key">${oti("key")}Chave${vis.tem_chave ? ' <span class="badge">Guardada</span>' : ""}</label>
+        ${vis.tem_chave && vc ? faixaCotaApi("Usado neste mês", vc.usadas, vc.limite, vc.restam, "fotos") : ""}
+        <div class="field"><label for="vis-key">${oti("key")}Chave${vis.tem_chave ? ' <span class="api-badge">Guardada</span>' : ""}</label>
           <input id="vis-key" class="input" type="password" autocomplete="off" spellcheck="false" value="${vis.tem_chave ? OCULTO_CHAVE : ""}" placeholder="${vis.tem_chave ? "" : "Cole aqui"}"></div>
-        <div class="sec-acao dois"><button type="button" class="btn primary" data-api-act="vis-save">${ic("check")}Salvar e testar</button>
+        <div class="api-acoes"><button type="button" class="btn primary" data-api-act="vis-save">${ic("check")}Salvar e testar</button>
           <button type="button" class="btn" data-api-act="vis-test">${ic("refresh")}Testar</button>
           ${vis.tem_chave ? `<button type="button" class="btn danger" data-api-act="vis-del">${ic("trash")}Apagar</button>` : ""}</div>`;
       const vk = $("#vis-key", vslot);
@@ -6130,17 +6166,18 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (sslot) {
       const sc = sp.cota, ft = sp.fotos !== false, mc = sp.mercado !== false;
       const sst = PREVIEW ? "No Home Assistant, cole aqui a chave do SerpApi."
-        : sp.tem_chave ? `Ligado (${ft && mc ? "Fotos e Preço de mercado" : ft ? "Fotos" : mc ? "Preço de mercado" : "nenhuma opção ligada"}).${sc && sc.mes ? ` Usado neste mês: ${sc.usadas || 0} de ${sc.mes} buscas (restam ${sc.restam}).` : ""}` : "Desligado.";
+        : sp.tem_chave ? `Ligado (${ft && mc ? "Preço de mercado e Fotos" : mc ? "Preço de mercado" : ft ? "Fotos" : "nenhuma opção ligada"}).` : "Desligado.";
       sslot.innerHTML = `<p class="api-st${sp.tem_chave && (ft || mc) ? " ok" : ""}" id="serp-st">${esc(sst)}</p>
-        <div class="field"><label for="serp-key">${oti("key")}Chave${sp.tem_chave ? ' <span class="badge">Guardada</span>' : ""}</label>
+        ${sp.tem_chave && sc && sc.mes ? faixaCotaApi("Usado neste mês", sc.usadas || 0, sc.mes, sc.restam, "buscas") : ""}
+        <div class="field"><label for="serp-key">${oti("key")}Chave${sp.tem_chave ? ' <span class="api-badge">Guardada</span>' : ""}</label>
           <input id="serp-key" class="input" type="password" autocomplete="off" spellcheck="false" value="${sp.tem_chave ? OCULTO_CHAVE : ""}" placeholder="${sp.tem_chave ? "" : "Cole aqui"}"></div>
-        ${sp.tem_chave ? `<div class="sub-op"><div class="sub-box"><p class="sub-tit">Onde o SerpApi é usado no InventarIA</p><ul class="opts">
-          <li><div class="ot"><b id="serp-mc-h">${oti("wallet")}Preço de mercado (usados)</b><span>Usa o Google Shopping Brasil e a Amazon em <b>Pesquisas da IA › Preço de mercado</b>, na ficha do item e em <b>Pôr à venda</b>. Desligado, pesquisa pela IA.</span></div>
+        ${sp.tem_chave ? `<div class="sub-box api-sub"><p class="sub-tit">Onde o SerpApi é usado no InventarIA</p><ul class="opts">
+          <li><div class="ot"><b id="serp-mc-h">${oti("wallet")}Preço de mercado (usados)</b><span>Usa o Google Shopping Brasil e a Amazon em Pesquisas da IA › Preço de mercado, na ficha do item e em Pôr à venda. Desligado, pesquisa pela IA.</span></div>
             <div class="oa">${switchHtml("serp-mercado", mc, "serp-mc-h")}</div></li>
-          <li><div class="ot"><b id="serp-ft-h">${oti("photo")}Fotos da internet</b><span>Usa o Google Imagens ao buscar fotos na ficha do item. Desligado, busca direto nos sites.</span></div>
+          <li><div class="ot"><b id="serp-ft-h">${oti("image")}Fotos da internet</b><span>Usa o Google Imagens ao buscar fotos na ficha do item. Desligado, busca direto nos sites.</span></div>
             <div class="oa">${switchHtml("serp-fotos", ft, "serp-ft-h")}</div></li>
-        </ul></div></div>` : ""}
-        <div class="sec-acao dois"><button type="button" class="btn primary" data-api-act="serp-save">${ic("check")}Salvar e testar</button>
+        </ul></div>` : ""}
+        <div class="api-acoes"><button type="button" class="btn primary" data-api-act="serp-save">${ic("check")}Salvar e testar</button>
           <button type="button" class="btn" data-api-act="serp-test">${ic("refresh")}Testar</button>
           ${sp.tem_chave ? `<button type="button" class="btn danger" data-api-act="serp-del">${ic("trash")}Apagar</button>` : ""}</div>`;
       const sk = $("#serp-key", sslot);
@@ -9553,7 +9590,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       itensOn() && voiceReady() && ["voice", "mic", "Falar os itens", `Diga o que tem e quanto vale; ${voiceSplit(st)}`],
       bensOn() && base.name !== "rooms" && !rid && ["bem", "home", "Adicionar bem", "Casa, terreno, carro: o que fica fora de casa"], // por último: o que não é item da casa; nos cômodos, só itens
       consOn() && base.name !== "rooms" && !rid && ["cons", "drop", "Adicionar consumível", "Pasta térmica, creme, pilhas: o que se gasta"],
-      (consOn() || (itensOn() && (aiOn() || bensOn()))) && base.name !== "rooms" && !rid && ["cupom", "receipt", "Cupom fiscal (NFC-e)", "Leia o QR Code, abra no Chrome virtual ou importe o XML/HTML"],
+      (consOn() || (itensOn() && (aiOn() || bensOn()))) && base.name !== "rooms" && !rid && ["cupom", "receipt", "Nota fiscal (NF-e / NFC-e)", "Leia o QR Code ou código de barras, abra no Chrome virtual ou importe o XML/HTML"],
     ].filter(Boolean);
     if (opts.length === 1) { openEditor({ room: { item: rid, bem: bensId(), cons: consId() }[opts[0][0]], cat: opts[0][0] === "item" ? cat : "" }); return; } // uma opção só: direto nela, sem um menu de uma linha
     const entry = openDialog({
@@ -10333,7 +10370,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   // ------------------------------------------------------------------ 1.196.0: Cupom fiscal (NFC-e / NF-e)
   function openCupomFiscal(opts = {}) {
     const st = {
-      passo: "inicio", url: "", ocupado: "", erro: "", info: "",
+      passo: "inicio", url: "", chave: "", modelo: "", ocupado: "", erro: "", info: "",
       chrome: { disponivel: false, ligado: false, pronto: false, tela: "" },
       iaOn: aiOn(), comodos: D.rooms.map((r) => ({ id: r.id, name: r.name })),
       nota: null, itens: [], room: opts.room || (D.rooms[0] ? D.rooms[0].id : ""),
@@ -10350,8 +10387,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (st.chromeObs) { st.chromeObs.disconnect(); st.chromeObs = null; }
     };
     const entry = openDialog({
-      cls: "modal wide nfce-modal", label: "Cupom fiscal (NFC-e)",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("receipt", "Cupom fiscal (NFC-e)")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+      cls: "modal wide nfce-modal", label: "Nota fiscal (NF-e / NFC-e)",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("receipt", "Nota fiscal (NF-e / NFC-e)")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b nfce-corpo"></div></div>`,
       onClose: () => { pararQr(); pararChrome(); },
     });
@@ -10412,6 +10449,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       try {
         const r = await API.post("api/nfce/abrir", { url: txt });
         st.ocupado = "";
+        st.chave = r.chave || st.chave;
+        st.modelo = r.modelo || st.modelo;
         st.chrome = { ...st.chrome, ...(r.chrome || {}), tela: r.tela || st.chrome.tela };
         st.passo = "chrome";
         if (r.aguardando) { st.pendenteUrl = r.url || txt; ligarChrome(); }
@@ -10423,13 +10462,15 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const iniciarQr = async () => {
       st.erro = ""; st.info = "";
       if (typeof BarcodeDetector !== "function" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        st.erro = "Este navegador não suporta leitura de QR Code pela câmera. Leia pela câmera do celular e cole o link aqui.";
+        st.erro = "Este navegador não suporta leitura pela câmera. Leia pela câmera do celular e cole o link ou os 44 dígitos aqui.";
         pintar(); return;
       }
       try {
         st.qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
         st.qrAtivo = true; pintar();
-        const det = new BarcodeDetector({ formats: ["qr_code"] });
+        let det;
+        try { det = new BarcodeDetector({ formats: ["qr_code", "code_128", "itf"] }); }
+        catch (_) { det = new BarcodeDetector({ formats: ["qr_code"] }); }
         const ler = async () => {
           if (!st.qrAtivo) return;
           const vid = $("#nfce-qr-vid", entry.dlg);
@@ -10522,6 +10563,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const r = await API.post("api/nfce/salvar", {
           emitente: (st.nota && st.nota.emitente) || "",
           data: (st.nota && st.nota.data) || "",
+          modelo: (st.nota && st.nota.modelo) || st.modelo || "",
           room: st.room,
           itens: sel.map((i) => ({ nome: i.nome.trim(), qtd: i.qtd, un: i.un, valor: i.valor, destino: i.destino, ean: i.ean, cat: i.cat })),
         });
@@ -10545,11 +10587,15 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
 
       if (st.passo === "chrome") {
         let wrap = $(".nfce-chrome-wrap", corpo);
+        const ehNfe = st.modelo === "55";
         if (!wrap) {
           corpo.innerHTML = `<div class="nfce-chrome-topo">
-              <p class="help">Resolva a verificação no Chrome virtual (se a SEFAZ pedir) e, quando os itens aparecerem, toque em <b>Ler cupom aberto</b>. Dica: em SC você também pode baixar o XML no fim da nota e importar para ler os códigos EAN.</p>
+              <p class="help">${ehNfe
+                ? "Cole a chave no portal da NF-e, resolva o captcha, abra a aba <b>Produtos e Serviços</b> e toque em <b>Ler nota aberta</b> (ou importe o XML da NF-e)."
+                : "Resolva a verificação no Chrome virtual (se a SEFAZ pedir) e, quando os itens aparecerem, toque em <b>Ler nota aberta</b>. Dica: você também pode baixar o XML e importar para ler os códigos EAN."}</p>
+              ${st.chave ? `<div class="nfce-chave-row"><code>${esc(st.chave)}</code><button type="button" class="btn sm" data-nfce="copiar-chave">${ic("copy", "sm")}Copiar chave</button></div>` : ""}
               <div class="nfce-acoes-topo">
-                <button type="button" class="btn pri" data-nfce="ler-chrome">${ic("check", "sm")}Ler cupom aberto</button>
+                <button type="button" class="btn pri" data-nfce="ler-chrome">${ic("check", "sm")}Ler nota aberta</button>
                 <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Voltar</button>
               </div>
               <div class="nfce-msg"></div>
@@ -10592,14 +10638,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       pararChrome();
       if (st.passo === "inicio") {
         corpo.innerHTML = `${errH}${infoH}
-          <p class="help">Leia o QR Code, cole o link da SEFAZ para abrir no <b>Chrome virtual</b> ou importe o arquivo <b>XML / HTML</b> da nota. Quando a nota tem código <b>EAN</b> (como no XML), o nome completo do produto é identificado automaticamente.</p>
+          <p class="help">Leia o <b>QR Code</b> (NFC-e) ou o <b>código de barras</b> (DANFE da NF-e), cole o link ou a chave de 44 dígitos para abrir no <b>Chrome virtual</b>, ou importe o arquivo <b>XML / HTML</b> da nota. Com código <b>EAN</b>, o nome completo do produto é preenchido automaticamente.</p>
           ${st.qrAtivo ? `<div class="nfce-qr-box"><video id="nfce-qr-vid" playsinline muted autoplay></video>
             <button type="button" class="btn" data-nfce="qr-parar">${ic("close", "sm")}Fechar câmera</button></div>` : ""}
-          <div class="field"><label for="nfce-url">Link do QR Code ou chave de 44 dígitos</label>
-            <input id="nfce-url" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="https://sat.sef.sc.gov.br/nfce/consulta?p=… ou 44 dígitos" value="${esc(st.url)}"></div>
+          <div class="field"><label for="nfce-url">Link do QR Code ou chave de 44 dígitos (NF-e / NFC-e)</label>
+            <input id="nfce-url" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="Link da SEFAZ ou 44 dígitos da NF-e / NFC-e" value="${esc(st.url)}"></div>
           <div class="nfce-bts">
             ${podeChrome ? `<button type="button" class="btn pri" data-nfce="ir-chrome"${st.ocupado ? " disabled" : ""}>${ic("external", "sm")}Abrir no Chrome virtual</button>` : ""}
-            <button type="button" class="btn" data-nfce="qr"${st.ocupado ? " disabled" : ""}>${ic("scan", "sm")}Ler QR Code</button>
+            <button type="button" class="btn" data-nfce="qr"${st.ocupado ? " disabled" : ""}>${ic("scan", "sm")}Ler QR / código de barras</button>
             <label class="btn nfce-arq-lbl">${ic("upload", "sm")}Importar XML / HTML<input type="file" id="nfce-arq" accept=".xml,.html,.htm,text/xml,application/xml,text/html" hidden></label>
           </div>
           ${podeChrome ? `<button type="button" class="btn ghost nfce-ja" data-nfce="ja-aberto">${ic("external", "sm")}Já abri a nota no Chrome virtual</button>`
@@ -10676,6 +10722,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (a === "qr") { iniciarQr(); return; }
       if (a === "qr-parar") { pararQr(); pintar(); return; }
       if (a === "ler-chrome") { lerChrome(); return; }
+      if (a === "copiar-chave" && st.chave) {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(st.chave).then(() => toast("Chave copiada")).catch(() => toast("Não consegui copiar"));
+        return;
+      }
       if (a === "identificar") { completarNomes(); return; }
       if (a === "salvar") { salvar(); return; }
       if (a === "voltar") { pararQr(); pararChrome(); st.passo = "inicio"; st.erro = ""; st.info = ""; st.ocupado = ""; pintar(); return; }

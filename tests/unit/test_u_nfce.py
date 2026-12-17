@@ -41,6 +41,51 @@ class TestNfceEan(unittest.TestCase):
         self.assertEqual(nfce.ean_valido("0000000000000"), "")
         self.assertEqual(nfce.ean_valido("9600710"), "")  # código interno de 7 dígitos (não é EAN)
 
+    def test_nfe_modelo_55_chave_e_html_portal_nacional(self):
+        chave_nfe = "42261212345678000190550010000456781000456789"
+        alvo = nfce.normalizar_destino(chave_nfe)
+        self.assertEqual(alvo["modelo"], "55")
+        self.assertEqual(alvo["chave"], chave_nfe)
+        self.assertIn("nfe.fazenda.gov.br", alvo["url"])
+
+        html_nfe = """<html><body>
+        <div id="NFe"><label>Chave de Acesso</label><span>4226 1212 3456 7800 0190 5500 1000 0456 7810 0045 6789</span>
+        <label>Data de Emissão</label><span>15/12/2026 14:20:00-03:00</span>
+        <label>Valor Total da NF-e</label><span>1.589,90</span></div>
+        <div id="Emitente"><label>Nome / Razão Social</label><span>LOJA ELETRONICOS EXEMPLO LTDA</span>
+        <label>CNPJ</label><span>12.345.678/0001-90</span></div>
+        <div id="Prod">
+          <table class="toggle box"><tr>
+            <td class="fixo-prod-serv-descricao">MONITOR LED 27 POLEGADAS</td>
+            <td class="fixo-prod-serv-qtd">1,0000</td>
+            <td class="fixo-prod-serv-uc">UN</td>
+            <td class="fixo-prod-serv-vb">1.499,90</td>
+          </tr></table>
+          <table class="toggable box"><tr>
+            <td><label>Código do Produto</label><span>MON-27</span></td>
+            <td><label>Código EAN Comercial</label><span>7891000100103</span></td>
+            <td><label>Valor unitário de comercialização</label><span>1.499,90</span></td>
+          </tr></table>
+          <table class="toggle box"><tr>
+            <td class="fixo-prod-serv-descricao">CAFE EM GRAOS 1KG</td>
+            <td class="fixo-prod-serv-qtd">1,0000</td>
+            <td class="fixo-prod-serv-uc">UN</td>
+            <td class="fixo-prod-serv-vb">90,00</td>
+          </tr></table>
+          <table class="toggable box"><tr>
+            <td><label>Código do Produto</label><span>CAF-1</span></td>
+            <td><label>Código EAN Comercial</label><span>SEM GTIN</span></td>
+          </tr></table>
+        </div></body></html>"""
+        nota = nfce.parse_conteudo(html_nfe, url=alvo["url"])
+        self.assertEqual(nota["modelo"], "55")
+        self.assertEqual(nota["emitente"], "Loja Eletronicos Exemplo Ltda")
+        self.assertEqual(nota["total"], 1589.90)
+        self.assertEqual(len(nota["itens"]), 2)
+        self.assertEqual(nota["itens"][0]["destino"], "item")
+        self.assertEqual(nota["itens"][0]["ean"], "7891000100103")
+        self.assertEqual(nota["itens"][1]["destino"], "consumivel")
+
     def test_enriquecer_por_ean_com_cache(self):
         chamadas = []
 

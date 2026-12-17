@@ -47,7 +47,7 @@ class TelaPeloIngress(ServerCase):
         self.assertEqual(self.info()["novos"], [{"tipo": "item", "nome": "Item", "ic": "package"}, {"tipo": "bem", "nome": "Bem", "ic": "car"},
                                                 {"tipo": "consumivel", "nome": "Consumível", "ic": "droplet"}, {"tipo": "comodo", "nome": "Cômodo", "ic": "door-open"}, {"tipo": "venda", "nome": "Item à venda", "ic": "tag"},
                                                 {"tipo": "amado", "nome": "Item amado", "ic": "heart"}, {"tipo": "odiado", "nome": "Item odiado", "ic": "thumbs-down"},
-                                                {"tipo": "cupom", "nome": "Cupom fiscal (NFC-e)", "ic": "receipt"}])
+                                                {"tipo": "cupom", "nome": "Nota fiscal (NF-e / NFC-e)", "ic": "receipt"}])
         self.app.ok("PUT", "api/settings", {"bens": False, "itens": False})
         self.assertEqual([n["tipo"] for n in self.info()["novos"]], ["consumivel", "amado", "odiado", "cupom"], "sem os itens da casa e sem os bens, o Consumível, os amados/odiados e o Cupom")
         self.app.ok("PUT", "api/settings", {"bens": True, "itens": True})

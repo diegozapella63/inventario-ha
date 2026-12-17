@@ -45,7 +45,7 @@ PORTAIS_UF = {
     "28": "https://www.nfce.se.gov.br/portal/portalNoticias.jsp",
     "17": "https://www.sefaz.to.gov.br/nfce/consulta",
 }
-PORTAL_NFE_NACIONAL = "https://www.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx"
+PORTAL_NFE_NACIONAL = "https://www.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx?tipoConsulta=resumo&tipoConteudo=7PhJ+gAVw2g="
 
 PALAVRAS_ITEM = (
     "pano copa", "pano de prato", "jarra", "pote", "potes", "conj.potes", "conjunto de potes",
@@ -55,6 +55,26 @@ PALAVRAS_ITEM = (
     "ferramenta", "chave de fenda", "martelo", "alicate", "balde", "vassoura", "rodo", "cabide",
     "organizador", "caixa plast", "lixeira", "escorredor", "forma ", "assadeira", "garrafa term",
     "garrafa térm", "mop ", "tapete", "cortina", "vaso ", "tesoura", "pilha recarreg",
+    "notebook", "monitor", "teclado", "mouse", "ssd", "hd externo", "roteador", "impressora",
+    "smartphone", "celular", "tablet", "smartwatch", "relogio", "relógio", "televis", "smart tv",
+    "geladeira", "fogao", "fogão", "microondas", "micro-ondas", "air fryer", "airfryer", "cafeteira",
+    "liquidificador", "aspirador", "furadeira", "parafusadeira", "ventilador", "ar condicionado",
+    "cadeira", "mesa ", "sofa", "sofá", "colchao", "colchão", "armario", "armário", "estante",
+    "mochila", "mala ", "bicicleta", "camera", "câmera", "caixa de som", "fechadura", "interruptor",
+    "sensor ", "placa ", "memoria ram", "memória ram", "gabinete", "fonte atx", "nobreak",
+)
+
+PALAVRAS_CONSUMIVEL = (
+    "racao", "ração", "petisco", "areia higien", "tapete higien", "detergente", "sabao", "sabão",
+    "amaciante", "desinfetante", "agua sanitaria", "água sanitária", "papel higien", "papel toalha",
+    "guardanapo", "shampoo", "xampu", "condicionador", "sabonete", "creme dental", "pasta de dente",
+    "desodorante", "protetor solar", "fralda", "lenco umed", "lenço umed", "cafe ", "café ",
+    "leite ", "arroz", "feijao", "feijão", "macarrao", "macarrão", "azeite", "oleo ", "óleo ",
+    "acucar", "açúcar", "farinha", "biscoito", "chocolate", "refrigerante", "cerveja", "vinho ",
+    "suco ", "agua mineral", "água mineral", "whey", "creatina", "vitamina", "suplemento",
+    "comprimido", "capsula", "cápsula", "pomada", "colirio", "colírio", "xarope", "remedio",
+    "remédio", "medicamento", "pilha alcalina", "cartucho tinta", "toner ", "filtro de agua",
+    "filtro de água", "refil ", "saco de lixo", "esponja", "alcool", "álcool",
 )
 
 SIGLAS_CURTAS = {"KG", "G", "MG", "ML", "L", "UN", "CX", "PC", "PCT", "LT", "GF", "LED", "USB", "HDMI", "UV", "TV", "HD", "SSD", "PET", "BOV", "FGO", "SC", "RS", "PR", "SP", "RJ", "MG"}
@@ -100,21 +120,23 @@ def _url_segura(url):
 
 
 def normalizar_destino(texto):
-    """Recebe o link do QR Code ou a chave de acesso de 44 dígitos e devolve {url, chave}."""
+    """Recebe o link do QR Code ou a chave de acesso de 44 dígitos (NF-e 55 ou NFC-e 65) e devolve {url, chave, modelo}."""
     t = " ".join(str(texto or "").split())
     if not t:
-        raise ValueError("Cole o link do QR Code ou a chave de 44 dígitos da nota.")
+        raise ValueError("Cole o link do QR Code ou a chave de 44 dígitos da NF-e ou NFC-e.")
     if re.match(r"^https?://", t, re.I):
         url = _url_segura(t)
         m = re.search(r"(\d{44})", url)
-        return {"url": url, "chave": m.group(1) if m else ""}
+        chave = m.group(1) if m else ""
+        modelo = chave[20:22] if len(chave) == 44 else ("55" if "nfe.fazenda.gov.br" in url.lower() else "")
+        return {"url": url, "chave": chave, "modelo": modelo}
     dig = re.sub(r"\D", "", t)
     if len(dig) == 44:
         uf, modelo = dig[:2], dig[20:22]
         if modelo == "55":
-            return {"url": PORTAL_NFE_NACIONAL, "chave": dig}
-        return {"url": PORTAIS_UF.get(uf, PORTAL_NFE_NACIONAL), "chave": dig}
-    raise ValueError("Cole o link completo do QR Code (https://…) ou os 44 dígitos da chave de acesso.")
+            return {"url": PORTAL_NFE_NACIONAL, "chave": dig, "modelo": "55"}
+        return {"url": PORTAIS_UF.get(uf, PORTAL_NFE_NACIONAL), "chave": dig, "modelo": modelo}
+    raise ValueError("Cole o link completo do QR Code (https://…) ou os 44 dígitos da chave de acesso da NF-e ou NFC-e.")
 
 
 def _num_br(txt):
@@ -151,8 +173,13 @@ def limpar_nome(nome):
     return " ".join(out)[:140]
 
 
-def sugerir_destino(nome):
+def sugerir_destino(nome, modelo=""):
     s = " " + str(nome or "").lower() + " "
+    if str(modelo or "") == "55":
+        for kw in PALAVRAS_CONSUMIVEL:
+            if kw in s:
+                return "consumivel"
+        return "item"
     for kw in PALAVRAS_ITEM:
         if kw in s:
             return "item"
@@ -183,7 +210,7 @@ def _agrupar_itens(itens):
     return agrupados
 
 
-def _finalizar_item(nome_orig, codigo="", ean="", qtd=1.0, un="UN", preco_unit=0.0, preco_total=0.0):
+def _finalizar_item(nome_orig, codigo="", ean="", qtd=1.0, un="UN", preco_unit=0.0, preco_total=0.0, modelo=""):
     orig = " ".join(str(nome_orig or "").split())
     if not orig:
         return None
@@ -206,7 +233,7 @@ def _finalizar_item(nome_orig, codigo="", ean="", qtd=1.0, un="UN", preco_unit=0
         "un": (str(un or "UN").strip().upper() or "UN")[:10],
         "preco_unit": pu,
         "preco_total": pt,
-        "destino": sugerir_destino(orig),
+        "destino": sugerir_destino(orig, modelo=modelo),
     }
 
 
@@ -251,6 +278,7 @@ def parse_xml(conteudo):
     data_br = f"{dh[8:10]}/{dh[5:7]}/{dh[:4]}" if re.match(r"^\d{4}-\d{2}-\d{2}", dh) else dh[:10]
     numero = txt_de(ide, "nNF")
     serie = txt_de(ide, "serie")
+    modelo = txt_de(ide, "mod") or (chave[20:22] if len(chave) == 44 else "")
     total = _num_br(txt_de(tot, "vNF")) or 0.0
 
     itens = []
@@ -269,6 +297,7 @@ def parse_xml(conteudo):
             un=txt_de(prod, "uCom") or "UN",
             preco_unit=_num_br(txt_de(prod, "vUnCom")) or 0.0,
             preco_total=_num_br(txt_de(prod, "vProd")) or 0.0,
+            modelo=modelo,
         )
         if item:
             itens.append(item)
@@ -279,6 +308,7 @@ def parse_xml(conteudo):
         total = round(sum(i["preco_total"] for i in itens), 2)
     return {
         "origem": "xml",
+        "modelo": modelo,
         "emitente": limpar_nome(emitente) or "Estabelecimento",
         "cnpj": cnpj,
         "data": data_br,
@@ -379,8 +409,104 @@ class _ParserDanfeHtml(HTMLParser):
             self.texto_tudo.append(data.strip())
 
 
+class _ParserNfePortalHtml(HTMLParser):
+    """Lê o HTML da consulta pública de NF-e (modelo 55) do Portal Nacional (nfe.fazenda.gov.br — #Prod)."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.itens = []
+        self.pares = []  # (label, span_val) globais para emitente/cnpj/data/total/chave
+        self._em_script = False
+        self._em_prod = False
+        self._prod_prof = 0
+        self._pilha = []
+        self._modo_tab = ""  # "toggle" | "toggable"
+        self._tab_prof = 0
+        self._atual = None
+        self._td_alvo = None
+        self._em_label = False
+        self._em_span = False
+        self._lbl_buf = []
+        self._val_buf = []
+        self._ultimo_lbl = ""
+
+    def handle_starttag(self, tag, attrs_list):
+        attrs = dict(attrs_list)
+        t = tag.lower()
+        if t in ("script", "style"):
+            self._em_script = True
+            return
+        self._pilha.append(t)
+        aid = attrs.get("id") or ""
+        cls = set((attrs.get("class") or "").split())
+        if aid == "Prod":
+            self._em_prod = True
+            self._prod_prof = len(self._pilha)
+        if t == "table" and self._em_prod:
+            if "toggle" in cls:
+                self._modo_tab, self._tab_prof = "toggle", len(self._pilha)
+                self._atual = {"nome": "", "qtd": "", "un": "", "valor": "", "codigo": "", "ean": "", "unit": ""}
+            elif "toggable" in cls and self.itens:
+                self._modo_tab, self._tab_prof = "toggable", len(self._pilha)
+                self._atual = self.itens[-1]
+        elif self._modo_tab == "toggle" and self._atual is not None and t == "td":
+            for c, campo in (("fixo-prod-serv-descricao", "nome"), ("fixo-prod-serv-qtd", "qtd"),
+                             ("fixo-prod-serv-uc", "un"), ("fixo-prod-serv-vb", "valor")):
+                if c in cls:
+                    self._td_alvo, self._val_buf = campo, []
+                    break
+        elif t == "label":
+            self._em_label, self._lbl_buf = True, []
+        elif t == "span" and not self._td_alvo:
+            self._em_span, self._val_buf = True, []
+
+    def handle_endtag(self, tag):
+        t = tag.lower()
+        if t in ("script", "style"):
+            self._em_script = False
+            return
+        if t == "td" and self._td_alvo and self._atual is not None:
+            val = " ".join("".join(self._val_buf).split())
+            if val:
+                self._atual[self._td_alvo] = val
+            self._td_alvo, self._val_buf = None, []
+        elif t == "label" and self._em_label:
+            self._ultimo_lbl = " ".join("".join(self._lbl_buf).split())
+            self._em_label, self._lbl_buf = False, []
+        elif t == "span" and self._em_span:
+            val = " ".join("".join(self._val_buf).split())
+            self._em_span, self._val_buf = False, []
+            if self._ultimo_lbl and val:
+                lbl_l = self._ultimo_lbl.lower()
+                if self._modo_tab == "toggable" and self._atual is not None:
+                    if "ean comercial" in lbl_l:
+                        self._atual["ean"] = val
+                    elif "código do produto" in lbl_l or "codigo do produto" in lbl_l:
+                        self._atual["codigo"] = val
+                    elif "valor unitário de comercialização" in lbl_l or "valor unitario de comercializacao" in lbl_l:
+                        self._atual["unit"] = val
+                else:
+                    self.pares.append((lbl_l, val))
+                self._ultimo_lbl = ""
+        if t == "table" and self._modo_tab and len(self._pilha) == self._tab_prof:
+            if self._modo_tab == "toggle" and self._atual and self._atual["nome"]:
+                self.itens.append(self._atual)
+            self._modo_tab, self._atual = "", None
+        if self._em_prod and len(self._pilha) == self._prod_prof:
+            self._em_prod = False
+        if self._pilha:
+            self._pilha.pop()
+
+    def handle_data(self, data):
+        if self._em_script:
+            return
+        if self._td_alvo or self._em_span:
+            self._val_buf.append(data)
+        elif self._em_label:
+            self._lbl_buf.append(data)
+
+
 def parse_html(html, url=""):
-    """Lê o HTML renderizado de uma página pública de NFC-e (padrão nacional XSLT 2.07)."""
+    """Lê o HTML renderizado de uma página pública de NFC-e (XSLT 2.07) ou NF-e (Portal Nacional)."""
     bruto = str(html or "")
     if not bruto.strip():
         raise ValueError("A página aberta está vazia.")
@@ -388,6 +514,11 @@ def parse_html(html, url=""):
     p.feed(bruto)
     texto = " ".join(p.texto_tudo)
 
+    modelo = ""
+    emitente = p.emitente
+    chave = p.chave
+    total_html = p.total
+    cnpj_extra, data_extra, num_extra, ser_extra = "", "", "", ""
     itens = []
     for r in p.itens:
         m_cod = re.search(r"(\d+)", r["cod"])
@@ -402,34 +533,77 @@ def parse_html(html, url=""):
             un=un,
             preco_unit=_num_br(m_unit.group(1)) if m_unit else 0.0,
             preco_total=_num_br(m_val.group(1)) if m_val else 0.0,
+            modelo="65",
         )
         if item:
             itens.append(item)
 
+    if itens:
+        modelo = "65"
+    else:
+        # Tenta o formato do Portal Nacional da NF-e (modelo 55: #Prod / fixo-prod-serv-*)
+        pn = _ParserNfePortalHtml()
+        pn.feed(bruto)
+        if pn.itens:
+            modelo = "55"
+            for r in pn.itens:
+                ean = "" if str(r.get("ean") or "").upper() == "SEM GTIN" else r.get("ean") or ""
+                item = _finalizar_item(
+                    r["nome"],
+                    codigo=r.get("codigo") or "",
+                    ean=ean,
+                    qtd=_num_br(r.get("qtd")) or 1.0,
+                    un=r.get("un") or "UN",
+                    preco_unit=_num_br(r.get("unit")) or 0.0,
+                    preco_total=_num_br(r.get("valor")) or 0.0,
+                    modelo="55",
+                )
+                if item:
+                    itens.append(item)
+            for lbl, val in pn.pares:
+                if not emitente and ("nome / razão social" in lbl or "nome / razao social" in lbl or "nome fantasia" in lbl):
+                    emitente = val
+                elif not cnpj_extra and lbl == "cnpj":
+                    cnpj_extra = val
+                elif not data_extra and ("data de emissão" in lbl or "data de emissao" in lbl):
+                    data_extra = val[:10]
+                elif not num_extra and lbl in ("número", "numero"):
+                    num_extra = val
+                elif not ser_extra and lbl in ("série", "serie"):
+                    ser_extra = val
+                elif total_html is None and ("valor total da nfe" in lbl or "valor total da nf-e" in lbl):
+                    total_html = _num_br(val)
+                elif not chave and "chave de acesso" in lbl:
+                    chave = _formatar_chave(val)
+
     if not itens:
         baixo = texto.lower()
         if any(k in baixo for k in ("captcha", "não sou um robô", "nao sou um robo", "recaptcha", "hcaptcha", "verificação", "digite o código")):
-            raise ValueError("A página ainda está na verificação da SEFAZ. Resolva no Chrome virtual, espere os itens aparecerem e toque em Ler cupom aberto.")
-        raise ValueError("Não encontrei os itens da nota na aba aberta. Abra a consulta da NFC-e no Chrome virtual e espere a lista de itens aparecer.")
+            raise ValueError("A página ainda está na verificação da SEFAZ. Resolva no Chrome virtual, espere os itens aparecerem e toque em Ler nota aberta.")
+        if "nfe.fazenda.gov.br" in str(url or "").lower() or ("dados da nf-e" in baixo and "produtos e serviços" in baixo):
+            raise ValueError("Abra a aba «Produtos e Serviços» da NF-e no Chrome virtual e toque em Ler nota aberta (ou importe o XML da NF-e).")
+        raise ValueError("Não encontrei os itens da nota na aba aberta. Abra a consulta da NF-e ou NFC-e no Chrome virtual e espere a lista de itens aparecer.")
 
     itens = _agrupar_itens(itens)
     m_cnpj = re.search(r"CNPJ\s*:\s*([\d./-]+)", texto, re.I)
     m_data = re.search(r"Emiss[ãa]o\s*:\s*(\d{2}/\d{2}/\d{4})", texto, re.I)
     m_num = re.search(r"N[úu]mero\s*:\s*(\d+)", texto, re.I)
     m_ser = re.search(r"S[ée]rie\s*:\s*(\d+)", texto, re.I)
-    chave = p.chave
     if not chave:
         m_ch = re.search(r"(\d{4}(?:\s*\d{4}){10})", texto) or re.search(r"(\d{44})", str(url or ""))
         if m_ch:
             chave = _formatar_chave(m_ch.group(1))
-    total = p.total if p.total is not None else round(sum(i["preco_total"] for i in itens), 2)
+    if not modelo and len(chave) == 44:
+        modelo = chave[20:22]
+    total = total_html if total_html is not None else round(sum(i["preco_total"] for i in itens), 2)
     return {
         "origem": "html",
-        "emitente": limpar_nome(p.emitente) or "Estabelecimento",
-        "cnpj": m_cnpj.group(1) if m_cnpj else "",
-        "data": m_data.group(1) if m_data else "",
-        "numero": m_num.group(1) if m_num else "",
-        "serie": m_ser.group(1) if m_ser else "",
+        "modelo": modelo,
+        "emitente": limpar_nome(emitente) or "Estabelecimento",
+        "cnpj": cnpj_extra or (m_cnpj.group(1) if m_cnpj else ""),
+        "data": data_extra or (m_data.group(1) if m_data else ""),
+        "numero": num_extra or (m_num.group(1) if m_num else ""),
+        "serie": ser_extra or (m_ser.group(1) if m_ser else ""),
         "chave": chave,
         "total": round(float(total), 2),
         "qtd_linhas": len(itens),

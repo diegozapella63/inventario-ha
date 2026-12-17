@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.197.0
+
+- **Gráficos › Cotas das integrações**: o quadro de cotas saiu de **Configurações › Integrações** e foi para a aba **Gráficos**, no mesmo visual de barras do CorrerIA (com suporte à **Ordem dos cartões**).
+- **Configurações › Integrações (Google Cloud Vision e SerpApi)**: faixa colorida de uso no padrão do CorrerIA (`Usado neste mês · restam X`), ícones corrigidos (`Chave` e `Fotos da internet`), texto corrido sem quebras indevidas em **Preço de mercado (usados)**, alinhamento do bloco **Onde o SerpApi é usado no InventarIA** e espaçamento padronizado dos botões.
+- **Nota / Cupom fiscal (NF-e / NFC-e)**: suporte completo para **NF-e (modelo 55)** além de NFC-e — leitura de código de barras (Code-128 / ITF) do DANFE pela câmera, abertura direta no Portal Nacional da NF-e com botão **Copiar chave**, parser do HTML da aba **Produtos e Serviços** (incluindo EAN comercial) e sugestão inteligente de **Item** para NF-e (e **Consumível** para alimentos/limpeza/higiene/pet).
+- **Preço de mercado (Google Shopping / SerpApi)**: filtro por aderência ao modelo/marca do item, exclusão de acessórios e extremos altos/baixos (IQR) e estimativa realista de usado (~70% do preço mediano de novo) quando o Google Shopping só retorna anúncios novos, explicando claramente a faixa de novo no resumo.
+
 ## 1.196.0
 
 - **Cupom fiscal (NFC-e / NF-e)** movido do CorrerIA para o **InventarIA**: agora disponível em **+ Adicionar › Cupom fiscal (NFC-e)** e também no **+ Adicionar › InventarIA** do CorrerIA.

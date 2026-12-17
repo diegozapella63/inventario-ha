@@ -154,35 +154,50 @@ class ApisExternasUnit(UnitBase):
             self.assertEqual(len(imgs["pairs"]), 2)
             self.assertEqual(S.serpapi_estado()["cota"]["usadas"], 16)
 
-            # Preço de mercado via Google Shopping (com IA desligada e filtro de acessório barato)
+            # Preço de mercado via Google Shopping (filtra acessório, modelo errado e extremos; estima usado em ~70% quando só há novos)
             self.store.settings["ai"] = False
             api.rotas["/serp"] = lambda p, c: {
                 "shopping_results": [
-                    {"title": "Capa controle TV", "extracted_price": 25.0, "source": "Loja A", "product_link": "https://loja.com/capa"},
-                    {"title": "TV 55 4K", "extracted_price": 2400.0, "source": "Amazon.com.br", "product_link": "https://amazon.com.br/dp/B000000001"},
-                    {"title": "TV 55 4K", "extracted_price": 2600.0, "source": "Magalu", "product_link": "https://magazineluiza.com.br/tv"},
-                    {"title": "TV 55 4K", "extracted_price": 2800.0, "source": "Casas Bahia", "product_link": "https://casasbahia.com.br/tv"},
+                    {"title": "Capa controle TV 55", "extracted_price": 25.0, "source": "Loja A", "product_link": "https://loja.com/capa"},
+                    {"title": "Smart TV 55 4K", "extracted_price": 2400.0, "source": "Amazon.com.br", "product_link": "https://amazon.com.br/dp/B000000001"},
+                    {"title": "Smart TV 55 4K", "extracted_price": 2600.0, "source": "Magalu", "product_link": "https://magazineluiza.com.br/tv"},
+                    {"title": "Smart TV 55 4K", "extracted_price": 2800.0, "source": "Casas Bahia", "product_link": "https://casasbahia.com.br/tv"},
+                    {"title": "Smart TV 55 4K", "extracted_price": 9900.0, "source": "Loja Fora", "product_link": "https://lojafora.com.br/tv"},
                 ]
             }
             m = S.pesquisar_mercado(self.tv["id"])
-            self.assertEqual(m["preco_medio"], 2600.0)
-            self.assertEqual(m["preco_min"], 2400.0)
-            self.assertEqual(m["preco_max"], 2800.0)
-            self.assertEqual(m["resumo"], "Preço de mercado em 3 anúncios (Google Shopping Brasil), entre R$ 2.400,00 e R$ 2.800,00.")
+            self.assertEqual(m["preco_medio"], 1820.0)  # 70% de R$ 2.600
+            self.assertEqual(m["preco_min"], 1680.0)
+            self.assertEqual(m["preco_max"], 1960.0)
+            self.assertIn("Estimativa de usado (~70% do novo)", m["resumo"])
+            self.assertIn("R$ 2.400,00", m["resumo"])
+            self.assertNotIn("9.900", m["resumo"])
             self.assertEqual(len(m["fontes"]), 3)
             self.assertEqual(S.serpapi_estado()["cota"]["usadas"], 17)
+
+            # Quando há anúncios explicitamente usados, usa o preço direto sem desconto
+            api.rotas["/serp"] = lambda p, c: {
+                "shopping_results": [
+                    {"title": "Smart TV 55 4K Usada", "second_hand_condition": "Usado", "extracted_price": 1700.0, "source": "OLX", "product_link": "https://olx.com.br/tv1"},
+                    {"title": "Smart TV 55 4K Seminova", "extracted_price": 1900.0, "source": "ML", "product_link": "https://ml.com.br/tv2"},
+                    {"title": "Smart TV 55 4K", "extracted_price": 2800.0, "source": "Loja Nova", "product_link": "https://lojanova.com.br/tv"},
+                ]
+            }
+            mu = S.serpapi_find_merc(self.tv)
+            self.assertIn(mu["preco_medio"], (1700.0, 1900.0))
+            self.assertIn("Preço de usado em 2 anúncios", mu["resumo"])
 
             # Fallback para Amazon quando Google Shopping volta vazio
             def serp_fb(p, c):
                 if "engine=google_shopping" in p:
                     return {"shopping_results": []}
                 return {"organic_results": [
-                    {"title": "TV 55", "extracted_price": 2500.0, "link_clean": "https://www.amazon.com.br/dp/B000000002/"},
+                    {"title": "Smart TV 55", "extracted_price": 2500.0, "link_clean": "https://www.amazon.com.br/dp/B000000002/"},
                 ]}
 
             api.rotas["/serp"] = serp_fb
             m2 = S.serpapi_find_merc(self.tv)
-            self.assertEqual(m2["preco_medio"], 2500.0)
+            self.assertEqual(m2["preco_medio"], 1750.0)  # 70% de 2500 (novo na Amazon)
             self.assertIn("Amazon Brasil", m2["resumo"])
 
             # Limite esgotado e erro de chave
@@ -250,7 +265,7 @@ class ApisExternasUnit(UnitBase):
             self.assertIn("cotas", nomes)
             res = json.loads(F.chamar(S, "preco_mercado", {"id": self.tv["id"]}))
             self.assertTrue(res["novo"])
-            self.assertEqual(res["preco_medio"], 2600.0)
+            self.assertEqual(res["preco_medio"], 1820.0)  # 70% de R$ 2.600 (anúncios novos)
             res2 = json.loads(F.chamar(S, "preco_mercado", {"id": self.tv["id"]}))
             self.assertFalse(res2["novo"])
             cotas = json.loads(F.chamar(S, "cotas", {}))

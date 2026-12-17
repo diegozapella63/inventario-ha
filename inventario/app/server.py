@@ -4338,6 +4338,28 @@ def serpapi_find_images(name: str, details: str = "") -> dict:
     return {"pages": [], "images": [], "pairs": pares, "product": None}
 
 
+_SERP_ACESSORIOS = frozenset({
+    "capa", "capinha", "pelicula", "suporte", "base", "cabo", "fonte", "carregador",
+    "controle", "peca", "reposicao", "bateria", "estojo", "case", "adaptador", "acessorio",
+    "peliculas", "capas", "suportes", "cabos", "alca", "correia", "pulseira", "kit",
+})
+_SERP_STOP = frozenset({
+    "de", "da", "do", "das", "dos", "para", "com", "sem", "em", "na", "no", "e", "ou", "a", "o",
+    "branco", "branca", "preto", "preta", "cinza", "prata", "azul", "vermelho", "verde", "rosa", "dourado",
+})
+
+
+def _serp_norm(s: str) -> str:
+    import unicodedata
+    txt = unicodedata.normalize("NFKD", str(s or "").lower())
+    txt = "".join(c for c in txt if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", " ", txt).strip()
+
+
+def _serp_tokens(s: str) -> list[str]:
+    return [t for t in _serp_norm(s).split() if len(t) >= 2 and t not in _SERP_STOP]
+
+
 def serpapi_find_merc(it: dict) -> dict:
     marca, modelo = str(it.get("brand") or "").strip(), str(it.get("model") or "").strip()
     termo = " ".join(f"{marca} {modelo}".split()) if marca and modelo else str(it.get("name") or "").strip()
@@ -4345,38 +4367,94 @@ def serpapi_find_merc(it: dict) -> dict:
     d = serpapi_busca({"engine": "google_shopping", "google_domain": "google.com.br", "gl": "br", "hl": "pt", "q": termo})
     origem = "Google Shopping Brasil"
     brutos = [x for x in (d.get("shopping_results") or []) if isinstance(x, dict)]
-    itens_p = []
-    for x in brutos:
-        p = _merc_num(x.get("extracted_price") if x.get("extracted_price") is not None else x.get("price"))
-        u = _fix_url(x.get("product_link") or x.get("link"))
-        tit = " ".join(str(x.get("source") or x.get("title") or "").split())[:120]
-        if p:
-            itens_p.append((p, u, tit))
-    if len(itens_p) < 2:
-        d2 = serpapi_busca({"engine": "amazon", "amazon_domain": "amazon.com.br", "language": "pt_BR", "k": termo})
-        for x in (d2.get("organic_results") or []):
+    toks_alvo = _serp_tokens(termo)
+    toks_set = set(toks_alvo)
+    # códigos alfanuméricos de modelo (ex: L530E, SF100, 2024, S24) pesam forte na relevância
+    toks_cod = [t for t in toks_alvo if any(c.isdigit() for c in t) and len(t) >= 3]
+    acessorios_proibidos = _SERP_ACESSORIOS - toks_set
+
+    def _coletar(lista, fonte_padrao="", eh_amazon=False):
+        out = []
+        for x in lista:
             if not isinstance(x, dict):
                 continue
             p = _merc_num(x.get("extracted_price") if x.get("extracted_price") is not None else x.get("price"))
-            u = _fix_url(x.get("link_clean") or x.get("link"))
-            tit = " ".join(str(x.get("title") or "Amazon Brasil").split())[:120]
-            if p:
-                itens_p.append((p, u, tit))
-        if itens_p and not brutos:
+            if not p or p <= 0:
+                continue
+            titulo_prod = " ".join(str(x.get("title") or "").split())[:160]
+            loja = " ".join(str(x.get("source") or "").split())[:80]
+            u = _fix_url(x.get("link_clean") or x.get("link")) if eh_amazon else _fix_url(x.get("product_link") or x.get("link"))
+            tit_norm = _serp_norm(titulo_prod)
+            tit_toks = set(tit_norm.split())
+            # ignora acessórios quando o próprio item não é acessório
+            if tit_toks & acessorios_proibidos:
+                continue
+            # calcula aderência de tokens do título ao produto pesquisado
+            if toks_alvo:
+                acertos = sum(1 for t in toks_alvo if t in tit_norm)
+                score = acertos / len(toks_alvo)
+                cod_ok = not toks_cod or any(c in tit_norm for c in toks_cod)
+            else:
+                score, cod_ok = 1.0, True
+            usado = bool(x.get("second_hand_condition")) or any(
+                k in tit_norm for k in ("usado", "usada", "seminovo", "seminova", "semi novo", "semi nova", "recondicionado", "recondicionada", "vitrine", "open box")
+            )
+            out.append((p, u, loja or titulo_prod or fonte_padrao, score, cod_ok, usado))
+        return out
+
+    brutos_p = _coletar(brutos)
+    if len(brutos_p) < 2:
+        d2 = serpapi_busca({"engine": "amazon", "amazon_domain": "amazon.com.br", "language": "pt_BR", "k": termo})
+        amz_p = _coletar(d2.get("organic_results") or [], fonte_padrao="Amazon Brasil", eh_amazon=True)
+        if amz_p and not brutos_p:
             origem = "Amazon Brasil"
-    if not itens_p:
+        brutos_p.extend(amz_p)
+    if not brutos_p:
         raise ApiError(404, "Não achei anúncios desse produto no SerpApi. Ponha a marca e o modelo e tente de novo.")
-    itens_p.sort(key=lambda t: t[0])
-    med0 = itens_p[len(itens_p) // 2][0]
-    # tira acessórios muito baratos (< 25% da mediana) que puxam o valor para baixo
-    validos = [t for t in itens_p if t[0] >= med0 * 0.25] or itens_p
+
+    # prioriza anúncios cujo título bate de verdade com o produto (evita modelos diferentes e acessórios)
+    fortes = [t for t in brutos_p if t[3] >= 0.6 and t[4]]
+    medios = [t for t in brutos_p if t[3] >= 0.5]
+    escolhidos = fortes if len(fortes) >= 2 else (medios if len(medios) >= 2 else brutos_p)
+
+    # se houver anúncios explicitamente de usados suficientes, usa direto eles
+    usados = [t for t in escolhidos if t[5]]
+    so_novos = len(usados) < 2
+    base = escolhidos if so_novos else usados
+
+    base.sort(key=lambda t: t[0])
+    # corta extremos tanto para baixo quanto para cima (IQR + faixa em torno da mediana)
+    n = len(base)
+    med0 = base[n // 2][0]
+    if n >= 4:
+        q1, q3 = base[n // 4][0], base[(3 * n) // 4][0]
+        iqr = max(q3 - q1, med0 * 0.2)
+        lo, hi = max(med0 * 0.45, q1 - 1.5 * iqr), min(med0 * 1.85, q3 + 1.5 * iqr)
+    else:
+        lo, hi = med0 * 0.45, med0 * 1.85
+    validos = [t for t in base if lo <= t[0] <= hi] or base
+
     precos = [t[0] for t in validos]
-    medio = round(precos[len(precos) // 2], 2)
-    fontes = [{"url": u, "titulo": tit} for _, u, tit in validos if u][:4]
+    med_base = round(precos[len(precos) // 2], 2)
+    fontes = [{"url": u, "titulo": tit} for _, u, tit, *_ in validos if u][:4]
+
     def _brl(v: float) -> str:
         return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    resumo = f"Preço de mercado em {len(precos)} anúncios ({origem}), entre {_brl(min(precos))} e {_brl(max(precos))}."
-    return merc_clean({"produto": termo, "preco_medio": medio, "preco_min": min(precos), "preco_max": max(precos), "resumo": resumo, "fontes": fontes})
+
+    if so_novos:
+        # Google Shopping Brasil traz quase só produtos novos: estima usado em 70% do preço mediano de novo
+        fator_usado = 0.70
+        medio = round(med_base * fator_usado, 2)
+        pmin = round(min(precos) * fator_usado, 2)
+        pmax = round(max(precos) * fator_usado, 2)
+        resumo = (
+            f"Estimativa de usado (~70% do novo) em {len(precos)} anúncios novos ({origem}; "
+            f"novo entre {_brl(min(precos))} e {_brl(max(precos))}, mediana {_brl(med_base)})."
+        )
+    else:
+        medio, pmin, pmax = med_base, min(precos), max(precos)
+        resumo = f"Preço de usado em {len(precos)} anúncios ({origem}), entre {_brl(pmin)} e {_brl(pmax)}."
+    return merc_clean({"produto": termo, "preco_medio": medio, "preco_min": pmin, "preco_max": pmax, "resumo": resumo, "fontes": fontes})
 
 
 def ai_identificar_item(body: dict) -> dict:
@@ -10234,8 +10312,8 @@ NOVOS = (("item", "Item", "package", itens_enabled), ("bem", "Bem", "car", bens_
          # 1.186.0 (o dono: "no correria no adicionar do inventaria ter a opção de adicionar amados e adicionar odiados"): o Amar e o
          # Odiar marca ou produto, com a condição da tela Amados e odiados (os consumíveis ligados); 1.194.1: Item amado e Item odiado
          ("amado", "Item amado", "heart", consumiveis_enabled), ("odiado", "Item odiado", "thumbs-down", consumiveis_enabled),
-         # 1.196.0: Cupom fiscal (NFC-e / NF-e) movido do CorrerIA para o InventarIA (aparece no + Adicionar do CorrerIA)
-         ("cupom", "Cupom fiscal (NFC-e)", "receipt", lambda: itens_enabled() or consumiveis_enabled()))
+         # 1.196.0 / 1.197.0: Nota / Cupom fiscal (NF-e / NFC-e) movido do CorrerIA para o InventarIA
+         ("cupom", "Nota fiscal (NF-e / NFC-e)", "receipt", lambda: itens_enabled() or consumiveis_enabled()))
 # 1.179.1 (o dono, com o print do Adicionar do CorrerIA: "Tirar app do computador aqui do menu"): o Novo app dos apps do
 # computador saiu do menu (era da 1.176.0); pelo chat, a ferramenta continua
 
@@ -10569,7 +10647,7 @@ def r_nfce_abrir(h, query):
     except ValueError as e:
         raise ApiError(400, str(e)) from None
     r = correria_chrome_chamar("POST", "/api/central/chrome/abrir", {"url": alvo["url"]}, timeout=25)
-    h.send_json(r)
+    h.send_json({**r, "chave": alvo["chave"], "modelo": alvo["modelo"], "url": alvo["url"]})
 
 
 def r_nfce_ler(h, query):
@@ -10607,7 +10685,7 @@ def r_nfce_identificar(h, query):
         cats_cons = ", ".join(c["id"] for c in STORE.cons_cats())
         cats_casa = ", ".join(c["id"] for c in STORE.cats())
         prompt = (
-            "Você recebe linhas abreviadas de um cupom fiscal brasileiro (NFC-e). "
+            "Você recebe linhas abreviadas de uma nota ou cupom fiscal brasileiro (NF-e ou NFC-e). "
             "Para cada índice, devolva o nome completo e legível do produto em português do Brasil (sem abreviações como FGO, BOV, BISC.RECH, REFRIG, CONJ.POTES, VD), "
             "diga se é 'consumivel' (alimento, bebida, limpeza, higiene, farmácia, pet, descartável) ou 'item' (objeto durável da casa como jarra, pote, pano de prato, utensílio, ferramenta, eletrônico), "
             f"e escolha a melhor categoria (para consumivel use uma de: {cats_cons}; para item use uma de: {cats_casa}).\n"
@@ -10704,7 +10782,7 @@ def r_nfce_salvar(h, query):
         else:
             if not room_id:
                 raise ApiError(400, "Escolha o cômodo para adicionar os itens da casa.")
-            det_parts = ["Cupom fiscal"]
+            det_parts = ["NF-e" if str(body.get("modelo") or "") == "55" else "Cupom fiscal"]
             if ean:
                 det_parts.append(f"EAN {ean}")
             if origem:
