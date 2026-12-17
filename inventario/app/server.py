@@ -3986,6 +3986,8 @@ def ai_ler_consumivel(body: dict) -> dict:
 # a pessoa confere, edita se quiser e toca em Atualizar item (com Desfazer).
 MOCK_IDENTIFICADO = {
     "name": "Cafeteira elétrica de vidro 600 ml",
+    "brand": "Britânia",
+    "model": "CP15",
     "details": "Cafeteira elétrica de filtro (padrão OEM vendido no Brasil por marcas como Britânia, Mondial e Cadence), jarra de vidro de 600 ml (até 15 cafezinhos), porta-filtro removível e placa aquecedora.\n\nDica de uso: use filtro de papel nº 102 e passe água limpa antes do primeiro uso.",
     "cat": "cozinha",
     "value": 110,
@@ -4010,7 +4012,10 @@ def identificar_prompt(it: dict, room: dict | None, hint: str = "", pistas_visio
         f"Você analisa a(s) foto(s) de um {tipo_txt} já cadastrado no inventário de uma casa no Brasil.",
         "Identifique com precisão o que aparece na foto: tipo exato de produto, marca e modelo se forem visíveis — ou, se for um modelo padrão (OEM) sem marca aparente vendido no Brasil, diga qual é o tipo exato e cite exemplos comuns de marcas que vendem o mesmo modelo aqui.",
         "Explique de forma útil e prática as características principais (partes, estágios, encaixes, funções ou especificações visíveis) e uma dica breve de uso quando ajudar.",
-        f"Cadastro atual: nome «{it.get('name') or ''}»" + (f"; detalhes «{(it.get('details') or '')[:300]}»" if it.get("details") else "")
+        f"Cadastro atual: nome «{it.get('name') or ''}»"
+        + (f"; marca «{it.get('brand')}»" if it.get("brand") else "")
+        + (f"; modelo «{it.get('model')}»" if it.get("model") else "")
+        + (f"; detalhes «{(it.get('details') or '')[:300]}»" if it.get("details") else "")
         + (f"; cômodo «{room.get('name')}»" if room and not room.get("kind") else "") + ".",
     ]
     if hint:
@@ -4026,9 +4031,11 @@ def identificar_prompt(it: dict, room: dict | None, hint: str = "", pistas_visio
                    '- "value": estimativa realista do valor de mercado no Brasil em reais (número inteiro; 0 se não der para estimar).')
     parts.append(
         'Responda SOMENTE com um objeto JSON válido, sem texto fora dele e sem blocos de código markdown:\n'
-        '{"name":"","details":"","cat":"","value":0,"dur":0,"resumo":""}\n'
+        '{"name":"","brand":"","model":"","details":"","cat":"","value":0,"dur":0,"resumo":""}\n'
         'Regras:\n'
         '- "name": nome claro, preciso e atualizado do item em português do Brasil (máximo 120 caracteres).\n'
+        '- "brand": marca do fabricante visível na foto ou identificada com segurança (máximo 60 caracteres; "" se for genérico/sem marca aparente).\n'
+        '- "model": código ou nome do modelo (ex.: "SF100", "L530E"; máximo 60 caracteres; nunca número de série ou IMEI; "" se não der para identificar).\n'
         '- "details": texto pronto para salvar no campo Detalhes do item: o que é, marca/modelo ou padrão OEM, principais características/partes e dica rápida de uso (até 1200 caracteres; pode usar quebras de linha simples \\n; sem **, # ou markdown; sem preço nem dados pessoais).\n'
         f'- "cat": uma destas chaves: {cats}.\n'
         f'{extra_campo}\n'
@@ -4044,6 +4051,8 @@ def identificar_clean(parsed, eh_cons: bool = False, eh_bem: bool = False) -> di
     if not isinstance(obj, dict):
         raise ApiError(502, "A IA não respondeu no formato esperado. Tente de novo.")
     name = " ".join(str(obj.get("name") or "").split())[:200]
+    brand = "" if eh_cons else " ".join(str(obj.get("brand") or "").split())[:60]
+    model = "" if eh_cons else " ".join(str(obj.get("model") or "").split())[:60]
     details = re.sub(r"\n{3,}", "\n\n", str(obj.get("details") or "").replace("\r\n", "\n")).strip()[:4000]
     resumo = re.sub(r"\n{3,}", "\n\n", str(obj.get("resumo") or "").replace("\r\n", "\n")).strip()[:4000]
     if not name and not details and not resumo:
@@ -4068,6 +4077,8 @@ def identificar_clean(parsed, eh_cons: bool = False, eh_bem: bool = False) -> di
     dur = clean_dur(obj.get("dur")) if eh_cons else 0
     return {
         "name": name,
+        "brand": brand,
+        "model": model,
         "details": details or resumo[:1200],
         "cat": cat,
         "value": val,
@@ -4194,7 +4205,7 @@ def vision_identificar(img_bytes: bytes, eh_cons: bool = False, eh_bem: bool = F
     if pages:
         partes.append("Páginas parecidas: " + "; ".join(re.sub(r"<[^>]+>", "", p)[:80] for p in pages[:2]))
     resumo = " · ".join(partes) or f"Identificado pelo Google Cloud Vision como {nome}."
-    return identificar_clean({"name": nome[:200], "details": resumo[:1200], "resumo": resumo[:1200], "cat": "", "value": 0}, eh_cons, eh_bem)
+    return identificar_clean({"name": nome[:200], "brand": logos[0][:60] if logos else "", "model": "", "details": resumo[:1200], "resumo": resumo[:1200], "cat": "", "value": 0}, eh_cons, eh_bem)
 
 
 # JPEG 1x1 válido para testar a chave do Google Cloud Vision

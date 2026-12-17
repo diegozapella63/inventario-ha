@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.198.0
+
+- **Identificar com IA**: agora também identifica e preenche automaticamente **Marca** e **Modelo** do item (editáveis na revisão antes de tocar em **Atualizar item**, com suporte a **Desfazer**), facilitando **Manual e recall** e **Preço de mercado**.
+
 ## 1.197.1
 
 - **Pôr à venda › Preço de mercado**: os botões **Usar este preço** e **Buscar de novo** (e **Buscar preço de mercado**) agora ocupam a largura inteira da janela.

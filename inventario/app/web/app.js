@@ -7864,6 +7864,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         ${paras ? `<div class="id-resumo">${paras}</div>` : ""}
         <form class="form id-form" data-id-form novalidate>
           <div class="field"><label for="id-name">${oti("edit")}Nome atualizado</label><textarea id="id-name" class="input grow" rows="1" name="name" maxlength="200">${esc(r.name || it.name)}</textarea></div>
+          ${cons ? "" : `<div class="row2">
+            <div class="field"><label for="id-brand">${oti("tag")}Marca</label><input id="id-brand" class="input" name="brand" maxlength="60" autocomplete="off" value="${esc(r.brand || it.brand || "")}" placeholder="Ex.: WAP"></div>
+            <div class="field"><label for="id-model">${oti("tag")}Modelo</label><input id="id-model" class="input" name="model" maxlength="60" autocomplete="off" value="${esc(r.model || it.model || "")}" placeholder="Ex.: SF100"></div>
+          </div>`}
           <div class="field"><label for="id-details">${oti("report")}${cons ? "O que é e para que serve" : "Detalhes atualizados"}</label><textarea id="id-details" class="textarea" rows="5" name="details" maxlength="4000">${esc(r.details || it.details || "")}</textarea></div>
           <div class="field"><label for="id-cat">${oti("grid")}${bem ? "Tipo" : "Categoria"}</label><select id="id-cat" class="select" name="cat">${catOpts(r.cat || it.cat)}</select></div>
           ${showVal ? `<label class="id-opt"><span><b>Atualizar valor estimado</b><small>Sugerido: ${money(r.value)}${+it.value > 0 ? ` · atual: ${money(it.value)}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" switch name="useVal"${useValDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
@@ -7913,6 +7917,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       } else {
         body.qty = it.qty || "1";
         body.value = form.useVal && form.useVal.checked ? +last.value : (+it.value || 0);
+        body.brand = form.brand ? form.brand.value.trim() : (it.brand || "");
+        body.model = form.model ? form.model.value.trim() : (it.model || "");
         if (garOn()) body.warranty = it.warranty || "";
         if (bem && it.fipe) body.fipe = it.fipe;
       }
@@ -7931,7 +7937,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
                   name: prev.name, details: prev.details || "", room: prev.room, zone: prev.zone || "", cat: prev.cat,
                   photos: prev.photos || [], photoSrc: prev.photoSrc || {}, flag: prev.flag || "", source: prev.source || "manual",
                   ...(cons ? { dur: durNum(prev.dur), ...(consComodoOn() ? { usedIn: prev.usedIn || [] } : {}) }
-                    : { qty: prev.qty || "1", value: +prev.value || 0, ...(garOn() ? { warranty: prev.warranty || "" } : {}), ...(bem && prev.fipe ? { fipe: prev.fipe } : {}) }),
+                    : { qty: prev.qty || "1", value: +prev.value || 0, brand: prev.brand || "", model: prev.model || "", ...(garOn() ? { warranty: prev.warranty || "" } : {}), ...(bem && prev.fipe ? { fipe: prev.fipe } : {}) }),
                 });
                 setRev(back.rev); upsertItem(back.item); derive();
                 if (sheet && sheet.itemId === it.id) showItemSheet(back.item);

@@ -108,13 +108,14 @@ class ApisExternasUnit(UnitBase):
             prompts_vistos = []
             def fake_gerar(nome, prompt, entity, arquivos):
                 prompts_vistos.append(prompt)
-                return {"name": "Cafeteira Expressa MarcaX", "details": "Cafeteira em inox.", "cat": "cozinha", "value": 450, "resumo": "Cafeteira em inox."}
+                return {"name": "Cafeteira Expressa MarcaX", "brand": "MarcaX", "model": "EX-2000", "details": "Cafeteira em inox.", "cat": "cozinha", "value": 450, "resumo": "Cafeteira em inox."}
             with mock.patch.object(S, "photo_entity", return_value="ai_task.teste"), \
                  mock.patch.object(S, "MEDIA_ROOT", S.PHOTOS_DIR), \
                  mock.patch.object(S, "ia_gerar", side_effect=fake_gerar):
                 res_ia = S.ai_identificar_item({"item": self.tv["id"]})
             self.assertNotEqual(res_ia.get("via"), "vision")
             self.assertEqual(res_ia["item"]["name"], "Cafeteira Expressa MarcaX")
+            self.assertEqual((res_ia["item"]["brand"], res_ia["item"]["model"]), ("MarcaX", "EX-2000"))
             self.assertEqual(res_ia["item"]["cat"], "cozinha")
             self.assertIn("MarcaX", prompts_vistos[0])
             self.assertIn("confira olhando a foto real", prompts_vistos[0])
