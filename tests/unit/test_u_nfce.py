@@ -22,6 +22,7 @@ XML_COM_EAN = """<?xml version="1.0" encoding="UTF-8"?>
     <det nItem="1"><prod><cProd>10</cProd><cEAN>7891000100103</cEAN><xProd>CAFE TORRADO 500G</xProd><uCom>UN</uCom><qCom>2</qCom><vUnCom>24.50</vUnCom><vProd>49.00</vProd></prod></det>
     <det nItem="2"><prod><cProd>20</cProd><cEAN>SEM GTIN</cEAN><xProd>JARRA DE VIDRO 1L</xProd><uCom>UN</uCom><qCom>1</qCom><vUnCom>32.90</vUnCom><vProd>32.90</vProd></prod></det>
     <total><ICMSTot><vNF>81.90</vNF></ICMSTot></total>
+    <pag><detPag><tPag>03</tPag><vPag>81.90</vPag><card><tBand>02</tBand></card></detPag></pag>
   </infNFe></NFe>
 </nfeProc>"""
 
@@ -266,6 +267,39 @@ class TestNfceServidor(UnitBase):
         self.assertTrue(h_ab.data["em_cache"])
         self.assertEqual(len(h_ab.data["nota"]["itens"]), 2)
         self.assertEqual(h_ab.data["nota"]["itens"][0]["ean"], "7891000100103")
+        self.assertEqual(h_ab.data["nota"]["pagamento"], {"meio": "credito", "rotulo": "Cartão de crédito (Mastercard)"})
+
+        # salvar lançando também no GerencIA (parcelado em 2x) e marcando chave como já lançada
+        sala = next(r for r in self.store.data["rooms"] if not r.get("kind"))
+        enviados = []
+        def _fake_correria(metodo, rota, corpo=None, timeout=15):
+            enviados.append((metodo, rota, corpo))
+            return {"ok": True, "texto": "Lançado no GerencIA."}
+
+        h_sv = _H({
+            "emitente": "Mercado Exemplo Ltda",
+            "data": "16/12/2026",
+            "modelo": "65",
+            "chave": "42261212345678000190650020000123451000123456",
+            "room": sala["id"],
+            "itens": [{"nome": "Café Torrado", "qtd": 1, "un": "UN", "valor": 81.90, "destino": "consumivel"}],
+            "gerencia": {"ativo": True, "descricao": "Mercado Exemplo", "valor": 81.90, "conta": "k-azul", "categoria": "c-merc", "cartao": True, "parcelas": 2},
+        })
+        with mock.patch.object(S, "correria_chrome_chamar", side_effect=_fake_correria):
+            S.r_nfce_salvar(h_sv, {})
+        self.assertEqual(h_sv.code, 201)
+        self.assertTrue(h_sv.data["gerencia_ok"])
+        self.assertEqual(enviados[0][1], "/api/central/gerencia/lancar")
+        self.assertEqual(enviados[0][2]["valor"], 40.95)  # 81.90 / 2 parcelas
+        self.assertEqual(enviados[0][2]["data"], "2026-12-16")
+        self.assertEqual(enviados[0][2]["parcelas"], 2)
+        self.assertTrue(enviados[0][2]["cartao"])
+
+        # reabrir a mesma nota do backup já avisa que foi lançada no GerencIA
+        h_ab2 = _H({"url": "42261212345678000190650020000123451000123456"})
+        S.r_nfce_abrir(h_ab2, {})
+        self.assertTrue(h_ab2.data["em_cache"])
+        self.assertIn("lancado_gerencia", h_ab2.data["nota"])
 
         h_id = _H({"itens": [{"nome": "BISC.RECH.OREO", "codigo": "1234", "ean": "", "destino": "consumivel"}]})
         with mock.patch.object(S, "ai_enabled", return_value=True), \

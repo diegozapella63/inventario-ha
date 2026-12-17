@@ -2780,9 +2780,18 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-tag.ia { background: var(--tag-soft); color: var(--tag-text); }
 .nfce-dest { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: var(--altura, 50px); padding: 0 12px; border-radius: var(--r); border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 600 13.5px/1 var(--font); cursor: pointer; white-space: nowrap; }
 .nfce-dest.item { border-color: color-mix(in srgb, var(--tag-text) 45%, var(--line)); background: var(--tag-soft); color: var(--tag-text); }
+.nfce-ger { display: grid; gap: 12px; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); }
+.nfce-ger.on { border-color: color-mix(in srgb, var(--acao, #1a7f37) 40%, var(--line)); }
+.nfce-ger-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
+.nfce-ger-t { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; font-size: 14.5px; }
+.nfce-ger-sub { font-size: 12.5px; color: var(--muted); }
+.nfce-ger-body { display: grid; gap: 10px; }
+.nfce-ger-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.nfce-ger-forma { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.nfce-ger-forma > .btn { width: 100%; min-width: 0; justify-content: center; }
 .nfce-pe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .nfce-pe > .btn { width: 100%; min-width: 0; justify-content: center; }
 @media (max-width: 560px) {
-  .nfce-bts, .nfce-chave-row, .nfce-acoes-topo, .nfce-pe { grid-template-columns: 1fr; }
+  .nfce-bts, .nfce-chave-row, .nfce-acoes-topo, .nfce-ger-row, .nfce-ger-forma, .nfce-pe { grid-template-columns: 1fr; }
   .nfce-li { grid-template-columns: 22px minmax(0, 1fr) 118px; }
 }

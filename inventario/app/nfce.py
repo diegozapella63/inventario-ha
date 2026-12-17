@@ -202,6 +202,51 @@ def sugerir_destino(nome, modelo=""):
     return "consumivel"
 
 
+_PAG_MEIOS = {
+    "01": ("dinheiro", "Dinheiro"), "1": ("dinheiro", "Dinheiro"),
+    "02": ("cheque", "Cheque"), "2": ("cheque", "Cheque"),
+    "03": ("credito", "Cartão de crédito"), "3": ("credito", "Cartão de crédito"),
+    "04": ("debito", "Cartão de débito"), "4": ("debito", "Cartão de débito"),
+    "10": ("vale", "Vale alimentação"), "11": ("vale", "Vale refeição"),
+    "17": ("pix", "PIX"), "20": ("pix", "PIX"),
+}
+_PAG_BANDEIRAS = {
+    "01": "Visa", "1": "Visa", "02": "Mastercard", "2": "Mastercard",
+    "03": "American Express", "04": "Sorocred", "05": "Diners Club",
+    "06": "Elo", "07": "Hipercard", "08": "Aura", "09": "Cabal",
+}
+
+
+def _normalizar_pagamento(meio_txt="", band_txt=""):
+    m = " ".join(str(meio_txt or "").split())
+    b = " ".join(str(band_txt or "").split())
+    meio, rot = "", ""
+    m_cod = re.match(r"^(\d{1,2})\b", m)
+    if m_cod and m_cod.group(1) in _PAG_MEIOS:
+        meio, rot = _PAG_MEIOS[m_cod.group(1)]
+    else:
+        ml = m.lower()
+        if "crédito" in ml or "credito" in ml:
+            meio, rot = "credito", "Cartão de crédito"
+        elif "débito" in ml or "debito" in ml:
+            meio, rot = "debito", "Cartão de débito"
+        elif "pix" in ml or "instantân" in ml or "instantan" in ml:
+            meio, rot = "pix", "PIX"
+        elif "dinheiro" in ml:
+            meio, rot = "dinheiro", "Dinheiro"
+        elif "vale" in ml:
+            meio, rot = "vale", "Vale"
+    band = ""
+    b_cod = re.match(r"^(\d{1,2})\b", b)
+    if b_cod and b_cod.group(1) in _PAG_BANDEIRAS:
+        band = _PAG_BANDEIRAS[b_cod.group(1)]
+    elif b and not re.match(r"^99\b", b):
+        band = re.sub(r"^\d+\s*-\s*", "", b).strip()[:30]
+    if rot and band and meio in ("credito", "debito"):
+        rot = f"{rot} ({band})"
+    return {"meio": meio, "rotulo": rot}
+
+
 def _formatar_chave(ch):
     dig = re.sub(r"\D", "", str(ch or ""))
     return dig if len(dig) == 44 else ""
@@ -296,6 +341,8 @@ def parse_xml(conteudo):
     serie = txt_de(ide, "serie")
     modelo = txt_de(ide, "mod") or (chave[20:22] if len(chave) == 44 else "")
     total = _num_br(txt_de(tot, "vNF")) or 0.0
+    pag = achar(inf, "pag/detPag")
+    pagamento = _normalizar_pagamento(txt_de(pag, "tPag"), txt_de(pag, "card/tBand")) if pag is not None else {"meio": "", "rotulo": ""}
 
     itens = []
     for det in (c for c in inf if tag(c) == "det"):
@@ -332,6 +379,7 @@ def parse_xml(conteudo):
         "serie": serie,
         "chave": chave,
         "total": round(total, 2),
+        "pagamento": pagamento,
         "qtd_linhas": len(itens),
         "itens": itens,
     }
@@ -548,6 +596,7 @@ def parse_html(html, url=""):
     chave = p.chave
     total_html = p.total
     cnpj_extra, data_extra, num_extra, ser_extra = "", "", "", ""
+    pag_meio_txt, pag_band_txt = "", ""
     itens = []
     for r in p.itens:
         m_cod = re.search(r"(\d+)", r["cod"])
@@ -594,6 +643,10 @@ def parse_html(html, url=""):
                     total_html = _num_br(val)
                 elif not chave and "chave de acesso" in lbl:
                     chave = _formatar_chave(val)
+                elif not pag_meio_txt and "meio de pagamento" in lbl:
+                    pag_meio_txt = val
+                elif not pag_band_txt and "bandeira" in lbl:
+                    pag_band_txt = val
             modelo = modelo_pn or (chave[20:22] if len(chave) == 44 else "") or "55"
             for r in pn.itens:
                 ean = "" if str(r.get("ean") or "").upper() == "SEM GTIN" else r.get("ean") or ""
@@ -629,6 +682,11 @@ def parse_html(html, url=""):
             chave = _formatar_chave(m_ch.group(1))
     if not modelo and len(chave) == 44:
         modelo = chave[20:22]
+    if not pag_meio_txt:
+        m_pag = re.search(r"Forma\s+de\s+pagamento\s*:?\s*([^\n]+)", texto, re.I)
+        if m_pag:
+            pag_meio_txt = m_pag.group(1)[:60]
+    pagamento = _normalizar_pagamento(pag_meio_txt, pag_band_txt)
     total = total_html if total_html is not None else round(sum(i["preco_total"] for i in itens), 2)
     return {
         "origem": "html",
@@ -640,6 +698,7 @@ def parse_html(html, url=""):
         "serie": ser_extra or (m_ser.group(1) if m_ser else ""),
         "chave": chave,
         "total": round(float(total), 2),
+        "pagamento": pagamento,
         "qtd_linhas": len(itens),
         "itens": itens,
     }

@@ -10427,6 +10427,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const st = {
       passo: "inicio", url: "", chave: "", modelo: "", ocupado: "", erro: "", info: "",
       chrome: { disponivel: false, ligado: false, pronto: false, tela: "" },
+      gerencia: { ligado: false, contas: [], categorias: [] },
+      ger: { ativo: false, descricao: "", valor: "", conta: "", categoria: "", cartao: false, parcelas: 1 },
       iaOn: aiOn(), comodos: D.rooms.map((r) => ({ id: r.id, name: r.name })),
       nota: null, itens: [], room: opts.room || (D.rooms[0] ? D.rooms[0].id : ""),
       resultado: null, qrAtivo: false, qrStream: null, qrTimer: null,
@@ -10458,10 +10460,40 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const corpo = $(".nfce-corpo", entry.dlg);
     const btVoltarH = $(".nfce-voltar-h", entry.dlg);
 
+    const parseValorGer = (txt) => {
+      const limpo = String(txt || "").replace(/[^\d.,]/g, "");
+      if (!limpo) return 0;
+      const num = limpo.includes(",") ? limpo.replace(/\./g, "").replace(",", ".") : limpo;
+      const v = Number(num);
+      return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0;
+    };
+    const iniciarGerForm = () => {
+      const n = st.nota || {}, g = st.gerencia || {};
+      const contas = Array.isArray(g.contas) ? g.contas : [];
+      const cats = Array.isArray(g.categorias) ? g.categorias : [];
+      const ehCred = !!(n.pagamento && n.pagamento.meio === "credito");
+      const contaCred = contas.find((c) => c.cartao);
+      const contaPad = ehCred && contaCred ? contaCred.id : (contas[0] ? contas[0].id : "");
+      const rxCat = (n.modelo || st.modelo) === "55" ? /casa|moradia|compras|eletr|util/i : /supermercado|mercado|alimenta/i;
+      const catPad = (cats.find((c) => rxCat.test(c.nome)) || cats[0] || {}).id || "";
+      st.ger = {
+        ativo: !!(g.ligado && !n.lancado_gerencia && Number(n.total) > 0),
+        descricao: n.emitente || "Compra",
+        valor: Number(n.total) > 0 ? Number(n.total).toFixed(2).replace(".", ",") : "",
+        conta: contaPad,
+        categoria: catPad,
+        cartao: ehCred,
+        parcelas: 1,
+      };
+    };
     const carregarEstado = async () => {
       try {
         const d = await API.get("api/nfce/estado");
         st.chrome = d.chrome || st.chrome;
+        if (d.gerencia && typeof d.gerencia === "object") {
+          st.gerencia = d.gerencia;
+          if (st.nota) iniciarGerForm();
+        }
         st.iaOn = !!d.ia_on;
         if (Array.isArray(d.comodos) && d.comodos.length) {
           st.comodos = d.comodos;
@@ -10576,6 +10608,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }));
       st.passo = "revisar"; st.erro = ""; st.ocupado = "";
       st.info = infoExtra || (nota.ean_achados ? `${nota.ean_achados} ${nota.ean_achados === 1 ? "produto identificado" : "produtos identificados"} pelo código de barras.` : "");
+      iniciarGerForm();
       pintar();
     };
 
@@ -10633,14 +10666,27 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (!sel.length) { st.erro = "Marque pelo menos um item para adicionar."; pintar(); return; }
       const temItem = sel.some((i) => i.destino === "item");
       if (temItem && !st.room) { st.erro = "Escolha o cômodo para os itens da casa."; pintar(); return; }
-      st.erro = ""; st.info = ""; st.ocupado = "Adicionando no InventarIA…"; pintar();
+      const gerAtivo = !!(st.gerencia.ligado && st.ger.ativo);
+      const valGer = gerAtivo ? parseValorGer(st.ger.valor) : 0;
+      if (gerAtivo && valGer <= 0) { st.erro = "Informe o valor da compra para lançar no GerencIA (ou desligue o lançamento)."; pintar(); return; }
+      st.erro = ""; st.info = ""; st.ocupado = gerAtivo ? "Adicionando no InventarIA e lançando no GerencIA…" : "Adicionando no InventarIA…"; pintar();
       try {
         const r = await API.post("api/nfce/salvar", {
           emitente: (st.nota && st.nota.emitente) || "",
           data: (st.nota && st.nota.data) || "",
           modelo: (st.nota && st.nota.modelo) || st.modelo || "",
+          chave: (st.nota && st.nota.chave) || st.chave || "",
           room: st.room,
           itens: sel.map((i) => ({ nome: i.nome.trim(), qtd: i.qtd, un: i.un, valor: i.valor, destino: i.destino, ean: i.ean, cat: i.cat })),
+          gerencia: gerAtivo ? {
+            ativo: true,
+            descricao: String(st.ger.descricao || (st.nota && st.nota.emitente) || "Compra").trim(),
+            valor: valGer,
+            conta: st.ger.conta || "",
+            categoria: st.ger.categoria || "",
+            cartao: !!st.ger.cartao,
+            parcelas: st.ger.cartao ? Math.max(1, Number(st.ger.parcelas) || 1) : 1,
+          } : null,
         });
         setRev(r.rev);
         if (Array.isArray(r.rooms)) S.rooms = r.rooms;
@@ -10650,6 +10696,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const msg = [];
         if (r.consumiveis) msg.push(`${r.consumiveis} ${r.consumiveis === 1 ? "consumível" : "consumíveis"}`);
         if (r.itens) msg.push(`${r.itens} ${r.itens === 1 ? "item" : "itens"}`);
+        if (r.gerencia_ok) msg.push("gasto no GerencIA");
         toast(`Adicionados: ${msg.join(" e ")}`);
       } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui adicionar os itens."; }
       pintar();
@@ -10765,6 +10812,38 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             ${consOn() && itensOn() ? `<button type="button" class="nfce-dest${it.destino === "item" ? " item" : ""}" data-nfce="dest" data-v="${idx}" title="Trocar entre Consumível e Item da casa">${ic(it.destino === "item" ? "package" : "drop", "sm")}${it.destino === "item" ? "Item" : "Consumível"}</button>` : ""}
             <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}</small>
           </li>`).join("")}</ul>
+          ${st.gerencia.ligado ? (() => {
+            const g = st.ger, contas = st.gerencia.contas || [], cats = st.gerencia.categorias || [];
+            const valNum = parseValorGer(g.valor);
+            const pagNota = (n.pagamento && n.pagamento.rotulo) || "";
+            const jaLanc = n.lancado_gerencia && n.lancado_gerencia.resumo;
+            const parcOpts = Array.from({ length: 12 }, (_, k) => k + 1).map((p) => {
+              const lbl = p === 1 ? "1x (à vista)" : (valNum > 0 ? `${p}x de ${money(valNum / p)}` : `${p}x`);
+              return `<option value="${p}"${Number(g.parcelas) === p ? " selected" : ""}>${esc(lbl)}</option>`;
+            }).join("");
+            return `<div class="nfce-ger${g.ativo ? " on" : ""}">
+              <label class="nfce-ger-h" for="nfce-ger-on">
+                <span class="nfce-ger-t">${ic("wallet", "sm")}<b>Lançar gasto no GerencIA</b>${jaLanc ? `<span class="nfce-tag ean">Já lançado</span>` : pagNota ? `<span class="nfce-ger-sub">${esc(pagNota)}</span>` : ""}</span>
+                <input type="checkbox" id="nfce-ger-on" class="nfce-chk"${g.ativo ? " checked" : ""}>
+              </label>
+              ${jaLanc && !g.ativo ? `<p class="nfce-help">Esta nota já foi lançada no GerencIA (${esc(jaLanc)}). Ligue acima só se quiser lançar de novo.</p>` : ""}
+              ${g.ativo ? `<div class="nfce-ger-body">
+                <div class="nfce-ger-row">
+                  <div class="field"><label for="nfce-ger-desc">Descrição</label><input id="nfce-ger-desc" class="input" type="text" maxlength="120" value="${esc(g.descricao)}"></div>
+                  <div class="field"><label for="nfce-ger-val">Valor (R$)</label><input id="nfce-ger-val" class="input" type="text" inputmode="decimal" value="${esc(g.valor)}"></div>
+                </div>
+                <div class="nfce-ger-forma" data-sc-grade>
+                  <button type="button" class="btn${!g.cartao ? " primary" : ""}" data-nfce="ger-forma" data-v="vista">${ic("wallet", "sm")}À vista / PIX / Débito</button>
+                  <button type="button" class="btn${g.cartao ? " primary" : ""}" data-nfce="ger-forma" data-v="credito">${ic("receipt", "sm")}Cartão de crédito</button>
+                </div>
+                <div class="nfce-ger-row">
+                  <div class="field"><label for="nfce-ger-conta">Conta / banco</label><select id="nfce-ger-conta" class="select">${contas.length ? contas.map((c) => `<option value="${esc(c.id)}"${c.id === g.conta ? " selected" : ""}>${esc(c.nome)}${c.cartao ? " (cartão)" : ""}</option>`).join("") : '<option value="">Sem conta</option>'}</select></div>
+                  <div class="field"><label for="nfce-ger-cat">Categoria</label><select id="nfce-ger-cat" class="select">${cats.length ? cats.map((c) => `<option value="${esc(c.id)}"${c.id === g.categoria ? " selected" : ""}>${esc(c.nome)}</option>`).join("") : '<option value="">Sem categoria</option>'}</select></div>
+                </div>
+                ${g.cartao ? `<div class="field"><label for="nfce-ger-parc">Parcelas</label><select id="nfce-ger-parc" class="select">${parcOpts}</select></div>` : ""}
+              </div>` : ""}
+            </div>`;
+          })() : ""}
           <div class="nfce-pe">
             <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Outro cupom</button>
             <button type="button" class="btn primary" data-nfce="salvar"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || resumoBt)}</button>
@@ -10779,6 +10858,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         if (r.consumiveis) partes.push(`${r.consumiveis} ${r.consumiveis === 1 ? "consumível" : "consumíveis"}`);
         if (r.itens) partes.push(`${r.itens} ${r.itens === 1 ? "item" : "itens"}${nomeCom ? ` em ${nomeCom}` : ""}`);
         corpo.innerHTML = `<div class="nfce-alert ok">${ic("check", "sm")}<span>Adicionados no InventarIA: <b>${esc(partes.join(" e "))}</b>.</span></div>
+          ${r.gerencia_ok ? `<div class="nfce-alert ok">${ic("wallet", "sm")}<span>Gasto lançado no GerencIA: <b>${esc(r.gerencia_resumo || "Lançado")}</b>.</span></div>` : ""}
+          ${r.gerencia_erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>Itens salvos no InventarIA, mas o gasto não foi lançado no GerencIA: ${esc(r.gerencia_erro)}</span></div>` : ""}
           <div class="nfce-pe">
             <button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outro cupom</button>
             <button type="button" class="btn primary" data-nfce="fechar">${ic("check", "sm")}Concluir</button>
@@ -10804,15 +10885,35 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (a === "voltar") { voltarInicio(); return; }
       if (a === "marcar") { const v = b.dataset.v === "1"; st.itens.forEach((i) => { i.ok = v; }); pintar(); return; }
       if (a === "dest-todos") { const v = b.dataset.v === "item" ? "item" : "consumivel"; st.itens.forEach((i) => { i.destino = v; }); pintar(); return; }
-      if (a === "dest") { const it = st.itens[Number(b.dataset.v)]; if (it) { it.destino = it.destino === "item" ? "consumivel" : "item"; pintar(); } }
+      if (a === "dest") { const it = st.itens[Number(b.dataset.v)]; if (it) { it.destino = it.destino === "item" ? "consumivel" : "item"; pintar(); } return; }
+      if (a === "ger-forma") {
+        const cred = b.dataset.v === "credito";
+        st.ger.cartao = cred;
+        if (!cred) st.ger.parcelas = 1;
+        else {
+          const contas = st.gerencia.contas || [];
+          const atual = contas.find((c) => c.id === st.ger.conta);
+          if (!atual || !atual.cartao) {
+            const cCred = contas.find((c) => c.cartao);
+            if (cCred) st.ger.conta = cCred.id;
+          }
+        }
+        pintar();
+      }
     });
     entry.dlg.addEventListener("input", (e) => {
       if (e.target.id === "nfce-url") { st.url = e.target.value; return; }
+      if (e.target.id === "nfce-ger-desc") { st.ger.descricao = e.target.value; return; }
+      if (e.target.id === "nfce-ger-val") { st.ger.valor = e.target.value; return; }
       if (e.target.dataset.nfceNome != null) { const it = st.itens[Number(e.target.dataset.nfceNome)]; if (it) it.nome = e.target.value; }
     });
     entry.dlg.addEventListener("change", (e) => {
       if (e.target.id === "nfce-arq") { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) lerArquivo(f); return; }
       if (e.target.id === "nfce-room") { st.room = e.target.value; return; }
+      if (e.target.id === "nfce-ger-on") { st.ger.ativo = e.target.checked; pintar(); return; }
+      if (e.target.id === "nfce-ger-conta") { st.ger.conta = e.target.value; return; }
+      if (e.target.id === "nfce-ger-cat") { st.ger.categoria = e.target.value; return; }
+      if (e.target.id === "nfce-ger-parc") { st.ger.parcelas = Math.max(1, Number(e.target.value) || 1); return; }
       if (e.target.dataset.nfceChk != null) { const it = st.itens[Number(e.target.dataset.nfceChk)]; if (it) { it.ok = e.target.checked; pintar(); } }
     });
     entry.dlg.addEventListener("keydown", (e) => {

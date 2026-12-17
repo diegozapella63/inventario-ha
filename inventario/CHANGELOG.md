@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.200.0
+
+- **Nota fiscal integrada ao GerencIA**:
+  - Leitura automática do meio de pagamento e da bandeira do cartão tanto no XML quanto na tela detalhada da NFC-e / NF-e.
+  - Na tela de revisão da nota (quando o **GerencIA** estiver conectado ao **CorrerIA**), novo bloco **Lançar gasto no GerencIA** (ligado por padrão) com descrição, valor, forma de pagamento (**À vista / PIX / Débito** ou **Cartão de crédito** com parcelas), conta/banco e categoria reais do GerencIA.
+  - Proteção contra duplicidade: o backup interno da chave de 44 dígitos registra quando a nota já foi lançada no GerencIA e traz o interruptor desligado com o selo **Já lançado** se você reabrir o mesmo cupom.
+
 ## 1.199.5
 
 - **Nota fiscal**: botão principal renomeado de **Abrir no Chrome virtual** para **Abrir NFC-e/NF-e**.

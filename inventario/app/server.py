@@ -10683,6 +10683,23 @@ def correria_chrome_chamar(metodo: str, rota: str, corpo: dict | None = None, ti
     raise ApiError(503, f"Não consegui falar com o Chrome virtual no CorrerIA agora ({ultimo_erro}).")
 
 
+def _gerencia_opcoes() -> dict:
+    """Consulta contas, cartões e categorias de despesa do GerencIA via ponte do CorrerIA."""
+    if not correria_chrome_info():
+        return {"ligado": False, "contas": [], "categorias": []}
+    try:
+        r = correria_chrome_chamar("GET", "/api/central/gerencia/opcoes", timeout=6)
+        if isinstance(r, dict) and r.get("ligado"):
+            return {
+                "ligado": True,
+                "contas": r.get("contas") if isinstance(r.get("contas"), list) else [],
+                "categorias": r.get("categorias") if isinstance(r.get("categorias"), list) else [],
+            }
+    except ApiError:
+        pass
+    return {"ligado": False, "contas": [], "categorias": []}
+
+
 def r_nfce_estado(h, query):
     info = correria_chrome_info()
     chrome_st = {"disponivel": False, "ligado": False, "pronto": False, "tela": ""}
@@ -10708,6 +10725,7 @@ def r_nfce_estado(h, query):
         comodos = [{"id": r["id"], "name": r["name"]} for r in STORE.data["rooms"] if not r.get("kind")]
     h.send_json({
         "chrome": chrome_st,
+        "gerencia": _gerencia_opcoes(),
         "correria_ligado": correria_enabled(),
         "itens_on": itens_enabled(),
         "cons_on": consumiveis_enabled(),
@@ -10742,16 +10760,20 @@ def _nfce_cache_ler(chave):
         nota = reg.get("nota") if isinstance(reg, dict) else None
         if not isinstance(nota, dict) or not isinstance(nota.get("itens"), list) or not nota["itens"]:
             return None
-        return json.loads(json.dumps(nota, ensure_ascii=False))
+        out = json.loads(json.dumps(nota, ensure_ascii=False))
+        if isinstance(reg.get("lancado_gerencia"), dict):
+            out["lancado_gerencia"] = dict(reg["lancado_gerencia"])
+        return out
 
 
 def _nfce_cache_gravar(nota):
     if not isinstance(nota, dict):
-        return
+        return None
     ch = re.sub(r"\D", "", str(nota.get("chave") or ""))
     if len(ch) != 44 or not nota.get("itens"):
-        return
+        return None
     copia = json.loads(json.dumps({**nota, "ean_achados": 0}, ensure_ascii=False))
+    copia.pop("lancado_gerencia", None)
     eans_novo = sum(1 for i in copia.get("itens") or [] if isinstance(i, dict) and i.get("ean"))
     with _NFCE_CACHE_LOCK:
         try:
@@ -10761,14 +10783,44 @@ def _nfce_cache_gravar(nota):
                 dados = {}
         except (OSError, ValueError):
             dados = {}
-        ant = (dados.get(ch) or {}).get("nota") if isinstance(dados.get(ch), dict) else None
+        reg_ant = dados.get(ch) if isinstance(dados.get(ch), dict) else {}
+        ant = reg_ant.get("nota") if isinstance(reg_ant.get("nota"), dict) else None
+        lanc_ant = reg_ant.get("lancado_gerencia") if isinstance(reg_ant.get("lancado_gerencia"), dict) else None
         eans_ant = sum(1 for i in (ant.get("itens") or []) if isinstance(i, dict) and i.get("ean")) if isinstance(ant, dict) else -1
-        if eans_ant > eans_novo:
-            return
-        dados[ch] = {"em": int(time.time()), "nota": copia}
-        if len(dados) > 100:
-            ord_k = sorted(dados.items(), key=lambda kv: int((kv[1] or {}).get("em") or 0), reverse=True)
-            dados = dict(ord_k[:100])
+        if eans_ant <= eans_novo:
+            novo_reg = {"em": int(time.time()), "nota": copia}
+            if lanc_ant:
+                novo_reg["lancado_gerencia"] = lanc_ant
+            dados[ch] = novo_reg
+            if len(dados) > 100:
+                ord_k = sorted(dados.items(), key=lambda kv: int((kv[1] or {}).get("em") or 0), reverse=True)
+                dados = dict(ord_k[:100])
+            try:
+                os.makedirs(os.path.dirname(NFCE_CACHE_FILE), exist_ok=True)
+                tmp = f"{NFCE_CACHE_FILE}.{os.getpid()}.tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(dados, f, ensure_ascii=False)
+                os.replace(tmp, NFCE_CACHE_FILE)
+            except OSError:
+                pass
+        return lanc_ant
+
+
+def _nfce_cache_marcar_gerencia(chave, resumo):
+    ch = re.sub(r"\D", "", str(chave or ""))
+    if len(ch) != 44:
+        return
+    with _NFCE_CACHE_LOCK:
+        try:
+            with open(NFCE_CACHE_FILE, encoding="utf-8") as f:
+                dados = json.load(f)
+            if not isinstance(dados, dict):
+                dados = {}
+        except (OSError, ValueError):
+            dados = {}
+        reg = dados.get(ch) if isinstance(dados.get(ch), dict) else {"em": int(time.time()), "nota": {}}
+        reg["lancado_gerencia"] = {"em": int(time.time()), "resumo": str(resumo or "")[:160]}
+        dados[ch] = reg
         try:
             os.makedirs(os.path.dirname(NFCE_CACHE_FILE), exist_ok=True)
             tmp = f"{NFCE_CACHE_FILE}.{os.getpid()}.tmp"
@@ -10817,7 +10869,9 @@ def r_nfce_ler(h, query):
         except ValueError as e:
             raise ApiError(400, str(e)) from None
     nota["ean_achados"] = 0
-    _nfce_cache_gravar(nota)
+    lanc = _nfce_cache_gravar(nota)
+    if lanc:
+        nota["lancado_gerencia"] = lanc
     h.send_json({"nota": nota})
 
 
@@ -10959,7 +11013,47 @@ def r_nfce_salvar(h, query):
             criados.extend(STORE.create_items(bodies[i:i + 60], h.user()))
         rev = STORE.data["rev"]
         rooms = list(STORE.data["rooms"])
-    h.send_json({"ok": True, "consumiveis": n_cons, "itens": n_itens, "items": criados, "rooms": rooms, "rev": rev}, 201)
+
+    extra = {}
+    ger = body.get("gerencia")
+    if isinstance(ger, dict) and ger.get("ativo"):
+        try:
+            desc_g = " ".join(str(ger.get("descricao") or emitente or "Compra").split())[:120]
+            val_tot = round(float(ger.get("valor") or 0), 2)
+            if val_tot <= 0:
+                raise ValueError("Informe um valor maior que zero para lançar no GerencIA.")
+            cartao_g = bool(ger.get("cartao"))
+            parc_g = max(1, min(120, int(ger.get("parcelas") or 1))) if cartao_g else 1
+            val_env = round(val_tot / parc_g, 2) if parc_g >= 2 else val_tot
+            data_iso = ""
+            m_dt = re.match(r"^(\d{2})/(\d{2})/(\d{4})", data_n)
+            if m_dt:
+                data_iso = f"{m_dt.group(3)}-{m_dt.group(2)}-{m_dt.group(1)}"
+            elif re.match(r"^\d{4}-\d{2}-\d{2}", data_n):
+                data_iso = data_n[:10]
+            chave_n = re.sub(r"\D", "", str(body.get("chave") or ""))
+            obs_partes = ["NF-e" if str(body.get("modelo") or "") == "55" else "NFC-e"]
+            if len(chave_n) == 44:
+                obs_partes.append(f"Chave {chave_n}")
+            payload_g = {"descricao": desc_g, "valor": val_env, "cartao": cartao_g, "obs": " · ".join(obs_partes)}
+            if data_iso:
+                payload_g["data"] = data_iso
+            if str(ger.get("conta") or "").strip():
+                payload_g["conta"] = str(ger.get("conta")).strip()[:80]
+            if str(ger.get("categoria") or "").strip():
+                payload_g["categoria"] = str(ger.get("categoria")).strip()[:80]
+            if parc_g >= 2:
+                payload_g["parcelas"] = parc_g
+            r_g = correria_chrome_chamar("POST", "/api/central/gerencia/lancar", payload_g, timeout=15)
+            val_fmt = "R$ " + f"{val_tot:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+            forma_txt = (f"Cartão de crédito ({parc_g}x)" if parc_g >= 2 else "Cartão de crédito") if cartao_g else "À vista"
+            resumo_g = f"{val_fmt} · {forma_txt}"
+            _nfce_cache_marcar_gerencia(chave_n, resumo_g)
+            extra.update({"gerencia_ok": True, "gerencia_resumo": resumo_g, "gerencia_texto": str((r_g or {}).get("texto") or "")})
+        except (ApiError, ValueError, TypeError) as e:
+            extra.update({"gerencia_ok": False, "gerencia_erro": str(getattr(e, "msg", None) or e)})
+
+    h.send_json({"ok": True, "consumiveis": n_cons, "itens": n_itens, "items": criados, "rooms": rooms, "rev": rev, **extra}, 201)
 
 
 ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
