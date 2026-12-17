@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.198.1
+
+- **Ficha do item › Manual e recall**: quando há apenas um botão na seção (como **Manual e recall** antes de guardar o link), ele agora ocupa a largura inteira em vez de metade da linha.
+
 ## 1.198.0
 
 - **Identificar com IA**: agora também identifica e preenche automaticamente **Marca** e **Modelo** do item (editáveis na revisão antes de tocar em **Atualizar item**, com suporte a **Desfazer**), facilitando **Manual e recall** e **Preço de mercado**.

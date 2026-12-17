@@ -497,3 +497,5 @@ sem nenhum sensor).
 1.197.1 (o dono, com print do Pôr à venda: "esses botões ocupar a largura inteira"): botões de **Preço de mercado** na janela **Pôr à venda** (`Usar este preço`, `Buscar de novo` e `Buscar preço de mercado`) em `.vp-merc-bts` ocupando a largura inteira da janela em qualquer tela.
 
 1.198.0 (o dono, com print do Identificar com IA: "essa identificação não poderia identificar já a marca e modelo também para o item?"): `identificar_prompt()`, `identificar_clean()` e `vision_identificar()` agora extraem `brand` e `model` (até 60 caracteres; vazio em consumíveis); `openIdentificar()` mostra campos editáveis **Marca** e **Modelo** logo abaixo de **Nome atualizado** e salva/desfaz junto do item.
+
+1.198.1 (o dono, com print de Manual e recall na ficha: "deixar o botão ocupar a largura inteira"): `.inews-acts > .btn:only-child { grid-column: 1 / -1; }` em `style.css` faz qualquer botão sozinho em `.inews-acts` (como **Manual e recall**) ocupar a largura inteira.

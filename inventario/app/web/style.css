@@ -1318,6 +1318,7 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 .inews > .btn { margin-top: 14px; width: 100%; } /* Novidades, Buscar de novo e Nova tarefa: do mesmo tamanho */
 /* 1.63.0: Buscar de novo e Apagar lado a lado, do mesmo tamanho */
 .inews-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.inews-acts > .btn:only-child { grid-column: 1 / -1; }
 .btn.fipe-usar { display: flex; width: 100%; margin-top: 8px; justify-content: center; }
 .inews-acts > .btn { width: 100%; min-width: 0; justify-content: center; }
 .app-news-del { margin-top: 14px; }  /* 1.70.0: Apagar as novidades de um app */
