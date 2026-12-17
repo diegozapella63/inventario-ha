@@ -10442,13 +10442,21 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (st.chromeObs) { st.chromeObs.disconnect(); st.chromeObs = null; }
       if (st.chromeAberto) { st.chromeAberto = false; API.post("api/nfce/restaurar", {}).catch(() => {}); }
     };
+    const voltarInicio = () => {
+      pararQr(); pararChrome();
+      st.passo = "inicio"; st.erro = ""; st.info = ""; st.ocupado = "";
+      pintar();
+    };
     const entry = openDialog({
       cls: "modal nfce-modal", label: "Nota fiscal (NF-e / NFC-e)",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("receipt", "Nota fiscal (NF-e / NFC-e)")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><button type="button" class="btn ghost icon nfce-voltar-h" data-nfce="voltar" aria-label="Voltar" title="Voltar" hidden>${ic("back")}</button><h2>${dlgT("receipt", "Nota fiscal (NF-e / NFC-e)")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b nfce-corpo"></div></div>`,
       onClose: () => { pararQr(); pararChrome(); },
+      over: () => st.passo !== "inicio",
+      backOver: () => voltarInicio(),
     });
     const corpo = $(".nfce-corpo", entry.dlg);
+    const btVoltarH = $(".nfce-voltar-h", entry.dlg);
 
     const carregarEstado = async () => {
       try {
@@ -10507,6 +10515,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         st.ocupado = "";
         st.chave = r.chave || st.chave;
         st.modelo = r.modelo || st.modelo;
+        if (r.em_cache && r.nota) {
+          aplicarNota(r.nota, "Nota carregada do backup salvo.");
+          return;
+        }
         st.chrome = { ...st.chrome, ...(r.chrome || {}), tela: r.tela || st.chrome.tela };
         st.passo = "chrome";
         st.chromeAberto = true;
@@ -10553,7 +10565,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
     };
 
-    const aplicarNota = (nota) => {
+    const aplicarNota = (nota, infoExtra = "") => {
       st.nota = nota;
       st.itens = (nota.itens || []).map((it) => ({
         ok: true, nome: it.nome || "", nome_original: it.nome_original || it.nome || "",
@@ -10563,7 +10575,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (it.destino === "item" ? "item" : "consumivel"),
       }));
       st.passo = "revisar"; st.erro = ""; st.ocupado = "";
-      st.info = nota.ean_achados ? `${nota.ean_achados} ${nota.ean_achados === 1 ? "produto identificado" : "produtos identificados"} pelo código de barras.` : "";
+      st.info = infoExtra || (nota.ean_achados ? `${nota.ean_achados} ${nota.ean_achados === 1 ? "produto identificado" : "produtos identificados"} pelo código de barras.` : "");
       pintar();
     };
 
@@ -10648,6 +10660,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const infoH = st.info ? `<div class="nfce-alert ok">${ic("check", "sm")}<span>${esc(st.info)}</span></div>` : "";
       const podeChrome = !!(st.chrome.disponivel && st.chrome.ligado && st.chrome.tela);
       entry.dlg.classList.toggle("wide", st.passo === "chrome" || st.passo === "revisar");
+      if (btVoltarH) btVoltarH.hidden = st.passo === "inicio";
+      ovSync();
 
       if (st.passo === "chrome") {
         let wrap = $(".nfce-chrome-wrap", corpo);
@@ -10660,7 +10674,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               ${st.chave ? `<div class="nfce-chave-row"><input class="input nfce-chave" type="text" readonly value="${esc(st.chave)}" aria-label="Chave de acesso da nota"><button type="button" class="btn" data-nfce="copiar-chave">${ic("copy", "sm")}Copiar chave</button></div>` : ""}
               <div class="nfce-acoes-topo">
                 <button type="button" class="btn primary" data-nfce="ler-chrome">${ic("check", "sm")}Ler nota aberta</button>
-                <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Voltar</button>
               </div>
               <div class="nfce-msg"></div>
             </div>
@@ -10707,7 +10720,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <button type="button" class="btn" data-nfce="qr-parar">${ic("close", "sm")}Fechar câmera</button></div>` : ""}
           <div class="field"><label for="nfce-url">Link do QR Code ou chave de 44 dígitos (NF-e / NFC-e)</label>
             <input id="nfce-url" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="Link da SEFAZ ou 44 dígitos da NF-e / NFC-e" value="${esc(st.url)}"></div>
-          <div class="nfce-bts">
+          <div class="nfce-bts" data-sc-grade>
             ${podeChrome ? `<button type="button" class="btn primary nfce-bt-pri" data-nfce="ir-chrome"${st.ocupado ? " disabled" : ""}>${ic("external", "sm")}Abrir no Chrome virtual</button>` : ""}
             <button type="button" class="btn" data-nfce="qr"${st.ocupado ? " disabled" : ""}>${ic("scan", "sm")}Ler QR / código de barras</button>
             <label class="btn nfce-arq-lbl">${ic("upload", "sm")}Importar XML / HTML<input type="file" id="nfce-arq" accept=".xml,.html,.htm,text/xml,application/xml,text/html" hidden></label>
@@ -10788,7 +10801,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
       if (a === "identificar") { completarNomes(); return; }
       if (a === "salvar") { salvar(); return; }
-      if (a === "voltar") { pararQr(); pararChrome(); st.passo = "inicio"; st.erro = ""; st.info = ""; st.ocupado = ""; pintar(); return; }
+      if (a === "voltar") { voltarInicio(); return; }
       if (a === "marcar") { const v = b.dataset.v === "1"; st.itens.forEach((i) => { i.ok = v; }); pintar(); return; }
       if (a === "dest-todos") { const v = b.dataset.v === "item" ? "item" : "consumivel"; st.itens.forEach((i) => { i.destino = v; }); pintar(); return; }
       if (a === "dest") { const it = st.itens[Number(b.dataset.v)]; if (it) { it.destino = it.destino === "item" ? "consumivel" : "item"; pintar(); } }

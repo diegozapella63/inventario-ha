@@ -95,6 +95,8 @@ CRONOLOGIA_ARQ = os.environ.get("INV_CRONOLOGIA") or os.path.join(os.path.dirnam
 CENTRAL_ARQ = os.environ.get("INV_CENTRAL") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "correria", "central.json")
 CHROME_CORRERIA_ARQ = os.environ.get("INV_CHROME_CORRERIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "correria", "chrome.json")
 EAN_CACHE_FILE = os.path.join(DATA_DIR, "ean_cache.json")
+NFCE_CACHE_FILE = os.path.join(DATA_DIR, "nfce_cache.json")
+_NFCE_CACHE_LOCK = threading.Lock()
 MEDIA_ROOT = os.environ.get("INV_MEDIA", "/media")
 PORT = int(os.environ.get("INV_PORT", "8099"))
 ALLOWED_IPS = {ip.strip() for ip in os.environ.get("INV_ALLOW", "172.30.32.2").split(",") if ip.strip()}
@@ -10724,12 +10726,69 @@ def r_nfce_tela(h, query):
     h.send_json(correria_chrome_chamar("POST", "/api/central/chrome/tela", {"largura": body.get("largura"), "altura": body.get("altura")}, timeout=10))
 
 
+def _nfce_cache_ler(chave):
+    ch = re.sub(r"\D", "", str(chave or ""))
+    if len(ch) != 44:
+        return None
+    with _NFCE_CACHE_LOCK:
+        try:
+            with open(NFCE_CACHE_FILE, encoding="utf-8") as f:
+                dados = json.load(f)
+        except (OSError, ValueError):
+            return None
+        if not isinstance(dados, dict):
+            return None
+        reg = dados.get(ch)
+        nota = reg.get("nota") if isinstance(reg, dict) else None
+        if not isinstance(nota, dict) or not isinstance(nota.get("itens"), list) or not nota["itens"]:
+            return None
+        return json.loads(json.dumps(nota, ensure_ascii=False))
+
+
+def _nfce_cache_gravar(nota):
+    if not isinstance(nota, dict):
+        return
+    ch = re.sub(r"\D", "", str(nota.get("chave") or ""))
+    if len(ch) != 44 or not nota.get("itens"):
+        return
+    copia = json.loads(json.dumps({**nota, "ean_achados": 0}, ensure_ascii=False))
+    eans_novo = sum(1 for i in copia.get("itens") or [] if isinstance(i, dict) and i.get("ean"))
+    with _NFCE_CACHE_LOCK:
+        try:
+            with open(NFCE_CACHE_FILE, encoding="utf-8") as f:
+                dados = json.load(f)
+            if not isinstance(dados, dict):
+                dados = {}
+        except (OSError, ValueError):
+            dados = {}
+        ant = (dados.get(ch) or {}).get("nota") if isinstance(dados.get(ch), dict) else None
+        eans_ant = sum(1 for i in (ant.get("itens") or []) if isinstance(i, dict) and i.get("ean")) if isinstance(ant, dict) else -1
+        if eans_ant > eans_novo:
+            return
+        dados[ch] = {"em": int(time.time()), "nota": copia}
+        if len(dados) > 100:
+            ord_k = sorted(dados.items(), key=lambda kv: int((kv[1] or {}).get("em") or 0), reverse=True)
+            dados = dict(ord_k[:100])
+        try:
+            os.makedirs(os.path.dirname(NFCE_CACHE_FILE), exist_ok=True)
+            tmp = f"{NFCE_CACHE_FILE}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(dados, f, ensure_ascii=False)
+            os.replace(tmp, NFCE_CACHE_FILE)
+        except OSError:
+            pass
+
+
 def r_nfce_abrir(h, query):
     body = h.read_body() or {}
     try:
         alvo = nfce.normalizar_destino(body.get("url") or body.get("chave"))
     except ValueError as e:
         raise ApiError(400, str(e)) from None
+    salva = _nfce_cache_ler(alvo["chave"]) if alvo.get("chave") else None
+    if salva is not None:
+        h.send_json({"em_cache": True, "nota": salva, "chave": alvo["chave"], "modelo": salva.get("modelo") or alvo["modelo"], "url": alvo["url"]})
+        return
     r = correria_chrome_chamar("POST", "/api/central/chrome/abrir", {"url": alvo["url"]}, timeout=25)
     h.send_json({**r, "chave": alvo["chave"], "modelo": alvo["modelo"], "url": alvo["url"]})
 
@@ -10758,6 +10817,7 @@ def r_nfce_ler(h, query):
         except ValueError as e:
             raise ApiError(400, str(e)) from None
     nota["ean_achados"] = 0
+    _nfce_cache_gravar(nota)
     h.send_json({"nota": nota})
 
 

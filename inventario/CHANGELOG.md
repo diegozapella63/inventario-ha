@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.199.4
+
+- **Nota fiscal (backup pela chave, Voltar no título e botões na largura inteira)**:
+  - Backup interno por chave de acesso (44 dígitos) em `nfce_cache.json`: uma nota já lida abre direto na revisão/EAN ao colar a mesma chave ou QR Code novamente, sem abrir o Chrome virtual nem reconsultar a SEFAZ.
+  - Botão **Voltar** movido para o cabeçalho (no padrão dos apps), deixando **Ler nota aberta** na largura inteira; botão **Voltar** do mouse/navegador agora volta para a etapa inicial do modal em vez de fechar a tela toda.
+  - Adicionado `data-sc-grade` nos botões da tela inicial para que **Ler QR / código de barras** e **Importar XML / HTML** dividam 100% da largura (50/50) sem o `semcorte.js` criar uma 3ª coluna vazia.
+
 ## 1.199.3
 
 - **Nota fiscal (EAN / IA sob demanda)**: ao ler a nota (Chrome virtual ou XML/HTML), os nomes não são mais substituídos automaticamente pelo EAN — a consulta nas bases de código de barras (SI5 Global / Open Facts) e na IA agora só roda quando você clica em **Completar nomes**, analisando apenas os itens marcados.

@@ -257,6 +257,16 @@ class TestNfceServidor(UnitBase):
         self.assertFalse(nota["itens"][0].get("ean_achado"))
         self.assertEqual(nota["ean_achados"], 0)
 
+        # a nota lida fica salva no backup interno pela chave de 44 dígitos:
+        # abrir de novo com a mesma chave (ou QR) volta direto sem chamar o Chrome virtual / SEFAZ
+        h_ab = _H({"url": "https://sat.sef.sc.gov.br/nfce/consulta?p=42261212345678000190650020000123451000123456|2|1|1|ABC"})
+        with mock.patch.object(S, "correria_chrome_chamar", side_effect=AssertionError("não deve abrir Chrome quando a chave já está no backup")):
+            S.r_nfce_abrir(h_ab, {})
+        self.assertEqual(h_ab.code, 200)
+        self.assertTrue(h_ab.data["em_cache"])
+        self.assertEqual(len(h_ab.data["nota"]["itens"]), 2)
+        self.assertEqual(h_ab.data["nota"]["itens"][0]["ean"], "7891000100103")
+
         h_id = _H({"itens": [{"nome": "BISC.RECH.OREO", "codigo": "1234", "ean": "", "destino": "consumivel"}]})
         with mock.patch.object(S, "ai_enabled", return_value=True), \
              mock.patch.object(S, "chat_entity", return_value="conversation.fake"), \

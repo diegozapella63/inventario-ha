@@ -587,8 +587,6 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
 .vis-b-t i { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
 .vis-bar li.atrasado .vis-b-l b { color: var(--danger); }
 .vis-bar li.atrasado .vis-b-t i { background: var(--danger); }
-.nfce-chave-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0; }
-.nfce-chave-row code { flex: 1 1 220px; padding: 6px 10px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); font-size: 12.5px; word-break: break-all; }
 .vp-merc-bts { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
 .vp-merc-bts > .btn { width: 100%; height: 48px; justify-content: center; font-size: 15px; }
 .uso-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; align-items: end; height: 118px; padding-top: 6px; border-bottom: 1px solid var(--line); }
@@ -2739,6 +2737,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .mscreen.charts > .dobrar-linha:has(> .dobrar-tudo[hidden]) + .panel { margin-top: 14px; }
 
 /* 1.196.0: Cupom fiscal (NFC-e / NF-e) com Chrome virtual, XML/HTML e identificação EAN/IA */
+.nfce-voltar-h { flex: none; margin-left: -8px; }
 .nfce-corpo { display: grid; gap: 14px; align-content: start; }
 .nfce-help { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
 .nfce-alert { display: flex; align-items: flex-start; gap: 8px; padding: 11px 13px; border-radius: var(--r); font-size: 14px; }
@@ -2755,7 +2754,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-chrome-topo { display: grid; gap: 10px; }
 .nfce-chave-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .nfce-chave { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; background: var(--surface-2); color: var(--ink-2); }
-.nfce-acoes-topo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.nfce-acoes-topo { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .nfce-acoes-topo > .btn { width: 100%; min-width: 0; justify-content: center; }
 .nfce-msg:empty { display: none; }
 .nfce-chrome-wrap { position: relative; width: 100%; height: min(60dvh, 520px); min-height: 320px; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--line); background: #0e0e11; }
