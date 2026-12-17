@@ -10586,20 +10586,26 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     };
 
     const completarNomes = async () => {
+      const idxs = st.itens.reduce((acc, it, i) => { if (it.ok && !it.ean_achado && !it.ia_achado) acc.push(i); return acc; }, []);
+      if (!idxs.length) { st.erro = "Marque pelo menos um item pendente para completar."; pintar(); return; }
       st.erro = ""; st.info = ""; st.ocupado = "Identificando nomes completos…"; pintar();
       try {
-        const r = await API.post("api/nfce/identificar", { itens: st.itens });
+        const r = await API.post("api/nfce/identificar", { itens: idxs.map((i) => st.itens[i]) });
         if (Array.isArray(r.itens)) {
-          st.itens = st.itens.map((it, i) => r.itens[i] ? {
-            ...it,
-            nome: r.itens[i].nome || it.nome,
-            ean: r.itens[i].ean || it.ean,
-            ean_achado: !!r.itens[i].ean_achado,
-            ean_fonte: r.itens[i].ean_fonte || it.ean_fonte,
-            ia_achado: !!r.itens[i].ia_achado,
-            cat: r.itens[i].cat || it.cat,
-            destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (r.itens[i].destino === "item" ? "item" : r.itens[i].destino === "consumivel" ? "consumivel" : it.destino),
-          } : it);
+          idxs.forEach((origIdx, pos) => {
+            const ret = r.itens[pos], it = st.itens[origIdx];
+            if (!ret || !it) return;
+            st.itens[origIdx] = {
+              ...it,
+              nome: ret.nome || it.nome,
+              ean: ret.ean || it.ean,
+              ean_achado: !!ret.ean_achado,
+              ean_fonte: ret.ean_fonte || it.ean_fonte,
+              ia_achado: !!ret.ia_achado,
+              cat: ret.cat || it.cat,
+              destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (ret.destino === "item" ? "item" : ret.destino === "consumivel" ? "consumivel" : it.destino),
+            };
+          });
         }
         const partes = [];
         if (r.ean_achados) partes.push(`${r.ean_achados} pelo código de barras`);

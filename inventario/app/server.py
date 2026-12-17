@@ -10757,8 +10757,7 @@ def r_nfce_ler(h, query):
             nota = nfce.parse_conteudo(lido.get("html") or "", url=lido.get("url") or url_pref)
         except ValueError as e:
             raise ApiError(400, str(e)) from None
-    ean_achados = nfce.enriquecer_por_ean(nota["itens"], EAN_CACHE_FILE, si5_fn=si5_consultar if si5_chave() else None)
-    nota["ean_achados"] = ean_achados
+    nota["ean_achados"] = 0
     h.send_json({"nota": nota})
 
 

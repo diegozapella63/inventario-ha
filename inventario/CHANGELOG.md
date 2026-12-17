@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.199.3
+
+- **Nota fiscal (EAN / IA sob demanda)**: ao ler a nota (Chrome virtual ou XML/HTML), os nomes não são mais substituídos automaticamente pelo EAN — a consulta nas bases de código de barras (SI5 Global / Open Facts) e na IA agora só roda quando você clica em **Completar nomes**, analisando apenas os itens marcados.
+
 ## 1.199.2
 
 - **Tela Nota fiscal (NF-e / NFC-e)**:

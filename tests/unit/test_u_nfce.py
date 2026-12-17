@@ -248,12 +248,14 @@ class TestNfceServidor(UnitBase):
     def test_ler_xml_e_identificar_com_ia(self):
         self.store.settings.update(itens=True, consumiveis=True, ai=True)
         h_ler = _H({"conteudo": XML_COM_EAN})
-        with mock.patch.object(nfce, "enriquecer_por_ean", return_value=0):
+        with mock.patch.object(nfce, "enriquecer_por_ean", side_effect=AssertionError("não deve consultar EAN ao abrir a nota")):
             S.r_nfce_ler(h_ler, {})
         self.assertEqual(h_ler.code, 200)
         nota = h_ler.data["nota"]
         self.assertEqual(len(nota["itens"]), 2)
         self.assertEqual(nota["itens"][0]["ean"], "7891000100103")
+        self.assertFalse(nota["itens"][0].get("ean_achado"))
+        self.assertEqual(nota["ean_achados"], 0)
 
         h_id = _H({"itens": [{"nome": "BISC.RECH.OREO", "codigo": "1234", "ean": "", "destino": "consumivel"}]})
         with mock.patch.object(S, "ai_enabled", return_value=True), \
