@@ -10205,8 +10205,8 @@ NOVOS = (("item", "Item", "package", itens_enabled), ("bem", "Bem", "car", bens_
          # 1.142.0 (o dono: "no correria no adicionar da parte de inventario, opção para adicionar item a venda"): o Pôr à venda
          ("venda", "Item à venda", "tag", lambda: itens_enabled() or bens_enabled()),
          # 1.186.0 (o dono: "no correria no adicionar do inventaria ter a opção de adicionar amados e adicionar odiados"): o Amar e o
-         # Odiar marca ou produto, com a condição da tela Amados e odiados (os consumíveis ligados)
-         ("amado", "Marca ou produto amado", "heart", consumiveis_enabled), ("odiado", "Marca ou produto odiado", "thumbs-down", consumiveis_enabled))
+         # Odiar marca ou produto, com a condição da tela Amados e odiados (os consumíveis ligados); 1.194.1: Item amado e Item odiado
+         ("amado", "Item amado", "heart", consumiveis_enabled), ("odiado", "Item odiado", "thumbs-down", consumiveis_enabled))
 # 1.179.1 (o dono, com o print do Adicionar do CorrerIA: "Tirar app do computador aqui do menu"): o Novo app dos apps do
 # computador saiu do menu (era da 1.176.0); pelo chat, a ferramenta continua
 

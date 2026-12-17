@@ -36,8 +36,8 @@ class Novos(UnitBase):
         # mesma condição da tela Amados e odiados, os consumíveis ligados
         self.assertNotIn("amado", self.tipos(), "de início, sem os consumíveis, sem os dois")
         self.store.settings["consumiveis"] = True
-        self.assertEqual(S.correria_novos()[-2:], [{"tipo": "amado", "nome": "Marca ou produto amado", "ic": "heart"},
-                                                   {"tipo": "odiado", "nome": "Marca ou produto odiado", "ic": "thumbs-down"}], "depois do item à venda")
+        self.assertEqual(S.correria_novos()[-2:], [{"tipo": "amado", "nome": "Item amado", "ic": "heart"},
+                                                   {"tipo": "odiado", "nome": "Item odiado", "ic": "thumbs-down"}], "depois do item à venda")
         self.store.settings.update(itens=False, bens=False)
         self.assertEqual(self.tipos(), ["consumivel", "amado", "odiado"], "só com os consumíveis, também os dois")
 

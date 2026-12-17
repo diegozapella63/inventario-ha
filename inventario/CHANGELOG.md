@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.194.1
+
+- **Adicionar pelo CorrerIA**: «Marca ou produto amado» e «Marca ou produto odiado» agora se chamam **Item amado** e **Item odiado**.
+
 ## 1.194.0
 
 - **Google Cloud Vision**: identifica marca e modelo pela foto do item antes de chamar a IA (1.000 fotos/mês grátis, enviando só a foto em base64), inclusive com **Usar IA** desligado.
