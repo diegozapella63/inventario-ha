@@ -5264,7 +5264,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>
     <section class="panel" id="p-si5">
       <h2>${secIc("scan")}SI5 Global (códigos de barras)</h2>
-      <p class="lead">Identifica produtos brasileiros pelo código de barras nas notas fiscais. Até 100 consultas grátis por dia em <a class="site" href="https://global.si5.com.br/" target="_blank" rel="noopener noreferrer">global.si5.com.br</a>.</p>
+      <p class="lead">Identifica produtos brasileiros pelo código de barras nas notas fiscais. Até 30 consultas grátis por dia em <a class="site" href="https://global.si5.com.br/" target="_blank" rel="noopener noreferrer">global.si5.com.br</a>.</p>
       <div data-slot="si5-panel"><p class="muted">Carregando…</p></div>
     </section>
     ${sensores.length ? `<section class="panel" id="p-sensors">
@@ -6125,8 +6125,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       }
     }
     if (si5.tem_chave) {
-      const c = si5.cota || { usadas: 0, limite: 100, restam: 100 };
-      const u = Number(c.usadas) || 0, lim = Number(c.limite) || 100, r = Number(c.restam != null ? c.restam : Math.max(0, lim - u));
+      const c = si5.cota || { usadas: 0, limite: 30, restam: 30 };
+      const u = Number(c.usadas) || 0, lim = Number(c.limite) || 30, r = Number(c.restam != null ? c.restam : Math.max(0, lim - u));
       const pct = Math.min(100, Math.round((u * 100) / Math.max(1, lim)));
       rows.push({ nome: "SI5 Global (códigos de barras)", val: `${u.toLocaleString("pt-BR")}/${lim.toLocaleString("pt-BR")}`, pct, sub: `restam ${r.toLocaleString("pt-BR")} consultas hoje`, alerta: pct >= 80 || r === 0 });
     }
@@ -6208,7 +6208,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }
     const islot = $('#view [data-slot="si5-panel"]');
     if (islot) {
-      const ic5 = si5.cota || (si5.tem_chave ? { usadas: 0, limite: 100, restam: 100 } : null);
+      const ic5 = si5.cota || (si5.tem_chave ? { usadas: 0, limite: 30, restam: 30 } : null);
       const ist = PREVIEW ? "No Home Assistant, cole aqui a chave da SI5 Global."
         : si5.tem_chave ? "Ligado · usado nas notas fiscais." : "Desligado.";
       islot.innerHTML = `<p class="api-st${si5.tem_chave ? " ok" : ""}" id="si5-st">${esc(ist)}</p>
@@ -10437,6 +10437,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       passo: "inicio", url: "", chave: "", modelo: "", ocupado: "", erro: "", info: "",
       chrome: { disponivel: false, ligado: false, pronto: false, tela: "" },
       gerencia: { ligado: false, contas: [], categorias: [] },
+      pendentes: [],
       ger: { ativo: false, descricao: "", valor: "", conta: "", categoria: "", cartao: false, parcelas: 1 },
       iaOn: aiOn(), comodos: D.rooms.map((r) => ({ id: r.id, name: r.name })),
       nota: null, itens: [], room: opts.room || (D.rooms[0] ? D.rooms[0].id : ""),
@@ -10511,6 +10512,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           st.gerencia = d.gerencia;
           if (st.nota) iniciarGerForm();
         }
+        if (Array.isArray(d.pendentes)) st.pendentes = d.pendentes;
         st.iaOn = !!d.ia_on;
         if (Array.isArray(d.comodos) && d.comodos.length) {
           st.comodos = d.comodos;
@@ -10717,6 +10719,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         setRev(r.rev);
         if (Array.isArray(r.rooms)) S.rooms = r.rooms;
         if (Array.isArray(r.items)) r.items.forEach((it) => { S.items.push(it); if (JANELA) janelaAdicionou(it.name, it.id); });
+        if (Array.isArray(r.pendentes)) st.pendentes = r.pendentes;
         derive(); refreshAll();
         st.ocupado = ""; st.resultado = r; st.passo = "feito";
         const msg = [];
@@ -10788,7 +10791,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       pararChrome();
       if (st.passo === "inicio") {
         corpo.innerHTML = `${errH}${infoH}
-          <p class="nfce-help">Leia o <b>QR Code</b> ou o <b>código de barras</b> da nota, cole a chave de 44 dígitos ou importe o arquivo <b>XML/HTML</b>.</p>
           ${st.qrAtivo ? `<div class="nfce-qr-box"><video id="nfce-qr-vid" playsinline muted autoplay></video>
             <button type="button" class="btn" data-nfce="qr-parar">${ic("close", "sm")}Fechar câmera</button></div>` : ""}
           <div class="field"><label for="nfce-url">Link do QR Code ou chave de 44 dígitos (NF-e / NFC-e)</label>
@@ -10799,7 +10801,17 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <label class="btn nfce-arq-lbl">${ic("upload", "sm")}Importar XML / HTML<input type="file" id="nfce-arq" accept=".xml,.html,.htm,text/xml,application/xml,text/html" hidden></label>
           </div>
           ${podeChrome ? "" : `<p class="nfce-help">Para abrir a nota direto aqui, ligue o <b>CorrerIA</b> em Configurações › Integrações e o <b>Chrome virtual</b> no CorrerIA.</p>`}
-          ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}`;
+          ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
+          ${st.pendentes.length ? `<div class="nfce-pend">
+            <div class="nfce-pend-h">${ic("receipt", "sm")}<b>Pendentes de lançamento</b><span>${st.pendentes.length}</span></div>
+            <ul class="nfce-pend-l">${st.pendentes.map((p) => `<li class="nfce-pend-i">
+              <button type="button" class="nfce-pend-go" data-nfce="abrir-pend" data-v="${esc(p.chave)}"${st.ocupado ? " disabled" : ""}>
+                <span class="nfce-pend-t"><b>${esc(p.emitente)}</b><small>${[p.data, `${p.qtd_itens} ${p.qtd_itens === 1 ? "item" : "itens"}`].filter(Boolean).map(esc).join(" · ")}</small></span>
+                <strong class="nfce-pend-v">${esc(money(p.total))}</strong>
+              </button>
+              <button type="button" class="btn ghost icon nfce-pend-x" data-nfce="disp-pend" data-v="${esc(p.chave)}" aria-label="Dispensar ${esc(p.emitente)}" title="Dispensar">${ic("close", "sm")}</button>
+            </li>`).join("")}</ul>
+          </div>` : ""}`;
         iconesCampos(corpo);
         if (st.qrAtivo && st.qrStream) {
           const vid = $("#nfce-qr-vid", entry.dlg);
@@ -10920,6 +10932,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const a = b.dataset.nfce;
       if (a === "fechar") { requestClose(entry, { force: true }); return; }
       if (a === "ir-chrome") { abrirNoChrome(($("#nfce-url", entry.dlg) || {}).value); return; }
+      if (a === "abrir-pend") { abrirNoChrome(b.dataset.v); return; }
+      if (a === "disp-pend") {
+        const ch = b.dataset.v || "";
+        if (ch) API.post("api/nfce/dispensar", { chave: ch }).then((r) => { if (Array.isArray(r.pendentes)) st.pendentes = r.pendentes; pintar(); }).catch(() => {});
+        return;
+      }
       if (a === "qr") { iniciarQr(); return; }
       if (a === "qr-parar") { pararQr(); pintar(); return; }
       if (a === "ler-chrome") { lerChrome(); return; }

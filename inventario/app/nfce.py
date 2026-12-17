@@ -817,18 +817,12 @@ def _montar_nome_ean(prod):
 
 
 def consultar_ean(ean, abrir=None, timeout=6, si5_fn=None):
-    """Consulta um código EAN/GTIN (SI5 Global quando configurada + Open Food/Beauty/Products/Pet Facts).
+    """Consulta um código EAN/GTIN: tenta primeiro as bases abertas ilimitadas (Open Food/Beauty/Products/Pet Facts)
+    e só consome a cota diária da SI5 Global (30/dia) nos produtos não encontrados.
     Devolve {nome, marca, quantidade, categoria, fonte} ou None."""
     cod = ean_valido(ean)
     if not cod:
         return None
-    if callable(si5_fn):
-        try:
-            achado = si5_fn(cod)
-            if isinstance(achado, dict) and achado.get("nome"):
-                return achado
-        except Exception:  # noqa: BLE001
-            pass
     fn = abrir or urllib.request.urlopen
     for fonte, modelo in EAN_FONTES:
         url = modelo.format(ean=cod)
@@ -859,6 +853,13 @@ def consultar_ean(ean, abrir=None, timeout=6, si5_fn=None):
             "categoria": _categoria_off(prod.get("categories_tags"), fonte),
             "fonte": fonte,
         }
+    if callable(si5_fn):
+        try:
+            achado = si5_fn(cod)
+            if isinstance(achado, dict) and achado.get("nome"):
+                return achado
+        except Exception:  # noqa: BLE001
+            pass
     return None
 
 

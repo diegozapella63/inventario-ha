@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.201.0
+
+- **Nota fiscal › Pendentes de lançamento**: a tela inicial agora lista as notas já salvas no backup interno que ainda faltam lançar no InventarIA — basta tocar para abrir direto na revisão (sem reconsultar a SEFAZ) ou clicar no `×` para dispensar; removido o texto de instrução redundante do topo.
+- **SI5 Global (30 consultas/dia)**: limite diário atualizado para **30 consultas/dia** (plano gratuito oficial) e busca otimizada para consultar primeiro as bases abertas ilimitadas (**Open Food / Beauty / Products / Pet Facts**) e só gastar a cota da SI5 Global nos itens não encontrados.
+- **Gráficos › Cotas das integrações**: corrigida a cor da barra de progresso (`var(--tag)` no lugar de `--accent`), que aparecia invisível.
+
 ## 1.200.1
 
 - **Nota fiscal em etapas separadas**: a tela de revisão agora fica limpa só com os itens; ao clicar em **Prosseguir**, abre uma etapa dedicada para definir a parte financeira (**Lançar gasto no GerencIA**), com botões de forma de pagamento na cor do app e **Voltar** (no título e no mouse) retornando para os itens.

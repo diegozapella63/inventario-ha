@@ -120,7 +120,7 @@ SERPAPI_API = os.environ.get("INV_SERPAPI", "https://serpapi.com/search.json")
 SERPAPI_CONTA = os.environ.get("INV_SERPAPI_CONTA", "https://serpapi.com/account")
 SI5_API = os.environ.get("INV_SI5_API", "https://global.si5.com.br/api").rstrip("/")
 VISION_LIMITE_MES = 1000
-SI5_LIMITE_DIA = 100
+SI5_LIMITE_DIA = 30
 APIS_LOCK = threading.Lock()
 APPS_FILE = os.path.join(DATA_DIR, "apps.json")  # os apps usados nos celulares, pelo sensor Último app usado (não entra no inventário)
 APPS_PC_FILE = os.path.join(DATA_DIR, "apps_pc.json")  # 1.176.0: os apps do computador, escritos pela pessoa ou lidos pela IA (não entra no inventário)
@@ -10726,6 +10726,7 @@ def r_nfce_estado(h, query):
     h.send_json({
         "chrome": chrome_st,
         "gerencia": _gerencia_opcoes(),
+        "pendentes": _nfce_pendentes(),
         "correria_ligado": correria_enabled(),
         "itens_on": itens_enabled(),
         "cons_on": consumiveis_enabled(),
@@ -10786,11 +10787,14 @@ def _nfce_cache_gravar(nota):
         reg_ant = dados.get(ch) if isinstance(dados.get(ch), dict) else {}
         ant = reg_ant.get("nota") if isinstance(reg_ant.get("nota"), dict) else None
         lanc_ant = reg_ant.get("lancado_gerencia") if isinstance(reg_ant.get("lancado_gerencia"), dict) else None
+        inv_ant = reg_ant.get("lancado_inventario") if isinstance(reg_ant.get("lancado_inventario"), dict) else None
         eans_ant = sum(1 for i in (ant.get("itens") or []) if isinstance(i, dict) and i.get("ean")) if isinstance(ant, dict) else -1
         if eans_ant <= eans_novo:
             novo_reg = {"em": int(time.time()), "nota": copia}
             if lanc_ant:
                 novo_reg["lancado_gerencia"] = lanc_ant
+            if inv_ant:
+                novo_reg["lancado_inventario"] = inv_ant
             dados[ch] = novo_reg
             if len(dados) > 100:
                 ord_k = sorted(dados.items(), key=lambda kv: int((kv[1] or {}).get("em") or 0), reverse=True)
@@ -10806,7 +10810,7 @@ def _nfce_cache_gravar(nota):
         return lanc_ant
 
 
-def _nfce_cache_marcar_gerencia(chave, resumo):
+def _nfce_cache_atualizar(chave, campos):
     ch = re.sub(r"\D", "", str(chave or ""))
     if len(ch) != 44:
         return
@@ -10819,7 +10823,7 @@ def _nfce_cache_marcar_gerencia(chave, resumo):
         except (OSError, ValueError):
             dados = {}
         reg = dados.get(ch) if isinstance(dados.get(ch), dict) else {"em": int(time.time()), "nota": {}}
-        reg["lancado_gerencia"] = {"em": int(time.time()), "resumo": str(resumo or "")[:160]}
+        reg.update(campos)
         dados[ch] = reg
         try:
             os.makedirs(os.path.dirname(NFCE_CACHE_FILE), exist_ok=True)
@@ -10829,6 +10833,54 @@ def _nfce_cache_marcar_gerencia(chave, resumo):
             os.replace(tmp, NFCE_CACHE_FILE)
         except OSError:
             pass
+
+
+def _nfce_cache_marcar_gerencia(chave, resumo):
+    _nfce_cache_atualizar(chave, {"lancado_gerencia": {"em": int(time.time()), "resumo": str(resumo or "")[:160]}})
+
+
+def _nfce_cache_marcar_inventario(chave, n_cons, n_itens):
+    _nfce_cache_atualizar(chave, {"lancado_inventario": {"em": int(time.time()), "consumiveis": int(n_cons), "itens": int(n_itens)}, "dispensada": False})
+
+
+def _nfce_pendentes():
+    """Devolve as notas salvas no backup interno que ainda não foram lançadas no InventarIA nem dispensadas."""
+    with _NFCE_CACHE_LOCK:
+        try:
+            with open(NFCE_CACHE_FILE, encoding="utf-8") as f:
+                dados = json.load(f)
+        except (OSError, ValueError):
+            return []
+        if not isinstance(dados, dict):
+            return []
+        out = []
+        for ch, reg in dados.items():
+            if not isinstance(reg, dict) or reg.get("lancado_inventario") or reg.get("dispensada"):
+                continue
+            nota = reg.get("nota")
+            if not isinstance(nota, dict) or not isinstance(nota.get("itens"), list) or not nota["itens"]:
+                continue
+            out.append({
+                "chave": str(ch),
+                "emitente": str(nota.get("emitente") or "Estabelecimento"),
+                "data": str(nota.get("data") or ""),
+                "total": round(float(nota.get("total") or 0), 2),
+                "qtd_itens": len(nota["itens"]),
+                "modelo": str(nota.get("modelo") or ""),
+                "em": int(reg.get("em") or 0),
+                "lancado_gerencia": bool(reg.get("lancado_gerencia")),
+            })
+        out.sort(key=lambda x: x["em"], reverse=True)
+        return out[:30]
+
+
+def r_nfce_dispensar(h, query):
+    body = h.read_body() or {}
+    ch = re.sub(r"\D", "", str(body.get("chave") or ""))
+    if len(ch) != 44:
+        raise ApiError(400, "Chave inválida.")
+    _nfce_cache_atualizar(ch, {"dispensada": True})
+    h.send_json({"ok": True, "pendentes": _nfce_pendentes()})
 
 
 def r_nfce_abrir(h, query):
@@ -11013,6 +11065,8 @@ def r_nfce_salvar(h, query):
             criados.extend(STORE.create_items(bodies[i:i + 60], h.user()))
         rev = STORE.data["rev"]
         rooms = list(STORE.data["rooms"])
+    chave_n = re.sub(r"\D", "", str(body.get("chave") or ""))
+    _nfce_cache_marcar_inventario(chave_n, n_cons, n_itens)
 
     extra = {}
     ger = body.get("gerencia")
@@ -11031,7 +11085,6 @@ def r_nfce_salvar(h, query):
                 data_iso = f"{m_dt.group(3)}-{m_dt.group(2)}-{m_dt.group(1)}"
             elif re.match(r"^\d{4}-\d{2}-\d{2}", data_n):
                 data_iso = data_n[:10]
-            chave_n = re.sub(r"\D", "", str(body.get("chave") or ""))
             obs_partes = ["NF-e" if str(body.get("modelo") or "") == "55" else "NFC-e"]
             if len(chave_n) == 44:
                 obs_partes.append(f"Chave {chave_n}")
@@ -11053,7 +11106,7 @@ def r_nfce_salvar(h, query):
         except (ApiError, ValueError, TypeError) as e:
             extra.update({"gerencia_ok": False, "gerencia_erro": str(getattr(e, "msg", None) or e)})
 
-    h.send_json({"ok": True, "consumiveis": n_cons, "itens": n_itens, "items": criados, "rooms": rooms, "rev": rev, **extra}, 201)
+    h.send_json({"ok": True, "consumiveis": n_cons, "itens": n_itens, "items": criados, "rooms": rooms, "rev": rev, "pendentes": _nfce_pendentes(), **extra}, 201)
 
 
 ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
@@ -11085,6 +11138,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/nfce/ler", r_nfce_ler),
     ("POST", r"/api/nfce/identificar", r_nfce_identificar),
     ("POST", r"/api/nfce/salvar", r_nfce_salvar),
+    ("POST", r"/api/nfce/dispensar", r_nfce_dispensar),
     ("POST", r"/api/items/bulk", r_items_bulk),
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/sell", r_item_sell),  # 1.115.0: Vendas
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/archive", r_item_archive),  # 1.157.0: Arquivar e Substituir

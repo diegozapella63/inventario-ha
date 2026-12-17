@@ -258,6 +258,12 @@ class TestNfceServidor(UnitBase):
         self.assertFalse(nota["itens"][0].get("ean_achado"))
         self.assertEqual(nota["ean_achados"], 0)
 
+        # nota recém-lida (ainda não salva) aparece em pendentes de lançamento
+        h_est = _H()
+        S.r_nfce_estado(h_est, {})
+        self.assertEqual(len(h_est.data["pendentes"]), 1)
+        self.assertEqual(h_est.data["pendentes"][0]["chave"], "42261212345678000190650020000123451000123456")
+
         # a nota lida fica salva no backup interno pela chave de 44 dígitos:
         # abrir de novo com a mesma chave (ou QR) volta direto sem chamar o Chrome virtual / SEFAZ
         h_ab = _H({"url": "https://sat.sef.sc.gov.br/nfce/consulta?p=42261212345678000190650020000123451000123456|2|1|1|ABC"})
@@ -289,6 +295,7 @@ class TestNfceServidor(UnitBase):
             S.r_nfce_salvar(h_sv, {})
         self.assertEqual(h_sv.code, 201)
         self.assertTrue(h_sv.data["gerencia_ok"])
+        self.assertEqual(h_sv.data["pendentes"], [])  # já lançada: saiu de pendentes
         self.assertEqual(enviados[0][1], "/api/central/gerencia/lancar")
         self.assertEqual(enviados[0][2]["valor"], 40.95)  # 81.90 / 2 parcelas
         self.assertEqual(enviados[0][2]["data"], "2026-12-16")
@@ -352,7 +359,7 @@ class TestNfceServidor(UnitBase):
             S.r_integracoes_testar(h_tst, {})
         self.assertTrue(h_tst.data["ok"])
         self.assertEqual(h_tst.data["cota"]["usadas"], 1)
-        self.assertEqual(h_tst.data["cota"]["restam"], 99)
+        self.assertEqual(h_tst.data["cota"]["restam"], 29)
 
         import ferramentas as F
         cot = json.loads(F._cotas(S))
