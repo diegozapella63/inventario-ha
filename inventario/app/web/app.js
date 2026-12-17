@@ -10806,8 +10806,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           </div>
           ${podeChrome ? "" : `<p class="nfce-help">Para abrir a nota direto aqui, ligue o <b>CorrerIA</b> em Configurações › Integrações e o <b>Chrome virtual</b> no CorrerIA.</p>`}
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
-          ${st.pendentes.length ? `<div class="nfce-pend">
-            <div class="nfce-pend-h">${ic("receipt", "sm")}<b>Pendentes de lançamento</b><span>${st.pendentes.length}</span></div>
+          ${st.pendentes.length ? `<details class="aviso-det nfce-pend">
+            <summary>${ic("alert", "sm")}<span class="av-t">Pendentes de lançamento</span><span class="av-n">${st.pendentes.length} ${st.pendentes.length === 1 ? "nota" : "notas"}</span><svg class="av-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
             <ul class="nfce-pend-l">${st.pendentes.map((p) => `<li class="nfce-pend-i">
               <button type="button" class="nfce-pend-go" data-nfce="abrir-pend" data-v="${esc(p.chave)}"${st.ocupado ? " disabled" : ""}>
                 <span class="nfce-pend-t"><b>${esc(p.emitente)}</b><small>${[p.data, `${p.qtd_itens} ${p.qtd_itens === 1 ? "item" : "itens"}`].filter(Boolean).map(esc).join(" · ")}</small></span>
@@ -10815,7 +10815,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               </button>
               <button type="button" class="btn ghost icon nfce-pend-x" data-nfce="disp-pend" data-v="${esc(p.chave)}" aria-label="Dispensar ${esc(p.emitente)}" title="Dispensar">${ic("close", "sm")}</button>
             </li>`).join("")}</ul>
-          </div>` : ""}`;
+          </details>` : ""}`;
         iconesCampos(corpo);
         if (st.qrAtivo && st.qrStream) {
           const vid = $("#nfce-qr-vid", entry.dlg);

@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.202.2
+
+- **Padrão de faixa de alerta e alerta retrátil (`PADROES.md`)**: **Pendentes de lançamento** (na tela de Nota fiscal) agora usa o alerta retrátil com contagem em pílula, e os avisos/erros de formulário (`.nfce-alert`, `.formerr`) seguem o mesmo visual da família.
+- **Nota fiscal (rolagem única no celular e computador)**: removida a rolagem interna travada da lista de itens (`.nfce-lista`) e das pendentes para que o topo da nota role junto com a tela inteira, sem cabeçalho fixo comendo espaço no celular.
+
 ## 1.202.1
 
 - **Nota fiscal aberta direto por QR Code / chave (`?novo=cupom&nfce=...`)**: ao abrir a janela de **Nota fiscal** com o link do QR Code ou a chave de 44 dígitos (por exemplo, bipando no **Pedir algo…** da Tela cheia do CorrerIA), a nota já começa a carregar automaticamente (ou abre direto da revisão se já estiver no backup).

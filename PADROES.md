@@ -276,6 +276,13 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   acima da chave, igual no correria, revisa em todos os apps isso"): num cartão de integração com um token ou uma chave
   de acesso, a linha do estado (pronta, salva, o erro) fica logo abaixo do texto de cima, antes do primeiro campo, como no
   CorrerIA; nunca solta no fim do cartão nem em amarelo.
+- **Faixa de alerta e alerta retrátil** (o dono, com o «Ainda sem preço» do EconomIA: "eu gostei dessa forma de alerta
+  ali do ainda sem preço, fica legal para avisos… se encaixaria em tudo onde tem infos soltas"): avisos soltos, pendências
+  curtas e listas de atenção usam uma faixa arredondada (`12 px`), com fundo âmbar suave (`--warn-soft` ou `12%` da cor de
+  aviso sobre o cartão), borda fina (`32%` da cor de aviso), ícone de atenção (`18 px`) à esquerda e título em `14 px`
+  (peso `650`). Quando há itens ou detalhes, a faixa é retrátil (`<details>`): fechada mostra o título e a contagem numa
+  pílula arredondada à direita com seta que gira ao abrir; aberta lista os itens um por linha e as ações no rodapé. Erros
+  usam o mesmo desenho em vermelho suave; andamento ativo usa o ícone girando.
 - **Itens dentro de um campo** (o dono escolheu entre três desenhos: "gostei da opção A"): numa janela, o campo que junta
   várias opções (as Opções do Personalizar, por exemplo) mostra os itens no mesmo quadro recuado: um tom acima do cartão,
   a borda fina, os cantos arredondados, recuado até depois do ícone do título, e a linha fina entre um item e outro.
