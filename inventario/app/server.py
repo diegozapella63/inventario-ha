@@ -10734,6 +10734,14 @@ def r_nfce_abrir(h, query):
     h.send_json({**r, "chave": alvo["chave"], "modelo": alvo["modelo"], "url": alvo["url"]})
 
 
+def r_nfce_restaurar(h, query):
+    try:
+        r = correria_chrome_chamar("POST", "/api/central/chrome/restaurar", {}, timeout=8)
+    except ApiError:
+        r = {"ok": True}
+    h.send_json(r)
+
+
 def r_nfce_ler(h, query):
     body = h.read_body() or {}
     conteudo = body.get("conteudo")
@@ -10920,6 +10928,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/nfce/ligar", r_nfce_ligar),
     ("POST", r"/api/nfce/tela", r_nfce_tela),
     ("POST", r"/api/nfce/abrir", r_nfce_abrir),
+    ("POST", r"/api/nfce/restaurar", r_nfce_restaurar),
     ("POST", r"/api/nfce/ler", r_nfce_ler),
     ("POST", r"/api/nfce/identificar", r_nfce_identificar),
     ("POST", r"/api/nfce/salvar", r_nfce_salvar),

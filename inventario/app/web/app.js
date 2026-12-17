@@ -735,7 +735,7 @@ function recusar(campo, win = window) {
     const entry = { dlg, routed, guard, onClose, over, backOver, closing: false, awaitingPop: false };
     stack.push(entry);
     if (!routed) { try { history.pushState({ invModal: stack.length }, ""); entry.pushed = true; } catch { entry.pushed = false; } }
-    dlg.addEventListener("cancel", (e) => { e.preventDefault(); requestClose(entry); });
+    dlg.addEventListener("cancel", (e) => { if (e.target !== dlg) return; e.preventDefault(); requestClose(entry); });
     dlg.addEventListener("close", () => {
       // fechada pelo navegador (ex.: Esc duas vezes seguidas no Chrome): limpa o que ficou para trás
       if (!stack.includes(entry)) return;
@@ -10430,7 +10430,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       iaOn: aiOn(), comodos: D.rooms.map((r) => ({ id: r.id, name: r.name })),
       nota: null, itens: [], room: opts.room || (D.rooms[0] ? D.rooms[0].id : ""),
       resultado: null, qrAtivo: false, qrStream: null, qrTimer: null,
-      chromeTimer: null, chromeObs: null, pendenteUrl: "",
+      chromeTimer: null, chromeObs: null, pendenteUrl: "", chromeAberto: false,
     };
     const pararQr = () => {
       st.qrAtivo = false;
@@ -10440,9 +10440,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const pararChrome = () => {
       if (st.chromeTimer) { clearInterval(st.chromeTimer); st.chromeTimer = null; }
       if (st.chromeObs) { st.chromeObs.disconnect(); st.chromeObs = null; }
+      if (st.chromeAberto) { st.chromeAberto = false; API.post("api/nfce/restaurar", {}).catch(() => {}); }
     };
     const entry = openDialog({
-      cls: "modal wide nfce-modal", label: "Nota fiscal (NF-e / NFC-e)",
+      cls: "modal nfce-modal", label: "Nota fiscal (NF-e / NFC-e)",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("receipt", "Nota fiscal (NF-e / NFC-e)")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b nfce-corpo"></div></div>`,
       onClose: () => { pararQr(); pararChrome(); },
@@ -10508,6 +10509,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         st.modelo = r.modelo || st.modelo;
         st.chrome = { ...st.chrome, ...(r.chrome || {}), tela: r.tela || st.chrome.tela };
         st.passo = "chrome";
+        st.chromeAberto = true;
         if (r.aguardando) { st.pendenteUrl = r.url || txt; ligarChrome(); }
         else { st.chrome.pronto = true; }
       } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui abrir a nota."; }
@@ -10639,18 +10641,19 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const errH = st.erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>${esc(st.erro)}</span></div>` : "";
       const infoH = st.info ? `<div class="nfce-alert ok">${ic("check", "sm")}<span>${esc(st.info)}</span></div>` : "";
       const podeChrome = !!(st.chrome.disponivel && st.chrome.ligado && st.chrome.tela);
+      entry.dlg.classList.toggle("wide", st.passo === "chrome" || st.passo === "revisar");
 
       if (st.passo === "chrome") {
         let wrap = $(".nfce-chrome-wrap", corpo);
         const ehNfe = st.modelo === "55";
         if (!wrap) {
           corpo.innerHTML = `<div class="nfce-chrome-topo">
-              <p class="help">${ehNfe
+              <p class="nfce-help">${ehNfe
                 ? "Cole a chave no portal, confirme que não é robô, abra <b>Produtos e Serviços</b> e toque em <b>Ler nota aberta</b>."
                 : "Confirme a tela no Chrome virtual se pedir. Quando os itens aparecerem, toque em <b>Ler nota aberta</b>."}</p>
-              ${st.chave ? `<div class="nfce-chave-row"><code>${esc(st.chave)}</code><button type="button" class="btn sm" data-nfce="copiar-chave">${ic("copy", "sm")}Copiar chave</button></div>` : ""}
+              ${st.chave ? `<div class="nfce-chave-row"><input class="input nfce-chave" type="text" readonly value="${esc(st.chave)}" aria-label="Chave de acesso da nota"><button type="button" class="btn" data-nfce="copiar-chave">${ic("copy", "sm")}Copiar chave</button></div>` : ""}
               <div class="nfce-acoes-topo">
-                <button type="button" class="btn pri" data-nfce="ler-chrome">${ic("check", "sm")}Ler nota aberta</button>
+                <button type="button" class="btn primary" data-nfce="ler-chrome">${ic("check", "sm")}Ler nota aberta</button>
                 <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Voltar</button>
               </div>
               <div class="nfce-msg"></div>
@@ -10693,18 +10696,17 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       pararChrome();
       if (st.passo === "inicio") {
         corpo.innerHTML = `${errH}${infoH}
-          <p class="help">Leia o <b>QR Code</b> ou o <b>código de barras</b> da nota, cole a chave de 44 dígitos ou importe o arquivo <b>XML/HTML</b>.</p>
+          <p class="nfce-help">Leia o <b>QR Code</b> ou o <b>código de barras</b> da nota, cole a chave de 44 dígitos ou importe o arquivo <b>XML/HTML</b>.</p>
           ${st.qrAtivo ? `<div class="nfce-qr-box"><video id="nfce-qr-vid" playsinline muted autoplay></video>
             <button type="button" class="btn" data-nfce="qr-parar">${ic("close", "sm")}Fechar câmera</button></div>` : ""}
           <div class="field"><label for="nfce-url">Link do QR Code ou chave de 44 dígitos (NF-e / NFC-e)</label>
             <input id="nfce-url" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="Link da SEFAZ ou 44 dígitos da NF-e / NFC-e" value="${esc(st.url)}"></div>
           <div class="nfce-bts">
-            ${podeChrome ? `<button type="button" class="btn pri" data-nfce="ir-chrome"${st.ocupado ? " disabled" : ""}>${ic("external", "sm")}Abrir no Chrome virtual</button>` : ""}
+            ${podeChrome ? `<button type="button" class="btn primary nfce-bt-pri" data-nfce="ir-chrome"${st.ocupado ? " disabled" : ""}>${ic("external", "sm")}Abrir no Chrome virtual</button>` : ""}
             <button type="button" class="btn" data-nfce="qr"${st.ocupado ? " disabled" : ""}>${ic("scan", "sm")}Ler QR / código de barras</button>
             <label class="btn nfce-arq-lbl">${ic("upload", "sm")}Importar XML / HTML<input type="file" id="nfce-arq" accept=".xml,.html,.htm,text/xml,application/xml,text/html" hidden></label>
           </div>
-          ${podeChrome ? `<button type="button" class="btn ghost nfce-ja" data-nfce="ja-aberto">${ic("external", "sm")}Já abri a nota no Chrome virtual</button>`
-            : `<p class="help">Para abrir a nota direto aqui, ligue o <b>CorrerIA</b> em Configurações › Integrações e o <b>Chrome virtual</b> no CorrerIA. Você também pode importar o XML/HTML.</p>`}
+          ${podeChrome ? "" : `<p class="nfce-help">Para abrir a nota direto aqui, ligue o <b>CorrerIA</b> em Configurações › Integrações e o <b>Chrome virtual</b> no CorrerIA.</p>`}
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}`;
         iconesCampos(corpo);
         if (st.qrAtivo && st.qrStream) {
@@ -10738,17 +10740,15 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           ${nIt > 0 ? `<div class="field nfce-comodo"><label for="nfce-room">Cômodo para os itens da casa</label>
             <select id="nfce-room" class="select">${st.comodos.length ? st.comodos.map((c) => `<option value="${esc(c.id)}"${c.id === st.room ? " selected" : ""}>${esc(c.name)}</option>`).join("") : '<option value="">Nenhum cômodo</option>'}</select></div>` : ""}
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
-          <ul class="nfce-lista">${st.itens.map((it, idx) => `<li class="nfce-li${it.ok ? "" : " off"}">
+          <ul class="nfce-lista">${st.itens.map((it, idx) => `<li class="nfce-li${it.ok ? "" : " off"}${consOn() && itensOn() ? "" : " sem-dest"}">
             <input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? " checked" : ""} aria-label="Selecionar ${esc(it.nome)}">
-            <div class="nfce-li-c">
-              <input type="text" class="input nfce-nome" data-nfce-nome="${idx}" value="${esc(it.nome)}" aria-label="Nome do item">
-              <small>${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}</small>
-            </div>
+            <input type="text" class="input nfce-nome" data-nfce-nome="${idx}" value="${esc(it.nome)}" aria-label="Nome do item">
             ${consOn() && itensOn() ? `<button type="button" class="nfce-dest${it.destino === "item" ? " item" : ""}" data-nfce="dest" data-v="${idx}" title="Trocar entre Consumível e Item da casa">${ic(it.destino === "item" ? "package" : "drop", "sm")}${it.destino === "item" ? "Item" : "Consumível"}</button>` : ""}
+            <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}</small>
           </li>`).join("")}</ul>
           <div class="nfce-pe">
             <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Outro cupom</button>
-            <button type="button" class="btn pri" data-nfce="salvar"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || resumoBt)}</button>
+            <button type="button" class="btn primary" data-nfce="salvar"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || resumoBt)}</button>
           </div>`;
         iconesCampos(corpo);
         return;
@@ -10762,7 +10762,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         corpo.innerHTML = `<div class="nfce-alert ok">${ic("check", "sm")}<span>Adicionados no InventarIA: <b>${esc(partes.join(" e "))}</b>.</span></div>
           <div class="nfce-pe">
             <button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outro cupom</button>
-            <button type="button" class="btn pri" data-nfce="fechar">${ic("check", "sm")}Concluir</button>
+            <button type="button" class="btn primary" data-nfce="fechar">${ic("check", "sm")}Concluir</button>
           </div>`;
       }
     }
@@ -10773,7 +10773,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const a = b.dataset.nfce;
       if (a === "fechar") { requestClose(entry, { force: true }); return; }
       if (a === "ir-chrome") { abrirNoChrome(($("#nfce-url", entry.dlg) || {}).value); return; }
-      if (a === "ja-aberto") { pararQr(); st.erro = ""; st.passo = "chrome"; if (!st.chrome.pronto) ligarChrome(); pintar(); return; }
       if (a === "qr") { iniciarQr(); return; }
       if (a === "qr-parar") { pararQr(); pintar(); return; }
       if (a === "ler-chrome") { lerChrome(); return; }

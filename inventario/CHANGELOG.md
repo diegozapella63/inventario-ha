@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.199.2
+
+- **Tela Nota fiscal (NF-e / NFC-e)**:
+  - Corrigida a largura do conteúdo dentro do modal (eliminando a faixa vazia à direita no cabeçalho e no Chrome virtual) e removida a margem sobrando dos textos de ajuda.
+  - Removido o botão **Já abri a nota no Chrome virtual**, aplicados os tokens visuais e o botão principal verde (`btn primary`) do InventarIA e padronizados todos os botões e campos na altura (`50 px`) e largura da tela — incluindo o campo da chave ao lado de **Copiar chave** e a lista de itens da revisão (mesma largura e altura nos botões **Item** / **Consumível**, todos alinhados na mesma reta).
+  - Ao fechar ou sair da tela do Chrome virtual, restaura automaticamente a janela do Chrome virtual (saindo da tela cheia da nota e fechando as abas temporárias da SEFAZ).
+  - Corrigido o cancelamento ao escolher arquivo em **Importar XML / HTML** (antes, cancelar o seletor de arquivos disparava `cancel` até o `<dialog>` e fechava o modal inteiro).
+
 ## 1.199.1
 
 - **NFC-e detalhada (SC e portais XSLT) com códigos de barras**:
