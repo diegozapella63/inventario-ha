@@ -2720,6 +2720,15 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const q = Math.trunc(+String(form.qtd.value || "").replace(/\D+/g, "")), u = +form.un.value || 1;
       if (q > 0) { setAtivo(q * u); pinta(false); }
     };
+    const prosseguirFinanceiro = () => {
+      const sel = st.itens.filter((i) => i.ok && i.nome.trim());
+      if (!sel.length) { st.erro = "Marque pelo menos um item para continuar."; pintar(); return; }
+      const temItem = sel.some((i) => i.destino === "item");
+      if (temItem && !st.room) { st.erro = "Escolha o cômodo para os itens da casa."; pintar(); return; }
+      st.erro = ""; st.info = ""; st.passo = "financeiro";
+      pintar();
+    };
+
     const salvar = async () => {
       if (saving) return;
       const it = D.itemById.get(id);
@@ -10449,13 +10458,21 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       st.passo = "inicio"; st.erro = ""; st.info = ""; st.ocupado = "";
       pintar();
     };
+    const voltarPasso = () => {
+      if (st.passo === "financeiro") {
+        st.passo = "revisar"; st.erro = ""; st.info = ""; st.ocupado = "";
+        pintar();
+        return;
+      }
+      voltarInicio();
+    };
     const entry = openDialog({
       cls: "modal nfce-modal", label: "Nota fiscal (NF-e / NFC-e)",
-      html: `<div class="dlg"><div class="dlg-h"><button type="button" class="btn ghost icon nfce-voltar-h" data-nfce="voltar" aria-label="Voltar" title="Voltar" hidden>${ic("back")}</button><h2>${dlgT("receipt", "Nota fiscal (NF-e / NFC-e)")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+      html: `<div class="dlg"><div class="dlg-h"><button type="button" class="btn ghost icon nfce-voltar-h" data-nfce="voltar-passo" aria-label="Voltar" title="Voltar" hidden>${ic("back")}</button><h2>${dlgT("receipt", "Nota fiscal (NF-e / NFC-e)")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b nfce-corpo"></div></div>`,
       onClose: () => { pararQr(); pararChrome(); },
       over: () => st.passo !== "inicio",
-      backOver: () => voltarInicio(),
+      backOver: () => voltarPasso(),
     });
     const corpo = $(".nfce-corpo", entry.dlg);
     const btVoltarH = $(".nfce-voltar-h", entry.dlg);
@@ -10661,6 +10678,15 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       pintar();
     };
 
+    const prosseguirFinanceiro = () => {
+      const sel = st.itens.filter((i) => i.ok && i.nome.trim());
+      if (!sel.length) { st.erro = "Marque pelo menos um item para continuar."; pintar(); return; }
+      const temItem = sel.some((i) => i.destino === "item");
+      if (temItem && !st.room) { st.erro = "Escolha o cômodo para os itens da casa."; pintar(); return; }
+      st.erro = ""; st.info = ""; st.passo = "financeiro";
+      pintar();
+    };
+
     const salvar = async () => {
       const sel = st.itens.filter((i) => i.ok && i.nome.trim());
       if (!sel.length) { st.erro = "Marque pelo menos um item para adicionar."; pintar(); return; }
@@ -10812,41 +10838,62 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             ${consOn() && itensOn() ? `<button type="button" class="nfce-dest${it.destino === "item" ? " item" : ""}" data-nfce="dest" data-v="${idx}" title="Trocar entre Consumível e Item da casa">${ic(it.destino === "item" ? "package" : "drop", "sm")}${it.destino === "item" ? "Item" : "Consumível"}</button>` : ""}
             <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}</small>
           </li>`).join("")}</ul>
-          ${st.gerencia.ligado ? (() => {
-            const g = st.ger, contas = st.gerencia.contas || [], cats = st.gerencia.categorias || [];
-            const valNum = parseValorGer(g.valor);
-            const pagNota = (n.pagamento && n.pagamento.rotulo) || "";
-            const jaLanc = n.lancado_gerencia && n.lancado_gerencia.resumo;
-            const parcOpts = Array.from({ length: 12 }, (_, k) => k + 1).map((p) => {
-              const lbl = p === 1 ? "1x (à vista)" : (valNum > 0 ? `${p}x de ${money(valNum / p)}` : `${p}x`);
-              return `<option value="${p}"${Number(g.parcelas) === p ? " selected" : ""}>${esc(lbl)}</option>`;
-            }).join("");
-            return `<div class="nfce-ger${g.ativo ? " on" : ""}">
-              <label class="nfce-ger-h" for="nfce-ger-on">
-                <span class="nfce-ger-t">${ic("wallet", "sm")}<b>Lançar gasto no GerencIA</b>${jaLanc ? `<span class="nfce-tag ean">Já lançado</span>` : pagNota ? `<span class="nfce-ger-sub">${esc(pagNota)}</span>` : ""}</span>
-                <input type="checkbox" id="nfce-ger-on" class="nfce-chk"${g.ativo ? " checked" : ""}>
-              </label>
-              ${jaLanc && !g.ativo ? `<p class="nfce-help">Esta nota já foi lançada no GerencIA (${esc(jaLanc)}). Ligue acima só se quiser lançar de novo.</p>` : ""}
-              ${g.ativo ? `<div class="nfce-ger-body">
-                <div class="nfce-ger-row">
-                  <div class="field"><label for="nfce-ger-desc">Descrição</label><input id="nfce-ger-desc" class="input" type="text" maxlength="120" value="${esc(g.descricao)}"></div>
-                  <div class="field"><label for="nfce-ger-val">Valor (R$)</label><input id="nfce-ger-val" class="input" type="text" inputmode="decimal" value="${esc(g.valor)}"></div>
-                </div>
-                <div class="nfce-ger-forma" data-sc-grade>
-                  <button type="button" class="btn${!g.cartao ? " primary" : ""}" data-nfce="ger-forma" data-v="vista">${ic("wallet", "sm")}À vista / PIX / Débito</button>
-                  <button type="button" class="btn${g.cartao ? " primary" : ""}" data-nfce="ger-forma" data-v="credito">${ic("receipt", "sm")}Cartão de crédito</button>
-                </div>
-                <div class="nfce-ger-row">
-                  <div class="field"><label for="nfce-ger-conta">Conta / banco</label><select id="nfce-ger-conta" class="select">${contas.length ? contas.map((c) => `<option value="${esc(c.id)}"${c.id === g.conta ? " selected" : ""}>${esc(c.nome)}${c.cartao ? " (cartão)" : ""}</option>`).join("") : '<option value="">Sem conta</option>'}</select></div>
-                  <div class="field"><label for="nfce-ger-cat">Categoria</label><select id="nfce-ger-cat" class="select">${cats.length ? cats.map((c) => `<option value="${esc(c.id)}"${c.id === g.categoria ? " selected" : ""}>${esc(c.nome)}</option>`).join("") : '<option value="">Sem categoria</option>'}</select></div>
-                </div>
-                ${g.cartao ? `<div class="field"><label for="nfce-ger-parc">Parcelas</label><select id="nfce-ger-parc" class="select">${parcOpts}</select></div>` : ""}
-              </div>` : ""}
-            </div>`;
-          })() : ""}
           <div class="nfce-pe">
             <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Outro cupom</button>
-            <button type="button" class="btn primary" data-nfce="salvar"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || resumoBt)}</button>
+            ${st.gerencia.ligado
+              ? `<button type="button" class="btn primary" data-nfce="ir-fin"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("chev", "sm")}Prosseguir</button>`
+              : `<button type="button" class="btn primary" data-nfce="salvar"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || resumoBt)}</button>`}
+          </div>`;
+        iconesCampos(corpo);
+        return;
+      }
+
+      if (st.passo === "financeiro" && st.nota) {
+        const n = st.nota, g = st.ger, sel = st.itens.filter((i) => i.ok && i.nome.trim());
+        const nCons = sel.filter((i) => i.destino === "consumivel").length, nIt = sel.filter((i) => i.destino === "item").length;
+        const partesSel = [];
+        if (nCons) partesSel.push(`${nCons} ${nCons === 1 ? "consumível" : "consumíveis"}`);
+        if (nIt) partesSel.push(`${nIt} ${nIt === 1 ? "item" : "itens"}`);
+        const contas = st.gerencia.contas || [], cats = st.gerencia.categorias || [];
+        const valNum = parseValorGer(g.valor);
+        const pagNota = (n.pagamento && n.pagamento.rotulo) || "";
+        const jaLanc = n.lancado_gerencia && n.lancado_gerencia.resumo;
+        const parcOpts = Array.from({ length: 12 }, (_, k) => k + 1).map((p) => {
+          const lbl = p === 1 ? "1x (à vista)" : (valNum > 0 ? `${p}x de ${money(valNum / p)}` : `${p}x`);
+          return `<option value="${p}"${Number(g.parcelas) === p ? " selected" : ""}>${esc(lbl)}</option>`;
+        }).join("");
+        const txtConfirmar = g.ativo ? "Adicionar e lançar no GerencIA" : "Adicionar só no InventarIA";
+        corpo.innerHTML = `${errH}${infoH}
+          <div class="nfce-resumo">
+            <div><b>${esc(n.emitente)}</b><small>${[n.data, partesSel.join(" e ")].filter(Boolean).map(esc).join(" · ")}</small></div>
+            <strong class="nfce-tot">${esc(money(n.total))}</strong>
+          </div>
+          <div class="nfce-ger${g.ativo ? " on" : ""}">
+            <label class="nfce-ger-h" for="nfce-ger-on">
+              <span class="nfce-ger-t">${ic("wallet", "sm")}<b>Lançar gasto no GerencIA</b>${jaLanc ? `<span class="nfce-tag ean">Já lançado</span>` : pagNota ? `<span class="nfce-ger-sub">${esc(pagNota)}</span>` : ""}</span>
+              <input type="checkbox" id="nfce-ger-on" class="nfce-chk"${g.ativo ? " checked" : ""}>
+            </label>
+            ${jaLanc && !g.ativo ? `<p class="nfce-help">Esta nota já foi lançada no GerencIA (${esc(jaLanc)}). Ligue acima só se quiser lançar de novo.</p>` : ""}
+            ${g.ativo ? `<div class="nfce-ger-body">
+              <div class="nfce-ger-row">
+                <div class="field"><label for="nfce-ger-desc">Descrição</label><input id="nfce-ger-desc" class="input" type="text" maxlength="120" value="${esc(g.descricao)}"></div>
+                <div class="field"><label for="nfce-ger-val">Valor (R$)</label><input id="nfce-ger-val" class="input" type="text" inputmode="decimal" value="${esc(g.valor)}"></div>
+              </div>
+              <div class="nfce-ger-forma" data-sc-grade>
+                <button type="button" class="btn${!g.cartao ? " on" : ""}" data-nfce="ger-forma" data-v="vista">${ic("wallet", "sm")}À vista / PIX / Débito</button>
+                <button type="button" class="btn${g.cartao ? " on" : ""}" data-nfce="ger-forma" data-v="credito">${ic("receipt", "sm")}Cartão de crédito</button>
+              </div>
+              <div class="nfce-ger-row">
+                <div class="field"><label for="nfce-ger-conta">Conta / banco</label><select id="nfce-ger-conta" class="select">${contas.length ? contas.map((c) => `<option value="${esc(c.id)}"${c.id === g.conta ? " selected" : ""}>${esc(c.nome)}${c.cartao ? " (cartão)" : ""}</option>`).join("") : '<option value="">Sem conta</option>'}</select></div>
+                <div class="field"><label for="nfce-ger-cat">Categoria</label><select id="nfce-ger-cat" class="select">${cats.length ? cats.map((c) => `<option value="${esc(c.id)}"${c.id === g.categoria ? " selected" : ""}>${esc(c.nome)}</option>`).join("") : '<option value="">Sem categoria</option>'}</select></div>
+              </div>
+              ${g.cartao ? `<div class="field"><label for="nfce-ger-parc">Parcelas</label><select id="nfce-ger-parc" class="select">${parcOpts}</select></div>` : ""}
+            </div>` : ""}
+          </div>
+          ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
+          <div class="nfce-pe">
+            <button type="button" class="btn" data-nfce="voltar-passo"${st.ocupado ? " disabled" : ""}>${ic("back", "sm")}Voltar aos itens</button>
+            <button type="button" class="btn primary" data-nfce="salvar"${st.ocupado ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || txtConfirmar)}</button>
           </div>`;
         iconesCampos(corpo);
         return;
@@ -10881,7 +10928,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         return;
       }
       if (a === "identificar") { completarNomes(); return; }
+      if (a === "ir-fin") { prosseguirFinanceiro(); return; }
       if (a === "salvar") { salvar(); return; }
+      if (a === "voltar-passo") { voltarPasso(); return; }
       if (a === "voltar") { voltarInicio(); return; }
       if (a === "marcar") { const v = b.dataset.v === "1"; st.itens.forEach((i) => { i.ok = v; }); pintar(); return; }
       if (a === "dest-todos") { const v = b.dataset.v === "item" ? "item" : "consumivel"; st.itens.forEach((i) => { i.destino = v; }); pintar(); return; }

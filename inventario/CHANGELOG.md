@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.200.1
+
+- **Nota fiscal em etapas separadas**: a tela de revisão agora fica limpa só com os itens; ao clicar em **Prosseguir**, abre uma etapa dedicada para definir a parte financeira (**Lançar gasto no GerencIA**), com botões de forma de pagamento na cor do app e **Voltar** (no título e no mouse) retornando para os itens.
+
 ## 1.200.0
 
 - **Nota fiscal integrada ao GerencIA**:

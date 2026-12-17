@@ -2768,7 +2768,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-barra { display: flex; flex-wrap: wrap; gap: 8px; }
 .nfce-barra .chip { flex: 1 1 auto; justify-content: center; min-height: 38px; padding: 0 12px; font-size: 13px; }
 .nfce-id-bt { border-color: color-mix(in srgb, var(--tag-text) 45%, var(--line)); color: var(--tag-text); }
-.nfce-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 44dvh; overflow-y: auto; }
+.nfce-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 54dvh; overflow-y: auto; }
 .nfce-li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 136px; align-items: center; gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
 .nfce-li.sem-dest { grid-template-columns: 22px minmax(0, 1fr); }
 .nfce-li.off { opacity: .48; }
@@ -2789,6 +2789,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-ger-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .nfce-ger-forma { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .nfce-ger-forma > .btn { width: 100%; min-width: 0; justify-content: center; }
+.nfce-ger-forma > .btn.on { background: var(--tag-soft); border-color: color-mix(in srgb, var(--tag-text) 50%, var(--line)); color: var(--tag-text); font-weight: 600; }
 .nfce-pe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .nfce-pe > .btn { width: 100%; min-width: 0; justify-content: center; }
 @media (max-width: 560px) {
