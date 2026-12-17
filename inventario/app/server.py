@@ -10616,6 +10616,28 @@ def r_integracao_consumivel_foto(h, iid, query):
     h.send_file(p, ctype="image/jpeg", cache="private, max-age=3600")
 
 
+def r_integracao_ean(h, cod, query):
+    """1.202.0: consulta um código de barras (EAN/GTIN) aproveitando o cache local do InventarIA, as bases Open Facts
+    (Food, Beauty, Products, Pet Food) e a chave da SI5 Global configurada aqui. Usado pelo EconomIA."""
+    ean = nfce.ean_valido(cod)
+    if not ean:
+        raise ApiError(400, "Código de barras inválido.")
+    info = nfce.buscar_ean_com_cache(ean, EAN_CACHE_FILE, si5_fn=si5_consultar if si5_chave() else None)
+    if isinstance(info, dict) and info.get("nome"):
+        h.send_json({
+            "ok": True,
+            "versao": VERSION,
+            "ean": ean,
+            "nome": info["nome"],
+            "marca": info.get("marca") or "",
+            "quantidade": info.get("quantidade") or "",
+            "categoria": info.get("categoria") or "",
+            "fonte": info.get("fonte") or "InventarIA",
+        })
+        return
+    h.send_json({"ok": False, "versao": VERSION, "ean": ean})
+
+
 def r_integracao_comprado(h, query):
     """1.87.0: o Comprei hoje do EconomIA num item que é um consumível daqui: o Dura até volta a contar de hoje e, se a
     pessoa disse lá por quanto tempo vai ter, a Duração estimada muda. Pelo nome (o que o EconomIA leu em
@@ -11170,6 +11192,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/integracao/consumiveis", r_integracao_consumiveis),
     ("POST", r"/api/integracao/consumiveis/comprado", r_integracao_comprado),
     ("GET", r"/api/integracao/consumiveis/([A-Za-z0-9_-]+)/foto", r_integracao_consumivel_foto),  # 1.179.2: a foto na Reposição do EconomIA
+    ("GET", r"/api/integracao/ean/([0-9]{8,14})", r_integracao_ean),  # 1.202.0: consulta EAN (cache local + Open Facts + SI5 Global) para o EconomIA
     ("POST", r"/api/integracao/gostos", r_integracao_gostos),  # 1.179.3: o Amar e o Odiar do Escolher a marca do EconomIA
     ("GET", r"/api/integracao/ferramentas", r_ferramentas_lista),
     ("POST", r"/api/integracao/ferramentas", r_ferramentas_usar),

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.202.0
+
+- **Integração de códigos de barras (EAN) para o EconomIA**: nova rota autenticada `GET /api/integracao/ean/<codigo>` que reutiliza a base local de EANs já lidos no InventarIA (`ean_cache.json`), as bases Open Facts (Food, Beauty, Products e Pet Food) e a chave da **SI5 Global** configurada aqui — sem precisar cadastrar a chave de novo no EconomIA.
+
 ## 1.201.1
 
 - **Nota fiscal (reaproveitamento imediato da base local de EAN e IA)**:

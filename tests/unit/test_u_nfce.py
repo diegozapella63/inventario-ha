@@ -387,6 +387,30 @@ class TestNfceServidor(UnitBase):
         S.r_integracoes_put(h_del, {})
         self.assertFalse(h_del.data["si5"]["tem_chave"])
 
+    def test_integracao_ean_usa_cache_e_si5(self):
+        # 1.202.0: GET /api/integracao/ean/<codigo> aproveita cache local + Open Facts + SI5 Global
+        with mock.patch.object(nfce, "consultar_ean", return_value={"nome": "Sabonete Liquido Exemplo 250 ml", "marca": "Marca Exemplo", "quantidade": "250 ml", "categoria": "c-higiene", "fonte": "SI5 Global"}) as m_cons:
+            h1 = _H()
+            S.r_integracao_ean(h1, "7891000100103", {})
+            self.assertEqual(h1.code, 200)
+            self.assertTrue(h1.data["ok"])
+            self.assertEqual(h1.data["ean"], "7891000100103")
+            self.assertEqual(h1.data["nome"], "Sabonete Liquido Exemplo 250 ml")
+            self.assertEqual(h1.data["fonte"], "SI5 Global")
+            self.assertEqual(m_cons.call_count, 1)
+
+            # segunda chamada vem do cache local sem consultar a rede de novo
+            h2 = _H()
+            S.r_integracao_ean(h2, "7891000100103", {})
+            self.assertEqual(h2.code, 200)
+            self.assertTrue(h2.data["ok"])
+            self.assertEqual(h2.data["nome"], "Sabonete Liquido Exemplo 250 ml")
+            self.assertEqual(m_cons.call_count, 1)
+
+        with self.assertRaises(S.ApiError) as ctx:
+            S.r_integracao_ean(_H(), "7891000100104", {})
+        self.assertEqual(ctx.exception.status, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

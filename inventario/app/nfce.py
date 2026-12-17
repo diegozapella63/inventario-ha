@@ -891,6 +891,29 @@ def _gravar_cache(arq, d):
         pass
 
 
+def buscar_ean_com_cache(ean, cache_arq=None, abrir=None, timeout=6, si5_fn=None):
+    """Consulta um único EAN usando o cache local (ean_cache.json) primeiro; se não estiver válido no cache,
+    busca nas bases Open Facts e na SI5 Global (se configurada) e salva o resultado no cache."""
+    cod = ean_valido(ean)
+    if not cod:
+        return None
+    agora = time.time()
+    usa_si5 = callable(si5_fn)
+    with EAN_LOCK:
+        cache = _ler_cache(cache_arq)
+    reg = cache.get(cod)
+    if isinstance(reg, dict):
+        ttl = EAN_CACHE_TTL if reg.get("info") is not None else EAN_CACHE_MISS_TTL
+        if agora - float(reg.get("em") or 0) < ttl and (reg.get("info") is not None or not usa_si5 or reg.get("si5")):
+            return reg.get("info")
+    info = consultar_ean(cod, abrir=abrir, timeout=timeout, si5_fn=si5_fn)
+    with EAN_LOCK:
+        cache = _ler_cache(cache_arq)
+        cache[cod] = {"em": round(agora), "info": info, **({"si5": True} if usa_si5 else {})}
+        _gravar_cache(cache_arq, cache)
+    return info
+
+
 def aplicar_cache_ean(itens, cache_arq=None):
     """Aplica nos itens apenas o que já existe na base local de EAN (sem fazer nenhuma consulta externa).
     Devolve quantos itens foram preenchidos pela base local."""
