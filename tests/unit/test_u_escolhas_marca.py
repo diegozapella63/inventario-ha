@@ -36,7 +36,9 @@ class Escolhas(unittest.TestCase):
         self.assertIn("gap: 8px", seg)
 
     def test_cada_botao_com_borda_e_o_marcado_na_cor_do_app(self):
-        self.assertIn("border: 1px solid var(--line-2)", regra(".seg button"))
+        # 1.208.0 (o PADROES.md, «Botão de escolha»): borda de 1.5px, 500 14px/1.2
+        self.assertIn("border: 1.5px solid var(--line-2)", regra(".seg button"))
+        self.assertIn("font: 500 14px/1.2 var(--font)", regra(".seg button"))
         on = regra('.seg button[aria-pressed="true"]')
         self.assertIn("background: var(--tag)", on)
         self.assertIn("color: var(--tag-ink)", on)

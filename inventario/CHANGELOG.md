@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.208.0
+
+- **Botões de escolha**, em todo o app: a mesma letra, a mesma borda e os mesmos cantos no Filtros, no Agrupar por, na Nota fiscal e nas janelas. O marcado fica sempre cheio na cor do app; antes, em alguns lugares, ficava clarinho.
+- **Marcar itens**: as fotos do cômodo, os itens achados no Catalogar, os apps lidos pela IA e o que usar de um anexo têm o círculo das listas, no lugar da caixinha quadrada.
+- **Campos**: o nome do campo um pouco mais longe do campo, a borda um pouco mais forte e, nos filtros e na Nota fiscal, a letra do tamanho dos outros campos.
+- **Filtros**: o nome de cada grupo com o ícone do tamanho e da cor dos outros títulos.
+- **Integrações**: os títulos e as cotas sem as letras maiúsculas.
+
 ## 1.207.0
 
 - **Gráficos**: o cartão novo **Uso da IA**, como o do CorrerIA. Em cima, o custo do mês com a previsão até o fim do mês, os tokens com quantos pedidos e o custo de hoje com o dos 7 dias. Embaixo, o **Custo por tipo**, o **Claude e Gemini** e o **Tokens por tipo**, com o nome inteiro de cada tipo. Só aparece com custo no mês, e entra na **Ordem dos cartões**.

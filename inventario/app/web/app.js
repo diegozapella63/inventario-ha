@@ -1901,7 +1901,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       slot.classList.remove("muted");
       slot.outerHTML = ks.length
         ? `<div data-slot="anx-ler"><p class="help">Marque o que usar no item. Nada muda sem o Usar.</p>
-          <ul class="nlist anx-sug">${ks.map(([k, t]) => `<li><label class="nrow"><input type="checkbox" class="fcheck" value="${k}" checked>
+          <ul class="nlist anx-sug">${ks.map(([k, t]) => `<li><label class="nrow"><span class="nfce-ck"><input type="checkbox" class="fcheck nfce-chk" value="${k}" checked><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span>
             <span class="anx-sug-t"><b>${t}</b><span>${esc(mostra(k, sug[k]))}</span><small>${esc(atual(k))}</small></span></label></li>`).join("")}</ul></div>`
         : `<p class="muted" data-slot="anx-ler">A IA não achou a data da compra, o valor, a loja nem a garantia neste arquivo.</p>`;
       okB.disabled = !ks.length;
@@ -3177,7 +3177,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const cor = cores && k ? corCat(k) : "";
       return `<button type="button" class="pk${k === sel ? " on" : ""}${cor ? " pk-acc" : ""}" data-sf="${esc(k)}" aria-pressed="${k === sel}"${cor ? ` data-accent="${esc(cor)}"` : ""}>${cor ? pontoCat(k) : ic(sfIcone(input, k), "sm")}<span>${esc(v)}</span></button>`;
     };
-    return `<div class="field sf-grupo"><span class="lbl sf-t" id="${id}-l">${ic(SS_IC[input] || "sliders", "sm")}${rot}</span>
+    return `<div class="field sf-grupo"><span class="lbl sf-t" id="${id}-l">${oti(SS_IC[input] || "sliders")}${rot}</span>
       <select class="select fora${cls ? ` ${cls}` : ""}" data-input="${input}" tabindex="-1" aria-hidden="true" aria-label="${rot}">${ops.map(([k, v]) => `<option value="${esc(k)}"${k === sel ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>
       <div class="pick-grid sf-pick" role="group" aria-labelledby="${id}-l">${ops.map(([k, v]) => bt(k, v)).join("")}</div></div>`;
   }
@@ -5889,7 +5889,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       }
       if (F.step === "revisao") {
         const n = F.lidos.filter((x) => x.on).length;
-        body.innerHTML = F.lidos.length ? `<ul class="apps-achados">${F.lidos.map((x, i) => `<li><label class="check${x.ja ? " ja" : ""}"><input type="checkbox" data-af="${i}"${x.on ? " checked" : ""}${x.ja ? " disabled" : ""}>
+        body.innerHTML = F.lidos.length ? `<ul class="apps-achados">${F.lidos.map((x, i) => `<li><label class="check${x.ja ? " ja" : ""}"><span class="nfce-ck"><input type="checkbox" class="nfce-chk" data-af="${i}"${x.on ? " checked" : ""}${x.ja ? " disabled" : ""}><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span>
             <span><b>${esc(x.nome)}</b>${x.ja ? `<small>${pc ? "já está na lista" : "já está em Apps detectados"}</small>` : x.sistema ? "<small>do sistema</small>" : ""}</span></label></li>`).join("")}</ul>`
           : `<p class="muted">A IA não achou apps.</p>`;
         foot.innerHTML = `<button type="button" class="btn" data-af-act="voltar">${ic("back")}Voltar</button><span class="grow"></span>
@@ -6341,7 +6341,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ${sp.tem_chave && sc && sc.mes ? faixaCotaApi("Usado neste mês", sc.usadas || 0, sc.mes, sc.restam, "buscas") : ""}
         <div class="field"><label for="serp-key">${oti("key")}Chave${sp.tem_chave ? ' <span class="api-badge">Guardada</span>' : ""}</label>
           <input id="serp-key" class="input" type="password" autocomplete="off" spellcheck="false" value="${sp.tem_chave ? OCULTO_CHAVE : ""}" placeholder="${sp.tem_chave ? "" : "Cole aqui"}"></div>
-        ${sp.tem_chave ? `<div class="sub-box api-sub"><p class="sub-tit">Onde o SerpApi é usado no InventarIA</p><ul class="opts">
+        ${sp.tem_chave ? `<div class="sub-box api-sub"><p class="sub-tit">${oti("search")}Onde o SerpApi é usado no InventarIA</p><ul class="opts">
           <li><div class="ot"><b id="serp-mc-h">${oti("wallet")}Preço de mercado (usados)</b><span>Pesquisa preços no Google Shopping e na Amazon na ficha do item, em Pôr à venda e em Pesquisas da IA.</span></div>
             <div class="oa">${switchHtml("serp-mercado", mc, "serp-mc-h")}</div></li>
           <li><div class="ot"><b id="serp-ft-h">${oti("image")}Fotos da internet</b><span>Busca fotos no Google Imagens na ficha do item.</span></div>
@@ -6704,7 +6704,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const entry = openDialog({
         cls: "modal wide", label: "Fotos do cômodo",
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("images", `Fotos de ${esc(r?.name || "cômodo")}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-          <div class="dlg-b">${photos.length ? `<div class="pick">${photos.map((p, k) => `<label><input type="checkbox" value="${esc(p.file)}" aria-label="${esc(p.label || `Foto ${k + 1}`)}"><img src="${esc(src(p.file))}" alt="" width="72" height="72" loading="lazy" decoding="async">${p.label ? `<span>${esc(p.label)}</span>` : ""}</label>`).join("")}</div>`
+          <div class="dlg-b">${photos.length ? `<div class="pick">${photos.map((p, k) => `<label><span class="nfce-ck"><input type="checkbox" class="nfce-chk" value="${esc(p.file)}" aria-label="${esc(p.label || `Foto ${k + 1}`)}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span><img src="${esc(src(p.file))}" alt="" width="72" height="72" loading="lazy" decoding="async">${p.label ? `<span>${esc(p.label)}</span>` : ""}</label>`).join("")}</div>`
             : `<p class="muted" style="margin:0">Este cômodo ainda não tem outras fotos.</p>`}</div>
           <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}<span>Usar fotos</span></button></div></div>`,
         onClose: () => resolve(chosen),
@@ -9265,7 +9265,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           ${C.note ? `<p class="inote" style="margin:0 0 14px">${ic("info")}<span>${esc(C.note)}</span></p>` : ""}
           ${C.example ? `<p class="inote" style="margin:0 0 14px">${ic("info")}<span>Exemplo simulado da prévia.</span></p>` : ""}
           ${C.results.length ? `${zonesUse ? zl.map((rid, k) => `<datalist id="cr-zones-${k}">${zonesOf(rid).map((z) => `<option value="${esc(z)}">`).join("")}</datalist>`).join("") : ""}<ul class="found">${C.results.map((r, i) => `<li class="${r.on ? "" : "off"}">
-            <input type="checkbox" class="fcheck" data-ri="${i}" data-rf="on"${r.on ? " checked" : ""} aria-label="Adicionar ${esc(r.name)}">
+            <label class="nfce-ck"><input type="checkbox" class="fcheck nfce-chk" data-ri="${i}" data-rf="on"${r.on ? " checked" : ""} aria-label="Adicionar ${esc(r.name)}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></label>
             <div class="fbody">
               <div class="frow"><textarea class="input grow fname" rows="1" data-ri="${i}" data-rf="name" aria-label="Nome" data-size="cat-nome">${esc(r.name)}</textarea>
                 <input class="input" data-ri="${i}" data-rf="qty" value="${esc(r.qty)}" aria-label="Quantidade">

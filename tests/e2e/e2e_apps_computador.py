@@ -82,6 +82,10 @@ async def body(r, p):
       l.querySelector('input').checked, l.querySelector('input').disabled, (l.querySelector('small') || {}).textContent || ''])""")
     r.eq(achados, [["Editor Fácil", False, True, "já está na lista"], ["Planilha Lua", True, False, ""], ["Navegador Exemplo", True, False, ""],
                    ["Atualizador do sistema", False, False, "do sistema"]], "o que a IA leu")
+    # 1.208.0 (o PADROES.md, «Proibido» 6): o círculo do Selecionar, não a caixinha do navegador
+    circ = await pg.evaluate("""(sel) => [...document.querySelectorAll(sel)].map(w => { const p = w.querySelector('.pk'), i = w.querySelector('input'), s = getComputedStyle(p), r = p.getBoundingClientRect();
+      return [Math.round(r.width), Math.round(r.height), s.borderTopLeftRadius, getComputedStyle(i).opacity, i.type]; })""", "dialog.modal .apps-achados .nfce-ck")
+    r.eq(circ, [[26, 26, "50%", "0", "checkbox"]] * 4, "cada app com o círculo de 26 px (a caixinha invisível por cima)")
     await pg.click("dialog.modal [data-af-act='add']")
     await pg.locator(".toast", has_text="2 apps adicionados").wait_for(timeout=4000)
     r.eq(await pg.evaluate(TEXTS, f"{DET} .app-det b"), ["Editor Fácil", "Navegador Exemplo", "Planilha Lua"], "entram, em ordem de nome")

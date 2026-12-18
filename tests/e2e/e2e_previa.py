@@ -70,12 +70,21 @@ async def body(r, p):
     await pg.wait_for_selector('[data-ct="roomphoto"]')
     await pg.click('[data-ct="roomphoto"]')
     picker = pg.locator("dialog", has=pg.locator(".pick"))
+    # 1.208.0 (o PADROES.md, «Proibido» 6): as fotos e os itens achados com o círculo do Selecionar, não a caixinha do navegador
+    circ = """(sel) => [...document.querySelectorAll(sel)].map(w => { const p = w.querySelector('.pk'), i = w.querySelector('input'), s = getComputedStyle(p), r = p.getBoundingClientRect();
+      return [Math.round(r.width), Math.round(r.height), s.borderTopLeftRadius, getComputedStyle(i).opacity, i.type]; })"""
+    fotos = await pg.evaluate(circ, "dialog .pick .nfce-ck")
+    r.check(fotos and all(f == [26, 26, "50%", "0", "checkbox"] for f in fotos), f"fotos: o círculo de 26 px ({fotos[:2]})")
     await picker.locator(".pick label").first.click()
     await picker.locator("[data-ok]").click()
     await pg.click('[data-ct="read"]')
     await pg.wait_for_selector(".found li", timeout=10000)
     r.check(await pg.locator(".inote", has_text="Exemplo simulado da prévia").count() == 1, "Catalogar: exemplo marcado como simulado")
+    achados = await pg.evaluate(circ, ".found .nfce-ck")
+    r.check(achados and all(f == [26, 26, "50%", "0", "checkbox"] for f in achados), f"itens achados: o círculo de 26 px ({achados[:2]})")
     await pg.check('.fcheck[data-ri="0"]')  # o exemplo do quarto já está cadastrado: vem desmarcado
+    r.eq(await pg.evaluate("""(() => { const p = document.querySelector('.found .fcheck[data-ri="0"] + .pk'), t = document.createElement('span'); t.style.color = 'var(--tag)'; document.body.append(t);
+      const c = getComputedStyle(t).color; t.remove(); return getComputedStyle(p).backgroundColor === c; })()"""), True, "marcado, o círculo na cor do app")
     await pg.click('[data-ct="add"]')
     await pg.locator(".toast", has_text="adicionado em Quarto").wait_for(timeout=5000)
     r.check(True, "e os itens entram")
