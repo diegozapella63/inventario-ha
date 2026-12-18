@@ -5,7 +5,9 @@ Novidades, Buscar e na ficha de um item novo; no celular (384 e 320 px) e no com
 from e2e_lib import main
 
 H = 50
-CONTROLES = ".btn:not(.icon), .input, .select, .seg, .chip, .quem-p, .more-tabs"
+# a grade de escolha (.seg.agrupar-seg) pode ter mais de uma linha (o Ordenar por: 6 opções, 3 por linha): cada botão
+# dela tem 50 px; os outros .seg são uma fileira só e contam inteiros
+CONTROLES = ".btn:not(.icon), .input, .select, .seg:not(.agrupar-seg), .seg.agrupar-seg > button, .chip, .quem-p, .more-tabs"
 MEDIR = """(sel) => [...document.querySelectorAll(sel)].filter(e => e.offsetParent && e.getBoundingClientRect().width > 4 && !e.closest('.found, .imp-tiles, .rph, .chat-in, .tabbar, .side'))
   .map(e => [e.offsetHeight, (e.className || e.tagName) + ' ' + (e.textContent || e.placeholder || '').replace(/\\s+/g, ' ').trim().slice(0, 30)])"""
 
