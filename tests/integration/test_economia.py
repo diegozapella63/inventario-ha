@@ -102,7 +102,7 @@ class ComprasNoEconomia(unittest.TestCase):
     def test_as_compras_de_um_consumivel_pelo_nome(self):
         self.assertIs(self.app.data()["economia"], True)
         c = self.app.ok("GET", f"api/economia/compras?item={self.creme['id']}")["compras"]
-        self.assertEqual(c, {"na_lista": False, "vezes": 2, "ultima": "2026-10-28", "compras": ["2026-10-28", "2026-09-01"], "reposicao": None, "item": "", "listas": [], "texto": ""})
+        self.assertEqual(c, {"na_lista": False, "vezes": 2, "ultima": "2026-10-28", "compras": ["2026-10-28", "2026-09-01"], "reposicao": None, "item": "", "listas": [], "lista_padrao": "", "texto": ""})
         p = EconomiaFalso.pedidos[-1]
         self.assertEqual((p["metodo"], p["caminho"], p["q"], p["chave"], p["app"]),
                          ("GET", "/api/integracao/compras", {"nome": ["Creme de mãos"]}, "Bearer " + CHAVE, "InventarIA"))
@@ -126,6 +126,12 @@ class ComprasNoEconomia(unittest.TestCase):
         EconomiaFalso.estado = dict(EconomiaFalso.estado, item="  Creme de mãos   Nivea 50 g ", listas=["Mercado", " Farmácia ", 7, "", "x" * 90])
         c = self.app.ok("GET", f"api/economia/compras?item={self.creme['id']}")["compras"]
         self.assertEqual((c["item"], c["listas"]), ("Creme de mãos Nivea 50 g", ["Mercado", "Farmácia", "x" * 60]), "o que vem de lá é limpo")
+        # 1.203.0 (EconomIA 1.132.0): a lista padrão, limpa; outra coisa que não texto, nada
+        EconomiaFalso.estado = dict(EconomiaFalso.estado, lista_padrao="  Mercado   da semana ")
+        self.assertEqual(self.app.ok("GET", f"api/economia/compras?item={self.creme['id']}")["compras"]["lista_padrao"], "Mercado da semana")
+        EconomiaFalso.estado = dict(EconomiaFalso.estado, lista_padrao=7)
+        self.assertEqual(self.app.ok("GET", f"api/economia/compras?item={self.creme['id']}")["compras"]["lista_padrao"], "")
+        EconomiaFalso.estado = {k: v for k, v in EconomiaFalso.estado.items() if k != "lista_padrao"}
         st, _, out = self.app.post("api/economia/compras", {"item": self.creme["id"], "acao": "lista"})
         self.assertEqual(st, 400, "sem a lista, o EconomIA pede")
         c = self.app.ok("POST", "api/economia/compras", {"item": self.creme["id"], "acao": "lista", "lista": "  Farmácia "})["compras"]

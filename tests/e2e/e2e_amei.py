@@ -95,6 +95,17 @@ async def body(r, p):
     await pg.wait_for_selector("#od-nome")
     r.eq(txt(await pg.locator("dialog[open] .dlg-h h2").last.inner_text()), "Amar marca ou produto", "a janela do Amar")
     r.eq(await pg.locator("dialog[open] .dlg-h h2 use[href='#i-heart']").count(), 1, "com o coração")
+    # 1.203.0 (o dono: "ao clicar em adicionar tem que ter antes do tipo a opção de selecionar se quer adicionar um amei ou
+    # odiei"): o Gosto antes do Tipo, de início Amei; o Odiei troca o título, a dica e o exemplo, e volta
+    r.eq(await pg.evaluate("[...document.querySelectorAll('[data-od] .field[data-f]')].map(f => f.dataset.f)"), ["gosto", "tipo", "por"], "o Gosto antes do Tipo")
+    r.eq(await pg.evaluate("[...document.querySelectorAll('[data-od-gosto]')].map(b => [b.textContent.trim(), b.getAttribute('aria-pressed')])"),
+         [["Amei", "true"], ["Odiei", "false"]], "de início, Amei")
+    await pg.click('[data-od-gosto="odiados"]')
+    r.eq(txt(await pg.locator("dialog[open] .dlg-h h2").last.inner_text()), "Odiar marca ou produto", "o Odiei troca o título")
+    r.eq(txt(await pg.inner_text("[data-od-help]")), "O EconomIA nunca sugere uma oferta com ela, e a IA também não.", "e a dica")
+    r.eq(await pg.get_attribute("#od-por", "placeholder"), "Ex.: cheiro forte demais, acaba rápido", "e o exemplo do porquê")
+    await pg.click('[data-od-gosto="amados"]')
+    r.eq(txt(await pg.locator("dialog[open] .dlg-h h2").last.inner_text()), "Amar marca ou produto", "o Amei volta")
     await pg.click("[data-od] ~ .dlg-f [data-ok]")
     r.eq(txt(await pg.inner_text("[data-od] [data-err]")), "Escreva o nome da marca ou do produto.", "o nome é obrigatório")
     await pg.fill("#od-nome", "Aurora")

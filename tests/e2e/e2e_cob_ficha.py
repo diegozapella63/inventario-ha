@@ -343,11 +343,14 @@ async def body(r, p):
         T.COMPRAS.st = { c: { na_lista: true, item: 'Detergente Exemplo Grande', vezes: 2, ultima: '2026-11-01', reposicao: { texto: 'A cada 30 dias', na_hora: true } } }; res.push(H());
         T.COMPRAS.st = { c: { na_lista: false, item: 'detergente exemplo', vezes: 0, ultima: 'xx', reposicao: { texto: 'A cada 30 dias', proxima: '2026-12-10' } } }; res.push(H());
         T.COMPRAS.st = { c: { na_lista: false, item: 'Outro Exemplo', vezes: 1, ultima: '2026-11-01', reposicao: { texto: 'A cada 30 dias' } } }; res.push(H());
-        T.COMPRAS.st = { c: { na_lista: false, vezes: 0, listas: ['Mercado', 'Feira'] }, escolher: true }; res.push(H());
+        T.COMPRAS.st = { c: { na_lista: true, vezes: 0, listas: ['Mercado', 'Feira'] }, escolher: true, nas: new Set(['Mercado']) }; res.push(H());
         res.push(T.diaBr(''), T.diaBr('2026-11-01'));
         const bt = (acao, lista, id = c.id) => { const b = document.createElement('button'); b.dataset.id = id; b.dataset.acao = acao; if (lista) b.dataset.lista = lista; return b; };
         await T.compraFazer(bt('lista', '', 'nao-ha'));
-        T.COMPRAS.st = { c: { na_lista: false, listas: ['Mercado', 'Feira'] } }; await T.compraFazer(bt('lista')); res.push(T.COMPRAS.st.escolher);
+        // 1.203.0: o Pôr na lista já põe na lista padrão do EconomIA e abre o Em qual lista com ela marcada
+        T.COMPRAS.st = { c: { na_lista: false, listas: ['Mercado', 'Feira'], lista_padrao: 'Mercado' } }; let pos = null;
+        F('POST', '^api/economia/compras', (b) => { pos = b.lista; return { compras: { na_lista: true, listas: ['Mercado', 'Feira'], lista_padrao: 'Mercado' } }; });
+        await T.compraFazer(bt('lista')); res.push(T.COMPRAS.st.escolher && pos === 'Mercado' && [...T.COMPRAS.st.nas].join() === 'Mercado');
         const b0 = bt('lista'); b0.disabled = true; await T.compraFazer(b0);
         Flimpa(); F('POST', '^api/economia/compras', { __erro: 'Sem chave' }); const b1 = bt('lista', 'Feira'); await T.compraFazer(b1); res.push(ultimo(), b1.disabled);
         F('POST', '^api/economia/compras', { compras: { na_lista: true, texto: '' } }); await T.compraFazer(bt('lista', 'Feira')); res.push(ultimo());
@@ -371,7 +374,7 @@ async def body(r, p):
          ["Lista de comprasEstá na lista · Detergente Exemplo GrandeÚltima compra01/11/2026 · 2 comprasReposiçãoA cada 30 dias · na hora de repor Tirar da lista Tirar reposição",
           "Lista de comprasFora da listaÚltima compraReposiçãoA cada 30 dias · volta em 10/12/2026 Pôr na lista Tirar reposição",
           "Lista de comprasFora da lista · Outro ExemploÚltima compra01/11/2026ReposiçãoA cada 30 dias Pôr na lista Tirar reposição",
-          "Lista de comprasFora da listaÚltima compraNenhumaReposiçãoNão Pôr na lista Repor a cada 1 mês Em qual lista? MercadoFeira",
+          "Lista de comprasEstá na listaÚltima compraNenhumaReposiçãoNão Tirar da lista Repor a cada 1 mês Em qual lista? MercadoFeira",
           "", "01/11/2026", True, "Sem chave", False, "Na lista de compras do EconomIA.", "Na Reposição do EconomIA.", "Texto Exemplo",
           "Lista de comprasEstá na listaÚ", "Lista de comprasEstá na listaÚ", "", "hoje", "amanhã", True, True,
           "Trocar ExemploCasa · hoje · 2 iguais na listaSem prazoCasa", "ResolvIA fora do ar", "ResolvIA fora do ar", "Sem lista"],

@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.203.0
+
+- **Gostos**: a janela Amar marca ou produto ganhou, antes do Tipo, a escolha **Amei** ou **Odiei**. O título, a dica e o exemplo seguem a escolha.
+- **Adicionar do CorrerIA**: no lugar de Item amado e Item odiado, um só **Gostos**. Entram também **Categoria** e **Catalogar itens com IA** (com a IA ligada).
+- **Pôr na lista** (com mais de uma lista no EconomIA): já põe na lista padrão e abre o **Em qual lista?** com ela marcada. Tocar em outra lista põe lá também. Vale na ficha e no carrinho da linha do consumível.
+- **Filtros**: Tipo, Cômodo, Categoria e Ordem agora são botões, como os outros campos do app, em vez de caixas de seleção.
+- **Nota fiscal › Lançar gasto no GerencIA**: Conta / banco, Categoria e Parcelas agora são botões.
+- Saiu a frase «Também dá para arrastar ou colar com Ctrl+V.» do Catalogar e das fotos do item. Arrastar e colar continuam funcionando.
+
 ## 1.202.2
 
 - **Padrão de faixa de alerta e alerta retrátil (`PADROES.md`)**: **Pendentes de lançamento** (na tela de Nota fiscal) agora usa o alerta retrátil com contagem em pílula, e os avisos/erros de formulário (`.nfce-alert`, `.formerr`) seguem o mesmo visual da família.

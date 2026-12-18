@@ -5,7 +5,8 @@ from e2e_lib import OVERFLOW, main
 
 
 # o texto escolhido de cada seleção da busca que não cabe nela (com a fonte do app)
-CUT = "[...document.querySelectorAll('.sfilters select')].filter(s => { const c = document.createElement('canvas').getContext('2d'); const st = getComputedStyle(s); c.font = st.fontSize + ' ' + st.fontFamily; return c.measureText(s.selectedOptions[0].textContent).width > s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) + 1; }).map(s => s.selectedOptions[0].textContent)"
+# 1.203.0: os filtros em botões (o select escondido fica para o código): nenhum botão com o texto cortado
+CUT = "[...document.querySelectorAll('.sfilters .sf-pick .pk')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent.trim())"
 
 
 def txt(s):
@@ -134,9 +135,9 @@ async def body(r, p):
     r.eq(sels, ["search-tipo", "search-room", "search-cat", "search-ord"], "Itens da casa: o Tipo, o Cômodo, a Categoria e a Ordem")
     cats = await pg.evaluate("[...document.querySelectorAll('[data-input=\"search-cat\"] option')].map(o => o.textContent)")
     r.check("Imóveis" not in cats and "Veículos" not in cats and "Outros" in cats, f"Itens da casa: as categorias da casa, sem as dos bens ({cats})")
-    grid = await pg.evaluate("[...document.querySelectorAll('.sfilters select')].map(s => { const b = s.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; })")
+    grid = await pg.evaluate("[...document.querySelectorAll('.sfilters .sf-grupo')].map(s => { const b = s.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; })")
     # 1.120.5: no celular (até 430 px), uma por linha: «Todos os cômodos» não cabe em meia largura (nada cortado)
-    r.check(len({x[2] for x in grid}) == 1 and len({x[0] for x in grid}) == 1 and len({x[1] for x in grid}) == 4, f"no celular, quatro seleções iguais, uma por linha ({grid})")
+    r.check(len({x[2] for x in grid}) == 1 and len({x[0] for x in grid}) == 1 and len({x[1] for x in grid}) == 4, f"no celular, os quatro grupos de botões iguais, um por linha ({grid})")
     await pg.evaluate("document.fonts.ready.then(() => 1)")  # medir com a fonte do app, não com a de reserva
     cut = await pg.evaluate(CUT)
     r.eq(cut, [], "nenhum texto das seleções cortado")
@@ -166,8 +167,8 @@ async def body(r, p):
     await r.open(pg, "#/", ".tag")
     await pg.click(".tabbar .plus")
     await pg.wait_for_selector("[data-go]", timeout=4000)
-    r.eq(await pg.evaluate("[...document.querySelectorAll('[data-go]')].map(b => b.dataset.go)"), ["item", "catalog", "voice", "bem"],
-         "Adicionar: item, catalogar e falar, e o bem por último")
+    r.eq(await pg.evaluate("[...document.querySelectorAll('[data-go]')].map(b => b.dataset.go)"), ["item", "catalog", "voice", "bem", "cupom"],
+         "Adicionar: item, catalogar e falar, o bem e a Nota fiscal por último (1.196.0)")
     await r.shot(pg, "adicionar-menu")
     await pg.click('[data-go="bem"]')
     await pg.wait_for_selector("#f-name")

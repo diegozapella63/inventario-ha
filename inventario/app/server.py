@@ -2941,6 +2941,8 @@ def economia_compras(out: dict) -> dict:
             # 1.86.0 (EconomIA 1.48.0): o item de lá que casou pelo nome parecido, e as listas prontas, para o Pôr na lista perguntar
             "item": " ".join(str(out.get("item") or "").split())[:200],
             "listas": [" ".join(x.split())[:60] for x in (out.get("listas") if isinstance(out.get("listas"), list) else [])[:20] if isinstance(x, str) and x.strip()],
+            # 1.203.0 (EconomIA 1.132.0): a lista padrão, onde o primeiro toque do Pôr na lista já põe
+            "lista_padrao": " ".join(str(out.get("lista_padrao") or "").split())[:60] if isinstance(out.get("lista_padrao"), str) else "",
             "texto": str(out.get("texto") or "")[:300]}
 
 
@@ -10391,13 +10393,20 @@ CORRERIA_ASSUNTO = "inventário da casa: cômodos, itens com valor, categorias e
 # Assistant (o X-Ingress-Path que o ingress manda a cada pedido; guardado em /data/tela.txt), e `novos`, o que o + daqui
 # cria, na ordem do menu e só o que está ligado. O CorrerIA abre <tela>/?novo=<tipo>&janela=1 num quadro (o app.js).
 INGRESS_PATH = re.compile(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}")
-NOVOS = (("item", "Item", "package", itens_enabled), ("bem", "Bem", "car", bens_enabled),
+NOVOS = (("item", "Item", "package", itens_enabled),
+         ("catalog", "Catalogar itens com IA", "sparkles", lambda: itens_enabled() and ai_enabled()),  # 1.203.0: como no menu do +
+         ("bem", "Bem", "car", bens_enabled),
          ("consumivel", "Consumível", "droplet", consumiveis_enabled), ("comodo", "Cômodo", "door-open", itens_enabled),
+         # 1.203.0 (o dono: "No correria ter a opção de adicionar no inventaria Categorias"; com o print do Catalogar: "essa opção
+         # também no correria do inventaria para abrir"): a Nova categoria e o Catalogar itens com IA
+         ("categoria", "Categoria", "layers", lambda: itens_enabled() or bens_enabled() or consumiveis_enabled()),
          # 1.142.0 (o dono: "no correria no adicionar da parte de inventario, opção para adicionar item a venda"): o Pôr à venda
          ("venda", "Item à venda", "tag", lambda: itens_enabled() or bens_enabled()),
          # 1.186.0 (o dono: "no correria no adicionar do inventaria ter a opção de adicionar amados e adicionar odiados"): o Amar e o
          # Odiar marca ou produto, com a condição da tela Amados e odiados (os consumíveis ligados); 1.194.1: Item amado e Item odiado
-         ("amado", "Item amado", "heart", consumiveis_enabled), ("odiado", "Item odiado", "thumbs-down", consumiveis_enabled),
+         # 1.203.0 (o dono: "no correria o adicionar deve ser Gostos e tirar os dois botões de lá do item odiado e item amado"):
+         # um só, a janela escolhe Amei ou Odiei
+         ("gosto", "Gostos", "heart", consumiveis_enabled),
          # 1.196.0 / 1.197.0: Nota / Cupom fiscal (NF-e / NFC-e) movido do CorrerIA para o InventarIA
          ("cupom", "Nota fiscal (NF-e / NFC-e)", "receipt", lambda: itens_enabled() or consumiveis_enabled()))
 # 1.179.1 (o dono, com o print do Adicionar do CorrerIA: "Tirar app do computador aqui do menu"): o Novo app dos apps do

@@ -2328,19 +2328,27 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // 1.186.0 (o dono: "lá em cima deve aparecer adicionar amados igual aparece no adicionar odiados"): a mesma janela para os
   // amados (lista "amados"): Amar marca ou produto, com o coração, pelo POST /api/amados; o EconomIA mostra no Escolher a marca
+  // 1.203.0 (o dono, com o print da janela: "ao clicar em adicionar tem que ter antes do tipo a opção de selecionar se quer
+  // adicionar um amei ou odiei"): o Gosto (Amei ou Odiei) vem antes do Tipo; a lista de entrada é só a escolha de início
+  const OD_TXT = {
+    amados: { titulo: "Amar marca ou produto", ic: "heart", help: "O EconomIA mostra primeiro, com o coração, ao escolher a marca.", por: "Ex.: rende muito, cheiro bom" },
+    odiados: { titulo: "Odiar marca ou produto", ic: "thumbs-down", help: "O EconomIA nunca sugere uma oferta com ela, e a IA também não.", por: "Ex.: cheiro forte demais, acaba rápido" },
+  };
   function openOdiar(lista = "odiados") {
-    const amar = lista === "amados";
+    let amar = lista === "amados";
     let tipo = "marca";
-    const titulo = amar ? "Amar marca ou produto" : "Odiar marca ou produto";
+    const titulo = OD_TXT[lista].titulo;
     const entry = openDialog({
       cls: "modal narrow", label: titulo,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(amar ? "heart" : "thumbs-down", titulo)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-od><div class="form">
-          <p class="help">${amar ? "O EconomIA mostra primeiro, com o coração, ao escolher a marca." : "O EconomIA nunca sugere uma oferta com ela, e a IA também não."}</p>
+          <p class="help" data-od-help>${OD_TXT[lista].help}</p>
+          <div class="field" data-f="gosto"><span class="lbl" id="od-gosto-l">Gosto</span><div class="seg agrupar-seg od-gosto" role="group" aria-labelledby="od-gosto-l" style="--n:2">
+            <button type="button" data-od-gosto="amados" aria-pressed="${amar}">${ic("heart", "sm")}Amei</button><button type="button" data-od-gosto="odiados" aria-pressed="${!amar}">${ic("thumbs-down", "sm")}Odiei</button></div></div>
           <div class="field" data-f="tipo"><span class="lbl" id="od-tipo-l">Tipo</span><div class="seg agrupar-seg od-tipo" role="group" aria-labelledby="od-tipo-l" style="--n:2">
             ${Object.entries(TIPO_ODIADO).map(([k, [t, i]]) => `<button type="button" data-od-tipo="${k}" aria-pressed="${k === tipo}">${ic(i, "sm")}${t}</button>`).join("")}</div></div>
           <div class="field" data-sem-dobra><label for="od-nome">Nome</label><input id="od-nome" class="input" name="nome" maxlength="80" autocomplete="off" aria-required="true" placeholder="Ex.: Rex"></div>
-          <div class="field" data-f="por"><label for="od-por">Por quê</label><textarea id="od-por" class="input grow" rows="2" name="por" maxlength="300" autocomplete="off" placeholder="${amar ? "Ex.: rende muito, cheiro bom" : "Ex.: cheiro forte demais, acaba rápido"}"></textarea></div>
+          <div class="field" data-f="por"><label for="od-por">Por quê</label><textarea id="od-por" class="input grow" rows="2" name="por" maxlength="300" autocomplete="off" placeholder="${OD_TXT[lista].por}"></textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
         <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
@@ -2375,6 +2383,16 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     form.nome.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); go(); } });
     guardaCampos(entry);
     entry.dlg.addEventListener("click", (e) => {
+      const gb = e.target.closest("[data-od-gosto]");
+      if (gb && gb.dataset.odGosto !== lista) {
+        lista = gb.dataset.odGosto; amar = lista === "amados";
+        const t = OD_TXT[lista];
+        $$("[data-od-gosto]", entry.dlg).forEach((x) => x.setAttribute("aria-pressed", String(x === gb)));
+        $(".dlg-h h2", entry.dlg).innerHTML = dlgT(t.ic, t.titulo);
+        entry.dlg.setAttribute("aria-label", t.titulo);
+        $("[data-od-help]", entry.dlg).textContent = t.help;
+        form.por.placeholder = t.por;
+      }
       const tb = e.target.closest("[data-od-tipo]");
       if (tb) {
         tipo = tb.dataset.odTipo;
@@ -3118,20 +3136,37 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <div class="alto-lista">
       <button type="button" class="filtros-h" id="filtros-h" tabindex="-1" data-act="search-filtros" aria-expanded="${!filtrosShut}">${ic("sliders", "sm")}<span>Filtros${filtrosShut ? filtrosVal(q, TIPOS, tipo, F) : ""}</span>${ic("chev", "sm seta")}</button>
       <div class="sfilters n${n}" role="group" aria-labelledby="filtros-h"${filtrosShut ? " hidden" : ""}>
-        ${TIPOS.length ? `<select class="select" data-input="search-tipo" aria-label="Tipo">
-          ${TIPOS.map(([k, v]) => `<option value="${k}"${k === tipo ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>` : ""}
-        ${F.room ? `<select class="select" data-input="search-room" aria-label="Cômodo"><option value="">Todos os cômodos</option>
-          ${D.rooms.map((r) => `<option value="${esc(r.id)}"${r.id === q.room ? " selected" : ""}>${esc(r.name)}</option>`).join("")}</select>` : ""}
-        ${F.cats.length ? `<select class="select" data-input="search-cat" aria-label="Categoria"><option value="">Todas as categorias</option>
-          ${F.cats.map(([k, v]) => `<option value="${k}"${k === q.cat ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>` : ""}
-        <select class="select ord" data-input="search-ord" aria-label="Ordenar">
-          ${ORDERS.map(([k, v]) => `<option value="${k}"${k === ord ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>
+        ${TIPOS.length ? sfGrupo("search-tipo", "Tipo", TIPOS, tipo) : ""}
+        ${F.room ? sfGrupo("search-room", "Cômodo", [["", "Todos os cômodos"], ...D.rooms.map((r) => [r.id, r.name])], q.room || "") : ""}
+        ${F.cats.length ? sfGrupo("search-cat", "Categoria", [["", "Todas as categorias"], ...F.cats], q.cat || "") : ""}
+        ${sfGrupo("search-ord", "Ordem", ORDERS, ord, "ord")}
       </div>
       ${buscaAgrupar(q)}
       </div>
     </section>
     <div id="results" data-resultados>${resultsHtml(q, itens)}</div>`;
   }
+  /* 1.203.0 (o dono, com os prints dos Filtros: "mesma coisa aqui", "mesmo aqui", depois de "trazer em forma de botões mesmo,
+     igual os outros padrões"): cada filtro é um grupo de botões (o pick-grid do Cômodo), não uma caixa de seleção. A caixa fica
+     fora da vista e guarda o valor: o botão muda ela e avisa (o change de sempre), como no campo Cômodo (1.110.3). */
+  function sfGrupo(input, rot, ops, sel, cls = "") {
+    const id = `sf-${input}`;
+    return `<div class="field sf-grupo"><span class="lbl sf-t" id="${id}-l">${ic(SS_IC[input] || "sliders", "sm")}${rot}</span>
+      <select class="select fora${cls ? ` ${cls}` : ""}" data-input="${input}" tabindex="-1" aria-hidden="true" aria-label="${rot}">${ops.map(([k, v]) => `<option value="${esc(k)}"${k === sel ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>
+      <div class="pick-grid sf-pick" role="group" aria-labelledby="${id}-l">${ops.map(([k, v]) => `<button type="button" class="pk${k === sel ? " on" : ""}" data-sf="${esc(k)}" aria-pressed="${k === sel}"><span>${esc(v)}</span></button>`).join("")}</div></div>`;
+  }
+  function sfMarcar(grupo, v) {
+    $$("[data-sf]", grupo).forEach((x) => { const on = x.dataset.sf === v; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); });
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-sf]");
+    if (!b) return;
+    const grupo = b.closest(".sf-grupo"), sel = grupo && $("select", grupo);
+    if (!sel || sel.value === b.dataset.sf) return;
+    sel.value = b.dataset.sf;
+    sfMarcar(grupo, b.dataset.sf);
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   /** 1.110.0 (PADROES.md): o Filtros fechado diz o que está escolhido (o tipo, o cômodo e a categoria; a ordem não). */
   function filtrosVal(q, TIPOS, tipo, F) {
     const v = [];
@@ -3477,7 +3512,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     searchLimit = 120;
     selRender();
     const ordSel = $('#view [data-input="search-ord"]');
-    if (ordSel) ordSel.value = base.q.ord || (base.q.q ? "rel" : "val"); // digitar passa para Mais relevantes: a seleção diz o mesmo
+    if (ordSel) { ordSel.value = base.q.ord || (base.q.q ? "rel" : "val"); sfMarcar(ordSel.closest(".sf-grupo"), ordSel.value); } // digitar passa para Mais relevantes: a seleção diz o mesmo
     const clear = $('#view [data-act="search-clear"]');
     if (clear) clear.hidden = !base.q.q;
   }
@@ -7479,8 +7514,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ${rep
           ? `<button type="button" class="btn" data-act="compra-fazer" data-acao="tirar_repor" data-id="${esc(it.id)}">${ic("close")}Tirar reposição</button>`
           : durNum(it.dur) ? `<button type="button" class="btn" data-act="compra-fazer" data-acao="repor" data-id="${esc(it.id)}">${ic("clock")}Repor a cada ${esc(durText(it.dur))}</button>` : ""}</div>
-      ${st.escolher && !c.na_lista && (c.listas || []).length > 1 ? `<div class="sub-box clistas"><div class="field"><span class="lbl" id="clistas-t">${oti("checks")}Em qual lista?</span>
-        <div class="clistas-b" role="group" aria-labelledby="clistas-t">${c.listas.map((n) => `<button type="button" class="btn" data-act="compra-fazer" data-acao="lista" data-lista="${esc(n)}" data-id="${esc(it.id)}">${ic("cart")}${esc(n)}</button>`).join("")}</div></div></div>` : ""}`;
+      ${st.escolher && c.na_lista && (c.listas || []).length > 1 ? `<div class="sub-box clistas"><div class="field"><span class="lbl" id="clistas-t">${oti("checks")}Em qual lista?</span>
+        <div class="clistas-b" role="group" aria-labelledby="clistas-t">${c.listas.map((n) => { const on = !!(st.nas && st.nas.has(n)); return `<button type="button" class="btn${on ? " on" : ""}" aria-pressed="${on}" data-act="compra-fazer" data-acao="lista" data-lista="${esc(n)}" data-id="${esc(it.id)}">${ic(on ? "check" : "cart")}${esc(n)}</button>`; }).join("")}</div></div></div>` : ""}`;
   }
   function paintCompras(it) {
     const el = sheet && sheet.itemId === it.id ? $('[data-slot="compras-lista"]', sheet.dlg) : null;
@@ -7498,12 +7533,17 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const it = D.itemById.get(b.dataset.id);
     if (!it || b.disabled) return;
     const st = COMPRAS.id === it.id ? COMPRAS.st : null;
-    // 1.86.0: com várias listas prontas no EconomIA, o Pôr na lista pergunta em qual (os nomes vêm de lá)
-    if (b.dataset.acao === "lista" && !b.dataset.lista && st && st.c && (st.c.listas || []).length > 1) { st.escolher = !st.escolher; paintCompras(it); return; }
+    // 1.86.0: com várias listas prontas no EconomIA, o Pôr na lista pergunta em qual (os nomes vêm de lá). 1.203.0 (o dono,
+    // com o print: "ao adicionar por na lista, deixa abrir o em qual lista, mas já marca a lista padrão e já deixa adicionado
+    // nela"): já põe na lista padrão do EconomIA e abre o Em qual lista com ela marcada; outra lista põe lá também
+    const varias = !!(st && st.c && (st.c.listas || []).length > 1);
+    if (varias && st.nas && b.dataset.lista && st.nas.has(b.dataset.lista)) return;  // já está nessa
+    const lista = b.dataset.lista || (b.dataset.acao === "lista" && varias ? st.c.lista_padrao || "" : "");
     b.disabled = true;
     try {
-      const r = await API.post("api/economia/compras", { item: it.id, acao: b.dataset.acao, ...(b.dataset.lista ? { lista: b.dataset.lista } : {}) });
-      Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: r.compras } });
+      const r = await API.post("api/economia/compras", { item: it.id, acao: b.dataset.acao, ...(lista ? { lista } : {}) });
+      const nas = b.dataset.acao === "lista" && varias ? new Set([...(b.dataset.lista && st.nas ? st.nas : []), ...(lista ? [lista] : [])]) : null;
+      Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: r.compras, ...(nas && r.compras.na_lista ? { escolher: true, nas } : {}) } });
       paintCompras(it);
       marcaCompra(it.id, !!r.compras.na_lista);
       toast(r.compras.texto || ({ lista: "Na lista de compras do EconomIA.", repor: "Na Reposição do EconomIA.", tirar_lista: "Tirado da lista de compras.", tirar_repor: "Tirado da Reposição." }[b.dataset.acao] || "Atualizado no EconomIA."));
@@ -7545,19 +7585,30 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         return;
       }
       if ((c.listas || []).length > 1) {
+        // 1.203.0: já na lista padrão (o dono: "já marca a lista padrão e já deixa adicionado nela"); a janela continua para
+        // pôr também em outra
+        const padrao = c.listas.includes(c.lista_padrao) ? c.lista_padrao : "";
+        await por(padrao);
+        const nas = new Set(padrao ? [padrao] : []);
+        const chip = (n) => `<button type="button" class="chip${nas.has(n) ? " on" : ""}" aria-pressed="${nas.has(n)}" data-lc-lista="${esc(n)}">${icTxt(nas.has(n) ? "check" : "cart", esc(n))}</button>`;
         const entry = openDialog({
           cls: "modal narrow", label: "Pôr na lista de compras",
           html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("cart", "Pôr na lista de compras")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
             <div class="dlg-b"><p class="muted" style="margin:0 0 12px">${esc(it.name)} — em qual lista?</p>
-              <div class="chips grid">${c.listas.map((n) => `<button type="button" class="chip" data-lc-lista="${esc(n)}">${icTxt("cart", esc(n))}</button>`).join("")}</div></div></div>`,
+              <div class="chips grid" data-lc-chips>${c.listas.map(chip).join("")}</div></div></div>`,
         });
         let indo = false;
         entry.dlg.addEventListener("click", async (e) => {
           if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
           const ch = e.target.closest("[data-lc-lista]");
-          if (!ch || indo) return;
+          if (!ch || indo || nas.has(ch.dataset.lcLista)) return;
           indo = true;
-          try { await por(ch.dataset.lcLista); finalizeThen(entry, () => {}); } catch (err) { indo = false; fail(err); }
+          try {
+            await por(ch.dataset.lcLista);
+            nas.add(ch.dataset.lcLista);
+            $("[data-lc-chips]", entry.dlg).innerHTML = c.listas.map(chip).join("");
+          } catch (err) { fail(err); }
+          indo = false;
         });
         return;
       }
@@ -8158,7 +8209,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         <form class="dlg-b drop" data-ed-form novalidate autocomplete="off">
           <div class="form">
             <div class="field"><span class="lbl">${aiOn() ? "Fotos e IA" : "Fotos"}</span><div class="phs" data-slot="photos"></div>
-              ${COARSE ? "" : `<p class="help">Também dá para arrastar ou colar com Ctrl+V.</p>`}
               ${aiOn() && !F.id ? `<div class="aibox" data-slot="ai"></div>` : ""}</div>
             <div class="field"><label for="f-name">Nome</label><textarea id="f-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="200" placeholder="${bem ? "Ex.: Apartamento na praia" : cons ? "Ex.: Pasta térmica" : "Ex.: Cafeteira Nespresso Inissia"}" enterkeyhint="next">${esc(F.name)}</textarea>
               <p id="err-f-name" class="err" data-err="name" hidden></p></div>
@@ -9067,7 +9117,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
                 ${CAMERA ? `<button type="button" class="add" style="aspect-ratio:4/3" data-ct="camera">${ic("camera", "lg")}Tirar foto</button>` : ""}
                 <button type="button" class="add" style="aspect-ratio:4/3" data-ct="upload">${ic(COARSE ? "image" : "upload", "lg")}Escolher fotos</button>
                 ${hasRoomPhotos ? `<button type="button" class="add" style="aspect-ratio:4/3" data-ct="roomphoto">${ic("images", "lg")}Foto do cômodo</button>` : ""}`}
-              </div>${COARSE ? "" : `<p class="help" style="margin:0">Também dá para arrastar ou colar com Ctrl+V.</p>`}`}
+              </div>`}
           ${/* 1.138.0 (o dono: a Zona embaixo do Cômodo, "e claro, deve ter opção de retrair"): um campo embaixo do outro; a Zona,
             filho do .form, fecha pelo título como os outros (o iconesCampos) */ ""}
           ${roomField(C.room, ["", "A IA escolhe"])}
@@ -10874,10 +10924,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const valNum = parseValorGer(g.valor);
         const pagNota = (n.pagamento && n.pagamento.rotulo) || "";
         const jaLanc = n.lancado_gerencia && n.lancado_gerencia.resumo;
-        const parcOpts = Array.from({ length: 12 }, (_, k) => k + 1).map((p) => {
-          const lbl = p === 1 ? "1x (à vista)" : (valNum > 0 ? `${p}x de ${money(valNum / p)}` : `${p}x`);
-          return `<option value="${p}"${Number(g.parcelas) === p ? " selected" : ""}>${esc(lbl)}</option>`;
-        }).join("");
+        // 1.203.0 (o dono, com o print da Conta / banco e da Categoria: "não trazer desse jeito, trazer em forma de botões mesmo,
+        // igual os outros padrões"): a Conta, a Categoria e as Parcelas em botões (o pick-grid do Cômodo), não em caixa de seleção
+        const pk = (a, v, on, icone, txt) => `<button type="button" class="pk${on ? " on" : ""}" data-nfce="${a}" data-v="${esc(v)}" aria-pressed="${on}">${ic(icone, "sm")}<span>${esc(txt)}</span></button>`;
+        const grade = (id, rot, botoes, vazio) => `<div class="field"><span class="lbl" id="${id}-l">${rot}</span>${botoes.length
+          ? `<div class="pick-grid" role="group" aria-labelledby="${id}-l">${botoes.join("")}</div>` : `<p class="muted">${vazio}</p>`}</div>`;
+        const parcBts = Array.from({ length: 12 }, (_, k) => k + 1).map((p) =>
+          pk("ger-parc", p, Number(g.parcelas) === p, "receipt", p === 1 ? "1x (à vista)" : (valNum > 0 ? `${p}x de ${money(valNum / p)}` : `${p}x`)));
         const txtConfirmar = g.ativo ? "Adicionar e lançar no GerencIA" : "Adicionar só no InventarIA";
         corpo.innerHTML = `${errH}${infoH}
           <div class="nfce-resumo">
@@ -10899,11 +10952,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
                 <button type="button" class="btn${!g.cartao ? " on" : ""}" data-nfce="ger-forma" data-v="vista">${ic("wallet", "sm")}À vista / PIX / Débito</button>
                 <button type="button" class="btn${g.cartao ? " on" : ""}" data-nfce="ger-forma" data-v="credito">${ic("receipt", "sm")}Cartão de crédito</button>
               </div>
-              <div class="nfce-ger-row">
-                <div class="field"><label for="nfce-ger-conta">Conta / banco</label><select id="nfce-ger-conta" class="select">${contas.length ? contas.map((c) => `<option value="${esc(c.id)}"${c.id === g.conta ? " selected" : ""}>${esc(c.nome)}${c.cartao ? " (cartão)" : ""}</option>`).join("") : '<option value="">Sem conta</option>'}</select></div>
-                <div class="field"><label for="nfce-ger-cat">Categoria</label><select id="nfce-ger-cat" class="select">${cats.length ? cats.map((c) => `<option value="${esc(c.id)}"${c.id === g.categoria ? " selected" : ""}>${esc(c.nome)}</option>`).join("") : '<option value="">Sem categoria</option>'}</select></div>
-              </div>
-              ${g.cartao ? `<div class="field"><label for="nfce-ger-parc">Parcelas</label><select id="nfce-ger-parc" class="select">${parcOpts}</select></div>` : ""}
+              ${grade("nfce-ger-conta", "Conta / banco", contas.map((c) => pk("ger-conta", c.id, c.id === g.conta, c.cartao ? "receipt" : "wallet", `${c.nome}${c.cartao ? " (cartão)" : ""}`)), "Sem conta no GerencIA")}
+              ${grade("nfce-ger-cat", "Categoria", cats.map((c) => pk("ger-cat", c.id, c.id === g.categoria, "tag", c.nome)), "Sem categoria no GerencIA")}
+              ${g.cartao ? grade("nfce-ger-parc", "Parcelas", parcBts, "") : ""}
             </div>` : ""}
           </div>
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
@@ -10957,6 +11008,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (a === "marcar") { const v = b.dataset.v === "1"; st.itens.forEach((i) => { i.ok = v; }); pintar(); return; }
       if (a === "dest-todos") { const v = b.dataset.v === "item" ? "item" : "consumivel"; st.itens.forEach((i) => { i.destino = v; }); pintar(); return; }
       if (a === "dest") { const it = st.itens[Number(b.dataset.v)]; if (it) { it.destino = it.destino === "item" ? "consumivel" : "item"; pintar(); } return; }
+      if (a === "ger-conta") { st.ger.conta = b.dataset.v; pintar(); return; }
+      if (a === "ger-cat") { st.ger.categoria = b.dataset.v; pintar(); return; }
+      if (a === "ger-parc") { st.ger.parcelas = Math.max(1, Number(b.dataset.v) || 1); pintar(); return; }
       if (a === "ger-forma") {
         const cred = b.dataset.v === "credito";
         st.ger.cartao = cred;
@@ -10982,9 +11036,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (e.target.id === "nfce-arq") { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) lerArquivo(f); return; }
       if (e.target.id === "nfce-room") { st.room = e.target.value; return; }
       if (e.target.id === "nfce-ger-on") { st.ger.ativo = e.target.checked; pintar(); return; }
-      if (e.target.id === "nfce-ger-conta") { st.ger.conta = e.target.value; return; }
-      if (e.target.id === "nfce-ger-cat") { st.ger.categoria = e.target.value; return; }
-      if (e.target.id === "nfce-ger-parc") { st.ger.parcelas = Math.max(1, Number(e.target.value) || 1); return; }
       if (e.target.dataset.nfceChk != null) { const it = st.itens[Number(e.target.dataset.nfceChk)]; if (it) { it.ok = e.target.checked; pintar(); } }
     });
     entry.dlg.addEventListener("keydown", (e) => {
@@ -11003,6 +11054,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     bem: ["#/bens", bensOn, () => openEditor({ room: bensId() })],
     consumivel: ["#/consumiveis", consOn, () => openEditor({ room: consId() })],
     comodo: ["#/comodos", itensOn, () => openRoomNew()],
+    // 1.203.0: a Nova categoria (a lista de início como a da tela Categorias) e o Catalogar itens com IA
+    categoria: ["#/categorias", () => itensOn() || bensOn() || consOn(), () => openCatName(null, itensOn() || bensOn() ? "" : "consumiveis")],
+    catalog: ["#/", () => itensOn() && aiOn(), () => openCatalog()],
     // 1.142.0 (o dono: "no correria no adicionar da parte de inventario, opção para adicionar item a venda"): o Pôr à venda de
     // Mais › Vendas (a escolha do item, depois o preço)
     venda: ["#/vendas", () => itensOn() || bensOn(), () => openVendaEscolher()],
@@ -11011,6 +11065,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // Odiar marca ou produto, com a mesma condição da tela Amados e odiados (os consumíveis ligados)
     amado: ["#/amados", consOn, () => { abaAmados("amei"); openOdiar("amados"); }],
     odiado: ["#/amados", consOn, () => { abaAmados("odiei"); openOdiar("odiados"); }],
+    // 1.203.0: os Gostos do CorrerIA (um só no menu): a janela escolhe Amei ou Odiei, de início Amei (o amado e o odiado ficam
+    // para os endereços de antes)
+    gosto: ["#/amados", consOn, () => { abaAmados("amei"); openOdiar("amados"); }],
     cupom: ["#/consumiveis", () => itensOn() || consOn(), () => openCupomFiscal({ url: new URLSearchParams(location.search).get("nfce") || "" })],
   };
   // a tela de trás (o /novo/amado sem a janela) na aba certa

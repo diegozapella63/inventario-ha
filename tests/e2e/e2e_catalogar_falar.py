@@ -232,7 +232,7 @@ async def body(r, p):
     r.eq(await pg.locator(".mic-top, .chat-top").count(), 0, "IA desligada: sem o microfone e sem Conversar no alto")
     await pg.click(".tabbar .plus")
     await pg.wait_for_selector("[data-go]", timeout=4000)
-    r.eq(await pg.evaluate("[...document.querySelectorAll('[data-go]')].map(b => b.dataset.go)"), ["item", "bem"], "sem IA: Adicionar item e Adicionar bem")
+    r.eq(await pg.evaluate("[...document.querySelectorAll('[data-go]')].map(b => b.dataset.go)"), ["item", "bem", "cupom"], "sem IA: Adicionar item, Adicionar bem e a Nota fiscal")
     await r.shot(pg, "adicionar-sem-ia")
     await pg.click("dialog.modal [data-x]")
     await pg.wait_for_timeout(300)

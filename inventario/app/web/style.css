@@ -940,6 +940,11 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .sfilters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
 .sfilters .select { height: 44px; font-size: 15px; padding-left: 10px; padding-right: 26px; background-position: right 6px center; } /* "Todas as categorias" cabe em meia largura */
 .sfilters.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* 1.203.0: os filtros em botões, um grupo embaixo do outro (o título pequeno, os botões em colunas que cabem) */
+.sfilters:has(> .sf-grupo) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.sf-grupo .sf-t { display: flex; align-items: center; gap: 6px; }
+.sf-pick { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.sf-pick .pk { min-height: 44px; }
 .sfilters.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 560px) { .sfilters, .sfilters.n4 { grid-template-columns: 1fr 1fr; } .sfilters.n3 .ord { grid-column: span 2; } }
 @media (max-width: 384px) { .sfilters .select { font-size: 14px; padding-left: 8px; padding-right: 22px; background-position: right 4px center; background-size: 16px; } }

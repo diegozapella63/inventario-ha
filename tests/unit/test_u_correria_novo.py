@@ -21,34 +21,46 @@ class Novos(UnitBase):
         # de início: itens da casa e bens ligados, consumíveis desligados
         self.assertEqual(S.correria_novos(), [
             {"tipo": "item", "nome": "Item", "ic": "package"},
+            {"tipo": "catalog", "nome": "Catalogar itens com IA", "ic": "sparkles"},  # 1.203.0: com a IA ligada (de início)
             {"tipo": "bem", "nome": "Bem", "ic": "car"},
             {"tipo": "comodo", "nome": "Cômodo", "ic": "door-open"},
+            {"tipo": "categoria", "nome": "Categoria", "ic": "layers"},  # 1.203.0
             {"tipo": "venda", "nome": "Item à venda", "ic": "tag"},  # 1.142.0: o Pôr à venda
             {"tipo": "cupom", "nome": "Nota fiscal (NF-e / NFC-e)", "ic": "receipt"},  # 1.196.0 / 1.197.0
         ])
 
     def test_consumivel_so_com_os_consumiveis_ligados_na_ordem_do_menu(self):
         self.store.settings["consumiveis"] = True
-        self.assertEqual(self.tipos(), ["item", "bem", "consumivel", "comodo", "venda", "amado", "odiado", "cupom"], "como no menu do +: item, bem, consumível; o cômodo no fim")
-        self.assertEqual(S.correria_novos()[2], {"tipo": "consumivel", "nome": "Consumível", "ic": "droplet"})
+        self.assertEqual(self.tipos(), ["item", "catalog", "bem", "consumivel", "comodo", "categoria", "venda", "gosto", "cupom"], "como no menu do +: item, catalogar, bem, consumível; o cômodo no fim")
+        self.assertEqual(S.correria_novos()[3], {"tipo": "consumivel", "nome": "Consumível", "ic": "droplet"})
 
-    def test_amado_e_odiado_com_a_tela_amados_e_odiados(self):
+    def test_gostos_com_a_tela_amados_e_odiados(self):
         # 1.186.0 (o dono: "no correria no adicionar do inventaria ter a opção de adicionar amados e adicionar odiados"): com a
-        # mesma condição da tela Amados e odiados, os consumíveis ligados
-        self.assertNotIn("amado", self.tipos(), "de início, sem os consumíveis, sem os dois")
+        # mesma condição da tela Amados e odiados, os consumíveis ligados. 1.203.0 (o dono: "no correria o adicionar deve ser
+        # Gostos e tirar os dois botões de lá do item odiado e item amado"): um só, os Gostos
+        self.assertNotIn("gosto", self.tipos(), "de início, sem os consumíveis, sem os Gostos")
         self.store.settings["consumiveis"] = True
-        self.assertEqual(S.correria_novos()[-3:-1], [{"tipo": "amado", "nome": "Item amado", "ic": "heart"},
-                                                     {"tipo": "odiado", "nome": "Item odiado", "ic": "thumbs-down"}], "depois do item à venda")
+        self.assertEqual(S.correria_novos()[-2], {"tipo": "gosto", "nome": "Gostos", "ic": "heart"}, "depois do item à venda")
+        self.assertNotIn("amado", self.tipos())
+        self.assertNotIn("odiado", self.tipos())
         self.store.settings.update(itens=False, bens=False)
-        self.assertEqual(self.tipos(), ["consumivel", "amado", "odiado", "cupom"], "só com os consumíveis, também os dois")
+        self.assertEqual(self.tipos(), ["consumivel", "categoria", "gosto", "cupom"], "só com os consumíveis, também a Categoria e os Gostos")
+
+    def test_catalogar_so_com_os_itens_e_a_ia(self):
+        # 1.203.0 (o dono, com o print do Catalogar itens com IA: "essa opção também no correria do inventaria para abrir")
+        self.assertIn("catalog", self.tipos())
+        self.store.settings["ai"] = False
+        self.assertNotIn("catalog", self.tipos(), "sem a IA")
+        self.store.settings.update(ai=True, itens=False)
+        self.assertNotIn("catalog", self.tipos(), "sem os itens da casa")
 
     def test_opcao_desligada_some(self):
         self.store.settings.update(consumiveis=True, bens=False)
-        self.assertEqual(self.tipos(), ["item", "consumivel", "comodo", "venda", "amado", "odiado", "cupom"], "sem os bens, sem Bem")
+        self.assertEqual(self.tipos(), ["item", "catalog", "consumivel", "comodo", "categoria", "venda", "gosto", "cupom"], "sem os bens, sem Bem")
         self.store.settings.update(itens=False, bens=True)
-        self.assertEqual(self.tipos(), ["bem", "consumivel", "venda", "amado", "odiado", "cupom"], "sem os itens da casa, sem Item e sem Cômodo")
+        self.assertEqual(self.tipos(), ["bem", "consumivel", "categoria", "venda", "gosto", "cupom"], "sem os itens da casa, sem Item, sem Catalogar e sem Cômodo")
         self.store.settings.update(itens=False, bens=False)
-        self.assertEqual(self.tipos(), ["consumivel", "amado", "odiado", "cupom"], "1.142.0: só os consumíveis, sem o item à venda (um consumível não vai à venda)")
+        self.assertEqual(self.tipos(), ["consumivel", "categoria", "gosto", "cupom"], "1.142.0: só os consumíveis, sem o item à venda (um consumível não vai à venda)")
 
     def test_formato_do_contrato(self):
         self.store.settings["consumiveis"] = True
@@ -158,11 +170,11 @@ class Configuracoes(UnitBase):
 
     def test_ligar_os_consumiveis_regrava(self):
         S.correria_publicar()
-        self.assertEqual(self.novos(), ["item", "bem", "comodo", "venda", "cupom"])
+        self.assertEqual(self.novos(), ["item", "catalog", "bem", "comodo", "categoria", "venda", "cupom"])
         S.aplicar_ajustes({"consumiveis": True})
-        self.assertEqual(self.novos(), ["item", "bem", "consumivel", "comodo", "venda", "amado", "odiado", "cupom"])
+        self.assertEqual(self.novos(), ["item", "catalog", "bem", "consumivel", "comodo", "categoria", "venda", "gosto", "cupom"])
         S.aplicar_ajustes({"bens": False})
-        self.assertEqual(self.novos(), ["item", "consumivel", "comodo", "venda", "amado", "odiado", "cupom"])
+        self.assertEqual(self.novos(), ["item", "catalog", "consumivel", "comodo", "categoria", "venda", "gosto", "cupom"])
 
     def test_outra_opcao_nao_regrava(self):
         S.correria_publicar()

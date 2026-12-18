@@ -326,8 +326,10 @@ class Desligada(IaCase):
 
     def test_situacao_e_foto_de_busca_recusam_e_cancelar_continua(self):
         jid = "0123456789abcdef"
-        self.erro("GET", f"api/web-photos/{jid}", None, 409, DESLIGADA)
-        self.erro("GET", f"api/web-photos/{jid}/0", None, 409, DESLIGADA)
+        # 1.194.0: a busca pela SerpApi anda sem a IA, então a busca que não existe mais responde isso antes (a da IA, no
+        # meio, recusa com a IA desligada: o web_job confere o need_ai_on depois de achar a busca)
+        self.erro("GET", f"api/web-photos/{jid}", None, 404, "Esta busca terminou. Busque de novo.")
+        self.erro("GET", f"api/web-photos/{jid}/0", None, 404, "Esta busca terminou. Busque de novo.")
         self.assertEqual(self.app.ok("DELETE", f"api/web-photos/{jid}"), {"ok": True})
 
     def test_estado_e_uso_continuam_respondendo(self):

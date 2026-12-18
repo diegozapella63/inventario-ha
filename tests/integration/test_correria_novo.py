@@ -42,14 +42,16 @@ class TelaPeloIngress(ServerCase):
         self.assertEqual(self.info()["tela"], TELA, "o CorrerIA chama pela rede dos apps, não pela tela")
 
     def test_novos_seguem_as_opcoes(self):
-        self.assertEqual([n["tipo"] for n in self.info()["novos"]], ["item", "bem", "comodo", "venda", "cupom"])
+        self.assertEqual([n["tipo"] for n in self.info()["novos"]], ["item", "catalog", "bem", "comodo", "categoria", "venda", "cupom"])
         self.app.ok("PUT", "api/settings", {"consumiveis": True})
-        self.assertEqual(self.info()["novos"], [{"tipo": "item", "nome": "Item", "ic": "package"}, {"tipo": "bem", "nome": "Bem", "ic": "car"},
-                                                {"tipo": "consumivel", "nome": "Consumível", "ic": "droplet"}, {"tipo": "comodo", "nome": "Cômodo", "ic": "door-open"}, {"tipo": "venda", "nome": "Item à venda", "ic": "tag"},
-                                                {"tipo": "amado", "nome": "Item amado", "ic": "heart"}, {"tipo": "odiado", "nome": "Item odiado", "ic": "thumbs-down"},
+        self.assertEqual(self.info()["novos"], [{"tipo": "item", "nome": "Item", "ic": "package"}, {"tipo": "catalog", "nome": "Catalogar itens com IA", "ic": "sparkles"},
+                                                {"tipo": "bem", "nome": "Bem", "ic": "car"},
+                                                {"tipo": "consumivel", "nome": "Consumível", "ic": "droplet"}, {"tipo": "comodo", "nome": "Cômodo", "ic": "door-open"},
+                                                {"tipo": "categoria", "nome": "Categoria", "ic": "layers"}, {"tipo": "venda", "nome": "Item à venda", "ic": "tag"},
+                                                {"tipo": "gosto", "nome": "Gostos", "ic": "heart"},
                                                 {"tipo": "cupom", "nome": "Nota fiscal (NF-e / NFC-e)", "ic": "receipt"}])
         self.app.ok("PUT", "api/settings", {"bens": False, "itens": False})
-        self.assertEqual([n["tipo"] for n in self.info()["novos"]], ["consumivel", "amado", "odiado", "cupom"], "sem os itens da casa e sem os bens, o Consumível, os amados/odiados e o Cupom")
+        self.assertEqual([n["tipo"] for n in self.info()["novos"]], ["consumivel", "categoria", "gosto", "cupom"], "sem os itens da casa e sem os bens, o Consumível, a Categoria, os Gostos e o Cupom")
         self.app.ok("PUT", "api/settings", {"bens": True, "itens": True})
 
     def test_a_pagina_abre_num_quadro(self):

@@ -86,15 +86,21 @@ async def body(r, p):
         r.eq(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Creme de mãos", "acao": "repor", "dias": 180}, f"{tag} só o nome e a duração vão")
         # 1.86.0: o item de lá com nome parecido aparece com o nome dele; com várias listas prontas, o Pôr na lista pergunta em qual
         EconomiaFalso.estado = {"na_lista": False, "vezes": 1, "ultima": "2026-10-30", "compras": ["2026-10-30"], "reposicao": None,
-                                "item": "Creme de mãos Nivea 50 g", "listas": ["Mercado", "Farmácia"]}
+                                "item": "Creme de mãos Nivea 50 g", "listas": ["Mercado", "Farmácia"], "lista_padrao": "Mercado"}
         await pg.evaluate("location.hash = '#/'")
         await pg.reload()
         await r.open(pg, f"#/i/{creme['id']}", "dialog.sheet .icompras .clist")
         r.eq((await pg.evaluate(LINHAS))[0], ["Lista de compras", "Fora da lista · Creme de mãos Nivea 50 g"], f"{tag} o item parecido, com o nome dele")
         r.eq(await pg.locator("dialog.sheet .clistas").count(), 0, f"{tag} as listas só depois do toque")
+        # 1.203.0 (o dono: "ao adicionar por na lista, deixa abrir o em qual lista, mas já marca a lista padrão e já deixa
+        # adicionado nela"): o toque já põe na lista padrão do EconomIA e abre o Em qual lista com ela marcada
         await pg.locator("dialog.sheet .icompras .cbtns .btn", has_text="Pôr na lista").click()
         await pg.wait_for_selector("dialog.sheet .clistas .btn")
+        await pg.locator(".toast", has_text="Pus Creme de mãos na lista.").wait_for(timeout=6000)
+        r.eq(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Creme de mãos", "acao": "lista", "lista": "Mercado"}, f"{tag} 1.203.0: já na lista padrão")
         r.eq(await pg.locator("dialog.sheet .clistas .btn").all_inner_texts(), ["Mercado", "Farmácia"], f"{tag} Em qual lista?")
+        r.eq(await pg.evaluate("[...document.querySelectorAll('dialog.sheet .clistas .btn')].map(b => b.getAttribute('aria-pressed'))"), ["true", "false"],
+             f"{tag} 1.203.0: a lista padrão marcada")
         r.check(await pg.evaluate(OVERFLOW), f"{tag} as listas sem rolagem para o lado")
         await pg.locator("dialog.sheet .clistas").scroll_into_view_if_needed()
         await r.shot(pg, f"listas-{size}-{scheme}")
@@ -104,13 +110,17 @@ async def body(r, p):
         r.eq((v["lista_botoes"], v["botoes_caixa"]), (v["titulo"]["Trocar de produto"],) * 2,
              f"{tag} 1.189.2: entre os blocos da seção, o vão do título para os botões do Trocar de produto (12 px)")
         r.eq(v["caixa_titulo"], 7, f"{tag} 1.189.2: o Em qual lista? a 7 px das escolhas (antes, colado)")
-        r.eq(v["escolhas"], [[50, True, True, "1px", "solid"]] * 2, f"{tag} 1.189.2: as escolhas com a borda, 50 px, o raio e a cor do Pôr na lista")
+        r.eq(v["escolhas"][1], [50, True, True, "1px", "solid"], f"{tag} 1.189.2: as escolhas com a borda, 50 px, o raio e a cor do Pôr na lista")
+        r.eq(v["escolhas"][0][0], 50, f"{tag} a marcada, do mesmo tamanho")
         r.eq((v["lado_a_lado"], v["largura"]), (True, 0), f"{tag} 1.189.2: lado a lado, do mesmo tamanho, até a borda da caixa")
+        n_antes = len(EconomiaFalso.pedidos)
         await pg.locator("dialog.sheet .clistas .btn", has_text="Farmácia").click()
-        await pg.locator(".toast", has_text="Pus Creme de mãos na lista.").wait_for(timeout=6000)
-        r.eq(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Creme de mãos", "acao": "lista", "lista": "Farmácia"}, f"{tag} a lista escolhida vai")
+        await pg.wait_for_function("() => document.querySelectorAll('dialog.sheet .clistas .btn[aria-pressed=\"true\"]').length === 2")
+        r.eq(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Creme de mãos", "acao": "lista", "lista": "Farmácia"}, f"{tag} outra lista: põe lá também")
         r.eq((await pg.evaluate(LINHAS))[0], ["Lista de compras", "Está na lista · Creme de mãos Nivea 50 g"], f"{tag} depois de escolher")
-        r.eq(await pg.locator("dialog.sheet .clistas").count(), 0, f"{tag} as listas saem")
+        await pg.locator("dialog.sheet .clistas .btn", has_text="Mercado").click()
+        await pg.wait_for_timeout(300)
+        r.eq(len(EconomiaFalso.pedidos), n_antes + 1, f"{tag} a lista onde já está não pede de novo")
         await r.open(pg, f"#/i/{casa['id']}", "dialog.sheet h1")
         r.eq(await pg.locator("dialog.sheet .icompras").count(), 0, f"{tag} um item da casa não tem Compras no EconomIA")
         await ctx.close()

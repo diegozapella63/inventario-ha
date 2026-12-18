@@ -48,22 +48,39 @@ async def tap(pg, sel):
 async def body(r, p):
     r.start()
     b = await r.browser(p)
+    PRONTO = ('[data-slot="voice-panel"] .opts, [data-slot="voice-panel"] .status')
     for scheme in ("light", "dark"):
         ctx, pg = await r.page(b, "cel", scheme, accent="lilas")
         await r.open(pg, "#/")
+        # 1.203.0 (o dono, com o print dos Filtros: "trazer em forma de botões mesmo, igual os outros padrões"): no Buscar, o
+        # Cômodo é botões; a caixa fica fora da vista, nunca recebe o toque, e o botão entra nela (o app ouve como sempre)
         await r.open(pg, "#/buscar", ".ssum")
         room = '[data-input="search-room"]'
-        r.eq(await pg.locator(room).evaluate("(s) => getComputedStyle(s).pointerEvents"), "none", f"{scheme}: a caixa nunca recebe o toque (a janela do celular não abre)")
-        opts = [o.strip() for o in await pg.locator(f"{room} option").all_inner_texts()]
+        r.eq(await pg.locator(room).evaluate("(s) => getComputedStyle(s).pointerEvents"), "none", f"{scheme}: a caixa do Cômodo nunca recebe o toque")
         n0 = await pg.locator("#view .irow").count()
-        await tap(pg, room)
+        v = await pg.locator(f".sf-grupo:has({room}) [data-sf]").nth(1).get_attribute("data-sf")
+        await tap(pg, f'.sf-grupo:has({room}) [data-sf="{v}"]')
+        r.eq(await pg.locator(".ss-wrap").count(), 0, f"{scheme}: o botão não abre janela")
+        r.eq(await pg.input_value(room), v, f"{scheme}: o botão entra na caixa")
+        n1 = await pg.locator("#view .irow").count()
+        r.check(0 < n1 < n0, f"{scheme}: e a busca filtra pelo cômodo ({n0} → {n1})")
+        # a janela das caixas, em Integrações › a IA para ler fotos e PDFs
+        await r.open(pg, "#/config/integracoes", ".more-tabs")
+        sel = '[data-input="ai-entity"]'
+        await pg.wait_for_selector(sel)
+        await pg.wait_for_selector(PRONTO, timeout=8000)
+        await pg.wait_for_timeout(600)  # os painéis de baixo terminam de carregar: a caixa não muda de lugar
+        r.eq(await pg.locator(sel).evaluate("(s) => getComputedStyle(s).pointerEvents"), "none", f"{scheme}: a caixa nunca recebe o toque (a janela do celular não abre)")
+        opts = [o.strip() for o in await pg.locator(f"{sel} option").all_inner_texts()]
+        atual = await pg.locator(sel).evaluate("(s) => s.selectedIndex")
+        await tap(pg, sel)
         sheet = pg.locator(".ss-wrap.in .ss-sheet")
         r.eq(await sheet.count(), 1, f"{scheme}: tocar abre a janela")
-        r.eq((await sheet.locator(".ss-head b").inner_text()).strip(), "Cômodo", f"{scheme}: o título é o nome da caixa")
-        # 1.59.1: o título com o ícone, como as seções (o dos cômodos, o mesmo da aba Cômodos)
-        r.eq(await sheet.locator(".ss-head .ss-ic use").get_attribute("href"), "#i-rooms", f"{scheme}: o título com o ícone do que se escolhe")
+        r.eq((await sheet.locator(".ss-head b").inner_text()).strip(), "Para ler fotos e PDFs", f"{scheme}: o título é o nome da caixa")
+        # 1.59.1: o título com o ícone, como as seções
+        r.eq(await sheet.locator(".ss-head .ss-ic use").get_attribute("href"), "#i-camera", f"{scheme}: o título com o ícone do que se escolhe")
         r.eq([t.strip() for t in await sheet.locator(".ss-opt").all_inner_texts()], opts, f"{scheme}: as opções em linhas")
-        r.eq([t.strip() for t in await sheet.locator(".ss-opt.on").all_inner_texts()], [opts[0]], f"{scheme}: a atual marcada")
+        r.eq([t.strip() for t in await sheet.locator(".ss-opt.on").all_inner_texts()], [opts[atual]], f"{scheme}: a atual marcada")
         cores = await pg.evaluate(f"""(() => {{ const hex = {HEX}, c = getComputedStyle(document.documentElement), s = document.querySelector('.ss-sheet');
           return [getComputedStyle(s).backgroundColor, hex(c.getPropertyValue('--surface')), getComputedStyle(s.querySelector('.ss-opt.on svg')).color,
                   hex(c.getPropertyValue('--a')), getComputedStyle(s).color, hex(c.getPropertyValue('--ink'))]; }})()""")
@@ -73,17 +90,18 @@ async def body(r, p):
         bx = await sheet.bounding_box()
         r.check(abs(bx["y"] + bx["height"] - 854) < 2 and bx["width"] >= 383, f"{scheme}: de baixo para cima, na largura do celular ({bx})")
         await r.shot(pg, f"selecao-{scheme}")
-        # escolher: entra na caixa e o app filtra
-        await tap(pg, ".ss-opt >> nth=1")
-        await pg.wait_for_timeout(500)
+        # escolher: entra na caixa e o app grava
+        outro = 1 if atual != 1 else 0
+        want = await pg.locator(f"{sel} option").nth(outro).get_attribute("value")
+        await tap(pg, f".ss-opt >> nth={outro}")
+        await pg.wait_for_timeout(700)
         r.eq(await pg.locator(".ss-wrap").count(), 0, f"{scheme}: escolher fecha")
-        r.eq(await pg.input_value(room), await pg.locator(f"{room} option").nth(1).get_attribute("value"), f"{scheme}: a escolha entra na caixa")
-        n1 = await pg.locator("#view .irow").count()
-        r.check(0 < n1 < n0, f"{scheme}: e a busca filtra pelo cômodo ({n0} → {n1})")
+        r.eq(await pg.input_value(sel), want, f"{scheme}: a escolha entra na caixa")
+        r.eq(r.data()["settings"]["ai_entity"], want, f"{scheme}: e o app grava (ouve como sempre)")
         # Voltar, X e tocar fora: só a janela
         h = pg.url
         for como in ("Voltar", "X", "fora"):
-            await tap(pg, room)
+            await tap(pg, sel)
             r.eq(await pg.locator(".ss-wrap.in").count(), 1, f"{scheme} {como}: abre de novo")
             if como == "Voltar":
                 await pg.go_back()
@@ -93,7 +111,7 @@ async def body(r, p):
             else:
                 await pg.touchscreen.tap(192, 40)
                 await pg.wait_for_timeout(450)
-            r.check(await pg.locator(".ss-wrap").count() == 0 and pg.url == h and await pg.locator("#view .irow").count() == n1, f"{scheme} {como}: fecha só ela, nada muda ({pg.url})")
+            r.check(await pg.locator(".ss-wrap").count() == 0 and pg.url == h and await pg.input_value(sel) == want, f"{scheme} {como}: fecha só ela, nada muda ({pg.url})")
         r.check(not [l for l in r.logs if "pageerror" in l], f"{scheme}: sem erros na página")
         await ctx.close()
     # numa janela do app: o Voltar fecha a caixa, o seguinte, a janela (Integrações › IA para ler fotos fica na tela)
@@ -121,9 +139,15 @@ async def body(r, p):
     await ctx.close()
     # computador: no meio da tela; o teclado
     ctx, pg = await r.page(b, "pc", "light")
-    await r.open(pg, "#/buscar", ".ssum")
-    room = '[data-input="search-room"]'
-    loc = pg.locator(room)
+    await r.open(pg, "#/config/integracoes", ".more-tabs")
+    sel = '[data-input="ai-entity"]'
+    await pg.wait_for_selector(sel)
+    await pg.wait_for_selector(PRONTO, timeout=8000)
+    await pg.wait_for_timeout(600)
+    loc = pg.locator(sel)
+    i0, n = await loc.evaluate("(s) => [s.selectedIndex, s.options.length]")
+    await loc.evaluate("e => e.scrollIntoView({ block: 'center' })")  # a Integrações é comprida: a caixa à vista
+    await pg.wait_for_timeout(200)
     bx = await loc.bounding_box()
     await pg.mouse.click(bx["x"] + bx["width"] / 2, bx["y"] + bx["height"] / 2)
     await pg.wait_for_timeout(400)
@@ -139,7 +163,7 @@ async def body(r, p):
     await pg.keyboard.press("ArrowDown")
     await pg.keyboard.press("Enter")
     await pg.wait_for_timeout(600)
-    r.eq(await loc.evaluate("(s) => s.selectedIndex"), 1, "computador: Enter abre, as setas e o Enter escolhem")
+    r.eq(await loc.evaluate("(s) => s.selectedIndex"), min(i0 + 1, n - 1), "computador: Enter abre, as setas e o Enter escolhem")
     await ctx.close()
     # a caixa fechada, igual aos outros campos: nas telas e nas janelas, claro e escuro, 384 e 320 px (em Opções, o Horário
     # e o A cada do Conferir sozinho)
@@ -147,7 +171,7 @@ async def body(r, p):
     for size in ("cel", "estreito"):
         for scheme in ("light", "dark"):
             ctx, pg = await r.page(b, size, scheme, accent="verde")
-            for h in ("#/buscar", "#/config/integracoes", "#/config/opcoes"):
+            for h in ("#/config/integracoes", "#/config/opcoes"):  # 1.203.0: no Buscar, os filtros são botões
                 await r.open(pg, h)
                 await pg.wait_for_timeout(500)
                 bad = await pg.evaluate(CLOSED)
