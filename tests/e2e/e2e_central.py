@@ -107,7 +107,7 @@ async def body(r, p):
     await pg.wait_for_selector(".uso-ult", timeout=10000)
     await pg.click(".uso-ult summary")
     ult = txt(await pg.text_content(".uso-ult li"))
-    r.check("Conversar" in ult and "Claude pelo CorrerIA" in ult and "2 mil tokens" in ult and "≈" not in ult and "US$ 0,0042" in ult,
+    r.check("Conversa por chat" in ult and "Claude pelo CorrerIA" in ult and "2 mil tokens" in ult and "≈" not in ult and "US$ 0,0042" in ult,
             f"Uso da IA: a chamada com o Claude, os tokens de verdade e o custo ({ult})")
     ajuda = " ".join(await pg.evaluate(NOTAS))  # 1.186.0: as notas são parágrafos .uso-nota
     r.check("o consumo e o custo ficam no Uso da IA do CorrerIA" in ajuda and "Claude Console" not in ajuda, f"a nota do CorrerIA, sem a do Claude Console ({ajuda[:90]})")

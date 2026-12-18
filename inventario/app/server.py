@@ -3241,6 +3241,16 @@ def ia_do_pedido(entidade):
     return "claude" if ("claude" in e or "anthropic" in e) else "gemini" if ("gemini" in e or "google" in e) else ""
 
 
+def ia_do_dia(dia) -> str:
+    """1.207.0 (o dono, com o print do Agrupar por › IA só com «IA não anotada»: "no inventaria aparece só ia não anotada no
+    agrupar por IA, isso já arrumamos?"): a IA do custo que ficou sem ela num dia (os pedidos de antes da 1.206.0, que não
+    anotavam a IA). Só os pedidos ao CorrerIA têm custo (a tarefa do Home Assistant nunca tem), e o dia guarda quais
+    entidades usou: se usou só uma IA do CorrerIA, o custo é dela; as duas, ou nenhuma, fica sem a IA (sem adivinhar)."""
+    ents = (dia.get("entities") if isinstance(dia, dict) else None) or {}
+    ias = {ia_do_pedido(e) for e, n in ents.items() if n and (central_ia.eh_central(e) or e in central_ia.IAS.values())} - {""}
+    return ias.pop() if len(ias) == 1 else ""
+
+
 def usage_day(ts=None) -> str:
     t = time.time() if ts is None else ts
     if os.environ.get("TZ"):
@@ -3311,7 +3321,7 @@ _IA_AGORA = threading.local()
 NOME_DO_USO = {"foto": "Digitalizar com IA", "identificar": "Identificar item pela foto", "catalogo": "Catalogar itens",
                "busca": "Buscar foto na internet", "parecer": "Avaliar item com IA", "mercado": "Preço de mercado do item",
                "fala": "Falar os itens", "novidades": "Novidades dos equipamentos", "novidades_app": "Novidades dos apps",
-               "triagem": "Escolher equipamentos", "triagem_apps": "Escolher apps", "chat": "Conversar",
+               "triagem": "Escolher equipamentos", "triagem_apps": "Escolher apps", "chat": "Conversa por chat",
                "recursos": "Recursos dos equipamentos", "apps": "Encontrar apps", "manual": "Manual e recall",
                "anexo": "Anexos de itens", "anexo_bem": "Anexos de bens", "consumivel": "Ler foto do consumível",
                "cupom": "Leitura de NFC-e/NF-e"}
@@ -3369,18 +3379,28 @@ def usage_summary() -> dict:
     month = total(mes)
     # 1.186.0: a soma do mês do custo e dos tokens de cada tipo (só os pedidos com custo, os do CorrerIA)
     tipos = {}
+
+    def somar_ia(y, ia, usd, tokens, chamadas):
+        z = y["ias"].setdefault(ia, {"usd": 0, "tokens": 0, "chamadas": 0})
+        z["usd"], z["tokens"], z["chamadas"] = round(z["usd"] + usd, 6), z["tokens"] + tokens, z["chamadas"] + chamadas
+
     for k in mes:
-        for t, c in ((days.get(k) or {}).get("custo_tipos") or {}).items():
+        dia = days.get(k) or {}
+        for t, c in (dia.get("custo_tipos") or {}).items():
             if isinstance(c, dict):
                 y = tipos.setdefault(t, {"usd": 0, "tokens": 0, "chamadas": 0, "ias": {}})
-                y["usd"], y["tokens"] = round(y["usd"] + float(c.get("usd") or 0), 6), y["tokens"] + int(c.get("tokens") or 0)
-                y["chamadas"] += int(c.get("chamadas") or 0)  # 1.206.0: e os pedidos e as IAs, para o Agrupar por
+                usd, tokens, chamadas = float(c.get("usd") or 0), int(c.get("tokens") or 0), int(c.get("chamadas") or 0)
+                y["usd"], y["tokens"] = round(y["usd"] + usd, 6), y["tokens"] + tokens
+                y["chamadas"] += chamadas  # 1.206.0: e os pedidos e as IAs, para o Agrupar por
                 for ia, x in (c.get("ias") or {}).items():
                     if isinstance(x, dict):
-                        z = y["ias"].setdefault(ia, {"usd": 0, "tokens": 0, "chamadas": 0})
-                        z["usd"] = round(z["usd"] + float(x.get("usd") or 0), 6)
-                        z["tokens"] += int(x.get("tokens") or 0)
-                        z["chamadas"] += int(x.get("chamadas") or 0)
+                        xu, xt, xc = float(x.get("usd") or 0), int(x.get("tokens") or 0), int(x.get("chamadas") or 0)
+                        somar_ia(y, ia, xu, xt, xc)
+                        usd, tokens, chamadas = usd - xu, tokens - xt, chamadas - xc
+                # 1.207.0: o que ficou sem a IA no dia vai para a única IA do CorrerIA que o dia usou (ia_do_dia)
+                ia = ia_do_dia(dia) if usd > 0.0000005 or tokens > 0 else ""
+                if ia:
+                    somar_ia(y, ia, max(0.0, usd), max(0, tokens), max(0, chamadas))
     month["custo_tipos"] = tipos
     # 1.187.0: o mês da tabela de preços do último dia deste mês que trouxe um, para a nota do custo
     pd = [(days.get(k) or {}).get("precos_de") for k in sorted(mes)]

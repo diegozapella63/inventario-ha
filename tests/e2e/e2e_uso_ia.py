@@ -55,7 +55,7 @@ def usd(n):
 
 # 1.186.0: pedidos pelo CorrerIA com custo (hoje, menos de um centavo; ontem e há 4 dias, mais), por tipo
 CUSTOS = {0: {"foto": (0.004, 3100)}, 1: {"busca": (0.3, 2600)}, 4: {"chat": (1.0, 120000), "foto": (0.25, 9000)}}
-NOMES = {"foto": "Digitalizar com IA", "busca": "Buscar foto na internet", "chat": "Conversar"}
+NOMES = {"foto": "Digitalizar com IA", "busca": "Buscar foto na internet", "chat": "Conversa por chat"}
 # as partes do cartão, na ordem, e os vãos: o título de cada parte, a lista de tipos (nada encosta nela), as notas, os quadros
 # e as linhas do custo
 PARTES = """(() => { const s = document.querySelector('#p-usage [data-slot="usage"]'), cs = (e) => getComputedStyle(e);
@@ -109,7 +109,8 @@ def com_custo(data, now):
             for k, (u, n) in ts.items():
                 y = tipos.setdefault(k, [0.0, 0])
                 y[0], y[1] = y[0] + u, y[1] + n
-    linhas = [[f"InventarIA: {NOMES[k]}", usd(u), f"{round(n / 1000)} mil tokens"] for k, (u, n) in sorted(tipos.items(), key=lambda x: -x[1][0])]
+    # 1.207.0: os dias só com o Claude do CorrerIA (sem o ias de cada tipo, como antes da 1.206.0) contam como Claude
+    linhas = [[f"InventarIA: {NOMES[k]} (Claude)", usd(u), f"{round(n / 1000)} mil tokens"] for k, (u, n) in sorted(tipos.items(), key=lambda x: -x[1][0])]
     return v, linhas
 
 
@@ -244,7 +245,7 @@ async def body(r, p):
         nomes = lambda: pg.evaluate("[...document.querySelectorAll('#p-usage .uso-custo li b')].map(b => b.textContent)")  # noqa: E731
         r.eq(await pg.evaluate("[...document.querySelectorAll('#p-usage .uso-agrupar .agrupar-seg button')].map(b => b.textContent.trim())"), ["Tipo e IA", "Tipo", "IA"],
              "1.206.0: o Agrupar por sem o App")
-        r.check("InventarIA: Conversar (Claude)" in await nomes() and "InventarIA: Conversar (Gemini)" in await nomes(), f"Tipo e IA: cada tipo com a IA ({await nomes()})")
+        r.check("InventarIA: Conversa por chat (Claude)" in await nomes() and "InventarIA: Conversa por chat (Gemini)" in await nomes(), f"Tipo e IA: cada tipo com a IA ({await nomes()})")
         r.check(any("· 2 pedidos" in t for t in await pg.evaluate("[...document.querySelectorAll('#p-usage .uso-custo li .t')].map(t => t.textContent)")), "com quantos pedidos")
         await pg.evaluate("document.querySelector('#p-usage .uso-agrupar').scrollIntoView({ block: 'center' })")  # à vista, como quem toca
         y0 = await pg.evaluate("document.querySelector('#p-usage .uso-agrupar').getBoundingClientRect().top")
@@ -257,7 +258,7 @@ async def body(r, p):
         r.check(abs(y1 - y0) < 2, f"trocar não mexe na rolagem ({y0} → {y1})")
         await pg.click('#p-usage [data-uso-por="tipo"]')
         await pg.wait_for_selector('#p-usage [data-uso-por="tipo"][aria-pressed="true"]')
-        r.check("InventarIA: Conversar" in await nomes() and not any("(Claude)" in n for n in await nomes()), f"Tipo: sem a IA ({await nomes()})")
+        r.check("InventarIA: Conversa por chat" in await nomes() and not any("(Claude)" in n for n in await nomes()), f"Tipo: sem a IA ({await nomes()})")
         r.check("tipo" in await pg.evaluate("Object.keys(localStorage).filter(k => k.includes('inv-uso-por') && !k.includes('fechado')).map(k => localStorage.getItem(k)).join()"), "o aparelho lembra o Tipo")
         await pg.click("#p-usage .uso-agrupar .agrupar-l")
         await pg.wait_for_selector("#p-usage .uso-agrupar .agrupar.fechado")

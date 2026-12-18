@@ -124,7 +124,7 @@ async def body(r, p):
     # -- busca: o filtro Tipo, antes do de cômodos (itens da casa, imóveis, veículos, outros bens)
     await r.open(pg, "#/buscar", ".sbar")
     sels = await pg.evaluate("[...document.querySelectorAll('.sfilters select')].map(s => s.dataset.input)")
-    r.eq(sels, ["search-tipo", "search-room", "search-ord"], "Todos os tipos: o Tipo antes do Cômodo e da Ordem, sem Categoria (cada tipo tem as suas)")
+    r.eq(sels, ["search-tipo", "search-room"], "Todos os tipos: o Tipo antes do Cômodo, sem Categoria (cada tipo tem as suas); 1.207.0: a Ordem é o Ordenar por")
     r.eq(await pg.evaluate("[...document.querySelectorAll('[data-input=\"search-tipo\"] option')].map(o => o.textContent)"),
          ["Todos os tipos", "Itens da casa", "Imóveis", "Veículos", "Outros bens"], "os tipos")
     r.check("Bens" not in await pg.evaluate("[...document.querySelectorAll('[data-input=\"search-room\"] option')].map(o => o.textContent)"), "Bens sai da lista de cômodos")
@@ -132,12 +132,12 @@ async def body(r, p):
     await pg.select_option('[data-input="search-tipo"]', "casa")
     await pg.wait_for_selector('[data-input="search-cat"]', timeout=4000)
     sels = await pg.evaluate("[...document.querySelectorAll('.sfilters select')].map(s => s.dataset.input)")
-    r.eq(sels, ["search-tipo", "search-room", "search-cat", "search-ord"], "Itens da casa: o Tipo, o Cômodo, a Categoria e a Ordem")
+    r.eq(sels, ["search-tipo", "search-room", "search-cat"], "Itens da casa: o Tipo, o Cômodo e a Categoria")
     cats = await pg.evaluate("[...document.querySelectorAll('[data-input=\"search-cat\"] option')].map(o => o.textContent)")
     r.check("Imóveis" not in cats and "Veículos" not in cats and "Outros" in cats, f"Itens da casa: as categorias da casa, sem as dos bens ({cats})")
     grid = await pg.evaluate("[...document.querySelectorAll('.sfilters .sf-grupo')].map(s => { const b = s.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; })")
     # 1.120.5: no celular (até 430 px), uma por linha: «Todos os cômodos» não cabe em meia largura (nada cortado)
-    r.check(len({x[2] for x in grid}) == 1 and len({x[0] for x in grid}) == 1 and len({x[1] for x in grid}) == 4, f"no celular, os quatro grupos de botões iguais, um por linha ({grid})")
+    r.check(len({x[2] for x in grid}) == 1 and len({x[0] for x in grid}) == 1 and len({x[1] for x in grid}) == 3, f"no celular, os três grupos de botões iguais, um por linha ({grid})")
     await pg.evaluate("document.fonts.ready.then(() => 1)")  # medir com a fonte do app, não com a de reserva
     cut = await pg.evaluate(CUT)
     r.eq(cut, [], "nenhum texto das seleções cortado")
@@ -149,20 +149,28 @@ async def body(r, p):
     tipos = dict(ics)
     r.eq(tipos["search-tipo"], ["#i-layers", "#i-rooms", "#i-home", "#i-car", "#i-gem"], "o Tipo: o ícone de cada tipo")
     r.check(tipos["search-room"][0] == "#i-layers" and set(tipos["search-room"][1:]) == {"#i-rooms"}, f"o Cômodo: o de todos e o do cômodo ({tipos['search-room']})")
-    r.eq(tipos["search-ord"], ["#i-star", "#i-down", "#i-up", "#i-sort", "#i-clock", "#i-tag"], "a Ordem: o ícone de cada ordem")
+    r.eq(await pg.evaluate("[...document.querySelectorAll('.ordenar [data-act=busca-ordem] use')].map(u => u.getAttribute('href'))"),
+         ["#i-star", "#i-down", "#i-up", "#i-sort", "#i-clock", "#i-tag"], "o Ordenar por (1.207.0, fora dos Filtros): o ícone de cada ordem")
     r.check(tipos["search-cat"][0] == "#i-layers" and all(x.startswith("cor:") and len(x) > 4 for x in tipos["search-cat"][1:]), f"a Categoria: o pontinho na cor de cada uma ({tipos['search-cat']})")
     v = await pg.locator('.sf-grupo:has([data-input="search-cat"]) [data-sf]').nth(1).get_attribute("data-sf")
     await pg.click(f'.sf-grupo:has([data-input="search-cat"]) [data-sf="{v}"]')
     await pg.wait_for_selector(f'.sf-grupo:has([data-input="search-cat"]) [data-sf="{v}"].on', timeout=4000)
-    tom = await pg.evaluate("""(v) => { const b = document.querySelector(`.sf-grupo:has([data-input="search-cat"]) [data-sf="${v}"]`), c = getComputedStyle(b);
+    # 1.207.0: a borda e o fundo do .pk mudam com a transição (0,15 s): no GitHub (o CI da 1.206.0 falhou só lá, [False, True]),
+    # a leitura logo depois do .on pegava a borda no meio do caminho. Espera chegar na cor da categoria e então confere
+    TOM = """(v) => { const b = document.querySelector(`.sf-grupo:has([data-input="search-cat"]) [data-sf="${v}"]`), c = getComputedStyle(b);
       const i = document.createElement('i'); i.dataset.accent = b.dataset.accent; i.style.color = 'var(--a-edge)'; document.body.append(i); const borda = getComputedStyle(i).color; i.remove();
       const t = getComputedStyle(document.querySelector('.sf-grupo:has([data-input="search-tipo"]) .pk.on'));
-      return [c.borderTopColor === borda, c.backgroundColor !== t.backgroundColor]; }""", v)
+      return [c.borderTopColor === borda, c.backgroundColor !== t.backgroundColor]; }"""
+    try:
+        await pg.wait_for_function(f"(v) => ({TOM})(v).every(Boolean)", arg=v, timeout=3000)
+    except Exception:  # noqa: BLE001 - o r.eq abaixo diz o que veio
+        pass
+    tom = await pg.evaluate(TOM, v)
     r.eq(tom, [True, True], "a categoria marcada na cor dela, não na do app")
     await pg.click('.sf-grupo:has([data-input="search-cat"]) [data-sf=""]')
     await pg.wait_for_selector('.sf-grupo:has([data-input="search-cat"]) [data-sf=""].on', timeout=4000)
     await pg.select_option('[data-input="search-tipo"]', "imoveis")
-    await pg.wait_for_selector('.sfilters.n2', timeout=4000)
+    await pg.wait_for_selector('.sfilters.n1', timeout=4000)  # 1.207.0: só o Tipo (a Ordem foi para o Ordenar por)
     r.eq(await pg.locator('[data-input="search-room"], [data-input="search-cat"]').count(), 0, "num tipo de bem, sem Cômodo e Categoria")
     r.eq(await pg.evaluate("[...document.querySelectorAll('#results .irow .nm')].map(n => n.textContent)"), ["Apartamento na praia"], "Imóveis: só o apartamento")
     r.check(pg.url.endswith("tipo=imoveis"), "o tipo fica no endereço")

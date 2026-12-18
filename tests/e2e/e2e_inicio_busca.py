@@ -59,7 +59,7 @@ async def body(r, p):
     r.eq(n, sum(1 for i in r.data()["items"] if i["room"] == "cozinha" and i["cat"] == "eletronicos"), "filtro por cômodo e categoria juntos")
     await pg.select_option('[data-input="search-room"]', "")
     await pg.select_option('[data-input="search-cat"]', "")
-    await pg.select_option('[data-input="search-ord"]', "val")
+    await pg.click('[data-act="busca-ordem"][data-v="val"]')  # 1.207.0: o Ordenar por, fora dos Filtros
     await pg.wait_for_timeout(300)
     vals = await pg.evaluate("[...document.querySelectorAll('#view .irow .val')].map(e => +e.textContent.replace(/[^0-9,]/g, '').replace(',', '.'))")
     r.check(vals[:10] == sorted(vals[:10], reverse=True), f"ordem por valor ({vals[:5]})")

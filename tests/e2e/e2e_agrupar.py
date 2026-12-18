@@ -10,7 +10,8 @@ def txt(s):
     return " ".join((s or "").replace("\xa0", " ").split())
 
 
-OPCOES = "() => [...document.querySelectorAll('.agrupar .seg button')].map(b => [b.textContent.trim(), b.getAttribute('aria-pressed')])"
+# 1.207.0: o Ordenar por também é um .agrupar (o .ordenar), logo depois; aqui, só o Agrupar por
+OPCOES = "() => [...document.querySelectorAll('.agrupar:not(.ordenar) .seg button')].map(b => [b.textContent.trim(), b.getAttribute('aria-pressed')])"
 GRUPOS = "() => [...document.querySelectorAll('#results .zone .zone-h')].map(h => [h.querySelector('h3').textContent.trim(), h.querySelector('.zs').textContent.replace(/\\s+/g, ' ').trim()])"
 
 
@@ -25,7 +26,7 @@ async def body(r, p):
     await r.open(pg, "#/buscar", ".sbar")
     await pg.wait_for_selector("#results .irow", timeout=8000)
     r.eq(await pg.evaluate(OPCOES), [["Cômodo", "false"], ["Tipo", "false"], ["Nenhum", "true"]], "Todos os tipos: Cômodo, Tipo e Nenhum (de início, por último; sem Categoria)")
-    r.check(await pg.evaluate("() => { const a = document.querySelector('.agrupar'), f = document.querySelector('.sfilters'); return !f.contains(a) && f.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING; }"),
+    r.check(await pg.evaluate("() => { const a = document.querySelector('.agrupar:not(.ordenar)'), f = document.querySelector('.sfilters'); return !f.contains(a) && f.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING; }"),
             "um bloco dele, depois dos Filtros")
     # 1.179.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum"): o Nenhum num grupo só
     r.eq([g[0] for g in await pg.evaluate(GRUPOS)], ["Resultados"], "Nenhum: um grupo só, Resultados")
@@ -38,7 +39,7 @@ async def body(r, p):
     r.check(gs[-1][0] == "Bens" and gs[-1][1].startswith("2 bens") is False and gs[-1][1].startswith("2 itens"), f"os bens à parte, no fim ({gs[-1]})")
     r.check(all("R$" in x[1] for x in gs), "cada grupo com a soma")
     r.eq(await pg.locator("#results .irow").count(), n_todos, "os mesmos itens, nos grupos")
-    caixas = [await x.bounding_box() for x in await pg.locator(".agrupar .seg button").all()]
+    caixas = [await x.bounding_box() for x in await pg.locator(".agrupar:not(.ordenar) .seg button").all()]
     r.check(len({round(c["y"]) for c in caixas}) == 1 and max(c["width"] for c in caixas) - min(c["width"] for c in caixas) < 2, "as escolhas numa linha, do mesmo tamanho")
     await r.shot(pg, "comodo")
     # um grupo fecha pelo título; o aparelho lembra
@@ -55,7 +56,7 @@ async def body(r, p):
     r.eq([x[0] for x in await pg.evaluate(GRUPOS)], ["Itens da casa", "Imóveis", "Veículos"], "Tipo: os itens da casa e cada tipo de bem")
     # um tipo com categorias: Nenhum, Cômodo e Categoria; o Tipo de antes vira Nenhum
     await pg.select_option('[data-input="search-tipo"]', "casa")
-    await pg.wait_for_function("() => document.querySelectorAll('.agrupar .seg button').length === 3 && [...document.querySelectorAll('.agrupar .seg button')].some(b => b.dataset.v === 'cat')", timeout=6000)
+    await pg.wait_for_function("() => document.querySelectorAll('.agrupar:not(.ordenar) .seg button').length === 3 && [...document.querySelectorAll('.agrupar:not(.ordenar) .seg button')].some(b => b.dataset.v === 'cat')", timeout=6000)
     r.eq(await pg.evaluate(OPCOES), [["Cômodo", "false"], ["Categoria", "false"], ["Nenhum", "true"]], "Itens da casa: Cômodo, Categoria e Nenhum; o Tipo de antes vira Nenhum")
     await pg.click('.agrupar [data-v="cat"]')
     await pg.wait_for_selector("#results .zone .zone-h", timeout=6000)
@@ -65,12 +66,12 @@ async def body(r, p):
     ics = await pg.evaluate("() => [...document.querySelectorAll('#results .zone .zone-ic')].map(e => [Math.round(e.getBoundingClientRect().width), e.dataset.accent || '', getComputedStyle(e).backgroundColor])")
     r.check(all(w == 36 and a for w, a, _ in ics) and len({bg for _, _, bg in ics}) > 1, f"cada grupo com o quadrado de 36 px na cor da categoria ({ics[:3]})")
     # o bloco fecha pelo título: o escolhido ao lado
-    await pg.click(".agrupar-l")
-    r.check(await pg.locator(".agrupar-seg").is_hidden() and txt(await pg.text_content(".agrupar-val")) == "· Categoria", "fechado, o escolhido ao lado")
+    await pg.click(".agrupar:not(.ordenar) .agrupar-l")
+    r.check(await pg.locator(".agrupar:not(.ordenar) .agrupar-seg").is_hidden() and txt(await pg.text_content(".agrupar:not(.ordenar) .agrupar-val")) == "· Categoria", "fechado, o escolhido ao lado")
     await pg.reload()
-    await pg.wait_for_selector(".agrupar.fechado", timeout=8000)
+    await pg.wait_for_selector(".agrupar.fechado:not(.ordenar)", timeout=8000)
     r.check(True, "o aparelho lembra o bloco fechado")
-    await pg.click(".agrupar-l")
+    await pg.click(".agrupar:not(.ordenar) .agrupar-l")
     # o Selecionar vale com os grupos
     await pg.click('[data-act="sel-start"]')
     await pg.wait_for_selector(".selbar")
@@ -81,7 +82,7 @@ async def body(r, p):
     # um tipo de bem: sem nada a agrupar
     await pg.select_option('[data-input="search-tipo"]', "imoveis")
     await pg.wait_for_timeout(500)
-    r.eq(await pg.locator(".agrupar").count(), 0, "um tipo de bem: sem o Agrupar por")
+    r.eq(await pg.locator(".agrupar:not(.ordenar)").count(), 0, "um tipo de bem: sem o Agrupar por")
     await pg.set_viewport_size({"width": 320, "height": 760})
     await pg.select_option('[data-input="search-tipo"]', "")
     await pg.click('.agrupar [data-v="comodo"]')
@@ -98,10 +99,10 @@ async def body(r, p):
     await z0.locator(".zone-h").click()
     r.check(not await z0.locator(".ilist").is_visible() and await z0.locator(".zone-h").get_attribute("aria-expanded") == "false", "um grupo do cômodo fecha pelo nome")
     await z0.locator(".zone-h").click()
-    await pg.click('#view .agrupar-seg [data-v=""]')
+    await pg.click('#view .agrupar:not(.ordenar) .agrupar-seg [data-v=""]')
     await pg.wait_for_timeout(200)
     r.eq((await pg.locator("#zones .zone-h").count(), await pg.locator("#zones .irow").count()), (1, n_itens), "Nenhum: um grupo só (1.179.0), com os mesmos itens")
-    await pg.click('#view .agrupar-seg [data-v="cat"]')
+    await pg.click('#view .agrupar:not(.ordenar) .agrupar-seg [data-v="cat"]')
     await pg.wait_for_timeout(200)
     # os grupos dos Bens também fecham pelo título
     await r.open(pg, "#/bens", ".zone")

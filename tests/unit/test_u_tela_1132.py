@@ -39,8 +39,9 @@ class Tela1132(unittest.TestCase):
         self.assertRegex(self.js, r'R\.cover = Math\.max\(0, R\.photos\.indexOf\(capa\)\)')
 
     def test_filtros_e_agrupar_num_cartao(self):
-        m = re.search(r'<div class="alto-lista">\s*<button type="button" class="filtros-h"[\s\S]*?\$\{buscaAgrupar\(q\)\}\s*</div>', self.js)
-        self.assertTrue(m, "no Buscar, o Filtros, os filtros e o Agrupar por no mesmo cartão")
+        # 1.207.0: o Filtros só com algum filtro, e o Ordenar por logo depois do Agrupar por, no mesmo cartão
+        m = re.search(r'<div class="alto-lista">\s*\$\{n \? `<button type="button" class="filtros-h"[\s\S]*?\$\{buscaAgrupar\(q\)\}\s*\$\{ordenarHtml\(ord\)\}\s*</div>', self.js)
+        self.assertTrue(m, "no Buscar, o Filtros, os filtros, o Agrupar por e o Ordenar por no mesmo cartão")
         self.assertIn('agruparHtml("busca-agrupar", buscaOpcoes(q), buscaComo(q), "busca-agrupar", true)', self.js)
         self.assertRegex(self.js, r'\$\{solto \? "" : `<div class="alto-lista">`\}')
         self.assertRegex(self.css, r"\.alto-lista \{[^}]*border: 1px solid var\(--line\)[^}]*border-radius: 18px")

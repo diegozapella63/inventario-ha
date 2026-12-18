@@ -355,6 +355,40 @@ class CustoPorTipo(UnitBase):
                    mes_passado: {"calls": 1, "precos_de": "2027-01"}})
         self.assertEqual(S.usage_summary()["month"]["precos_de"], "2026-12", "o do último dia deste mês")
 
+    def test_dia_de_antes_com_uma_ia_so_fica_com_ela(self):
+        """1.207.0 (o dono, com o print do Agrupar por › IA só com «IA não anotada»: "no inventaria aparece só ia não anotada
+        no agrupar por IA, isso já arrumamos?"): um dia de antes da 1.206.0 (sem o ias) que só usou o Gemini do CorrerIA tem o
+        custo do Gemini. A tarefa do Home Assistant (mesmo com claude no nome) não tem custo e não conta; o Manual e recall
+        entra com o nome («Gemini pelo CorrerIA»)."""
+        grava_uso({dia(): {"calls": 6, "custo_usd": 0.3, "entities": {"correria.gemini": 3, "Gemini pelo CorrerIA": 1, "ai_task.claude_conversa": 2},
+                           "custo_tipos": {"recursos": {"usd": 0.3, "tokens": 9000}, "manual": {"usd": 0.05, "tokens": 700}}}})
+        t = S.usage_summary()["month"]["custo_tipos"]
+        self.assertEqual(t["recursos"], {"usd": 0.3, "tokens": 9000, "chamadas": 0, "ias": {"gemini": {"usd": 0.3, "tokens": 9000, "chamadas": 0}}})
+        self.assertEqual(t["manual"]["ias"], {"gemini": {"usd": 0.05, "tokens": 700, "chamadas": 0}})
+        self.assertEqual(S.ia_do_dia({"entities": {"correria.claude": 1, "correria.gemini": 0}}), "claude", "a que não foi usada não conta")
+        self.assertEqual([S.ia_do_dia(x) for x in (None, {}, "quebrado", {"entities": None}, {"entities": {"ai_task.google_ai_task": 4}})], ["", "", "", "", ""])
+
+    def test_dia_de_antes_com_as_duas_ias_fica_sem_ia(self):
+        """1.207.0: o dia que usou o Claude e o Gemini do CorrerIA (ou nenhum dos dois) fica com «IA não anotada»: sem adivinhar."""
+        hoje = dia()
+        outro = f"{hoje[:7]}-28" if hoje.endswith("-01") else f"{hoje[:7]}-01"
+        grava_uso({hoje: {"calls": 2, "custo_usd": 0.2, "entities": {"correria.gemini": 1, "Claude pelo CorrerIA": 1},
+                          "custo_tipos": {"chat": {"usd": 0.2, "tokens": 2000}}},
+                   outro: {"calls": 1, "custo_usd": 0.1, "custo_tipos": {"chat": {"usd": 0.1, "tokens": 1000}}}})
+        self.assertEqual(S.usage_summary()["month"]["custo_tipos"], {"chat": {"usd": 0.3, "tokens": 3000, "chamadas": 0, "ias": {}}})
+
+    def test_o_que_ja_tem_a_ia_nao_conta_duas_vezes(self):
+        """1.207.0: no dia da atualização, só o que ficou sem a IA vai para a única IA do dia; o que já tinha a IA fica como está."""
+        grava_uso({dia(): {"calls": 5, "custo_usd": 0.7, "entities": {"correria.claude": 5},
+                           "custo_tipos": {"chat": {"usd": 0.5, "tokens": 5000, "chamadas": 3, "ias": {"claude": {"usd": 0.4, "tokens": 4000, "chamadas": 3}}},
+                                           "foto": {"usd": 0.2, "tokens": 800, "chamadas": 1, "ias": {"claude": {"usd": 0.2, "tokens": 800, "chamadas": 1}}}}}})
+        t = S.usage_summary()["month"]["custo_tipos"]
+        self.assertEqual(t["chat"], {"usd": 0.5, "tokens": 5000, "chamadas": 3, "ias": {"claude": {"usd": 0.5, "tokens": 5000, "chamadas": 3}}})
+        self.assertEqual(t["foto"], {"usd": 0.2, "tokens": 800, "chamadas": 1, "ias": {"claude": {"usd": 0.2, "tokens": 800, "chamadas": 1}}})
+        # e o registro de agora (record_usage) segue anotando a IA, sem somar de novo
+        S.record_usage("foto", "correria.claude", 10, 10, 0, 1.0, "ok", uso={"entrada": 100, "saida": 0, "custo_usd": 0.1})
+        self.assertEqual(S.usage_summary()["month"]["custo_tipos"]["foto"]["ias"], {"claude": {"usd": 0.3, "tokens": 900, "chamadas": 2}})
+
     def test_tipo_estragado_no_arquivo_nao_derruba(self):
         grava_uso({dia(): {"calls": 1, "custo_tipos": {"chat": "quebrado", "foto": {"usd": None}}}})
         self.assertEqual(S.usage_summary()["month"]["custo_tipos"], {"foto": {"usd": 0, "tokens": 0, "chamadas": 0, "ias": {}}})

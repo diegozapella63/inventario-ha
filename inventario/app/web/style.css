@@ -552,9 +552,11 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
 /* uso da IA (como no EconomIA): três números, gráfico de 7 dias e as últimas chamadas */
 .uso-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 2px 0 14px; }
 .uso-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
-.uso-tile .k { font: 600 12px/1.2 var(--font); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 1.207.0 (o PADROES.md, «Proibido» 1 e 3; o OdisseIA já fazia assim): o nome do quadro em 13px cinza, como se escreve, sem as
+   maiúsculas espaçadas, e em duas linhas quando não cabe (nunca «…»); a linha de baixo em 13px, sem o meio pixel */
+.uso-tile .k { font: 400 13px/1.3 var(--font); color: var(--muted); overflow-wrap: anywhere; }
 .uso-tile .v { font: 700 30px/1.05 var(--font-c); color: var(--ink); }
-.uso-tile .s { font-size: 12.5px; line-height: 1.3; color: var(--muted); }
+.uso-tile .s { font-size: 13px; line-height: 1.3; color: var(--muted); }
 .uso-tile .s.alerta { color: var(--danger); font-weight: 600; }
 .api-st { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
 .api-st.ok { color: var(--ok, #1a7f37); font-weight: 600; }
@@ -606,18 +608,51 @@ button.chip { font: inherit; font-size: 14.5px; text-align: left; }
    encosta num parágrafo: o vão fica com o que vem depois (o título, a nota, os Últimos pedidos) */
 .uso-sec { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; font-weight: 600; color: var(--ink); }
 .uso-sec .ic { flex: none; color: var(--tag-text); }
-/* 1.206.0: o Outro das Parcelas (Nota fiscal › Lançar no GerencIA): o campo da quantidade embaixo dos botões */
-.nfce-parc-n { margin-top: -4px; }
 /* 1.206.0: o Agrupar por do custo (Uso da IA), num cartão como o alto das listas */
 .uso-agrupar { margin: 12px 0 4px; }
-.nfce-parc-n input { max-width: 160px; }
-.nfce-parc-n small { display: block; margin-top: 4px; }
+/* 1.206.0: o Outro das Parcelas (Nota fiscal › Lançar no GerencIA). 1.207.0 (o dono: "campo de parcelas totalmente fora do
+   padrão dos apps (feito com o CU), e deixa ele do lado do Outro, já que tem espaço"): o campo dos outros, na casa da grade
+   ao lado do Outro, da altura dos botões, e o «18x de R$ …» embaixo dele (numa casa estreita, em duas linhas) */
+.nfce-parc-n { display: grid; align-content: start; gap: 4px; min-width: 0; }
+/* o campo e o Outro com a altura dos botões, no alto da linha (o «18x de R$ …» embaixo não estica o Outro) */
+.pick-grid > .nfce-parc-n, .pick-grid:has(> .nfce-parc-n) > .pk[data-v="outro"] { align-self: start; }
+.nfce-parc-n .input { font-variant-numeric: tabular-nums; }
+.nfce-parc-n small { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 .uso-tile.din .v { font-size: 20px; line-height: 1.2; white-space: nowrap; }
+/* 1.207.0: num celular estreito (até 380 px), os três quadros um embaixo do outro: lado a lado, o «US$ 0,76» não cabia */
+@media (max-width: 380px) { .uso-tiles { grid-template-columns: minmax(0, 1fr); } }
 .uso-custo { list-style: none; margin: 0; padding: 0; }
 .uso-custo li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .uso-custo li b { min-width: 0; color: var(--ink); font-weight: 600; }
 .uso-custo li .v { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .uso-custo li .t { grid-column: 1 / -1; font-size: 13px; }
+/* 1.207.0 (o dono: "no inventaria como ele tem uso de ias próprias também precisamos nos gráficos ter o Uso da IA igual você tá
+   fazendo no Correria"): o cartão Uso da IA dos Gráficos, o do CorrerIA 1.152.2: os três quadros do Uso da IA (o nome e o
+   número nunca cortados), os dois blocos meio a meio (numa tela estreita, um embaixo do outro) e o Tokens por tipo sozinho
+   embaixo, na largura do cartão (o dono: "tokens por tipo deixa sozinho abaixo dos dois para não cortar os nomes"); os nomes
+   quebram em duas linhas, nunca «…». Só na cor do tema: as barras e o Claude na cor do app, o Gemini mais claro e a IA não
+   anotada na cor das linhas */
+.uso-ia-g .iag-ts { margin: 2px 0 16px; }
+.iag-graf { display: flex; flex-wrap: wrap; gap: 18px 28px; }
+.iag-graf > .iag-b { flex: 1 1 260px; min-width: 0; }
+.iag-graf > .iag-larga { flex-basis: 100%; }
+/* as linhas de uma lista nas mesmas colunas (subgrid): o nome com o que precisa (numa tela estreita, em duas linhas), as
+   barras do mesmo tamanho e o valor no fim; «NFC-e/NF-e» não quebra no hífen */
+ul.iag-barras { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(8em, max-content) minmax(40px, 1fr) auto; gap: 8px 10px; }
+ul.iag-barras > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; font-size: 14px; }
+.iag-n { min-width: 0; overflow-wrap: break-word; }
+.iag-n .iag-nq { white-space: nowrap; }
+.iag-v { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.iag-bar { display: block; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; }
+.iag-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--tag); }
+.iag-div { display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden; }
+.iag-div > i, ul.iag-leg i { background: var(--tag); }
+.iag-div > i.iag-gem, ul.iag-leg i.iag-gem { background: color-mix(in srgb, var(--tag) 40%, var(--surface)); }
+.iag-div > i.iag-o, ul.iag-leg i.iag-o { background: var(--line-2); }
+ul.iag-leg { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+ul.iag-leg > li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+ul.iag-leg > li > span { min-width: 0; overflow-wrap: anywhere; }
+ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .uso-nota { margin: 10px 0 0; max-width: 64ch; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .uso-nota + .uso-nota { margin-top: 4px; }
 .uso-nota a { color: var(--ink-2); }

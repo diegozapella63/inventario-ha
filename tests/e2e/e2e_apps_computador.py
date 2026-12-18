@@ -46,6 +46,9 @@ async def body(r, p):
     await pg.wait_for_selector(DET, timeout=8000)
     r.check(await pg.eval_on_selector(DET, "d => d.open"), "a lista vem aberta")
     # 1.186.0 (o dono: "quem usou deve estar no mesmo padrão de como criar outra chave"): o resumo como o dos Últimos pedidos
+    # 1.207.0: o cartão pode ser desenhado de novo entre achar o resumo e ler o estilo (o CI da 1.206.0 falhou só no GitHub, com
+    # o estilo vazio de um resumo que já tinha saído da tela): espera o resumo na tela, com o estilo, e então lê
+    await pg.wait_for_function(f"() => {{ const s = document.querySelector('{DET} > summary'); return !!s && s.isConnected && getComputedStyle(s).display === 'inline-flex'; }}", timeout=5000)
     r.eq(await pg.eval_on_selector(f"{DET} > summary", RESUMO), ["inline-flex", "none", "600", "6px", True, 2], "o resumo: a seta, o ícone e o título, na cor do app")
     r.check("Nenhum app do computador ainda." in await pg.text_content(DET), "vazia, diz que não há nenhum")
     r.eq(await pg.evaluate(TEXTS, f"{DET} .pc-acoes button"), ["Novo app", "Encontrar com IA"], "o Novo app e o Encontrar com IA")

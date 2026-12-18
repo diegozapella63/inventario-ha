@@ -11,8 +11,12 @@ def hash_(pg):
     return "#" + pg.url.split("#", 1)[1] if "#" in pg.url else "#/"
 
 
+ORD = """(document.querySelector('[data-act="busca-ordem"][aria-pressed="true"]') || {dataset: {}}).dataset.v"""
+
+
 async def order(pg, k):
-    await pg.select_option('[data-input="search-ord"]', k)
+    # 1.207.0: a ordem é o Ordenar por, embaixo do Agrupar por (fora dos Filtros)
+    await pg.click(f'[data-act="busca-ordem"][data-v="{k}"]')
     await pg.wait_for_timeout(250)
 
 
@@ -53,7 +57,25 @@ async def body(r, p):
     r.check(val.startswith("Filtros · ") and val.endswith(nome_sala), f"fechado, o escolhido ao lado ({val})")
     await pg.locator(".sbar .filtros-h").click()
     await pg.select_option('[data-input="search-room"]', ""); await pg.wait_for_timeout(300)
-    r.eq(await pg.input_value('[data-input="search-ord"]'), "val", "sem busca, a ordem começa por Maior valor")
+    r.eq(await pg.evaluate(ORD), "val", "sem busca, a ordem começa por Maior valor")
+    # 1.207.0 (o dono, com o print do Buscar › Filtros: "ordem não deve estar dentro do cômodo, do filtros, deve estar abaixo do
+    # agrupar por com uma nova sessão retrátil chamado Ordenar por"): nada da Ordem nos Filtros; o Ordenar por logo depois do
+    # Agrupar por, no mesmo cartão e feito como ele (o título com o ícone e a seta, as escolhas com os ícones, do mesmo tamanho)
+    filtros = await pg.evaluate("[...document.querySelectorAll('.sfilters .sf-t')].map(t => t.textContent.trim())")
+    r.check(filtros and "Ordem" not in filtros, f"os Filtros sem a Ordem ({filtros})")
+    r.eq(await pg.locator(".sfilters [data-act=busca-ordem], .sfilters [data-input=search-ord]").count(), 0, "nenhum botão da ordem dentro dos Filtros")
+    alto = await pg.evaluate("""() => { const a = document.querySelector('.sbar .alto-lista'), g = a.querySelector('.agrupar:not(.ordenar)'), o = a.querySelector('.agrupar.ordenar');
+      const l = o.querySelector('.agrupar-l'), gl = g.querySelector('.agrupar-l'), bs = [...o.querySelectorAll('[data-act=busca-ordem]')];
+      return { depois: g.nextElementSibling === o, titulo: l.querySelector('span').textContent, ic: l.querySelector('use').getAttribute('href'), seta: !!l.querySelector('.seta'),
+        mesmoTitulo: getComputedStyle(l).fontSize === getComputedStyle(gl).fontSize && getComputedStyle(l).minHeight === getComputedStyle(gl).minHeight,
+        nomes: bs.map(b => b.textContent.trim()), ics: bs.map(b => b.querySelector('use').getAttribute('href')),
+        alturas: [...new Set(bs.map(b => Math.round(b.getBoundingClientRect().height)))].length, larguras: [...new Set(bs.map(b => Math.round(b.getBoundingClientRect().width)))].length,
+        dentro: bs.every(b => b.getBoundingClientRect().right <= a.getBoundingClientRect().right + 1) }; }""")
+    r.eq(alto, {"depois": True, "titulo": "Ordenar por", "ic": "#i-sort", "seta": True, "mesmoTitulo": True,
+                "nomes": ["Mais relevantes", "Maior valor", "Menor valor", "Nome, de A a Z", "Mais recentes", "Código"],
+                "ics": ["#i-star", "#i-down", "#i-up", "#i-sort", "#i-clock", "#i-tag"], "alturas": 1, "larguras": 1, "dentro": True},
+         "o Ordenar por logo depois do Agrupar por, como ele, com as escolhas e os ícones de antes")
+    r.check(await pg.evaluate(OVERFLOW), "o Ordenar por não passa da largura")
     await order(pg, "az")
     names = await pg.evaluate(NAMES)
     r.check(names == await pg.evaluate("(n) => [...n].sort((a, b) => a.localeCompare(b, 'pt-BR'))", names) and len(names) == 38,
@@ -69,7 +91,19 @@ async def body(r, p):
     r.check(codes[:2] == ["SAL-001", "SAL-002"] and codes[-1] == "VAR-003" and codes.index("COZ-001") == 12, f"Código: pela ordem dos cômodos e o número ({codes[11:14]})")
     r.check("ord=code" in hash_(pg), "a ordem fica no endereço")
     await r.open(pg, "#/buscar?ord=az", ".ssum")
-    r.eq(await pg.input_value('[data-input="search-ord"]'), "az", "a ordem vem do endereço")
+    r.eq(await pg.evaluate(ORD), "az", "a ordem vem do endereço")
+    # 1.207.0: o Ordenar por fecha pelo título, com a escolhida ao lado; o aparelho lembra; aberto de novo, as escolhas voltam
+    await pg.click(".ordenar > .agrupar-l")
+    await pg.wait_for_selector(".agrupar.ordenar.fechado")
+    r.eq(await pg.evaluate("(l => [l.getAttribute('aria-expanded'), l.textContent.replace(/\\s+/g, ' ').trim()])(document.querySelector('.ordenar > .agrupar-l'))"),
+         ["false", "Ordenar por· Nome, de A a Z"], "fechado, o Ordenar por diz a escolhida")
+    r.eq(await pg.locator(".ordenar .agrupar-seg:visible").count(), 0, "fechado, sem as escolhas")
+    await r.open(pg, "#/buscar?ord=valasc", ".ssum")
+    r.eq((await pg.text_content(".ordenar .agrupar-val")).strip(), "· Menor valor", "o aparelho lembra fechado, com a escolhida do endereço")
+    await pg.click(".ordenar > .agrupar-l")
+    await pg.wait_for_selector(".agrupar.ordenar:not(.fechado) [data-act=busca-ordem]")
+    r.eq(await pg.evaluate(ORD), "valasc", "aberto, a escolhida marcada")
+    await r.open(pg, "#/buscar?ord=az", ".ssum")
 
     # -- busca por texto: relevância, código, categoria
     await r.open(pg, "#/buscar", ".ssum")
@@ -77,8 +111,8 @@ async def body(r, p):
     names = await pg.evaluate(NAMES)
     r.check(names[0] == "Estante de madeira com três prateleiras" and names[-1] in ("Sofá de 3 lugares cinza-azulado", "Mesa de jantar com 4 cadeiras"),
             f"com texto, por relevância: madeira no nome vem antes de madeira só nos detalhes, mesmo valendo menos ({names[0]}, {names[-1]})")
-    ord_shown = await pg.input_value('[data-input="search-ord"]')
-    r.eq(ord_shown, "rel", "a seleção da ordem diz Mais relevantes, como a lista")
+    ord_shown = await pg.evaluate(ORD)
+    r.eq(ord_shown, "rel", "o Ordenar por diz Mais relevantes, como a lista")
     await r.shot(pg, "relevancia")
     await query(pg, "coz-004")
     r.eq(await pg.evaluate(NAMES), ["Geladeira frost free inox"], "acha pelo código do item")
@@ -153,7 +187,7 @@ async def body(r, p):
     await pg.click('#g-cats .hbar[href*="cat=eletronicos"]')
     await pg.wait_for_selector(".ssum")
     await pg.wait_for_timeout(250)
-    r.check(await pg.input_value('[data-input="search-cat"]') == "eletronicos" and await pg.input_value('[data-input="search-ord"]') == "val",
+    r.check(await pg.input_value('[data-input="search-cat"]') == "eletronicos" and await pg.evaluate(ORD) == "val",
             "uma categoria nos Gráficos abre a busca dela, por valor")
 
     # -- muitos itens: tudo de uma vez (1.109.0, o dono: "ódio mortal pelo mostrar mais 120… buscar tudo por padrão")

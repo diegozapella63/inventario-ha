@@ -310,7 +310,7 @@ class PeloCorreria(ComCorreria):
         caminho, cab, corpo = self.cr.pedidos[-1]
         self.assertEqual(caminho, "/api/central/gerar")
         self.assertEqual((cab["Authorization"], cab["X-App"]), ("Bearer " + S.CORRERIA.chave(), "inventario"), "a chave do correria.json daqui")
-        self.assertEqual((corpo["ia"], corpo["task_name"], "anexos" in corpo), ("correria.claude", "InventarIA: Conversar", False))
+        self.assertEqual((corpo["ia"], corpo["task_name"], "anexos" in corpo), ("correria.claude", "InventarIA: Conversa por chat", False))
         self.assertTrue(corpo["instructions"].startswith(S.IA_SO_MATERIAL), "a guarda na frente, como sempre")
         self.assertIn("quantos itens na sala?", corpo["instructions"])
         self.assertEqual(self.pedidos_ha(), [], "o Home Assistant não é chamado")

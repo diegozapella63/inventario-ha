@@ -1,5 +1,14 @@
 # Mudanças
 
+## 1.207.0
+
+- **Gráficos**: o cartão novo **Uso da IA**, como o do CorrerIA. Em cima, o custo do mês com a previsão até o fim do mês, os tokens com quantos pedidos e o custo de hoje com o dos 7 dias. Embaixo, o **Custo por tipo**, o **Claude e Gemini** e o **Tokens por tipo**, com o nome inteiro de cada tipo. Só aparece com custo no mês, e entra na **Ordem dos cartões**.
+- **Uso da IA › Agrupar por › IA**: o custo dos dias antes da 1.206.0 vai para o Claude ou o Gemini quando o dia usou só uma das duas. Antes, tudo aparecia como **IA não anotada**.
+- **Buscar** e **Itens**: a ordem saiu dos **Filtros** e ganhou o seu bloco, **Ordenar por**, logo abaixo do **Agrupar por**. Um toque no título fecha o bloco e mostra a ordem escolhida ao lado; o aparelho lembra.
+- **Nota fiscal**: o campo das **Parcelas** ficou igual aos outros campos do app e fica ao lado do **Outro**, com o valor de cada parcela embaixo.
+- **Uso da IA**: o tipo **Conversar** agora se chama **Conversa por chat**, aqui e no Uso da IA do CorrerIA, como nos outros apps.
+- **Uso da IA**: o nome de cada quadro (Hoje, 7 dias, Este mês) aparece como se escreve, sem as letras maiúsculas, e vai para a linha de baixo quando não cabe.
+
 ## 1.206.0
 
 - **Uso da IA do CorrerIA**: cada pedido do InventarIA aparece lá com o mesmo nome do Uso da IA daqui, como **InventarIA: Recursos dos equipamentos** e **InventarIA: Identificar item pela foto**.

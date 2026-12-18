@@ -1372,7 +1372,7 @@ function recusar(campo, win = window) {
       box?.focus({ preventScroll: true });
     }
     if (base.name === "data") loadDataPanels();
-    if (base.name === "charts") loadExtApis();
+    if (base.name === "charts") { loadExtApis(); loadUsoGraf(); }  // 1.207.0: e o Uso da IA
     if (base.name === "news") loadPesq();
     if (base.name === "charts" || base.name === "report") drawArea();
     if (base.name === "charts" || base.name === "report") mosaico();
@@ -1490,7 +1490,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `<span class="anel${tom ? ` ${tom}` : v >= 1 ? " ok" : ""}${rot.length > 5 ? " longo" : ""}" role="img" aria-label="${int(feitos)} de ${int(total)}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="a-bg" cx="18" cy="18" r="15"/>${v > 0 ? `<circle class="a-fg" cx="18" cy="18" r="15" stroke-dasharray="${(v * c).toFixed(2)} ${c.toFixed(2)}"/>` : ""}</svg><b>${rot}</b></span>`;
   };
   // 1.59.1: a janela de uma caixa de seleção (selectsheet.js) abre com o ícone do que se escolhe, como as seções
-  const SS_IC = { "search-tipo": "layers", "search-room": "rooms", "search-cat": "grid", "search-ord": "sort", "ai-entity": "camera", "ai-search": "search", "ai-chat": "chat",
+  const SS_IC = { "search-tipo": "layers", "search-room": "rooms", "search-cat": "grid", "ai-entity": "camera", "ai-search": "search", "ai-chat": "chat",
     "voice-stt": "mic", room: "rooms", cat: "grid", "news-hora": "clock", "news-every": "refresh", "recall-hora": "clock", "recall-every": "refresh", "recall-max": "calendar" };
   if (window.__selectSheet) window.__selectSheet.icon = (sel) => {
     const k = SS_IC[sel.dataset.input] || SS_IC[sel.dataset.rf] || SS_IC[sel.dataset.ctIn] || SS_IC[sel.name];
@@ -3123,7 +3123,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const ord = q.ord || (q.q ? "rel" : "val");
     const filtrosShut = LS.get("busca-filtros-fechado", false) === true;
     const TIPOS = itens ? [] : tipos(), tipo = tipoDaBusca(q), F = filtrosDe(tipo);
-    const n = (TIPOS.length ? 1 : 0) + (F.room ? 1 : 0) + (F.cats.length ? 1 : 0) + 1;
+    const n = (TIPOS.length ? 1 : 0) + (F.room ? 1 : 0) + (F.cats.length ? 1 : 0);  // 1.207.0: sem a Ordem (o Ordenar por)
     return `
     <section class="sbar">
       <div class="busca-linha">
@@ -3134,14 +3134,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${dobrarGrupos("#results")}
       </div>
       <div class="alto-lista">
-      <button type="button" class="filtros-h" id="filtros-h" tabindex="-1" data-act="search-filtros" aria-expanded="${!filtrosShut}">${ic("sliders", "sm")}<span>Filtros${filtrosShut ? filtrosVal(q, TIPOS, tipo, F) : ""}</span>${ic("chev", "sm seta")}</button>
+      ${n ? `<button type="button" class="filtros-h" id="filtros-h" tabindex="-1" data-act="search-filtros" aria-expanded="${!filtrosShut}">${ic("sliders", "sm")}<span>Filtros${filtrosShut ? filtrosVal(q, TIPOS, tipo, F) : ""}</span>${ic("chev", "sm seta")}</button>
       <div class="sfilters n${n}" role="group" aria-labelledby="filtros-h"${filtrosShut ? " hidden" : ""}>
         ${TIPOS.length ? sfGrupo("search-tipo", "Tipo", TIPOS, tipo) : ""}
         ${F.room ? sfGrupo("search-room", "Cômodo", [["", "Todos os cômodos"], ...D.rooms.map((r) => [r.id, r.name])], q.room || "") : ""}
         ${F.cats.length ? sfGrupo("search-cat", "Categoria", [["", "Todas as categorias"], ...F.cats], q.cat || "", "", true) : ""}
-        ${sfGrupo("search-ord", "Ordem", ORDERS, ord, "ord")}
-      </div>
+      </div>` : ""}
       ${buscaAgrupar(q)}
+      ${ordenarHtml(ord)}
       </div>
     </section>
     <div id="results" data-resultados>${resultsHtml(q, itens)}</div>`;
@@ -3156,8 +3156,20 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     "search-tipo": { "": "layers", casa: "rooms", imoveis: "home", veiculos: "car", outros: "gem", consumiveis: "drop", arquivados: "archive" },
     "search-room": { "": "layers" },
     "search-cat": { "": "layers" },
-    "search-ord": { rel: "star", val: "down", valasc: "up", az: "sort", new: "clock", code: "tag" },
   };
+  /* 1.207.0 (o dono, com o print do Buscar › Filtros: "ordem não deve estar dentro do cômodo, do filtros, deve estar abaixo do
+     agrupar por com uma nova sessão retrátil chamado Ordenar por"): a Ordem sai dos Filtros e vira o Ordenar por, logo
+     embaixo do Agrupar por e feito como ele (o agruparHtml): fecha pelo título (fechado, a escolhida ao lado; o aparelho
+     lembra, em busca-ordem-fechado) e as escolhas são as de antes, com os mesmos ícones. A escolhida continua no endereço
+     (o ord); digitar passa para Mais relevantes, como antes (o updateSearch marca). */
+  const ORD_IC = { rel: "star", val: "down", valasc: "up", az: "sort", new: "clock", code: "tag" };
+  const ordNome = (ord) => (ORDERS.find(([k]) => k === ord) || ORDERS[1])[1];
+  function ordenarHtml(ord) {
+    const key = "busca-ordem", shut = LS.get(`${key}-fechado`, false) === true;
+    return `<div class="agrupar ordenar${shut ? " fechado" : ""}">
+      <button type="button" class="agrupar-l" id="${key}-l" tabindex="-1" data-act="agrupar-dobra" data-k="${key}" aria-expanded="${!shut}">${ic("sort", "sm")}<span>Ordenar por</span>${shut ? `<span class="agrupar-val">· ${esc(ordNome(ord))}</span>` : ""}${ic("chev", "sm seta")}</button>
+      <div class="seg agrupar-seg" role="group" aria-labelledby="${key}-l" style="--n:3"${shut ? " hidden" : ""}>${ORDERS.map(([k, v]) => `<button type="button" data-act="busca-ordem" data-v="${k}" aria-pressed="${ord === k}">${ic(ORD_IC[k], "sm")}<span>${v}</span></button>`).join("")}</div></div>`;
+  }
   const sfIcone = (input, k) => (SF_OP_IC[input] || {})[k] || (input === "search-room" ? "rooms" : "tag");
   function sfGrupo(input, rot, ops, sel, cls = "", cores = false) {
     const id = `sf-${input}`;
@@ -3525,8 +3537,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     rendered = hashOf(base);
     searchLimit = 120;
     selRender();
-    const ordSel = $('#view [data-input="search-ord"]');
-    if (ordSel) { ordSel.value = base.q.ord || (base.q.q ? "rel" : "val"); sfMarcar(ordSel.closest(".sf-grupo"), ordSel.value); } // digitar passa para Mais relevantes: a seleção diz o mesmo
+    // digitar passa para Mais relevantes: o Ordenar por diz o mesmo (1.207.0: fora dos Filtros)
+    const ord = base.q.ord || (base.q.q ? "rel" : "val");
+    $$('#view [data-act="busca-ordem"]').forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === ord)));
+    const ordVal = $("#view .ordenar .agrupar-val");
+    if (ordVal) ordVal.textContent = `· ${ordNome(ord)}`;
     const clear = $('#view [data-act="search-clear"]');
     if (clear) clear.hidden = !base.q.q;
   }
@@ -3894,6 +3909,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // 1.187.0: um cartão por id (a Ordem dos cartões); nomes: o título de cada um que muda (o dos valiosos), para a janela
     const C = {}, nomes = {};
     for (const g of graficosNovos()) { C[g.id] = painelNovo(g); nomes[g.id] = g.title; }
+    const usoH = cardUsoIAG(usoGraf);  // 1.207.0: o Uso da IA, só com custo neste mês (com ou sem patrimônio)
+    if (usoH) C.uso_ia = usoH;
     const dobrar = `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>`;
     if (!D.pat.length) {
       delete C.deprec; // sem patrimônio, só os gráficos que levam a uma ação (como antes)
@@ -3933,10 +3950,59 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     ${cartoesGraficos(C, nomes)}
     </div>`;
   }
+  /* 1.207.0 (o dono: "no inventaria como ele tem uso de ias próprias também precisamos nos gráficos ter o Uso da IA igual você
+     tá fazendo no Correria"): o cartão Uso da IA dos Gráficos, o do CorrerIA 1.152.2 (o cardUsoIAG). Em cima, o custo do mês
+     (com a previsão até o fim do mês), os tokens com os pedidos ao CorrerIA e o de hoje (com os 7 dias); embaixo, meio a meio
+     (numa tela estreita, um embaixo do outro), o Custo por tipo (no lugar do Custo por app do CorrerIA: aqui é um app só) e o
+     Claude e o Gemini; o Tokens por tipo sozinho embaixo dos dois, na largura do cartão, com o nome inteiro (o dono, no
+     CorrerIA: "tokens por tipo deixa sozinho abaixo dos dois para não cortar os nomes"). Os nomes são os do custo do Uso da
+     IA («InventarIA: …» e o Agrupar por › IA); as cores, só as do tema. Sem custo neste mês (ou com o Usar IA desligado), sem o
+     cartão. Os números vêm do /api/ai/usage (o mesmo do Uso da IA), lido ao abrir os Gráficos (loadUsoGraf). */
+  let usoGraf = null, usoGrafEm = 0, usoGrafPedido = false;
+  function cardUsoIAG(u) {
+    const m = u && u.month, tipos = Object.entries((m && m.custo_tipos) || {});
+    if (!aiOn() || !m || !(+m.custo_usd > 0) || !tipos.length) return "";
+    const agora = new Date(), nDias = new Date(agora.getFullYear(), agora.getMonth() + 1, 0).getDate();
+    const tokens = tipos.reduce((s, [, t]) => s + (+t.tokens || 0), 0);
+    // os pedidos ao CorrerIA neste mês (as entidades dele, também pelo nome, como as do Manual e recall)
+    const central = (e) => !!IA_CENTRAL[e] || Object.values(IA_CENTRAL).includes(e);
+    const pedidos = Object.entries(m.entities || {}).reduce((s, [e, n]) => s + (central(e) ? +n || 0 : 0), 0);
+    const tile = (k, v, s) => `<div class="uso-tile din"><span class="k">${k}</span><span class="v">${esc(v).replace("US$ ", () => "US$&nbsp;")}</span><span class="s">${s.replace(/US\$ /g, () => "US$&nbsp;")}</span></div>`;
+    const soma = (val) => Object.entries(tipos.reduce((g, [k, t]) => { const n = `InventarIA: ${USAGE_KIND[k] || k}`; g[n] = (g[n] || 0) + val(t); return g; }, {}))
+      .filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const barra = (n, max) => `<span class="iag-bar" aria-hidden="true"><i style="width:${max > 0 ? Math.max(n > 0 ? 3 : 0, Math.round((n / max) * 100)) : 0}%"></i></span>`;
+    const nomeIAG = (k) => esc(k).replace(/\S*-\S*/g, (w) => `<span class="iag-nq">${w}</span>`);  // o que tem hífen fica inteiro
+    const barras = (rot, lin, fmt) => `<ul class="iag-barras" aria-label="${rot}">${lin.map(([k, v]) => `<li><span class="iag-n">${nomeIAG(k)}</span>${barra(v, lin[0][1])}<span class="iag-v">${fmt(v)}</span></li>`).join("")}</ul>`;
+    // cada bloco com o título de um grupo dentro do cartão (o .field > .lbl com o ícone, o PADROES.md)
+    const bloco = (icone, titulo, corpo, cls = "") => `<div class="iag-b field${cls}"><div class="lbl"><span class="ot-ic" aria-hidden="true">${ic(icone)}</span>${titulo}</div>${corpo}</div>`;
+    const porIA = linhasCustoUso(tipos, (k) => k, "ia").filter((x) => x.usd > 0), totIA = porIA.reduce((s, x) => s + x.usd, 0) || 1;
+    const corIA = (n) => (n.startsWith("Claude") ? "iag-c" : n.startsWith("Gemini") ? "iag-gem" : "iag-o");
+    const mes = +m.custo_usd || 0;
+    return `<section class="panel uso-ia-g" id="g-uso-ia">
+      <h2>${secIc("spark")}Uso da IA</h2>
+      <div class="uso-tiles iag-ts">${tile("Custo do mês", usdCurto(mes), `previsão: ${usdCurto((mes / agora.getDate()) * nDias)}`)}${tile("Tokens do mês", milTokens(tokens), plural(pedidos, "pedido", "pedidos"))}${tile("Hoje", usdCurto(+(u.today && u.today.custo_usd) || 0), `7 dias: ${usdCurto(+(u.week && u.week.custo_usd) || 0)}`)}</div>
+      <div class="iag-graf">
+        ${bloco("wallet", "Custo por tipo", barras("Custo por tipo", soma((t) => +t.usd || 0), usdCurto))}
+        ${bloco("spark", "Claude e Gemini", `<div class="iag-div" aria-hidden="true">${porIA.map((x) => `<i class="${corIA(x.nome)}" style="flex:${Math.max(1, Math.round((x.usd / totIA) * 100))}"></i>`).join("")}</div>
+          <ul class="iag-leg">${porIA.map((x) => `<li><i class="${corIA(x.nome)}" aria-hidden="true"></i><span>${esc(x.nome)} · ${usdCurto(x.usd)} (${Math.round((x.usd / totIA) * 100)}%)</span></li>`).join("")}</ul>`)}
+        ${bloco("bars", "Tokens por tipo", barras("Tokens por tipo", soma((t) => +t.tokens || 0), milTokens), " iag-larga")}
+      </div>
+    </section>`;
+  }
+  // lê o uso ao abrir os Gráficos (de novo depois de 30 s); o cartão que mudou desenha a tela de novo, no mesmo lugar
+  function loadUsoGraf() {
+    if (PREVIEW || !aiOn() || usoGrafPedido || Date.now() - usoGrafEm < 30000) return;
+    usoGrafPedido = true;
+    API.get("api/ai/usage").then((u) => {
+      const antes = cardUsoIAG(usoGraf);
+      usoGraf = u;
+      if (base.name === "charts" && cardUsoIAG(u) !== antes) renderView(false);
+    }).catch(() => { /* sem os números, sem o cartão */ }).finally(() => { usoGrafPedido = false; usoGrafEm = Date.now(); });
+  }
   const GRAF_CARTOES = [["kpis", "gauge", "Resumo"], ["acaba", "hourglass", "O que acaba e quando"], ["garantias", "receipt", "Garantias vencendo"],
     ["valiosos", "image", "Valiosos sem foto"], ["deprec", "clock", "Depreciação dos bens"],
     ["time", "history", "Patrimônio mês a mês"], ["valor", "wallet", "Onde está o valor"],
-    ["cotas", "gauge", "Cotas das integrações"]];
+    ["cotas", "gauge", "Cotas das integrações"], ["uso_ia", "spark", "Uso da IA"]];
   const GRAF_IDS = GRAF_CARTOES.map((x) => x[0]);
   // 1.193.0: os cartões do Agora que mudam de ordem (o alto, com o Procurar e o Resumo, fica em cima); AGORA_VISTOS: os que a
   // tela tem agora, escondidos também (as linhas da janela)
@@ -5396,7 +5462,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // e o que juntava duas coisas (as novidades, a escolha, a foto do consumível) agora conta cada uma
   const USAGE_KIND = { foto: "Digitalizar com IA", identificar: "Identificar item pela foto", catalogo: "Catalogar itens", busca: "Buscar foto na internet",
     parecer: "Avaliar item com IA", mercado: "Preço de mercado do item", fala: "Falar os itens", novidades: "Novidades dos equipamentos",
-    novidades_app: "Novidades dos apps", triagem: "Escolher equipamentos", triagem_apps: "Escolher apps", chat: "Conversar",
+    novidades_app: "Novidades dos apps", triagem: "Escolher equipamentos", triagem_apps: "Escolher apps", chat: "Conversa por chat",
     recursos: "Recursos dos equipamentos", apps: "Encontrar apps", manual: "Manual e recall", anexo: "Anexos de itens", anexo_bem: "Anexos de bens",
     consumivel: "Ler foto do consumível", cupom: "Leitura de NFC-e/NF-e" };
   const USAGE_RES = { ok: "", cota: "recusado pelo limite", formato: "fora do formato", sem_busca: "sem busca na web", erro: "erro" };
@@ -10190,6 +10256,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
       case "agrupar-dobra": LS.set(`${b.dataset.k}-fechado`, !(LS.get(`${b.dataset.k}-fechado`, false) === true)); renderView(false); break;
       case "busca-agrupar": LS.set("busca-agrupar", b.dataset.v); renderView(false); break;
+      case "busca-ordem": updateSearch({ ord: b.dataset.v }); break; // 1.207.0: o Ordenar por
       case "comodo-agrupar": LS.set("comodo-agrupar", b.dataset.v); renderView(false); break;
       case "search-clear": { const inp = $('#view [data-input="search-q"]'); if (inp) { inp.value = ""; inp.focus(); } updateSearch({ q: "" }); break; }
       case "search-reset": base.q = { q: base.q.q || "" }; renderView(false); try { history.replaceState(history.state, "", hashOf(base)); } catch { /* ok */ } break;
@@ -10328,7 +10395,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     }
     else if (k === "search-room") updateSearch({ room: t.value });
     else if (k === "search-cat") updateSearch({ cat: t.value });
-    else if (k === "search-ord") updateSearch({ ord: t.value });
     else if (k === "rep-photos") { LS.set("reportPhotos", t.checked); renderView(false); }
     else if (k === "rep-items") { LS.set("reportItems", t.checked); renderView(false); }
     else if (k === "rep-cons") { LS.set("reportCons", t.checked); renderView(false); }
@@ -11032,9 +11098,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const parcBts = [...Array.from({ length: 12 }, (_, k) => k + 1).map((p) =>
           pk("ger-parc", p, !parcOutro && Number(g.parcelas) === p, "receipt", p === 1 ? "1x (à vista)" : (parcTxt(p) || `${p}x`))),
           pk("ger-parc", "outro", parcOutro, "edit", "Outro")];
-        const parcCampo = parcOutro ? `<label class="field nfce-parc-n"><span class="lbl">Quantas parcelas</span>
-          <input id="nfce-ger-parc-n" type="number" inputmode="numeric" min="1" max="120" step="1" value="${esc(String(Number(g.parcelas) || 1))}">
-          <small class="muted" id="nfce-ger-parc-v" aria-live="polite">${esc(parcTxt(Number(g.parcelas) || 1))}</small></label>` : "";
+        // 1.207.0 (o dono, com o print do Outro: "campo de parcelas totalmente fora do padrão dos apps (feito com o CU), e deixa
+        // ele do lado do Outro, já que tem espaço"): o campo dos outros (.input, 50 px), sem as setas do navegador, na casa da
+        // grade ao lado do Outro (o nome vem do aria-label: o Outro já diz o que é), com o «18x de R$ …» logo embaixo
+        const parcCampo = parcOutro ? `<div class="nfce-parc-n"><input id="nfce-ger-parc-n" class="input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" aria-label="Quantas parcelas" value="${esc(String(Number(g.parcelas) || 1))}">
+          <small class="muted" id="nfce-ger-parc-v" aria-live="polite">${esc(parcTxt(Number(g.parcelas) || 1))}</small></div>` : "";
         const txtConfirmar = g.ativo ? "Adicionar e lançar no GerencIA" : "Adicionar só no InventarIA";
         corpo.innerHTML = `${errH}${infoH}
           <div class="nfce-resumo">
@@ -11059,7 +11127,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               ${grade("nfce-ger-conta", g.cartao ? "Cartão" : "Conta / banco", contasDaForma(contas, g.cartao).map((c) => pk("ger-conta", c.id, c.id === g.conta, g.cartao ? "receipt" : "wallet", c.nome, c.cor)),
                 g.cartao ? "Nenhum cartão de crédito no GerencIA." : "Nenhuma conta para à vista, PIX ou débito no GerencIA.")}
               ${grade("nfce-ger-cat", "Categoria", cats.map((c) => pk("ger-cat", c.id, c.id === g.categoria, "tag", c.nome, c.cor)), "Sem categoria no GerencIA")}
-              ${g.cartao ? grade("nfce-ger-parc", "Parcelas", parcBts, "") + parcCampo : ""}
+              ${g.cartao ? grade("nfce-ger-parc", "Parcelas", parcCampo ? [...parcBts, parcCampo] : parcBts, "") : ""}
             </div>` : ""}
           </div>
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
@@ -11136,6 +11204,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (e.target.id === "nfce-ger-desc") { st.ger.descricao = e.target.value; return; }
       if (e.target.id === "nfce-ger-val") { st.ger.valor = e.target.value; return; }
       if (e.target.id === "nfce-ger-parc-n") {  // 1.206.0: o Outro das Parcelas, sem redesenhar (o cursor fica no campo)
+        if (/\D/.test(e.target.value)) e.target.value = e.target.value.replace(/\D+/g, "");  // 1.207.0: só os números
         const n = Math.min(120, Math.max(1, Math.round(Number(e.target.value) || 0)));
         if (!e.target.value.trim() || !Number(e.target.value)) return;
         st.ger.parcelas = n;

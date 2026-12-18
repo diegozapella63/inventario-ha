@@ -160,6 +160,25 @@ async def body(r, p):
             await dlg.locator("#nfce-ger-parc-n").fill("18")
             r.check(re.match(r"^18x de R\$", (await dlg.locator("#nfce-ger-parc-v").text_content()).strip()) is not None, f"[{size}] 18x de quanto, embaixo")
             r.eq(await pg.evaluate("() => document.activeElement && document.activeElement.id"), "nfce-ger-parc-n", f"[{size}] o cursor fica no campo")
+            # 1.207.0 (o dono: "campo de parcelas totalmente fora do padrão dos apps (feito com o CU), e deixa ele do lado do Outro,
+            # já que tem espaço"): o campo dos outros (os cantos, a altura e a borda do Descrição), sem as setas do navegador, na
+            # grade logo depois do Outro, na mesma linha dele, e nada sai da janela
+            campo = await pg.evaluate("""() => { const d = document.querySelector('dialog[open]'), c = d.querySelector('#nfce-ger-parc-n'), o = d.querySelector('#nfce-ger-desc');
+              const k = d.querySelector('.pk[data-nfce=ger-parc][data-v="outro"]'), cs = getComputedStyle(c), os = getComputedStyle(o), v = d.querySelector('#nfce-ger-parc-v');
+              const rc = c.getBoundingClientRect(), rk = k.getBoundingClientRect(), rv = v.getBoundingClientRect(), rd = d.getBoundingClientRect();
+              return { input: c.classList.contains('input'), tipo: c.type, nome: c.getAttribute('aria-label'), semRotulo: !d.querySelector('.nfce-parc-n .lbl'),
+                cantos: cs.borderTopLeftRadius === os.borderTopLeftRadius, altura: Math.round(rc.height) === Math.round(o.getBoundingClientRect().height),
+                borda: cs.borderTopWidth === os.borderTopWidth && cs.fontSize === os.fontSize, alturaBotao: Math.abs(rc.height - rk.height) < 2,
+                naGrade: c.closest('.pick-grid') === k.closest('.pick-grid') && c.parentElement.previousElementSibling === k,
+                mesmaLinha: Math.abs(rc.top - rk.top) < 2, aoLado: rc.left >= rk.right - 1, valorEmbaixo: rv.top >= rc.bottom - 1 && rv.width > 0,
+                cabe: rc.right <= rd.right + 1 && rv.right <= rd.right + 1 && d.scrollWidth <= d.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth }; }""")
+            r.eq({k: campo[k] for k in ("input", "tipo", "nome", "semRotulo", "cantos", "altura", "borda", "alturaBotao", "naGrade", "valorEmbaixo", "cabe")},
+                 {"input": True, "tipo": "text", "nome": "Quantas parcelas", "semRotulo": True, "cantos": True, "altura": True, "borda": True,
+                  "alturaBotao": True, "naGrade": True, "valorEmbaixo": True, "cabe": True}, f"[{size}] o campo das parcelas no padrão, ao lado do Outro")
+            r.check(campo["mesmaLinha"] and campo["aoLado"], f"[{size}] na mesma linha do Outro, à direita dele")
+            await dlg.locator("#nfce-ger-parc-n").fill("1a2")
+            r.eq(await dlg.locator("#nfce-ger-parc-n").input_value(), "12", f"[{size}] só os números ficam no campo")
+            await dlg.locator("#nfce-ger-parc-n").fill("18")
             await dlg.locator("#nfce-ger-parc-n").fill("500")
             r.check((await dlg.locator("#nfce-ger-parc-v").text_content()).strip().startswith("120x"), f"[{size}] no máximo 120")
             await dlg.locator('.pk[data-nfce=ger-parc][data-v="3"]').click()
