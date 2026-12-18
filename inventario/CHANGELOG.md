@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.208.1
+
+- **Caixas de seleção**: o nome de cada grupo de opções (por exemplo, os grupos de contas e cartões) aparece sem letras maiúsculas, no mesmo tamanho dos títulos dos campos dos outros apps.
+
 ## 1.208.0
 
 - **Botões de escolha**, em todo o app: a mesma letra, a mesma borda e os mesmos cantos no Filtros, no Agrupar por, na Nota fiscal e nas janelas. O marcado fica sempre cheio na cor do app; antes, em alguns lugares, ficava clarinho.

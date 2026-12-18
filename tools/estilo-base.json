@@ -12,8 +12,7 @@
    "espaço|style=…px": 5
   },
   "inventario/app/web/selectsheet.js": {
-   "letra|17px": 1,
-   "maiúsculas|uppercase": 1
+   "letra|17px": 1
   },
   "inventario/app/web/style.css": {
    "letra|0.8em": 1,
