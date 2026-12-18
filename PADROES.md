@@ -257,15 +257,33 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   fica só entre um assunto e outro (o dono: "tirar as linhas exageradas entre esses labels ali, deve ficar somente entre as
   trocas de 'assuntos'").
 - **Espaçamentos** (o dono: "espaçamentos devem ter um padrão"; "o espaçamento entre procurar e a parte de filtros também
-  é um pouco diferente"): entre dois blocos de uma tela, um vão só, 18 px: do título da tela para o primeiro bloco, da
-  busca para o cartão do Filtros e do Agrupar por, das abas e de um cartão ou grupo para o seguinte, no celular e no
-  computador. A linha sem cartão (a da contagem com o **Selecionar**, a do **Abrir tudo** sozinha, a do mês) tem 40 px e
-  fica com 8 px em cima e embaixo: os botões dela já têm o respiro. Dentro de um cartão (o dono: "cade os padroes de
-  espaçamento? tem mais casos assim?"), o título de cada campo (o Horário, o Quem recebe) fica a 7 px do que vem embaixo,
-  em todos os campos do cartão; entre o último campo e o botão de baixo (o **Testar no meu celular**), um vão só.
+  é um pouco diferente"; "A borda de baixo o espaçamento dos cards está fora do padrão, menor que a borda de cima"): entre
+  dois blocos de uma tela, um vão só, 18 px: do título da tela para o primeiro bloco, da busca para o cartão do Filtros e do
+  Agrupar por, das abas e de um cartão ou grupo para o seguinte, no celular e no computador. A linha sem cartão (a da
+  contagem com o **Selecionar**, a do **Abrir tudo** sozinha, a do mês) tem 40 px e fica com 8 px em cima e embaixo: os
+  botões dela já têm o respiro. Dentro de um cartão (o dono: "cade os padroes de espaçamento? tem mais casos assim?"): 18 px
+  dos lados; o respiro de cima até o que se vê é igual ao de baixo (20 px nos cartões com cabeçalho), também com o cartão
+  fechado; o título de cada campo ou grupo fica a 7–8 px do que vem embaixo (o dono: "arrumar espaçamento desse cara que
+  parece que está errado entre o label e os botões"); 18 px entre um campo e outro e antes do botão de baixo. Nenhum vão
+  avulso: o vão vem da classe do papel, nunca de um `style="margin…px"` na marcação (o dono: "botoes fora do padrão com
+  esppamento desnecessário").
 - Toda seção começa com o cabeçalho: o ícone num quadrado de 38 px e o título em 23 px, condensado, peso 700. O título de cada tela, grupo e janela (e a lista de uma caixa de
   seleção) também tem o ícone; toda linha com título dentro de uma seção (uma chave, uma escolha, um campo, um
   recolhido) tem um ícone pequeno antes; todo botão com texto tem ícone.
+- **O título de um grupo dentro do cartão** (o dono, com o Período do caixa dos Gráficos do GerencIA: "titulos fora de
+  padrão esse periodo do caixa horrivel"): todo título de um grupo de botões ou de um campo dentro de um cartão (o
+  «Período do caixa», o «Vários de uma vez», o título de um campo da janela) é o ícone de 18 px na cor do app e o nome em
+  14 px, peso 500, na cor secundária, em frase normal (só a primeira letra maiúscula), com 8 px entre os dois. Nunca em
+  maiúsculas, com letras espaçadas, pequeno e cinza: maiúsculas só no «· OLÁ, NOME» do alto e nas marcas do relatório e do
+  Sobre.
+- **As medidas de cada papel** (o dono: "é raio de fonte que uma hora tá de um tamanho, do nada no botão de baixo de
+  outro"): cada coisa da tela tem um papel, e o papel tem uma medida só, igual nos 8 apps: título da tela 34 px (700,
+  condensado); título do cartão 23 px (700, condensado) com o ícone num quadrado de 38 px; título de grupo de uma lista
+  20 px (600, condensado); texto dentro de um campo 16 px; botão de ação, linha que dobra, nome de uma opção e linha de lista
+  15 px; título de campo e botão de escolha 14 px; a frase embaixo de uma chave 13,5 px; a dica de um campo 13 px. Nenhum
+  outro tamanho (nada de meio pixel, `em` ou `rem` num texto comum), e um papel nunca aparece com dois tamanhos na mesma
+  tela. A tabela inteira, com a altura, as bordas e os vãos, está na skill `padroes-tela`; um elemento novo usa a classe
+  que o app já tem para aquele papel.
 - Toda seção fecha e abre num toque no cabeçalho, com a seta no canto; o aparelho lembra as que ficaram fechadas.
   Fechada, a seção (e o grupo de uma lista) fica só com o cabeçalho, com o mesmo respiro em cima e embaixo dele (o dono:
   "A borda de baixo o espaçamento dos cards está fora do padrão, menor que a borda de cima"; "coloca como padrão isso e
@@ -387,12 +405,13 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   **Nova <coisa>** fica na largura do cartão. Botões lado a lado com o mesmo tamanho e alinhados; nada torto nem cortado.
 - Nas janelas, cada campo fecha pelo título (o aparelho lembra); fechado, o escolhido ou escrito aparece ao lado do
   título («Onde · Casa», «Prazo · Sem prazo»), numa linha só, com «…» no fim; sem nada escolhido nem escrito, «Nenhum»
-  («Nenhuma», «Ninguém», «Sem categoria»). O nome do que se cria (Título, Item, Tarefa) não fecha. O que vem logo
-  abaixo de um campo e é dele (um aviso, os botões dele, o que muda com a escolha) fica dentro dele e fecha junto (o dono,
-  com a Duração estimada embaixo do Como ajustar: "deve ficar dentro do como ajustar", "e ser retraivel por ele");
-  fechado, o campo diz o escolhido e o que ele dá («Total · até 11/12»). O título de cada campo da janela é igual em todos os
-  apps (o dono: "padronizar a fonte"): 14 px, peso 500, na cor secundária, com o ícone de 18 px na cor do app; as
-  escolhas em botões também em 14 px.
+  («Nenhuma», «Ninguém», «Sem categoria»). O nome do que se cria (Título, Item, Tarefa) não fecha. O que vem logo abaixo
+  de um campo e é dele (um aviso, os botões dele, o que muda com a escolha) fica dentro dele e fecha junto (o dono, com
+  a Duração estimada embaixo do Como ajustar: "deve ficar dentro do como ajustar", "e ser retraivel por ele"); fechado,
+  o campo diz o escolhido e o que ele dá («Total · até 11/12»). O título de cada campo da janela é igual em todos os
+  apps (o dono: "padronizar a fonte"): 14 px, peso 500, na cor secundária, em frase normal, com o ícone de 18 px na cor
+  do app, a 7–8 px do que vem embaixo (veja **O título de um grupo dentro do cartão**); as escolhas em botões também em
+  14 px, peso 500 (600 na marcada).
 - **Campo obrigatório** (o dono: "campos obrigatórios deve ter talvez uma borda diferente, isso vale para todos os apps";
   "o foco deve ir para o campo obrigatório quando rodado em desktop, no celular nunca ir para o campo automático, pois isso
   iria disparar o teclado do celular"): o campo que o Salvar recusa vazio (o nome, o título, o item, a descrição, o valor)
@@ -427,6 +446,21 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   tela"). As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
   participa… não fica com os botões na largura grande da tela?"); no computador, numa linha só quando cabem (veja
   **Numa linha quando cabem**).
+- **O ícone ao lado do texto** (o dono, com os botões de ícone em cima e letra menor ao lado dos outros: "é raio de fonte
+  que uma hora tá de um tamanho, do nada no botão de baixo de outro"): em todo botão, o ícone fica ao lado do texto, nunca
+  em cima, e todos os botões de uma fileira têm a mesma letra, o mesmo ícone (17 a 18 px) e a mesma altura. Botão de
+  escolha: 50 px, borda de 1,5 px, os cantos do app, 14 px peso 500, ícone de 17 px e 6 px entre o ícone e o texto. Quando
+  não cabem, é o **O texto de um botão nunca é cortado** que resolve (quebra entre as palavras, a letra da fileira desce até
+  80%, a fileira toda perde os ícones), nunca um CSS que vira o botão em coluna.
+- **Números sem as setas do navegador** (o dono, com as Parcelas da Nota fiscal do InventarIA: "campo de parcelas
+  totalmente fora do padrão dos apps"): um campo de número (parcelas, dias, anos, pontos, pessoas) é o campo de texto do
+  app com `inputmode="numeric"`, do mesmo tamanho dos outros (50 px, 16 px); o que não é número sai ao digitar, e o limite é
+  conferido ao salvar. Nunca `<input type="number">`, que traz as setas do navegador.
+- **Sim ou não é a chave** (o dono, com a Nota fiscal do InventarIA: "essa opção de marcar não é nosso padrão, o das telas
+  de config é nosso padrão, veja se não tem outras telas nesse padrão feio"): toda escolha de sim ou não (Preencher também,
+  Guardar esta foto, Criar este desconto) é a chave das Configurações, no fim da linha, com o nome à esquerda. Marcar itens
+  de uma lista (os achados, as fotos, os itens de uma nota) é o círculo da marca do **Selecionar**, na ponta esquerda da
+  linha. Nunca a caixinha quadrada do navegador.
 - Texto livre que pode ficar longo (o que foi, títulos, descrições, nomes) é uma caixa de texto que mostra tudo: cresce com
   o texto (`field-sizing: content`, até 40vh), sem rolagem dentro dela, e aumenta puxando o canto, com o tamanho guardado
   no aparelho (`textareas.js`). O Enter salva quando o campo é de uma linha só. O `data-size="off"` é só para o campo que
@@ -454,19 +488,29 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   grupo do Agrupar por e nos gráficos. A lista com o ícone na cor de cada uma; a janela com o Nome e a Cor, da paleta de
   12 (a mesma da Aparência); a nova vem com a cor menos usada; uma cor de antes, fora da paleta, aparece marcada na mais
   próxima.
+- **O tema prevalece (a cor só no botão)** (o dono, com a Nova tarefa do ResolvIA: "as cores devem mudar somente do
+  botão… o tema é o que prevalece, as cores das categorias, listas, etc.. serve somente para o botão e em lugares onde essa
+  lista é visualizada como informação"; e com o De quem da CronologIA: "só deve mudar o botão, as telas devem mandar a cor do
+  tema"): a tela e a janela ficam sempre na cor do app (os ícones, os títulos, o botão marcado sem cor própria, o Abrir tudo).
+  A cor de uma lista, categoria, agenda, banco, cômodo ou pessoa aparece só no botão dela (o pontinho de 10 px; marcado, o
+  fundo com 18% da cor e a borda na cor) e onde ela é informação (a etiqueta na linha, o grupo, o gráfico). Onde a coisa tem
+  cor, o botão usa a cor dela, não a do app (o dono: "em alguns apps mesmo com cores, o botão fica sempre na cor do tema,
+  revisar esses casos em todos os apps").
 - **Linha que abre e tem chave** (como no Android; o dono: "se um item ao clicar nele abre outra tela, tem aquela
   linha"): o toque no nome abre a tela ou a janela dela, a chave só liga e desliga, e entre os dois fica a linha fina em
   pé (1 px, 32 px de altura, na cor das linhas).
 
 **O alto das listas** (o Buscar e toda tela com uma lista; o dono: "documenta nos padrões.md e aplica ele em todos os apps")
-- Embaixo da busca, um embaixo do outro e sem vão entre eles, o **Filtros** e o **Agrupar por**, dentro de um cartão
-  (o dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"; "essa
-  regra vale por padrão"): o fundo, a borda e os cantos dos cartões do app, com o respiro de dentro deles; um cartão só
-  para os dois (ou para o que houver), e o que eles mostram abertos (os botões dos filtros e as escolhas) fica dentro
-  dele. Cada um é uma linha que
-  fecha e abre num toque, com o ícone pequeno (18 px) na cor do app, o nome em 15 px, peso 500, na cor do texto e, no fim,
-  a seta. Fechado, «· o escolhido» ao lado do nome, em cinza, numa linha só: o que não cabe termina em «…». Aberto, o conteúdo logo abaixo, e 8 px até a linha seguinte.
-  O aparelho lembra.
+- Embaixo da busca, um embaixo do outro e sem vão entre eles, o **Filtros** e o **Agrupar por**, dentro de um cartão (o
+  dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"; "essa regra
+  vale por padrão"): o fundo, a borda e os cantos dos cartões do app, com o respiro de dentro deles; um cartão só para
+  os dois (ou para o que houver), e o que eles mostram abertos (os botões dos filtros e as escolhas) fica dentro dele.
+  Cada um é uma linha que fecha e abre num toque, com o ícone pequeno (18 px) na cor do app, o nome em 15 px, peso 500,
+  na cor do texto e, no fim, a seta. Fechado, «· o escolhido» ao lado do nome, em cinza, numa linha só: o que não cabe
+  termina em «…». Aberto, o conteúdo logo abaixo, e 8 px até a linha seguinte. O aparelho lembra. Dentro do Filtros,
+  cada grupo (o Período, a Categoria, o Cômodo, De quem) tem o título de um grupo dentro do cartão (o ícone e o nome) e
+  os botões de escolha com o ícone de cada opção ou o pontinho da cor (o dono: "filtros fora do padrão, sem ícones
+  padrões deles"); o mesmo assunto tem o mesmo ícone no campo da janela, no filtro e no Agrupar por.
 - **Agrupar por**: fora dos Filtros; as escolhas numa barra só, do mesmo tamanho (com o ícone; sem ele onde não cabe); de
   início, a escolha que mais ajuda naquela tela (um **Nenhum**, onde houver, fica por último). Só aparece com duas
   escolhas ou mais (o dono: "não faz sentido mostrar o agrupar por se só tem 1"): com uma só, os grupos dela ficam, sem o

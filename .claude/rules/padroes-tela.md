@@ -35,3 +35,6 @@ Carrega sozinha quando um arquivo desta área é aberto. O detalhe de cada uma e
 18. O relatório é uma tela do app, igual em todos; o Voltar volta para a tela de onde saiu.
 19. Exemplos, testes e capturas com dados inventados (Ana, Beto). Os prints do dono têm dados de verdade: nunca vão
     para teste, exemplo, captura ou commit.
+20. Cada papel tem uma medida só (título de grupo 500 14px na cor secundária, botão de escolha 50 px e 14 px com o ícone ao
+    lado, campo 50 px e 16 px, cartão com o mesmo respiro em cima e embaixo): a tabela e a régua do teste estão na skill
+    `padroes-tela`. Nunca maiúsculas espaçadas num título, `type="number"`, a caixinha do navegador nem `style="…px"`.
