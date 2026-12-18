@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.204.0
+
+- **Nota fiscal**: na revisão dos itens, o **Cômodo para os itens da casa** agora é um botão por cômodo, como no resto do app. O Cômodo, os **Itens da nota** e, no Lançar gasto no GerencIA, a Conta / banco, a Categoria e as Parcelas abrem e fecham pelo título, com o **Abrir tudo** e o **Fechar tudo** no alto da janela.
+
 ## 1.203.0
 
 - **Gostos**: a janela Amar marca ou produto ganhou, antes do Tipo, a escolha **Amei** ou **Odiei**. O título, a dica e o exemplo seguem a escolha.

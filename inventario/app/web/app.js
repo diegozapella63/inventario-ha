@@ -10888,6 +10888,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <div><b>${esc(n.emitente)}</b><small>${[n.data, `${st.itens.length} ${st.itens.length === 1 ? "item" : "itens"}`, n.cnpj].filter(Boolean).map(esc).join(" · ")}</small></div>
             <strong class="nfce-tot">${esc(money(n.total))}</strong>
           </div>
+          ${/* 1.204.0 (o dono, com o print da Nota fiscal: "a tela deve ter o recurso padrão de abrir e fechar, e o comodo deixa no
+             modelo padrão de selecionar os comodos e os comodos em vários botões igual o resto do app"): o Cômodo em botões (o
+             pick-grid do Catalogar) e ele e os Itens da nota fecham pelo título, com o Abrir tudo e o Fechar tudo no alto */
+          nIt > 0 ? `<div class="field nfce-comodo"><span class="lbl" id="nfce-room-l">Cômodo para os itens da casa</span>${st.comodos.length
+            ? `<div class="pick-grid" role="group" aria-labelledby="nfce-room-l">${st.comodos.map((c) => `<button type="button" class="pk${c.id === st.room ? " on" : ""}" data-nfce="room" data-v="${esc(c.id)}" aria-pressed="${c.id === st.room}">${ic("rooms", "sm")}<span>${esc(c.name)}</span></button>`).join("")}</div>`
+            : '<p class="muted">Nenhum cômodo</p>'}</div>` : ""}
+          <div class="field dobravel nfce-itens"><span class="lbl">${oti("package")}Itens da nota</span>
           <div class="nfce-barra">
             <button type="button" class="chip" data-nfce="marcar" data-v="1">${ic("check", "sm")}Marcar todos</button>
             <button type="button" class="chip" data-nfce="marcar" data-v="0">${ic("close", "sm")}Desmarcar</button>
@@ -10895,15 +10902,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             ${itensOn() ? `<button type="button" class="chip" data-nfce="dest-todos" data-v="item">${ic("package", "sm")}Todos itens</button>` : ""}
             ${podeIdentificar ? `<button type="button" class="chip nfce-id-bt" data-nfce="identificar"${st.ocupado ? " disabled" : ""}>${ic("spark", "sm")}Completar nomes${st.iaOn ? " (EAN / IA)" : " (EAN)"}</button>` : ""}
           </div>
-          ${nIt > 0 ? `<div class="field nfce-comodo"><label for="nfce-room">Cômodo para os itens da casa</label>
-            <select id="nfce-room" class="select">${st.comodos.length ? st.comodos.map((c) => `<option value="${esc(c.id)}"${c.id === st.room ? " selected" : ""}>${esc(c.name)}</option>`).join("") : '<option value="">Nenhum cômodo</option>'}</select></div>` : ""}
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
           <ul class="nfce-lista">${st.itens.map((it, idx) => `<li class="nfce-li${it.ok ? "" : " off"}${consOn() && itensOn() ? "" : " sem-dest"}">
             <input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? " checked" : ""} aria-label="Selecionar ${esc(it.nome)}">
             <input type="text" class="input nfce-nome" data-nfce-nome="${idx}" value="${esc(it.nome)}" aria-label="Nome do item">
             ${consOn() && itensOn() ? `<button type="button" class="nfce-dest${it.destino === "item" ? " item" : ""}" data-nfce="dest" data-v="${idx}" title="Trocar entre Consumível e Item da casa">${ic(it.destino === "item" ? "package" : "drop", "sm")}${it.destino === "item" ? "Item" : "Consumível"}</button>` : ""}
             <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}</small>
-          </li>`).join("")}</ul>
+          </li>`).join("")}</ul></div>
           <div class="nfce-pe">
             <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Outro cupom</button>
             ${st.gerencia.ligado
@@ -10911,6 +10916,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               : `<button type="button" class="btn primary" data-nfce="salvar"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || resumoBt)}</button>`}
           </div>`;
         iconesCampos(corpo);
+        dobrarCampos(entry.dlg);
         return;
       }
 
@@ -10963,6 +10969,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <button type="button" class="btn primary" data-nfce="salvar"${st.ocupado ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || txtConfirmar)}</button>
           </div>`;
         iconesCampos(corpo);
+        dobrarCampos(entry.dlg);  // 1.204.0: a Conta, a Categoria e as Parcelas fecham pelo título
         return;
       }
 
@@ -11011,6 +11018,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (a === "ger-conta") { st.ger.conta = b.dataset.v; pintar(); return; }
       if (a === "ger-cat") { st.ger.categoria = b.dataset.v; pintar(); return; }
       if (a === "ger-parc") { st.ger.parcelas = Math.max(1, Number(b.dataset.v) || 1); pintar(); return; }
+      if (a === "room") { st.room = b.dataset.v; pintar(); return; }  // 1.204.0: o Cômodo em botões
       if (a === "ger-forma") {
         const cred = b.dataset.v === "credito";
         st.ger.cartao = cred;
@@ -11034,7 +11042,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     });
     entry.dlg.addEventListener("change", (e) => {
       if (e.target.id === "nfce-arq") { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) lerArquivo(f); return; }
-      if (e.target.id === "nfce-room") { st.room = e.target.value; return; }
       if (e.target.id === "nfce-ger-on") { st.ger.ativo = e.target.checked; pintar(); return; }
       if (e.target.dataset.nfceChk != null) { const it = st.itens[Number(e.target.dataset.nfceChk)]; if (it) { it.ok = e.target.checked; pintar(); } }
     });
