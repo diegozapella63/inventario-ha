@@ -488,6 +488,14 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   grupo do Agrupar por e nos gráficos. A lista com o ícone na cor de cada uma; a janela com o Nome e a Cor, da paleta de
   12 (a mesma da Aparência); a nova vem com a cor menos usada; uma cor de antes, fora da paleta, aparece marcada na mais
   próxima.
+- **Cômodos, pessoas e pets com cor** (o dono: "no cadastro de comodos também temos que ter o recurso de informar uma cor,
+  igual as categorias, e essa cor deve refletir nos botões dos comodos em todos os apps"; "também termos cores para as
+  pessoas e pets e os botões se entenderem nessas cores em todos os apps"): como a categoria, com a paleta de 12 (o id da
+  cor, o mesmo em todos os apps). A cor do cômodo mora no InventarIA (o cadastro de cômodos, com o Nome, o Código e a Cor;
+  o sem cor ganha a livre pela ordem) e viaja no `comodos` da integração; a da pessoa e do pet mora na CronologIA (Mais ›
+  Família; sem cor escolhida, a que ela já dava pelo calendário) e viaja no `pessoas` do integracao.json dela. Os outros
+  apps acham pelo nome (sem acento; senão, pelo primeiro nome, se for um só); sem achar, o botão fica neutro. A cor aparece
+  no botão, na etiqueta (o cômodo ao lado da lista, na tarefa) e no grupo, pela regra de baixo.
 - **O tema prevalece (a cor só no botão)** (o dono, com a Nova tarefa do ResolvIA: "as cores devem mudar somente do
   botão… o tema é o que prevalece, as cores das categorias, listas, etc.. serve somente para o botão e em lugares onde essa
   lista é visualizada como informação"; e com o De quem da CronologIA: "só deve mudar o botão, as telas devem mandar a cor do
