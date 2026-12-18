@@ -43,6 +43,8 @@ Cor secundária, cinza, cor do app e borda forte: o token de cada app está em `
 16 texto no campo e corpo · 15 botão de ação, linha que dobra, nome da opção, linha da lista, contagem · 14 título de campo,
 botão de escolha · 13.5 frase de baixo da chave · 13 dica de campo, o «3/5» do anel · 12 o «OLÁ, NOME» do alto e a barra de
 baixo. Peso: 400 corpo e campo, 500 títulos de campo e botões, 600 marcado e nome de opção, 700 títulos de tela e cartão.
+O número de destaque (o custo do mês, o placar, o tempo, sempre com `font-variant-numeric: tabular-nums`) é o único que
+sai da escala.
 
 ## Proibido (cada um já custou um print do dono)
 
@@ -78,8 +80,11 @@ baixo. Peso: 400 corpo e campo, 500 títulos de campo e botões, 600 marcado e n
 ## Conferir antes de terminar (toda mudança de tela)
 
 1. Cada elemento novo tem um papel da tabela e a classe desse papel no app (`medidas.md` › Classes).
-2. Procure no que mudou e explique ou tire cada achado:
-   `git -C <app> diff -U0 | grep -n -E '^\+.*(uppercase|letter-spacing|type="number"|type="checkbox"|style="[^"]*[0-9]px|[0-9]\.5px|[0-9.]rem|flex-direction: *column)'`
+2. `python3 tools/estilo.py` (igual nos 8; o GitHub roda e reprova): letra fora da escala, maiúsculas num título, campo
+   de número com as setas, a caixinha do navegador e `style="…px"` novos. Ele diz o arquivo, a linha e o conserto.
+   Corrija o caso novo; a base (`tools/estilo-base.json`) só desce (`--base` depois de corrigir um antigo) e só sobe com
+   o sim do dono. `--lista` mostra os antigos. O que ele não vê, procure no diff:
+   `git -C <app> diff -U0 | grep -n -E '^\+.*(letter-spacing|flex-direction: *column)'`
 3. No teste de tela do app (o arquivo da tela, nunca a bateria inteira sem o lock), a **régua** de `medidas.md`: o
    elemento novo contra a referência do mesmo papel (letra, peso, altura, padding, borda, cantos, vão, ícone) devolve `[]`.
 4. Os **vãos**, medidos no mesmo teste: título → botões 7–8 px; cartão em cima = embaixo (±2 px); campo → campo 18 px; entre

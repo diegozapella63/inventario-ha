@@ -30,6 +30,7 @@ O checklist completo do app está no `AGENTS.md` dele; o da família, em `## Tod
 6. `HISTORICO.md`: um parágrafo no fim, `X.Y.Z (o dono: "o pedido"): o que mudou, com os nomes das funções e dos
    arquivos`. Regra nova que vale só no app: uma linha também no `AGENTS.md`. Regra para todos: no `PADROES.md`, nos 8.
 7. Arquivos iguais (a lista no `tools/iguais.py`): mudou um, copie para os outros e rode `python3 tools/iguais.py`.
+   Mudou a tela: `python3 tools/estilo.py` (os padrões de tela; o GitHub reprova um caso novo, e a base só desce).
 8. Commit em `main`, em português ("ResolvIA 2.94.0: …"), e push sem force. O GitHub roda todos os testes.
 9. Ao dono, curto: o que mudou, a versão, se está publicado e o caminho **Configurações › Aplicativos › Loja de
    aplicativos › ⋮ › Verificar atualizações › <app> › Atualizar**.

@@ -88,3 +88,13 @@ jobs:
       # o dono, à pergunta se este job devia reprovar ou só avisar: "pode ajustar" (entre o push de um app e o dos
       # outros, uma cópia diferente deixava o GitHub vermelho sem erro no app): só o aviso, com o que difere
       - run: python3 inventario-ha/tools/iguais.py --exigir || echo "::warning title=Arquivos iguais::Algum arquivo igual difere dos outros apps (veja acima). Normal entre o push de um app e o dos outros; se continuar, copie o arquivo para os outros."
+
+  # tools/estilo.py (igual nos 8; o dono: "toda hora eu te mando para revisar padrões ÓBVIOS"): letra fora da escala,
+  # maiúsculas num título, campo de número com as setas, a caixinha do navegador e style=…px novos reprovam; os de antes
+  # ficam em tools/estilo-base.json, que só desce
+  estilo:
+    name: Padrões de tela
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/estilo.py

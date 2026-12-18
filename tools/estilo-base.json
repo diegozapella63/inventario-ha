@@ -1,0 +1,45 @@
+{
+ "sobre": "Os casos fora do padrão de antes da conferência (tools/estilo.py). Só desce: corrigiu, rode python3 tools/estilo.py --base. Subir só com o sim do dono (--aceitar).",
+ "arquivos": {
+  "inventario/app/web/app.js": {
+   "caixinha|type=\"checkbox\"": 5,
+   "espaço|style=…px": 28,
+   "letra|10.5px": 1,
+   "letra|21px": 1,
+   "maiúsculas|uppercase": 2,
+   "número|type=\"number\"": 1
+  },
+  "inventario/app/web/index.html": {
+   "espaço|style=…px": 5
+  },
+  "inventario/app/web/selectsheet.js": {
+   "letra|17px": 1,
+   "maiúsculas|uppercase": 1
+  },
+  "inventario/app/web/style.css": {
+   "letra|0.8em": 1,
+   "letra|10.5px": 1,
+   "letra|10px": 1,
+   "letra|11.5px": 2,
+   "letra|11pt": 1,
+   "letra|11px": 2,
+   "letra|12.5px": 6,
+   "letra|14.5px": 15,
+   "letra|15.5px": 2,
+   "letra|17px": 8,
+   "letra|18px": 5,
+   "letra|19px": 8,
+   "letra|21px": 4,
+   "letra|22px": 4,
+   "letra|24px": 3,
+   "letra|26px": 2,
+   "letra|30px": 5,
+   "letra|32px": 1,
+   "letra|36px": 1,
+   "letra|40px": 2,
+   "letra|48px": 1,
+   "letra|clamp(44px,": 1,
+   "maiúsculas|uppercase": 6
+  }
+ }
+}

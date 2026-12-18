@@ -37,4 +37,5 @@ Carrega sozinha quando um arquivo desta área é aberto. O detalhe de cada uma e
     para teste, exemplo, captura ou commit.
 20. Cada papel tem uma medida só (título de grupo 500 14px na cor secundária, botão de escolha 50 px e 14 px com o ícone ao
     lado, campo 50 px e 16 px, cartão com o mesmo respiro em cima e embaixo): a tabela e a régua do teste estão na skill
-    `padroes-tela`. Nunca maiúsculas espaçadas num título, `type="number"`, a caixinha do navegador nem `style="…px"`.
+    `padroes-tela`. Nunca maiúsculas espaçadas num título, `type="number"`, a caixinha do navegador nem `style="…px"`: o
+    `tools/estilo.py` confere, e o GitHub reprova o caso novo.
