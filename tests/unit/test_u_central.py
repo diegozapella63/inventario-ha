@@ -182,12 +182,12 @@ class Caixas(ComCorreria):
 
 
 # o que a central de mentira devolve a cada busca na internet (pelo nome da tarefa)
-RESPOSTAS = {"InventarIA: buscar foto": {"paginas": ["https://loja.example/cafeteira-ab12"]},
-             "InventarIA: novidades": {"produto": "Cafeteira Marca X AB12", "novidades": []},
-             "InventarIA: novidades de app": {"produto": "App de exemplo", "novidades": []},
-             "InventarIA: recursos": {"recursos": [{"nome": "Timer", "detalhe": "Desliga sozinha."}]},
-             "InventarIA: avaliar": {"nota": 4, "resumo": "Boa para o dia a dia."},
-             "InventarIA: preço de mercado": {"preco_medio": 980, "preco_min": 850, "preco_max": 1100, "resumo": "A média dos anúncios."}}
+RESPOSTAS = {"InventarIA: Buscar foto na internet": {"paginas": ["https://loja.example/cafeteira-ab12"]},
+             "InventarIA: Novidades dos equipamentos": {"produto": "Cafeteira Marca X AB12", "novidades": []},
+             "InventarIA: Novidades dos apps": {"produto": "App de exemplo", "novidades": []},
+             "InventarIA: Recursos dos equipamentos": {"recursos": [{"nome": "Timer", "detalhe": "Desliga sozinha."}]},
+             "InventarIA: Avaliar item com IA": {"nota": 4, "resumo": "Boa para o dia a dia."},
+             "InventarIA: Preço de mercado do item": {"preco_medio": 980, "preco_min": 850, "preco_max": 1100, "resumo": "A média dos anúncios."}}
 PESQUISAS = list(RESPOSTAS)
 
 
@@ -247,7 +247,7 @@ class Pesquisar(ComCorreria):
         self.assertEqual((self.cr.pedidos[-1][2]["ia"], self.cr.pedidos[-1][2].get("pesquisar")), ("correria.gemini", True))
         # pelo Home Assistant, como antes
         self.ajustar(ai_search="ai_task.google_ai_task")
-        self.ha.ai_reply = lambda kind, payload: json.dumps(RESPOSTAS["InventarIA: preço de mercado"])
+        self.ha.ai_reply = lambda kind, payload: json.dumps(RESPOSTAS["InventarIA: Preço de mercado do item"])
         n = len(self.cr.pedidos)
         S.ai_find_merc(self.it, S.search_entity())
         self.assertEqual(len(self.cr.pedidos), n)
@@ -293,6 +293,15 @@ class Pesquisar(ComCorreria):
 
 
 class PeloCorreria(ComCorreria):
+    def test_o_nome_de_cada_uso_e_o_da_tela(self):
+        """1.206.0 (o dono: "precisa ser claro o que é, estamos falando de custos"): o pedido ao CorrerIA vai com o nome
+        do Uso da IA daqui, e os dois nomes são os mesmos do USAGE_KIND da tela."""
+        import re
+        js = open(os.path.join(os.path.dirname(S.__file__), "web", "app.js"), encoding="utf-8").read()
+        bloco = re.search(r"const USAGE_KIND = \{(.*?)\};", js, re.S).group(1)
+        tela = dict(re.findall(r'(\w+): "([^"]+)"', bloco))
+        self.assertEqual(S.NOME_DO_USO, tela)
+
     def test_a_conversa_pelo_claude(self):
         self.ajustar(ai_chat="correria.claude")
         self.cr.responder = lambda c: (200, {"data": "A sala tem 6 itens.", "uso": USO}, {})
@@ -301,7 +310,7 @@ class PeloCorreria(ComCorreria):
         caminho, cab, corpo = self.cr.pedidos[-1]
         self.assertEqual(caminho, "/api/central/gerar")
         self.assertEqual((cab["Authorization"], cab["X-App"]), ("Bearer " + S.CORRERIA.chave(), "inventario"), "a chave do correria.json daqui")
-        self.assertEqual((corpo["ia"], corpo["task_name"], "anexos" in corpo), ("correria.claude", "InventarIA: conversa", False))
+        self.assertEqual((corpo["ia"], corpo["task_name"], "anexos" in corpo), ("correria.claude", "InventarIA: Conversar", False))
         self.assertTrue(corpo["instructions"].startswith(S.IA_SO_MATERIAL), "a guarda na frente, como sempre")
         self.assertIn("quantos itens na sala?", corpo["instructions"])
         self.assertEqual(self.pedidos_ha(), [], "o Home Assistant não é chamado")
@@ -332,13 +341,13 @@ class PeloCorreria(ComCorreria):
         corpo = self.cr.pedidos[-1][2]
         with open(os.path.join(S.PHOTOS_DIR, "sala-1.jpg"), "rb") as f:
             self.assertEqual(corpo["anexos"], [{"nome": "arquivo-1.jpg", "tipo": "image/jpeg", "base64": base64.b64encode(f.read()).decode()}])
-        self.assertEqual(corpo["task_name"], "InventarIA: ler foto")
+        self.assertEqual(corpo["task_name"], "InventarIA: Digitalizar com IA")
         # o identificar: as fotos do item (até 4)
         it = next(i for i in self.store.data["items"] if len([f for f in (i.get("photos") or []) if S.photo_exists(f)]) >= 1)
         self.cr.responder = lambda c: (200, {"data": {"name": "Sofá retrátil", "details": "Sofá de tecido.", "cat": "moveis", "value": 900}, "uso": USO}, {})
         r = S.ai_identificar_item({"item": it["id"]})
         self.assertEqual((r["item"]["name"], r["entity"]), ("Sofá retrátil", "correria.gemini"))
-        self.assertEqual(self.cr.pedidos[-1][2]["task_name"], "InventarIA: identificar item")
+        self.assertEqual(self.cr.pedidos[-1][2]["task_name"], "InventarIA: Identificar item pela foto")
         self.assertEqual((self.pedidos_ha(), self.pasta_media()), ([], []))
         # sem a pasta media, o CorrerIA continua lendo (a pasta é só da tarefa de IA do Home Assistant)
         with mock.patch.object(S, "MEDIA_ROOT", os.path.join(S.MEDIA_ROOT, "nao-existe")):
@@ -351,7 +360,7 @@ class PeloCorreria(ComCorreria):
         self.ajustar(ai_chat="correria.claude")
         r = S.ai_from_speech({"text": "uma luminária de mesa de cento e vinte reais"})
         self.assertEqual(r["items"][0]["name"], "Luminária de mesa")
-        self.assertEqual(self.cr.pedidos[-1][2]["task_name"], "InventarIA: itens falados")
+        self.assertEqual(self.cr.pedidos[-1][2]["task_name"], "InventarIA: Falar os itens")
         # a triagem das novidades (sem busca na web): pela de conversar
         part = [{"id": i["id"], "name": i["name"], "details": ""} for i in self.store.data["items"][:3]]
         self.cr.responder = lambda c: (200, {"data": {"conferir": [part[0]["id"]]}}, {})
@@ -367,7 +376,7 @@ class PeloCorreria(ComCorreria):
         self.store.settings["consumiveis"] = True
         self.cr.responder = lambda c: (200, {"data": {"items": [{"name": "Pasta térmica 4 g", "details": "Pasta para o processador.", "cat": "c-outros", "dur": 365}]}}, {})
         self.assertEqual(S.ai_ler_consumivel({"texto": "chegou a pasta térmica"})["item"]["name"], "Pasta térmica 4 g")
-        self.assertEqual(self.cr.pedidos[-1][2]["task_name"], "InventarIA: ler o consumível")
+        self.assertEqual(self.cr.pedidos[-1][2]["task_name"], "InventarIA: Ler foto do consumível")
         self.assertEqual(self.pedidos_ha(), [])
 
     def test_a_ia_simulada_so_faz_as_vezes_do_home_assistant(self):

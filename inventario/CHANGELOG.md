@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.206.0
+
+- **Uso da IA do CorrerIA**: cada pedido do InventarIA aparece lá com o mesmo nome do Uso da IA daqui, como **InventarIA: Recursos dos equipamentos** e **InventarIA: Identificar item pela foto**.
+- **Buscar › Filtros**: cada opção ganhou o seu ícone (o tipo, o cômodo e a ordem), e cada categoria mostra a cor dela; a categoria marcada fica com o fundo na cor dela.
+- **Cadastro**: a categoria marcada fica na cor dela, não na cor do app.
+- **Nota fiscal**: as Parcelas ganharam o **Outro**, para escrever quantas parcelas (até 120). Embaixo aparece o valor de cada uma.
+- **Nota fiscal**: no **Cartão de crédito**, a Conta mostra só as contas com cartão de crédito no GerencIA; no **À vista / PIX / Débito**, só as que aceitam débito.
+- **Nota fiscal**: o check dos itens ficou igual ao do Selecionar das listas, um círculo na cor do app.
+- **Nota fiscal**: cada item mostra **Consumível** e **Item** lado a lado; toque no que ele é. Antes era um botão só, e não ficava claro que tocar trocava.
+- **Uso da IA**: o custo ganhou o **Agrupar por**, como no CorrerIA: **Tipo e IA**, **Tipo** ou **IA**. Cada linha diz quantos pedidos foram.
+- **Uso da IA**: saiu a lista **Em 7 dias**, e as notas de onde ver o consumo ficam recolhidas em **Onde ver o consumo e o saldo**.
+
 ## 1.205.0
 
 - **Nota fiscal**: a janela ficou larga no computador, como as outras de adicionar.

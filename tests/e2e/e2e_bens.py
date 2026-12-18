@@ -142,6 +142,25 @@ async def body(r, p):
     cut = await pg.evaluate(CUT)
     r.eq(cut, [], "nenhum texto das seleções cortado")
     await r.shot(pg, "busca-tipos")
+    # 1.206.0 (o dono, com o print dos Filtros: "fora do padrão, sem ícones padrões deles"; da Categoria: "sem as cores"): cada
+    # opção com o ícone dela; cada categoria com o pontinho na cor dela e, marcada, o fundo e a borda na cor dela
+    ics = await pg.evaluate("""[...document.querySelectorAll('.sfilters .sf-grupo')].map(g => [g.querySelector('select').dataset.input,
+      [...g.querySelectorAll('.pk')].map(b => b.querySelector('.cat-dot') ? 'cor:' + b.dataset.accent : (b.querySelector('use') || {getAttribute: () => ''}).getAttribute('href'))])""")
+    tipos = dict(ics)
+    r.eq(tipos["search-tipo"], ["#i-layers", "#i-rooms", "#i-home", "#i-car", "#i-gem"], "o Tipo: o ícone de cada tipo")
+    r.check(tipos["search-room"][0] == "#i-layers" and set(tipos["search-room"][1:]) == {"#i-rooms"}, f"o Cômodo: o de todos e o do cômodo ({tipos['search-room']})")
+    r.eq(tipos["search-ord"], ["#i-star", "#i-down", "#i-up", "#i-sort", "#i-clock", "#i-tag"], "a Ordem: o ícone de cada ordem")
+    r.check(tipos["search-cat"][0] == "#i-layers" and all(x.startswith("cor:") and len(x) > 4 for x in tipos["search-cat"][1:]), f"a Categoria: o pontinho na cor de cada uma ({tipos['search-cat']})")
+    v = await pg.locator('.sf-grupo:has([data-input="search-cat"]) [data-sf]').nth(1).get_attribute("data-sf")
+    await pg.click(f'.sf-grupo:has([data-input="search-cat"]) [data-sf="{v}"]')
+    await pg.wait_for_selector(f'.sf-grupo:has([data-input="search-cat"]) [data-sf="{v}"].on', timeout=4000)
+    tom = await pg.evaluate("""(v) => { const b = document.querySelector(`.sf-grupo:has([data-input="search-cat"]) [data-sf="${v}"]`), c = getComputedStyle(b);
+      const i = document.createElement('i'); i.dataset.accent = b.dataset.accent; i.style.color = 'var(--a-edge)'; document.body.append(i); const borda = getComputedStyle(i).color; i.remove();
+      const t = getComputedStyle(document.querySelector('.sf-grupo:has([data-input="search-tipo"]) .pk.on'));
+      return [c.borderTopColor === borda, c.backgroundColor !== t.backgroundColor]; }""", v)
+    r.eq(tom, [True, True], "a categoria marcada na cor dela, não na do app")
+    await pg.click('.sf-grupo:has([data-input="search-cat"]) [data-sf=""]')
+    await pg.wait_for_selector('.sf-grupo:has([data-input="search-cat"]) [data-sf=""].on', timeout=4000)
     await pg.select_option('[data-input="search-tipo"]', "imoveis")
     await pg.wait_for_selector('.sfilters.n2', timeout=4000)
     r.eq(await pg.locator('[data-input="search-room"], [data-input="search-cat"]').count(), 0, "num tipo de bem, sem Cômodo e Categoria")

@@ -164,7 +164,7 @@ async def body(r, p):
     job = await mercado()
     corpo = PEDIDOS[-1][2]
     r.eq((job["stage"], len(PEDIDOS) - antes, corpo["task_name"], corpo["ia"], corpo.get("pesquisar"), "anexos" in corpo),
-         ("done", 1, "InventarIA: preço de mercado", "correria.gemini", True, False), "o preço de mercado pelo Gemini do CorrerIA, com o pesquisar")
+         ("done", 1, "InventarIA: Preço de mercado do item", "correria.gemini", True, False), "o preço de mercado pelo Gemini do CorrerIA, com o pesquisar")
     # o CorrerIA voltou a ser o antigo: a escolhida para pesquisar fica na caixa, só com o nome, e nada vai
     gravar()
     await pg.locator('#p-ai [data-act="ai-refresh"]').click()

@@ -2363,6 +2363,8 @@ def ia_gerar(tarefa: str, instrucoes: str, entity: str, arquivos=(), timeout=240
     payload = {"task_name": tarefa, "instructions": so_material(instrucoes)}
     call = getattr(_IA_AGORA, "call", None)
     if central_ia.eh_central(entity):
+        if call is not None and call.kind in NOME_DO_USO:
+            payload["task_name"] = "InventarIA: " + NOME_DO_USO[call.kind]
         try:
             r = central_ia.gerar(CENTRAL_ARQ if correria_enabled() else None, entity, CORRERIA.chave(), "inventario", payload,
                                  [(b, t) for b, t in arquivos], timeout=timeout, log=log.info, pesquisar=pesquisar)
@@ -3232,6 +3234,13 @@ USAGE_KINDS = ("foto", "catalogo", "busca", "fala", "manual")  # Preencher com I
 _usage_sensor = {"day": None, "checked": 0.0}
 
 
+
+def ia_do_pedido(entidade):
+    """1.206.0: de qual IA foi o pedido (o Agrupar por IA do custo), pelo nome da entidade: claude, gemini ou vazio."""
+    e = str(entidade or "").lower()
+    return "claude" if ("claude" in e or "anthropic" in e) else "gemini" if ("gemini" in e or "google" in e) else ""
+
+
 def usage_day(ts=None) -> str:
     t = time.time() if ts is None else ts
     if os.environ.get("TZ"):
@@ -3270,6 +3279,12 @@ def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: 
             # Uso da IA (como a do CorrerIA e a do OdisseIA)
             ct = d.setdefault("custo_tipos", {}).setdefault(kind, {"usd": 0, "tokens": 0})
             ct["usd"], ct["tokens"] = round(ct["usd"] + custo, 6), ct["tokens"] + tokens
+            # 1.206.0 (o dono, com o print do Custo pelo CorrerIA: "as opções de agrupar que ficaram excelentes no correria também precisam estar aqui, porque aqui também temos uso de IA específicos no inventaria, claro que aqui onde for por App não precisa"): quantos pedidos e de qual IA (o Agrupar por do custo)
+            ct["chamadas"] = int(ct.get("chamadas") or 0) + 1
+            ia = ia_do_pedido(entity)
+            if ia:
+                x = ct.setdefault("ias", {}).setdefault(ia, {"usd": 0, "tokens": 0, "chamadas": 0})
+                x["usd"], x["tokens"], x["chamadas"] = round(x["usd"] + custo, 6), x["tokens"] + tokens, x["chamadas"] + 1
         if uso and uso.get("precos_de"):  # 1.187.0 (o dono: «Pode colocar o mês»): o mês da tabela de preços do CorrerIA
             d["precos_de"] = uso["precos_de"]
         name = entity or "padrão do Home Assistant"
@@ -3290,6 +3305,16 @@ def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: 
 
 # a AiCall de agora em cada thread: o ia_gerar põe nela o uso de verdade (os tokens e o custo) do CorrerIA
 _IA_AGORA = threading.local()
+
+# 1.206.0: o nome de cada uso, o mesmo do Uso da IA daqui (USAGE_KIND no app.js). O pedido ao CorrerIA vai com ele, e o
+# Uso da IA de lá diz o que gerou o custo (o dono: "precisa ser claro o que é, estamos falando de custos")
+NOME_DO_USO = {"foto": "Digitalizar com IA", "identificar": "Identificar item pela foto", "catalogo": "Catalogar itens",
+               "busca": "Buscar foto na internet", "parecer": "Avaliar item com IA", "mercado": "Preço de mercado do item",
+               "fala": "Falar os itens", "novidades": "Novidades dos equipamentos", "novidades_app": "Novidades dos apps",
+               "triagem": "Escolher equipamentos", "triagem_apps": "Escolher apps", "chat": "Conversar",
+               "recursos": "Recursos dos equipamentos", "apps": "Encontrar apps", "manual": "Manual e recall",
+               "anexo": "Anexos de itens", "anexo_bem": "Anexos de bens", "consumivel": "Ler foto do consumível",
+               "cupom": "Leitura de NFC-e/NF-e"}
 
 
 class AiCall:
@@ -3347,8 +3372,15 @@ def usage_summary() -> dict:
     for k in mes:
         for t, c in ((days.get(k) or {}).get("custo_tipos") or {}).items():
             if isinstance(c, dict):
-                y = tipos.setdefault(t, {"usd": 0, "tokens": 0})
+                y = tipos.setdefault(t, {"usd": 0, "tokens": 0, "chamadas": 0, "ias": {}})
                 y["usd"], y["tokens"] = round(y["usd"] + float(c.get("usd") or 0), 6), y["tokens"] + int(c.get("tokens") or 0)
+                y["chamadas"] += int(c.get("chamadas") or 0)  # 1.206.0: e os pedidos e as IAs, para o Agrupar por
+                for ia, x in (c.get("ias") or {}).items():
+                    if isinstance(x, dict):
+                        z = y["ias"].setdefault(ia, {"usd": 0, "tokens": 0, "chamadas": 0})
+                        z["usd"] = round(z["usd"] + float(x.get("usd") or 0), 6)
+                        z["tokens"] += int(x.get("tokens") or 0)
+                        z["chamadas"] += int(x.get("chamadas") or 0)
     month["custo_tipos"] = tipos
     # 1.187.0: o mês da tabela de preços do último dia deste mês que trouxe um, para a nota do custo
     pd = [(days.get(k) or {}).get("precos_de") for k in sorted(mes)]

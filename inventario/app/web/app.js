@@ -3138,7 +3138,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <div class="sfilters n${n}" role="group" aria-labelledby="filtros-h"${filtrosShut ? " hidden" : ""}>
         ${TIPOS.length ? sfGrupo("search-tipo", "Tipo", TIPOS, tipo) : ""}
         ${F.room ? sfGrupo("search-room", "Cômodo", [["", "Todos os cômodos"], ...D.rooms.map((r) => [r.id, r.name])], q.room || "") : ""}
-        ${F.cats.length ? sfGrupo("search-cat", "Categoria", [["", "Todas as categorias"], ...F.cats], q.cat || "") : ""}
+        ${F.cats.length ? sfGrupo("search-cat", "Categoria", [["", "Todas as categorias"], ...F.cats], q.cat || "", "", true) : ""}
         ${sfGrupo("search-ord", "Ordem", ORDERS, ord, "ord")}
       </div>
       ${buscaAgrupar(q)}
@@ -3149,11 +3149,25 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   /* 1.203.0 (o dono, com os prints dos Filtros: "mesma coisa aqui", "mesmo aqui", depois de "trazer em forma de botões mesmo,
      igual os outros padrões"): cada filtro é um grupo de botões (o pick-grid do Cômodo), não uma caixa de seleção. A caixa fica
      fora da vista e guarda o valor: o botão muda ela e avisa (o change de sempre), como no campo Cômodo (1.110.3). */
-  function sfGrupo(input, rot, ops, sel, cls = "") {
+  /* 1.206.0 (o dono, com o print dos Filtros: "filtros fora do padrão, sem ícones padrões deles"; da Categoria: "mesma coisa
+     aqui sem as cores"): cada opção com o ícone dela (o tipo, o cômodo, a ordem; o «Todos» com o de todos) e cada categoria
+     com o pontinho na cor dela e, marcada, o fundo e a borda na cor dela (como no Cadastro); o resto na cor do app */
+  const SF_OP_IC = {
+    "search-tipo": { "": "layers", casa: "rooms", imoveis: "home", veiculos: "car", outros: "gem", consumiveis: "drop", arquivados: "archive" },
+    "search-room": { "": "layers" },
+    "search-cat": { "": "layers" },
+    "search-ord": { rel: "star", val: "down", valasc: "up", az: "sort", new: "clock", code: "tag" },
+  };
+  const sfIcone = (input, k) => (SF_OP_IC[input] || {})[k] || (input === "search-room" ? "rooms" : "tag");
+  function sfGrupo(input, rot, ops, sel, cls = "", cores = false) {
     const id = `sf-${input}`;
+    const bt = (k, v) => {
+      const cor = cores && k ? corCat(k) : "";
+      return `<button type="button" class="pk${k === sel ? " on" : ""}${cor ? " pk-acc" : ""}" data-sf="${esc(k)}" aria-pressed="${k === sel}"${cor ? ` data-accent="${esc(cor)}"` : ""}>${cor ? pontoCat(k) : ic(sfIcone(input, k), "sm")}<span>${esc(v)}</span></button>`;
+    };
     return `<div class="field sf-grupo"><span class="lbl sf-t" id="${id}-l">${ic(SS_IC[input] || "sliders", "sm")}${rot}</span>
       <select class="select fora${cls ? ` ${cls}` : ""}" data-input="${input}" tabindex="-1" aria-hidden="true" aria-label="${rot}">${ops.map(([k, v]) => `<option value="${esc(k)}"${k === sel ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>
-      <div class="pick-grid sf-pick" role="group" aria-labelledby="${id}-l">${ops.map(([k, v]) => `<button type="button" class="pk${k === sel ? " on" : ""}" data-sf="${esc(k)}" aria-pressed="${k === sel}"><span>${esc(v)}</span></button>`).join("")}</div></div>`;
+      <div class="pick-grid sf-pick" role="group" aria-labelledby="${id}-l">${ops.map(([k, v]) => bt(k, v)).join("")}</div></div>`;
   }
   function sfMarcar(grupo, v) {
     $$("[data-sf]", grupo).forEach((x) => { const on = x.dataset.sf === v; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); });
@@ -3312,7 +3326,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-room">${chip("bk-room", KEEP, "Manter", true, "check")}${D.rooms.map((r) => chip("bk-room", r.id, esc(r.name), false, "rooms")).join("")}</div>
             <p class="help" id="bk-help" hidden>Em outro cômodo, o item ganha um código novo${zOn ? " e fica sem zona, se não escolher uma" : ""}.</p></div>
           <div class="field" data-f="cat"><span class="lbl" id="bk-l-cat">Categoria</span>
-            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true, "check")}${catsCasa(...its.map((i) => i.cat)).map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v))).join("")}</div></div>
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true, "check")}${catsCasa(...its.map((i) => i.cat)).map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v)).replace('<label class="chip">', `<label class="chip pk-acc" data-accent="${esc(corCat(k))}">`)).join("")}</div></div>
           ${zOn ? `<div class="field" data-f="zone"><span class="lbl" id="bk-l-zone">Zona</span>
             <div class="chips colunas" id="bk-zones" role="radiogroup" aria-labelledby="bk-l-zone">${zoneChips("")}</div>
             <input id="bk-zone-new" class="input" placeholder="Nome da zona" maxlength="120" autocomplete="off" aria-label="Nome da zona" hidden></div>` : ""}
@@ -3446,7 +3460,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bk><div class="form">
           <div class="field" data-f="cat"><span class="lbl" id="bk-l-cat">Categoria</span>
-            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true, "check")}${CCATS.map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v))).join("")}</div></div>
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true, "check")}${CCATS.map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v)).replace('<label class="chip">', `<label class="chip pk-acc" data-accent="${esc(corCat(k))}">`)).join("")}</div></div>
           ${porComodo ? `<div class="field" data-f="usado"><span class="lbl" id="bk-l-usado">Cômodo onde é usado</span>
             <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-usado">${chip("bk-usado", KEEP, "Manter", true, "check")}${chip("bk-usado", "", "Nenhum", false, "close")}${D.rooms.map((r) => chip("bk-usado", r.id, esc(r.name), false, "rooms")).join("")}</div></div>` : ""}
           ${semDur < its.length ? `<div class="field" data-f="dur"><span class="lbl" id="bk-l-dur">Duração estimada</span>
@@ -5422,17 +5436,46 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // CorrerIA estima o custo… pode tirar isso de todos os apps"; "tem que aparecer Inventaria: XXX"): sem a nota embaixo, e
   // cada linha com o nome do app, como no CorrerIA
   const usdCurto = (n) => (n > 0 && n < 0.01 ? "menos de US$ 0,01" : `US$ ${(Math.round(n * 100) / 100).toFixed(2).replace(".", ",")}`);
+  // 1.206.0 (o dono, com o print do Custo pelo CorrerIA: "as opções de agrupar que ficaram excelentes no correria também precisam estar aqui, porque aqui também temos uso de IA específicos no inventaria, claro que aqui onde for por App não precisa"): as linhas do mês, uma por tipo e IA (os pedidos de antes, sem a IA, ficam como «IA não anotada»), e o
+  // Agrupar por do CorrerIA sem o App (já é o próprio app): Tipo e IA, Tipo ou IA
+  const USO_IA_NOME = { claude: 'Claude', gemini: 'Gemini' };
+  function linhasCustoUso(tipos, nomeTipo, por) {
+    const g = {};
+    const somar = (k, ia, usd, tokens, chamadas) => {
+      const nome = por === 'ia' ? (USO_IA_NOME[ia] ? `${USO_IA_NOME[ia]} pelo CorrerIA` : 'IA não anotada')
+        : por === 'tipo' || !ia ? nomeTipo(k) : `${nomeTipo(k)} (${USO_IA_NOME[ia] || ia})`;
+      const x = g[nome] || (g[nome] = { nome, usd: 0, tokens: 0, chamadas: 0 });
+      x.usd += usd; x.tokens += tokens; x.chamadas += chamadas;
+    };
+    for (const [k, t] of tipos) {
+      let u = +t.usd || 0, tk = +t.tokens || 0, ch = +t.chamadas || 0;
+      for (const [ia, x] of Object.entries(t.ias || {})) {
+        somar(k, ia, +x.usd || 0, +x.tokens || 0, +x.chamadas || 0);
+        u -= +x.usd || 0; tk -= +x.tokens || 0; ch -= +x.chamadas || 0;
+      }
+      if (u > 0.0000005 || tk > 0) somar(k, '', Math.max(0, u), Math.max(0, tk), Math.max(0, ch));
+    }
+    return Object.values(g).sort((a, b) => b.usd - a.usd);
+  }
+  const USO_AGRUPAR = [['linha', 'Tipo e IA', 'checks'], ['tipo', 'Tipo', 'tag'], ['ia', 'IA', 'spark']];
+  const pedidosUso = n => (n > 0 ? ` · ${n} ${n === 1 ? 'pedido' : 'pedidos'}` : '');
   function custoUso(u) {
     const v = [u.today, u.week, u.month].map((t) => +(t && t.custo_usd) || 0);
     if (!v.some((n) => n > 0)) return "";
     const quadro = (k, n) => `<div class="uso-tile din"><span class="k">${k}</span>${n > 0 && n < 0.01 ? '<span class="v">US$ 0</span><span class="s">menos de 1 centavo</span>' : `<span class="v">${usdCurto(n)}</span>`}</div>`;
-    const tipos = Object.entries((u.month && u.month.custo_tipos) || {}).sort((a, b) => b[1].usd - a[1].usd);
+    const tipos = Object.entries((u.month && u.month.custo_tipos) || {});
+    const por = USO_AGRUPAR.some(([k]) => k === LS.get("inv-uso-por", "linha")) ? LS.get("inv-uso-por", "linha") : "linha";
+    const shut = LS.get("inv-uso-por-fechado", false) === true, nomePor = USO_AGRUPAR.find(([k]) => k === por)[1];
+    const linhas = linhasCustoUso(tipos, (k) => `InventarIA: ${USAGE_KIND[k] || k}`, por).map((x) => (por === "ia" ? x : { ...x, nome: x.nome }));
+    const agrupar = tipos.length ? `<div class="alto-lista uso-agrupar"><div class="agrupar${shut ? " fechado" : ""}">
+      <button type="button" class="agrupar-l" id="uso-por-l" data-uso-dobra aria-expanded="${!shut}">${ic("layers", "sm")}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nomePor)}</span>` : ""}${ic("chev", "sm seta")}</button>
+      <div class="seg agrupar-seg" role="group" aria-labelledby="uso-por-l" style="--n:${USO_AGRUPAR.length}"${shut ? " hidden" : ""}>${USO_AGRUPAR.map(([k, n, i]) => `<button type="button" data-uso-por="${k}" aria-pressed="${por === k}">${ic(i, "sm")}<span>${n}</span></button>`).join("")}</div></div></div>` : "";
     return `<div class="uso-sec">${ic("wallet", "sm")}Custo pelo CorrerIA</div>
-      <div class="uso-tiles">${quadro("Hoje", v[0])}${quadro("7 dias", v[1])}${quadro("Este mês", v[2])}</div>
-      ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>InventarIA: ${esc(USAGE_KIND[k] || k)}</b><span class="v">${usdCurto(+t.usd || 0)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join("")}</ul>` : ""}`;
+      <div class="uso-tiles">${quadro("Hoje", v[0])}${quadro("7 dias", v[1])}${quadro("Este mês", v[2])}</div>${agrupar}
+      ${linhas.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${linhas.map((x) => `<li><b>${esc(x.nome)}</b><span class="v">${usdCurto(x.usd)}</span><span class="t">${milTokens(x.tokens)} tokens${pedidosUso(x.chamadas)}</span></li>`).join("")}</ul>` : ""}`;
   }
   // 1.186.0: a seta e o relógio dos Últimos pedidos, os mesmos do CorrerIA (a seta gira ao abrir)
-  let usageOpen = false;
+  let usageOpen = false, usageOndeOpen = false;  // 1.206.0: sem o Em 7 dias (o dono: "agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu desnecessário… tirar fora esse em 7 dias de todos os apps")
   const ULT_SETA = '<svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
   const ULT_RELOGIO = '<svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   function renderUsage(slot) {
@@ -5451,7 +5494,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       return `<button type="button" class="uso-bar" data-usage-day="${esc(d.day)}" aria-pressed="${d.day === usageSel}" aria-label="${esc(lab)}" title="${esc(lab)}"><i style="height:${h}%"></i></button>`;
     }).join("");
     const sel = u.days.find((d) => d.day === usageSel);
-    const kinds = Object.entries(u.week.kinds || {}).sort((a, b) => b[1] - a[1]);
     const recent = (u.recent || []).map((c) => {
       const res = USAGE_RES[c.result] ?? c.result;
       return `<li><b>${esc(USAGE_KIND[c.kind] || c.kind)}</b><span>${esc(aiName(c.entity))}</span>${res ? `<span class="r-erro">${esc(res)}</span>` : ""}
@@ -5483,12 +5525,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     };
     const notaCentral = "Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.";
     // 1.186.0 (T5): sem a nota que não diz onde; cada nota no seu parágrafo, todas no mesmo jeito (.uso-nota, como no CorrerIA)
-    const notas = [...(central ? [notaCentral] : []), ...provs.map((k) => NOTES[k])].map((t) => `<p class="uso-nota">${t}</p>`).join("");
+    const notas0 = [...(central ? [notaCentral] : []), ...provs.map((k) => NOTES[k])].map((t) => `<p class="uso-nota">${t}</p>`).join("");
+    // 1.206.0 (o dono: "coloca isso dentro de uma sessão de informação retrátil para não aparecer sempre sem necessidade"): numa dobra, fechada de início
+    const notas = notas0 ? `<details class="uso-onde"${usageOndeOpen ? " open" : ""}><summary>${ULT_SETA}${ic("info", "sm")}Onde ver o consumo e o saldo</summary>${notas0}</details>` : "";
     slot.innerHTML = `<div class="uso-tiles">${tile("Hoje", u.today)}${tile("7 dias", u.week)}${tile("Este mês", u.month)}</div>
       <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${bars}</div>
       <div class="uso-dias" aria-hidden="true">${u.days.map((d) => `<span>${d.day === today ? "hoje" : weekday(d.day)}</span>`).join("")}</div>
       <p class="uso-cap" aria-live="polite">${dayLong(sel.day)}: <b>${plural(sel.calls || 0, "pedido", "pedidos")}</b>${sel.errors ? `, ${int(sel.errors)} com erro` : ""}${sel.quota ? `, ${int(sel.quota)} ${sel.quota > 1 ? "recusados" : "recusado"} pelo limite` : ""}.</p>
-      ${kinds.length ? `<div class="uso-sec">${ic("layers", "sm")}Em 7 dias</div><ul class="uso-tipos" aria-label="Nos últimos 7 dias">${kinds.map(([k, n]) => `<li>${esc(USAGE_KIND[k] || k)} <b>${int(n)}</b></li>`).join("")}</ul>` : ""}
       ${custoUso(u)}
       ${notas}
       <details class="uso-ult"${usageOpen ? " open" : ""}><summary>${ULT_SETA}${ULT_RELOGIO}Últimos pedidos${(u.recent || []).length ? ` (${u.recent.length})` : ""}</summary><ul>${recent || "<li>Nenhum pedido.</li>"}</ul></details>`;
@@ -5876,6 +5919,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!e.target.classList) return;
     if (e.target.classList.contains("pc-det")) pcDetAberto = e.target.open;
     else if (e.target.classList.contains("apps-det")) appsDetAberto = e.target.open;
+    else if (e.target.classList.contains("uso-onde")) usageOndeOpen = e.target.open;  // 1.206.0
     else if (e.target.classList.contains("uso-ult")) usageOpen = e.target.open;  // 1.186.0: como o S.usoAberto do CorrerIA
     if (e.target.classList.contains("apps-inativos")) appsInatAberto = e.target.open;
   }, true);
@@ -8202,7 +8246,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const escolhas = (sel, qual) => [...sel.options].filter((o) => o.value).map((o) => {
       const icone = qual === "cat" ? "" : o.value === BENS_NEW || (D.bens && o.value === D.bens.id) ? "gem" : o.value === CONS_NEW || (D.cons && o.value === D.cons.id) ? "drop" : "rooms";
       const on = o.value === sel.value;
-      return `<button type="button" class="pk${on ? " on" : ""}" data-escolha="${qual}" data-v="${esc(o.value)}" aria-pressed="${on}">${icone ? ic(icone, "sm") : pontoCat(o.value)}<span>${esc(o.textContent)}</span></button>`;
+      // 1.206.0 (o dono: "em alguns apps mesmo com cores, o botão fica sempre na cor do tema"): a categoria marcada no fundo da
+      // cor dela (data-accent no botão dá o --a da categoria), como as listas do ResolvIA; o resto da tela, na cor do app
+      const acc = icone ? "" : ` data-accent="${esc(corCat(o.value))}"`;
+      return `<button type="button" class="pk${on ? " on" : ""}${icone ? "" : " pk-acc"}" data-escolha="${qual}" data-v="${esc(o.value)}" aria-pressed="${on}"${acc}>${icone ? ic(icone, "sm") : pontoCat(o.value)}<span>${esc(o.textContent)}</span></button>`;
     }).join("");
     const pintaEscolhas = () => { for (const q of ["room", "cat"]) { const g = $(`#f-${q}-g`, form); if (g && form[q]) g.innerHTML = escolhas(form[q], q); } };
     const roomField = `<div class="field"><span class="lbl" id="f-room-l">Cômodo</span><select id="f-room" class="select fora" name="room" tabindex="-1" aria-hidden="true" aria-label="Cômodo">${roomOptions(F.room)}</select><div class="pick-grid" id="f-room-g" role="group" aria-labelledby="f-room-l"></div></div>`;
@@ -9976,6 +10023,28 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   document.addEventListener("click", async (e) => {
     const a = e.target.closest("a[href^='#']");
     if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey) inAppNavs++;
+    // 1.206.0: o Agrupar por do custo, no lugar (só o cartão do Uso da IA é desenhado de novo)
+    const usoPor = e.target.closest("[data-uso-por], [data-uso-dobra]");
+    if (usoPor) {
+      if (usoPor.dataset.usoPor) LS.set("inv-uso-por", usoPor.dataset.usoPor);
+      else LS.set("inv-uso-por-fechado", !(LS.get("inv-uso-por-fechado", false) === true));
+      const slot = usoPor.closest('[data-slot="usage"]');
+      if (slot) {
+        // 1.206.0 (o dono, no CorrerIA: "quando clico no agrupar por ele fica mudando o scroll da tela e sobe pra cima"): o
+        // Agrupar por fica no mesmo lugar da tela ao trocar, e o botão tocado continua com o foco
+        const antes = usoPor.closest(".uso-agrupar")?.getBoundingClientRect().top, chave = usoPor.dataset.usoPor ? `[data-uso-por="${usoPor.dataset.usoPor}"]` : "[data-uso-dobra]";
+        renderUsage(slot);
+        const depois = slot.querySelector(".uso-agrupar");
+        if (antes != null && depois) {
+          const d = depois.getBoundingClientRect().top - antes;
+          let rol = depois.parentElement;
+          while (rol && !(rol.scrollHeight > rol.clientHeight && /auto|scroll/.test(getComputedStyle(rol).overflowY))) rol = rol.parentElement;
+          if (Math.abs(d) > 0.5) (rol || document.scrollingElement || document.documentElement).scrollBy(0, d);
+        }
+        slot.querySelector(chave)?.focus({ preventScroll: true });
+      }
+      return;
+    }
     const bar = e.target.closest("[data-usage-day]");
     if (bar) {
       usageSel = bar.dataset.usageDay;
@@ -10543,13 +10612,16 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const v = Number(num);
       return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0;
     };
+    // 1.206.0 (o dono: "se eu seleciono cartão de crédito não deveria trazer somente os bancos com cartão de crédito?"): no
+    // Cartão de crédito, só as contas com cartão; no À vista / PIX / Débito, as que aceitam débito (como o cartoes_da_conta
+    // do GerencIA: o crédito com o «cartao», o débito sem o «debito: false»)
+    const contasDaForma = (contas, cred) => (contas || []).filter((c) => (cred ? !!c.cartao : c.debito !== false));
     const iniciarGerForm = () => {
       const n = st.nota || {}, g = st.gerencia || {};
       const contas = Array.isArray(g.contas) ? g.contas : [];
       const cats = Array.isArray(g.categorias) ? g.categorias : [];
       const ehCred = !!(n.pagamento && n.pagamento.meio === "credito");
-      const contaCred = contas.find((c) => c.cartao);
-      const contaPad = ehCred && contaCred ? contaCred.id : (contas[0] ? contas[0].id : "");
+      const contaPad = (contasDaForma(contas, ehCred)[0] || {}).id || "";
       const rxCat = (n.modelo || st.modelo) === "55" ? /casa|moradia|compras|eletr|util/i : /supermercado|mercado|alimenta/i;
       const catPad = (cats.find((c) => rxCat.test(c.nome)) || cats[0] || {}).id || "";
       st.ger = {
@@ -10912,9 +10984,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           </div>
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
           <ul class="nfce-lista">${st.itens.map((it, idx) => `<li class="nfce-li${it.ok ? "" : " off"}${consOn() && itensOn() ? "" : " sem-dest"}">
-            <input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? " checked" : ""} aria-label="Selecionar ${esc(it.nome)}">
+            <label class="nfce-ck"><input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? " checked" : ""} aria-label="Selecionar ${esc(it.nome)}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></label>
             <input type="text" class="input nfce-nome" data-nfce-nome="${idx}" value="${esc(it.nome)}" aria-label="Nome do item">
-            ${consOn() && itensOn() ? `<button type="button" class="nfce-dest${it.destino === "item" ? " item" : ""}" data-nfce="dest" data-v="${idx}" title="Trocar entre Consumível e Item da casa">${ic(it.destino === "item" ? "package" : "drop", "sm")}${it.destino === "item" ? "Item" : "Consumível"}</button>` : ""}
+            ${/* 1.206.0 (o dono: "não ficou claro que se clicar em consumível ele muda para item"; escolheu a ideia A): as duas
+              opções lado a lado, a do item marcada */ ""}
+            ${consOn() && itensOn() ? `<span class="nfce-dest-seg" role="group" aria-label="${esc(`Destino de ${it.nome}`)}">${[["consumivel", "drop", "Consumível"], ["item", "package", "Item"]]
+              .map(([d, i2, t]) => { const on = (it.destino === "item" ? "item" : "consumivel") === d;
+                return `<button type="button" class="nfce-dest${on ? " on" : ""}" data-nfce="dest" data-v="${idx}" data-d="${d}" aria-pressed="${on}">${ic(i2, "sm")}${t}</button>`; }).join("")}</span>` : ""}
             <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}</small>
           </li>`).join("")}</ul></div>
           <div class="nfce-pe">
@@ -10949,8 +11025,16 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         };
         const grade = (id, rot, botoes, vazio) => `<div class="field"><span class="lbl" id="${id}-l">${rot}</span>${botoes.length
           ? `<div class="pick-grid" role="group" aria-labelledby="${id}-l">${botoes.join("")}</div>` : `<p class="muted">${vazio}</p>`}</div>`;
-        const parcBts = Array.from({ length: 12 }, (_, k) => k + 1).map((p) =>
-          pk("ger-parc", p, Number(g.parcelas) === p, "receipt", p === 1 ? "1x (à vista)" : (valNum > 0 ? `${p}x de ${money(valNum / p)}` : `${p}x`)));
+        // 1.206.0 (o dono: "ter a opção Outro aqui para eu poder indicar outros parcelamentos"): o Outro, com a quantidade
+        // num campo (de 1 a 120, como o servidor guarda) e quanto fica cada parcela embaixo
+        const parcOutro = !!g.parcOutro || Number(g.parcelas) > 12;
+        const parcTxt = (p) => (valNum > 0 && p > 0 ? `${p}x de ${money(valNum / p)}` : "");
+        const parcBts = [...Array.from({ length: 12 }, (_, k) => k + 1).map((p) =>
+          pk("ger-parc", p, !parcOutro && Number(g.parcelas) === p, "receipt", p === 1 ? "1x (à vista)" : (parcTxt(p) || `${p}x`))),
+          pk("ger-parc", "outro", parcOutro, "edit", "Outro")];
+        const parcCampo = parcOutro ? `<label class="field nfce-parc-n"><span class="lbl">Quantas parcelas</span>
+          <input id="nfce-ger-parc-n" type="number" inputmode="numeric" min="1" max="120" step="1" value="${esc(String(Number(g.parcelas) || 1))}">
+          <small class="muted" id="nfce-ger-parc-v" aria-live="polite">${esc(parcTxt(Number(g.parcelas) || 1))}</small></label>` : "";
         const txtConfirmar = g.ativo ? "Adicionar e lançar no GerencIA" : "Adicionar só no InventarIA";
         corpo.innerHTML = `${errH}${infoH}
           <div class="nfce-resumo">
@@ -10972,9 +11056,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
                 <button type="button" class="btn${!g.cartao ? " on" : ""}" data-nfce="ger-forma" data-v="vista">${ic("wallet", "sm")}À vista / PIX / Débito</button>
                 <button type="button" class="btn${g.cartao ? " on" : ""}" data-nfce="ger-forma" data-v="credito">${ic("receipt", "sm")}Cartão de crédito</button>
               </div>
-              ${grade("nfce-ger-conta", "Conta / banco", contas.map((c) => pk("ger-conta", c.id, c.id === g.conta, c.cartao ? "receipt" : "wallet", `${c.nome}${c.cartao ? " (cartão)" : ""}`, c.cor)), "Sem conta no GerencIA")}
+              ${grade("nfce-ger-conta", g.cartao ? "Cartão" : "Conta / banco", contasDaForma(contas, g.cartao).map((c) => pk("ger-conta", c.id, c.id === g.conta, g.cartao ? "receipt" : "wallet", c.nome, c.cor)),
+                g.cartao ? "Nenhum cartão de crédito no GerencIA." : "Nenhuma conta para à vista, PIX ou débito no GerencIA.")}
               ${grade("nfce-ger-cat", "Categoria", cats.map((c) => pk("ger-cat", c.id, c.id === g.categoria, "tag", c.nome, c.cor)), "Sem categoria no GerencIA")}
-              ${g.cartao ? grade("nfce-ger-parc", "Parcelas", parcBts, "") : ""}
+              ${g.cartao ? grade("nfce-ger-parc", "Parcelas", parcBts, "") + parcCampo : ""}
             </div>` : ""}
           </div>
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
@@ -11028,23 +11113,21 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (a === "voltar") { voltarInicio(); return; }
       if (a === "marcar") { const v = b.dataset.v === "1"; st.itens.forEach((i) => { i.ok = v; }); pintar(); return; }
       if (a === "dest-todos") { const v = b.dataset.v === "item" ? "item" : "consumivel"; st.itens.forEach((i) => { i.destino = v; }); pintar(); return; }
-      if (a === "dest") { const it = st.itens[Number(b.dataset.v)]; if (it) { it.destino = it.destino === "item" ? "consumivel" : "item"; pintar(); } return; }
+      if (a === "dest") { const it = st.itens[Number(b.dataset.v)]; if (it) { it.destino = b.dataset.d === "item" ? "item" : "consumivel"; pintar(); } return; }
       if (a === "ger-conta") { st.ger.conta = b.dataset.v; pintar(); return; }
       if (a === "ger-cat") { st.ger.categoria = b.dataset.v; pintar(); return; }
-      if (a === "ger-parc") { st.ger.parcelas = Math.max(1, Number(b.dataset.v) || 1); pintar(); return; }
+      if (a === "ger-parc") {
+        if (b.dataset.v === "outro") st.ger.parcOutro = true;  // 1.206.0: a quantidade de agora fica no campo, para mudar
+        else { st.ger.parcOutro = false; st.ger.parcelas = Math.max(1, Number(b.dataset.v) || 1); }
+        pintar(); return;
+      }
       if (a === "room") { st.room = b.dataset.v; pintar(); return; }  // 1.204.0: o Cômodo em botões
       if (a === "ger-forma") {
         const cred = b.dataset.v === "credito";
         st.ger.cartao = cred;
-        if (!cred) st.ger.parcelas = 1;
-        else {
-          const contas = st.gerencia.contas || [];
-          const atual = contas.find((c) => c.id === st.ger.conta);
-          if (!atual || !atual.cartao) {
-            const cCred = contas.find((c) => c.cartao);
-            if (cCred) st.ger.conta = cCred.id;
-          }
-        }
+        if (!cred) { st.ger.parcelas = 1; st.ger.parcOutro = false; }
+        const daForma = contasDaForma(st.gerencia.contas, cred);
+        if (!daForma.some((c) => c.id === st.ger.conta)) st.ger.conta = (daForma[0] || {}).id || "";
         pintar();
       }
     });
@@ -11052,6 +11135,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (e.target.id === "nfce-url") { st.url = e.target.value; return; }
       if (e.target.id === "nfce-ger-desc") { st.ger.descricao = e.target.value; return; }
       if (e.target.id === "nfce-ger-val") { st.ger.valor = e.target.value; return; }
+      if (e.target.id === "nfce-ger-parc-n") {  // 1.206.0: o Outro das Parcelas, sem redesenhar (o cursor fica no campo)
+        const n = Math.min(120, Math.max(1, Math.round(Number(e.target.value) || 0)));
+        if (!e.target.value.trim() || !Number(e.target.value)) return;
+        st.ger.parcelas = n;
+        const v = parseValorGer(st.ger.valor), out = entry.dlg.querySelector("#nfce-ger-parc-v");
+        if (out) out.textContent = v > 0 ? `${n}x de ${money(v / n)}` : "";
+        return;
+      }
       if (e.target.dataset.nfceNome != null) { const it = st.itens[Number(e.target.dataset.nfceNome)]; if (it) it.nome = e.target.value; }
     });
     entry.dlg.addEventListener("change", (e) => {

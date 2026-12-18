@@ -4,6 +4,7 @@ modelo padrão de selecionar os comodos e os comodos em vários botões igual o 
 Itens da nota fecham pelo título, com o Abrir tudo e o Fechar tudo no alto da janela; o Cômodo escolhido é o que vai
 para o servidor. A nota lida é trocada por dentro (o window.F): loja, itens e valores inventados."""
 import os
+import re
 import tempfile
 
 from e2e_lib import INV_FAKE, main
@@ -31,7 +32,8 @@ async def body(r, p):
         await pg.wait_for_selector("dialog[open] #nfce-arq", state="attached")
         # 1.205.0 (o dono: "pode aumentar a largura da tela"): a janela larga das de adicionar, no começo e na revisão
         async def largura(passo):
-            w = await pg.evaluate("""() => { const d = document.querySelector('dialog[open]').getBoundingClientRect();
+            # a largura sem a animação de abrir (o pop muda a escala; no CI, medir no meio dela dava 946 de 960)
+            w = await pg.evaluate("""() => { const d = { width: document.querySelector('dialog[open]').offsetWidth };
               const lado = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side-w')) || 0;
               return [Math.round(d.width), innerWidth, innerWidth >= 1000 ? Math.round(Math.min(1280, innerWidth - lado - 48)) : innerWidth < 700 ? innerWidth : null]; }""")
             if w[2] is not None:
@@ -56,6 +58,35 @@ async def body(r, p):
         await dlg.locator(".nfce-comodo .pk").nth(1).click()
         await pg.wait_for_timeout(200)
         r.eq([t.strip() for t in await dlg.locator(".nfce-comodo .pk.on").all_inner_texts()], [nomes[1]], f"[{size}] o tocado fica marcado")
+        # 1.206.0 (o dono: "esse check da tela de nota fiscal está diferente dos outros apps"): o círculo do Selecionar das
+        # listas, na cor do app com o visto; tocar desmarca e deixa o item apagado
+        ck = """() => { const k = document.querySelector('dialog[open] .nfce-li .nfce-ck .pk'), c = getComputedStyle(k);
+          return [Math.round(k.getBoundingClientRect().width), c.borderRadius, c.backgroundColor, getComputedStyle(document.querySelector('dialog[open] .nfce-li .nfce-chk')).opacity]; }"""
+        tag = await pg.evaluate("() => { const i = document.createElement('i'); i.style.color = 'var(--tag)'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; }")
+        v0 = await pg.evaluate(ck)
+        r.eq([v0[0], v0[1], v0[2], v0[3]], [26, "50%", tag, "0"], f"[{size}] o check: o círculo de 26 px, marcado na cor do app")
+        await dlg.locator(".nfce-li .nfce-ck").first.click()
+        await pg.wait_for_function("() => document.querySelector('dialog[open] .nfce-li').classList.contains('off')", timeout=4000)
+        r.check((await pg.evaluate(ck))[2] != tag, f"[{size}] desmarcado, o círculo vazio")
+        await dlg.locator(".nfce-li .nfce-ck").first.click()
+        await pg.wait_for_function("() => !document.querySelector('dialog[open] .nfce-li').classList.contains('off')", timeout=4000)
+        # 1.206.0 (o dono: "não ficou claro que se clicar em consumível ele muda para item"; escolheu a ideia A): o Consumível
+        # e o Item lado a lado em cada item, um marcado; tocar no outro marca ele
+        seg = dlg.locator(".nfce-li").first.locator(".nfce-dest-seg .nfce-dest")
+        r.eq([t.strip() for t in await seg.all_text_contents()], ["Consumível", "Item"], f"[{size}] as duas opções lado a lado")
+        r.eq(await dlg.locator(".nfce-li").first.locator(".nfce-dest.on").count(), 1, f"[{size}] uma marcada")
+        antes = await dlg.locator(".nfce-li").first.locator(".nfce-dest.on").get_attribute("data-d")
+        outra = "item" if antes == "consumivel" else "consumivel"
+        await dlg.locator(".nfce-li").first.locator(f'.nfce-dest[data-d="{outra}"]').click()
+        await pg.wait_for_function("(d) => document.querySelector('dialog[open] .nfce-li .nfce-dest.on').dataset.d === d", arg=outra, timeout=4000)
+        r.eq(await dlg.locator(".nfce-li").first.locator(".nfce-dest.on").get_attribute("aria-pressed"), "true", f"[{size}] tocar no outro marca ele")
+        await dlg.locator(".nfce-li").first.locator(f'.nfce-dest[data-d="{outra}"]').click()
+        r.eq(await dlg.locator(".nfce-li").first.locator(".nfce-dest.on").get_attribute("data-d"), outra, f"[{size}] tocar de novo no marcado não troca")
+        await dlg.locator(".nfce-li").first.locator(f'.nfce-dest[data-d="{antes}"]').click()
+        await pg.wait_for_function("(d) => document.querySelector('dialog[open] .nfce-li .nfce-dest.on').dataset.d === d", arg=antes, timeout=4000)
+        larg = await pg.evaluate("() => [...document.querySelectorAll('dialog[open] .nfce-li .nfce-dest')].every((b) => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth + 1)")
+        r.check(larg, f"[{size}] o Consumível e o Item cabem, sem cortar")
+        await r.shot(pg, f"nfce-1206-destino-{size}")
         # o Cômodo e os Itens da nota fecham pelo título; o Abrir tudo e o Fechar tudo no alto
         r.eq(await dlg.locator(".field.dobravel > .lbl[aria-expanded]").count(), 2, f"[{size}] o Cômodo e os Itens da nota fecham")
         topo = dlg.locator(".dlg-h .dobrar-tudo")
@@ -87,7 +118,9 @@ async def body(r, p):
             await pg.wait_for_function("() => !document.querySelector('dialog[open]')", timeout=8000)
             await pg.evaluate("""() => window.F('GET', '^api/nfce/estado$', { chrome: { disponivel: false }, pendentes: [], ia_on: false, gerencia: { ligado: true,
               contas: [{ id: 'k-azul', nome: 'Banco Azul · Ana', banco: 'Banco Azul', cartao: false, debito: true, cor: '#62B5FF' },
-                       { id: 'k-cart', nome: 'Carteira', banco: '', cartao: false, debito: true, cor: 'azul; x' }],
+                       { id: 'k-verde', nome: 'Banco Verde · Ana', banco: 'Banco Verde', cartao: true, cor: '#3DBE8B' },
+                       { id: 'k-cart', nome: 'Carteira', banco: '', cartao: false, debito: true, cor: 'azul; x' },
+                       { id: 'k-roxo', nome: 'Banco Roxo · Beto', banco: 'Banco Roxo', cartao: true, debito: false, cor: '#A78BFA' }],
               categorias: [{ id: 'c-feira', nome: 'Feira', cor: '#8BD45F' }, { id: 'c-casa', nome: 'Casa' }] } })""")
             await pg.evaluate("() => window.INV_T.openCupomFiscal()")
             await pg.wait_for_selector("dialog[open] #nfce-arq", state="attached")
@@ -101,7 +134,7 @@ async def body(r, p):
             await pg.wait_for_selector("dialog[open] .nfce-ger-body .pk[data-nfce=ger-cat]")
             cores = await pg.evaluate("""() => ['ger-conta', 'ger-cat'].map((a) => [...document.querySelectorAll(`dialog[open] .pk[data-nfce=${a}]`)]
               .map((k) => [k.textContent.trim(), k.querySelector('.dot') ? getComputedStyle(k.querySelector('.dot')).backgroundColor : '', !!k.querySelector('svg')]))""")
-            r.eq(cores, [[["Banco Azul · Ana", "rgb(98, 181, 255)", False], ["Carteira", "", True]], [["Feira", "rgb(139, 212, 95)", False], ["Casa", "", True]]],
+            r.eq(cores, [[["Banco Azul · Ana", "rgb(98, 181, 255)", False], ["Banco Verde · Ana", "rgb(61, 190, 139)", False], ["Carteira", "", True]], [["Feira", "rgb(139, 212, 95)", False], ["Casa", "", True]]],
                  f"[{size}] o pontinho na cor do banco e da categoria; sem cor (ou uma que não é cor), o ícone")
             await dlg.locator(".pk[data-nfce=ger-cat]", has_text="Feira").click()
             await pg.wait_for_timeout(200)
@@ -109,6 +142,38 @@ async def body(r, p):
               return [k.textContent.trim(), c.borderTopColor, c.backgroundColor !== getComputedStyle(document.querySelector('dialog[open] .pk[data-nfce=ger-cat]:not(.on)')).backgroundColor]; }""")
             r.eq(marcado, ["Feira", "rgb(139, 212, 95)", True], f"[{size}] marcada, a borda e o fundo na cor dela")
             await r.shot(pg, f"nfce-1205-cores-{size}")
+            # 1.206.0 (o dono: "ter a opção Outro aqui para eu poder indicar outros parcelamentos"): no crédito, o Outro abre
+            # o campo da quantidade, com quanto fica cada parcela embaixo; escolher uma das 12 fecha o campo
+            await dlg.locator('[data-nfce="ger-forma"][data-v="credito"]').click()
+            await pg.wait_for_selector("dialog[open] .pk[data-nfce=ger-parc]")
+            # 1.206.0 (o dono: "se eu seleciono cartão de crédito não deveria trazer somente os bancos com cartão de crédito?"):
+            # no crédito, só os cartões (e o primeiro marcado); à vista, só as contas
+            r.eq([t.strip() for t in await dlg.locator(".pk[data-nfce=ger-conta]").all_text_contents()], ["Banco Verde · Ana", "Banco Roxo · Beto"], f"[{size}] no crédito, só as contas com cartão")
+            r.eq(await dlg.locator(".pk[data-nfce=ger-conta].on").get_attribute("data-v"), "k-verde", f"[{size}] e a primeira marcada")
+            r.eq((await dlg.locator("#nfce-ger-conta-l").text_content()).strip(), "Cartão", f"[{size}] o título diz Cartão")
+            parcs = await dlg.locator(".pk[data-nfce=ger-parc]").all_text_contents()
+            r.eq((len(parcs), parcs[-1].strip()), (13, "Outro"), f"[{size}] as 12 parcelas e o Outro")
+            r.eq(await dlg.locator("#nfce-ger-parc-n").count(), 0, f"[{size}] sem o Outro, sem o campo")
+            await dlg.locator('.pk[data-nfce=ger-parc][data-v="outro"]').click()
+            await pg.wait_for_selector("dialog[open] #nfce-ger-parc-n")
+            r.eq(await dlg.locator('.pk[data-nfce=ger-parc].on').get_attribute("data-v"), "outro", f"[{size}] o Outro marcado")
+            await dlg.locator("#nfce-ger-parc-n").fill("18")
+            r.check(re.match(r"^18x de R\$", (await dlg.locator("#nfce-ger-parc-v").text_content()).strip()) is not None, f"[{size}] 18x de quanto, embaixo")
+            r.eq(await pg.evaluate("() => document.activeElement && document.activeElement.id"), "nfce-ger-parc-n", f"[{size}] o cursor fica no campo")
+            await dlg.locator("#nfce-ger-parc-n").fill("500")
+            r.check((await dlg.locator("#nfce-ger-parc-v").text_content()).strip().startswith("120x"), f"[{size}] no máximo 120")
+            await dlg.locator('.pk[data-nfce=ger-parc][data-v="3"]').click()
+            await pg.wait_for_function("() => !document.querySelector('dialog[open] #nfce-ger-parc-n')", timeout=5000)
+            r.eq(await dlg.locator('.pk[data-nfce=ger-parc].on').get_attribute("data-v"), "3", f"[{size}] uma das 12 fecha o campo")
+            await dlg.locator('.pk[data-nfce=ger-parc][data-v="outro"]').click()
+            await pg.wait_for_selector("dialog[open] #nfce-ger-parc-n")
+            r.eq(await dlg.locator("#nfce-ger-parc-n").input_value(), "3", f"[{size}] o Outro começa com a quantidade de agora")
+            await r.shot(pg, f"nfce-1206-parcelas-{size}")
+            await dlg.locator('[data-nfce="ger-forma"][data-v="vista"]').click()
+            await pg.wait_for_function("() => !document.querySelector('dialog[open] .pk[data-nfce=ger-parc]')", timeout=5000)
+            r.eq([t.strip() for t in await dlg.locator(".pk[data-nfce=ger-conta]").all_text_contents()], ["Banco Azul · Ana", "Banco Verde · Ana", "Carteira"],
+                 f"[{size}] à vista, as que aceitam débito (a com cartão também; a só de crédito, não)")
+            r.eq(await dlg.locator(".pk[data-nfce=ger-conta].on").get_attribute("data-v"), "k-verde", f"[{size}] a conta do cartão continua marcada (aceita débito)")
             await dlg.locator(".nfce-ger-t").click()
             await pg.wait_for_function("() => !document.querySelector('dialog[open] .nfce-ger-body')", timeout=5000)
             r.check(not await dlg.locator("#nfce-ger-on").is_checked(), f"[{size}] a chave desliga o lançamento")

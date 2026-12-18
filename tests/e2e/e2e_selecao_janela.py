@@ -43,6 +43,17 @@ async def body(r, p):
         await pg.wait_for_timeout(300)
         r.eq(await pg.input_value("#f-cat"), "eletronicos", f"{scheme}: a Categoria muda")
         r.eq(await pg.get_attribute("#f-cat-g .pk.on", "aria-pressed"), "true", f"{scheme}: marcada para quem ouve a tela")
+        # 1.206.0 (o dono: "em alguns apps mesmo com cores, o botão fica sempre na cor do tema"): a categoria marcada no fundo e
+        # na borda da cor dela (o data-accent dela no botão); o cômodo marcado e o resto da tela, na cor do app (o --tag-edge
+        # do tema; no escuro, um tom do --a-edge-d: sem o data-accent e não na cor da categoria)
+        cor = await pg.evaluate("""(scheme) => { const k = document.querySelector('#f-cat-g .pk.on'), c = getComputedStyle(k), a = k.dataset.accent;
+          const p = document.createElement('i'); p.dataset.accent = a; p.style.color = 'var(--a-edge)'; document.body.append(p); const borda = getComputedStyle(p).color;
+          p.style.color = 'var(--a)'; const cheia = getComputedStyle(p).color; p.remove();
+          const q = document.createElement('i'); q.style.color = 'var(--a-edge)'; k.closest('.form').append(q); const tema = getComputedStyle(q).color;
+          q.style.color = 'var(--tag-edge)'; const marca = getComputedStyle(q).color; q.remove();
+          return [a, c.borderTopColor === borda, c.borderTopColor !== tema || a === (document.documentElement.dataset.accent || 'ouro'),
+                  (() => { const m = document.querySelector('#f-room-g .pk.on'), bm = getComputedStyle(m).borderTopColor; return !m.dataset.accent && bm !== c.borderTopColor && (scheme === 'dark' || bm === marca); })(), !!k.querySelector('.dot, .cat-dot, [class*=dot]'), cheia]; }""", scheme)
+        r.check(cor[0] and cor[1] and cor[2] and cor[3], f"{scheme}: a categoria marcada na cor dela, o cômodo na do app ({cor})")
         r.check(await pg.evaluate(OVERFLOW), f"{scheme}: sem rolagem para o lado")
         await ctx.close()
     # o Editar item gravado com o cômodo e a categoria novos (no claro, a cama ficou como estava)
