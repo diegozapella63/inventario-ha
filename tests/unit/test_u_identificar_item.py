@@ -140,7 +140,7 @@ class IdentificarItemUnit(UnitBase):
         prev = open(PREVIEW, encoding="utf-8").read()
         self.assertIn('data-act="item-identificar"', js)
         self.assertIn("function openIdentificar(it0)", js)
-        self.assertIn('identificar: "Identificar item"', js)
+        self.assertIn('identificar: "Identificar item pela foto"', js)  # 1.205.0: o nome claro no Uso da IA
         self.assertIn(".gal-id", css)
         # 1.190.0 (o dono, com o print do botão laranja embaixo da foto: «pode tirar essa cor, deixa na cor normal»): o botão
         # comum, sem o fundo do tema

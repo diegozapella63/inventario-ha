@@ -723,7 +723,7 @@ function recusar(campo, win = window) {
     // 1.172.0 (o dono: "essas telas de adicionar de todos os apps poderiam ter largura pelo menos o dobro maior"; o
     // PADROES.md, «Janelas largas»): a janela de adicionar ou de editar (dois campos ou mais) vai até 1280 px no
     // computador; as confirmações, as escolhas curtas, a Conversa e o quadro do ResolvIA ficam com a largura delas
-    dlg.classList.toggle("larga", janelaLarga(dlg));
+    dlg.classList.toggle("larga", /\blarga\b/.test(cls) || janelaLarga(dlg));  // 1.205.0: ou a janela que já pede (a Nota fiscal)
     dlg.addEventListener("click", (e) => { const l = e.target.closest(".field.dobravel > .lbl"); if (l) { if (l.tagName === "LABEL") e.preventDefault(); alternarCampo(l); } });
     dlg.addEventListener("keydown", (e) => { const l = (e.key === "Enter" || e.key === " ") && e.target.closest(".field.dobravel > .lbl"); if (l) { e.preventDefault(); alternarCampo(l); } });
     // what a closed field shows follows what is chosen or written (also by the AI filling the form)
@@ -5377,7 +5377,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
 
   // -- uso da IA (igual ao do EconomIA): hoje, 7 dias e o mês, gráfico por dia e as últimas chamadas
   let usageData = null, usageSel = null;
-  const USAGE_KIND = { foto: "Digitalizar com IA", identificar: "Identificar item", catalogo: "Catalogar itens", busca: "Buscar foto na internet", parecer: "Avaliar com IA", mercado: "Preço de mercado", fala: "Falar", novidades: "Novidades", triagem: "Escolher equipamentos", chat: "Conversar", recursos: "Recursos", apps: "Encontrar apps", manual: "Manual e recall" };
+  // 1.205.0 (o dono: "tudo que chama a IA precisa ter um nome claro do que é. Anexos de Itens, Anexos de Bens, Leitura de
+  // NFC-e/NF-e"; "IA é custo, quando o custo ficar alto precisaremos saber o que mais gera custo"): cada tipo diz o que é,
+  // e o que juntava duas coisas (as novidades, a escolha, a foto do consumível) agora conta cada uma
+  const USAGE_KIND = { foto: "Digitalizar com IA", identificar: "Identificar item pela foto", catalogo: "Catalogar itens", busca: "Buscar foto na internet",
+    parecer: "Avaliar item com IA", mercado: "Preço de mercado do item", fala: "Falar os itens", novidades: "Novidades dos equipamentos",
+    novidades_app: "Novidades dos apps", triagem: "Escolher equipamentos", triagem_apps: "Escolher apps", chat: "Conversar",
+    recursos: "Recursos dos equipamentos", apps: "Encontrar apps", manual: "Manual e recall", anexo: "Anexos de itens", anexo_bem: "Anexos de bens",
+    consumivel: "Ler foto do consumível", cupom: "Leitura de NFC-e/NF-e" };
   const USAGE_RES = { ok: "", cota: "recusado pelo limite", formato: "fora do formato", sem_busca: "sem busca na web", erro: "erro" };
   const WEEKDAY = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -5411,10 +5418,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // 1.186.0 (o dono, com o print do Uso da IA do CorrerIA: "organizar isso aqui, olha a zona"; "gostei, pode seguir assim no
   // uso da ia para todos os apps"): o custo dos pedidos pelo CorrerIA em três quadros, como os de cima, e a lista do mês por
-  // tipo em linhas, como o custoUso do CorrerIA e do OdisseIA; sem custo, nada. 1.187.0 (o dono: «Pode colocar o mês»): a
-  // nota diz o mês da tabela de preços do CorrerIA («com os preços de novembro de 2026»), quando ele vem
-  const MES_LONGO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-  const precosDe = (p) => { const [a, m] = String(p || "").split("-"); return MES_LONGO[+m - 1] && /^\d{4}$/.test(a) ? ` com os preços de ${MES_LONGO[+m - 1]} de ${a}` : ""; };
+  // tipo em linhas, como o custoUso do CorrerIA e do OdisseIA; sem custo, nada. 1.205.0 (o dono: "A lista é deste mês. O
+  // CorrerIA estima o custo… pode tirar isso de todos os apps"; "tem que aparecer Inventaria: XXX"): sem a nota embaixo, e
+  // cada linha com o nome do app, como no CorrerIA
   const usdCurto = (n) => (n > 0 && n < 0.01 ? "menos de US$ 0,01" : `US$ ${(Math.round(n * 100) / 100).toFixed(2).replace(".", ",")}`);
   function custoUso(u) {
     const v = [u.today, u.week, u.month].map((t) => +(t && t.custo_usd) || 0);
@@ -5423,8 +5429,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const tipos = Object.entries((u.month && u.month.custo_tipos) || {}).sort((a, b) => b[1].usd - a[1].usd);
     return `<div class="uso-sec">${ic("wallet", "sm")}Custo pelo CorrerIA</div>
       <div class="uso-tiles">${quadro("Hoje", v[0])}${quadro("7 dias", v[1])}${quadro("Este mês", v[2])}</div>
-      ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>${esc(USAGE_KIND[k] || k)}</b><span class="v">${usdCurto(+t.usd || 0)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join("")}</ul>
-      <p class="uso-nota">A lista é deste mês. O CorrerIA estima o custo${precosDe(u.month && u.month.precos_de)}.</p>` : ""}`;
+      ${tipos.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${tipos.map(([k, t]) => `<li><b>InventarIA: ${esc(USAGE_KIND[k] || k)}</b><span class="v">${usdCurto(+t.usd || 0)}</span><span class="t">${milTokens(t.tokens)} tokens</span></li>`).join("")}</ul>` : ""}`;
   }
   // 1.186.0: a seta e o relógio dos Últimos pedidos, os mesmos do CorrerIA (a seta gira ao abrir)
   let usageOpen = false;
@@ -6729,7 +6734,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         const what = keys.map((k) => WEB_FIELDS[k].toLowerCase());
         const list = what.length > 1 ? `${what.slice(0, -1).join(", ")} e ${what[what.length - 1]}` : what[0];
         return `<div class="wprod">
-            ${withPhotos ? `<label class="check"><input type="checkbox" data-fill checked> Preencher também ${esc(list)}</label>` : `<p class="wprod-h">A IA achou estes dados do produto</p>`}
+            ${withPhotos ? `<label class="check sw-linha"><span>Preencher também ${esc(list)}</span><span class="switch"><input type="checkbox" role="switch" switch data-fill checked><span class="track" aria-hidden="true"></span></span></label>` : `<p class="wprod-h">A IA achou estes dados do produto</p>`}
             <dl>${keys.map((k) => `<div><dt>${WEB_FIELDS[k]}</dt><dd>${esc(k === "cat" ? (CCAT[f[k]] || CAT[f[k]]) : k === "value" ? money(f[k]) : f[k])}</dd></div>`).join("")}</dl>
             <button type="button" class="btn sm" data-only>${ic("check", "sm")}${withPhotos ? "Usar só os dados, sem foto" : "Usar estes dados"}</button></div>`;
       }
@@ -9158,7 +9163,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               ${r.details ? `<p class="fdet">${esc(r.details)}</p>` : ""}
               ${r.existing || r.confidence === "baixa" ? `<div class="fflag">${r.existing ? `<span class="pill warn">Parece já cadastrado: ${esc(r.existing)}</span>` : ""}${r.confidence === "baixa" ? `<span class="pill">IA pouco segura, confira</span>` : ""}</div>` : ""}
             </div></li>`).join("")}</ul>
-          ${!C.file || !house(all) || (D.roomById.get(all)?.photos || []).some((p) => p.file === C.file) ? "" : `<label class="check" style="margin-top:16px"><input type="checkbox" data-ct-in="keep"${C.keep ? " checked" : ""}> Guardar esta foto nas fotos de ${esc(roomName(all))}</label>`}`
+          ${!C.file || !house(all) || (D.roomById.get(all)?.photos || []).some((p) => p.file === C.file) ? "" : `<label class="check sw-linha" style="margin-top:16px"><span>Guardar esta foto nas fotos de ${esc(roomName(all))}</span><span class="switch"><input type="checkbox" role="switch" switch data-ct-in="keep"${C.keep ? " checked" : ""}><span class="track" aria-hidden="true"></span></span></label>`}`
           : `<p class="muted">${C.voice ? "Não achei itens no que você falou." : "Nenhum objeto encontrado. Tente uma foto mais próxima ou uma dica."}</p>`}`;
         // 1.195.0 (o dono: "tirar esse botão de dentro do catalogar itens com IA"): na revisão do Catalogar com itens, só Adicionar e abrir outro e Adicionar
         const volta = C.voice
@@ -10518,7 +10523,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       voltarInicio();
     };
     const entry = openDialog({
-      cls: "modal nfce-modal", label: "Nota fiscal (NF-e / NFC-e)",
+      // 1.205.0 (o dono, com o print da Nota fiscal: "pode aumentar a largura da tela"): a janela larga das de adicionar
+      // (PADROES.md, «Janelas largas»: até 1280 px no computador), já ao abrir: o corpo daqui é desenhado depois, sem os campos
+      // que o openDialog conta, e a janela fica com a mesma largura em todos os passos
+      cls: "modal nfce-modal larga", label: "Nota fiscal (NF-e / NFC-e)",
       html: `<div class="dlg"><div class="dlg-h"><button type="button" class="btn ghost icon nfce-voltar-h" data-nfce="voltar-passo" aria-label="Voltar" title="Voltar" hidden>${ic("back")}</button><h2>${dlgT("receipt", "Nota fiscal (NF-e / NFC-e)")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b nfce-corpo"></div></div>`,
       onClose: () => { pararQr(); pararChrome(); },
@@ -10932,7 +10940,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const jaLanc = n.lancado_gerencia && n.lancado_gerencia.resumo;
         // 1.203.0 (o dono, com o print da Conta / banco e da Categoria: "não trazer desse jeito, trazer em forma de botões mesmo,
         // igual os outros padrões"): a Conta, a Categoria e as Parcelas em botões (o pick-grid do Cômodo), não em caixa de seleção
-        const pk = (a, v, on, icone, txt) => `<button type="button" class="pk${on ? " on" : ""}" data-nfce="${a}" data-v="${esc(v)}" aria-pressed="${on}">${ic(icone, "sm")}<span>${esc(txt)}</span></button>`;
+        // 1.205.0 (o dono: "as categorias (e acho que até os bancos tem cores) porque não usar elas aqui igual fizemos nos
+        // outros apps?"; "vale para todos os APPS"): com a cor do GerencIA, o pontinho na cor no lugar do ícone e, marcado, o
+        // fundo na cor (como as listas do ResolvIA); sem cor, como antes
+        const pk = (a, v, on, icone, txt, cor = "") => {
+          const c = /^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/.test(String(cor || "")) ? cor : "";
+          return `<button type="button" class="pk${on ? " on" : ""}${c ? " pk-cor" : ""}" data-nfce="${a}" data-v="${esc(v)}" aria-pressed="${on}"${c ? ` style="--c:${c}"` : ""}>${c ? '<span class="dot" aria-hidden="true"></span>' : ic(icone, "sm")}<span>${esc(txt)}</span></button>`;
+        };
         const grade = (id, rot, botoes, vazio) => `<div class="field"><span class="lbl" id="${id}-l">${rot}</span>${botoes.length
           ? `<div class="pick-grid" role="group" aria-labelledby="${id}-l">${botoes.join("")}</div>` : `<p class="muted">${vazio}</p>`}</div>`;
         const parcBts = Array.from({ length: 12 }, (_, k) => k + 1).map((p) =>
@@ -10946,7 +10960,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <div class="nfce-ger${g.ativo ? " on" : ""}">
             <label class="nfce-ger-h" for="nfce-ger-on">
               <span class="nfce-ger-t">${ic("wallet", "sm")}<b>Lançar gasto no GerencIA</b>${jaLanc ? `<span class="nfce-tag ean">Já lançado</span>` : pagNota ? `<span class="nfce-ger-sub">${esc(pagNota)}</span>` : ""}</span>
-              <input type="checkbox" id="nfce-ger-on" class="nfce-chk"${g.ativo ? " checked" : ""}>
+              <span class="switch"><input type="checkbox" role="switch" switch id="nfce-ger-on"${g.ativo ? " checked" : ""}><span class="track" aria-hidden="true"></span></span>
             </label>
             ${jaLanc && !g.ativo ? `<p class="nfce-help">Esta nota já foi lançada no GerencIA (${esc(jaLanc)}). Ligue acima só se quiser lançar de novo.</p>` : ""}
             ${g.ativo ? `<div class="nfce-ger-body">
@@ -10958,8 +10972,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
                 <button type="button" class="btn${!g.cartao ? " on" : ""}" data-nfce="ger-forma" data-v="vista">${ic("wallet", "sm")}À vista / PIX / Débito</button>
                 <button type="button" class="btn${g.cartao ? " on" : ""}" data-nfce="ger-forma" data-v="credito">${ic("receipt", "sm")}Cartão de crédito</button>
               </div>
-              ${grade("nfce-ger-conta", "Conta / banco", contas.map((c) => pk("ger-conta", c.id, c.id === g.conta, c.cartao ? "receipt" : "wallet", `${c.nome}${c.cartao ? " (cartão)" : ""}`)), "Sem conta no GerencIA")}
-              ${grade("nfce-ger-cat", "Categoria", cats.map((c) => pk("ger-cat", c.id, c.id === g.categoria, "tag", c.nome)), "Sem categoria no GerencIA")}
+              ${grade("nfce-ger-conta", "Conta / banco", contas.map((c) => pk("ger-conta", c.id, c.id === g.conta, c.cartao ? "receipt" : "wallet", `${c.nome}${c.cartao ? " (cartão)" : ""}`, c.cor)), "Sem conta no GerencIA")}
+              ${grade("nfce-ger-cat", "Categoria", cats.map((c) => pk("ger-cat", c.id, c.id === g.categoria, "tag", c.nome, c.cor)), "Sem categoria no GerencIA")}
               ${g.cartao ? grade("nfce-ger-parc", "Parcelas", parcBts, "") : ""}
             </div>` : ""}
           </div>

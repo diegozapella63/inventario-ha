@@ -110,7 +110,7 @@ def com_custo(data, now):
             for k, (u, n) in ts.items():
                 y = tipos.setdefault(k, [0.0, 0])
                 y[0], y[1] = y[0] + u, y[1] + n
-    linhas = [[NOMES[k], usd(u), f"{round(n / 1000)} mil tokens"] for k, (u, n) in sorted(tipos.items(), key=lambda x: -x[1][0])]
+    linhas = [[f"InventarIA: {NOMES[k]}", usd(u), f"{round(n / 1000)} mil tokens"] for k, (u, n) in sorted(tipos.items(), key=lambda x: -x[1][0])]
     return v, linhas
 
 
@@ -167,7 +167,7 @@ async def body(r, p):
     await pg.locator(".uso-bar").nth(1).click()
     r.eq(" ".join((await pg.text_content(".uso-cap")).split()), f"{label(day(5, now))}: 0 pedidos.", "um dia sem uso: 0 pedidos")
     r.eq(await pg.evaluate("[...document.querySelectorAll('.uso-tipos li')].map(l => l.textContent.trim())"),
-         ["Digitalizar com IA 6", "Catalogar itens 4", "Buscar foto na internet 3", "Falar 2"], "os tipos dos 7 dias, do mais usado ao menos")
+         ["Digitalizar com IA 6", "Catalogar itens 4", "Buscar foto na internet 3", "Falar os itens 2"], "os tipos dos 7 dias, do mais usado ao menos")
     r.eq(await pg.evaluate("document.querySelector('.uso-ult').open"), False, "Últimos pedidos começa fechado")
     # 1.186.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem disso deixa ele lá no final, abaixo do
     # ultimo texto informativo"): o último do cartão, depois da nota; a seta (que gira ao abrir) e o relógio do CorrerIA
@@ -181,7 +181,7 @@ async def body(r, p):
     r.eq(await pg.evaluate("document.querySelector('.uso-ult').open"), True, "tocar num dia redesenha o cartão: os Últimos pedidos continuam abertos")
     rows = await pg.evaluate("[...document.querySelectorAll('.uso-ult li')].map(li => [li.querySelector('b').textContent, li.querySelector('span').textContent, (li.querySelector('.r-erro') || {}).textContent || '', li.querySelector('.t').textContent])")
     r.eq([x[:3] for x in rows], [["Digitalizar com IA", "OpenAI AI Task", ""], ["Catalogar itens", "OpenAI AI Task", "recusado pelo limite"],
-                                ["Buscar foto na internet", "OpenAI AI Task", "sem busca na web"], ["Falar", "OpenAI AI Task", "fora do formato"],
+                                ["Buscar foto na internet", "OpenAI AI Task", "sem busca na web"], ["Falar os itens", "OpenAI AI Task", "fora do formato"],
                                 ["Digitalizar com IA", "OpenAI AI Task", "erro"]], "últimas chamadas: o tipo, a IA pelo nome e o que deu errado")
     hm = lambda t: time.strftime("%H:%M", local(t))  # noqa: E731
     r.eq(rows[0][3], f"5,1 s · ≈ 1 mil tokens · 1 imagem · hoje {hm(now - 60)}", "tempo, tokens, imagem e hora de hoje")
@@ -217,9 +217,10 @@ async def body(r, p):
     r.eq(p["linhas"], linhas, "a lista do mês por tipo: o nome, o custo e os tokens, do mais caro ao mais barato")
     r.eq(p["jeito"], ["grid", "8px", "8px", "1px", "14px", "nowrap", "right", True, True], "cada linha: o nome à esquerda, o valor à direita sem quebrar, os tokens na largura toda")
     notas = (await help_text()).split(" | ")
-    r.eq(notas[:2], ["A lista é deste mês. O CorrerIA estima o custo.",
-                     "Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps."],
-         "a nota da lista e a do CorrerIA")
+    # 1.205.0 (o dono: "A lista é deste mês. O CorrerIA estima o custo… pode tirar isso de todos os apps"): só a do CorrerIA
+    r.eq(notas[:1], ["Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps."],
+         "sem a nota da lista; a do CorrerIA")
+    r.check(not any("deste mês" in n or "estima o custo" in n for n in notas), f"1.205.0: nenhuma nota do custo estimado ({notas})")
     r.eq(p["notas"], [["10px", "13px"]] + [["4px", "13px"]] * (nn - 1), "as notas no mesmo jeito: 10 px em cima, 13 px, 4 px entre duas")
     r.eq(p["ult"], "10px", "os Últimos pedidos com 10 px em cima")
     # 1.187.0 (o dono: «Pode colocar o mês»): com o precos_de do CorrerIA no dia, a nota diz o mês da tabela de preços
@@ -228,7 +229,7 @@ async def body(r, p):
         json.dump(data, f)
     os.replace(path + ".tmp", path)
     await panel()
-    r.eq((await help_text()).split(" | ")[0], "A lista é deste mês. O CorrerIA estima o custo com os preços de novembro de 2026.", "a nota com o mês dos preços")
+    r.check("preços de" not in await help_text(), "1.205.0: nem com o mês dos preços a nota volta")
     r.check(await pg.evaluate(OVERFLOW), "com o custo: sem rolagem para o lado")
     # o print do cartão em 390 px (o _revisao/prints/inventaria-uso-390.png sai daqui)
     await pg.set_viewport_size({"width": 390, "height": 1400})

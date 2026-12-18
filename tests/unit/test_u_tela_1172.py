@@ -112,7 +112,7 @@ class JanelasLargas1172(unittest.TestCase):
         self.assertIn("(chat|rv-quadro|sair)", f, "a Conversa, o quadro do ResolvIA e a pergunta de sair ficam como estão")
         self.assertIn('dlg.querySelectorAll(".field").length >= 2', f, "uma escolha curta, de um campo só, também")
         abre = self.js[self.js.index("function openDialog("):self.js.index("function openDialog(") + 1500]
-        self.assertLess(abre.index("dobrarCampos(dlg);"), abre.index('dlg.classList.toggle("larga", janelaLarga(dlg));'))
+        self.assertLess(abre.index("dobrarCampos(dlg);"), abre.index('dlg.classList.toggle("larga", /\\blarga\\b/.test(cls) || janelaLarga(dlg));'))
 
     def test_so_no_computador_ate_1280(self):
         i = self.css.index("dialog.modal.larga {")

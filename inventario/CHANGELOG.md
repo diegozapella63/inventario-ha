@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.205.0
+
+- **Nota fiscal**: a janela ficou larga no computador, como as outras de adicionar.
+- **Nota fiscal**: no Lançar gasto no GerencIA, a **Conta / banco** e a **Categoria** mostram a cor de cada uma, como no GerencIA; a marcada fica com o fundo na cor.
+- **Nota fiscal**, **Preencher também** e **Guardar esta foto**: a caixa de marcar virou a chave, a mesma das Configurações.
+- **Uso da IA**: cada linha do custo diz que é do InventarIA («InventarIA: Recursos dos equipamentos») e todo pedido à IA tem um nome que diz o que é, como **Anexos de itens**, **Anexos de bens** e **Leitura de NFC-e/NF-e**. As novidades e a escolha dos apps contam à parte das dos equipamentos, e ler a foto do consumível conta à parte do Digitalizar com IA.
+- **Uso da IA**: saiu a frase «A lista é deste mês. O CorrerIA estima o custo…» embaixo do custo.
+
 ## 1.204.0
 
 - **Nota fiscal**: na revisão dos itens, o **Cômodo para os itens da casa** agora é um botão por cômodo, como no resto do app. O Cômodo, os **Itens da nota** e, no Lançar gasto no GerencIA, a Conta / banco, a Categoria e as Parcelas abrem e fecham pelo título, com o **Abrir tudo** e o **Fechar tudo** no alto da janela.

@@ -387,6 +387,9 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
 .money::before { content: "R$"; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font: 500 16px/1 var(--font-c); pointer-events: none; }
 .check { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 15px; }
 .check input { width: 20px; height: 20px; accent-color: var(--ink); margin: 0; flex: none; }
+/* 1.205.0 (o dono: "essa opção de marcar não é nosso padrão, o das telas de config é nosso padrão"): o texto e a chave no fim */
+.check.sw-linha { justify-content: space-between; }
+.check.sw-linha .switch input { width: 100%; height: 100%; }
 /* 1.143.0 (o PADROES.md, «Escolhas em botões»; o dono: "colocar os botões no modelo padrão… esse jeito sem borda não fica
    bom"; "Em todo lugar"): a barra de escolhas é feita de botões com a borda, do mesmo tamanho, lado a lado; a marcada cheia
    na cor do app. Nunca a barra cinza com a escolhida em branco. */
@@ -884,6 +887,9 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
   background: var(--surface); color: var(--ink-2); font: inherit; font-size: 15px; line-height: 1.2; text-align: center; cursor: pointer; overflow-wrap: anywhere; }
 .pick-grid .pk svg { flex: none; }
 .pick-grid .pk.on { background: var(--tag); border-color: var(--tag-edge); color: var(--tag-ink); font-weight: 600; }
+/* 1.205.0: o banco e a categoria com a cor do GerencIA: o pontinho e, marcado, o fundo na cor */
+.pick-grid .pk .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--c); }
+.pick-grid .pk.pk-cor.on { background: color-mix(in srgb, var(--c) 18%, var(--surface)); border-color: var(--c); color: inherit; }
 .pick-grid .pk:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* 1.102.1 (o dono: "Agrupar por ficou ridículo, cria nos mesmos padrões dos apps"): o título pequeno com o ícone e, embaixo,
    as escolhas lado a lado, do mesmo tamanho, num controle só (como o Agrupar por do ResolvIA e do OdisseIA) */

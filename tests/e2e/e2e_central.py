@@ -17,7 +17,6 @@ SIZES["c390"] = (390, 844, True)  # o celular do dono
 PEDIDOS = []
 NOTA_CENTRAL = "Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps."
 GEMINI = "Gemini: veja o consumo e o limite no Google AI Studio, em Dashboard › Usage. O saldo fica em Billing."
-CUSTO = "A lista é deste mês. O CorrerIA estima o custo."  # 1.186.0: a nota da lista do Custo pelo CorrerIA vem antes
 NOTAS = "[...document.querySelectorAll('#p-usage .uso-nota')].flatMap(p => p.innerHTML.split('<br>')).map(l => l.replace(/<[^>]+>/g, '').trim())"
 SAIU = "O Claude pelo CorrerIA não está mais disponível. Ligue em Mais › Configurações › Integrações › CorrerIA e confira as Chaves para os apps no CorrerIA."
 # 1.188.0: embaixo da caixa de pesquisar, com o CorrerIA antigo (a de conversar pelo CorrerIA) e com o que pesquisa
@@ -126,11 +125,11 @@ async def body(r, p):
         json.dump(u, f)
     await r.open(pg, "#/config/integracoes", ".more-tabs")
     await pg.wait_for_selector(".uso-ult", timeout=10000)
-    r.eq(await pg.evaluate(NOTAS), [CUSTO, NOTA_CENTRAL], "todas pelo CorrerIA: só a nota do CorrerIA (o Gemini de antes não conta)")
+    r.eq(await pg.evaluate(NOTAS), [NOTA_CENTRAL], "todas pelo CorrerIA: só a nota do CorrerIA (o Gemini de antes não conta; 1.205.0: sem a do custo estimado)")
     r.api("PUT", "api/settings", {"ai_search": "ai_task.simulado"})
     await r.open(pg, "#/config/integracoes", ".more-tabs")
     await pg.wait_for_selector(".uso-ult", timeout=10000)
-    r.eq(await pg.evaluate(NOTAS), [CUSTO, NOTA_CENTRAL, GEMINI], "a de pesquisar pelo Home Assistant: a nota do Gemini também")
+    r.eq(await pg.evaluate(NOTAS), [NOTA_CENTRAL, GEMINI], "a de pesquisar pelo Home Assistant: a nota do Gemini também")
     r.eq(await pg.evaluate("document.querySelector('#p-usage .uso-ult').nextElementSibling"), None, "e os Últimos pedidos continuam por último")
     r.api("PUT", "api/settings", {"ai_search": ""})
     await r.open(pg, "#/config/integracoes", ".more-tabs")

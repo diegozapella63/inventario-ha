@@ -3961,13 +3961,13 @@ def ai_ler_consumivel(body: dict) -> dict:
     prompt = ai_prompt("lido", None, hint, spoken=texto, consumivel=True)
     entity = photo_entity() if anexos else chat_entity()
     if simulado(entity):
-        with AiCall("foto", "ai_task.simulado", prompt, images=len(anexos)) as call:
+        with AiCall("consumivel", "ai_task.simulado", prompt, images=len(anexos)) as call:
             time.sleep(0.6)
             res = {"items": [MOCK_LIDO]}
             call.answer(res)
         data = res
     else:
-        with AiCall("foto", entity, prompt, images=len(anexos)) as call:
+        with AiCall("consumivel", entity, prompt, images=len(anexos)) as call:
             data = (chat_com_arquivos(prompt, entity, anexos, "InventarIA: ler o consumível") if anexos
                     else ai_call_text("InventarIA: ler o consumível", prompt, entity, timeout=180))
             if data is None:
@@ -5519,10 +5519,12 @@ def news_clean(data) -> dict:
     return {"produto": " ".join(str(data.get("produto") or data.get("product") or "").split())[:200], "novidades": out[:NEWS_MAX]}
 
 
-def ai_find_news(name: str, details: str, entity: str, prompt: str | None = None, task: str = "InventarIA: novidades") -> dict:
-    """As novidades de um equipamento (ou, com outro pedido, de um app do celular), pela IA com busca na web."""
+def ai_find_news(name: str, details: str, entity: str, prompt: str | None = None, task: str = "InventarIA: novidades",
+                 kind: str = "novidades") -> dict:
+    """As novidades de um equipamento (ou, com outro pedido, de um app do celular), pela IA com busca na web. 1.205.0 (o
+    dono: "tudo que chama a IA precisa ter um nome claro do que é"): o app do celular conta à parte no Uso da IA."""
     prompt = prompt or news_prompt(name, details)
-    with AiCall("novidades", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
+    with AiCall(kind, "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
         if simulado(entity):
             time.sleep(0.4)
             data = read_json(os.environ.get("INV_MOCK_NEWS") or "", None) or MOCK_NEWS
@@ -7074,7 +7076,7 @@ def ai_apps_triage(apps: list[tuple[str, str]]) -> dict:
     for k in range(0, len(apps), TRIAGE_CHUNK):
         part = apps[k:k + TRIAGE_CHUNK]
         prompt = apps_triage_prompt(part)
-        with AiCall("triagem", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
+        with AiCall("triagem_apps", "ai_task.simulado" if simulado(entity) else entity, prompt) as call:
             if simulado(entity):
                 data = {"apps": [{"pacote": p, "nome": n or p.rsplit(".", 1)[-1].capitalize(), "conferir": not MOCK_APPS_FORA.search(p)} for p, n in part]}
                 call.answer(data)
@@ -7153,11 +7155,11 @@ def pc_news_prompt(nome: str) -> str:
 
 def ai_find_app_news(nome: str, pacote: str, entity: str) -> dict:
     if simulado(entity) and not os.environ.get("INV_MOCK_NEWS"):
-        with AiCall("novidades", "ai_task.simulado", app_news_prompt(nome, pacote)) as call:
+        with AiCall("novidades_app", "ai_task.simulado", app_news_prompt(nome, pacote)) as call:
             time.sleep(0.2)
             call.answer(MOCK_APP_NEWS)
         return news_clean(MOCK_APP_NEWS)
-    return ai_find_news(nome, "", entity, prompt=app_news_prompt(nome, pacote), task="InventarIA: novidades de app")
+    return ai_find_news(nome, "", entity, prompt=app_news_prompt(nome, pacote), task="InventarIA: novidades de app", kind="novidades_app")
 
 
 def celular_nome(s: dict) -> str:
@@ -8429,8 +8431,9 @@ def ai_ler_anexo(iid: str, file: str) -> dict:
     room = STORE.room(it.get("room"))
     prompt = anexo_prompt(it, room)
     entity = photo_entity()
+    kind = "anexo_bem" if (room or {}).get("kind") == "bens" else "anexo"  # 1.205.0: «Anexos de bens» e «Anexos de itens»
     if simulado(entity):
-        with AiCall("anexo", "ai_task.simulado", prompt, images=1) as call:
+        with AiCall(kind, "ai_task.simulado", prompt, images=1) as call:
             time.sleep(0.4)
             call.answer(MOCK_ANEXO)
         return {"sugestoes": anexo_sugestoes(MOCK_ANEXO), "entity": "ai_task.simulado", "example": True}
@@ -8438,7 +8441,7 @@ def ai_ler_anexo(iid: str, file: str) -> dict:
         raise ApiError(503, NO_API)
     with open(os.path.join(ANEXOS_DIR, file), "rb") as fh:
         dado = fh.read()
-    with AiCall("anexo", entity, prompt, images=1) as call:
+    with AiCall(kind, entity, prompt, images=1) as call:
         res = chat_com_arquivos(prompt, entity, [(dado, a["tipo"], a["nome"])], tarefa="InventarIA: ler anexo")
         if res is None:
             call.result = "formato"
