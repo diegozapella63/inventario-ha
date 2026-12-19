@@ -42,8 +42,9 @@ async def body(r, p):
     r.eq(txt(await pg.text_content("#f-usado-l")), "Cômodos onde é usado", "o campo no editor")
     ops = [txt(t) for t in await pg.locator("#f-usado .pk").all_inner_texts()]
     r.check(ops[:2] == ["Nenhum", "Todos"] and "Cozinha" in ops and "Consumíveis" not in ops and "Bens" not in ops, f"Nenhum, Todos e os cômodos da casa, sem as áreas ({ops})")
-    # 1.91.1: como nos outros apps: botões em duas colunas, com ícone, do mesmo tamanho
-    r.eq(await pg.locator("#f-usado .pk svg").count(), len(ops), "todo botão com ícone")
+    # 1.91.1: como nos outros apps: botões em duas colunas, com ícone, do mesmo tamanho; 1.209.0: o cômodo, com o pontinho da cor
+    r.eq(await pg.locator("#f-usado .pk svg, #f-usado .pk .cat-dot").count(), len(ops), "todo botão com ícone ou o pontinho da cor")
+    r.eq(await pg.locator("#f-usado .pk.pk-acc .cat-dot").count(), len(ops) - 2, "os cômodos com o pontinho da cor deles")
     cx = await pg.evaluate("[...document.querySelectorAll('#f-usado .pk')].slice(0, 4).map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.height)]; })")
     r.check(cx[0][0] == cx[2][0] and cx[1][0] == cx[3][0] and cx[0][0] != cx[1][0] and len({(w, h) for _, w, h in cx}) == 1 and cx[0][2] >= 50, f"duas colunas, do mesmo tamanho ({cx})")
     # 1.91.2: o nome de cada botão aparece dentro dele (a 1.91.1 saiu só com os ícones)

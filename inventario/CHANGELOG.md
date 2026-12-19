@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.209.0
+
+- **Cor do cômodo**: no **Novo cômodo** e no **Editar cômodo**, o campo **Cor**, com as 12 cores das categorias. Cada cômodo já vem com uma.
+- O pontinho na cor do cômodo aparece ao lado do nome na barra lateral, no Agora, em Cômodos, no alto do cômodo e na linha de cada item.
+- Ao escolher o cômodo de um item, no **Filtros** do Buscar, no Catalogar e na **Nota fiscal**, o botão do cômodo tem o pontinho e, escolhido, o fundo clarinho na cor dele. Agrupado por cômodo, o ícone de cada grupo também.
+- A cor do app continua no resto da tela. Os outros apps da família recebem a cor de cada cômodo.
+
 ## 1.208.1
 
 - **Caixas de seleção**: o nome de cada grupo de opções (por exemplo, os grupos de contas e cartões) aparece sem letras maiúsculas, no mesmo tamanho dos títulos dos campos dos outros apps.

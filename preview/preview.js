@@ -8,12 +8,14 @@
     ["utilidades", "Utilidades"], ["imoveis", "Imóveis"], ["veiculos", "Veículos"], ["outros", "Outros"]].map(([id, name]) => ({ id, name }));
   // 1.100.0: cada categoria com uma cor da paleta (o com_cores do server.py)
   const CORES = ["vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo", "lilas", "rosa", "grafite"];
-  const comCores = (cats) => {
+  const comCores = (cats, cinza = (c) => c.id === "outros" || c.id === "c-outros") => {
     const livres = CORES.slice(0, -1).filter((k) => !cats.some((c) => c.cor === k));
     let volta = 0;
-    for (const c of cats) if (!CORES.includes(c.cor)) c.cor = c.id === "outros" || c.id === "c-outros" ? "grafite" : livres.shift() || CORES[volta++ % 11];
+    for (const c of cats) if (!CORES.includes(c.cor)) c.cor = cinza(c) ? "grafite" : livres.shift() || CORES[volta++ % 11];
     return cats;
   };
+  // 1.209.0: os cômodos também (o comodos_com_cor do server.py): as áreas no Grafite
+  const comodosComCor = (rooms) => comCores(rooms, (r) => !!r.kind);
   const corDe = (body) => { if (body.cor == null || body.cor === "") return null; if (!CORES.includes(body.cor)) fail("Escolha uma cor da paleta."); return body.cor; };
   const catsOf = (d) => { if (!Array.isArray(d.cats) || !d.cats.length) d.cats = clone(DEF_CATS); return comCores(d.cats); };
   const CATS = { has: (k) => ST.data && catsOf(ST.data).some((c) => c.id === k) };
@@ -140,6 +142,7 @@
     let m;
     if (method === "GET" && path === "api/data") {
       const st = ST.settings;
+      comodosComCor(d.rooms);
       return { ...clone(d), rev: ST.rev, version: "%%V%%", user: null, features: { ai: true, share: false },
         settings: { ai_entity: st.ai_entity, ai_search: st.ai_search, ai_chat: st.ai_chat || "", voice_stt: st.voice_stt, ai: st.ai !== false, zones: st.zones === true, ha_sensors: st.ha_sensors === true, news: st.news !== false, news_every: st.news_every || 0, news_notify: st.news_notify || "", bens: st.bens !== false, itens: st.itens !== false, consumiveis: st.consumiveis === true, cons_comodo: st.cons_comodo === true, correria: st.correria === true, accent: st.accent ?? null, accent_daily: st.accent_daily ?? null, news_hora: st.news_hora || "10:00", news_aviso: st.news_aviso === true, news_para: st.news_para || [], news_apps: st.news_apps === true, anexos: st.anexos === true, graficos_ordem: st.graficos_ordem || [], graficos_ocultos: st.graficos_ocultos || [] }, correria_uso: null,
         notebook: { conectado: false, envios: {} }, // 1.180.0: sem o CorrerIA na prévia, o Mandar ao Gemini Notebook não aparece
@@ -404,9 +407,11 @@
       let code = String(body.code || name).normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 4) || "CMD";
       if (d.rooms.some((r) => r.code === code)) code = code.slice(0, 3) + "2";
       const geral = room(d, "geral");
-      const r = { id, code, name, order: geral ? geral.order - 0.5 : d.rooms.length, cover: 0, photos: [], updatedAt: now() };
+      const cor = corDe(body);
+      const r = { id, code, name, order: geral ? geral.order - 0.5 : d.rooms.length, cover: 0, photos: [], updatedAt: now(), ...(cor ? { cor } : {}) };
       d.rooms.push(r);
       d.rooms.sort((a, b) => kindRank(a) - kindRank(b) || a.order - b.order).forEach((x, i) => { x.order = i; });
+      comodosComCor(d.rooms);
       return { room: clone(r), rooms: clone(d.rooms), rev: bump() };
     }
     if (method === "POST" && path === "api/rooms/order") {
@@ -437,6 +442,7 @@
           if (d.rooms.some((x) => x.code === c && x.id !== r.id)) fail(`O código ${c} já é usado por outro cômodo.`);
           r.code = c;
         }
+        if (corDe(body)) r.cor = body.cor;
         if ("photos" in body) r.photos = clone(body.photos || []);
         if ("cover" in body) r.cover = Number.isInteger(body.cover) && body.cover < Math.max(1, r.photos.length) ? body.cover : 0;
         if (r.cover >= Math.max(1, r.photos.length)) r.cover = 0;

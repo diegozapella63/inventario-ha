@@ -106,6 +106,32 @@ class CriarComodo(ComodosCase):
         st, _, out = self.app.request("POST", "api/rooms", raw=b"name=Garagem", headers=JSON)
         self.assertEqual((st, out["error"]), (400, "Pedido inválido (JSON)."))
 
+class CorDoComodo(ComodosCase):
+    """1.209.0: a cor do cômodo no Novo cômodo, no Editar cômodo e no /api/integracao/comodos dos outros apps."""
+
+    def test_novo_com_cor_e_editar_a_cor(self):
+        r = self.novo("Garagem", cor="rosa")
+        self.assertEqual(r["cor"], "rosa")
+        out = self.app.ok("PUT", f"api/rooms/{r['id']}", {"cor": "azul"})["room"]
+        self.assertEqual((out["cor"], self.comodo(r["id"])["cor"]), ("azul", "azul"))
+
+    def test_novo_sem_cor_ganha_uma(self):
+        self.assertIn(self.novo("Despensa")["cor"], ["turquesa", "azul", "indigo", "lilas", "rosa"])
+
+    def test_cor_fora_da_paleta_recusada(self):
+        self.erro("POST", "api/rooms", {"name": "Garagem", "cor": "roxo"}, 400, "Escolha uma cor da paleta.")
+        self.erro("PUT", "api/rooms/sala", {"cor": "#fff"}, 400, "Escolha uma cor da paleta.")
+
+    def test_os_outros_apps_recebem_a_cor(self):
+        with open(self.app.path("share", "integracao.json"), encoding="utf-8") as f:
+            chave = {"Authorization": f"Bearer {json.load(f)['chave']}"}
+        r = self.novo("Garagem", cor="lilas")
+        com = {c["id"]: c for c in self.app.get("api/integracao/comodos", headers=chave)[2]["comodos"]}
+        self.assertEqual(com[r["id"]]["cor"], "lilas")
+        self.assertTrue(all(c["cor"] in ("vermelho", "coral", "laranja", "ouro", "verde", "menta", "turquesa", "azul", "indigo",
+                                         "lilas", "rosa", "grafite") for c in com.values()))
+
+
 class OrganizarComodos(ComodosCase):
     def setUp(self):
         self.app.ok("POST", "api/rooms/order", {"ids": ORDEM})

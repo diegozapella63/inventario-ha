@@ -141,6 +141,23 @@ if (JANELA) {
     return ACCENTS.map(([k]) => k).slice(0, -1).reduce((a, k) => (n(k) < n(a) ? k : a));
   };
   const pontoCat = (k) => `<span class="cat-dot" data-accent="${esc(corCat(k))}" aria-hidden="true"></span>`;
+  // 1.209.0 (o dono: "no cadastro de comodos também temos que ter o recurso de informar uma cor, igual as categorias, e essa
+  // cor deve refletir nos botões dos comodos em todos os apps"): a cor do cômodo (rooms[].cor, a conta do comodos_com_cor do
+  // server.py). As áreas (Bens, Consumíveis) ficam sem: o botão delas continua com o ícone. Como nas categorias, a cor vai só
+  // no pontinho e no botão marcado; a tela continua na cor do app
+  const corRoom = (rid) => { const r = D && D.roomById.get(rid); return r && !r.kind && ACCENTS.some(([k]) => k === r.cor) ? r.cor : ""; };
+  const pontoRoom = (rid) => { const c = corRoom(rid); return c ? `<span class="cat-dot" data-accent="${esc(c)}" aria-hidden="true"></span>` : ""; };
+  // o botão de um cômodo: com a cor, o pk-acc e o pontinho no lugar do ícone; sem, o ícone
+  const roomPk = (rid, icone = "rooms") => { const c = corRoom(rid); return c ? { cls: " pk-acc", attr: ` data-accent="${esc(c)}"`, ico: pontoRoom(rid) } : { cls: "", attr: "", ico: ic(icone, "sm") }; };
+  // a escolha de um cômodo nas janelas de alterar vários (as .chip com o rádio)
+  const chipRoom = (chip, name, r) => (corRoom(r.id) ? chip(name, r.id, pontoRoom(r.id) + esc(r.name)).replace('<label class="chip">', `<label class="chip pk-acc" data-accent="${esc(corRoom(r.id))}">`) : chip(name, r.id, esc(r.name), false, "rooms"));
+  // a cor de um cômodo novo: a menos usada (a primeira, no empate), sem o Grafite, como a de uma categoria nova
+  const corLivreRoom = () => {
+    const usadas = D.rooms.map((r) => r.cor), n = (k) => usadas.filter((u) => u === k).length;
+    return ACCENTS.map(([k]) => k).slice(0, -1).reduce((a, k) => (n(k) < n(a) ? k : a));
+  };
+  // o campo Cor (as 12 da paleta), o mesmo na categoria e no cômodo
+  const campoCor = (id, cor0) => `<div class="field"><span class="lbl" id="${id}-l">Cor</span><div class="swatches cn-cores" role="radiogroup" aria-labelledby="${id}-l">${ACCENTS.map(([k, v]) => `<label class="sw" data-accent="${k}"><input type="radio" name="cor" value="${k}"${k === cor0 ? " checked" : ""}>${SWATCH}<span>${v}</span></label>`).join("")}</div></div>`;
   const SOURCES = { foto: "Catalogado por foto", informado: "Valor informado", ia: "Leitura por IA", voz: "Cadastro por voz", manual: "Cadastro manual", correria: "Pelo CorrerIA" };
   const ORDERS = [["rel", "Mais relevantes"], ["val", "Maior valor"], ["valasc", "Menor valor"], ["az", "Nome, de A a Z"], ["new", "Mais recentes"], ["code", "Código"]];
   const PREVIEW = !!window.INV_PREVIEW;
@@ -1129,7 +1146,7 @@ function recusar(campo, win = window) {
       <div class="side-rooms"${itensOn() ? "" : " hidden"}>
         <p class="side-vazio" hidden>Nenhum cômodo com isso.</p>
         ${D.rooms.map((r) => `<a class="side-room" href="#/c/${encodeURIComponent(r.id)}" data-busca="${esc(dobra(`${r.name} ${r.code} ${D.items.filter((it) => it.room === r.id).map((it) => it.name).join(" ")}`))}"${cur.name === "room" && cur.id === r.id ? ' aria-current="page"' : ""}>
-          <span class="mt soft">${esc(r.code)}</span><span class="rn">${esc(r.name)}</span><span class="rv">${numTxt(Math.round(D.roomTotals.get(r.id) || 0))}</span></a>`).join("")}
+          <span class="mt soft">${esc(r.code)}</span><span class="rn">${pontoRoom(r.id)}${esc(r.name)}</span><span class="rv">${numTxt(Math.round(D.roomTotals.get(r.id) || 0))}</span></a>`).join("")}
         <button type="button" class="side-room" data-act="room-new">${ic("plus", "sm")}<span class="rn">Novo cômodo</span></button>
       </div>
       <div class="side-foot">${PREVIEW ? "Prévia do app do Home Assistant" : `Versão ${esc(S.version)}`}</div>`;
@@ -1411,9 +1428,9 @@ function recusar(campo, win = window) {
     // a categoria com o pontinho na cor dela (o PADROES.md: "Categorias com cor")
     else if (mode === "cons" || (mode === "bens" && isCons(it.room))) where = `${pontoCat(CCAT[it.cat] ? it.cat : "c-outros")}${esc([CCAT[it.cat] || "Outros", usadoNomes(it)].filter(Boolean).join(" · "))}`;
     else if (mode === "bens") where = `${pontoCat(CAT[it.cat] ? it.cat : "outros")}${esc(CAT[it.cat] || "Outros")}`;
-    else if (mode === "venda") where = esc([room?.name, (it.sale || {}).note].filter(Boolean).join(" · "));
+    else if (mode === "venda") where = pontoRoom(it.room) + esc([room?.name, (it.sale || {}).note].filter(Boolean).join(" · "));
     else if (mode === "gosto") where = ""; // 1.178.0: Mais › Amados: o porquê numa linha dele, embaixo (no celular, o .z some)
-    else where = hl([room?.name, zonesOn() ? it.zone : ""].filter(Boolean).join(", "), toks);
+    else where = pontoRoom(it.room) + hl([room?.name, zonesOn() ? it.zone : ""].filter(Boolean).join(", "), toks); // 1.209.0: o pontinho na cor do cômodo
     const qty = qtyClean(it.qty);
     // 1.178.0: a etiqueta do Odiei; a do Amei, onde a linha não tem o coração (os arquivados, a busca)
     const g = isCons(it.room) && mode !== "gosto" ? gostoDe(it) : null;
@@ -1472,7 +1489,7 @@ function recusar(campo, win = window) {
     const n = (D.byRoom.get(r.id) || []).length;
     return `<li><a class="rrow" href="#/c/${encodeURIComponent(r.id)}">
       <span class="mt">${esc(r.code)}</span>
-      <span class="rn">${esc(r.name)}<small>${plural(n, "item", "itens")}</small></span>
+      <span class="rn">${pontoRoom(r.id)}${esc(r.name)}<small>${plural(n, "item", "itens")}</small></span>
       <span class="rv">${moneyR(v)}</span>
       <span class="bar"><i style="width:${max > 0 ? ((v / max) * 100).toFixed(2) : 0}%"></i></span>
       <span class="pct">${pctFmt(pct(v, D.houseTotal))}</span></a></li>`;
@@ -1615,7 +1632,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `
     <section class="rhead">
       <div class="rhead-top">
-        <div class="rhead-name"><span class="mt lg">${esc(r.code)}</span><h1>${esc(r.name)}</h1>
+        <div class="rhead-name"><span class="mt lg">${esc(r.code)}</span>${pontoRoom(id)}<h1>${esc(r.name)}</h1>
           <div class="stats"><span><b>${int(list.length)}</b> ${list.length === 1 ? "item" : "itens"}</span>${zonesOn() ? `<span><b>${int(zones.size)}</b> ${zones.size === 1 ? "zona" : "zonas"}</span>` : ""}<span><b>${int(photos.length)}</b> ${photos.length === 1 ? "foto" : "fotos"}</span></div>
         </div>
         <div class="rhead-val"><div class="big">${moneyR(total)}</div><div class="small">${pctFmt(pct(total, D.houseTotal))} ${D.bensItems.length ? "da casa" : "do patrimônio"}</div></div>
@@ -1980,7 +1997,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <span class="sel-n">${ns ? plural(ns, "selecionado", "selecionados") : "Selecionar"}</span>
           <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${ns && ns === its.length ? "Nenhum" : "Todos"}</button></div>`
         : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(money(pedido))}` : ""}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
-        ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : ""); }).join("") : grupoHtml("vendas-fechados", "-", "À venda", "tag", plural(its.length, "item", "itens"), lista(its))}
+        ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : como === "comodo" ? corRoom(ls[0].room) : ""); }).join("") : grupoHtml("vendas-fechados", "-", "À venda", "tag", plural(its.length, "item", "itens"), lista(its))}
         ${sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-tirar-venda"${ns ? "" : " disabled"}>${ic("close")}Tirar da venda</button><button type="button" class="btn primary" data-act="sel-change"${ns ? "" : " disabled"}>${ic("edit")}${ns ? `Alterar ${plural(ns, "item", "itens")}` : "Alterar"}</button></div>` : ""}`
         : `<p class="muted vendas-nada">Nada à venda agora.</p>`}
       ${vendidos.length ? `<details class="news-out vendidos"${document.querySelector(".vendidos[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Vendidos (${int(vendidos.length)})</summary>
@@ -3050,7 +3067,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <div class="alto-lista">${consFiltrosHtml(filtro)}${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar", true)}</div>
       ${lista.length ? topo : `<p class="empty-line" data-slot="cons-nada">${filtro === "amei" ? "Nenhum consumível amado em uso. Os arquivados ficam em Mais › Amados." : filtro === "odiei" ? "Nenhum consumível odiado em uso." : "Nenhum consumível vence nesse período."}</p>`}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
-        `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : "")).join("")}
+        `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : como === "comodo" ? corRoom(key.slice(2)) : "")).join("")}
       ${sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-arquivar"${n ? "" : " disabled"}>${ic("archive")}Arquivar</button><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "consumível", "consumíveis")}` : "Alterar"}</button></div>` : arquivadosHtml()}
     </div>`;
   }
@@ -3117,7 +3134,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       return [`r:${it.room}`];
     };
     for (const it of list) for (const k of por(it)) if (by.has(k)) by.get(k).push(it);
-    return ordem.map(([k, nome, icone]) => ({ k, nome, icone, cor: como === "cat" ? corCat(k) : "", its: by.get(k) })).filter((g) => g.its.length);
+    return ordem.map(([k, nome, icone]) => ({ k, nome, icone, cor: como === "cat" ? corCat(k) : como === "comodo" && k.startsWith("r:") ? corRoom(k.slice(2)) : "", its: by.get(k) })).filter((g) => g.its.length);
   }
   function viewSearch(q, itens = false) { // itens (1.155.0): a tela Itens, sem o filtro do tipo
     const ord = q.ord || (q.q ? "rel" : "val");
@@ -3137,7 +3154,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${n ? `<button type="button" class="filtros-h" id="filtros-h" tabindex="-1" data-act="search-filtros" aria-expanded="${!filtrosShut}">${ic("sliders", "sm")}<span>Filtros${filtrosShut ? filtrosVal(q, TIPOS, tipo, F) : ""}</span>${ic("chev", "sm seta")}</button>
       <div class="sfilters n${n}" role="group" aria-labelledby="filtros-h"${filtrosShut ? " hidden" : ""}>
         ${TIPOS.length ? sfGrupo("search-tipo", "Tipo", TIPOS, tipo) : ""}
-        ${F.room ? sfGrupo("search-room", "Cômodo", [["", "Todos os cômodos"], ...D.rooms.map((r) => [r.id, r.name])], q.room || "") : ""}
+        ${F.room ? sfGrupo("search-room", "Cômodo", [["", "Todos os cômodos"], ...D.rooms.map((r) => [r.id, r.name])], q.room || "", "", "room") : ""}
         ${F.cats.length ? sfGrupo("search-cat", "Categoria", [["", "Todas as categorias"], ...F.cats], q.cat || "", "", true) : ""}
       </div>` : ""}
       ${buscaAgrupar(q)}
@@ -3171,11 +3188,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <div class="seg agrupar-seg" role="group" aria-labelledby="${key}-l" style="--n:3"${shut ? " hidden" : ""}>${ORDERS.map(([k, v]) => `<button type="button" data-act="busca-ordem" data-v="${k}" aria-pressed="${ord === k}">${ic(ORD_IC[k], "sm")}<span>${v}</span></button>`).join("")}</div></div>`;
   }
   const sfIcone = (input, k) => (SF_OP_IC[input] || {})[k] || (input === "search-room" ? "rooms" : "tag");
-  function sfGrupo(input, rot, ops, sel, cls = "", cores = false) {
+  function sfGrupo(input, rot, ops, sel, cls = "", cores = false) { // cores: true (a cor da categoria) ou "room" (1.209.0, a do cômodo)
     const id = `sf-${input}`;
     const bt = (k, v) => {
-      const cor = cores && k ? corCat(k) : "";
-      return `<button type="button" class="pk${k === sel ? " on" : ""}${cor ? " pk-acc" : ""}" data-sf="${esc(k)}" aria-pressed="${k === sel}"${cor ? ` data-accent="${esc(cor)}"` : ""}>${cor ? pontoCat(k) : ic(sfIcone(input, k), "sm")}<span>${esc(v)}</span></button>`;
+      const cor = !cores || !k ? "" : cores === "room" ? corRoom(k) : corCat(k);
+      return `<button type="button" class="pk${k === sel ? " on" : ""}${cor ? " pk-acc" : ""}" data-sf="${esc(k)}" aria-pressed="${k === sel}"${cor ? ` data-accent="${esc(cor)}"` : ""}>${cor ? (cores === "room" ? pontoRoom(k) : pontoCat(k)) : ic(sfIcone(input, k), "sm")}<span>${esc(v)}</span></button>`;
     };
     return `<div class="field sf-grupo"><span class="lbl sf-t" id="${id}-l">${oti(SS_IC[input] || "sliders")}${rot}</span>
       <select class="select fora${cls ? ` ${cls}` : ""}" data-input="${input}" tabindex="-1" aria-hidden="true" aria-label="${rot}">${ops.map(([k, v]) => `<option value="${esc(k)}"${k === sel ? " selected" : ""}>${esc(v)}</option>`).join("")}</select>
@@ -3335,7 +3352,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bk><div class="form">
           <div class="field" data-f="room"><span class="lbl" id="bk-l-room">Cômodo</span>
-            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-room">${chip("bk-room", KEEP, "Manter", true, "check")}${D.rooms.map((r) => chip("bk-room", r.id, esc(r.name), false, "rooms")).join("")}</div>
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-room">${chip("bk-room", KEEP, "Manter", true, "check")}${D.rooms.map((r) => chipRoom(chip, "bk-room", r)).join("")}</div>
             <p class="help" id="bk-help" hidden>Em outro cômodo, o item ganha um código novo${zOn ? " e fica sem zona, se não escolher uma" : ""}.</p></div>
           <div class="field" data-f="cat"><span class="lbl" id="bk-l-cat">Categoria</span>
             <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true, "check")}${catsCasa(...its.map((i) => i.cat)).map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v)).replace('<label class="chip">', `<label class="chip pk-acc" data-accent="${esc(corCat(k))}">`)).join("")}</div></div>
@@ -3474,7 +3491,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <div class="field" data-f="cat"><span class="lbl" id="bk-l-cat">Categoria</span>
             <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-cat">${chip("bk-cat", KEEP, "Manter", true, "check")}${CCATS.map(([k, v]) => chip("bk-cat", k, pontoCat(k) + esc(v)).replace('<label class="chip">', `<label class="chip pk-acc" data-accent="${esc(corCat(k))}">`)).join("")}</div></div>
           ${porComodo ? `<div class="field" data-f="usado"><span class="lbl" id="bk-l-usado">Cômodo onde é usado</span>
-            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-usado">${chip("bk-usado", KEEP, "Manter", true, "check")}${chip("bk-usado", "", "Nenhum", false, "close")}${D.rooms.map((r) => chip("bk-usado", r.id, esc(r.name), false, "rooms")).join("")}</div></div>` : ""}
+            <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-usado">${chip("bk-usado", KEEP, "Manter", true, "check")}${chip("bk-usado", "", "Nenhum", false, "close")}${D.rooms.map((r) => chipRoom(chip, "bk-usado", r)).join("")}</div></div>` : ""}
           ${semDur < its.length ? `<div class="field" data-f="dur"><span class="lbl" id="bk-l-dur">Duração estimada</span>
             <p class="help">Dias a mais ou a menos na de cada um; o Dura até anda junto.${semDur ? ` ${semDur === 1 ? "Um sem duração fica como está." : `${int(semDur)} sem duração ficam como estão.`}` : ""}</p>
             <div class="chips passos" role="radiogroup" aria-labelledby="bk-l-dur">${chip("bk-dur", KEEP, "Manter", true, "check")}${DIAS_LOTE.map((d) => chip("bk-dur", d, diasRotulo(d), false, d > 0 ? "plus" : "minus")).join("")}</div>
@@ -3651,7 +3668,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const rows = D.rooms.map((r, i) => {
       const n = (D.byRoom.get(r.id) || []).length, nph = (r.photos || []).length;
       const id = esc(r.id), name = esc(r.name);
-      const body = `<span class="ib"><span class="nm">${name}</span><span class="meta"><span class="mt soft">${esc(r.code)}</span><span class="rc">${plural(n, "item", "itens")}, ${plural(nph, "foto", "fotos")}</span></span></span>`;
+      const body = `<span class="ib"><span class="nm">${pontoRoom(r.id)}${name}</span><span class="meta"><span class="mt soft">${esc(r.code)}</span><span class="rc">${plural(n, "item", "itens")}, ${plural(nph, "foto", "fotos")}</span></span></span>`;
       // 1.132.0: a alça (arrastar e soltar, `alca`/`arrastar`); o toque no resto da linha abre o cômodo
       return `<li data-ordem="${i}" data-id="${id}" data-busca="${esc(`${r.name} ${r.code}`)}"><div class="irow croom" data-room-row="${id}">
         <a class="croom-a" href="#/c/${encodeURIComponent(r.id)}">${roomThumb(r)}${body}<span class="iv"><span class="val">${moneyR(D.roomTotals.get(r.id) || 0)}</span></span></a>
@@ -3896,7 +3913,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const top = c.valued.slice(0, 10);
     return [
       c.rooms.length ? parte("rooms", "rooms", "Cômodos", (c.rooms.length > 1 ? lead(c.half === 1 ? `${esc(c.rooms[0].r.name)} tem ${pctTxt(c.rooms[0].v, T)} ${of}.` : `${int(c.half)} cômodos somam metade ${of}.`) : "")
-        + hbars(c.rooms.map((x) => ({ href: `#/c/${encodeURIComponent(x.r.id)}`, tag: `<span class="mt soft">${esc(x.r.code)}</span>`, name: x.r.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))) : "",
+        + hbars(c.rooms.map((x) => ({ href: `#/c/${encodeURIComponent(x.r.id)}`, tag: `<span class="mt soft">${esc(x.r.code)}</span>`, cor: corRoom(x.r.id), name: x.r.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))) : "",
       c.cats.length ? parte("cats", "grid", "Categorias", (c.cats.length > 1 ? lead(`${esc(c.cats[0].name)} vale ${pctTxt(c.cats[0].v, T)} do total.`) : "")
         + hbars(c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, cor: corCat(x.k), name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))) : "",
       top.length ? parte("top", "gem", "Itens mais valiosos", (c.items.length >= 10 ? lead(`Os 10 itens mais caros somam ${pctTxt(c.top10, T)} ${of}.`) : "")
@@ -6108,7 +6125,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           ${escolhe ? `<div class="field"><span class="lbl" id="cn-tipo-l">Tipo</span><div class="seg cn-tipo" role="group" aria-labelledby="cn-tipo-l">${tipoBtns()}</div></div>` : ""}
           <div class="field"><label for="cn-name">Nome</label><textarea id="cn-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60" placeholder="${cons ? "Ex.: Piscina" : "Ex.: Ferramentas"}" autocomplete="off"${fixa ? " disabled" : ""}>${esc(old)}</textarea>
             ${fixa ? `<p class="help">As novidades e os recursos usam esta categoria: o nome não muda.</p>` : ""}</div>
-          <div class="field"><span class="lbl" id="cn-cor-l">Cor</span><div class="swatches cn-cores" role="radiogroup" aria-labelledby="cn-cor-l">${ACCENTS.map(([k, v]) => `<label class="sw" data-accent="${k}"><input type="radio" name="cor" value="${k}"${k === cor0 ? " checked" : ""}>${SWATCH}<span>${v}</span></label>`).join("")}</div></div>
+          ${campoCor("cn-cor", cor0)}
           <div class="formerr" data-err hidden></div>
         </div></form>
         <div class="dlg-f ${id && !fixa && !outros ? "pe-apagar" : id ? "so-salvar" : "dois-pe"}">${id && !fixa && !outros ? `<button class="btn danger so-ic" data-del aria-label="Apagar" title="Apagar">${ic("trash")}</button>` : ""}${id ? "" : `<button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button>`}<button class="btn primary" data-ok>${ic(id ? "check" : "plus")}${id ? "Salvar" : "Adicionar"}</button></div></div>`,
@@ -8249,7 +8266,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const rid = from.room || (room && (D.roomById.has(room) || room === BENS_NEW || room === CONS_NEW) ? room : itensOn() ? lastRoom() : bensOn() ? bensId() : consId());
     if (!rid) { toast("Crie um cômodo antes de adicionar itens."); openRoomNew(); return; }
     const usadoBotoes = () => {
-      const bt = (v, icone, nome, on) => `<button type="button" class="pk${on ? " on" : ""}" data-usado="${esc(v)}" aria-pressed="${on}">${ic(icone, "sm")}<span>${esc(nome)}</span></button>`;
+      const bt = (v, icone, nome, on) => { const p = icone === "rooms" ? roomPk(v) : { cls: "", attr: "", ico: ic(icone, "sm") }; return `<button type="button" class="pk${on ? " on" : ""}${p.cls}" data-usado="${esc(v)}" aria-pressed="${on}"${p.attr}>${p.ico}<span>${esc(nome)}</span></button>`; };
       return bt("", "close", "Nenhum", !F.usedIn.length) + (D.rooms.length > 1 ? bt("*", "home", "Todos", D.rooms.every((r) => F.usedIn.includes(r.id))) : "")
         + D.rooms.map((r) => bt(r.id, "rooms", r.name, F.usedIn.includes(r.id))).join("");
     };
@@ -8310,12 +8327,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // 1.97.0 (o dono: "faz as opções de cômodo e categoria igual os outros apps, direto na tela"): um botão por opção, em duas
     // colunas, como o Cômodos onde é usado. A caixa de seleção continua no formulário (quem guarda o valor é ela), fora da vista.
     const escolhas = (sel, qual) => [...sel.options].filter((o) => o.value).map((o) => {
-      const icone = qual === "cat" ? "" : o.value === BENS_NEW || (D.bens && o.value === D.bens.id) ? "gem" : o.value === CONS_NEW || (D.cons && o.value === D.cons.id) ? "drop" : "rooms";
+      const area = o.value === BENS_NEW || (D.bens && o.value === D.bens.id) ? "gem" : o.value === CONS_NEW || (D.cons && o.value === D.cons.id) ? "drop" : "";
+      // 1.209.0: o cômodo também, com a cor dele (corRoom); a área Bens e a Consumíveis, com o ícone
+      const cor = qual === "cat" ? corCat(o.value) : area ? "" : corRoom(o.value), icone = cor ? "" : area || "rooms";
       const on = o.value === sel.value;
       // 1.206.0 (o dono: "em alguns apps mesmo com cores, o botão fica sempre na cor do tema"): a categoria marcada no fundo da
       // cor dela (data-accent no botão dá o --a da categoria), como as listas do ResolvIA; o resto da tela, na cor do app
-      const acc = icone ? "" : ` data-accent="${esc(corCat(o.value))}"`;
-      return `<button type="button" class="pk${on ? " on" : ""}${icone ? "" : " pk-acc"}" data-escolha="${qual}" data-v="${esc(o.value)}" aria-pressed="${on}"${acc}>${icone ? ic(icone, "sm") : pontoCat(o.value)}<span>${esc(o.textContent)}</span></button>`;
+      const acc = icone ? "" : ` data-accent="${esc(cor)}"`;
+      return `<button type="button" class="pk${on ? " on" : ""}${icone ? "" : " pk-acc"}" data-escolha="${qual}" data-v="${esc(o.value)}" aria-pressed="${on}"${acc}>${icone ? ic(icone, "sm") : qual === "cat" ? pontoCat(o.value) : pontoRoom(o.value)}<span>${esc(o.textContent)}</span></button>`;
     }).join("");
     const pintaEscolhas = () => { for (const q of ["room", "cat"]) { const g = $(`#f-${q}-g`, form); if (g && form[q]) g.innerHTML = escolhas(form[q], q); } };
     const roomField = `<div class="field"><span class="lbl" id="f-room-l">Cômodo</span><select id="f-room" class="select fora" name="room" tabindex="-1" aria-hidden="true" aria-label="Cômodo">${roomOptions(F.room)}</select><div class="pick-grid" id="f-room-g" role="group" aria-labelledby="f-room-l"></div></div>`;
@@ -9196,7 +9215,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const roomField = (sel, first, need = false) => `<div class="field"><span class="lbl" id="c-room-l">Cômodo</span>
       <select id="c-room" class="select fora${need ? " need" : ""}" data-ct-in="room" tabindex="-1" aria-hidden="true" aria-label="Cômodo">${roomOpts(sel, first)}</select>
       <div class="pick-grid" role="group" aria-labelledby="c-room-l">${[...(first && first[0] !== "" || (first && first[1] === "A IA escolhe") ? [[first[0], first[1], first[0] === "*" ? "layers" : "spark"]] : []), ...D.rooms.map((r) => [r.id, r.name, "rooms"])]
-        .map(([v, t, i]) => `<button type="button" class="pk${v === sel ? " on" : ""}" data-ct-pick="${esc(v)}" aria-pressed="${v === sel}">${ic(i, "sm")}<span>${esc(t)}</span></button>`).join("")}</div></div>`;
+        .map(([v, t, i]) => { const p = i === "rooms" ? roomPk(v) : { cls: "", attr: "", ico: ic(i, "sm") }; return `<button type="button" class="pk${v === sel ? " on" : ""}${p.cls}" data-ct-pick="${esc(v)}" aria-pressed="${v === sel}"${p.attr}>${p.ico}<span>${esc(t)}</span></button>`; }).join("")}</div></div>`;
     // na revisão, o cômodo de todos (com "Cada item no seu" quando a IA pôs em cômodos diferentes)
     const shared = () => { const set = new Set(C.results.map((r) => r.room || "")); return set.size === 1 ? [...set][0] : "*"; };
     const reviewRoom = () => {
@@ -9562,6 +9581,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <div class="field"><label for="rn-name">Nome</label><textarea id="rn-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60" placeholder="Ex.: Garagem" autocomplete="off"></textarea></div>
           <div class="field"><label for="rn-code">Código</label><input id="rn-code" class="input" name="code" maxlength="4" style="text-transform:uppercase;max-width:140px" autocomplete="off">
             <p class="help">De 1 a 4 letras. Vira o começo do código dos itens, como GAR-001.</p></div>
+          ${campoCor("rn-cor", corLivreRoom())}
           <div class="formerr" data-err hidden></div>
         </div></form>
         <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
@@ -9578,11 +9598,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const err = $("[data-err]", entry.dlg);
       if (!name) { err.hidden = false; err.textContent = "Dê um nome ao cômodo."; recusar(form.name); return; }
       try {
-        const res = await API.post("api/rooms", { name, code: form.code.value.trim() || suggestCode(name) });
+        const cor = (form.querySelector("input[name=cor]:checked") || {}).value || "";
+        const res = await API.post("api/rooms", { name, code: form.code.value.trim() || suggestCode(name), ...(cor ? { cor } : {}) });
         setRev(res.rev); S.rooms = res.rooms; derive();
         if (outro) {
           refreshAll();
           form.name.value = ""; form.code.value = ""; touched = false; err.hidden = true;
+          const livre = form.querySelector(`input[name=cor][value="${corLivreRoom()}"]`); // o próximo com a próxima cor livre
+          if (livre) livre.checked = true;
           janelaAdicionou(res.room.name, res.room.id);
           toast("Adicionado. Pode adicionar o próximo.");
           return;
@@ -9597,7 +9620,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   function openRoomEdit(id) {
     const r = D.roomById.get(id);
     if (!r) return;
-    const R = { name: r.name, code: r.code, photos: (r.photos || []).map((p) => ({ ...p })), cover: r.cover || 0, dirty: false, uploading: 0 };
+    const R = { name: r.name, code: r.code, cor: corRoom(id), photos: (r.photos || []).map((p) => ({ ...p })), cover: r.cover || 0, dirty: false, uploading: 0 };
     const count = (D.byRoom.get(id) || []).length;
     const entry = openDialog({
       cls: "modal", label: "Editar cômodo",
@@ -9610,6 +9633,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <div class="field"><label for="re-code">Código</label><input id="re-code" class="input" name="code" maxlength="4" value="${esc(R.code)}" style="text-transform:uppercase"></div>
             <div class="re-fotos">${CAMERA ? `<button type="button" class="btn" data-re="camera">${ic("camera")}Tirar foto</button>` : ""}<button type="button" class="btn" data-re="upload">${ic(COARSE ? "image" : "upload")}Escolher fotos</button></div>
           </div>
+          ${campoCor("re-cor", R.cor)}
           <div class="field"><span class="lbl">Fotos do cômodo</span><div data-slot="rphotos"></div></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
@@ -9650,7 +9674,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (!R.name.trim()) { err.hidden = false; err.textContent = "Dê um nome ao cômodo."; recusar($("#re-name", dlg)); return; }
       if (R.uploading) { toast("Espere as fotos terminarem de enviar."); return; }
       try {
-        const res = await API.put(`api/rooms/${encodeURIComponent(id)}`, { name: R.name.trim(), code: R.code.trim().toUpperCase(), photos: R.photos, cover: R.cover });
+        const res = await API.put(`api/rooms/${encodeURIComponent(id)}`, { name: R.name.trim(), code: R.code.trim().toUpperCase(), ...(R.cor ? { cor: R.cor } : {}), photos: R.photos, cover: R.cover });
         setRev(res.rev); upsertRoom(res.room); derive(); R.dirty = false;
         requestClose(entry, { force: true }); refreshAll(); toast("Cômodo salvo");
       } catch (e) { err.hidden = false; err.textContent = e.message; }
@@ -11038,7 +11062,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
              modelo padrão de selecionar os comodos e os comodos em vários botões igual o resto do app"): o Cômodo em botões (o
              pick-grid do Catalogar) e ele e os Itens da nota fecham pelo título, com o Abrir tudo e o Fechar tudo no alto */
           nIt > 0 ? `<div class="field nfce-comodo"><span class="lbl" id="nfce-room-l">Cômodo para os itens da casa</span>${st.comodos.length
-            ? `<div class="pick-grid" role="group" aria-labelledby="nfce-room-l">${st.comodos.map((c) => `<button type="button" class="pk${c.id === st.room ? " on" : ""}" data-nfce="room" data-v="${esc(c.id)}" aria-pressed="${c.id === st.room}">${ic("rooms", "sm")}<span>${esc(c.name)}</span></button>`).join("")}</div>`
+            ? `<div class="pick-grid" role="group" aria-labelledby="nfce-room-l">${st.comodos.map((c) => { const p = roomPk(c.id); return `<button type="button" class="pk${c.id === st.room ? " on" : ""}${p.cls}" data-nfce="room" data-v="${esc(c.id)}" aria-pressed="${c.id === st.room}"${p.attr}>${p.ico}<span>${esc(c.name)}</span></button>`; }).join("")}</div>`
             : '<p class="muted">Nenhum cômodo</p>'}</div>` : ""}
           <div class="field dobravel nfce-itens"><span class="lbl">${oti("package")}Itens da nota</span>
           <div class="nfce-barra">

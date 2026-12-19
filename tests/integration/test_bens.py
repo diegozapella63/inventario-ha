@@ -26,7 +26,7 @@ class Bens(ServerCase):
 
         st, _, out = self.app.get("api/integracao/comodos", headers=self.chave())
         self.assertEqual(st, 200)
-        self.assertEqual(out["comodos"][-1], {"id": "bens", "nome": "Bens", "codigo": "BEN", "itens": 1, "tipo": "bens"},
+        self.assertEqual(out["comodos"][-1], {"id": "bens", "nome": "Bens", "codigo": "BEN", "itens": 1, "tipo": "bens", "cor": "grafite"},
                          "os outros apps veem Bens ao lado dos cômodos")
         self.assertNotIn("tipo", out["comodos"][0], "os cômodos continuam como antes")
         st, _, out = self.app.get("api/integracao/itens", headers=self.chave())

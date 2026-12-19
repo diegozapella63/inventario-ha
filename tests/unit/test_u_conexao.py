@@ -226,8 +226,8 @@ class IntegracaoComodos(UnitBase):
     def test_cada_comodo_tem_id_nome_codigo_e_itens(self):
         out = self.comodos()
         self.assertEqual(out["versao"], S.VERSION)
-        self.assertEqual([set(c) for c in out["comodos"]], [{"id", "nome", "codigo", "itens"}] * 6)
-        self.assertEqual(out["comodos"][1], {"id": "cozinha", "nome": "Cozinha", "codigo": "COZ", "itens": 7})
+        self.assertEqual([set(c) for c in out["comodos"]], [{"id", "nome", "codigo", "itens", "cor"}] * 6)  # 1.209.0: a cor
+        self.assertEqual(out["comodos"][1], {"id": "cozinha", "nome": "Cozinha", "codigo": "COZ", "itens": 7, "cor": "coral"})
 
     def test_conta_os_itens_de_cada_comodo(self):
         conta = {c["id"]: c["itens"] for c in self.comodos()["comodos"]}
@@ -240,11 +240,12 @@ class IntegracaoComodos(UnitBase):
     def test_comodo_novo_aparece_com_zero_itens(self):
         r = self.store.create_room({"name": "Garagem", "code": "GAR"})
         ultimo = self.comodos()["comodos"][-1]
-        self.assertEqual(ultimo, {"id": r["id"], "nome": "Garagem", "codigo": "GAR", "itens": 0})
+        self.assertEqual(ultimo, {"id": r["id"], "nome": "Garagem", "codigo": "GAR", "itens": 0, "cor": "turquesa"})
 
     def test_comodo_sem_nome_usa_o_id_e_sem_codigo_fica_vazio(self):
         self.store.data["rooms"].append({"id": "sotao", "order": 99})
-        self.assertEqual(self.comodos()["comodos"][-1], {"id": "sotao", "nome": "sotao", "codigo": "", "itens": 0})
+        # sem cor gravada (fora do comodos_com_cor), o Grafite
+        self.assertEqual(self.comodos()["comodos"][-1], {"id": "sotao", "nome": "sotao", "codigo": "", "itens": 0, "cor": "grafite"})
 
     def test_item_excluido_sai_da_contagem(self):
         self.store.delete_item("var-001")

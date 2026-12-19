@@ -237,7 +237,7 @@ class Seguranca(unittest.TestCase):
         key = {"Authorization": f"Bearer {info['chave']}", "X-App": "ResolvIA"}
         st, _, out = self.app.get("api/integracao/comodos", headers=key)
         self.assertEqual(st, 200)
-        self.assertEqual(out["comodos"][0], {"id": "sala", "nome": "Sala de estar", "codigo": "SAL", "itens": 12})
+        self.assertEqual(out["comodos"][0], {"id": "sala", "nome": "Sala de estar", "codigo": "SAL", "itens": 12, "cor": "vermelho"})
         st, _, out = self.app.get("api/integracao/itens", headers=key)
         self.assertEqual((st, len(out["itens"])), (200, 38))
         sofa = next(i for i in out["itens"] if i["id"] == "sal-001")

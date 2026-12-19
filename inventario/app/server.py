@@ -296,22 +296,30 @@ def default_cats() -> list[dict]:
     return com_cores([{"id": k, "name": v} for k, v in CATS.items()])
 
 
-def com_cores(cats: list[dict]) -> list[dict]:
+def com_cores(cats: list[dict], cinza=lambda c: c["id"] in ("outros", CONS_OUTROS)) -> list[dict]:
     """1.100.0: toda categoria tem uma cor da paleta. A que não tem ganha a primeira que nenhuma outra usa, na ordem (sem
-    o Grafite, que é o de Outros); acabadas, a paleta recomeça. A conta é sempre a mesma para a mesma lista."""
+    o Grafite, que é o de Outros); acabadas, a paleta recomeça. A conta é sempre a mesma para a mesma lista.
+    1.209.0: os cômodos também (comodos_com_cor); `cinza` diz quem fica no Grafite."""
     usadas = {c.get("cor") for c in cats if c.get("cor") in CORES}
     livres = [k for k in CORES[:-1] if k not in usadas]
     volta = 0
     for c in cats:
         if c.get("cor") in CORES:
             continue
-        if c["id"] in ("outros", CONS_OUTROS):
+        if cinza(c):
             c["cor"] = "grafite"
         elif livres:
             c["cor"] = livres.pop(0)
         else:
             c["cor"], volta = CORES[volta % (len(CORES) - 1)], volta + 1
     return cats
+
+
+def comodos_com_cor(rooms: list[dict]) -> list[dict]:
+    """1.209.0 (o dono: "no cadastro de comodos também temos que ter o recurso de informar uma cor, igual as categorias"):
+    todo cômodo tem uma cor da paleta, com a conta das categorias (com_cores), na ordem da lista. As áreas (Bens,
+    Consumíveis) ficam no Grafite, como Outros. Muda a lista no lugar: a cor dada fica gravada."""
+    return com_cores([r for r in rooms if isinstance(r, dict) and r.get("id") is not None], cinza=lambda r: bool(r.get("kind")))
 
 
 def clean_cats(raw) -> list[dict] | None:
@@ -697,6 +705,14 @@ class Store:
         self.data.setdefault("rev", 1)
         self.data.setdefault("rooms", [])
         self.data.setdefault("items", [])
+        # 1.209.0: um inventário de antes ganha as cores dos cômodos, gravadas já (sem mudar a revisão): o arquivo fica igual
+        # ao que o app mostra, exporta e põe no backup
+        if isinstance(self.data["rooms"], list) and any(isinstance(r, dict) and r.get("id") is not None and r.get("cor") not in CORES for r in self.data["rooms"]):
+            comodos_com_cor(self.data["rooms"])
+            try:
+                write_json_atomic(DATA_FILE, self.data)
+            except OSError:
+                log.warning("As cores dos cômodos ficam para a próxima vez que o inventário for gravado")
         try:
             self.settings = read_json(SETTINGS_FILE, {}) or {}
             if not isinstance(self.settings, dict):
@@ -1764,13 +1780,14 @@ class Store:
                 rid = f"{slug(name)}-{n}"
                 n += 1
             code_in = text(body.get("code"), 4, "código") or name
+            cor = self._cor(body)  # 1.209.0: sem cor no pedido, a primeira livre (comodos_com_cor, no _normalize_order)
             geral = self.room("geral")
             house = [r.get("order", 0) for r in self.data["rooms"] if not r.get("kind")]
             room = {
                 "id": rid, "code": self._unique_code(code_in), "name": name,
                 # novos cômodos entram no fim da lista, antes de "Geral" (e a área Bens fica sempre depois de todos)
                 "order": (geral.get("order", 0) - 0.5) if geral else max(house or [0]) + 1,
-                "cover": 0, "photos": [], "updatedAt": now_iso(),
+                "cover": 0, "photos": [], "updatedAt": now_iso(), **({"cor": cor} if cor else {}),
             }
             self.data["rooms"].append(room)
             self._normalize_order()
@@ -1792,6 +1809,8 @@ class Store:
                 if code != room["code"] and any(r["code"] == code for r in self.data["rooms"] if r["id"] != rid):
                     raise ApiError(400, f"O código {code} já é usado por outro cômodo.")
                 upd["code"] = code
+            if self._cor(body):  # 1.209.0: a cor do cômodo (uma das 12 da paleta)
+                upd["cor"] = body["cor"]
             if "photos" in body:
                 photos = []
                 for p in body["photos"] or []:
@@ -1841,6 +1860,7 @@ class Store:
         rooms.sort(key=lambda r: (AREAS.index(r.get("kind")) + 1 if r.get("kind") in AREAS else 0, r.get("order", 0)))
         for n, r in enumerate(rooms):
             r["order"] = n
+        comodos_com_cor(rooms)  # 1.209.0: o cômodo novo, o restaurado ou o importado sem cor ganha uma
 
     def delete_room(self, rid):
         with self.lock:
@@ -10597,8 +10617,10 @@ def r_integracao_comodos(h, query):
         conta = {}
         for it in items:
             conta[it.get("room")] = conta.get(it.get("room"), 0) + 1
+        # 1.209.0: a `cor` de cada um (uma das 12 da paleta; a área Bens, Grafite), para os botões dos outros apps
         out = [{"id": r["id"], "nome": r.get("name") or r["id"], "codigo": r.get("code") or "", "itens": conta.get(r["id"], 0),
-                **({"tipo": "bens"} if r.get("kind") == "bens" else {})} for r in rooms]  # Bens: o que fica fora de casa
+                **({"tipo": "bens"} if r.get("kind") == "bens" else {}),
+                "cor": r.get("cor") if r.get("cor") in CORES else "grafite"} for r in rooms]  # Bens: o que fica fora de casa
     h.send_json({"versao": VERSION, "comodos": out})
 
 

@@ -50,6 +50,7 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_fotos_comodo` | fotos do cômodo: adicionar, legenda, capa, subir, tirar; os itens de cada foto no visualizador |
 | `e2e_organizar` | a alça sempre na lista (sem o Organizar), ordem gravada, as setas na alça, Início, barra lateral, relatório e outro aparelho |
 | `e2e_comodos_lista` | Mais › Cômodos: o Procurar (nome e código; a alça some), o lápis abre o Editar cômodo sem sair da lista, a linha abre o cômodo (sem o Editar cômodo no alto), arrastar grava a ordem, 320 px e computador |
+| `e2e_comodos_cor` | 1.209.0: a Cor no Novo cômodo e no Editar cômodo; o pontinho na cor do cômodo em Cômodos, no alto do cômodo, na linha do item e na barra lateral; o botão do cômodo no Novo item e no Filtros pela régua contra o da categoria, o fundo marcado na cor e a cor do app igual, 390 e 1280 px, claro e escuro |
 | `e2e_bens_selecionar` | Bens › Selecionar: a linha da contagem, o Alterar com o Tipo e a Garantia até (Em 1 ano, Outra data no mês do app, Sem garantia), o Desfazer, o Todos, segurar o dedo, sem a Garantia ligada só o Tipo |
 | `e2e_zonas` | zonas ligadas do começo ao fim: sugestões, a última zona do cômodo, subtotais, relatório, desligar |
 | `e2e_desfazer` | Desfazer em excluir, mover, foto e dados da internet; avisos empilhados e com janela aberta |
