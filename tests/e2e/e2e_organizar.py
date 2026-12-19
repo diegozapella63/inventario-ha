@@ -59,7 +59,8 @@ async def body(r, p):
     r.eq(names, [NAMES[k] for k in want], "a lista na ordem nova")
     await pg.click('.tabbar [data-tab="home"]')
     await pg.wait_for_selector(".tag")
-    home = await pg.evaluate("[...document.querySelector('.sec .rows').querySelectorAll('.rrow .rn')].map(e => e.firstChild.textContent.trim())")
+    # 1.209.0: o nome vem depois do pontinho na cor do cômodo (o primeiro texto do .rn, sem o «N itens» do <small>)
+    home = await pg.evaluate("[...document.querySelector('.sec .rows').querySelectorAll('.rrow .rn')].map(e => [...e.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()).textContent.trim())")
     r.eq(home, [NAMES[k] for k in want], "Início: os cômodos na ordem nova")
 
     # -- vale para o relatório, a busca e o cadastro

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.210.1
+
+- **Buscar**: nos Filtros, um botão com o nome em duas linhas (como «Todos os cômodos» num celular) fica da mesma altura que os outros.
+
 ## 1.210.0
 
 - **Cor das pessoas**: em **Quem recebe** (Novidades e Conferir recalls), cada pessoa aparece na cor que tem na CronologIA, com o pontinho no botão e, escolhida, o fundo clarinho nessa cor. Quem não está na CronologIA fica como antes.

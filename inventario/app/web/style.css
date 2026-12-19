@@ -993,7 +993,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .sfilters:has(> .sf-grupo) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .sf-grupo .sf-t { display: flex; align-items: center; gap: 8px; } /* 1.208.0: o ícone de 18 px na cor do app (o .ot-ic), 8 px até o nome */
 .sf-pick { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.sf-pick .pk { min-height: 44px; }
+.sf-pick .pk { min-height: 44px; padding-top: 4px; padding-bottom: 4px; line-height: 1.15; } /* 1.210.1: o nome em duas linhas (o «Todos os cômodos» num celular) cabe nos 44 px, como os de uma linha: a fileira não cresce (o semcorte.js: «na altura de antes») */
 .sfilters.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 560px) { .sfilters, .sfilters.n4 { grid-template-columns: 1fr 1fr; } .sfilters.n3 .ord { grid-column: span 2; } }
 @media (max-width: 384px) { .sfilters .select { padding-left: 8px; padding-right: 22px; background-position: right 4px center; background-size: 16px; } }

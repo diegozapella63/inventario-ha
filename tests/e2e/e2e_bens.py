@@ -148,7 +148,9 @@ async def body(r, p):
       [...g.querySelectorAll('.pk')].map(b => b.querySelector('.cat-dot') ? 'cor:' + b.dataset.accent : (b.querySelector('use') || {getAttribute: () => ''}).getAttribute('href'))])""")
     tipos = dict(ics)
     r.eq(tipos["search-tipo"], ["#i-layers", "#i-rooms", "#i-home", "#i-car", "#i-gem"], "o Tipo: o ícone de cada tipo")
-    r.check(tipos["search-room"][0] == "#i-layers" and set(tipos["search-room"][1:]) == {"#i-rooms"}, f"o Cômodo: o de todos e o do cômodo ({tipos['search-room']})")
+    # 1.209.0: cada cômodo com o pontinho na cor dele (como a categoria); o de todos com o ícone
+    r.check(tipos["search-room"][0] == "#i-layers" and len(tipos["search-room"]) > 1 and all(x.startswith("cor:") for x in tipos["search-room"][1:]),
+            f"o Cômodo: o de todos com o ícone e cada cômodo com o pontinho na cor dele ({tipos['search-room']})")
     r.eq(await pg.evaluate("[...document.querySelectorAll('.ordenar [data-act=busca-ordem] use')].map(u => u.getAttribute('href'))"),
          ["#i-star", "#i-down", "#i-up", "#i-sort", "#i-clock", "#i-tag"], "o Ordenar por (1.207.0, fora dos Filtros): o ícone de cada ordem")
     r.check(tipos["search-cat"][0] == "#i-layers" and all(x.startswith("cor:") and len(x) > 4 for x in tipos["search-cat"][1:]), f"a Categoria: o pontinho na cor de cada uma ({tipos['search-cat']})")
