@@ -55,6 +55,9 @@ GRUPOS = [
         "economia-ha/economia/pagina/semcorte.js", "correria-ha/correria/app/www/semcorte.js", "odisseia/odisseia/app/www/semcorte.js", *_src("semcorte.js")]),
     ("o título do cartão que fecha fica no lugar (o sem pular)", ["economia-ha/economia/pagina/sempular.js", *_src("sempular.js", ("resolvia-ha", "memoria-ha"))]),
     ("a cor das pessoas e pets da CronologIA (o pessoas do integracao.json, no Node)", _lib("cor-pessoas.js")),
+    ("a cor das pessoas e pets da CronologIA (o pessoas do integracao.json, no Python)", [
+        "inventario-ha/inventario/app/pessoas_cor.py", "odisseia/odisseia/app/pessoas_cor.py", "gerencia-ha/gerencia/app/pessoas_cor.py",
+        "economia-ha/economia/app/pessoas_cor.py", "correria-ha/correria/app/pessoas_cor.py"]),
     ("a tela numa aba nova (o botão do meio do mouse)", [
         "gerencia-ha/gerencia/app/www/abanova.js", "inventario-ha/inventario/app/web/abanova.js",
         "economia-ha/economia/pagina/abanova.js", "correria-ha/correria/app/www/abanova.js", "odisseia/odisseia/app/www/abanova.js", *_src("abanova.js")]),
