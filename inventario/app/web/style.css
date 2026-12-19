@@ -931,7 +931,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .pick-grid .pk.pk-cor.on { background: color-mix(in srgb, var(--c) 18%, var(--surface)); border-color: var(--c); color: inherit; }
 /* 1.206.0 (o dono: "em alguns apps mesmo com cores, o botão fica sempre na cor do tema"): a categoria marcada no fundo da cor
    dela (o data-accent no botão dá o --a da categoria); o tema continua no resto */
-.pick-grid .pk.pk-acc.on, .chip.pk-acc:has(input:checked) { background: color-mix(in srgb, var(--a) 18%, var(--surface)); border-color: var(--a-edge); color: var(--ink); }
+.pick-grid .pk.pk-acc.on, .chip.pk-acc:has(input:checked), .quem-p.pk-acc.on { background: color-mix(in srgb, var(--a) 18%, var(--surface)); border-color: var(--a-edge); color: var(--ink); }
 .pick-grid .pk:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* 1.102.1 (o dono: "Agrupar por ficou ridículo, cria nos mesmos padrões dos apps"): o título pequeno com o ícone e, embaixo,
    as escolhas lado a lado, do mesmo tamanho, num controle só (como o Agrupar por do ResolvIA e do OdisseIA) */

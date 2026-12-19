@@ -5735,7 +5735,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!P) h += `<p class="help">Procurando as pessoas da casa…</p>`;
     else if (!P.length) h += `<p class="help">Nenhuma pessoa da casa no Home Assistant.</p>`;
     else {
-      h += `<div class="quem" role="group" aria-labelledby="${lid}">${P.map((p) => `<button type="button" class="quem-p${para.has(p.id) ? " on" : ""}${p.phone ? "" : " sem"}" data-act="${rc ? "recall" : "news"}-pessoa" data-id="${esc(p.id)}" aria-pressed="${para.has(p.id)}">${ic("user", "sm")}<b>${esc(p.name)}</b>${p.phone ? "" : "<span>sem celular</span>"}</button>`).join("")}</div>`;
+      // 1.210.0: a pessoa com a cor da CronologIA (p.cor, achada pelo nome no servidor): o pontinho no lugar do ícone e, marcada,
+      // o fundo clarinho na cor dela, como a categoria; sem cor, o ícone e a cor do app
+      const corP = (p) => (ACCENTS.some(([k]) => k === p.cor) ? p.cor : "");
+      h += `<div class="quem" role="group" aria-labelledby="${lid}">${P.map((p) => `<button type="button" class="quem-p${para.has(p.id) ? " on" : ""}${p.phone ? "" : " sem"}${corP(p) ? " pk-acc" : ""}" data-act="${rc ? "recall" : "news"}-pessoa" data-id="${esc(p.id)}" aria-pressed="${para.has(p.id)}"${corP(p) ? ` data-accent="${esc(corP(p))}"` : ""}>${corP(p) ? `<span class="cat-dot" data-accent="${esc(corP(p))}" aria-hidden="true"></span>` : ic("user", "sm")}<b>${esc(p.name)}</b>${p.phone ? "" : "<span>sem celular</span>"}</button>`).join("")}</div>`;
       const sem = P.filter((p) => para.has(p.id) && !p.phone).map((p) => p.name);
       if (sem.length) h += `<p class="help">Sem celular para ${esc(joinE(sem))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>`;
     }

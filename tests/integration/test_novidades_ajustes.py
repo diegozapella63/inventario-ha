@@ -82,6 +82,25 @@ class Ajustes(unittest.TestCase):
         eu = self.app.ok("GET", "api/news/people", headers={"X-Remote-User-Id": "u-beto"})["people"]
         self.assertEqual([p["id"] for p in eu if p["eu"]], ["person.beto"], "quem está na tela, pelo user_id da pessoa")
 
+    def test_pessoas_com_a_cor_da_cronologia(self):
+        """1.210.0: a cor de cada pessoa vem do `pessoas` do integracao.json da CronologIA, achada pelo nome (o inteiro ou,
+        senão, o primeiro nome que só uma tem); sem achar, sem cor."""
+        pasta = tempfile.mkdtemp()
+        arq = os.path.join(pasta, "integracao.json")
+        with open(arq, "w", encoding="utf-8") as f:
+            json.dump({"app": "cronologia", "pessoas": [{"nome": "Ana Souza", "pet": False, "cor": "rosa"}, {"nome": "BETO", "pet": False, "cor": "azul"},
+                                                        {"nome": "Rex", "pet": True, "cor": "ouro"}]}, f)
+        ha = FakeHA()
+        app = AppServer(mock_ai=True, ha=ha, env={"INV_CRONOLOGIA": arq})
+        try:
+            cores = {p["id"]: p.get("cor") for p in app.ok("GET", "api/news/people")["people"]}
+        finally:
+            app.stop()
+            ha.stop()
+            os.unlink(arq)
+            os.rmdir(pasta)
+        self.assertEqual(cores, {ANA: "rosa", "person.beto": "azul", "person.carla": None})
+
     def test_testar_no_meu_celular(self):
         n = len(self.ha.calls("POST", f"/core/api/services/notify/{PHONE}"))
         self.assertEqual(self.app.ok("POST", "api/news/notify-test", {"who": "eu"}, headers={"X-Remote-User-Id": "u-ana"}), {"ok": True, "sent": 1})

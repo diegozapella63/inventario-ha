@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.210.0
+
+- **Cor das pessoas**: em **Quem recebe** (Novidades e Conferir recalls), cada pessoa aparece na cor que tem na CronologIA, com o pontinho no botão e, escolhida, o fundo clarinho nessa cor. Quem não está na CronologIA fica como antes.
+
 ## 1.209.0
 
 - **Cor do cômodo**: no **Novo cômodo** e no **Editar cômodo**, o campo **Cor**, com as 12 cores das categorias. Cada cômodo já vem com uma.

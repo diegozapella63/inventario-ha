@@ -54,6 +54,7 @@ import graficos
 import busca
 import central_ia
 import nfce
+import pessoas_cor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -9250,7 +9251,11 @@ def r_news_all(h, query):
 
 def r_news_people(h, query):
     me = my_person(h.headers.get("X-Remote-User-Id") or "")
-    h.send_json({"people": [{"id": p["id"], "name": p["name"], "phone": bool(p["phones"]), "eu": bool(me and me["id"] == p["id"])} for p in news_people()]})
+    # 1.210.0 (o dono: "também termos cores para as pessoas e pets e os botões se entenderem nessas cores em todos os apps"):
+    # a cor de cada pessoa vem da CronologIA (o `pessoas` do integracao.json de lá), achada pelo nome; sem achar, sem cor
+    cores = pessoas_cor.ler(CRONOLOGIA_ARQ)
+    h.send_json({"people": [{"id": p["id"], "name": p["name"], "phone": bool(p["phones"]), "eu": bool(me and me["id"] == p["id"]),
+                             **({"cor": c} if (c := pessoas_cor.cor_de(p["name"], cores)) else {})} for p in news_people()]})
 
 
 def r_news_notify_test(h, query):
