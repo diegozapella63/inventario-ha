@@ -26,6 +26,16 @@ async def body(r, p):
         r.check(rows >= 6, f"[{size}] cada cômodo com a sua parte do total ({rows})")
         r.check(await pg.evaluate(OVERFLOW), f"[{size}] sem rolagem para o lado")
         r.check(await pg.locator(".mic-top").count() == 1, f"[{size}] microfone do Falar no alto")
+        # 1.211.0 (o dono: "os cards devem ter uma altura padrão em TODOS os APPS"): fechadas, as seções com a mesma altura,
+        # 78 px por dentro mais a borda
+        while await pg.locator(".sec.dobra:not(.fechada) > .sec-h").count():
+            await pg.locator(".sec.dobra:not(.fechada) > .sec-h").first.click()
+        await pg.wait_for_timeout(200)
+        alt = await pg.evaluate("[...document.querySelectorAll('.sec.dobra.fechada')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height))")
+        r.check(len(alt) >= 2 and all(78 <= x <= 80 for x in alt), f"[{size}] as seções fechadas da mesma altura ({alt})")
+        while await pg.locator(".sec.dobra.fechada > .sec-h").count():
+            await pg.locator(".sec.dobra.fechada > .sec-h").first.click()
+        await pg.wait_for_timeout(200)
         await r.shot(pg, f"inicio-{size}-{scheme}", full_page=True)
         if size == "pc":
             await pg.wait_for_timeout(300)

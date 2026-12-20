@@ -263,7 +263,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   contagem com o **Selecionar**, a do **Abrir tudo** sozinha, a do mês) tem 40 px e fica com 8 px em cima e embaixo: os
   botões dela já têm o respiro. Dentro de um cartão (o dono: "cade os padroes de espaçamento? tem mais casos assim?"): 18 px
   dos lados; o respiro de cima até o que se vê é igual ao de baixo (20 px nos cartões com cabeçalho), também com o cartão
-  fechado; o título de cada campo ou grupo fica a 7–8 px do que vem embaixo (o dono: "arrumar espaçamento desse cara que
+  fechado; fechado, todo cartão com título tem a mesma altura nos 8 apps (o dono: "os cards devem ter uma altura padrão em
+  TODOS os APPS"): 78 px por dentro (20 + o quadrado de 38 + 20), com o título no meio, também com a linha de baixo do
+  título; o título de cada campo ou grupo fica a 7–8 px do que vem embaixo (o dono: "arrumar espaçamento desse cara que
   parece que está errado entre o label e os botões"); 18 px entre um campo e outro e antes do botão de baixo. Nenhum vão
   avulso: o vão vem da classe do papel, nunca de um `style="margin…px"` na marcação (o dono: "botoes fora do padrão com
   esppamento desnecessário").
@@ -587,6 +589,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   selecionada"). O `dobrartudo.js`, igual em todos os apps, toca em cada título, e o aparelho lembra como sempre.
 - **Setas** de tudo o que fecha e abre (seções, campos, grupos, Filtros, Agrupar por): a mesma seta (chevron), cinza;
   aberto, aponta para baixo; fechado, para o lado (direita); nunca para cima.
+- **Abrir e fechar sem a tela subir** (o dono: "se eu clico em expandir, o scroll sobe e some o uso da ia, tendo que ir
+  no scroll de novo, pq? parece um bug geral nos apps"; "quando clico no agrupar por ele fica mudando o scroll da tela e
+  sobe pra cima"): o título que fecha e abre, a escolha do Agrupar por e de um filtro ficam no mesmo lugar da tela depois
+  do toque. O app redesenha e devolve a rolagem pela diferença do topo do elemento tocado (o `semPular` do CorrerIA), e
+  o fim da página não puxa a tela para cima quando o cartão fecha.
 
 **Textos**
 - Tudo em português do Brasil, sem palavras em inglês na tela.
@@ -680,12 +687,28 @@ Android não imprime: o PDF é feito pelo servidor e baixado (**Baixar PDF**).
   cancelar dessa parte em todos os apps"): o X e o Voltar fecham. Ela é pequena (o dono: "a tela do falar pode ficar
   bem menor, para todos os apps"): no computador, até 440 px de largura, também quando é um passo da janela de
   adicionar (que é larga).
-- **Uso da IA**: as chamadas do app, com os tokens estimados; uma linha por IA em uso com o site onde se vê o consumo (com
-  o Claude e o Gemini pela central do CorrerIA, só a linha do CorrerIA; o dono: "o certo é o do memoria") e, no fim do
-  cartão, depois de todo texto, **Últimas chamadas (n)** recolhidas, como no CorrerIA: a seta (gira ao abrir) e o relógio
-  antes do nome, na cor do app (o dono: "deixa ele lá no final, abaixo do ultimo texto informativo", "em todos os apps
-  essa regra do ultimas chamadas"). O visual é o do InventarIA: os quadros do alto (Hoje, 7 dias, o custo) no tom do
-  cartão, com a borda; as barras dos dias em cinza e a do dia escolhido na cor do app.
+- **Uso da IA**: os pedidos do app, com os tokens estimados. O visual é o do InventarIA: os quadros do alto (Hoje, 7 dias,
+  Este mês e o custo) no tom do cartão, com a borda; as barras dos dias em cinza e a do dia escolhido na cor do app. Sem o
+  **Em 7 dias** por tipo (o dono: "agora que tem o agrupar que mostra token e numero de pedidos, isso aqui me pareceu
+  desnecessário… tirar fora esse em 7 dias de todos os apps").
+  - **Custo do mês do …** (o dono: "renomear para Custo do Mês do XXXX"): o nome diz de qual IA, como **Custo do mês do
+    Claude API e do Gemini API**.
+  - **Agrupar por** (o dono: "deixa dentro de um card chamado Agrupar por, que já tem nos padrões"): onde o app tem custo
+    por tipo (CorrerIA, InventarIA, GerencIA), o cartão do **O alto das listas** com **App e tipo**, **App**, **IA** e
+    **Tipo**; cada linha com o custo, os tokens e os pedidos, do maior custo para o menor. No app que só fala dele mesmo,
+    sem o **App**.
+  - **Nomes claros do custo** (o dono: "entenda que IA é custo, quando o custo ficar alto precisaremos saber o que mais
+    gera custo"; "pedidos do app é igual escrever banana e mandioca"): cada linha diz exatamente o que gerou o custo, no
+    jeito **App: ação do quê**, como «InventarIA: Leitura de NFC-e/NF-e», «ResolvIA: Sugestões de tarefas para começar»,
+    «Resumo do dia e da semana», «Pesquisa na internet». Nunca «Sugestões», «Pedidos do app», «Outros» ou «IA não anotada»: todo
+    pedido à IA leva o tipo dele, e o tipo novo entra com o nome.
+  - **Onde ver o consumo e o saldo** (o dono: "coloca isso dentro de uma sessão de informação retrátil para não aparecer
+    sempre sem necessidade"): uma linha por IA em uso com o site onde se vê o consumo (com o Claude e o Gemini pela
+    central do CorrerIA, só a linha do CorrerIA; o dono: "o certo é o do memoria"), recolhida e fechada de início, com a
+    seta e o ícone de informação.
+  - No fim do cartão, depois de todo texto, **Últimos pedidos (n)** recolhidos, como no CorrerIA: a seta (gira ao abrir)
+    e o relógio antes do nome, na cor do app (o dono: "deixa ele lá no final, abaixo do ultimo texto informativo", "em
+    todos os apps essa regra do ultimas chamadas").
 - **Todos ou os que faltam** (o dono: "tirar o escolher quais, deve valer somente Todas as novidades e os que faltam"; "ou
   é todos, ou é os que faltam."; "essas opções de escolher quais pode tirar fora de todas as abas"): numa lista que a IA
   confere um por um (as Novidades, os Recursos, os Benefícios), o **Vários de uma vez** tem só **Todos** e **Os que

@@ -201,6 +201,17 @@ class ApisExternasUnit(UnitBase):
             self.assertEqual(m2["preco_medio"], 1750.0)  # 70% de 2500 (novo na Amazon)
             self.assertIn("Amazon Brasil", m2["resumo"])
 
+            # 1.211.0 (o dono: "deixar essa mensagem amigável"): sem resultado, em português e sem o inglês do SerpApi
+            api.rotas["/serp"] = lambda p, c: {"error": "Google hasn't returned any results for this query."}
+            with self.assertRaises(S.ApiError) as cm:
+                S.serpapi_pede(S.SERPAPI_API, {"q": "x"})
+            self.assertEqual(cm.exception.status, 404)
+            self.assertEqual(cm.exception.msg, "Nenhum preço encontrado para este item. Tente com a marca e o modelo no nome.")
+            api.rotas["/serp"] = lambda p, c: {"error": "Unsupported parameter."}
+            with self.assertRaises(S.ApiError) as cm:
+                S.serpapi_pede(S.SERPAPI_API, {"q": "x"})
+            self.assertNotIn("Unsupported", str(cm.exception))
+
             # Limite esgotado e erro de chave
             api.rotas["/account"] = lambda p, c: {"searches_per_month": 250, "plan_searches_left": 0}
             self.assertFalse(S.testar_serpapi()["ok"])

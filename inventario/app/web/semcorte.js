@@ -7,6 +7,12 @@
         até 80%;
      3. se ainda não cabe, os botões da fileira perdem o ícone, todos juntos (ficam iguais);
      4. e, se nem assim, a palavra quebra: nunca o «…» nem a letra comida pela borda.
+   Antes disso, as duas colunas (o dono, com os prints do Caixa, do Novo benefício e do Relatório: "sem icones que é o
+   padrão e fontes fora do padrão, parecem menores, deveria separar em duas linhas os botões"; "Textos se comendo
+   tudo"): uma grade de 4 ou mais escolhas com 3 ou mais numa linha em que um nome não cabe (no celular, até 600 px,
+   também o nome colado na borda, com menos de 6 px de cada lado) passa a 2 colunas (.sc-duas; a última sozinha ocupa a
+   linha toda), com o ícone, a letra e a altura de sempre. Com 3 escolhas não: ficariam 2 e 1, de tamanhos diferentes. Só
+   numa grade (display grid) ou num grupo de escolhas (role radiogroup ou group), só de botões; as abas ficam como estão.
    Quando a largura muda (a tela girou, o zoom), confere tudo do começo: o botão que voltou a caber volta ao de sempre.
    Quando a tela muda (o app desenhou de novo), só sobe: o botão novo de uma fileira ajudada fica igual aos outros, e a
    fileira que ainda corta passa ao passo seguinte. Assim nada fica indo e voltando.
@@ -27,7 +33,11 @@
   var MIN = 0.8, PASSO = 0.05;
   var CLASSES = ["sc-sem-ic", "sc-quebra", "sc-parte"];
   var LINHA_MEDIA = "(min-width: 1000px)", LINHA_MAX = 8;
+  var FOLGA = 6; // as duas colunas: o mínimo de cada lado entre o nome e a borda
   var CSS = ".sc-linha { grid-template-columns: repeat(var(--sc-n), minmax(0, 1fr)) !important; }\n"
+    + ".sc-duas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; height: auto !important; }\n"
+    + ".sc-duas > * { grid-column: auto !important; min-height: var(--sc-h, 0) !important; }\n"
+    + ".sc-duas > :last-child:nth-child(odd) { grid-column: 1 / -1 !important; }\n"
     + ".sc-sem-ic > svg, .sc-sem-ic > .ic { display: none !important; }\n"
     + ".sc-quebra { white-space: normal !important; height: auto !important; text-overflow: clip !important; line-height: 1.15 !important; }\n"
     + ".sc-quebra * { white-space: normal !important; text-overflow: clip !important; }\n"
@@ -148,6 +158,39 @@
     return false;
   }
 
+  // ------------------------------------------------------------------ as duas colunas
+  // o nome fica colado na borda? (o que está dentro do botão, com o ícone, mais a folga dos dois lados não cabe)
+  function apertado(b) {
+    if (!b.getClientRects().length || !b.ownerDocument || !b.ownerDocument.createRange) return false;
+    var r = b.ownerDocument.createRange();
+    r.selectNodeContents(b);
+    var w = r.getBoundingClientRect().width;
+    return w > 0 && w + 2 * FOLGA > b.getBoundingClientRect().width + 0.5;
+  }
+  function tirarDuas(p) { p.classList.remove("sc-duas"); p.style.removeProperty("--sc-h"); }
+  // a fileira pode ir para duas colunas: 3 ou mais botões numa linha só, numa grade ou num grupo de escolhas, só de botões
+  function podeDuas(p, f) {
+    if (f.length < 4 || !p.classList || p.classList.contains("sc-linha") || p.hasAttribute("data-sc-grade")) return false;
+    var papel = p.getAttribute("role") || "";
+    if (papel === "tablist") return false;
+    var d = getComputedStyle(p).display;
+    if (!(d === "grid" || d === "inline-grid" || ((d === "flex" || d === "inline-flex") && (papel === "radiogroup" || papel === "group")))) return false;
+    var vis = Array.prototype.filter.call(p.children, function (c) { return c.getClientRects().length; });
+    if (vis.length !== f.length || vis.some(function (c) { return f.indexOf(c) < 0; })) return false;
+    var t0 = Math.round(f[0].getBoundingClientRect().top), juntos = 0;
+    f.forEach(function (b) { if (Math.abs(Math.round(b.getBoundingClientRect().top) - t0) <= 1) juntos++; });
+    return juntos >= 3;
+  }
+  function duas(p, f) {
+    if (p.classList && p.classList.contains("sc-duas")) return true;
+    var cel = window.innerWidth <= 600;
+    if (!podeDuas(p, f) || !f.some(function (b) { return corta(b) || (cel && apertado(b)); })) return false;
+    var h = Math.round(f[0].getBoundingClientRect().height);
+    if (h >= 30) p.style.setProperty("--sc-h", h + "px");
+    p.classList.add("sc-duas");
+    return true;
+  }
+
   // a fileira sobe de passo até nenhum botão cortar (ou até o último): a linha de baixo, a letra até 80%, sem o ícone e a
   // palavra que quebra
   function subir(f, n, k) {
@@ -198,7 +241,10 @@
     if (tudo === undefined) tudo = true;
     var est = estDe(raiz);
     estilo(raiz, est);
-    if (tudo) Array.prototype.forEach.call(raiz.querySelectorAll(".sc-linha"), tirarLinha);
+    if (tudo) {
+      Array.prototype.forEach.call(raiz.querySelectorAll(".sc-linha"), tirarLinha);
+      Array.prototype.forEach.call(raiz.querySelectorAll(".sc-duas"), tirarDuas);
+    }
     var fileiras = new Map(); // os botões com o mesmo pai
     Array.prototype.forEach.call(raiz.querySelectorAll(est.botoes), function (b) {
       if (b.closest("[data-sc-fora]") || !temTexto(b)) return limpar(b);
@@ -216,9 +262,13 @@
         if (e && e.k < k) k = e.k;
       });
       if (!n && linha(p, f)) return;
+      var emDuas = !n && duas(p, f);
       if (n) subir(f, n, k);
       else if (algum(f)) subir(f, 1, 1);
-      else return;
+      else {
+        if (emDuas) ajudadas++;
+        return;
+      }
       ajudadas++;
     });
     if (est.mo) est.mo.takeRecords(); // o que mudou aqui não pede outra conferida

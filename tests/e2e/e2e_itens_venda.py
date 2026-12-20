@@ -35,13 +35,12 @@ async def body(r, p):
     await pg.click("dialog.modal [data-ok]")
     await pg.locator(".toast", has_text="À venda").wait_for(timeout=6000)
     r.eq(item(um)["sale"].get("price"), 123, "à venda, com o preço de venda")
-    await pg.wait_for_selector(f'{linha(um)} [data-act="linha-venda"]')
-    r.eq(await pg.evaluate(VISIVEIS, linha(um)), ["linha-venda"], "à venda, a linha ganha o ⋯")
+    await pg.wait_for_selector(f'{linha(um)} [data-act="venda-vendido"]')
+    r.eq(await pg.evaluate(VISIVEIS, linha(um)), ["venda-vendido", "venda-por", "venda-tirar"], "à venda, os três embaixo do item (1.211.0: sem o ⋯)")
     r.eq(await pg.locator(f'{linha(um)} .venda-tag').count(), 1, "e a etiqueta À venda")
     await r.shot(pg, "itens-venda-384")
-    # o mesmo botão tira da venda (o ⋯), com o Desfazer
-    await pg.click(f'{linha(um)} [data-act="linha-venda"]')
-    await pg.click('dialog[open] [data-go="venda-tirar"]')
+    # o Tirar da venda, com o Desfazer
+    await pg.click(f'{linha(um)} [data-act="venda-tirar"]')
     await pg.locator(".toast", has_text="Fora da venda").wait_for(timeout=6000)
     r.check("sale" not in item(um), "Tirar da venda")
     await pg.wait_for_selector(f'{linha(um)} [data-act="venda-por"]')
@@ -50,7 +49,7 @@ async def body(r, p):
     r.eq(item(um)["sale"].get("price"), 123, "o Desfazer põe à venda de novo")
     # o Buscar sem os botões da venda: só o lápis (1.172.0), escondido no celular estreito (a ficha tem o Editar)
     await r.open(pg, "#/buscar", "#results .irow")
-    r.eq(await pg.locator("#results [data-act^='venda'], #results [data-act='linha-venda']").count(), 0, "o Buscar sem os botões da venda")
+    r.eq(await pg.locator("#results [data-act^='venda']").count(), 0, "o Buscar sem os botões da venda")
     r.eq(await pg.evaluate(VISIVEIS, "#results li.ia-li:first-child"), [], "no celular, a linha do Buscar sem o lápis")
     await ctx.close()
 

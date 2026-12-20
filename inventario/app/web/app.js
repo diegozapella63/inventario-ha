@@ -751,7 +751,11 @@ function recusar(campo, win = window) {
     document.body.append(dlg);
     const entry = { dlg, routed, guard, onClose, over, backOver, closing: false, awaitingPop: false };
     stack.push(entry);
-    if (!routed) { try { history.pushState({ invModal: stack.length }, ""); entry.pushed = true; } catch { entry.pushed = false; } }
+    if (!routed && herdar && history.state && history.state.invModal === stack.length) {
+      // 1.211.0: a janela que abre no lugar de outra (finalizeTroca) fica com a entrada dela, posta num toque
+      herdar = false;
+      try { history.replaceState({ invModal: stack.length }, ""); entry.pushed = true; } catch { entry.pushed = false; }
+    } else if (!routed) { try { history.pushState({ invModal: stack.length }, ""); entry.pushed = true; } catch { entry.pushed = false; } }
     dlg.addEventListener("cancel", (e) => { if (e.target !== dlg) return; e.preventDefault(); requestClose(entry); });
     dlg.addEventListener("close", () => {
       // fechada pelo navegador (ex.: Esc duas vezes seguidas no Chrome): limpa o que ficou para trás
@@ -818,6 +822,7 @@ function recusar(campo, win = window) {
     focusBack(entry);
   }
   let ignorePops = 0;
+  let herdar = false; // 1.211.0: a próxima janela herda a entrada do histórico (finalizeTroca)
   window.addEventListener("popstate", () => {
     if (JANELA) return; // 1.141.0: o popstate de mentira é só da caixa de seleção
     if (ignorePops > 0) { ignorePops--; return; }
@@ -1480,9 +1485,10 @@ function recusar(campo, win = window) {
       return `<li class="ia-li dur-li"><a class="irow" href="${href}">${head}</a>${ivBtn}<div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}${lapis}</div></li>`;
     }
     const acts = it.sale
-      ? `${bt("linha-venda", "more", "Venda", " ia-menu so-ic")}${bt("venda-vendido", "check", "Vendido", " ia-lg")}${bt("venda-por", "edit", "Alterar venda", " ia-lg")}${bt("venda-tirar", "close", "Tirar da venda", " ia-lg")}`
+      // 1.211.0 (o dono: "Deixar as opções embaixo, nada de três pontinhos"): sem o ⋯; no celular, os três embaixo do item
+      ? `${bt("venda-vendido", "check", "Vendido", " ia-lg")}${bt("venda-por", "edit", "Alterar venda", " ia-lg")}${bt("venda-tirar", "close", "Tirar da venda", " ia-lg")}`
       : bt("venda-por", "tag", "Pôr à venda", " ia-venda");
-    return `<li class="ia-li"><a class="irow" href="${href}">${head}${iv}</a><div class="iacts">${acts}${lapis}</div></li>`;
+    return `<li class="ia-li"><a class="irow" href="${href}">${head}${iv}</a><div class="iacts${it.sale ? " vacts" : ""}">${acts}${lapis}</div></li>`;
   }
   function roomRow(r, max) {
     const v = D.roomTotals.get(r.id) || 0;
@@ -1789,7 +1795,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const st = anxStatus(a), fid = esc(it.id), ff = esc(a.file);
     return `<li class="anx" data-file="${ff}"><div class="anx-t">${ic(a.tipo === "application/pdf" ? "file" : "image")}<span class="anx-n"><b>${esc(a.nome)}</b>
         <span>${anxTipo(a.tipo)} · ${anxTam(a.tam)}${a.em ? ` · ${esc(dataCurta(a.em))}` : ""}</span>${st ? `<span class="anx-nb${st.erro ? " fim" : ""}">${esc(st.txt)}</span>` : ""}</span></div>
-      <div class="anx-b"><a class="btn sm" data-act="anexo-baixar" href="${esc(anxUrl(it.id, a))}" download="${esc(a.nome)}">${ic("download", "sm")}Baixar</a>
+      <div class="anx-b" data-sc-grade><a class="btn sm" data-act="anexo-baixar" href="${esc(anxUrl(it.id, a))}" download="${esc(a.nome)}">${ic("download", "sm")}Baixar</a>
         ${aiOn() && !vendido ? `<button type="button" class="btn sm tema" data-act="anexo-ler" data-id="${fid}" data-file="${ff}">${ic("spark", "sm")}Ler com a IA</button>` : ""}
         ${(S.notebook || {}).conectado ? `<button type="button" class="btn sm" data-act="anexo-nb" data-id="${fid}" data-file="${ff}">${ic("send", "sm")}Mandar ao Gemini Notebook</button>` : ""}
         <button type="button" class="btn sm danger" data-act="anexo-apagar" data-id="${fid}" data-file="${ff}">${ic("trash", "sm")}Apagar</button></div></li>`;
@@ -2617,23 +2623,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       else camera((files) => lerCom({ files }), { max: 6, title: "Digitalizar com IA" });
     });
   }
-  // o ⋯ da linha de um item à venda, no celular: o Vendido, o Alterar venda e o Tirar da venda, as janelas de sempre
-  function openLinhaVenda(it) {
-    const ops = [["venda-vendido", "check", "Vendido", "O valor e o dia da venda"], ["venda-por", "edit", "Alterar venda", "O preço de venda e a observação"],
-      ["venda-tirar", "close", "Tirar da venda", "Continua no inventário"]];
-    const entry = openDialog({
-      cls: "modal narrow", label: it.name,
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", esc(it.name))}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b linha-menu"><ul class="opts">${ops.map(([go, icone, txt, sub]) => `<li><button type="button" class="rrow nocode" data-go="${go}">${ic(icone, "lg")}<span class="rn">${txt}<small>${sub}</small></span></button></li>`).join("")}</ul></div></div>`,
-    });
-    entry.dlg.addEventListener("click", (e) => {
-      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
-      const b = e.target.closest("[data-go]");
-      if (!b) return;
-      const go = b.dataset.go;
-      finalizeThen(entry, () => { const now = D.itemById.get(it.id); if (!now) return; if (go === "venda-vendido") openVendido(now); else if (go === "venda-por") openVendaPor(now); else tirarDaVenda(now); });
-    });
-  }
   // 1.165.0 / 1.166.0: tocar no período (ou no ⋯ no celular estreito) abre a janela de duração flexível com 3 modos:
   // Duração total, Ainda dura… («Ainda dura quanto tempo?») e Acaba em… (calendário padrão do app, calculando a duração
   // exata pela data final); só grava ao tocar em Salvar no rodapé (com Desfazer)
@@ -2667,10 +2656,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           </div>
           <div class="field dobravel" data-dur-nums><span class="lbl">${oti("clock")}Ajuste rápido</span>
             <div class="chips grid dur-saltos" role="group" aria-label="Ajuste rápido">
-              <button type="button" class="chip" data-dur="-30">${icTxt("minus", "−30 dias")}</button>
-              <button type="button" class="chip" data-dur="-7">${icTxt("minus", "−7 dias")}</button>
-              <button type="button" class="chip" data-dur="7">${icTxt("plus", "+7 dias")}</button>
-              <button type="button" class="chip" data-dur="30">${icTxt("plus", "+30 dias")}</button>
+              <button type="button" class="chip" data-dur="-30">${icTxt("minus", "30 dias")}</button>
+              <button type="button" class="chip" data-dur="-7">${icTxt("minus", "7 dias")}</button>
+              <button type="button" class="chip" data-dur="7">${icTxt("plus", "7 dias")}</button>
+              <button type="button" class="chip" data-dur="30">${icTxt("plus", "30 dias")}</button>
             </div>
           </div>
           <div class="field dobravel" data-dur-nums><span class="lbl">${oti("calendar")}Duração pronta</span>
@@ -7688,12 +7677,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   async function linhaCompra(it, b) {
     if (!it || !S.economia || (b && b.disabled)) return;
     if (b) b.disabled = true;
-    const por = async (lista = "") => {
+    // 1.211.0 (o dono, com o print do aviso por cima do «em qual lista?»: "Tirar fora essa notificação"): com a janela das
+    // listas aberta, sem o aviso (a lista marcada já diz); com uma lista só, o aviso com o Desfazer, como antes
+    const por = async (lista = "", aviso = true) => {
       const r = await API.post("api/economia/compras", { item: it.id, acao: "lista", ...(lista ? { lista } : {}) });
       Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: r.compras } });
       paintCompras(it);
       marcaCompra(it.id, true);
-      toast(r.compras.texto || "Na lista de compras do EconomIA.", {
+      if (aviso) toast(r.compras.texto || "Na lista de compras do EconomIA.", {
         action: "Desfazer",
         onAction: async () => {
           try {
@@ -7723,7 +7714,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         // 1.203.0: já na lista padrão (o dono: "já marca a lista padrão e já deixa adicionado nela"); a janela continua para
         // pôr também em outra
         const padrao = c.listas.includes(c.lista_padrao) ? c.lista_padrao : "";
-        await por(padrao);
+        await por(padrao, false);
         const nas = new Set(padrao ? [padrao] : []);
         const chip = (n) => `<button type="button" class="chip${nas.has(n) ? " on" : ""}" aria-pressed="${nas.has(n)}" data-lc-lista="${esc(n)}">${icTxt(nas.has(n) ? "check" : "cart", esc(n))}</button>`;
         const entry = openDialog({
@@ -7739,7 +7730,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           if (!ch || indo || nas.has(ch.dataset.lcLista)) return;
           indo = true;
           try {
-            await por(ch.dataset.lcLista);
+            await por(ch.dataset.lcLista, false);
             nas.add(ch.dataset.lcLista);
             $("[data-lc-chips]", entry.dlg).innerHTML = c.listas.map(chip).join("");
           } catch (err) { fail(err); }
@@ -8081,7 +8072,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("scan", "Identificar com IA")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b">
           <div class="id-refino">
-            <input type="text" class="input" data-id-hint maxlength="400" autocomplete="off" placeholder="Pergunta ou dica (opcional), ex.: qual modelo é esse?" aria-label="Pergunta ou dica para a IA">
+            <input type="text" class="input" data-id-hint maxlength="400" autocomplete="off" placeholder="Pergunta ou dica, ex.: qual modelo é esse?" aria-label="Pergunta ou dica para a IA">
             <button type="button" class="btn" data-id-again>${ic("refresh")}Identificar</button>
           </div>
           <div data-slot="id-body" aria-live="polite"></div>
@@ -8295,7 +8286,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // quantidade e, no lugar dos detalhes, o que é e para que serve (é por aí que se acha depois)
     const bem = isBens(rid), cons = isCons(rid), what = bem ? "bem" : cons ? "consumível" : "item";
     const anxNovosHtml = () => `${F.anxNovos.length ? `<ul class="anx-l">${F.anxNovos.map((f, i) => `<li class="anx"><div class="anx-t">${ic(f.type === "application/pdf" ? "file" : "image")}<span class="anx-n"><b>${esc(f.name || "arquivo")}</b>
-        <span>${anxTam(f.size)} · vai junto ao salvar</span></span></div><div class="anx-b"><button type="button" class="btn sm" data-ed="anx-tirar" data-i="${i}">${ic("close", "sm")}Tirar</button></div></li>`).join("")}</ul>`
+        <span>${anxTam(f.size)} · vai junto ao salvar</span></span></div><div class="anx-b" data-sc-grade><button type="button" class="btn sm" data-ed="anx-tirar" data-i="${i}">${ic("close", "sm")}Tirar</button></div></li>`).join("")}</ul>`
         : `<p class="muted anx-vazio">${bem ? "A escritura, o IPVA, o seguro, o CRLV: em PDF ou foto." : "A nota fiscal, a garantia, o manual: em PDF ou foto."}</p>`}
       ${F.anxNovos.length < ANX_MAX ? `<div class="anx-add"><button type="button" class="btn" data-ed="anx-add">${ic("plus")}Adicionar arquivo</button>
         ${CAMERA ? `<button type="button" class="btn" data-ed="anx-cam">${ic("camera")}Tirar foto</button>` : ""}</div>` : ""}`;
@@ -8426,7 +8417,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (!F.photos.length) { box.replaceChildren(); return; }
       box.innerHTML = `<div class="aih"><p>A IA lê a primeira foto e preenche os campos.</p>
           <button type="button" class="btn" data-ed="ai">${ic("scan")}Digitalizar com IA</button></div>
-        <textarea class="input grow" rows="1" data-ed-hint placeholder="Dica para a IA (opcional), ex.: é uma cafeteira Oster" maxlength="300" aria-label="Dica para a IA">${esc(F.hint)}</textarea>`;
+        <textarea class="input grow" rows="1" data-ed-hint placeholder="Dica para a IA, ex.: é uma cafeteira Oster" maxlength="300" aria-label="Dica para a IA">${esc(F.hint)}</textarea>`;
     };
     const showErr = (msg) => { const el = slot("formerr"); el.hidden = !msg; el.innerHTML = msg || ""; if (msg) el.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
     const fieldErr = (name, msg) => {
@@ -9261,9 +9252,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           ${/* 1.138.0 (o dono: a Zona embaixo do Cômodo, "e claro, deve ter opção de retrair"): um campo embaixo do outro; a Zona,
             filho do .form, fecha pelo título como os outros (o iconesCampos) */ ""}
           ${roomField(C.room, ["", "A IA escolhe"])}
-          ${zonesUse ? `<div class="field"><label for="c-zone">Zona (opcional)</label><input id="c-zone" class="input" data-ct-in="zone" data-sug="c-zones" value="${esc(C.zone)}" placeholder="Deixe vazio para a IA sugerir" autocomplete="off">
+          ${zonesUse ? `<div class="field"><label for="c-zone">Zona</label><input id="c-zone" class="input" data-ct-in="zone" data-sug="c-zones" value="${esc(C.zone)}" placeholder="Deixe vazio para a IA sugerir" autocomplete="off">
             <datalist id="c-zones">${zonesOf(C.room).map((z) => `<option value="${esc(z)}">`).join("")}</datalist></div>` : ""}
-          <div class="field"><label for="c-hint">Dica para a IA (opcional)</label><textarea id="c-hint" class="input grow" rows="1" data-ct-in="hint" maxlength="300" placeholder="Ex.: são taças de cristal; o vaso é de cerâmica" autocomplete="off">${esc(C.hint)}</textarea></div>
+          <div class="field"><label for="c-hint">Dica para a IA</label><textarea id="c-hint" class="input grow" rows="1" data-ct-in="hint" maxlength="300" placeholder="Ex.: são taças de cristal; o vaso é de cerâmica" autocomplete="off">${esc(C.hint)}</textarea></div>
         </div>`;
         foot.innerHTML = `<button type="button" class="btn primary" data-ct="read"${C.file ? "" : " disabled"}>${ic("scan")}Digitalizar com IA</button>`;
       } else if (C.step === "reading") {
@@ -9560,6 +9551,20 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     entry.dlg.addEventListener("pointerdown", (e) => { if (e.target.closest(".vimg")) sx = e.clientX; });
     entry.dlg.addEventListener("pointerup", (e) => { if (sx != null) { const dx = e.clientX - sx; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); sx = null; } });
     render();
+  }
+  /* 1.211.0 (o dono, com o print da Nota fiscal: "Voltar aqui não deve sair da aplicação e sim voltar no app"): a janela
+     que o Adicionar abre ficava com uma entrada nova no histórico, posta depois do voltar do Adicionar, sem um toque; o
+     Chrome pula essa entrada, e o Voltar saía do app. Aqui a janela de baixo sai sem voltar no histórico, e a nova herda a
+     entrada dela (o openDialog troca em vez de pôr). Se fn não abrir uma janela, a entrada que sobrou sai. */
+  function finalizeTroca(entry, fn) {
+    if (!(entry.pushed && !entry.jaSaiu && stack[stack.length - 1] === entry && history.state && history.state.invModal === stack.length)) { finalizeThen(entry, fn); return; }
+    entry.closing = true;
+    entry.pushed = false;
+    finalize(entry);
+    herdar = true;
+    try { fn(); } finally {
+      if (herdar) { herdar = false; ignorePops++; history.back(); }
+    }
   }
   function finalizeThen(entry, fn) {
     // fecha a janela já (sem esperar o voltar do histórico) e segue
@@ -9864,7 +9869,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const b = e.target.closest("[data-go]");
       if (!b) return;
       const go = b.dataset.go;
-      finalizeThen(entry, () => { if (go === "item") openEditor({ room: rid, cat }); else if (go === "bem") openEditor({ room: bensId() }); else if (go === "cons") openEditor({ room: consId() }); else if (go === "catalog") openCatalog({ room: rid }); else if (go === "voice") openCatalog({ room: rid, voice: true }); else if (go === "cupom") openCupomFiscal({ room: rid }); });
+      // 1.211.0: as janelas que abrem na hora herdam a entrada do Adicionar (finalizeTroca); o Catalogar espera a IA antes
+      if (go === "catalog" || go === "voice") { finalizeThen(entry, () => openCatalog({ room: rid, voice: go === "voice" })); return; }
+      finalizeTroca(entry, () => { if (go === "item") openEditor({ room: rid, cat }); else if (go === "bem") openEditor({ room: bensId() }); else if (go === "cons") openEditor({ room: consId() }); else if (go === "cupom") openCupomFiscal({ room: rid }); });
     });
   }
 
@@ -10218,7 +10225,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "venda-escolher": openVendaEscolher(); break; // 1.123.0
       case "venda-tirar": if (item) tirarDaVenda(item); break;
       case "venda-vendido": if (item) openVendido(item); break;
-      case "linha-venda": if (item) openLinhaVenda(item); break;
       case "linha-dur": if (item) openLinhaDur(item.id); break;
       case "dur-mais": case "dur-menos": if (item) durPasso(item, act === "dur-mais" ? 1 : -1); break;
       case "vendido-desfazer": desfazerVenda(b.dataset.id); break;
@@ -11069,11 +11075,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             : '<p class="muted">Nenhum cômodo</p>'}</div>` : ""}
           <div class="field dobravel nfce-itens"><span class="lbl">${oti("package")}Itens da nota</span>
           <div class="nfce-barra">
-            <button type="button" class="chip" data-nfce="marcar" data-v="1">${ic("check", "sm")}Marcar todos</button>
-            <button type="button" class="chip" data-nfce="marcar" data-v="0">${ic("close", "sm")}Desmarcar</button>
-            ${consOn() ? `<button type="button" class="chip" data-nfce="dest-todos" data-v="consumivel">${ic("drop", "sm")}Todos consumíveis</button>` : ""}
-            ${itensOn() ? `<button type="button" class="chip" data-nfce="dest-todos" data-v="item">${ic("package", "sm")}Todos itens</button>` : ""}
-            ${podeIdentificar ? `<button type="button" class="chip nfce-id-bt" data-nfce="identificar"${st.ocupado ? " disabled" : ""}>${ic("spark", "sm")}Completar nomes${st.iaOn ? " (EAN / IA)" : " (EAN)"}</button>` : ""}
+            <button type="button" class="btn" data-nfce="marcar" data-v="1">${ic("check", "sm")}Marcar todos</button>
+            <button type="button" class="btn" data-nfce="marcar" data-v="0">${ic("close", "sm")}Desmarcar todos</button>
+            ${consOn() ? `<button type="button" class="btn" data-nfce="dest-todos" data-v="consumivel">${ic("drop", "sm")}Todos consumíveis</button>` : ""}
+            ${itensOn() ? `<button type="button" class="btn" data-nfce="dest-todos" data-v="item">${ic("package", "sm")}Todos itens</button>` : ""}
+            ${podeIdentificar ? `<button type="button" class="btn nfce-id-bt" data-nfce="identificar"${st.ocupado ? " disabled" : ""}>${ic("spark", "sm")}Completar nomes${st.iaOn ? " (EAN / IA)" : " (EAN)"}</button>` : ""}
           </div>
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
           <ul class="nfce-lista">${st.itens.map((it, idx) => `<li class="nfce-li${it.ok ? "" : " off"}${consOn() && itensOn() ? "" : " sem-dest"}">

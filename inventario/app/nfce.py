@@ -89,7 +89,9 @@ EAN_FONTES = (
     ("Open Pet Food Facts", "https://world.openpetfoodfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
 )
 SI5_API = os.environ.get("INV_SI5_API", "https://global.si5.com.br/api").rstrip("/")
-EAN_CACHE_TTL = 90 * 86400  # 90 dias para achados
+# 1.211.0 (o dono: "Deixar guardando o ean por 150 dias, e esses dias devem se renovar se eu usar de novo o mesmo ean da base
+# local"): o achado fica 150 dias, e cada uso do mesmo EAN conta os 150 dias de novo (_renovar)
+EAN_CACHE_TTL = 150 * 86400
 EAN_CACHE_MISS_TTL = 86400  # 1 dia para não achados (evita travar por timeout pontual)
 EAN_LOCK = threading.Lock()
 
@@ -891,6 +893,22 @@ def _gravar_cache(arq, d):
         pass
 
 
+def _renovar(cache_arq, cods, agora):
+    """Conta o prazo de novo para os EANs achados que vieram da base local (o «em» vira agora)."""
+    if not cache_arq or not cods:
+        return
+    with EAN_LOCK:
+        cache = _ler_cache(cache_arq)
+        mudou = False
+        for cod in cods:
+            reg = cache.get(cod)
+            if isinstance(reg, dict) and reg.get("info") is not None:
+                reg["em"] = round(agora)
+                mudou = True
+        if mudou:
+            _gravar_cache(cache_arq, cache)
+
+
 def buscar_ean_com_cache(ean, cache_arq=None, abrir=None, timeout=6, si5_fn=None):
     """Consulta um único EAN usando o cache local (ean_cache.json) primeiro; se não estiver válido no cache,
     busca nas bases Open Facts e na SI5 Global (se configurada) e salva o resultado no cache."""
@@ -905,6 +923,7 @@ def buscar_ean_com_cache(ean, cache_arq=None, abrir=None, timeout=6, si5_fn=None
     if isinstance(reg, dict):
         ttl = EAN_CACHE_TTL if reg.get("info") is not None else EAN_CACHE_MISS_TTL
         if agora - float(reg.get("em") or 0) < ttl and (reg.get("info") is not None or not usa_si5 or reg.get("si5")):
+            _renovar(cache_arq, [cod], agora)
             return reg.get("info")
     info = consultar_ean(cod, abrir=abrir, timeout=timeout, si5_fn=si5_fn)
     with EAN_LOCK:
@@ -923,6 +942,7 @@ def aplicar_cache_ean(itens, cache_arq=None):
     with EAN_LOCK:
         cache = _ler_cache(cache_arq)
     achados = 0
+    usados = []
     for it in itens:
         if not isinstance(it, dict) or it.get("ean_achado") or it.get("ia_achado"):
             continue
@@ -941,6 +961,8 @@ def aplicar_cache_ean(itens, cache_arq=None):
             if info.get("categoria") and it.get("destino") != "item":
                 it["cat"] = info["categoria"]
             achados += 1
+            usados.append(cod)
+    _renovar(cache_arq, usados, agora)
     return achados
 
 
@@ -951,7 +973,7 @@ def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=6, si5_fn=None
     usa_si5 = callable(si5_fn)
     with EAN_LOCK:
         cache = _ler_cache(cache_arq)
-    faltam = []
+    faltam, usados = [], []
     for it in itens or []:
         cod = ean_valido(it.get("ean") or it.get("codigo"))
         if not cod:
@@ -961,10 +983,13 @@ def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=6, si5_fn=None
         if isinstance(reg, dict):
             ttl = EAN_CACHE_TTL if reg.get("info") is not None else EAN_CACHE_MISS_TTL
             if agora - float(reg.get("em") or 0) < ttl and (reg.get("info") is not None or not usa_si5 or reg.get("si5")):
+                if reg.get("info") is not None and cod not in usados:
+                    usados.append(cod)
                 continue
         if cod not in faltam:
             faltam.append(cod)
 
+    _renovar(cache_arq, usados, agora)
     novos = {}
     if faltam:
         with ThreadPoolExecutor(max_workers=min(3, len(faltam))) as pool:

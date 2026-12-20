@@ -117,7 +117,7 @@ class Tela1138(unittest.TestCase):
     def test_no_catalogar_a_zona_embaixo_do_comodo(self):
         cat = self.js[self.js.index("async function openCatalog("):self.js.index("const setFile = async (files)")]
         self.assertNotIn('<div class="${zonesUse ? "row2" : ""}">', cat)
-        self.assertRegex(cat, r'\$\{roomField\(C\.room, \["", "A IA escolhe"\]\)\}\n\s*\$\{zonesUse \? `<div class="field"><label for="c-zone">Zona \(opcional\)</label>')
+        self.assertRegex(cat, r'\$\{roomField\(C\.room, \["", "A IA escolhe"\]\)\}\n\s*\$\{zonesUse \? `<div class="field"><label for="c-zone">Zona</label>')  # 1.211.0: sem o (opcional)
 
     def test_a_busca_de_foto_diz_procurar(self):
         m = re.search(r'<input id="wq"[^>]*>', self.js)

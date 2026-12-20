@@ -46,13 +46,16 @@ def jeito(r, tag, m, quer):
         r.check(480 <= m["w"] < 720 and not m["aperta"], f"{tag} a lista entre 480 e 719 px ({m['w']}, {m['aperta']})")
         r.eq(len(bs), 4, f"{tag} os quatro botões")
         if len(bs) == 4:
-            r.check(abs(bs[0][2] - bs[1][2]) < 1.5 and abs(bs[2][2] - bs[3][2]) < 1.5 and bs[2][2] >= bs[0][3] - 1, f"{tag} duas linhas de dois")
+            r.check(abs(bs[0][2] - bs[1][2]) < 1.5 and abs(bs[2][2] - bs[3][2]) < 1.5 and bs[2][2] >= bs[0][3] - 1, f"{tag} duas linhas de dois ({[[round(x) for x in b[:4]] for b in bs]}, {m['w']})")
             r.check(max(b[4] for b in bs) - min(b[4] for b in bs) < 1.5, f"{tag} os quatro da mesma largura ({[round(b[4]) for b in bs]})")
-            r.check(abs(bs[0][0] - bs[2][0]) < 1.5 and abs(bs[1][1] - bs[3][1]) < 1.5, f"{tag} em duas colunas")
+            r.check(abs(bs[0][0] - bs[2][0]) < 1.5 and abs(bs[1][1] - bs[3][1]) < 1.5, f"{tag} em duas colunas ({[[round(x) for x in b[:4]] for b in bs]})")
         r.check(bs[0][2] >= nb, f"{tag} os botões embaixo do nome")
     else:
         r.check(m["w"] < 480, f"{tag} a lista estreita ({m['w']})")
         r.check(min(b[2] for b in bs) >= nb, f"{tag} os botões embaixo do nome")
+        # 1.211.0 (o dono: "padronizar os botões dentro do card de anexos"): duas colunas iguais também no celular
+        if len(bs) >= 2:
+            r.check(abs(bs[0][2] - bs[1][2]) < 1.5 and abs(bs[0][4] - bs[1][4]) < 1.5, f"{tag} duas colunas iguais ({[round(b[4]) for b in bs]})")
 
 
 async def body(r, p):

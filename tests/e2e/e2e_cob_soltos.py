@@ -27,7 +27,7 @@ async def body(r, p):
     # -- o botão de um item que não existe mais (apagado em outro aparelho): nada abre
     r.eq(await js("""
         const acts = ['viewer-item', 'gal', 'item-edit', 'web-photo', 'item-news', 'item-news-del', 'item-rec', 'item-par', 'item-rec-del',
-          'item-par-del', 'fipe-usar', 'venda-por', 'venda-tirar', 'venda-vendido', 'linha-venda', 'linha-dur', 'dur-mais', 'dur-menos',
+          'item-par-del', 'fipe-usar', 'venda-por', 'venda-tirar', 'venda-vendido', 'linha-dur', 'dur-mais', 'dur-menos',
           'item-dup', 'tarefa-nova', 'item-move', 'news-open', 'rec-open', 'par-open', 'app-del', 'app-rename', 'app-open'];
         for (const a of acts) await toca({ 'data-act': a, 'data-id': 'nao-ha' }, 20);
         await toca({ 'data-act': 'viewer-room', 'data-room': 'nao-ha', 'data-i': '0' });

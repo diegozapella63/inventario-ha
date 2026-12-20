@@ -773,6 +773,9 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .sec.dobra.fechada > :not(.sec-h) { display: none !important; }
 .sec.dobra.fechada > .sec-h { margin-bottom: 0; }
 .sec.dobra.fechada { padding-bottom: 20px; }
+/* 1.211.0 (o dono, com os prints da CronologIA: "Cards fora do tamanho padrão, revisar todos os apps, os cards devem ter uma altura padrão em TODOS os APPS"): fechado, todo cartão com título tem a mesma altura nos 8 apps, 78 px por dentro, com o título no meio */
+.sec.dobra.fechada { padding-top: 0 !important; padding-bottom: 0 !important; }
+.sec.dobra.fechada > .sec-h { box-sizing: border-box; min-height: 78px; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 8px !important; padding-bottom: 8px !important; }
 .sec-ic { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--tag-soft); color: var(--tag-text); }
 .sec-ic .ic { width: 21px; height: 21px; stroke-width: 1.9; }
 .sec-h .aside { color: var(--muted); font-size: 14px; white-space: nowrap; }
@@ -1183,6 +1186,8 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
    bloco, entre um assunto e outro */
 .props { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .props dt, .props dd { padding: 6px 0; border-bottom: 0; }
+/* 1.211.0 (o print: «Quantidade» colada no valor): a regra de cima zerava o espaço depois do rótulo mais comprido */
+.props dt { padding-right: 20px; }
 .props dd a { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
 .props dd a:hover .rnm { text-decoration: underline; }
 .props dd .by { color: var(--muted); font-weight: 400; }
@@ -1570,7 +1575,7 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--p
 :root[data-theme="dark"] .more-tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--surface) 84%, var(--ink)); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .more-tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--surface) 84%, var(--ink)); } }
 .more-tabs .ic { width: 17px; height: 17px; }
-@media (max-width: 600px) { .more-tabs .ic { display: none; } }
+/* 1.211.0 (o dono, com o print das abas do Pesquisas: "Abas sem icone"): o ícone fica também no celular; as abas rolam de lado */
 /* 1.147.2 (o dono: "Padronizar em todos os apps da tela de config o padrão ali do correria"): os mesmos espaços e letras do
    CorrerIA; o que não cabe rola, com a ponta que some e a seta */
 @media (max-width: 400px) { .more-tabs button { padding: 0 6px; font-size: 14px; } }
@@ -2431,11 +2436,18 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 .seg.cn-tipo button[aria-pressed="true"] .ic { color: inherit; }
 .dur-calc { font-weight: 500; color: var(--tag-text); }
 .sub-box.dur-outra { margin-top: 10px; }
-/* o Pôr à venda só com o ícone, em todo tamanho (1.190.0, o dono: «deve ser só o icone ali no por a venda»); no celular, o
-   Vendido, o Alterar venda e o Tirar da venda no ⋯ (a janela da linha); a partir de 1000 px, esses três direto na linha, só
-   com o ícone (o dono: «em telas grandes, deixa esses botões direto na tela principal (somente o botão e o icone)»), e numa
-   lista com algum à venda, todos na largura dos três e do lápis (os valores alinham) */
-.ia-b.ia-lg { display: none; }
+/* o Pôr à venda só com o ícone, em todo tamanho (1.190.0, o dono: «deve ser só o icone ali no por a venda»); a partir de
+   1000 px, o Vendido, o Alterar venda e o Tirar da venda direto na linha, só com o ícone (o dono: «em telas grandes, deixa
+   esses botões direto na tela principal (somente o botão e o icone)»), e numa lista com algum à venda, todos na largura dos
+   três e do lápis (os valores alinham). 1.211.0 (o dono: "Deixar as opções embaixo, nada de três pontinhos"): no celular, e
+   na linha estreita da lista em duas colunas, os três embaixo do item, em três colunas iguais, com o ícone em cima do nome */
+@media (max-width: 999px) {
+  .ilist > li.ia-li:has(> .iacts.vacts) { flex-wrap: wrap; }
+  .ilist > li.ia-li:has(> .iacts.vacts) > .irow { flex: 1 0 100%; }
+  .ilist > li.ia-li > .iacts.vacts { flex: 1 0 100%; margin: 0 0 10px; }
+}
+.iacts.vacts .ia-b.ia-lg { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; height: 52px; padding: 0 4px; border-radius: var(--r);
+  white-space: normal; text-align: center; line-height: 1.15; }
 .ia-b.ia-venda .ia-t { display: none; }
 .ia-b.ia-venda { width: 40px; padding: 0; }
 @media (max-width: 360px) {
@@ -2444,18 +2456,10 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
   .ia-b.so-ic, .ia-b.ia-venda { width: 36px; min-width: 36px; height: 36px; }
 }
 @media (min-width: 1000px) {
-  .ia-b.ia-menu { display: none; }
-  .ia-b.ia-lg { display: inline-flex; width: 40px; padding: 0; }
+  .iacts.vacts .ia-b.ia-lg { flex: none; flex-direction: row; width: 40px; height: 40px; padding: 0; border-radius: 999px; }
   .ia-b.ia-lg .ia-t { display: none; }
   #view:has(.ia-lg) .ilist > li.ia-li > .iacts { min-width: 178px; } /* quatro de 40 px (com o lápis no fim) e os vãos de 6 */
 }
-/* a janela do ⋯: uma linha por ação, com o ícone e uma frase */
-.linha-menu { padding: 8px 12px 16px; }
-.linha-menu .opts { border-top: 0; }
-.linha-menu .opts > li { padding: 0; border: 0; }
-.linha-menu .rrow { grid-template-columns: auto 1fr; padding: 14px 8px; }
-.linha-menu .rrow .rn small { display: block; margin: 2px 0 0; }
-.linha-menu .opts > li:last-child .rrow { border-bottom: 0; }
 
 /* 1.141.0: o Adicionar pelo CorrerIA (?novo=<tipo>&janela=1, o html[data-janela]): só a janela de cadastro, na página toda,
    com o fundo do cartão; a barra lateral, o alto, a barra de baixo e a tela atrás ficam de fora (a moldura é do CorrerIA) */
@@ -2680,9 +2684,10 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   :where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li.ia-li > .irow { flex: 1 1 240px; }
   #view :where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li.ia-li > .iacts { min-width: 0; flex-wrap: wrap; row-gap: 6px; }
 }
-@container linha (max-width: 420px) { /* 1.190.0: só com o ícone, os três cabem até na lista em duas colunas */
-  .ia-b.ia-menu { display: inline-flex; }
-  .ia-b.ia-lg { display: none; }
+@container linha (max-width: 420px) { /* 1.211.0: na linha estreita, os três embaixo do item, como no celular */
+  .ilist > li.ia-li > .iacts.vacts { flex: 1 0 100%; margin: 0 0 10px; }
+  .iacts.vacts .ia-b.ia-lg { flex: 1 1 0; flex-direction: column; width: auto; height: 52px; padding: 0 4px; border-radius: var(--r); }
+  .iacts.vacts .ia-b.ia-lg .ia-t { display: inline; }
 }
 @container linha (max-width: 540px) {
   li.ia-li:has(> .iacts.durs) > .irow { flex: 1 0 100%; min-height: 0; padding-bottom: 6px; }
@@ -2731,8 +2736,12 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .anx-n b { font-weight: 600; overflow-wrap: anywhere; }
 .anx-n > span { color: var(--muted); font-size: 13.5px; }
 .anx-n > .anx-nb.fim { color: var(--danger, #e5484d); }
-.anx-b { display: flex; flex-wrap: wrap; gap: 8px; }
-.anx-b .btn { white-space: nowrap; }
+/* 1.211.0 (o dono: "padronizar os botões dentro do card de anexos, deixar eles harmonizados"): no celular também em duas
+   colunas iguais, o nome comprido em duas linhas; o que sobra sozinho ocupa a linha. O data-sc-grade do app.js deixa a
+   grade fora do «numa linha só» do semcorte.js, que juntaria os quatro na tela grande */
+.anx-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.anx-b .btn { min-width: 0; height: auto; min-height: 38px; padding-block: 6px; justify-content: center; white-space: normal; text-align: center; line-height: 1.2; }
+.anx-b .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 /* 1.186.0 (o dono: "em telas grandes, deixa os botoes ali na mesma linha do nome do arquivo alinhados na direita"; "em telas
    grandes aqui deixar os botões em 2 linhas"): pela largura da lista, não da tela. De 480 a 719 px, os botões embaixo do nome
    em duas colunas iguais (o .anx-aperta, do app.js, volta ao jeito do celular quando um nome não cabe); com 720 px ou mais,
@@ -2746,7 +2755,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .anx-l:not(.anx-aperta) .anx-t { align-items: center; }
   .anx-l:not(.anx-aperta) .anx-n b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
   .anx-l:not(.anx-aperta) .anx-b { display: flex; flex-wrap: nowrap; justify-content: flex-end; }
-  .anx-l:not(.anx-aperta) .anx-b .btn { padding-inline: 12px; }
+  .anx-l:not(.anx-aperta) .anx-b .btn { padding-inline: 12px; white-space: nowrap; }
 }
 /* 1.186.0 (o dono: "adicionar arquivo deixa o botão na largura total, igual tarefas e anotações"; "tira os botões vermelhos
    dali, deixa em cor normal esses 3 botoes"): o Adicionar arquivo com o contorno de sempre, na largura toda (com o Tirar
@@ -2840,8 +2849,11 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-resumo b { display: block; font-size: 16px; }
 .nfce-resumo small { color: var(--muted); font-size: 13px; }
 .nfce-tot { font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.nfce-barra { display: flex; flex-wrap: wrap; gap: 8px; }
-.nfce-barra .chip { flex: 1 1 auto; justify-content: center; min-height: 38px; padding: 0 12px; }
+/* 1.211.0 (o dono: "Deixar botões ali do marcar todos desmarcar no padrão dos apps"): como o Marcar todos e o Desmarcar
+   todos do GerencIA, botões em duas colunas iguais; o que sobra sozinho ocupa a linha */
+.nfce-barra { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.nfce-barra > .btn { min-width: 0; height: auto; min-height: 44px; padding-block: 6px; justify-content: center; white-space: normal; text-align: center; line-height: 1.2; }
+.nfce-barra > .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .nfce-id-bt { border-color: color-mix(in srgb, var(--tag-text) 45%, var(--line)); color: var(--tag-text); }
 .nfce-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .nfce-li { display: grid; grid-template-columns: 26px minmax(0, 1fr) 264px; align-items: center; gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }

@@ -402,6 +402,29 @@ class TestBaseLocal(unittest.TestCase):
         self.assertNotIn("ean_achado", itens[2], "o vencido não vale")
         self.assertEqual(itens[4]["nome"], "já achado")
 
+    def test_150_dias_que_se_renovam_a_cada_uso(self):
+        # 1.211.0 (o dono: "Deixar guardando o ean por 150 dias, e esses dias devem se renovar se eu usar de novo o mesmo ean
+        # da base local")
+        self.assertEqual(nfce.EAN_CACHE_TTL, 150 * 86400)
+        agora = time.time()
+        velho = agora - 149 * 86400
+        info = {"nome": "Sabonete Exemplo"}
+        self.gravar({EAN13: {"em": velho, "info": info}, EAN13_B: {"em": velho, "info": None}})
+        with mock.patch.object(nfce, "consultar_ean") as c:
+            self.assertEqual(nfce.buscar_ean_com_cache(EAN13, self.arq), info, "com 149 dias, ainda vale")
+        c.assert_not_called()
+        self.assertGreaterEqual(self.ler()[EAN13]["em"], round(agora), "o uso conta os 150 dias de novo")
+        self.gravar({EAN13: {"em": velho, "info": info}})
+        self.assertEqual(nfce.aplicar_cache_ean([{"ean": EAN13}], self.arq), 1)
+        self.assertGreaterEqual(self.ler()[EAN13]["em"], round(agora), "pela nota fiscal também")
+        self.gravar({EAN13: {"em": velho, "info": info}})
+        with mock.patch.object(nfce, "consultar_ean") as c:
+            self.assertEqual(nfce.enriquecer_por_ean([{"ean": EAN13}], self.arq), 1)
+        c.assert_not_called()
+        self.assertGreaterEqual(self.ler()[EAN13]["em"], round(agora), "e no Completar nomes")
+        nfce._renovar(None, [EAN13], agora)  # sem arquivo: nada
+        nfce._renovar(self.arq, [EAN13_B], agora)  # nada a renovar: segue
+
     def test_enriquecer(self):
         agora = time.time()
         self.gravar({EAN13: {"em": agora, "info": {"nome": "Do Cache Exemplo", "fonte": "SI5 Global"}}})

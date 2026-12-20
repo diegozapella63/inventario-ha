@@ -1,5 +1,21 @@
 # Mudanças
 
+## 1.211.0
+
+- **Cartões fechados**: todos com a mesma altura, a mesma dos outros apps, com o título no meio.
+- **Vendas**: sem o ⋯. No celular, o **Vendido**, o **Alterar venda** e o **Tirar da venda** ficam embaixo do item, com o ícone e o nome.
+- **Nota fiscal**: o Voltar do celular fecha a janela e fica no app. Antes, a janela aberta pelo **Adicionar** fazia o Voltar sair do app. O mesmo vale para o **Adicionar item**, o **Adicionar bem** e o **Adicionar consumível**.
+- **Nota fiscal › Itens da nota**: o **Marcar todos**, o **Desmarcar todos** e os outros botões ficam em duas colunas iguais, como nos outros apps.
+- **Anexos**: no celular, os botões de cada arquivo também ficam em duas colunas iguais.
+- **Consumível › Ajuste rápido**: os botões dizem «30 dias» e «7 dias». O sinal fica só no ícone.
+- **Pôr na lista de compras**: com a janela «em qual lista?» aberta, sem o aviso por cima. A lista marcada já mostra onde o item está.
+- **Preço de mercado**: sem resultado, o app diz «Nenhum preço encontrado para este item. Tente com a marca e o modelo no nome.», sem a mensagem em inglês.
+- **Códigos de barras**: o produto achado fica 150 dias guardado no app, e cada uso do mesmo código conta os 150 dias de novo. Antes, eram 90 dias.
+- **Abas com ícone também no celular**: as abas das Pesquisas da IA e de Configurações.
+- Sem o «(opcional)» nos campos.
+- Na ficha do item, a **Quantidade** não encosta mais no valor.
+- **Botões de escolha no celular**: quando quatro ou mais opções não cabem numa linha, elas vão para duas colunas, com o ícone e a letra de sempre. Antes, a letra diminuía e o ícone sumia.
+
 ## 1.210.1
 
 - **Buscar**: nos Filtros, um botão com o nome em duas linhas (como «Todos os cômodos» num celular) fica da mesma altura que os outros.

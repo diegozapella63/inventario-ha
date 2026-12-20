@@ -22,7 +22,7 @@ class Tela1161(unittest.TestCase):
         cls.html = ler(WEB, "index.html")
         cls.prev = ler(RAIZ, "preview", "preview.js")
         i = cls.js.index("function openSubstituir(it) {")
-        cls.sb = cls.js[i:cls.js.index("\n  function openLinhaVenda(", i)]
+        cls.sb = cls.js[i:cls.js.index("\n  function openLinhaDur(", i)]
 
     def test_os_quadrinhos_da_familia_so_com_a_ia(self):
         self.assertIn('${aiOn() ? `<div class="field imp-field" data-sb-ler><span class="lbl">${oti("scan")}Trazer de mensagem ou foto</span>', self.sb)

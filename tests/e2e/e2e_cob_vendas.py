@@ -116,16 +116,13 @@ async def body(r, p):
         return res"""), [False, True, True, "Não gravou", "Venda salva", "Salvar"],
          "Pôr um à venda: o atalho, o preço à mão, o Outro, o Enter com erro, o salvar e o À venda")
 
-    # -- o ⋯ da linha de um item à venda e o Tirar da venda
+    # -- o Tirar da venda
     r.eq(await js("""Flimpa(); const res = [], it = () => T.D.itemById.get(V.b);
-        T.openLinhaVenda(it()); await dorme(60); await clica('.linha-menu', 30); await clica('[data-x]', 400); res.push(!topo());
-        T.openLinhaVenda(it()); await dorme(60); await clica('[data-go="venda-por"]', 900); res.push(topo().textContent.includes('À venda')); await clica('[data-x]', 400);
-        T.openLinhaVenda(it()); await dorme(60); await clica('[data-go="venda-vendido"]', 900); res.push(topo().textContent.includes('Valor da venda')); await clica('[data-x]', 400);
-        F('PUT', '^api/items/', { __erro: 'Não tirou' }); T.openLinhaVenda(it()); await dorme(60); await clica('[data-go="venda-tirar"]', 900); res.push(ultimo());
+        F('PUT', '^api/items/', { __erro: 'Não tirou' }); await T.tirarDaVenda(it()); res.push(ultimo());
         Flimpa(); await T.tirarDaVenda(it()); res.push(ultimo(), !!it().sale);
         F('PUT', '^api/items/', { __erro: 'Não voltou' }); await acao(200); res.push(ultimo());
         Flimpa(); await T.tirarDaVenda(T.D.itemById.get(V.c)); await acao(400); res.push(!!T.D.itemById.get(V.c).sale);
-        return res"""), [True, True, True, "Não tirou", "Fora da venda", False, "Não voltou", True],
+        return res"""), ["Não tirou", "Fora da venda", False, "Não voltou", True],
          "o ⋯ da linha: Fechar, Alterar venda, Vendido, Tirar da venda com erro; o Tirar e o Desfazer")
 
     # -- o Alterar das vendas (Selecionar › Alterar)

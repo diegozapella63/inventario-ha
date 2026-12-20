@@ -4413,7 +4413,11 @@ def serpapi_pede(url: str, params: dict) -> dict:
             raise ApiError(502, "O SerpApi recusou a chave. Confira em serpapi.com.")
         if "run out" in lo or "exceeded" in lo or "limit" in lo:
             raise ApiError(429, "Acabou o limite de buscas do SerpApi por agora. Tente de novo mais tarde.")
-        raise ApiError(502, f"O SerpApi recusou a consulta: {erro[:160]}")
+        # 1.211.0 (o dono, com o print do erro em inglês: "deixar essa mensagem amigável")
+        if "hasn't returned any results" in lo or "no results" in lo:
+            raise ApiError(404, "Nenhum preço encontrado para este item. Tente com a marca e o modelo no nome.")
+        log.warning("SerpApi recusou a consulta: %s", erro[:160])
+        raise ApiError(502, "O SerpApi não conseguiu fazer esta busca. Tente de novo mais tarde.")
     return d
 
 
