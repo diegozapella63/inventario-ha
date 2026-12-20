@@ -474,8 +474,9 @@ button.chip { font: 500 14px/1.2 var(--font); text-align: left; }
 .chat-f { flex: none; display: grid; gap: 6px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
 .chat-ctx { margin: 0 4px; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-in { display: flex; align-items: flex-end; gap: 8px; }
-.chat-in .input { flex: 1; min-width: 0; height: 44px; min-height: 44px; max-height: 140px; padding: 10px 12px; resize: none; line-height: 1.4; }
-.chat-in .btn.icon { flex: none; width: 44px; height: 44px; }
+/* 1.211.0 (a revisão dos padrões: o campo da Conversa com 44 px, os outros apps com 46): 46 px, o campo e os botões */
+.chat-in .input { flex: 1; min-width: 0; height: 46px; min-height: 46px; max-height: 140px; padding: 11px 12px; resize: none; line-height: 1.4; }
+.chat-in .btn.icon { flex: none; width: 46px; height: 46px; }
 /* 1.133.0 (PADROES.md; o dono, com o print da barra da Conversa larga: "em modo tela cheia pode colocar os labels nos botões,
    isso vale para todos os apps"): com a barra larga (600 px ou mais), cada botão com o nome ao lado do ícone; estreita (o
    celular, a Conversa na lateral do computador), só o ícone */

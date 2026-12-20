@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.211.1
+
+- **Conversa**: o campo e os botões com a altura dos outros apps.
+
 ## 1.211.0
 
 - **Cartões fechados**: todos com a mesma altura, a mesma dos outros apps, com o título no meio.
