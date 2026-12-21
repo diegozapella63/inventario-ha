@@ -5,13 +5,18 @@ o ... igual nos outros exemplos"). Nos Consumíveis, o − e o + de um dia em vo
 uma vez depois dos toques, com o Desfazer); com menos de 380 px, o ⋯ com o − e o + numa janela. Num cômodo e nos Bens, o
 Pôr à venda; num item à venda (e em Vendas), o Vendido, o Alterar venda e o Tirar da venda: no celular, no ⋯; no
 computador, na linha. As janelas são as de sempre. Dados inventados."""
+import datetime
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "unit"))
 from e2e_lib import OVERFLOW, main  # noqa: E402
 
-DESDE = "2026-11-20T09:00:00-03:00"
+# 1.214.0: a data de início anda com o dia de hoje (com 20/11 fixo, a partir de 21/12 o consumível já tinha acabado e a linha
+# não dizia mais «até 20/12»): começou há 10 dias, dura 30, acaba daqui a 20
+_INICIO = datetime.date.today() - datetime.timedelta(days=10)
+DESDE = _INICIO.isoformat() + "T09:00:00-03:00"
+ATE_30, ATE_32 = [(_INICIO + datetime.timedelta(days=d)).strftime("%d/%m") for d in (30, 32)]
 # 1.174.2: a data na linha do nome, o quanto dura na linha do código e os botões embaixo dos dois
 LINHAS = """(sel) => { const li = document.querySelector(sel), r = (s) => li.querySelector(s).getBoundingClientRect();
   const nm = r('.nm'), val = r('.val'), meta = r('.meta'), qty = r('.qty'), bt = r('.iacts');
@@ -52,12 +57,12 @@ async def body(r, p):
     await pg.click(f'{linha(det)} [data-act="dur-mais"]')
     r.check("32 dias" in txt(await pg.text_content(f"{linha(det)} .iv")), "a linha muda na hora, a cada toque")
     r.eq(item(det)["dur"], 30, "e grava só depois do último toque")
-    await pg.locator(".toast", has_text="Detergente Exemplo: 32 dias, até 22/12").wait_for(timeout=6000)
+    await pg.locator(".toast", has_text=f"Detergente Exemplo: 32 dias, até {ATE_32}").wait_for(timeout=6000)
     r.eq((item(det)["dur"], item(det)["durAt"]), (32, DESDE), "gravou uma vez, +2 dias; o Dura até anda junto (conta do mesmo dia)")
     await pg.locator(".toast button", has_text="Desfazer").click()
     await pg.wait_for_timeout(700)
     r.eq((item(det)["dur"], item(det)["durAt"]), (30, DESDE), "o Desfazer volta como era")
-    r.check("até 20/12" in txt(await pg.text_content(f"{linha(det)} .iv")), "e a linha também")
+    r.check(f"até {ATE_30}" in txt(await pg.text_content(f"{linha(det)} .iv")), "e a linha também")
     alt = await pg.evaluate(f"Math.round(document.querySelector('{linha(det)}').getBoundingClientRect().height)")
     r.check(alt < 150, f"duas linhas limpas no celular ({alt} px)")
     r.eq(await pg.evaluate(LINHAS, linha(det)), [True, True, True], "A: a data na linha do nome, o quanto dura na do código e os botões embaixo")
