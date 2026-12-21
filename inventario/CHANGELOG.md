@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.213.0
+
+- Acabamento: os espaços de todas as telas vêm das medidas do padrão. O título «itens encontrados» do Catalogar com IA fica no tamanho dos títulos de grupo.
+
 ## 1.212.0
 
 - **Nota fiscal**: cada consumível tem o **Quando repor** ao lado (de 1 semana a 1 ano). Ele já vem com a duração do consumível de mesmo nome, quando a casa tem um. Ao adicionar, vira a duração do consumível.

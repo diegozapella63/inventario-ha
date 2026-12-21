@@ -2921,3 +2921,35 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 /* 1.152.0 (CorrerIA), 1.184.0 (GerencIA), 1.206.0 (InventarIA): a dobra Onde ver o consumo e o saldo, com o título como o dos Últimos pedidos */
 .uso-onde { margin: 10px 0 0; }
 .uso-onde .uso-nota:first-of-type { margin-top: 4px; }
+
+/* 1.213.0 (o dono: "pode ajustar" os espaços escritos direto na tela): os style="…px" da marcação viraram classes, com as
+   medidas de antes; no fim do arquivo e com o body na frente, para ganhar das regras de contexto como o style ganhava */
+.tag-rs { font-family: var(--font-c); font-weight: 700; fill: var(--tag-ink); }
+body p.muted.bk-dica { font-size: 14px; margin: 0; }
+body .ai-como { margin-top: 12px; }
+body p.muted.dlg-intro { margin: 0 0 12px; }
+body .err-acoes, body .ct-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+body .err-acoes { margin-top: 10px; }
+body div.formerr.cat-err { margin-top: 14px; }
+body .phs.phs-grande { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+body .cat-photo img.cat-prev { max-height: 220px; }
+body .ia-cru { margin-top: 10px; }
+body .ia-cru pre { white-space: pre-wrap; font-size: 13px; }
+body .cat-topo { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
+body .cat-topo > img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; flex: none; }
+body .cat-topo > b { font: 600 20px/1.2 var(--font-c); } /* o título de grupo (antes 21 px, fora da escala) */
+body .form.cat-form { margin: 0 0 14px; }
+body .inote.no-topo { margin: 0 0 14px; }
+body .check.sw-linha.cat-guardar { margin-top: 16px; }
+body #rn-code { max-width: 140px; }
+body .rph-add.rph-env { margin: 12px 0 0; }
+body .dlg-b.dlg-opcoes { padding: 8px 12px 16px; }
+body button.rrow.rrow-op { grid-template-columns: auto 1fr; padding: 14px 8px; }
+body button.rrow.rrow-op.fim { border-bottom: 0; }
+body .rrow.rrow-op .rn small { display: block; margin: 2px 0 0; }
+body p.env-nome { margin: 0 0 12px; overflow-wrap: anywhere; }
+body p.muted.env-st { margin: 10px 0 0; }
+body p.muted.env-dica { margin: 6px 0 0; font-size: 14px; }
+.skel.sk-foto { height: 200px; max-width: 520px; }
+.sk-linhas { display: grid; gap: 12px; }
+.sk-linhas > .skel { height: 22px; }

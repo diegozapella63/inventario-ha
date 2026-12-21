@@ -189,7 +189,7 @@ function recusar(campo, win = window) {
   const MULTI_PICK = !ANDROID_APP;
   // O ícone do app (o mesmo desenho do ícone do app no Home Assistant: a etiqueta com R$ e o fio), na cor
   // escolhida em Mais > Configurações > Aparência. O fio fica na cor do texto, para aparecer no tema escuro.
-  const APP_ICON = `<svg class="app-ic" viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(-12 17 19)"><path d="M10 10h18a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1-2.5 2.5H10l-7-7v-4z" style="fill:var(--tag);stroke:var(--tag-edge)" stroke-width="1"/><path d="M12.6 12.6v12.8" style="stroke:var(--tag-ink)" stroke-opacity=".32" stroke-width="1.1" stroke-dasharray="1.7 1.5"/><circle cx="8" cy="19" r="2.3" style="fill:var(--paper);stroke:var(--tag-ring)" stroke-width="1.3"/><text x="21.8" y="23.3" text-anchor="middle" style="font:700 10.5px var(--font-c);fill:var(--tag-ink)">R$</text></g><path d="M8.2 20.9C6.6 15 5.7 8.6 7 2.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+  const APP_ICON = `<svg class="app-ic" viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(-12 17 19)"><path d="M10 10h18a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1-2.5 2.5H10l-7-7v-4z" style="fill:var(--tag);stroke:var(--tag-edge)" stroke-width="1"/><path d="M12.6 12.6v12.8" style="stroke:var(--tag-ink)" stroke-opacity=".32" stroke-width="1.1" stroke-dasharray="1.7 1.5"/><circle cx="8" cy="19" r="2.3" style="fill:var(--paper);stroke:var(--tag-ring)" stroke-width="1.3"/><text x="21.8" y="23.3" text-anchor="middle" class="tag-rs" font-size="10.5">R$</text></g><path d="M8.2 20.9C6.6 15 5.7 8.6 7 2.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
   const BRAND = APP_ICON;
 
   // ------------------------------------------------------------------ utilidades
@@ -1540,7 +1540,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <p>Importe um backup ou crie o primeiro cômodo.</p>
           <div class="acts"><button type="button" class="btn primary" data-act="import-file">${ic("upload")}Importar backup</button>
             <button type="button" class="btn" data-act="room-new">${ic("plus")}Criar o primeiro cômodo</button></div>
-          <p class="muted" style="font-size:14px;margin:0">${MULTI_PICK ? "Backup em partes: escolha todas de uma vez." : "Backup em partes: uma de cada vez, começando pela parte 1."}</p>
+          <p class="muted bk-dica">${MULTI_PICK ? "Backup em partes: escolha todas de uma vez." : "Backup em partes: uma de cada vez, começando pela parte 1."}</p>
         </div>
       </section>`;
     }
@@ -6536,7 +6536,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <li>Escolha essa IA aqui, em Mais › Configurações › Integrações.</li></ol>`;
   function renderAiPanel(slot, st) {
     if (st.preview) {
-      slot.innerHTML = `<ul class="opts"><li><div class="ot"><b><span class="status warn"><i></i>Exemplo simulado na prévia</span></b><span>Na prévia, a leitura é simulada.</span></div></li></ul><div style="margin-top:12px"><b>Como configurar no Home Assistant</b>${AI_STEPS}</div>`;
+      slot.innerHTML = `<ul class="opts"><li><div class="ot"><b><span class="status warn"><i></i>Exemplo simulado na prévia</span></b><span>Na prévia, a leitura é simulada.</span></div></li></ul><div class="ai-como"><b>Como configurar no Home Assistant</b>${AI_STEPS}</div>`;
       return;
     }
     const ents = st.entities || [], agents = st.agents || [];
@@ -6573,7 +6573,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           ${agents.length ? `<optgroup label="Assistentes de conversa">${agents.map((e) => opt(e, st.search)).join("")}</optgroup>` : ""}${saiu(st.search, paraPesquisar)}
         </select><p class="help">${esc(nota)}</p></div></div>` : ""}
       <ul class="opts"><li class="oa-fim"><div class="oa"><button class="btn" data-act="ai-refresh">${ic("refresh")}Verificar de novo</button></div></li>
-    </ul>${st.ready ? "" : `<div style="margin-top:12px"><b>Como configurar</b>${AI_STEPS}</div>`}`;
+    </ul>${st.ready ? "" : `<div class="ai-como"><b>Como configurar</b>${AI_STEPS}</div>`}`;
   }
   async function needAi() {
     const st = await aiStatus();
@@ -7759,7 +7759,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         const entry = openDialog({
           cls: "modal narrow", label: "Pôr na lista de compras",
           html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("cart", "Pôr na lista de compras")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-            <div class="dlg-b"><p class="muted" style="margin:0 0 12px">${esc(it.name)} — em qual lista?</p>
+            <div class="dlg-b"><p class="muted dlg-intro">${esc(it.name)} — em qual lista?</p>
               <div class="chips grid" data-lc-chips>${c.listas.map(chip).join("")}</div></div></div>`,
         });
         let indo = false;
@@ -8656,7 +8656,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       } catch (e) {
         if (e.status === 409 && e.data && e.data.item) {
           const cur = e.data.item;
-          showErr(`${esc(e.message)}<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          showErr(`${esc(e.message)}<div class="err-acoes">
             <button type="button" class="btn sm" data-ed="theirs">${ic("refresh", "sm")}Carregar a versão atual</button>
             <button type="button" class="btn sm" data-ed="mine">${ic("check", "sm")}Salvar a minha mesmo assim</button></div>`);
           entry.conflict = cur;
@@ -9269,7 +9269,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <div class="voice-state" aria-live="polite">${on ? `<b>Ouvindo…</b> <span class="voice-time">${clock(C.secs)}</span>` : C.rec === "starting" ? "Abrindo o microfone…" : "Toque no microfone e fale"}</div>
             <p class="voice-hint">${on ? "Toque de novo quando terminar." : "Ex.: “Sofá cinza, dois mil reais. TV Samsung de 55 polegadas, três mil.”"}</p>
           </div>
-          ${C.error ? `<div class="formerr" style="margin-top:14px">${esc(C.error)}</div>` : ""}
+          ${C.error ? `<div class="formerr cat-err">${esc(C.error)}</div>` : ""}
           <p class="voice-note">${useAi ? "" : "Sem IA, o app separa pelas vírgulas. "}Até 2 minutos.${PREVIEW ? " Na prévia, o microfone não grava: entra um exemplo." : ""}</p>`;
         // 1.120.2 (o dono: "tirar o botão cancelar dessa parte em todos os apps"): só o Pronto; o X e o Voltar fecham
         foot.innerHTML = `<button type="button" class="btn primary grow" data-ct="done"${on ? "" : " disabled"}>${ic("check")}Pronto</button>`;
@@ -9281,8 +9281,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         body.innerHTML = `<div class="form">
           <p class="muted" style="margin:0">A IA lista os objetos da foto.</p>
           ${C.file ? `<div class="cat-photo"><img src="${esc(src(C.file, "photos"))}" alt="Foto escolhida" decoding="async" fetchpriority="high"></div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-ct="change">${ic("image", "sm")}Trocar foto</button></div>`
-            : `<div class="phs" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
+              <div class="ct-acoes"><button type="button" class="btn sm" data-ct="change">${ic("image", "sm")}Trocar foto</button></div>`
+            : `<div class="phs phs-grande">
                 ${C.uploading ? `<div class="ph loading" style="aspect-ratio:4/3"><span class="spin lg"></span></div>` : `
                 ${CAMERA ? `<button type="button" class="add" style="aspect-ratio:4/3" data-ct="camera">${ic("camera", "lg")}Tirar foto</button>` : ""}
                 <button type="button" class="add" style="aspect-ratio:4/3" data-ct="upload">${ic(COARSE ? "image" : "upload", "lg")}Escolher fotos</button>
@@ -9302,20 +9302,20 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <div class="ai-wait"><b>Lendo a foto…</b><span>Pode levar até um minuto.</span></div>`;
         foot.innerHTML = `<span class="grow"></span><button type="button" class="btn ghost" data-ct="stop">${ic("close")}${C.voice ? "Cancelar" : "Cancelar leitura"}</button>`;
       } else if (C.step === "error") {
-        body.innerHTML = `${C.voice ? heardBox() : `<div class="cat-photo"><img src="${esc(src(C.file, "thumbs"))}" alt="" style="max-height:220px" loading="lazy" decoding="async"></div>`}
-          <div class="formerr" style="margin-top:14px">${esc(C.error)}</div>
-          ${C.raw ? `<details style="margin-top:10px"><summary class="muted">Ver resposta da IA</summary><pre style="white-space:pre-wrap;font-size:13px">${esc(C.raw)}</pre></details>` : ""}`;
+        body.innerHTML = `${C.voice ? heardBox() : `<div class="cat-photo"><img src="${esc(src(C.file, "thumbs"))}" alt="" class="cat-prev" loading="lazy" decoding="async"></div>`}
+          <div class="formerr cat-err">${esc(C.error)}</div>
+          ${C.raw ? `<details class="ia-cru"><summary class="muted">Ver resposta da IA</summary><pre>${esc(C.raw)}</pre></details>` : ""}`;
         foot.innerHTML = `<button type="button" class="btn" data-ct="back">${ic(C.voice ? "mic" : "back", "sm")}${C.voice ? "Falar de novo" : "Voltar"}</button><span class="grow"></span><button type="button" class="btn primary" data-ct="read">${ic("refresh")}Tentar de novo</button>`;
       } else if (C.step === "review") {
         const on = C.results.filter((r) => r.on).length;
         const all = shared(), each = perItem();
         const zl = [...new Set(C.results.map((r) => r.room).filter(Boolean))]; // uma lista de zonas para cada cômodo
-        body.innerHTML = `${C.voice ? heardBox() : ""}<div style="display:flex;gap:14px;align-items:center;margin-bottom:16px">
-            ${C.file ? `<img src="${esc(src(C.file))}" alt="" width="72" height="72" style="width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none" loading="lazy" decoding="async">` : ""}
-            <b style="font:600 21px/1.2 var(--font-c)">${C.results.length ? plural(C.results.length, "item encontrado", "itens encontrados") : "Nenhum item encontrado"}</b></div>
-          ${C.results.length ? `<div class="form" style="margin:0 0 14px">${reviewRoom()}</div>` : ""}
-          ${C.note ? `<p class="inote" style="margin:0 0 14px">${ic("info")}<span>${esc(C.note)}</span></p>` : ""}
-          ${C.example ? `<p class="inote" style="margin:0 0 14px">${ic("info")}<span>Exemplo simulado da prévia.</span></p>` : ""}
+        body.innerHTML = `${C.voice ? heardBox() : ""}<div class="cat-topo">
+            ${C.file ? `<img src="${esc(src(C.file))}" alt="" width="72" height="72" loading="lazy" decoding="async">` : ""}
+            <b>${C.results.length ? plural(C.results.length, "item encontrado", "itens encontrados") : "Nenhum item encontrado"}</b></div>
+          ${C.results.length ? `<div class="form cat-form">${reviewRoom()}</div>` : ""}
+          ${C.note ? `<p class="inote no-topo">${ic("info")}<span>${esc(C.note)}</span></p>` : ""}
+          ${C.example ? `<p class="inote no-topo">${ic("info")}<span>Exemplo simulado da prévia.</span></p>` : ""}
           ${C.results.length ? `${zonesUse ? zl.map((rid, k) => `<datalist id="cr-zones-${k}">${zonesOf(rid).map((z) => `<option value="${esc(z)}">`).join("")}</datalist>`).join("") : ""}<ul class="found">${C.results.map((r, i) => `<li class="${r.on ? "" : "off"}">
             <label class="nfce-ck"><input type="checkbox" class="fcheck nfce-chk" data-ri="${i}" data-rf="on"${r.on ? " checked" : ""} aria-label="Adicionar ${esc(r.name)}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></label>
             <div class="fbody">
@@ -9328,7 +9328,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               ${r.details ? `<p class="fdet">${esc(r.details)}</p>` : ""}
               ${r.existing || r.confidence === "baixa" ? `<div class="fflag">${r.existing ? `<span class="pill warn">Parece já cadastrado: ${esc(r.existing)}</span>` : ""}${r.confidence === "baixa" ? `<span class="pill">IA pouco segura, confira</span>` : ""}</div>` : ""}
             </div></li>`).join("")}</ul>
-          ${!C.file || !house(all) || (D.roomById.get(all)?.photos || []).some((p) => p.file === C.file) ? "" : `<label class="check sw-linha" style="margin-top:16px"><span>Guardar esta foto nas fotos de ${esc(roomName(all))}</span><span class="switch"><input type="checkbox" role="switch" switch data-ct-in="keep"${C.keep ? " checked" : ""}><span class="track" aria-hidden="true"></span></span></label>`}`
+          ${!C.file || !house(all) || (D.roomById.get(all)?.photos || []).some((p) => p.file === C.file) ? "" : `<label class="check sw-linha cat-guardar"><span>Guardar esta foto nas fotos de ${esc(roomName(all))}</span><span class="switch"><input type="checkbox" role="switch" switch data-ct-in="keep"${C.keep ? " checked" : ""}><span class="track" aria-hidden="true"></span></span></label>`}`
           : `<p class="muted">${C.voice ? "Não achei itens no que você falou." : "Nenhum objeto encontrado. Tente uma foto mais próxima ou uma dica."}</p>`}`;
         // 1.195.0 (o dono: "tirar esse botão de dentro do catalogar itens com IA"): na revisão do Catalogar com itens, só Adicionar e abrir outro e Adicionar
         const volta = C.voice
@@ -9626,7 +9626,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("rooms", `Novo cômodo`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-rn><div class="form">
           <div class="field"><label for="rn-name">Nome</label><textarea id="rn-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60" placeholder="Ex.: Garagem" autocomplete="off"></textarea></div>
-          <div class="field"><label for="rn-code">Código</label><input id="rn-code" class="input" name="code" maxlength="4" style="text-transform:uppercase;max-width:140px" autocomplete="off">
+          <div class="field"><label for="rn-code">Código</label><input id="rn-code" class="input" name="code" maxlength="4" style="text-transform:uppercase" autocomplete="off">
             <p class="help">De 1 a 4 letras. Vira o começo do código dos itens, como GAR-001.</p></div>
           ${campoCor("rn-cor", corLivreRoom())}
           <div class="formerr" data-err hidden></div>
@@ -9696,7 +9696,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <button type="button" class="btn sm${R.cover === i ? " primary" : ""}" data-re="cover" data-i="${i}" aria-pressed="${R.cover === i}">${ic("image", "sm")}${R.cover === i ? "Capa" : "Usar como capa"}</button>
           ${R.photos.length > 1 ? alca("foto", p.label || `foto ${i + 1}`) : `<span class="grip-vazio"></span>`}
           <button type="button" class="btn sm icon" data-re="rm" data-i="${i}" tabindex="-1" aria-label="Apagar foto">${ic("trash", "sm")}</button></li>`).join("")}</ul>
-        ${R.uploading ? `<p class="rph-add muted" style="margin:12px 0 0"><span class="spin sm"></span> Enviando ${R.uploading} foto(s)…</p>` : ""}`;
+        ${R.uploading ? `<p class="rph-add muted rph-env"><span class="spin sm"></span> Enviando ${R.uploading} foto(s)…</p>` : ""}`;
     };
     const addFiles = async (files) => {
       const all = [...(files || [])];
@@ -9899,8 +9899,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const entry = openDialog({
       cls: "modal narrow", label: "Adicionar",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("plus", `Adicionar`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b" style="padding:8px 12px 16px"><ul class="opts" style="border-top:0">
-          ${opts.map(([go, icon, title, sub], i) => `<li style="padding:0;border:0"><button class="rrow nocode" data-go="${go}" style="grid-template-columns:auto 1fr;padding:14px 8px${i === opts.length - 1 ? ";border-bottom:0" : ""}">${ic(icon, "lg")}<span class="rn">${title}<small style="display:block;margin:2px 0 0">${sub}</small></span></button></li>`).join("")}
+        <div class="dlg-b dlg-opcoes"><ul class="opts" style="border-top:0">
+          ${opts.map(([go, icon, title, sub], i) => `<li style="padding:0;border:0"><button class="rrow nocode rrow-op${i === opts.length - 1 ? " fim" : ""}" data-go="${go}">${ic(icon, "lg")}<span class="rn">${title}<small>${sub}</small></span></button></li>`).join("")}
         </ul></div></div>`,
     });
     entry.dlg.addEventListener("click", (e) => {
@@ -10012,10 +10012,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const entry = openDialog({
       cls: "modal narrow", label: "Importando inventário",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("upload", `Importando inventário`)}</h2></div>
-        <div class="dlg-b"><p style="margin:0 0 12px;overflow-wrap:anywhere"><b data-name>${esc(many ? plural(files.length, "arquivo", "arquivos") : files[0].name)}</b></p>
+        <div class="dlg-b"><p class="env-nome"><b data-name>${esc(many ? plural(files.length, "arquivo", "arquivos") : files[0].name)}</b></p>
           <div class="prog" role="progressbar" aria-label="Progresso do envio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
-          <p class="muted" data-st style="margin:10px 0 0">Preparando o envio…</p>
-          <p class="muted" style="margin:6px 0 0;font-size:14px">Deixe esta tela aberta até terminar.</p></div>
+          <p class="muted env-st" data-st>Preparando o envio…</p>
+          <p class="muted env-dica">Deixe esta tela aberta até terminar.</p></div>
         <div class="dlg-f"><span class="grow"></span><button type="button" class="btn ghost" data-x>${ic("close")}Cancelar</button></div></div>`,
       guard: async () => {
         if (done) return true;
