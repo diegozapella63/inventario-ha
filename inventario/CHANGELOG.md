@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.214.0
+
+- **Nota fiscal**: ao lado do Consumível e do Item, o **Ignorar**. Ele põe o código de barras do produto, ou o nome quando não há código, no **Nunca controlar**, e o item vai para o grupo **Ignorados**, no fim da lista e fechado. Tocar em Consumível ou Item num ignorado tira o item do Nunca controlar.
+- Tocar em Consumível ou Item não mexe mais a rolagem da lista.
+- O **Nunca controlar** (Opções › Nota fiscal) aceita também o código de barras.
+- Em telas largas, cada item da nota fica numa linha só: o nome, a foto com a quantidade e o valor, os botões e o Quando repor.
+
 ## 1.213.0
 
 - Acabamento: os espaços de todas as telas vêm das medidas do padrão. O título «itens encontrados» do Catalogar com IA fica no tamanho dos títulos de grupo.

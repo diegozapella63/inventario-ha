@@ -34,18 +34,19 @@ async def body(r, p):
         dlg = pg.locator("dialog[open]")
         li = dlg.locator(".nfce-li")
         # o Nunca controlar: desmarcado e com o selo; os outros marcados
-        r.eq([await li.nth(i).evaluate("(e) => e.classList.contains('off')") for i in range(3)], [False, True, False], f"[{size}] a alface desmarcada")
-        r.check("Nunca controlar" in await li.nth(1).inner_text(), f"[{size}] o selo do Nunca controlar")
+        # 1.214.0: a alface vai para o fim, no grupo Ignorados (fechado), com o Ignorar marcado
+        r.eq([await li.nth(i).evaluate("(e) => e.classList.contains('off')") for i in range(3)], [False, False, True], f"[{size}] a alface desmarcada")
+        r.eq(await li.nth(2).evaluate("(e) => !!e.closest('.nfce-ign-grupo') && e.querySelector('.nfce-dest.on').dataset.d"), "ignorar", f"[{size}] a alface nos Ignorados")
         # o Quando repor: só nos consumíveis, na altura dos campos, dentro da tela
-        r.eq([await li.nth(i).locator("select.nfce-dur").count() for i in range(3)], [1, 1, 0], f"[{size}] o Quando repor só nos consumíveis")
+        r.eq([await li.nth(i).locator("select.nfce-dur").count() for i in range(3)], [1, 0, 0], f"[{size}] o Quando repor só nos consumíveis (o ignorado sem ele)")
         cx = await pg.evaluate("""() => [...document.querySelectorAll('dialog[open] select.nfce-dur')].map((s) => { const b = s.getBoundingClientRect(), d = s.closest('dialog').getBoundingClientRect(); return [Math.round(b.height), b.right <= d.right + 1 && b.left >= d.left - 1]; })""")
-        r.eq(cx, [[50, True], [50, True]], f"[{size}] o Quando repor com 50 px, dentro da janela")
+        r.eq(cx, [[50, True]], f"[{size}] o Quando repor com 50 px, dentro da janela")
         r.eq(await li.nth(0).locator("select.nfce-dur option").all_inner_texts(),
              ["Quando repor", "Em 1 semana", "Em 15 dias", "Em 1 mês", "Em 3 meses", "Em 6 meses", "Em 1 ano"], f"[{size}] as opções")
         # a casa de teste não tem a foto do Café na base local (o servidor responde 404): a imagem some, sem ficar quebrada
         await pg.wait_for_function("() => !document.querySelector('dialog[open] img.nfce-foto')", timeout=4000)
         r.eq(await li.nth(0).locator("img.nfce-foto").count(), 0, f"[{size}] a foto que não baixou some")
-        r.eq(await li.nth(2).locator("img.nfce-foto").count(), 0, f"[{size}] sem foto, sem a imagem")
+        r.eq(await li.nth(1).locator("img.nfce-foto").count(), 0, f"[{size}] sem foto, sem a imagem")
         await li.nth(0).locator("select.nfce-dur").select_option("30")
         await r.shot(pg, f"nfce-1212-{size}")
         await dlg.locator('[data-nfce="salvar"]').click()

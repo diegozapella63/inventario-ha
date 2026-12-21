@@ -73,7 +73,7 @@ async def body(r, p):
         # 1.206.0 (o dono: "não ficou claro que se clicar em consumível ele muda para item"; escolheu a ideia A): o Consumível
         # e o Item lado a lado em cada item, um marcado; tocar no outro marca ele
         seg = dlg.locator(".nfce-li").first.locator(".nfce-dest-seg .nfce-dest")
-        r.eq([t.strip() for t in await seg.all_text_contents()], ["Consumível", "Item"], f"[{size}] as duas opções lado a lado")
+        r.eq([t.strip() for t in await seg.all_text_contents()], ["Consumível", "Item", "Ignorar"], f"[{size}] as opções lado a lado (1.214.0: e o Ignorar)")
         r.eq(await dlg.locator(".nfce-li").first.locator(".nfce-dest.on").count(), 1, f"[{size}] uma marcada")
         antes = await dlg.locator(".nfce-li").first.locator(".nfce-dest.on").get_attribute("data-d")
         outra = "item" if antes == "consumivel" else "consumivel"

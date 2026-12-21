@@ -52,6 +52,15 @@ class TestRegras(unittest.TestCase):
         self.assertEqual(nfce.marcar_ignorados(itens, ["alface"]), 1)
         self.assertEqual([x.get("ignorado") for x in itens], ["alface", None], "o que não casa mais perde a marca")
 
+    def test_1_214_o_ean(self):
+        """1.214.0: o EAN (12 a 14 números) também entra na lista e pega o item pelo código inteiro."""
+        self.assertEqual(nfce.regras_ignorar(["7891000200308", "789100020030", "12345678901234", "123456789", "1234567890123456"]),
+                         ["7891000200308", "789100020030", "12345678901234"], "9 e 16 números ficam de fora")
+        self.assertEqual(nfce.ignorado({"nome": "Esponja", "ean": "7891000200308"}, ["7891000200308"]), "7891000200308")
+        self.assertEqual(nfce.ignorado({"nome": "Esponja", "ean": "07891000200308"}, ["7891000200308"]), "7891000200308", "com o zero do GTIN-14")
+        self.assertEqual(nfce.ignorado({"nome": "Esponja", "ean": "7891000200315"}, ["7891000200308"]), "", "outro código")
+        self.assertEqual(nfce.ignorado({"nome": "Esponja", "ncm": "78910002"}, ["7891000200308"]), "", "o EAN não é um começo de NCM")
+
     def test_ncm_do_xml_e_imagem(self):
         nota = nfce.parse_conteudo(XML)
         self.assertEqual([i.get("ncm") for i in nota["itens"]], ["09012100", "07051900", "19059090"])

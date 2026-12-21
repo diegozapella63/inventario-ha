@@ -106,14 +106,14 @@ def _sa(s) -> str:
 
 def regras_ignorar(v) -> list:
     """1.212.0 (o dono: "deixar fora alguns ncms e tipos por padrão, tipo alface, nunca vou querer controlar"): a lista do
-    Nunca controlar: um NCM (de 2 a 8 números: vale para os que começam com ele) ou um pedaço do nome. Até 100, cada um
-    com até 60 letras, sem repetir."""
+    Nunca controlar: um NCM (de 2 a 8 números: vale para os que começam com ele), um EAN (1.214.0: de 12 a 14 números, o
+    código de barras inteiro) ou um pedaço do nome. Até 100, cada um com até 60 letras, sem repetir."""
     out = []
     for x in v if isinstance(v, list) else []:
         t = " ".join(str(x or "").split())[:60]
         so = re.sub(r"[\s.]", "", t)
         t = so if so.isdigit() else t
-        if (t.isdigit() and 2 <= len(t) <= 8) or (not t.isdigit() and len(_sa(t)) >= 2):
+        if (t.isdigit() and (2 <= len(t) <= 8 or 12 <= len(t) <= 14)) or (not t.isdigit() and len(_sa(t)) >= 2):
             if _sa(t) not in {_sa(y) for y in out}:
                 out.append(t)
     return out[:100]
@@ -122,9 +122,13 @@ def regras_ignorar(v) -> list:
 def ignorado(it, regras) -> str:
     """A regra do Nunca controlar que pega este item da nota ('' se nenhuma)."""
     ncm = re.sub(r"\D", "", str((it or {}).get("ncm") or ""))
+    ean = re.sub(r"\D", "", str((it or {}).get("ean") or ""))
     nomes = " | ".join(_sa((it or {}).get(k)) for k in ("nome", "nome_original"))
     for r in regras or []:
-        if r.isdigit():
+        if r.isdigit() and len(r) >= 12:  # 1.214.0: o EAN, o código inteiro
+            if ean and ean.lstrip("0") == r.lstrip("0"):
+                return r
+        elif r.isdigit():
             if ncm and ncm.startswith(r):
                 return r
         elif re.search(r"(?<![a-z0-9])" + re.escape(_sa(r)), nomes):

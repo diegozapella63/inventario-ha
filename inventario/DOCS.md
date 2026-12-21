@@ -289,7 +289,7 @@ Cada consumível da nota tem o **Quando repor** ao lado: **Em 1 semana**, **Em 1
 
 A nota fiscal não traz foto. Quando o código de barras do produto está nas bases abertas (Open Food Facts e as irmãs) ou na SI5 Global, a linha mostra a foto do produto, e ela entra no item ao adicionar. Sem foto ou sem conseguir baixar, a linha fica sem ela (1.212.0).
 
-Em **Mais › Configurações › Opções › Nota fiscal**, o **Nunca controlar** guarda o que você nunca vai controlar, como alface ou pão. Escreva um pedaço do nome ou o NCM do produto (de 2 a 8 números: vale para todos os NCM que começam com ele) e toque em **Adicionar**; o X tira. Ao ler a nota, o que casar vem desmarcado, com o selo **Nunca controlar**; dá para marcar de novo. O NCM vem no XML da nota e na SI5 Global; a nota aberta pelo link da SEFAZ às vezes não traz o NCM, e aí só o nome vale (1.212.0).
+Em **Mais › Configurações › Opções › Nota fiscal**, o **Nunca controlar** guarda o que você nunca vai controlar, como alface ou pão. Escreva um pedaço do nome, o NCM do produto (de 2 a 8 números: vale para todos os NCM que começam com ele) ou o código de barras inteiro (de 12 a 14 números) e toque em **Adicionar**; o X tira. Ao ler a nota, o que casar vem desmarcado, no grupo **Ignorados**, no fim da lista e fechado. Na revisão da nota, o **Ignorar** ao lado do Consumível e do Item põe o código de barras do produto (ou o nome, sem ele) no Nunca controlar; o Consumível ou o Item num ignorado tira de lá. O NCM vem no XML da nota e na SI5 Global; a nota aberta pelo link da SEFAZ às vezes não traz o NCM, e aí só o nome vale (1.212.0).
 
 ## Valor de hoje (GerencIA)
 

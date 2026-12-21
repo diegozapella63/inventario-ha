@@ -652,6 +652,7 @@ function recusar(campo, win = window) {
   const textoBotao = (b) => [...b.childNodes].filter((n) => n.nodeType === 3 || (n.nodeType === 1 && !n.matches(SUB_CAMPO) && n.tagName !== "svg"))
     .map((n) => n.textContent).join(" ").replace(/\s+/g, " ").trim();
   function valorCampo(f) {
+    if (f.dataset.valFixo) return f.dataset.valFixo;  // 1.214.0: o campo diz o que mostrar fechado (o Ignorados: quantos)
     // o bloco com dois campos lado a lado (Valores: a quantidade e o valor): o de cada um, separados
     const lado = [...f.querySelectorAll(":scope > .row3 > .field")];
     if (lado.length) return lado.map(valorCampo).filter(Boolean).join(" · ");
@@ -6060,15 +6061,15 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // 1.212.0 (o dono: "Na leitura NFce recurso de deixar fora alguns ncms e tipos por padrão, tipo alface, nunca vou querer
   // controlar… ou pelo NCM ou pelo nome… (talvez nas configurações?)"): a lista do Nunca controlar; ao ler a nota, o que casa
   // vem desmarcado (o servidor confere: nfce.ignorado)
-  const ehNcm = (r) => /^\d+$/.test(r);
+  const ehNcm = (r) => /^\d{2,8}$/.test(r), ehEan = (r) => /^\d{12,14}$/.test(r);  // 1.214.0: e o EAN
   function nfceIgnorarPanel() {
     const l = S.settings.nfce_ignorar || [];
     return `<section class="panel" id="p-nfce">
       <h2>${secIc("receipt")}Nota fiscal</h2>
-      <p class="lead">O que você nunca vai controlar, como alface ou pão, vem desmarcado ao ler a nota. Escreva um pedaço do nome ou o NCM do produto.</p>
-      <div class="nfce-ign-add"><input id="nfce-ign-in" class="input" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Nome ou NCM" aria-label="Nome ou NCM para nunca controlar">
+      <p class="lead">O que você nunca vai controlar, como alface ou pão, vem desmarcado ao ler a nota. Escreva um pedaço do nome, o NCM ou o código de barras do produto.</p>
+      <div class="nfce-ign-add"><input id="nfce-ign-in" class="input" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Nome, NCM ou código de barras" aria-label="Nome, NCM ou código de barras para nunca controlar">
         <button type="button" class="btn" data-act="nfce-ign-add">${ic("plus", "sm")}Adicionar</button></div>
-      ${l.length ? `<ul class="nfce-ign-l" aria-label="Nunca controlar">${l.map((r, i) => `<li><span class="nfce-ign-t">${ic(ehNcm(r) ? "receipt" : "tag", "sm")}<span>${esc(r)}</span>${ehNcm(r) ? '<small class="muted">NCM</small>' : ""}</span>
+      ${l.length ? `<ul class="nfce-ign-l" aria-label="Nunca controlar">${l.map((r, i) => `<li><span class="nfce-ign-t">${ic(ehNcm(r) || ehEan(r) ? "receipt" : "tag", "sm")}<span>${esc(r)}</span>${ehNcm(r) ? '<small class="muted">NCM</small>' : ehEan(r) ? '<small class="muted">EAN</small>' : ""}</span>
         <button type="button" class="btn ghost icon" data-act="nfce-ign-x" data-v="${i}" aria-label="${esc(`Tirar ${r}`)}" title="Tirar">${ic("close", "sm")}</button></li>`).join("")}</ul>` : '<p class="muted nfce-ign-vazio">Nada na lista.</p>'}
     </section>`;
   }
@@ -11019,6 +11020,62 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       pintar();
     };
 
+    // 1.214.0: a rolagem da janela fica onde estava, com o elemento do seletor no mesmo lugar da tela
+    function pintarParado(sel) {
+      const a = $(sel, corpo), y0 = a ? a.getBoundingClientRect().top : null;
+      pintar();
+      const b = $(sel, corpo);
+      if (y0 == null || !b) return;
+      let sc = corpo;
+      while (sc && sc !== document.body && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+      const d = b.getBoundingClientRect().top - y0;
+      if (Math.abs(d) < 1) return;
+      if (sc && sc !== document.body) sc.scrollTop += d; else window.scrollBy(0, d);
+    }
+    // 1.214.0: o Ignorar põe o EAN (ou o nome, sem ele) no Nunca controlar e o item vai para os Ignorados; Consumível ou Item
+    // num ignorado tira a regra dele. O mesmo casamento do servidor (nfce.ignorado), para marcar na hora os outros da nota
+    const saN = (x) => norm(x).replace(/[^a-z0-9]+/g, " ").trim();
+    function regraNf(it, regras) {
+      const ncm = String(it.ncm || "").replace(/\D/g, ""), ean = String(it.ean || "").replace(/\D/g, "").replace(/^0+/, "");
+      const nomes = ` ${saN(it.nome)} | ${saN(it.nome_original)}`;
+      for (const r of regras) {
+        if (/^\d{12,14}$/.test(r)) { if (ean && ean === r.replace(/^0+/, "")) return r; }
+        else if (/^\d+$/.test(r)) { if (ncm && ncm.startsWith(r)) return r; }
+        else if (saN(r) && nomes.includes(` ${saN(r)}`)) return r;
+      }
+      return "";
+    }
+    async function gravarIgnorar(lista) {
+      const out = await API.put("api/settings", { nfce_ignorar: lista });
+      S.settings.nfce_ignorar = (out && out.nfce_ignorar) || lista;
+      const regras = S.settings.nfce_ignorar;
+      st.itens.forEach((i) => { const r = regraNf(i, regras); if (r && !i.ignorado) i.ok = false; else if (!r && i.ignorado) i.ok = true; i.ignorado = r; });
+    }
+    async function nfceIgnorarItem(idx) {
+      const it = st.itens[idx];
+      if (!it || it.ignorado) return;
+      const ean = String(it.ean || "").replace(/\D/g, ""), regra = /^\d{12,14}$/.test(ean) ? ean : it.nome.replace(/\s+/g, " ").trim().slice(0, 60);
+      if (!regra) return;
+      const l = S.settings.nfce_ignorar || [];
+      // a linha de baixo fica onde estava (a ignorada vai para o fim, fechada)
+      const viz = st.itens.map((x, i) => i).filter((i) => i !== idx && !st.itens[i].ignorado), prox = viz.find((i) => i > idx) ?? viz.reverse().find((i) => i < idx);
+      try {
+        await gravarIgnorar(l.some((r) => norm(r) === norm(regra)) ? l : [...l, regra]);
+        if (!it.ignorado) { it.ignorado = regra; it.ok = false; }
+      } catch (er) { toast(er.message || "Não consegui gravar."); return; }
+      if (prox != null) pintarParado(`[data-nfce-li="${prox}"]`); else pintar();
+      toast(`Nunca controlar: ${it.nome}`);
+    }
+    async function nfceControlar(idx) {
+      const it = st.itens[idx], r = it && it.ignorado;
+      if (!r) return;
+      try { await gravarIgnorar((S.settings.nfce_ignorar || []).filter((x) => x !== r)); } catch (er) { toast(er.message || "Não consegui gravar."); return; }
+      it.ignorado = ""; it.ok = true;
+      pintar();
+      const li = $(`[data-nfce-li="${idx}"]`, corpo);
+      if (li) li.scrollIntoView({ block: "nearest" });
+      toast(`Voltou a controlar: ${it.nome}`);
+    }
     function pintar() {
       const errH = st.erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>${esc(st.erro)}</span></div>` : "";
       const infoH = st.info ? `<div class="nfce-alert ok">${ic("check", "sm")}<span>${esc(st.info)}</span></div>` : "";
@@ -11115,6 +11172,23 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           : nCons && nIt ? `Adicionar ${nCons} consumíveis e ${nIt} ${nIt === 1 ? "item" : "itens"}`
           : nCons ? `Adicionar ${nCons} ${nCons === 1 ? "consumível" : "consumíveis"}`
           : `Adicionar ${nIt} ${nIt === 1 ? "item" : "itens"}`;
+        const g0 = $(".nfce-ign-grupo", corpo);  // 1.214.0: o Ignorados como a pessoa deixou
+        if (g0) st.ignAberto = !g0.classList.contains("shut");
+        const nIgn = st.itens.filter((i) => i.ignorado).length;
+        const linhaNf = (it, idx) => `<li class="nfce-li${it.ok ? "" : " off"}${consOn() && itensOn() ? " tres" : ""}" data-nfce-li="${idx}">
+            <label class="nfce-ck"><input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? " checked" : ""} aria-label="Selecionar ${esc(it.nome)}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></label>
+            <input type="text" class="input nfce-nome" data-nfce-nome="${idx}" value="${esc(it.nome)}" aria-label="Nome do item">
+            ${/* 1.206.0 (o dono: "não ficou claro que se clicar em consumível ele muda para item"; escolheu a ideia A): as duas
+              opções lado a lado, a do item marcada */ ""}
+            ${/* 1.214.0 (o dono: "ter opção de adicionar aqui para ignorar na adição dos consumiveis, que dai ele vai lá para as
+              configurações o EAN ou item"): o Ignorar ao lado, do mesmo tamanho; marcado, o item está no Nunca controlar */ ""}
+            <span class="nfce-dest-seg" role="group" aria-label="${esc(`Destino de ${it.nome}`)}">${[...(consOn() ? [["consumivel", "drop", "Consumível"]] : []), ...(itensOn() ? [["item", "package", "Item"]] : []), ["ignorar", "ban", "Ignorar"]]
+              .map(([d, i2, t]) => { const on = it.ignorado ? d === "ignorar" : d !== "ignorar" && (it.destino === "item" ? "item" : "consumivel") === d;
+                return `<button type="button" class="nfce-dest${on ? " on" : ""}" data-nfce="${d === "ignorar" ? "ignorar" : "dest"}" data-v="${idx}" data-d="${d}" aria-pressed="${on}">${ic(i2, "sm")}${t}</button>`; }).join("")}</span>
+            <div class="nfce-sub"><span class="nfce-info">${it.foto && it.ean ? `<img class="nfce-foto" src="api/nfce/foto?ean=${esc(it.ean)}" alt="" width="40" height="40" loading="lazy" decoding="async">` : ""}
+            <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}</small></span>
+            ${it.destino === "consumivel" && consOn() && !it.ignorado ? `<select class="select nfce-dur" data-nfce-dur="${idx}" aria-label="${esc(`Quando repor ${it.nome}`)}"><option value="">Quando repor</option>${DURS.map(([d, t]) => `<option value="${d}"${Number(it.dur) === d ? " selected" : ""}>Em ${esc(t)}</option>`).join("")}</select>` : ""}</div>
+          </li>`;
         const temPendente = st.itens.some((i) => !i.ean_achado && !i.ia_achado);
         const podeIdentificar = temPendente && (st.iaOn || st.itens.some((i) => i.ean && !i.ean_achado));
         corpo.innerHTML = `${errH}${infoH}
@@ -11137,18 +11211,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             ${podeIdentificar ? `<button type="button" class="btn nfce-id-bt" data-nfce="identificar"${st.ocupado ? " disabled" : ""}>${ic("spark", "sm")}Completar nomes${st.iaOn ? " (EAN / IA)" : " (EAN)"}</button>` : ""}
           </div>
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
-          <ul class="nfce-lista">${st.itens.map((it, idx) => `<li class="nfce-li${it.ok ? "" : " off"}${consOn() && itensOn() ? "" : " sem-dest"}">
-            <label class="nfce-ck"><input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? " checked" : ""} aria-label="Selecionar ${esc(it.nome)}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></label>
-            <input type="text" class="input nfce-nome" data-nfce-nome="${idx}" value="${esc(it.nome)}" aria-label="Nome do item">
-            ${/* 1.206.0 (o dono: "não ficou claro que se clicar em consumível ele muda para item"; escolheu a ideia A): as duas
-              opções lado a lado, a do item marcada */ ""}
-            ${consOn() && itensOn() ? `<span class="nfce-dest-seg" role="group" aria-label="${esc(`Destino de ${it.nome}`)}">${[["consumivel", "drop", "Consumível"], ["item", "package", "Item"]]
-              .map(([d, i2, t]) => { const on = (it.destino === "item" ? "item" : "consumivel") === d;
-                return `<button type="button" class="nfce-dest${on ? " on" : ""}" data-nfce="dest" data-v="${idx}" data-d="${d}" aria-pressed="${on}">${ic(i2, "sm")}${t}</button>`; }).join("")}</span>` : ""}
-            <div class="nfce-sub">${it.foto && it.ean ? `<img class="nfce-foto" src="api/nfce/foto?ean=${esc(it.ean)}" alt="" width="40" height="40" loading="lazy" decoding="async">` : ""}
-            <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}${it.ignorado ? ` · <span class="nfce-tag fora">Nunca controlar</span>` : ""}</small>
-            ${it.destino === "consumivel" && consOn() ? `<select class="select nfce-dur" data-nfce-dur="${idx}" aria-label="${esc(`Quando repor ${it.nome}`)}"><option value="">Quando repor</option>${DURS.map(([d, t]) => `<option value="${d}"${Number(it.dur) === d ? " selected" : ""}>Em ${esc(t)}</option>`).join("")}</select>` : ""}</div>
-          </li>`).join("")}</ul></div>
+          <ul class="nfce-lista">${st.itens.map((it, idx) => (it.ignorado ? "" : linhaNf(it, idx))).join("")}</ul>
+          ${/* 1.214.0 (o dono: "esses aqui ignorados deixar por ultimo ocultos dentro de alguma coisa retraivel chamada
+            'Ignorados'"): os do Nunca controlar no fim, num grupo fechado de início; fechado, quantos */
+          nIgn ? `<div class="field dobravel nfce-ign-grupo${st.ignAberto ? "" : " shut"}" data-lembra="nao" data-val-fixo="${nIgn} ${nIgn === 1 ? "item" : "itens"}"><span class="lbl">${oti("ban")}Ignorados</span>
+            <ul class="nfce-lista">${st.itens.map((it, idx) => (it.ignorado ? linhaNf(it, idx) : "")).join("")}</ul></div>` : ""}</div>
           <div class="nfce-pe">
             <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Outro cupom</button>
             ${st.gerencia.ligado
@@ -11274,9 +11341,19 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (a === "salvar") { salvar(); return; }
       if (a === "voltar-passo") { voltarPasso(); return; }
       if (a === "voltar") { voltarInicio(); return; }
-      if (a === "marcar") { const v = b.dataset.v === "1"; st.itens.forEach((i) => { i.ok = v; }); pintar(); return; }
-      if (a === "dest-todos") { const v = b.dataset.v === "item" ? "item" : "consumivel"; st.itens.forEach((i) => { i.destino = v; }); pintar(); return; }
-      if (a === "dest") { const it = st.itens[Number(b.dataset.v)]; if (it) { it.destino = b.dataset.d === "item" ? "item" : "consumivel"; pintar(); } return; }
+      // 1.214.0 (o dono: "quando vai clicando nos botões de consumivel ou item o scroll vai se mexendo sozinho"): o que foi
+      // tocado fica no mesmo lugar da tela (o Cômodo do alto aparece e some com os itens da casa, e o Quando repor também)
+      if (a === "marcar") { const v = b.dataset.v === "1"; st.itens.forEach((i) => { i.ok = v && !i.ignorado; }); pintarParado(".nfce-barra"); return; }
+      if (a === "dest-todos") { const v = b.dataset.v === "item" ? "item" : "consumivel"; st.itens.forEach((i) => { i.destino = v; }); pintarParado(".nfce-barra"); return; }
+      if (a === "dest") {
+        const idx = Number(b.dataset.v), it = st.itens[idx];
+        if (!it) return;
+        it.destino = b.dataset.d === "item" ? "item" : "consumivel";
+        if (it.ignorado) { nfceControlar(idx); return; }  // 1.214.0: o botão que põe também tira
+        pintarParado(`[data-nfce-li="${idx}"]`);
+        return;
+      }
+      if (a === "ignorar") { nfceIgnorarItem(Number(b.dataset.v)); return; }
       if (a === "ger-conta") { st.ger.conta = b.dataset.v; pintar(); return; }
       if (a === "ger-cat") { st.ger.categoria = b.dataset.v; pintar(); return; }
       if (a === "ger-parc") {
@@ -11414,7 +11491,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   // 1.127.0 (o dono: "algum atalho para expandir e retrair TUDO"): o Abrir tudo e o Fechar tudo; 1.131.0, nas janelas também,
   // numa linha no alto (o dono: "faltou o abrir tudo e fechar tudo dentro das telas de cadastro")
   // 1.164.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra menor
-  if (window.semCorte) window.semCorte.observar(document, { botoes: ".seg > button, .btn, .chip, .pk" });
+  if (window.semCorte) window.semCorte.observar(document, { botoes: ".seg > button, .btn, .chip, .pk, .nfce-dest" });
   if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: ".dlg-b", topo: ".dlg-h", cabecas: ".field.dobravel > [aria-expanded]" }] }); // 1.174.1: o botão no .dlg-h, antes do X
   // 1.131.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
   // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos

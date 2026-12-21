@@ -2864,7 +2864,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-id-bt { border-color: color-mix(in srgb, var(--tag-text) 45%, var(--line)); color: var(--tag-text); }
 .nfce-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .nfce-li { display: grid; grid-template-columns: 26px minmax(0, 1fr) 264px; align-items: center; gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
-.nfce-li.sem-dest { grid-template-columns: 26px minmax(0, 1fr); }
+.nfce-li.tres { grid-template-columns: 26px minmax(0, 1fr) 396px; }  /* 1.214.0: o Consumível, o Item e o Ignorar */
+.nfce-li.tres .nfce-sub .nfce-dur { width: 396px; }
 .nfce-li.off { opacity: .48; }
 /* 1.206.0 (o dono: "esse check da tela de nota fiscal está diferente dos outros apps"): o círculo do Selecionar das listas
    (.irow .pk): vazio com a borda; marcado, na cor do app com o visto */
@@ -2896,7 +2897,23 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-ign-vazio { margin: 14px 0 0; }
 .nfce-dest { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: var(--altura, 50px); padding: 0 12px; border-radius: var(--r); border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 600 13.5px/1 var(--font); cursor: pointer; white-space: nowrap; }
 /* 1.206.0 (a ideia A do dono): o Consumível e o Item lado a lado; o escolhido como a forma de pagamento escolhida */
-.nfce-dest-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.nfce-dest-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+/* 1.214.0 (o dono: "em telas maiores o quando repor pode ficar na mesma linha"; "inclusive este pode ficar na mesma linha
+   também"): com a lista larga, cada item numa linha só: o check, o nome, a foto e os detalhes, os botões e o Quando repor */
+.nfce-info { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }
+.nfce-itens .nfce-lista { container-type: inline-size; }
+@container (min-width: 1080px) {
+  .nfce-li { grid-template-columns: 26px minmax(160px, 1fr) minmax(150px, 230px) 264px 200px; }
+  .nfce-li.tres { grid-template-columns: 26px minmax(160px, 1fr) minmax(150px, 230px) 396px 200px; }
+  .nfce-li > .nfce-sub { display: contents; }
+  .nfce-li > *, .nfce-li > .nfce-sub > * { grid-row: 1; }
+  .nfce-li .nfce-info { grid-column: 3; }
+  .nfce-li .nfce-dest-seg { grid-column: 4; }
+  .nfce-lista .nfce-li .nfce-sub .nfce-dur { grid-column: 5; width: 100%; }
+}
+/* 1.214.0: o Ignorados, no fim dos Itens da nota */
+.nfce-ign-grupo { margin-top: 18px; }
+.nfce-ign-grupo > .nfce-lista { margin-top: 8px; }
 .nfce-dest-seg .nfce-dest { color: var(--ink-2); font-weight: 500; min-width: 0; }
 .nfce-dest-seg .nfce-dest.on { border-color: color-mix(in srgb, var(--tag-text) 50%, var(--line)); background: var(--tag-soft); color: var(--tag-text); font-weight: 600; }
 .nfce-ger { display: grid; gap: 12px; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); }
@@ -2916,8 +2933,11 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .nfce-li { grid-template-columns: 26px minmax(0, 1fr); }
   .nfce-dest-seg { grid-column: 2 / -1; }
   .nfce-sub { flex-wrap: wrap; }
-  .nfce-sub .nfce-dur { width: 100%; }
+  .nfce-sub .nfce-dur, .nfce-li.tres .nfce-sub .nfce-dur { width: 100%; }
+  .nfce-li.tres { grid-template-columns: 26px minmax(0, 1fr); }
 }
+/* 1.214.0: no celular estreito, os três não cabem com o ícone: a fileira perde os ícones (como o semcorte faz) */
+@media (max-width: 480px) { .nfce-dest-seg .nfce-dest { padding: 0 8px; } .nfce-dest-seg .nfce-dest > .ic { display: none; } }
 /* 1.152.0 (CorrerIA), 1.184.0 (GerencIA), 1.206.0 (InventarIA): a dobra Onde ver o consumo e o saldo, com o título como o dos Últimos pedidos */
 .uso-onde { margin: 10px 0 0; }
 .uso-onde .uso-nota:first-of-type { margin-top: 4px; }
