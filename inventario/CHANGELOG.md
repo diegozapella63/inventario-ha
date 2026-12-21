@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.212.0
+
+- **Nota fiscal**: cada consumível tem o **Quando repor** ao lado (de 1 semana a 1 ano). Ele já vem com a duração do consumível de mesmo nome, quando a casa tem um. Ao adicionar, vira a duração do consumível.
+- **Nota fiscal**: o produto achado pelo código de barras mostra a foto dele, e a foto entra no item ao adicionar. A nota não traz foto: ela vem das bases abertas de produtos e da SI5 Global, quando o produto está lá.
+- **Nunca controlar** (Configurações › Opções › **Nota fiscal**): escreva um pedaço do nome, como alface, ou o NCM do produto. O que casar vem desmarcado ao ler a nota, com o selo **Nunca controlar**.
+- **Uso da IA** (Configurações › Integrações): no computador, o cartão ocupa a largura toda. O histórico fica à esquerda, e os **Últimos pedidos** à direita, já abertos.
+
 ## 1.211.1
 
 - **Conversa**: o campo e os botões com a altura dos outros apps.

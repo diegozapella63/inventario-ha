@@ -8943,6 +8943,7 @@ def r_data(h, query):
                              "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True,
                              "garantia": garantia_enabled(), "memoria": STORE.settings.get("memoria") is True,
                              "anexos": STORE.settings.get("anexos") is True,
+                             "nfce_ignorar": nfce.regras_ignorar(STORE.settings.get("nfce_ignorar")),  # 1.212.0
                              # 1.187.0: Gráficos › Ordem dos cartões (só os que existem; um cartão novo entra no fim, ligado)
                              "graficos_ordem": graficos.cartoes_graficos(STORE.settings.get("graficos_ordem")),
                              "graficos_ocultos": graficos.cartoes_graficos(STORE.settings.get("graficos_ocultos")),
@@ -9491,6 +9492,10 @@ def aplicar_ajustes(body) -> dict:
                 raise ApiError(400, "Pedido inválido.")
             todos = graficos.AGORA_CARTOES
             upd[key] = graficos.ordem_para_guardar(body[key], todos) if key == "agora_ordem" else graficos.cartoes_graficos(body[key], todos)
+    if "nfce_ignorar" in body:  # 1.212.0: Nota fiscal › Nunca controlar (o NCM ou um pedaço do nome)
+        if not isinstance(body["nfce_ignorar"], list) or len(body["nfce_ignorar"]) > 100:
+            raise ApiError(400, "Pedido inválido.")
+        upd["nfce_ignorar"] = nfce.regras_ignorar(body["nfce_ignorar"])
     if "accent" in body:
         if body["accent"] not in ACCENTS:
             raise ApiError(400, "Escolha uma das cores do app.")
@@ -11050,6 +11055,7 @@ def r_nfce_abrir(h, query):
         raise ApiError(400, str(e)) from None
     salva = _nfce_cache_ler(alvo["chave"]) if alvo.get("chave") else None
     if salva is not None:
+        nfce.marcar_ignorados(salva.get("itens"), nfce.regras_ignorar(STORE.settings.get("nfce_ignorar")))  # 1.212.0
         h.send_json({"em_cache": True, "nota": salva, "chave": alvo["chave"], "modelo": salva.get("modelo") or alvo["modelo"], "url": alvo["url"]})
         return
     r = correria_chrome_chamar("POST", "/api/central/chrome/abrir", {"url": alvo["url"]}, timeout=25)
@@ -11081,6 +11087,7 @@ def r_nfce_ler(h, query):
             raise ApiError(400, str(e)) from None
     nota["ean_achados"] = nfce.aplicar_cache_ean(nota["itens"], EAN_CACHE_FILE)
     lanc = _nfce_cache_gravar(nota)
+    nfce.marcar_ignorados(nota["itens"], nfce.regras_ignorar(STORE.settings.get("nfce_ignorar")))  # 1.212.0: depois de guardar
     if lanc:
         nota["lancado_gerencia"] = lanc
     h.send_json({"nota": nota})
@@ -11141,7 +11148,42 @@ def r_nfce_identificar(h, query):
     chave_n = re.sub(r"\D", "", str(body.get("chave") or ""))
     if len(chave_n) == 44:
         _nfce_cache_mesclar_itens(chave_n, body.get("indices"), itens)
+    nfce.marcar_ignorados(itens, nfce.regras_ignorar(STORE.settings.get("nfce_ignorar")))  # 1.212.0: com o nome completo e o NCM
     h.send_json({"itens": itens, "ean_achados": ean_achados, "ia_achados": ia_achados})
+
+
+def _nfce_foto_do_item(raw) -> dict:
+    """1.212.0: a foto do produto que a tela já guardou (api/photos), se ela existe aqui."""
+    f = raw.get("foto")
+    return {"photos": [f]} if isinstance(f, str) and photo_exists(f) else {}
+
+
+def r_nfce_foto(h, query):
+    """1.212.0 (o dono: "Ler NFCe ver se tem como pegar imagem do produto"): a foto do produto achado pelo código de barras,
+    baixada pelo servidor (o endereço vem da base local, nunca da tela) e guardada no tmp por um dia."""
+    ean = nfce.ean_valido((query.get("ean") or [""])[0])
+    url = nfce.foto_do_ean(ean, EAN_CACHE_FILE)
+    if not url:
+        raise ApiError(404, "Este produto não tem foto.")
+    arq = os.path.join(TMP_DIR, f"ean-{ean}.img")
+    try:
+        fresca = time.time() - os.path.getmtime(arq) < 86400
+    except OSError:
+        fresca = False
+    if not fresca:
+        try:
+            _, kind, _, body = fetch_image(url)
+        except WebError as e:
+            raise ApiError(404, f"Não consegui baixar a foto ({e}).") from None
+        with open(arq + ".tmp", "wb") as f:
+            f.write(body)
+        os.replace(arq + ".tmp", arq)
+    with open(arq, "rb") as f:
+        body = f.read()
+    kind = image_kind(body)
+    if not kind:
+        raise ApiError(404, "Este produto não tem foto.")
+    h.send_bytes(200, body, WEB_KINDS[kind][1], {"Cache-Control": "private, max-age=86400"})
 
 
 def r_nfce_salvar(h, query):
@@ -11196,6 +11238,8 @@ def r_nfce_salvar(h, query):
                 "name": nome,
                 "cat": cat if cat in valid_c else "c-outros",
                 "details": " · ".join(x for x in det_parts if x)[:4000],
+                **({"dur": clean_dur(raw.get("dur"))} if clean_dur(raw.get("dur")) else {}),  # 1.212.0: o Quando repor
+                **_nfce_foto_do_item(raw),
             })
             n_cons += 1
         else:
@@ -11216,6 +11260,7 @@ def r_nfce_salvar(h, query):
             }
             if val > 0:
                 entry["value"] = val
+            entry.update(_nfce_foto_do_item(raw))
             bodies.append(entry)
             n_itens += 1
 
@@ -11301,6 +11346,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/nfce/ler", r_nfce_ler),
     ("POST", r"/api/nfce/identificar", r_nfce_identificar),
     ("POST", r"/api/nfce/salvar", r_nfce_salvar),
+    ("GET", r"/api/nfce/foto", r_nfce_foto),
     ("POST", r"/api/nfce/dispensar", r_nfce_dispensar),
     ("POST", r"/api/items/bulk", r_items_bulk),
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/sell", r_item_sell),  # 1.115.0: Vendas

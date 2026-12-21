@@ -60,7 +60,7 @@ NOMES = {"foto": "Digitalizar com IA", "busca": "Buscar foto na internet", "chat
 # e as linhas do custo
 PARTES = """(() => { const s = document.querySelector('#p-usage [data-slot="usage"]'), cs = (e) => getComputedStyle(e);
   const notas = [...s.querySelectorAll('.uso-nota')];
-  return { ordem: [...s.children].map((e) => e.className), secs: [...s.querySelectorAll('.uso-sec')].map((e) => [e.textContent.trim(), cs(e).marginTop, cs(e).marginBottom, cs(e).fontWeight, !!e.querySelector('svg')]),
+  return { ordem: [...s.querySelectorAll('.uso-hist > *, .uso-cons > *')].map((e) => e.className), secs: [...s.querySelectorAll('.uso-sec')].map((e) => [e.textContent.trim(), cs(e).marginTop, cs(e).marginBottom, cs(e).fontWeight, !!e.querySelector('svg')]),
     notas: notas.map((n, i) => [cs(n).marginTop, cs(n).fontSize]),
     ult: cs(s.querySelector('.uso-ult')).marginTop,
     quadros: [...s.querySelectorAll('.uso-tile.din')].map((t) => [t.querySelector('.k').textContent, t.querySelector('.v').textContent, (t.querySelector('.s') || {}).textContent || '', cs(t.querySelector('.v')).fontSize, cs(t.querySelector('.v')).whiteSpace]),
@@ -171,8 +171,9 @@ async def body(r, p):
     r.eq(await pg.evaluate("document.querySelector('.uso-ult').open"), False, "Últimos pedidos começa fechado")
     # 1.186.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem disso deixa ele lá no final, abaixo do
     # ultimo texto informativo"): o último do cartão, depois da nota; a seta (que gira ao abrir) e o relógio do CorrerIA
-    r.eq(await pg.evaluate("(d => [d.previousElementSibling.className, d.nextElementSibling])(document.querySelector('#p-usage .uso-ult'))"), ["uso-onde", None],
-         "Últimos pedidos: o último do cartão, logo depois das notas")
+    # 1.212.0: o histórico numa coluna (.uso-hist) e os Últimos pedidos na outra (.uso-cons); no celular, um embaixo do outro
+    r.eq(await pg.evaluate("(d => [d.parentElement.className, d.parentElement.previousElementSibling.className, d.parentElement.previousElementSibling.lastElementChild.className, d.nextElementSibling])(document.querySelector('#p-usage .uso-ult'))"),
+         ["uso-cons", "uso-hist", "uso-onde", None], "Últimos pedidos: o último do cartão, logo depois das notas")
     # 1.206.0 (o dono: "coloca isso dentro de uma sessão de informação retrátil para não aparecer sempre sem necessidade")
     r.eq(await pg.evaluate("(d => [d.open, d.querySelector('summary').textContent.trim()])(document.querySelector('#p-usage .uso-onde'))"),
          [False, "Onde ver o consumo e o saldo"], "as notas na dobra Onde ver, fechada de início")
@@ -199,7 +200,7 @@ async def body(r, p):
     await pg.evaluate("document.querySelector('#p-usage').scrollIntoView()")
     await r.shot(pg, "uso-openai")
     # 1.186.0 (o dono: "organizar isso aqui, olha a zona"): sem custo, nada do custo; o título Em 7 dias com os tipos
-    r.eq(await pg.evaluate("[...document.querySelectorAll('#p-usage [data-slot=\"usage\"] > *')].map(e => e.className)"),
+    r.eq(await pg.evaluate("[...document.querySelectorAll('#p-usage .uso-hist > *, #p-usage .uso-cons > *')].map(e => e.className)"),
          ["uso-tiles", "uso-chart", "uso-dias", "uso-cap", "uso-onde", "uso-ult"], "sem custo: os números, as barras, as notas e os Últimos pedidos")
 
     # -- 1.186.0: os pedidos pelo CorrerIA com custo: o Custo pelo CorrerIA em quadros e a lista do mês por tipo
@@ -310,7 +311,7 @@ async def body(r, p):
     write("padrão do Home Assistant")
     await panel()
     r.eq(await pg.locator("#p-usage .uso-nota").count(), 0, "1.186.0: IAs de vários provedores: nenhuma nota (saiu a que não dizia onde)")
-    r.eq(await pg.evaluate("document.querySelector('#p-usage .uso-ult').previousElementSibling.className"), "uso-cap", "1.206.0: sem os tipos (estão no Agrupar por), os Últimos pedidos logo depois do limite")
+    r.eq(await pg.evaluate("document.querySelector('#p-usage .uso-hist').lastElementChild.className"), "uso-cap", "1.206.0: sem os tipos (estão no Agrupar por), os Últimos pedidos logo depois do limite")
     ha.states = [s for s in ha.states if not s["entity_id"].startswith(("ai_task.", "conversation.google"))] + [CLAUDE]
     await panel()
     r.check((await help_text()).startswith("Claude: veja o consumo e o custo no Claude Console"), "só a Anthropic no Home Assistant: o link dela")
@@ -331,7 +332,13 @@ async def body(r, p):
     await panel()
     tile = await pg.evaluate("(t => [t.querySelector('.v').textContent, t.querySelector('.s').textContent])(document.querySelector('.uso-tile'))")
     r.eq(tile, ["6", "1 recusado pelo limite"], "e uma recusada pelo limite: aparece no lugar do erro")
-    await pg.click(".uso-ult summary")
+    # 1.212.0 (o dono: "Uso da IA nas configurações deixar em uma linha só ela inteira separando histórico e consultas em 2
+    # colunas"): no computador, o cartão na largura toda das Configurações, o histórico à esquerda e os Últimos pedidos à
+    # direita, abertos de início, com o vão de 18 px
+    lay = await pg.evaluate("""() => { const c = document.querySelector('#p-usage'), g = c.parentElement.getBoundingClientRect(), b = c.getBoundingClientRect();
+      const h = c.querySelector('.uso-hist').getBoundingClientRect(), u = c.querySelector('.uso-cons').getBoundingClientRect();
+      return [Math.round(b.width - g.width), Math.round(u.left - h.right), Math.round(h.top - u.top), Math.abs(h.width - u.width) <= 1, c.querySelector('.uso-ult').open]; }""")
+    r.eq(lay, [0, 18, 0, True, True], "computador: o Uso da IA na largura toda, o histórico e os Últimos pedidos lado a lado, abertos")
     first = await pg.evaluate("[...document.querySelector('.uso-ult li').children].map(e => e.textContent.trim()).slice(0, 3)")
     r.eq(first, ["Catalogar itens", "Padrão do Home Assistant", "recusado pelo limite"], "o último pedido fica em primeiro, com a IA padrão")
     await pg.evaluate("document.querySelector('#p-usage').scrollIntoView()")

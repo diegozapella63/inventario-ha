@@ -1889,6 +1889,12 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
   .more-panel.cfg-pares > .panel, .more-panel.cfg-pares > .panel:first-child { margin: 0; }
   .more-panel.cfg-pares > .fechada { align-self: start; }
   .more-panel.cfg-pares.mos-um > * { grid-column: 1 / -1; }
+  /* 1.212.0 (o dono: "Uso da IA … em uma linha só ela inteira separando histórico e consultas em 2 colunas"): o Uso da IA na
+     largura toda; dentro, o histórico à esquerda e os Últimos pedidos à direita, com o vão de 18 px das colunas */
+  .more-panel.cfg-pares > #p-usage { grid-column: 1 / -1; }
+  .uso-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  .uso-cons .uso-ult { margin: 0; }
+  .uso-cons .uso-ult summary { padding-top: 0; }
   .more-panel.cfg-pares .sec-acao.dois { grid-template-columns: repeat(2, minmax(0, 280px)); }
   .more-panel.cfg-pares #p-export .opts .oa { margin-left: auto; max-width: 100%; }
 }
@@ -2875,6 +2881,19 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-tag { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 700; }
 .nfce-tag.ean { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 .nfce-tag.ia { background: var(--tag-soft); color: var(--tag-text); }
+/* 1.212.0: a foto do produto (pelo código de barras), o selo do Nunca controlar e o Quando repor, na linha de baixo */
+.nfce-tag.fora { background: var(--surface-2); color: var(--muted); }
+.nfce-sub { grid-column: 2 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.nfce-sub .nfce-meta { flex: 1 1 auto; min-width: 0; }
+.nfce-foto { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+.nfce-sub .nfce-dur { flex: none; width: 264px; }
+/* 1.212.0: Configurações › Opções › Nota fiscal: o campo e o Adicionar lado a lado; cada um da lista com o X */
+.nfce-ign-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.nfce-ign-l { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.nfce-ign-l > li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: var(--altura, 50px); padding: 0 6px 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.nfce-ign-t { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nfce-ign-t > span { overflow-wrap: anywhere; }
+.nfce-ign-vazio { margin: 14px 0 0; }
 .nfce-dest { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: var(--altura, 50px); padding: 0 12px; border-radius: var(--r); border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 600 13.5px/1 var(--font); cursor: pointer; white-space: nowrap; }
 /* 1.206.0 (a ideia A do dono): o Consumível e o Item lado a lado; o escolhido como a forma de pagamento escolhida */
 .nfce-dest-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -2896,6 +2915,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .nfce-bts, .nfce-chave-row, .nfce-acoes-topo, .nfce-ger-row, .nfce-ger-forma, .nfce-pe { grid-template-columns: 1fr; }
   .nfce-li { grid-template-columns: 26px minmax(0, 1fr); }
   .nfce-dest-seg { grid-column: 2 / -1; }
+  .nfce-sub { flex-wrap: wrap; }
+  .nfce-sub .nfce-dur { width: 100%; }
 }
 /* 1.152.0 (CorrerIA), 1.184.0 (GerencIA), 1.206.0 (InventarIA): a dobra Onde ver o consumo e o saldo, com o título como o dos Últimos pedidos */
 .uso-onde { margin: 10px 0 0; }

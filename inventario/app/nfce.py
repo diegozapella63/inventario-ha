@@ -12,6 +12,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -83,11 +84,64 @@ UNIDADES_DISCRETAS = {"UN", "UND", "UNID", "CX", "PC", "PÇ", "PCT", "FR", "LT",
 URL_NOTA_RE = re.compile(r"(nfce|nfe|sefaz|sef\.|fazenda\.|sat\.sef|svrs|dfe\.|sefin|sefa\.|danfe)", re.I)
 
 EAN_FONTES = (
-    ("Open Food Facts", "https://world.openfoodfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
-    ("Open Beauty Facts", "https://world.openbeautyfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
-    ("Open Products Facts", "https://world.openproductsfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
-    ("Open Pet Food Facts", "https://world.openpetfoodfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags"),
+    ("Open Food Facts", "https://world.openfoodfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags,image_front_url,image_url"),
+    ("Open Beauty Facts", "https://world.openbeautyfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags,image_front_url,image_url"),
+    ("Open Products Facts", "https://world.openproductsfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags,image_front_url,image_url"),
+    ("Open Pet Food Facts", "https://world.openpetfoodfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags,image_front_url,image_url"),
 )
+# 1.212.0 (o dono: "Ler NFCe ver se tem como pegar imagem do produto"): a NFC-e não traz foto; as bases abertas e a SI5
+# Global trazem o endereço de uma, pelo código de barras. Só https, até 400 letras.
+IMG_URL_RE = re.compile(r"^https://[^\s\"'<>]{8,392}$")
+
+
+def imagem_url(v) -> str:
+    u = str(v or "").strip()
+    return u if IMG_URL_RE.match(u) else ""
+
+
+def _sa(s) -> str:
+    s = unicodedata.normalize("NFKD", str(s or "").lower())
+    return " ".join("".join(c for c in s if not unicodedata.combining(c)).split())
+
+
+def regras_ignorar(v) -> list:
+    """1.212.0 (o dono: "deixar fora alguns ncms e tipos por padrão, tipo alface, nunca vou querer controlar"): a lista do
+    Nunca controlar: um NCM (de 2 a 8 números: vale para os que começam com ele) ou um pedaço do nome. Até 100, cada um
+    com até 60 letras, sem repetir."""
+    out = []
+    for x in v if isinstance(v, list) else []:
+        t = " ".join(str(x or "").split())[:60]
+        so = re.sub(r"[\s.]", "", t)
+        t = so if so.isdigit() else t
+        if (t.isdigit() and 2 <= len(t) <= 8) or (not t.isdigit() and len(_sa(t)) >= 2):
+            if _sa(t) not in {_sa(y) for y in out}:
+                out.append(t)
+    return out[:100]
+
+
+def ignorado(it, regras) -> str:
+    """A regra do Nunca controlar que pega este item da nota ('' se nenhuma)."""
+    ncm = re.sub(r"\D", "", str((it or {}).get("ncm") or ""))
+    nomes = " | ".join(_sa((it or {}).get(k)) for k in ("nome", "nome_original"))
+    for r in regras or []:
+        if r.isdigit():
+            if ncm and ncm.startswith(r):
+                return r
+        elif re.search(r"(?<![a-z0-9])" + re.escape(_sa(r)), nomes):
+            return r
+    return ""
+
+
+def marcar_ignorados(itens, regras) -> int:
+    n = 0
+    for it in itens or []:
+        r = ignorado(it, regras)
+        if r:
+            it["ignorado"] = r
+            n += 1
+        else:
+            it.pop("ignorado", None)
+    return n
 SI5_API = os.environ.get("INV_SI5_API", "https://global.si5.com.br/api").rstrip("/")
 # 1.211.0 (o dono: "Deixar guardando o ean por 150 dias, e esses dias devem se renovar se eu usar de novo o mesmo ean da base
 # local"): o achado fica 150 dias, e cada uso do mesmo EAN conta os 150 dias de novo (_renovar)
@@ -273,7 +327,7 @@ def _agrupar_itens(itens):
     return agrupados
 
 
-def _finalizar_item(nome_orig, codigo="", ean="", qtd=1.0, un="UN", preco_unit=0.0, preco_total=0.0, modelo=""):
+def _finalizar_item(nome_orig, codigo="", ean="", qtd=1.0, un="UN", preco_unit=0.0, preco_total=0.0, modelo="", ncm=""):
     orig = " ".join(str(nome_orig or "").split())
     if not orig:
         return None
@@ -297,6 +351,7 @@ def _finalizar_item(nome_orig, codigo="", ean="", qtd=1.0, un="UN", preco_unit=0
         "preco_unit": pu,
         "preco_total": pt,
         "destino": sugerir_destino(orig, modelo=modelo),
+        **({"ncm": re.sub(r"\D", "", str(ncm))[:8]} if re.sub(r"\D", "", str(ncm or "")) else {}),
     }
 
 
@@ -363,6 +418,7 @@ def parse_xml(conteudo):
             preco_unit=_num_br(txt_de(prod, "vUnCom")) or 0.0,
             preco_total=_num_br(txt_de(prod, "vProd")) or 0.0,
             modelo=modelo,
+            ncm=txt_de(prod, "NCM"),
         )
         if item:
             itens.append(item)
@@ -798,7 +854,7 @@ def consultar_si5(ean, token, abrir=None, timeout=5, base_url=None):
         "quantidade": "",
         "categoria": _categoria_si5(dado.get("categoria"), nome),
         "ncm": re.sub(r"\D", "", str(dado.get("ncm") or ""))[:12],
-        "imagem_url": str(dado.get("imagem_url") or dado.get("imagem") or "").strip()[:400],
+        "imagem_url": imagem_url(dado.get("imagem_url") or dado.get("imagem")),
         "fonte": "SI5 Global",
     }
 
@@ -853,6 +909,7 @@ def consultar_ean(ean, abrir=None, timeout=6, si5_fn=None):
             "marca": " ".join(str(prod.get("brands") or "").split(",")[0].split())[:60],
             "quantidade": " ".join(str(prod.get("quantity") or "").split())[:40],
             "categoria": _categoria_off(prod.get("categories_tags"), fonte),
+            "imagem_url": imagem_url(prod.get("image_front_url") or prod.get("image_url")),
             "fonte": fonte,
         }
     if callable(si5_fn):
@@ -960,6 +1017,7 @@ def aplicar_cache_ean(itens, cache_arq=None):
                 it["marca"] = info["marca"]
             if info.get("categoria") and it.get("destino") != "item":
                 it["cat"] = info["categoria"]
+            _foto_e_ncm(it, info)
             achados += 1
             usados.append(cod)
     _renovar(cache_arq, usados, agora)
@@ -1018,5 +1076,25 @@ def enriquecer_por_ean(itens, cache_arq=None, abrir=None, timeout=6, si5_fn=None
                 it["marca"] = info["marca"]
             if info.get("categoria") and it.get("destino") != "item":
                 it["cat"] = info["categoria"]
+            _foto_e_ncm(it, info)
             achados += 1
     return achados
+
+
+def _foto_e_ncm(it, info):
+    """1.212.0: o produto achado pelo código de barras tem foto (a tela mostra e o Adicionar guarda) e, na SI5, o NCM."""
+    if imagem_url(info.get("imagem_url")):
+        it["foto"] = True
+    if not it.get("ncm") and re.sub(r"\D", "", str(info.get("ncm") or "")):
+        it["ncm"] = re.sub(r"\D", "", str(info["ncm"]))[:8]
+
+
+def foto_do_ean(ean, cache_arq=None) -> str:
+    """O endereço da foto do produto guardado na base local do código de barras ('' sem ela)."""
+    cod = ean_valido(ean)
+    if not cod or not cache_arq:
+        return ""
+    with EAN_LOCK:
+        reg = _ler_cache(cache_arq).get(cod)
+    info = reg.get("info") if isinstance(reg, dict) else None
+    return imagem_url(info.get("imagem_url")) if isinstance(info, dict) else ""

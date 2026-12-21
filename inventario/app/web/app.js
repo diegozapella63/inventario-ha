@@ -1289,6 +1289,7 @@ function recusar(campo, win = window) {
   });
   document.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("section.panel.dobra > h2")) { e.preventDefault(); toggleFold(e.target); }
+    if (e.key === "Enter" && !e.isComposing && e.target.id === "nfce-ign-in") { e.preventDefault(); nfceIgnorarAdd(); }  // 1.212.0
   });
   // 1.60.0 (padrão da família): quando as abas não cabem, a ponta de onde há mais some aos poucos, com uma seta
   function markTabs() {
@@ -5547,7 +5548,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${linhas.length ? `<ul class="uso-custo" aria-label="Custo neste mês">${linhas.map((x) => `<li><b>${esc(x.nome)}</b><span class="v">${usdCurto(x.usd)}</span><span class="t">${milTokens(x.tokens)} tokens${pedidosUso(x.chamadas)}</span></li>`).join("")}</ul>` : ""}`;
   }
   // 1.186.0: a seta e o relógio dos Últimos pedidos, os mesmos do CorrerIA (a seta gira ao abrir)
-  let usageOpen = false, usageOndeOpen = false;  // 1.206.0: sem o Em 7 dias (o dono: "agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu desnecessário… tirar fora esse em 7 dias de todos os apps")
+  // 1.212.0: no computador, os Últimos pedidos ficam na coluna da direita do Uso da IA, abertos de início
+  let usageOpen = null, usageOndeOpen = false;  // 1.206.0: sem o Em 7 dias (o dono: "agora que tem o agrupar que mostra token e número de pedidos, isso aqui me pareceu desnecessário… tirar fora esse em 7 dias de todos os apps")
   const ULT_SETA = '<svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
   const ULT_RELOGIO = '<svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   function renderUsage(slot) {
@@ -5600,13 +5602,17 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const notas0 = [...(central ? [notaCentral] : []), ...provs.map((k) => NOTES[k])].map((t) => `<p class="uso-nota">${t}</p>`).join("");
     // 1.206.0 (o dono: "coloca isso dentro de uma sessão de informação retrátil para não aparecer sempre sem necessidade"): numa dobra, fechada de início
     const notas = notas0 ? `<details class="uso-onde"${usageOndeOpen ? " open" : ""}><summary>${ULT_SETA}${ic("info", "sm")}Onde ver o consumo e o saldo</summary>${notas0}</details>` : "";
-    slot.innerHTML = `<div class="uso-tiles">${tile("Hoje", u.today)}${tile("7 dias", u.week)}${tile("Este mês", u.month)}</div>
+    // 1.212.0 (o dono: "Uso da IA nas configurações deixar em uma linha só ela inteira separando histórico e consultas em 2
+    // colunas para melhor organização, vale para todos os apps"): o cartão na largura toda das Configurações e, no computador,
+    // o histórico (os números, as barras, o custo e as notas) à esquerda e os Últimos pedidos à direita
+    const ultAberto = usageOpen ?? matchMedia("(min-width: 1000px)").matches;
+    slot.innerHTML = `<div class="uso-cols"><div class="uso-hist"><div class="uso-tiles">${tile("Hoje", u.today)}${tile("7 dias", u.week)}${tile("Este mês", u.month)}</div>
       <div class="uso-chart" role="group" aria-label="Pedidos à IA nos últimos 7 dias">${bars}</div>
       <div class="uso-dias" aria-hidden="true">${u.days.map((d) => `<span>${d.day === today ? "hoje" : weekday(d.day)}</span>`).join("")}</div>
       <p class="uso-cap" aria-live="polite">${dayLong(sel.day)}: <b>${plural(sel.calls || 0, "pedido", "pedidos")}</b>${sel.errors ? `, ${int(sel.errors)} com erro` : ""}${sel.quota ? `, ${int(sel.quota)} ${sel.quota > 1 ? "recusados" : "recusado"} pelo limite` : ""}.</p>
       ${custoUso(u)}
-      ${notas}
-      <details class="uso-ult"${usageOpen ? " open" : ""}><summary>${ULT_SETA}${ULT_RELOGIO}Últimos pedidos${(u.recent || []).length ? ` (${u.recent.length})` : ""}</summary><ul>${recent || "<li>Nenhum pedido.</li>"}</ul></details>`;
+      ${notas}</div>
+      <div class="uso-cons"><details class="uso-ult"${ultAberto ? " open" : ""}><summary>${ULT_SETA}${ULT_RELOGIO}Últimos pedidos${(u.recent || []).length ? ` (${u.recent.length})` : ""}</summary><ul>${recent || "<li>Nenhum pedido.</li>"}</ul></details></div></div>`;
     // 1.186.0 (o dono: "esse ultimas chamadas está fora do padrão do correria, alem disso deixa ele lá no final, abaixo do
     // ultimo texto informativo"): os Últimos pedidos por último no cartão, depois das notas, como no CorrerIA. Depois (o dono,
     // com o print do Uso da IA do CorrerIA: "organizar isso aqui, olha a zona"), a ordem do cardUso do CorrerIA: os números,
@@ -6048,7 +6054,40 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <ul class="opts"><li><div class="ot"><b id="anx-h">${oti("clip")}Usar anexos</b><span>Cada item ou bem guarda a nota fiscal, a garantia, o manual ou os documentos, em PDF ou foto.</span></div>
         <div class="oa">${switchHtml("anx-on", S.settings.anexos === true, "anx-h")}</div></li></ul>
     </section>` : ""}
+    ${nfceIgnorarPanel()}
     ${moreShortcut()}`;
+  }
+  // 1.212.0 (o dono: "Na leitura NFce recurso de deixar fora alguns ncms e tipos por padrão, tipo alface, nunca vou querer
+  // controlar… ou pelo NCM ou pelo nome… (talvez nas configurações?)"): a lista do Nunca controlar; ao ler a nota, o que casa
+  // vem desmarcado (o servidor confere: nfce.ignorado)
+  const ehNcm = (r) => /^\d+$/.test(r);
+  function nfceIgnorarPanel() {
+    const l = S.settings.nfce_ignorar || [];
+    return `<section class="panel" id="p-nfce">
+      <h2>${secIc("receipt")}Nota fiscal</h2>
+      <p class="lead">O que você nunca vai controlar, como alface ou pão, vem desmarcado ao ler a nota. Escreva um pedaço do nome ou o NCM do produto.</p>
+      <div class="nfce-ign-add"><input id="nfce-ign-in" class="input" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Nome ou NCM" aria-label="Nome ou NCM para nunca controlar">
+        <button type="button" class="btn" data-act="nfce-ign-add">${ic("plus", "sm")}Adicionar</button></div>
+      ${l.length ? `<ul class="nfce-ign-l" aria-label="Nunca controlar">${l.map((r, i) => `<li><span class="nfce-ign-t">${ic(ehNcm(r) ? "receipt" : "tag", "sm")}<span>${esc(r)}</span>${ehNcm(r) ? '<small class="muted">NCM</small>' : ""}</span>
+        <button type="button" class="btn ghost icon" data-act="nfce-ign-x" data-v="${i}" aria-label="${esc(`Tirar ${r}`)}" title="Tirar">${ic("close", "sm")}</button></li>`).join("")}</ul>` : '<p class="muted nfce-ign-vazio">Nada na lista.</p>'}
+    </section>`;
+  }
+  async function nfceIgnorar(lista, msg) {
+    try {
+      const out = await API.put("api/settings", { nfce_ignorar: lista });
+      S.settings.nfce_ignorar = (out && out.nfce_ignorar) || lista;
+      renderView(false);
+      toast(msg);
+      const i = $("#nfce-ign-in");
+      if (i && /Adicionado/.test(msg)) i.focus();
+    } catch (er) { fail(er); }
+  }
+  function nfceIgnorarAdd() {
+    const i = $("#nfce-ign-in"), t = String((i && i.value) || "").replace(/\s+/g, " ").trim();
+    if (!t) { if (i) i.focus(); return; }
+    const l = S.settings.nfce_ignorar || [];
+    if (l.some((r) => norm(r) === norm(t.replace(/[\s.]/g, "")) || norm(r) === norm(t))) { toast("Já está na lista."); return; }
+    nfceIgnorar([...l, t], `Adicionado: ${t}`);
   }
   // Atalho no celular (igual em todos os apps da família): o caminho do app no Home Assistant, para um ícone na tela inicial
   // que abre o app direto (Atalho fixado do app do Home Assistant no Android). Fora do Home Assistant, não aparece.
@@ -10159,6 +10198,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     switch (act) {
       case "add-menu": openAddMenu(); break;
       case "graf-ordem": abrirOrdemGraficos(); break; // 1.187.0: Gráficos › Ordem dos cartões
+      case "nfce-ign-add": nfceIgnorarAdd(); break; // 1.212.0: Nota fiscal › Nunca controlar
+      case "nfce-ign-x": { const l = (S.settings.nfce_ignorar || []).slice(), r = l.splice(Number(b.dataset.v), 1)[0]; if (r != null) nfceIgnorar(l, `Tirado: ${r}`); break; }
       case "agora-ordem": abrirOrdemGraficos("agora"); break; // 1.193.0: Agora › Ordem dos cartões
       case "mem-add": memoriaAcao({ acao: "nova", texto: ($("#mem-texto") || {}).value || "" }, "A IA vai lembrar"); break;
       case "mem-del": memoriaAcao({ acao: "apagar", id: b.dataset.mid }, "Apagado da memória"); break;
@@ -10845,13 +10886,18 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
     };
 
+    // 1.212.0 (o dono: "Ler NFce já com opção de colocar quando repor em um botão ao lado"): o Quando repor de cada consumível
+    // já vem com a duração do consumível de mesmo nome, se a casa tem um
+    const durDe = (nome) => { const n = norm(nome).trim(); const c = n && (S.items || []).find((x) => isCons(x.room) && norm(x.name).trim() === n && Number(x.dur) > 0); return c ? Number(c.dur) : 0; };
     const aplicarNota = (nota, infoExtra = "") => {
       st.nota = nota;
+      // 1.212.0 (o dono: "deixar fora alguns ncms e tipos por padrão, tipo alface… já deveria trazer desmarcado"): o que casa
+      // com o Nunca controlar (Configurações › Opções › Nota fiscal) vem desmarcado, com o selo
       st.itens = (nota.itens || []).map((it) => ({
-        ok: true, nome: it.nome || "", nome_original: it.nome_original || it.nome || "",
+        ok: !it.ignorado, ignorado: it.ignorado || "", nome: it.nome || "", nome_original: it.nome_original || it.nome || "",
         qtd: it.qtd || 1, un: it.un || "UN", valor: it.preco_total || 0,
         ean: it.ean || "", ean_achado: !!it.ean_achado, ean_fonte: it.ean_fonte || "",
-        ia_achado: !!it.ia_achado, cat: it.cat || "",
+        ia_achado: !!it.ia_achado, cat: it.cat || "", ncm: it.ncm || "", foto: !!it.foto, dur: durDe(it.nome),
         destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (it.destino === "item" ? "item" : "consumivel"),
       }));
       st.passo = "revisar"; st.erro = ""; st.ocupado = "";
@@ -10900,6 +10946,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               ean_fonte: ret.ean_fonte || it.ean_fonte,
               ia_achado: !!ret.ia_achado,
               cat: ret.cat || it.cat,
+              foto: !!ret.foto || it.foto, ncm: ret.ncm || it.ncm,
+              ignorado: ret.ignorado || "", ok: ret.ignorado && !it.ignorado ? false : it.ok,
+              dur: it.dur || durDe(ret.nome || it.nome),
               destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (ret.destino === "item" ? "item" : ret.destino === "consumivel" ? "consumivel" : it.destino),
             };
           });
@@ -10931,6 +10980,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const valGer = gerAtivo ? parseValorGer(st.ger.valor) : 0;
       if (gerAtivo && valGer <= 0) { st.erro = "Informe o valor da compra para lançar no GerencIA (ou desligue o lançamento)."; pintar(); return; }
       st.erro = ""; st.info = ""; st.ocupado = gerAtivo ? "Adicionando no InventarIA e lançando no GerencIA…" : "Adicionando no InventarIA…"; pintar();
+      // 1.212.0: a foto do produto achado pelo código de barras vai junto (uma que não baixar fica de fora, sem parar o resto)
+      const fotos = await Promise.all(sel.map(async (i) => {
+        if (!i.foto || !i.ean) return "";
+        try { const r = await fetch(`api/nfce/foto?ean=${encodeURIComponent(i.ean)}`, { credentials: "same-origin" }); if (!r.ok) return ""; return await uploadPhoto(await r.blob()); } catch (_) { return ""; }
+      }));
       try {
         const r = await API.post("api/nfce/salvar", {
           emitente: (st.nota && st.nota.emitente) || "",
@@ -10938,7 +10992,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           modelo: (st.nota && st.nota.modelo) || st.modelo || "",
           chave: (st.nota && st.nota.chave) || st.chave || "",
           room: st.room,
-          itens: sel.map((i) => ({ nome: i.nome.trim(), qtd: i.qtd, un: i.un, valor: i.valor, destino: i.destino, ean: i.ean, cat: i.cat })),
+          itens: sel.map((i, k) => ({ nome: i.nome.trim(), qtd: i.qtd, un: i.un, valor: i.valor, destino: i.destino, ean: i.ean, cat: i.cat,
+            ...(i.destino === "consumivel" && i.dur ? { dur: i.dur } : {}), ...(fotos[k] ? { foto: fotos[k] } : {}) })),
           gerencia: gerAtivo ? {
             ativo: true,
             descricao: String(st.ger.descricao || (st.nota && st.nota.emitente) || "Compra").trim(),
@@ -11090,7 +11145,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             ${consOn() && itensOn() ? `<span class="nfce-dest-seg" role="group" aria-label="${esc(`Destino de ${it.nome}`)}">${[["consumivel", "drop", "Consumível"], ["item", "package", "Item"]]
               .map(([d, i2, t]) => { const on = (it.destino === "item" ? "item" : "consumivel") === d;
                 return `<button type="button" class="nfce-dest${on ? " on" : ""}" data-nfce="dest" data-v="${idx}" data-d="${d}" aria-pressed="${on}">${ic(i2, "sm")}${t}</button>`; }).join("")}</span>` : ""}
-            <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}</small>
+            <div class="nfce-sub">${it.foto && it.ean ? `<img class="nfce-foto" src="api/nfce/foto?ean=${esc(it.ean)}" alt="" width="40" height="40" loading="lazy" decoding="async">` : ""}
+            <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}${it.ignorado ? ` · <span class="nfce-tag fora">Nunca controlar</span>` : ""}</small>
+            ${it.destino === "consumivel" && consOn() ? `<select class="select nfce-dur" data-nfce-dur="${idx}" aria-label="${esc(`Quando repor ${it.nome}`)}"><option value="">Quando repor</option>${DURS.map(([d, t]) => `<option value="${d}"${Number(it.dur) === d ? " selected" : ""}>Em ${esc(t)}</option>`).join("")}</select>` : ""}</div>
           </li>`).join("")}</ul></div>
           <div class="nfce-pe">
             <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Outro cupom</button>
@@ -11100,6 +11157,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           </div>`;
         iconesCampos(corpo);
         dobrarCampos(entry.dlg);
+        // 1.212.0: a foto que não baixou some (nada de imagem quebrada); sem ela, o Adicionar também não leva
+        corpo.querySelectorAll("img.nfce-foto").forEach((im) => {
+          const tira = () => { const it = st.itens.find((x) => x.ean && im.src.endsWith(`ean=${encodeURIComponent(x.ean)}`)); if (it) it.foto = false; im.remove(); };
+          if (im.complete && !im.naturalWidth) tira(); else im.addEventListener("error", tira, { once: true });
+        });
         return;
       }
 
@@ -11251,6 +11313,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (e.target.id === "nfce-arq") { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) lerArquivo(f); return; }
       if (e.target.id === "nfce-ger-on") { st.ger.ativo = e.target.checked; pintar(); return; }
       if (e.target.dataset.nfceChk != null) { const it = st.itens[Number(e.target.dataset.nfceChk)]; if (it) { it.ok = e.target.checked; pintar(); } }
+      if (e.target.dataset.nfceDur != null) { const it = st.itens[Number(e.target.dataset.nfceDur)]; if (it) it.dur = Number(e.target.value) || 0; }
     });
     entry.dlg.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && e.target.id === "nfce-url") { e.preventDefault(); abrirNoChrome(e.target.value); }

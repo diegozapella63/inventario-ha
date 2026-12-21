@@ -1,0 +1,81 @@
+"""1.212.0: na Nota fiscal, o Quando repor ao lado de cada consumível (vai para o servidor como a duração), o que casa
+com o Nunca controlar vem desmarcado e com o selo, e a lista do Nunca controlar em Configurações › Opções › Nota fiscal
+(o campo e o Adicionar, o Enter, o X). A nota lida é trocada por dentro (o window.F): loja, itens e valores inventados."""
+import os
+import tempfile
+
+from e2e_lib import INV_FAKE, main
+
+NOTA = {"emitente": "Mercado Exemplo", "data": "18/12/2026", "cnpj": "", "total": 40, "itens": [
+    {"nome": "Café Exemplo", "qtd": 1, "un": "UN", "preco_total": 24.5, "destino": "consumivel", "ean": "7891000100103", "foto": True},
+    {"nome": "Alface Crespa", "qtd": 1, "un": "UN", "preco_total": 3.5, "destino": "consumivel", "ignorado": "alface"},
+    {"nome": "Panela Exemplo", "qtd": 1, "un": "UN", "preco_total": 12, "destino": "item"}]}
+
+
+async def body(r, p):
+    r.start(search=False)
+    r.app.request("PUT", "api/settings", {"consumiveis": True})
+    b = await r.browser(p)
+    arq = os.path.join(tempfile.mkdtemp(), "nota.xml")
+    with open(arq, "w", encoding="utf-8") as f:
+        f.write("<nfeProc>exemplo</nfeProc>")
+    for size in ("cel", "estreito", "pc"):
+        ctx, pg = await r.page(b, size, "dark", sem_csp=True)
+        await r.por_dentro(pg, "#/", "#view")
+        r.check(await pg.evaluate(INV_FAKE), f"[{size}] a API trocada por dentro")
+        await pg.evaluate("""(nota) => { window.F('POST', '^api/nfce/ler$', { nota });
+          window.F('GET', '^api/nfce/estado$', { chrome: { disponivel: false }, gerencia: { ligado: false }, pendentes: [], ia_on: false });
+          window.SALVOU = null; window.F('POST', '^api/nfce/salvar$', (b) => { window.SALVOU = b; return { ok: true, items: [] }; }); }""", NOTA)
+        await pg.evaluate("() => window.INV_T.openCupomFiscal()")
+        await pg.wait_for_selector("dialog[open] #nfce-arq", state="attached")
+        await pg.set_input_files("dialog[open] #nfce-arq", arq)
+        await pg.wait_for_selector("dialog[open] .nfce-li")
+        await pg.wait_for_timeout(300)
+        dlg = pg.locator("dialog[open]")
+        li = dlg.locator(".nfce-li")
+        # o Nunca controlar: desmarcado e com o selo; os outros marcados
+        r.eq([await li.nth(i).evaluate("(e) => e.classList.contains('off')") for i in range(3)], [False, True, False], f"[{size}] a alface desmarcada")
+        r.check("Nunca controlar" in await li.nth(1).inner_text(), f"[{size}] o selo do Nunca controlar")
+        # o Quando repor: só nos consumíveis, na altura dos campos, dentro da tela
+        r.eq([await li.nth(i).locator("select.nfce-dur").count() for i in range(3)], [1, 1, 0], f"[{size}] o Quando repor só nos consumíveis")
+        cx = await pg.evaluate("""() => [...document.querySelectorAll('dialog[open] select.nfce-dur')].map((s) => { const b = s.getBoundingClientRect(), d = s.closest('dialog').getBoundingClientRect(); return [Math.round(b.height), b.right <= d.right + 1 && b.left >= d.left - 1]; })""")
+        r.eq(cx, [[50, True], [50, True]], f"[{size}] o Quando repor com 50 px, dentro da janela")
+        r.eq(await li.nth(0).locator("select.nfce-dur option").all_inner_texts(),
+             ["Quando repor", "Em 1 semana", "Em 15 dias", "Em 1 mês", "Em 3 meses", "Em 6 meses", "Em 1 ano"], f"[{size}] as opções")
+        # a casa de teste não tem a foto do Café na base local (o servidor responde 404): a imagem some, sem ficar quebrada
+        await pg.wait_for_function("() => !document.querySelector('dialog[open] img.nfce-foto')", timeout=4000)
+        r.eq(await li.nth(0).locator("img.nfce-foto").count(), 0, f"[{size}] a foto que não baixou some")
+        r.eq(await li.nth(2).locator("img.nfce-foto").count(), 0, f"[{size}] sem foto, sem a imagem")
+        await li.nth(0).locator("select.nfce-dur").select_option("30")
+        await r.shot(pg, f"nfce-1212-{size}")
+        await dlg.locator('[data-nfce="salvar"]').click()
+        await pg.wait_for_function("() => window.SALVOU", timeout=6000)
+        enviados = await pg.evaluate("() => window.SALVOU.itens.map((i) => [i.nome, i.dur || 0])")
+        r.eq(enviados, [["Café Exemplo", 30], ["Panela Exemplo", 0]], f"[{size}] o Quando repor vai junto; a alface não vai")
+        await ctx.close()
+    # Configurações › Opções › Nota fiscal: o Nunca controlar
+    for size in ("cel", "pc"):
+        ctx, pg = await r.page(b, size, "light")
+        await r.open(pg, "#/config/opcoes", "#p-nfce")
+        r.check("Nada na lista." in await pg.inner_text("#p-nfce"), f"[{size}] a lista vazia diz que está vazia")
+        await pg.fill("#nfce-ign-in", "alface")
+        await pg.press("#nfce-ign-in", "Enter")
+        await pg.wait_for_selector("#p-nfce .nfce-ign-l li")
+        await pg.fill("#nfce-ign-in", "0705.19")
+        await pg.click('#p-nfce [data-act="nfce-ign-add"]')
+        await pg.wait_for_function("() => document.querySelectorAll('#p-nfce .nfce-ign-l li').length === 2")
+        r.eq([t.split("\n")[0].strip() for t in await pg.locator("#p-nfce .nfce-ign-t").all_inner_texts()], ["alface", "070519"], f"[{size}] o nome e o NCM")
+        r.check("NCM" in await pg.locator("#p-nfce .nfce-ign-l li").nth(1).inner_text(), f"[{size}] o NCM diz que é NCM")
+        alt = await pg.evaluate("""() => [document.querySelector('#nfce-ign-in'), document.querySelector('[data-act="nfce-ign-add"]'), document.querySelector('#p-nfce .nfce-ign-l li')].map((e) => Math.round(e.getBoundingClientRect().height))""")
+        r.eq(alt, [50, 50, 50], f"[{size}] o campo, o Adicionar e cada linha com 50 px")
+        r.check(await pg.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"[{size}] nada passa da largura")
+        await r.shot(pg, f"nfce-1212-opcoes-{size}")
+        await pg.click('#p-nfce [data-act="nfce-ign-x"][data-v="0"]')
+        await pg.wait_for_function("() => document.querySelectorAll('#p-nfce .nfce-ign-l li').length === 1")
+        r.eq(r.api("GET", "api/data")["settings"]["nfce_ignorar"], ["070519"], f"[{size}] o X tira e grava")
+        r.api("PUT", "api/settings", {"nfce_ignorar": []})
+        await ctx.close()
+    await b.close()
+
+
+main("nfce_1212", body)
