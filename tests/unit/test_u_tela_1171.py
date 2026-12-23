@@ -15,7 +15,7 @@ class GraficosNaLateral(unittest.TestCase):
     def test_graficos_antes_do_relatorio(self):
         side = self.js[self.js.index("function renderSide"):]
         g = side.index('<a href="#/graficos"${cr("charts")}>${ic("bars")}Gráficos</a>')
-        rel = side.index('<a href="#/relatorio"${cr("report")}>${ic("report")}Relatório</a>')
+        rel = side.index('<a href="#/relatorio"${cr("report")}>${ic("relatorio")}Relatório</a>')
         self.assertLess(g, rel)
         self.assertNotIn("<a", side[g + 10:rel].split("Gráficos</a>", 1)[1])
 

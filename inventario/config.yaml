@@ -1,11 +1,12 @@
 name: InventarIA
-version: "1.214.0"
+version: "1.214.1"
 slug: inventario
 description: Inventário da casa com fotos, valores, relatório em PDF e leitura de fotos por IA.
 url: "https://github.com/diegozapella63/inventario-ha/tree/main/inventario"
 arch:
   - amd64
   - aarch64
+homeassistant: "2025.8.0"
 startup: application
 boot: auto
 ingress: true

@@ -6,20 +6,13 @@
    "letra|10.5px": 1,
    "maiúsculas|uppercase": 2
   },
-  "inventario/app/web/selectsheet.js": {
-   "letra|17px": 1
-  },
   "inventario/app/web/style.css": {
    "letra|0.8em": 1,
    "letra|10.5px": 1,
    "letra|10px": 1,
    "letra|11pt": 1,
    "letra|11px": 2,
-   "letra|17px": 8,
    "letra|18px": 5,
-   "letra|19px": 8,
-   "letra|21px": 4,
-   "letra|22px": 4,
    "letra|24px": 3,
    "letra|26px": 2,
    "letra|30px": 5,

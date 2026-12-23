@@ -1,10 +1,12 @@
 """Um PDF simples, feito à mão (só biblioteca padrão): páginas A4 com texto (Helvetica e Helvetica-Bold, que todo leitor
 de PDF tem), linhas, retângulos, figuras e fotos JPG. Serve para os relatórios (o de patrimônio do GerencIA, o para
 seguro do InventarIA), que precisam ser um arquivo para baixar: o app do Home Assistant no Android não imprime nem salva
-PDF pela página. O mesmo arquivo no GerencIA e no InventarIA: ao mudar um, copie para o outro.
+PDF pela página. O mesmo arquivo nos cinco apps em Python (tools/iguais.py): ao mudar um, copie para os outros.
 
-Acentos do português entram pela codificação WinAnsi (cp1252); o que não couber nela vira "?"."""
+Acentos do português entram pela codificação WinAnsi (cp1252). As setas e os sinais de conta que a Helvetica não tem saem
+com a Symbol, e o emoji, que nenhuma das duas tem, sai do texto (legivel)."""
 import hashlib
+import itertools
 import math
 import re
 import unicodedata
@@ -23,20 +25,51 @@ _W = {
            667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611,
            611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584],
 }
-_EXTRA = {"·": 278, "…": 1000, "—": 1000, "–": 556, "º": 365, "ª": 370, "°": 400, "€": 556, "“": 333, "”": 333, "‘": 222, "’": 222}
-# o que a WinAnsi não tem, trocado por um parecido (o sinal de menos e o "aproximadamente" dos rótulos do app)
-_TROCAS = str.maketrans({"−": "–", "≈": "~"})
+_EXTRA = {"·": 278, "…": 1000, "—": 1000, "–": 556, "º": 365, "ª": 370, "°": 400, "€": 556, "“": 333, "”": 333, "‘": 222, "’": 222,
+          "•": 350, "‹": 333, "›": 333, "™": 1000, "×": 584}
+# os sinais que a Helvetica não tem e a Symbol tem (outra letra que todo leitor de PDF traz): o código e a largura
+_SYMBOL = {"→": (174, 987), "←": (172, 987), "↑": (173, 603), "↓": (175, 603), "↔": (171, 1042), "≥": (179, 549), "≤": (163, 549),
+           "≠": (185, 549), "∞": (165, 713)}
+# o que nenhuma das duas tem, trocado por um parecido (o sinal de menos e o "aproximadamente" dos rótulos do app)
+_TROCAS = str.maketrans({**{i: " " for i in range(32)}, "−": "–", "≈": "~", "‐": "-", "‑": "-", "⁄": "/", "′": "'", "″": '"',
+                         "⋯": "…", "‣": "•", "◦": "•", "▪": "•", "●": "•", "\xad": None})
+_TEM = frozenset(bytes([*range(32, 127), *range(128, 256)]).decode("cp1252", "ignore")) | set(_SYMBOL)
+_SEM_LETRA = {"So", "Sk", "Mn", "Me", "Cf", "Cc", "Cs", "Co", "Cn"}  # o emoji, os desenhos e as marcas que não aparecem
+
+
+def legivel(texto):
+    """O texto como o PDF consegue escrever: o sinal sem letra vira um parecido, a letra de fora perde o enfeite («ș» vira
+    «s») e o emoji sai com o espaço dele. O "?" fica só para a letra que não tem parecido (a de outro alfabeto)."""
+    t = unicodedata.normalize("NFC", str(texto)).translate(_TROCAS)
+    if _TEM.issuperset(t):
+        return t
+    letras = []
+    for c in t:
+        if c not in _TEM:
+            b = "".join(x for x in unicodedata.normalize("NFKD", c).translate(_TROCAS) if not unicodedata.combining(x))
+            if b and _TEM.issuperset(b):
+                c = b
+            else:
+                c = "\0" if unicodedata.category(c) in _SEM_LETRA else "?"  # "\0": o lugar do que sai
+        letras.append(c)
+
+    def espaco(m):  # entre duas palavras fica um espaço; no começo e no fim do texto, nenhum
+        meio = 0 < m.start() and m.end() < len(m.string)
+        return " " if m[1] and m[2] or meio and (m[1] or m[2]) else ""
+    return re.sub(r"( ?)\0(?:[\0 ]*\0)?( ?)", espaco, "".join(letras))
 
 
 def largura(texto, tam, negrito=False):
     """Largura do texto em pontos."""
     t = 0
-    for c in str(texto).translate(_TROCAS):
+    for c in legivel(texto):
         o = ord(c)
         if 32 <= o <= 126:
             t += _W[negrito][o - 32]
         elif c in _EXTRA:
             t += _EXTRA[c]
+        elif c in _SYMBOL:
+            t += _SYMBOL[c][1]
         else:  # letra acentuada: a largura da letra sem acento
             b = unicodedata.normalize("NFD", c)[:1]
             t += _W[negrito][ord(b) - 32] if b and 32 <= ord(b) <= 126 else 556
@@ -101,7 +134,7 @@ def cor_rgb(hexa):
 
 
 def _texto_pdf(s):
-    b = str(s).translate(_TROCAS).encode("cp1252", "replace")
+    b = legivel(s).encode("cp1252", "replace")
     return b.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
 
 
@@ -309,17 +342,24 @@ class Documento:
     def texto(self, x, y, s, tam=10, negrito=False, cor=(0, 0, 0), alinhar="esquerda", espaco=0):
         """y é a linha de base do texto. alinhar: esquerda, direita (x é a ponta direita) ou centro. espaco: pontos entre
         as letras (como o letter-spacing)."""
-        if s is None or str(s) == "":
+        s = "" if s is None else legivel(s)
+        if not s:
             return
-        w = largura(s, tam, negrito) + espaco * max(0, len(str(s)) - 1)
+        w = largura(s, tam, negrito) + espaco * max(0, len(s) - 1)
         if alinhar == "direita":
             x -= w
         elif alinhar == "centro":
             x -= w / 2
         r, g, b = cor
         tc = f"{espaco:.2f} Tc " if espaco else ""
-        op = (f"BT /{'F2' if negrito else 'F1'} {tam:.2f} Tf {tc}{r:.3f} {g:.3f} {b:.3f} rg {x:.2f} {self.tamanho[1] - y:.2f} Td (".encode("ascii")
-              + _texto_pdf(s) + b") Tj ET")
+        letra = f"/{'F2' if negrito else 'F1'} {tam:.2f} Tf"
+        partes = []
+        for sinal, cs in itertools.groupby(s, _SYMBOL.__contains__):
+            if sinal:  # a letra troca para a Symbol e volta
+                partes.append(f"/F3 {tam:.2f} Tf (".encode("ascii") + bytes(_SYMBOL[c][0] for c in cs) + f") Tj {letra}".encode("ascii"))
+            else:
+                partes.append(b"(" + _texto_pdf("".join(cs)) + b") Tj")
+        op = (f"BT {letra} {tc}{r:.3f} {g:.3f} {b:.3f} rg {x:.2f} {self.tamanho[1] - y:.2f} Td ".encode("ascii") + b" ".join(partes) + b" ET")
         # o espaço entre as letras fica no estado gráfico: q … Q o devolve para os próximos textos
         self._op(b"q " + op + b" Q" if espaco else op)
 
@@ -407,7 +447,7 @@ class Documento:
         self.icone(x + lado * 0.2, y + lado * 0.2, lado * 0.6, svg, cor, 2.2)
 
     def bytes(self):
-        objs = []  # objetos na ordem: 1 catálogo, 2 páginas, 3 e 4 fontes, depois (página, conteúdo) de cada página
+        objs = []  # objetos na ordem: 1 catálogo, 2 páginas, 3 a 5 fontes, depois (página, conteúdo) de cada página
 
         def obj(conteudo):
             objs.append(conteudo)
@@ -417,6 +457,7 @@ class Documento:
         obj(b"")  # as páginas, preenchido depois
         f1 = obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
         f2 = obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
+        f3 = obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>")
         imgs = []
         for jpg, (iw, ih, comp) in self.imagens:
             cs = {1: "/DeviceGray", 3: "/DeviceRGB", 4: "/DeviceCMYK /Decode [1 0 1 0 1 0 1 0]"}[comp]
@@ -427,8 +468,8 @@ class Documento:
         for ops in self.paginas:
             dados = zlib.compress(b"\n".join(ops))
             c = obj(b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(dados) + dados + b"\nendstream")
-            p = obj(("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /Font << /F1 %d 0 R /F2 %d 0 R >>%s >> /Contents %d 0 R >>"
-                     % (self.tamanho[0], self.tamanho[1], f1, f2, xobj, c)).encode("ascii"))
+            p = obj(("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /Font << /F1 %d 0 R /F2 %d 0 R /F3 %d 0 R >>%s >> /Contents %d 0 R >>"
+                     % (self.tamanho[0], self.tamanho[1], f1, f2, f3, xobj, c)).encode("ascii"))
             kids.append(p)
         objs[1] = ("<< /Type /Pages /Kids [%s] /Count %d >>" % (" ".join(f"{k} 0 R" for k in kids), len(kids))).encode("ascii")
         info = obj(b"<< /Title (" + _texto_pdf(self.titulo) + b") /Producer (" + _texto_pdf(self.autor) + b") >>")

@@ -133,5 +133,38 @@ class TestNoRelatorio(unittest.TestCase):
         self.assertEqual(relatorio.icone_de("Outro", relatorio.IC_NUMERO), I["package"], "um título de fora")
 
 
+class TestSinais(unittest.TestCase):
+    """O que a letra do PDF não tem, e que antes virava «?»: a seta e os sinais de conta saem na Symbol, um parecido entra no
+    lugar do que não há, e o emoji sai com o espaço dele."""
+
+    def ops(self, doc):
+        return b" ".join(doc.paginas[doc.atual]).decode("latin-1")
+
+    def test_o_emoji_sai_com_o_espaco_dele(self):
+        for antes, depois in (("Comprar 🎂 para a Ana", "Comprar para a Ana"), ("Casa 🏠", "Casa"), ("🏠 Casa", "Casa"), ("a🎂b", "ab"),
+                              ("a 🎂🎉 🎂 b", "a b"), (" 🎂 meio", " meio"), ("1️⃣ Leite 🇧🇷 👨‍👩‍👧 fim", "1 Leite fim"), ("🎂", "")):
+            self.assertEqual(pdf.legivel(antes), depois)
+            self.assertEqual(pdf.legivel(depois), depois, "já legível, fica como está")
+            self.assertEqual(pdf.largura(antes, 10), pdf.largura(depois, 10), "a medida é a do que sai no papel")
+
+    def test_um_parecido_no_lugar_do_que_nao_ha(self):
+        self.assertEqual(pdf.legivel("−2 ≈ 3 · ◦ item · ⅓ · ș · a\tb · re\xadal · Ana\u0301"), "–2 ~ 3 · • item · 1/3 · s · a b · real · Aná")
+        self.assertEqual(pdf.legivel("Привет"), "??????", "a letra de outro alfabeto")
+
+    def test_a_seta_sai_na_symbol(self):
+        doc = pdf.Documento("t")
+        doc.texto(10, 20, "Ana → sábado", 10)
+        self.assertTrue(self.ops(doc).endswith("Td (Ana ) Tj /F3 10.00 Tf (\xae) Tj /F1 10.00 Tf ( s\xe1bado) Tj ET"), self.ops(doc))
+        self.assertAlmostEqual(pdf.largura("→", 10), 9.87)
+        doc.texto(10, 40, "≥≤", 10, True)
+        self.assertTrue(self.ops(doc).endswith("Td /F3 10.00 Tf (\xb3\xa3) Tj /F2 10.00 Tf ET"), "a letra volta para o negrito")
+        self.assertIn(b"/BaseFont /Symbol", doc.bytes())
+
+    def test_so_um_emoji_nao_escreve_nada(self):
+        doc = pdf.Documento("t")
+        doc.texto(10, 20, "🎂")
+        self.assertEqual(self.ops(doc), "")
+
+
 if __name__ == "__main__":
     unittest.main()

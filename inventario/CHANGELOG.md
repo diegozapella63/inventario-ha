@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.214.1
+
+- **Ícones**: cada coisa tem o mesmo ícone nos apps da casa, como o do **Relatório**, o das **Integrações** e o dos **Sensores no Home Assistant**.
+- **PDF do Relatório**: as setas e os sinais de conta saem certos, e um emoji no nome não vira mais «?».
+- **Listas de escolha**: a busca que não acha nada diz «Nada com esse nome. Tente outra palavra.», como nos outros apps.
+- **Botões**: a seta de ir para o começo não cobre mais os botões do **Selecionar**, e nenhum nome encosta na borda do botão.
+- O app precisa do **Home Assistant 2025.8** ou mais novo.
+
 ## 1.214.0
 
 - **Nota fiscal**: ao lado do Consumível e do Item, o **Ignorar**. Ele põe o código de barras do produto, ou o nome quando não há código, no **Nunca controlar**, e o item vai para o grupo **Ignorados**, no fim da lista e fechado. Tocar em Consumível ou Item num ignorado tira o item do Nunca controlar.

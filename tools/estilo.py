@@ -4,7 +4,7 @@
 O dono: "toda hora eu te mando para revisar padrões ÓBVIOS que já criamos skills"; "é raio de fonte que uma hora tá de
 um tamanho, do nada no botão de baixo de outro". Lê o CSS e a marcação da tela deste app e conta, em cada arquivo:
 
-  letra        um tamanho de letra fora da escala (34 23 20 16 15 14 13.5 13 12 px), meio pixel, em, rem, pt, clamp;
+  letra        um tamanho de letra fora da escala (34 23 22 21 20 19 17 16 15 14 13.5 13 12 px), meio pixel, em, rem, pt, clamp;
                o número de destaque (a regra com font-variant-numeric: tabular-nums) fica de fora
   maiúsculas   text-transform: uppercase (título de grupo é em frase normal; maiúsculas só no «OLÁ, NOME» e nas marcas)
   número       <input type="number"> (as setas do navegador): o campo de texto do app com inputmode="numeric"
@@ -35,7 +35,7 @@ TELA = {
     "cronologia": ["frontend/src"], "memoria": ["frontend/src"], "resolvia": ["frontend/src"],
 }
 EXT = (".js", ".mjs", ".css", ".html")
-ESCALA = {"34", "23", "20", "16", "15", "14", "13.5", "13", "12"}  # a skill padroes-tela, «A escala das letras»
+ESCALA = {"34", "23", "22", "21", "20", "19", "17", "16", "15", "14", "13.5", "13", "12"}  # a skill padroes-tela, «A escala das letras»
 NOMES = {"letra": "letra fora da escala", "maiúsculas": "maiúsculas num título", "número": "campo de número com as setas",
          "caixinha": "a caixinha do navegador", "espaço": "espaço escrito na marcação (style=…px)"}
 CONSERTO = {

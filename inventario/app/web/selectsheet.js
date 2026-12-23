@@ -267,7 +267,7 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
       const nada = document.createElement("p");
       nada.className = "ss-nada";
       nada.setAttribute("role", "status");
-      nada.textContent = "Nada encontrado.";
+      nada.textContent = "Nada com esse nome. Tente outra palavra.";
       nada.hidden = true;
       const filtrar = () => {
         const q = plano(busca.value);

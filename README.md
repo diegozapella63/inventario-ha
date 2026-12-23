@@ -15,6 +15,8 @@ Um App do Home Assistant para fazer o **inventário da casa**: cômodos, itens, 
 
 ## Instalação
 
+Precisa do Home Assistant 2025.8 ou mais novo.
+
 1. Toque no botão acima. Se preferir, no Home Assistant abra **Configurações → Aplicativos → Loja de aplicativos**, toque no menu **⋮ → Repositórios** e cole:
    ```
    https://github.com/diegozapella63/inventario-ha

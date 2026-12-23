@@ -23,6 +23,9 @@ Cor secundária, cinza, cor do app e borda forte: o token de cada app está em `
 | Título da tela | 700 34px/1.02, fonte condensada, cor do texto, ícone num quadrado; linha de 6 px 14 px abaixo; 18 px até o 1º bloco |
 | Título do cartão | quadrado de 38 px (cantos 11, fundo da cor do app clarinha, ícone 20–21 px) + 700 23px/1.1 condensada; 12 px entre os dois; 12–14 px até o conteúdo |
 | Título de um grupo da lista | quadrado de 36 px + 600 20px/1.2 condensada; quantos em 14 px cinza; a seta |
+| Título de uma janela | o ícone num quadrado de 32 px + 600 22px/1.2 condensada; o X à direita |
+| Nome do app | no alto, 600 21px/1 condensada; no fim do Mais, 600 19px/1.3 condensada; o IA na cor do app |
+| Linha do Mais | 76 px; o ícone num quadrado; o nome em 600 17px, a letra comum; embaixo, uma linha cinza do que é; a seta |
 | **Título de campo ou de grupo dentro do cartão** («Período do caixa», «Vários de uma vez», o título de um campo da janela) | ícone 18 px na cor do app + **500 14px/1.3 na cor secundária**, frase normal (só a 1ª maiúscula), 8 px entre ícone e nome; **7–8 px até os botões ou o campo** |
 | Linha que dobra (Filtros, Agrupar por, Ordenar por) | 40 px; ícone 18 px na cor do app; 500 15px/1.2 na cor do texto; «· o escolhido» em cinza, numa linha, com «…»; a seta de 18 px, cinza, à direita; aberta, 8 px até a linha seguinte |
 | Opção das Configurações | o nome em 600 15px, cor do texto, ícone 18 px; a frase de baixo em 400 13.5px/1.4, cinza, 2 px abaixo, alinhada ao nome (26 px com ícone); a chave no fim da linha |
@@ -36,13 +39,17 @@ Cor secundária, cinza, cor do app e borda forte: o token de cada app está em `
 | Sim ou não | a chave das Configurações do app (`.sw` 58×34 ou `.switch` 50×30), no fim da linha, o nome à esquerda |
 | Marcar itens de uma lista | o círculo de 26 px (borda 2 px) na ponta esquerda da linha |
 | Cartão | borda 1 px na cor das linhas; os cantos do app; 18 px dos lados; **o respiro de cima até o conteúdo é igual ao de baixo** (20 px nos de cabeçalho); 18 px até o cartão seguinte |
+| Cartão fechado | **78 px por dentro em todos os apps** (20 + o quadrado de 38 + 20), o título no meio, também com a linha de baixo do título; a regra fica no `.dobra.fechada` de cada app, nunca um respiro por cartão |
 | Dentro do cartão | 18 px entre um campo e outro e antes do botão de baixo; nenhuma linha entre as opções |
 | Ícones | 18 px nos títulos de campo, nas linhas que dobram e nas opções; 17–18 px dentro dos botões (todos iguais na fileira); 22 px soltos |
 
-**A escala das letras** (cada uma tem o seu papel): 34 título da tela · 23 título do cartão · 20 título de grupo ·
-16 texto no campo e corpo · 15 botão de ação, linha que dobra, nome da opção, linha da lista, contagem · 14 título de campo,
-botão de escolha · 13.5 frase de baixo da chave · 13 dica de campo, o «3/5» do anel · 12 o «OLÁ, NOME» do alto e a barra de
-baixo. Peso: 400 corpo e campo, 500 títulos de campo e botões, 600 marcado e nome de opção, 700 títulos de tela e cartão.
+**A escala das letras** (cada uma tem o seu papel): 34 título da tela · 23 título do cartão · 22 título da janela ·
+21 nome do app no alto · 20 título de grupo · 19 nome ou valor em destaque de uma linha com figura, nome do app no fim do
+Mais · 17 nome de uma linha do Mais · 16 texto no campo e corpo · 15 botão de ação, linha que dobra, nome da opção, linha
+da lista, contagem · 14 título de campo, botão de escolha · 13.5 frase de baixo da chave · 13 dica de campo, o «3/5» do
+anel · 12 o «OLÁ, NOME» do alto e a barra de baixo; nada menor (só as marcas do Sobre e do Relatório e o número de dentro
+de um anel). Peso: 400 corpo e campo, 500 títulos de campo e botões, 600 marcado e nome de opção, 700 títulos de tela e
+cartão.
 O número de destaque (o custo do mês, o placar, o tempo, sempre com `font-variant-numeric: tabular-nums`) é o único que
 sai da escala.
 
@@ -71,7 +78,8 @@ sai da escala.
     ("botoes fora do padrão com esppamento desnecessário"), o fim do cartão colado na borda ou diferente do topo ("A borda de
     baixo o espaçamento dos cards está fora do padrão, menor que a borda de cima").
 11. **Filtro sem os ícones**: cada grupo com o ícone e o nome; cada botão com o ícone da opção ou o pontinho da cor ("filtros
-    fora do padrão, sem ícones padrões deles"). O mesmo assunto tem o mesmo ícone no campo, no filtro e no Agrupar por.
+    fora do padrão, sem ícones padrões deles"). O mesmo assunto tem o mesmo ícone no campo, no filtro e no Agrupar por, e a
+    mesma coisa, o mesmo ícone nos 8 apps: a tabela do **O mesmo ícone para a mesma coisa**, no `PADROES.md`.
 12. **A cor de uma lista, categoria, agenda ou cômodo pintando a tela ou a janela**: a tela fica na cor do app; a cor da coisa
     vai só no botão dela e na etiqueta ("o tema é o que prevalece… serve somente para o botão").
 13. **Uma classe nova para um papel que já tem classe** (um `.meu-titulo` com 13px…). Use a do app; se ela não serve, conserte
@@ -89,8 +97,9 @@ sai da escala.
    elemento novo contra a referência do mesmo papel (letra, peso, altura, padding, borda, cantos, vão, ícone) devolve `[]`.
 4. Os **vãos**, medidos no mesmo teste: título → botões 7–8 px; cartão em cima = embaixo (±2 px); campo → campo 18 px; entre
    cartões 18 px.
-5. Com 390 px e com 320 px: nada passa da largura e nenhum texto de botão corta (a **largura** de `medidas.md`); com 1000 px,
-   a grade numa linha só quando cabe.
+5. Com 390 px e com 320 px: nada passa da largura e nenhum texto de botão corta nem encosta na borda (a **largura** de
+   `medidas.md`). Com 1000 px, o notebook com a barra lateral à vista: a grade numa linha só quando cabe, nenhuma fileira
+   espremida e os Filtros abertos sem empurrar a lista para fora da tela.
 6. No claro e no escuro. Ao lado da tela de referência, com os olhos: se parece diferente, está diferente.
 7. Regra nova que o dono pede para todos: entra no `PADROES.md`, é feita nos 8 apps e na tabela daqui.
 
@@ -108,7 +117,7 @@ inteiro. Veja como este app já faz (`grep -n` no código e no `HISTORICO.md`). 
 | Dados (exportar, backup, importar, versões, começar do zero) | `**A aba Dados**`, `## Dados e segredos` |
 | Voltar do celular, ir para o começo, aba nova | `O Voltar do celular fecha`, `**Ir para o começo**`, `**Aba nova pela barra lateral**` |
 | Teclado, Tab, setas, foco | `**Nada abre o teclado sozinho**`, `**Teclado no computador**`, `**O contorno do foco só com o teclado**` |
-| Cartões, linhas, espaçamentos, alertas | `**Seções e ícones**`, `**Espaçamentos**`, `**Itens dentro de um campo**`, `**Faixa de alerta**` |
+| Cartões, ícones, linhas, espaçamentos, alertas | `**Seções e ícones**`, `**O mesmo ícone para a mesma coisa**`, `**Espaçamentos**`, `**Itens dentro de um campo**`, `**Faixa de alerta**` |
 | Abas | `**Abas**` |
 | Botões (cores, ícone, texto cortado, apagar) | `**Campos e botões**`, `**A cor só no que importa**`, `**Nova e Adicionar em laranja**`, `**O texto de um botão nunca é cortado**`, `**Apagar sempre em vermelho**`, `**O botão que põe também tira**`, `**Passar o mouse não pinta nada**`, `**Rolagem fina**` |
 | Campos e escolhas | `**Campo obrigatório**`, `**Escolhas em botões**`, `**Caixas de seleção no visual do app**`, `**Embaixo de uma chave**`, `**O texto de cima diz para que serve**`, `**Linha que abre e tem chave**` |
@@ -119,7 +128,7 @@ inteiro. Veja como este app já faz (`grep -n` no código e no `HISTORICO.md`). 
 | Resumos e contagens | `**Os números do resumo**`, `**Quantos de quantos**` |
 | Opções ligadas e desligadas | `**De início, o básico**`, `**Opção desligada some de tudo**` |
 | Fotos | `**Fotos**` |
-| Textos e nomes | `**Textos**`, `**Menos é mais**`, `**Os mesmos nomes em todos os apps**`, `**Como escrever**` (e a skill `textos`) |
+| Textos e nomes | `**Textos**`, `**Menos é mais**`, `**Os mesmos nomes em todos os apps**`, `**Vazio, espera e erro com as mesmas frases**`, `**Como escrever**` (e a skill `textos`) |
 | Relatórios, PDF, gráficos | `**Relatórios**`, `**O relatório é uma tela do app**`, `**Mostrar itens**`, `**Trocar o filtro não pisca**` |
 
 IA, Conversa, Falar, CorrerIA e o que um app grava para outro: a skill `padroes-ia`. As regras curtas carregam sozinhas

@@ -7,6 +7,10 @@
         até 80%;
      3. se ainda não cabe, os botões da fileira perdem o ícone, todos juntos (ficam iguais);
      4. e, se nem assim, a palavra quebra: nunca o «…» nem a letra comida pela borda.
+   O nome que cabe mas encosta na borda (menos de 6 px de um lado, ou menos do que o respiro do botão, se for menor)
+   também pede ajuda (a revisão da primeira versão: «Ler código de barras», «Recebimento» e «Vegetariano» colados nas
+   duas bordas): vai para a linha de baixo ou perde até 10% da letra. Só por encostar, o ícone fica e a palavra não
+   quebra. O botão sem borda nem fundo, que é só o texto, não conta.
    Antes disso, as duas colunas (o dono, com os prints do Caixa, do Novo benefício e do Relatório: "sem icones que é o
    padrão e fontes fora do padrão, parecem menores, deveria separar em duas linhas os botões"; "Textos se comendo
    tudo"): uma grade de 4 ou mais escolhas com 3 ou mais numa linha em que um nome não cabe (no celular, até 600 px,
@@ -20,8 +24,8 @@
    Numa linha quando cabe (o dono: "será que não valeria a pena, em telas maiores, onde esses botões cabem em uma linha
    só?… isso vale para todos os botões de todos os apps"): com 1000 px ou mais, uma grade de escolhas que quebrou em mais
    de uma linha (até LINHA_MAX botões, só botões à vista, sem o data-sc-grade) vira uma linha só (.sc-linha, com o
-   --sc-n), se nenhum nome corta nem um botão fica mais alto; senão, fica como estava. A conferida do começo tira e
-   confere de novo.
+   --sc-n), se nenhum nome corta ou encosta na borda nem um botão fica mais alto; senão, fica como estava. A conferida do
+   começo tira e confere de novo.
 
    Uso: semCorte.observar(raiz, { botoes }) com a raiz do app (o document ou o shadowRoot); botoes são os seletores dos
    botões a conferir (de início, o SELETOR). semCorte.conferir(raiz) confere tudo na hora (os testes) e devolve quantas
@@ -33,7 +37,8 @@
   var MIN = 0.8, PASSO = 0.05;
   var CLASSES = ["sc-sem-ic", "sc-quebra", "sc-parte"];
   var LINHA_MEDIA = "(min-width: 1000px)", LINHA_MAX = 8;
-  var FOLGA = 6; // as duas colunas: o mínimo de cada lado entre o nome e a borda
+  var FOLGA = 6; // o mínimo de cada lado entre o nome e a borda
+  var MIN_ENCOSTA = 0.9; // a letra que o nome encostado (que não corta) pode perder
   var CSS = ".sc-linha { grid-template-columns: repeat(var(--sc-n), minmax(0, 1fr)) !important; }\n"
     + ".sc-duas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; height: auto !important; }\n"
     + ".sc-duas > * { grid-column: auto !important; min-height: var(--sc-h, 0) !important; }\n"
@@ -48,11 +53,23 @@
 
   function temTexto(b) { return !!(b.textContent || "").trim(); }
 
+  // o «…» aparece com uma fração de pixel a mais, que o scrollWidth arredonda («Catego…» com 59,4 px de texto em 59)
+  function reticencias(e) {
+    if (!e.ownerDocument || !e.ownerDocument.createRange) return false;
+    var s = getComputedStyle(e);
+    if (s.textOverflow !== "ellipsis" || s.overflowX === "visible" || s.whiteSpace === "normal" || /flex|grid/.test(String(s.display))) return false;
+    var r = e.ownerDocument.createRange();
+    r.selectNodeContents(e);
+    if (!r.getBoundingClientRect) return false;
+    var lados = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"].reduce(function (t, k) { return t + (parseFloat(s[k]) || 0); }, 0);
+    return r.getBoundingClientRect().width > e.getBoundingClientRect().width - lados + 0.05;
+  }
+
   // o nome passa da borda do botão (ou de uma parte dele que corta, como o «…»)? Na linha de baixo, também quando o nome
   // pede mais linhas do que cabem na altura de antes (o botão cresceria)
   function corta(b) {
     if (!b.getClientRects().length) return false; // escondido
-    if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 2) return true;
+    if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 2 || reticencias(b)) return true;
     var e = estado.get(b);
     if (e && e.alto && b.classList.contains("sc-quebra") && b.offsetHeight > e.alto + 1) return true;
     var dentro = b.querySelectorAll("*");
@@ -60,9 +77,56 @@
       var e = dentro[i];
       if (e.closest("svg") || e.closest("[data-sc-fora]")) continue;
       var cw = e.clientWidth;
-      if (cw && e.scrollWidth > cw + 1) return true;
+      if (cw && (e.scrollWidth > cw + 1 || reticencias(e))) return true;
     }
     return false;
+  }
+
+  function vazia(c) { return !c || c === "transparent" || /^rgba\(.*,\s*0\)$/.test(c) || /\/\s*0\)$/.test(c); }
+  // a borda ou o fundo que dá para ver: sem eles, o botão é só o texto e não há onde encostar
+  function temBorda(s) {
+    if (parseFloat(s.borderLeftWidth) > 0 && s.borderLeftStyle !== "none" && !vazia(s.borderLeftColor)) return true;
+    return !vazia(s.backgroundColor) || (!!s.backgroundImage && s.backgroundImage !== "none");
+  }
+  // onde começa e onde acaba o que está escrito no botão: as linhas do texto e o ícone, não as caixas em volta deles; o que
+  // é posto por cima (absolute) não conta
+  function escrito(b) {
+    var r = b.ownerDocument.createRange(), esq = Infinity, dir = -Infinity;
+    function soma(q) {
+      for (var i = 0; i < q.length; i++) {
+        if (!(q[i].width > 0)) continue;
+        esq = Math.min(esq, q[i].left);
+        dir = Math.max(dir, q[i].right);
+      }
+    }
+    function anda(p) {
+      for (var n = p.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType === 3) {
+          if (!String(n.nodeValue || "").trim() || !r.getClientRects) continue;
+          r.selectNodeContents(n);
+          soma(r.getClientRects());
+        } else if (n.nodeType === 1) {
+          var s = getComputedStyle(n);
+          if (s.display === "none" || s.visibility === "hidden" || /absolute|fixed/.test(String(s.position))) continue;
+          if (!n.firstChild || String(n.localName).toLowerCase() === "svg") soma([n.getBoundingClientRect()]);
+          else anda(n);
+        }
+      }
+    }
+    anda(b);
+    return dir > esq ? [esq, dir] : null;
+  }
+  // o nome cabe, mas está colado na borda? O respiro do próprio botão vale quando é menor do que a folga
+  function encosta(b) {
+    if (!b.getClientRects().length || !b.ownerDocument || !b.ownerDocument.createRange) return false;
+    var s = getComputedStyle(b);
+    if (!temBorda(s)) return false;
+    var e = escrito(b);
+    if (!e) return false;
+    var c = b.getBoundingClientRect();
+    var esq = Math.min(FOLGA, (parseFloat(s.paddingLeft) || 0) + (parseFloat(s.borderLeftWidth) || 0));
+    var dir = Math.min(FOLGA, (parseFloat(s.paddingRight) || 0) + (parseFloat(s.borderRightWidth) || 0));
+    return e[0] - c.left < esq - 0.5 || c.right - e[1] < dir - 0.5;
   }
 
   function guardar(b, e) {
@@ -117,6 +181,7 @@
     f.forEach(function (b, i) { por(b, n, k, hs[i]); });
   }
   function algum(f) { return f.some(corta); }
+  function colado(f) { return f.some(encosta); }
 
   // ------------------------------------------------------------------ numa linha quando cabe
   function grande() { return typeof window.matchMedia === "function" && window.matchMedia(LINHA_MEDIA).matches; }
@@ -134,7 +199,7 @@
     return d === "grid" || d === "inline-grid";
   }
   /* a fileira está (ou ficou) numa linha só? Já numa linha: continua enquanto pode e nada corta. Senão, tenta só quando
-     ela quebrou em mais de uma linha, e volta se um nome corta ou um botão fica mais alto. */
+     ela quebrou em mais de uma linha, e volta se um nome corta ou encosta na borda ou um botão fica mais alto. */
   function linha(p, f) {
     var ja = p.classList && p.classList.contains("sc-linha");
     if (!podeLinha(p, f)) {
@@ -143,7 +208,7 @@
     }
     if (ja) {
       p.style.setProperty("--sc-n", String(f.length));
-      if (!algum(f)) return true;
+      if (!algum(f) && !colado(f)) return true;
       tirarLinha(p);
       return false;
     }
@@ -153,7 +218,7 @@
     var antes = alta(f);
     p.style.setProperty("--sc-n", String(f.length));
     p.classList.add("sc-linha");
-    if (!algum(f) && alta(f) <= antes + 1) return true;
+    if (!algum(f) && !colado(f) && alta(f) <= antes + 1) return true;
     tirarLinha(p);
     return false;
   }
@@ -192,10 +257,10 @@
   }
 
   // a fileira sobe de passo até nenhum botão cortar (ou até o último): a linha de baixo, a letra até 80%, sem o ícone e a
-  // palavra que quebra
+  // palavra que quebra. A que só encosta na borda para na letra de 90%, com o ícone
   function subir(f, n, k) {
     aplicar(f, n, k);
-    while (n < 4 && algum(f)) {
+    while (n < 4 && (algum(f) || (n < 3 && k - PASSO >= MIN_ENCOSTA - 1e-9 && colado(f)))) {
       if (n === 1) {
         n = 2;
         if (k === 1) k = 1 - PASSO;
@@ -264,7 +329,7 @@
       if (!n && linha(p, f)) return;
       var emDuas = !n && duas(p, f);
       if (n) subir(f, n, k);
-      else if (algum(f)) subir(f, 1, 1);
+      else if (algum(f) || (!emDuas && colado(f))) subir(f, 1, 1);
       else {
         if (emDuas) ajudadas++;
         return;
@@ -311,5 +376,5 @@
     agendar(true);
   }
 
-  window.semCorte = { observar: observar, conferir: conferir, corta: corta, SELETOR: SELETOR };
+  window.semCorte = { observar: observar, conferir: conferir, corta: corta, encosta: encosta, SELETOR: SELETOR };
 })();

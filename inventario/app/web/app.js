@@ -286,7 +286,7 @@ function recusar(campo, win = window) {
   // Mais é um menu (#/mais): Novidades (#/novidades), Categorias (#/categorias), Relatório, Configurações e, por último, Sobre (#/sobre). Configurações em abas,
   // na ordem da família (Integrações › Dados › Aparência › Opções), abrindo em Integrações: #/config (Integrações), #/config/dados (com Exportar no
   // alto), #/config/aparencia e #/config/opcoes.
-  const ALL_TABS = [["integracoes", "Integrações", "plug"], ["dados", "Dados", "archive"], ["aparencia", "Aparência", "palette"], ["opcoes", "Opções", "toggle"]];
+  const ALL_TABS = [["integracoes", "Integrações", "blocks"], ["dados", "Dados", "archive"], ["aparencia", "Aparência", "palette"], ["opcoes", "Opções", "toggle"]];
   const moreTabs = () => ALL_TABS;
   const moreTab = (t) => (ALL_TABS.some(([k]) => k === t) ? t : ALL_TABS[0][0]);
   const IN_MORE = ["menu", "rooms", "itens", "bens", "cons", "amados", "vendas", "charts", "news", "cats", "data", "report", "about"]; // telas que ficam embaixo de Mais
@@ -1144,7 +1144,7 @@ function recusar(campo, win = window) {
         <a href="#/buscar"${cr("search")}>${ic("search")}Buscar<kbd>/</kbd></a>
         ${Object.keys(TIPO).filter((k) => ({ itens: itensOn(), bens: bensOn(), cons: consOn() })[k]).map((k) => `<a href="${TIPO[k][0]}"${cr(k)}>${ic(TIPO[k][1])}${TIPO[k][2]}</a>`).join("")}
         <a href="#/graficos"${cr("charts")}>${ic("bars")}Gráficos</a>
-        <a href="#/relatorio"${cr("report")}>${ic("report")}Relatório</a>
+        <a href="#/relatorio"${cr("report")}>${ic("relatorio")}Relatório</a>
         <a href="#/mais"${inMore(cur.name) && cur.name !== "report" && cur.name !== "charts" && !(cur.name in TIPO) ? ' aria-current="page"' : ""}>${ic("menu")}Mais</a>
       </nav>
       ${itensOn() ? `<div class="side-h"><h2>Cômodos</h2><span>${int(D.rooms.length)}</span></div>` : ""}
@@ -1167,7 +1167,7 @@ function recusar(campo, win = window) {
   // Topo de cada tela, igual nos apps da família (EconomIA, ResolvIA): nome do app com "IA" na cor
   // do app, saudação ao usuário do Home Assistant e o título grande da tela.
   // 1.59.1: o título de cada tela com o ícone (o mesmo da linha do Mais ou da aba de baixo), como as seções
-  const PAGE_IC = { home: "clock", search: "search", itens: "package", rooms: "rooms", menu: "more", bens: "home", cons: "drop", amados: "heart", vendas: "tag", charts: "bars", news: "spark", cats: "grid", data: "gear", about: "info", report: "report" };
+  const PAGE_IC = { home: "clock", search: "search", itens: "package", rooms: "rooms", menu: "more", bens: "home", cons: "drop", amados: "heart", vendas: "tag", charts: "bars", news: "spark", cats: "grid", data: "gear", about: "info", report: "relatorio" };
   const TAB_OF = { home: "home", search: "search", itens: "data", rooms: "rooms", room: "rooms", menu: "data", bens: "data", cons: "data", amados: "data", vendas: "data", charts: "data", news: "data", cats: "data", data: "data", report: "data", about: "data" };
   const inMore = (name) => IN_MORE.includes(name) && name !== mainTab(); // a tela do tipo que está na aba não fica embaixo do Mais
   function renderTop() {
@@ -3595,7 +3595,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const semFotos = withItems || withCons ? "" : nc ? "Ligue o Mostrar itens ou o Mostrar consumíveis para escolher." : "Ligue o Mostrar itens para escolher.";
     return `
     <div class="rep-tools no-print" style="--n:${nTools}">
-      ${swBtn("rep-itens", "rep-items", "package", "Mostrar itens", withItems)}
+      ${swBtn("rep-itens", "rep-items", "list", "Mostrar itens", withItems)}
       ${nc ? swBtn("rep-cons", "rep-cons", "drop", "Mostrar consumíveis", withCons) : ""}
       ${swBtn("rep-fotos", "rep-photos", "image", "Mostrar fotos", withItems || withCons ? withPhotos : LS.get("reportPhotos", true), semFotos)}
       <a class="btn primary rep-pdf" data-act="rep-pdf" href="${esc(reportPdfHref(withPhotos, withItems, withCons))}" download="inventario-${day}.pdf">${ic("download")}Baixar PDF</a>
@@ -3691,7 +3691,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ["#/graficos", "bars", "Gráficos", "O que pede atenção e onde está o valor."], // 1.182.0
       pesqOn() && ["#/pesquisas", "spark", "Pesquisas da IA", pesqDesc()],
       ["#/categorias", "grid", "Categorias", "Para agrupar os itens, cada uma com a sua cor."],
-      ["#/relatorio", "report", "Relatório", repItens() ? `Por cômodo, com ${LS.get("reportPhotos", true) ? "fotos e " : ""}gráficos. Baixa em PDF.` : "Os números e os gráficos. Baixa em PDF."], // sem Mostrar fotos, não promete fotos; sem Mostrar itens, nem os cômodos
+      ["#/relatorio", "relatorio", "Relatório", repItens() ? `Por cômodo, com ${LS.get("reportPhotos", true) ? "fotos e " : ""}gráficos. Baixa em PDF.` : "Os números e os gráficos. Baixa em PDF."], // sem Mostrar fotos, não promete fotos; sem Mostrar itens, nem os cômodos
       ["#/config", "gear", "Configurações", "Integrações, dados e backup, aparência e opções."],
       ["#/sobre", "info", "Sobre", "CorrerIA Code, os apps e o GitHub."],
     ].filter(Boolean);
@@ -3709,7 +3709,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     ["InventarIA", "inventario-ha", "package", "Inventário da casa: cômodos, itens e valores."],
     ["EconomIA", "economia-ha", "receipt", "Lista de compras com o melhor preço perto de casa."],
     ["MemorIA", "memoria-ha", "book", "Cadernos de anotação que abrem na hora certa."],
-    ["OdisseIA", "odisseia", "clapperboard", "Filmes, séries e jogos: o que ver, jogar e onde."],
+    ["OdisseIA", "odisseia", "clapperboard", "Filmes, séries, jogos e livros da casa."],
     ["CorrerIA", "correria-ha", "chat", "Pergunte e peça a qualquer app, na Conversa ou no WhatsApp."],
   ];
   const wordmark = (n) => `<span class="ab-wm">${esc(n.slice(0, -2))}<span>${esc(n.slice(-2))}</span></span>`; // o "IA" na cor do app, sem quebrar o nome
@@ -5349,7 +5349,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${correriaOn() ? `<p class="help" data-slot="correria-uso">${esc(correriaUsoTxt())}</p>` : ""}
     </section>
     <section class="panel" id="p-ai">
-      <h2>${secIc("scan")}IA</h2>
+      <h2>${secIc("spark")}IA</h2>
       <p class="lead">Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.</p>
       <ul class="opts"><li${on ? ' class="tem-sub"' : ""}><div class="ot"><b id="ai-on-h">${oti("spark")}Usar IA</b><span>A IA lê fotos, cataloga os itens, pesquisa na internet e conversa com você.</span></div>
         <div class="oa">${switchHtml("ai-on", on, "ai-on-h")}</div></li></ul>
@@ -5391,8 +5391,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <div data-slot="si5-panel"><p class="muted">Carregando…</p></div>
     </section>
     ${sensores.length ? `<section class="panel" id="p-sensors">
-      <h2>${secIc("gauge")}Sensores no Home Assistant</h2>
-      <ul class="opts"><li${sensorsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="sensors-h">${oti("gauge")}Criar sensores</b><span>O que o InventarIA acompanha aparece no Home Assistant, para usar em painéis e automações.</span></div>
+      <h2>${secIc("activity")}Sensores no Home Assistant</h2>
+      <ul class="opts"><li${sensorsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="sensors-h">${oti("activity")}Criar sensores</b><span>O que o InventarIA acompanha aparece no Home Assistant, para usar em painéis e automações.</span></div>
         <div class="oa">${switchHtml("sensors-on", sensorsOn(), "sensors-h")}</div></li>
         ${sensorsOn() ? `<li class="sub"><div class="sub-box sensor-list">${sensores.map(([e, o]) => `<div class="sensor-row"><code>${e}</code><span>${o}</span></div>`).join("")}</div></li>` : ""}</ul>
     </section>` : ""}
