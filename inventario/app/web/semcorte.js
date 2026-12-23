@@ -354,7 +354,8 @@
         var t = est.tudo;
         est.pedido = false;
         est.tudo = false;
-        conferir(raiz, t);
+        // a conta que dá erro (uma página que troca o getComputedStyle): nada escapa, e a próxima mudança confere tudo de novo
+        try { conferir(raiz, t); } catch (e) { est.tudo = true; }
       });
     }
     if (typeof MutationObserver === "function") {
