@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.217.5
+
+- **Nota fiscal**, no celular: os botões de cada item ficam sempre com o mesmo tamanho de letra.
+
 ## 1.217.4
 
 - **Nota fiscal**: ao conferir os itens, a foto e o preço ficam em cima dos botões, e o **Quando repor** tem o mesmo desenho e a mesma largura do **Consumível**, do **Item** e do **Ignorar**. No celular, tudo começa alinhado ao nome do item.

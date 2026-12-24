@@ -53,13 +53,17 @@ async def body(r, p):
             # sem a barra de rolagem, que num celular não ocupa lugar: com 412 px os três cabem lado a lado; com 390, o Ignorar desce
             await pg.add_style_tag(content="* { scrollbar-width: none !important; } *::-webkit-scrollbar { display: none !important; }")
             await pg.evaluate("() => document.querySelector('dialog[open] .nfce-info').insertAdjacentHTML('afterbegin', `<img class=\"nfce-foto\" alt=\"\" width=\"40\" height=\"40\" src=\"data:image/svg+xml,${encodeURIComponent('<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 40\"><rect x=\"12\" y=\"5\" width=\"16\" height=\"30\" rx=\"4\" fill=\"#8a4b2a\"/></svg>')}\">`)")
-            for w, fileiras in ((412, [3]), (390, [2, 1])):
+            # 1.217.5: larga, as letras uns 4 px mais largas, como no Linux do GitHub: a letra continua com 14 px
+            for w, larga, fileiras in ((412, 0, [3]), (412, .4, [3]), (390, 0, [2, 1])):
+                await pg.add_style_tag(content=".nfce-dest-seg .pk span { letter-spacing: %spx !important; }" % larga)
+                await pg.set_viewport_size({"width": w + 20, "height": 844})
+                await pg.wait_for_timeout(250)
                 await pg.set_viewport_size({"width": w, "height": 844})
                 await pg.wait_for_timeout(500)
                 v = await pg.evaluate("""() => { const l = document.querySelector('dialog[open] .nfce-li'), b = [...l.querySelectorAll('.nfce-dest')], y = b.map((x) => Math.round(x.getBoundingClientRect().top));
                   return [[...new Set(y)].map((k) => y.filter((q) => q === k).length), [...new Set([...b, l.querySelector('.nfce-dur')].map((x) => getComputedStyle(x.querySelector('span')).fontSize))].join(), b.every((x) => x.scrollWidth <= x.clientWidth), l.querySelectorAll('.nfce-dest svg').length, Math.round(l.parentElement.clientWidth)]; }""")
-                r.eq(v[:4], [fileiras, "14px", True, 3], f"[{w}] os botões e o Quando repor com a letra de 14 px, sem cortar e com os ícones (a lista com {v[4]} px)")
-                await pg.locator("dialog[open] .nfce-lista").first.screenshot(path=r.shot_path(f"nota-{w}"))
+                r.eq(v[:4], [fileiras, "14px", True, 3], f"[{w}{', letras largas' if larga else ''}] os botões e o Quando repor com a letra de 14 px, sem cortar e com os ícones (a lista com {v[4]} px)")
+                await pg.locator("dialog[open] .nfce-lista").first.screenshot(path=r.shot_path(f"nota-{w}{'-larga' if larga else ''}"))
         # 1.215.0: a caixa de seleção virou o botão que abre as escolhas embaixo da linha, com o Outro no fim
         bt = li.nth(0).locator(".nfce-dur")
         r.eq([(await bt.inner_text()).strip(), await bt.get_attribute("aria-expanded"), await li.nth(0).locator(".nfce-dur-ops").count()], ["Quando repor", "false", 0], f"[{size}] fechado, só o botão")

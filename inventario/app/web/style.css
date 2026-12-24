@@ -3120,6 +3120,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .nfce-li { column-gap: 8px; }
   .nfce-dest-seg { gap: 5px; }
   .nfce-dest-seg .pk { gap: 3px; padding-inline: 4px; }
+  .nfce-li.tres .nfce-dest-seg { grid-template-columns: repeat(3, minmax(max-content, 1fr)); } /* 1.217.5: iguais; se as letras saem mais largas, a coluna do Consumível cresce, e a letra não encolhe */
 }
 @container (max-width: 369px) { /* 1.216.0: num celular estreito os três não cabem lado a lado com a letra de 14 px: dois em cima e o Ignorar na linha toda */
   .nfce-li.tres .nfce-dest-seg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
