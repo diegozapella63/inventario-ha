@@ -64,6 +64,24 @@ async def body(r, p):
     r.check(not await pg.locator('.menu-row[href="#/itens"]').is_visible(), "e os Itens, que estão na barra lateral, não")
     await r.shot(pg, "itens-pc")
     await ctx.close()
+
+    # 1.216.0: um nome com aspas, < e > (de uma nota, de uma página, de um arquivo importado) é texto também no lápis da linha:
+    # antes, um <style> no nome deixava a tela em branco, e o leitor de tela lia só até as aspas
+    r.api("PUT", "api/settings", {"consumiveis": True})
+    r.api("POST", "api/rooms", {"kind": "consumiveis"})
+    nomes = {"sala": 'Estante 24" <style>*{display:none}</style>', bens["room"]["id"]: 'Moto "<b>azul</b>" & prata', "consumiveis": "Creme 'A' < 20 <i>x</i>"}
+    for sala, nome in nomes.items():
+        r.api("POST", "api/items", {"room": sala, "name": nome, "value": 10})
+    for size in ("cel", "pc"):
+        ctx, pg = await r.page(b, size, "light", user="Ana")
+        for tela, onde in (("#/buscar", list(nomes)), ("#/itens", ["sala"]), ("#/c/sala", ["sala"]), ("#/consumiveis", ["consumiveis"]), ("#/bens", [bens["room"]["id"]])):
+            await r.open(pg, tela, "#view .irow")
+            lapis = await pg.evaluate("[...document.querySelectorAll('#view [data-act=\"item-edit\"]')].map((x) => [x.getAttribute('aria-label'), x.title])")
+            for sala in onde:
+                r.check([f"Editar {nomes[sala]}"] * 2 in lapis, f"[{size}] {tela}: o lápis com o nome inteiro ({nomes[sala]})")
+                r.check(await pg.locator("#view .nm", has_text=nomes[sala]).first.is_visible(), f"[{size}] {tela}: a linha aparece, com o nome como texto")
+            r.eq(await pg.evaluate("document.querySelectorAll('#view style, #view .ia-t *').length"), 0, f"[{size}] {tela}: nada do nome entra como código")
+        await ctx.close()
     await b.close()
 
 

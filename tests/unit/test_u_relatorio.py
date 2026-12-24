@@ -131,6 +131,43 @@ class Pdf(unittest.TestCase):
         raw = relatorio.gerar_pdf(d, ler_foto=thumb)
         self.assertNotIn(b"/Subtype /Image", raw)
 
+    def test_o_valor_aparece_inteiro(self):
+        """1.216.0: com cinco números, «R$ 33.797» saía «R$ 33.…»: a letra diminui até caber, igual em todos."""
+        d = relatorio.dados(CASA["rooms"], CASA["items"], CATS, agora=AGORA)
+        grandes = [("Na casa", "R$ 33.797"), ("Itens", "38"), ("Cômodos", "6"), ("Consumíveis", "12"), ("Bens", "R$ 1.529.680")]
+        letras = []
+        for numeros in (grandes[:2], grandes[:1] + grandes[4:], grandes):
+            t = textos(relatorio.gerar_pdf(dict(d, numeros=numeros)))
+            achou = [float(m.group(1)) for _, v in numeros for m in re.finditer(r"/F2 ([\d.]+) Tf[^\n]*\(" + re.escape(v) + r"\) Tj", t)]
+            self.assertGreaterEqual(len(achou), len(numeros), "nenhum valor cortado")
+            letras.append(achou[0])
+            self.assertEqual({x for x in achou if x > 11}, {achou[0]}, "a mesma letra nos números")
+        self.assertEqual(letras[:2], [17, 17], "cabendo, a letra de sempre")
+        self.assertTrue(11 < letras[2] < 13, letras)
+
+    def test_o_total_vai_com_a_ultima_linha(self):
+        """1.216.0: o Subtotal caía sozinho na folha seguinte, sem dizer de qual cômodo era; e o nome do cômodo nunca fica sem item."""
+        def folhas(raw):
+            out = []
+            for m in re.finditer(rb"stream\n(.*?)\nendstream", raw, re.S):
+                try:
+                    out.append(zlib.decompress(m.group(1)).decode("latin-1"))
+                except zlib.error:
+                    pass  # uma foto
+            return [f for f in out if " Tj" in f]
+        rooms = [{"id": "r1", "name": "Quarto azul", "code": "AZU", "order": 0}, {"id": "r2", "name": "Escritório", "code": "ESC", "order": 1}]
+        for n in range(1, 46):
+            items = [{"id": f"a{k}", "room": "r1", "seq": k, "name": f"Caixa {k}", "cat": "outros", "value": 10, "qty": "1"} for k in range(1, n + 1)]
+            items += [{"id": "b1", "room": "r2", "seq": 1, "name": "Mesa", "cat": "moveis", "value": 50, "qty": "1"}]
+            for fotos in (True, False):
+                d = relatorio.dados(rooms, items, CATS, fotos=fotos, agora=AGORA)
+                for f in folhas(relatorio.gerar_pdf(d)):
+                    pedacos = f.split("(Subtotal) Tj")
+                    for p in pedacos[:-1]:
+                        self.assertRegex(p, r"\((AZU|ESC)-\d{3}\) Tj", f"{n} itens: o Subtotal sozinho na folha")
+                    if "(ITEM) Tj" in pedacos[-1]:
+                        self.assertRegex(pedacos[-1].split("(ITEM) Tj")[-1], r"\((AZU|ESC)-\d{3}\) Tj", f"{n} itens: o título sem nenhum item")
+
     def test_casa_vazia(self):
         d = relatorio.dados([], [], CATS, agora=AGORA)
         t = textos(relatorio.gerar_pdf(d))

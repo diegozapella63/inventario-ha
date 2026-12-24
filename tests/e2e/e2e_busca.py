@@ -1,5 +1,6 @@
 """Buscar, além do básico (e2e_inicio_busca): ordem por nome, valor, recentes e código; código e categoria na busca; zonas
-ligadas e desligadas; todos de uma vez, com muitos itens; o X que limpa; Voltar mantém a busca; cômodo e categoria pelo endereço."""
+ligadas e desligadas; todos de uma vez, com muitos itens (acima de 300, conforme rola, sem botão); o X que limpa; Voltar mantém
+a busca; cômodo e categoria pelo endereço."""
 from e2e_lib import OVERFLOW, main
 
 NAMES = "[...document.querySelectorAll('#view .irow .nm')].map(e => e.textContent)"
@@ -27,6 +28,86 @@ async def query(pg, q):
 
 async def rows(pg):
     return await pg.locator("#view .irow").count()
+
+
+RESTO = "document.querySelectorAll('#results [data-resto]').length"
+IDS = "[...document.querySelectorAll('#results .irow')].map((e) => e.dataset.id || e.getAttribute('href') || e.querySelector('[data-id], a[href]')?.getAttribute('href'))"
+
+
+async def ate_o_fim(pg):
+    """Rola uma tela por vez até o fim da lista. Diz quantas vezes a lista acabou no meio da tela, com linhas ainda por vir."""
+    furos = 0
+    for _ in range(400):
+        pos = await pg.evaluate("""() => new Promise((ok) => { scrollBy(0, innerHeight); requestAnimationFrame(() => requestAnimationFrame(() => {
+          const ul = document.querySelector('#results [data-resto]'); ok([scrollY + innerHeight >= document.body.scrollHeight - 2, !!ul, !!ul && ul.getBoundingClientRect().bottom < innerHeight]); })); })""")
+        furos += pos[2]
+        if pos[0] and not pos[1]:
+            return furos
+    return -1
+
+
+async def muitos(r, b, size):
+    """1.216.0: com 900 itens, as primeiras linhas na hora e o resto conforme rola (com 3 mil, cada letra travava um celular simples)."""
+    comodos = [{"id": f"q{i}", "name": f"Cômodo {i}", "code": f"Q{i:02d}", "photos": []} for i in range(9)]
+    its = [{"id": f"x-{i:04d}", "room": f"q{i % 9}", "seq": i + 1, "name": f"Objeto {i:04d}" + (" azul" if i % 3 == 0 else ""), "details": "", "cat": "outros", "qty": "1", "value": 1000 - i, "zone": "",
+            "photos": [], "createdAt": "2026-05-10T10:00:00-03:00", "updatedAt": "2026-05-10T10:00:00-03:00"} for i in range(900)]
+    r.start(seed=False, search=False)
+    r.api("POST", "api/import", {"data": {"rooms": comodos, "items": its}})
+    ctx, pg = await r.page(b, size, "dark")
+    await r.open(pg, "#/buscar", ".ssum")
+    await pg.wait_for_timeout(200)
+    n = await rows(pg)
+    r.check(60 <= n < 300 and (await pg.text_content(".ssum .ssum-n")).strip().startswith("900 itens"), f"{size}: 900 itens: a contagem de todos, e só as primeiras linhas na hora ({n})")
+    await query(pg, "objeto")
+    n = await rows(pg)
+    r.check(60 <= n < 300, f"{size}: cada letra da busca desenha só as primeiras linhas ({n})")
+    r.eq(await ate_o_fim(pg), 0, f"{size}: rolando, a lista nunca acaba antes de a próxima leva chegar")
+    ids = await pg.evaluate(IDS)
+    r.eq([len(ids), len(set(ids)), await pg.locator('[data-act="more-results"]').count()], [900, 900, 0], f"{size}: no fim, os 900, cada um uma vez, sem botão nenhum")
+    r.eq((await pg.evaluate(NAMES))[-1], "Objeto 0899", f"{size}: na ordem de sempre")
+    # marcar lá embaixo: a tela fica no lugar
+    await pg.locator('[data-act="sel-start"]').evaluate("(e) => e.click()")
+    await pg.wait_for_timeout(200)
+    alvo = pg.locator("#results .irow", has_text="Objeto 0700")
+    await alvo.scroll_into_view_if_needed()
+    await pg.wait_for_timeout(200)
+    antes = await pg.evaluate("scrollY")
+    await alvo.click()
+    await pg.wait_for_timeout(250)
+    r.check(abs(await pg.evaluate("scrollY") - antes) < 3 and await alvo.is_visible() and (await pg.inner_text(".ssum .sel-n")).strip() == "1 selecionado",
+            f"{size}: marcar um item lá embaixo deixa a tela no lugar ({antes} e {await pg.evaluate('scrollY')})")
+    await pg.locator('[data-act="sel-all"]').evaluate("(e) => e.click()")
+    await pg.wait_for_timeout(250)
+    r.eq((await pg.inner_text(".ssum .sel-n")).strip(), "900 selecionados", f"{size}: o Todos marca os que ainda não estão na tela")
+    await pg.locator('[data-act="sel-end"]').evaluate("(e) => e.click()")
+    await pg.wait_for_timeout(300)
+    # abrir um item lá embaixo e voltar
+    await alvo.scroll_into_view_if_needed()
+    await pg.wait_for_timeout(200)
+    antes = await pg.evaluate("scrollY")
+    await pg.evaluate("location.hash = document.querySelector('#view a[href^=\"#/comodo\"], .side-rooms a')?.getAttribute('href') || '#/graficos'")
+    await pg.wait_for_timeout(500)
+    await pg.go_back()
+    await pg.wait_for_selector("#results .irow")
+    await pg.wait_for_timeout(500)
+    r.check(abs(await pg.evaluate("scrollY") - antes) < 150 and await rows(pg) > 300, f"{size}: o Voltar acha o lugar de antes ({antes} e {await pg.evaluate('scrollY')})")
+    # em grupos: um grupo fechado ganha as linhas ao abrir
+    await pg.evaluate("scrollTo(0, 0)")
+    await query(pg, "")
+    await pg.click('[data-act="busca-agrupar"][data-v="comodo"]')
+    await pg.wait_for_timeout(250)
+    await pg.locator("#results .zone-h").first.click()
+    await pg.wait_for_timeout(250)
+    await pg.reload(); await pg.wait_for_selector("#results .zone")
+    await pg.wait_for_timeout(250)
+    prim = pg.locator("#results .zone").first
+    r.eq([await prim.locator(".irow").count(), await prim.locator(".zone-h").get_attribute("aria-expanded")], [0, "false"], f"{size}: grupo fechado, sem linhas desenhadas")
+    await prim.locator(".zone-h").click()
+    r.check(await prim.locator(".irow").count() >= 40, f"{size}: ao abrir, as linhas chegam na hora ({await prim.locator('.irow').count()})")
+    r.eq(await ate_o_fim(pg), 0, f"{size}: em grupos, rolando, nada falta")
+    ids = await pg.evaluate(IDS)
+    r.eq([len(ids), len(set(ids))], [900, 900], f"{size}: em grupos, os 900")
+    await ctx.close()
 
 
 async def body(r, p):
@@ -205,6 +286,8 @@ async def body(r, p):
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "mostrar-mais")
     await ctx.close()
+    for size in ("cel", "pc"):
+        await muitos(r, b, size)
     await b.close()
 
 

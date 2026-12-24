@@ -369,7 +369,6 @@ function recusar(campo, win = window) {
   const sensorsOn = () => S.settings.ha_sensors === true; // sensores no Home Assistant: só com a opção ligada
   let D = null;
   const roomFilter = {};
-  let searchLimit = 120;
   let firstHome = true;
   let focusSearch = false;
 
@@ -1143,7 +1142,6 @@ function recusar(campo, win = window) {
     if (rendered && rendered === hashOf(r) && (hadSheet || eBusca(r.name))) { base = r; return; }
     if (rendered) scrollMemo.set(rendered, window.scrollY);
     base = r;
-    if (eBusca(r.name)) searchLimit = 120;
     renderView(true);
   }
   function nav(hash) { inAppNavs++; location.hash = hash; }
@@ -1501,7 +1499,7 @@ function recusar(campo, win = window) {
         : `<span class="iv"><span class="val">${money(vl(it))}</span>${qty !== "1" ? `<span class="qty">${esc(qtyShort(it.qty))}</span>` : ""}</span>`;
     if (pick !== null) return `<li><button type="button" class="irow selr" data-act="sel-toggle" data-id="${esc(it.id)}" aria-pressed="${pick === true}"${pick === "off" ? " disabled" : ""}>${head}${iv}</button></li>`;
     const href = `#/i/${encodeURIComponent(it.id)}`;
-    const bt = (act, icone, txt, cls = "") => `<button type="button" class="ia-b${cls}" data-act="${act}" data-id="${esc(it.id)}" aria-label="${txt}" title="${txt}">${ic(icone)}<span class="ia-t">${txt}</span></button>`;
+    const bt = (act, icone, txt, cls = "") => `<button type="button" class="ia-b${cls}" data-act="${act}" data-id="${esc(it.id)}" aria-label="${esc(txt)}" title="${esc(txt)}">${ic(icone)}<span class="ia-t">${esc(txt)}</span></button>`;
     // 1.172.0 (o dono, com o print das Rotinas da CronologIA: "adicionar lá no canto direito um botão para abrir a edição";
     // "mesma coisa na aba itens, na aba buscar, na aba bens, e consumíveis"): o lápis no fim da linha abre o Editar do item
     const lapis = editar ? bt("item-edit", "edit", `Editar ${it.name}`, " ia-edit so-ic") : "";
@@ -3458,6 +3456,33 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }[ord] || ((a, b) => vl(b) - vl(a));
     return { list: list.toSorted(cmp), toks };
   }
+  /* 1.216.0 (a revisão da primeira versão: com 3 mil itens, cada letra da busca travava um celular simples): até 300 itens,
+     todas as linhas de uma vez (o dono, na 1.109.0: "ódio mortal pelo mostrar mais 120… buscar tudo por padrão"). Acima
+     disso, as primeiras 60 na hora e o resto conforme a pessoa rola, sempre antes de a lista acabar e sem botão nenhum. A
+     folga cobre até onde a tela está rolada (o Voltar, o marcar lá embaixo); um grupo fechado ganha as linhas ao abrir. */
+  const TUDO = 300, PRIMEIRAS = 60, LEVA = 40, PERTO = 2400; // PERTO: os px que faltam para o fim da lista, para pôr mais
+  let RESTO = [], folga = 0, restoT = 0;
+  function linhasHtml(its, row, fechado = false) {
+    const n = fechado && folga < Infinity ? 0 : Math.min(its.length, folga);
+    folga -= n;
+    if (n < its.length) RESTO.push({ its, row, de: n, k: RESTO.length });
+    return `<ul class="ilist"${n < its.length ? ` data-resto="${RESTO.length - 1}"` : ""}>${its.slice(0, n).map(row).join("")}</ul>`;
+  }
+  function maisLinhas() {
+    restoT = 0;
+    for (const r of RESTO) {
+      const ul = $(`#results [data-resto="${r.k}"]`);
+      while (ul && ul.offsetParent && r.de < r.its.length && ul.getBoundingClientRect().bottom < window.innerHeight + PERTO) {
+        ul.insertAdjacentHTML("beforeend", r.its.slice(r.de, r.de + LEVA).map(r.row).join(""));
+        r.de += LEVA;
+      }
+      if (ul && r.de >= r.its.length) ul.removeAttribute("data-resto");
+    }
+    RESTO = RESTO.filter((r) => $(`#results [data-resto="${r.k}"]`));
+  }
+  const conferirResto = () => { if (RESTO.length && !restoT) restoT = requestAnimationFrame(maisLinhas); };
+  window.addEventListener("scroll", conferirResto, { passive: true });
+  window.addEventListener("resize", conferirResto);
   // 1.170.0 (o dono, na tela Itens: "botão de por a venda igual o bens ja faz"): na tela Itens (`itens`), as linhas com os
   // botões da venda, como nos Bens e no cômodo (o `acoes` do itemRow); o Buscar continua só com os links
   function resultsHtml(q, itens = false) {
@@ -3469,7 +3494,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <p>${filtered ? "Tente limpar os filtros de cômodo e categoria." : "Tente outra palavra, como a marca ou o tipo do objeto."}</p>
         ${filtered ? `<div class="acts"><button class="btn" data-act="search-reset">${ic("close")}Limpar filtros</button></div>` : ""}</div>`;
     }
-    const shown = list; // 1.109.0 (o dono: "ódio mortal pelo mostrar mais 120… buscar tudo por padrão"): tudo de uma vez
+    const shown = list; // 1.109.0 (o dono: "ódio mortal pelo mostrar mais 120… buscar tudo por padrão"): tudo, sem botão
+    RESTO = [];
+    folga = list.length > TUDO ? PRIMEIRAS + Math.ceil(Math.max(window.scrollY, scrollMemo.get(hashOf(base)) || 0) / 25) : Infinity; // 1.216.0
+    setTimeout(conferirResto, 0);
     // os bens não têm cômodo: ficam de fora. 1.89.0: os consumíveis entram (a categoria e o cômodo onde são usados), mas
     // uma seleção é de um lado só: marcado um consumível, os itens da casa ficam de fora, e o contrário
     const podem = list.filter((i) => !isArea(i.room) || isCons(i.room));
@@ -3477,31 +3505,29 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const lado = SEL && SEL.size ? isCons(D.itemById.get([...SEL][0]).room) : podem.length ? isCons(podem[0].room) : false;
     const pickable = SEL && (SEL.size || !podem.some((i) => isCons(i.room) !== lado)) ? podem.filter((i) => isCons(i.room) === lado) : podem;
     const soCons = list.every((i) => isCons(i.room)); // só consumíveis: sem a soma (eles não têm valor)
-    const more = "";
     // 1.108.0: com o Agrupar por, um grupo por cômodo, categoria ou tipo, cada um com a contagem (e a soma) e que fecha
     const lista = (row) => {
-      const gs = buscaComo(q) ? gruposDaBusca(q, shown) : null;
-      const ul = `<ul class="ilist">${shown.map(row).join("")}</ul>`;
+      const gs = buscaComo(q) ? gruposDaBusca(q, shown) : null, fechados = new Set(LS.get("busca-fechados", []));
       // 1.179.0: com o Agrupar por Nenhum, um grupo só, que fecha, com o Abrir tudo (sem o Agrupar por, a lista solta)
-      if (!gs) return shown.length && buscaOpcoes(q).length > 1 ? grupoHtml("busca-fechados", "-", "Resultados", "search",
-        shown.every((i) => isCons(i.room)) ? plural(shown.length, "consumível", "consumíveis") : `${plural(shown.length, "item", "itens")}<b>${moneyR(shown.reduce((t, i) => t + vl(i), 0))}</b>`, ul, "busca-g") : ul;
+      if (!gs) return buscaOpcoes(q).length > 1 ? grupoHtml("busca-fechados", "-", "Resultados", "search",
+        shown.every((i) => isCons(i.room)) ? plural(shown.length, "consumível", "consumíveis") : `${plural(shown.length, "item", "itens")}<b>${moneyR(shown.reduce((t, i) => t + vl(i), 0))}</b>`, linhasHtml(shown, row, fechados.has("-")), "busca-g") : linhasHtml(shown, row);
       return gs.map((g) => grupoHtml("busca-fechados", g.k, g.nome, g.icone,
         g.its.every((i) => isCons(i.room)) ? plural(g.its.length, "consumível", "consumíveis") : `${plural(g.its.length, "item", "itens")}<b>${moneyR(g.its.reduce((t, i) => t + vl(i), 0))}</b>`,
-        `<ul class="ilist">${g.its.map(row).join("")}</ul>`, "busca-g", g.cor)).join("");
+        linhasHtml(g.its, row, fechados.has(g.k)), "busca-g", g.cor)).join("");
     };
     if (!SEL) {
       // 1.109.0 (o dono: "o padrão é na direita"): a contagem e a soma à esquerda, o Selecionar à direita, como nos outros apps
       // 1.148.0 (o dono: "Em todos os buscar e selecionar que tem padroniza o fechar e abrir ao lado do campo procurar"): o
       // Abrir tudo e o Fechar tudo dos grupos ficam ao lado do Procurar, no alto (saíram da linha da contagem)
       return `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")}${soCons ? "" : ` · <b>${moneyR(sum)}</b>`}</span>${pickable.length ? `<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button>` : ""}</div>
-      ${lista((it) => itemRow(it, { toks, acoes: itens, editar: true }))}${more}`;
+      ${lista((it) => itemRow(it, { toks, acoes: itens, editar: true }))}`;
     }
-    const n = SEL.size, all = n > 0 && n === podem.filter((i) => isCons(i.room) === lado).length;
+    const n = SEL.size, all = n > 0 && n === podem.filter((i) => isCons(i.room) === lado).length, marca = new Set(pickable);
     const selSum = pickable.reduce((s, i) => s + (SEL.has(i.id) ? vl(i) : 0), 0);
     return `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>${n && !lado ? `<b>${moneyR(selSum)}</b>` : ""}
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${all ? "Nenhum" : "Todos"}</button></div>
-      ${lista((it) => itemRow(it, { toks, pick: pickable.includes(it) ? SEL.has(it.id) : "off" }))}${more}
+      ${lista((it) => itemRow(it, { toks, pick: marca.has(it) ? !!SEL && SEL.has(it.id) : "off" }))}
       <div class="selbar${lado ? "" : " dois"}">${lado ? "" : `<button type="button" class="btn" data-act="sel-venda"${n ? "" : " disabled"}>${ic("tag")}Pôr à venda</button>`}<button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${lado ? plural(n, "consumível", "consumíveis") : plural(n, "item", "itens")}` : "Alterar"}</button></div>`;
   }
   // Buscar › Selecionar: marcar vários itens e alterar de uma vez o cômodo, a categoria e a zona (com Desfazer), como no
@@ -3759,7 +3785,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!base.q.q && base.q.ord === "rel") delete base.q.ord;
     try { history.replaceState(history.state, "", hashOf(base)); } catch { /* sem histórico */ }
     rendered = hashOf(base);
-    searchLimit = 120;
     selRender();
     // digitar passa para Mais relevantes: o Ordenar por diz o mesmo (1.207.0: fora dos Filtros)
     const ord = base.q.ord || (base.q.q ? "rel" : "val");
@@ -9839,9 +9864,17 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         </div>`;
     };
     const step = (d) => { if (photos.length > 1) { i = (i + d + photos.length) % photos.length; render(); } };
+    // 1.216.0: base, o updatedAt das fotos que estão na tela: se o cômodo mudou em outro aparelho, o servidor recusa e aparecem as de agora
+    let base = (D.roomById.get(roomId) || {}).updatedAt || "";
+    const usar = (room) => { upsertRoom(room); derive(); refreshAll(); base = room.updatedAt || ""; return room; };
     const saveRoomPhotos = async (patch) => {
-      try { const res = await API.put(`api/rooms/${encodeURIComponent(roomId)}`, patch); setRev(res.rev); upsertRoom(res.room); derive(); refreshAll(); return res.room; }
-      catch (e) { fail(e); return null; }
+      try { const res = await API.put(`api/rooms/${encodeURIComponent(roomId)}`, { ...patch, _base: base }); setRev(res.rev); return usar(res.room); }
+      catch (e) {
+        const atual = e.status === 409 && e.data && e.data.room;
+        if (atual) { photos = usar(atual).photos || []; i = Math.max(0, Math.min(i, photos.length - 1)); if (photos.length) render(); else requestClose(entry, { force: true }); }
+        fail(atual ? "Este cômodo foi alterado em outro aparelho. Confira as fotos e tente de novo." : e);
+        return null;
+      }
     };
     entry.dlg.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-v]");
@@ -9958,7 +9991,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   function openRoomEdit(id) {
     const r = D.roomById.get(id);
     if (!r) return;
-    const R = { name: r.name, code: r.code, cor: corRoom(id), photos: (r.photos || []).map((p) => ({ ...p })), cover: r.cover || 0, dirty: false, uploading: 0 };
+    // base e fotos (1.216.0): o updatedAt de quando abriu (o servidor recusa se o cômodo mudou em outro aparelho) e se a pessoa
+    // mexeu nas fotos: sem mexer, elas não vão no pedido
+    const R = { name: r.name, code: r.code, cor: corRoom(id), photos: (r.photos || []).map((p) => ({ ...p })), cover: r.cover || 0, dirty: false, uploading: 0, base: r.updatedAt || "", fotos: false };
+    const mexeu = () => { R.dirty = R.fotos = true; };
     const count = (D.byRoom.get(id) || []).length;
     const entry = openDialog({
       cls: "modal", label: "Editar cômodo",
@@ -9995,7 +10031,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       files = imageFiles(all);
       if (files.length < all.length) toast(all.length === 1 ? "Escolha uma foto em JPG ou PNG." : `${plural(all.length - files.length, "arquivo não é imagem e ficou", "arquivos não são imagens e ficaram")} de fora.`, { error: true });
       if (!files.length) return;
-      R.uploading += files.length; R.dirty = true; renderPhotos();
+      R.uploading += files.length; mexeu(); renderPhotos();
       for (const f of files) {
         try { R.photos.push({ file: await uploadPhoto(f), label: "" }); } catch (e) { fail(e); }
         finally { R.uploading -= 1; if (document.contains(dlg)) renderPhotos(); }
@@ -10005,7 +10041,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     renderPhotos();
     form.addEventListener("input", (e) => {
       R.dirty = true;
-      if (e.target.dataset.reLabel != null) R.photos[+e.target.dataset.reLabel].label = e.target.value;
+      if (e.target.dataset.reLabel != null) { R.photos[+e.target.dataset.reLabel].label = e.target.value; R.fotos = true; }
       else if (e.target.name) R[e.target.name] = e.target.value;
     });
     const save = async () => {
@@ -10013,10 +10049,19 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (!R.name.trim()) { err.hidden = false; err.textContent = "Dê um nome ao cômodo."; recusar($("#re-name", dlg)); return; }
       if (R.uploading) { toast("Espere as fotos terminarem de enviar."); return; }
       try {
-        const res = await API.put(`api/rooms/${encodeURIComponent(id)}`, { name: R.name.trim(), code: R.code.trim().toUpperCase(), ...(R.cor ? { cor: R.cor } : {}), photos: R.photos, cover: R.cover });
+        const res = await API.put(`api/rooms/${encodeURIComponent(id)}`, { name: R.name.trim(), code: R.code.trim().toUpperCase(), ...(R.cor ? { cor: R.cor } : {}), ...(R.fotos ? { photos: R.photos, cover: R.cover } : {}), _base: R.base });
         setRev(res.rev); upsertRoom(res.room); derive(); R.dirty = false;
         requestClose(entry, { force: true }); refreshAll(); toast("Cômodo salvo");
-      } catch (e) { err.hidden = false; err.textContent = e.message; }
+      } catch (e) {
+        err.hidden = false; err.textContent = e.message;
+        const atual = e.status === 409 && e.data && e.data.room;
+        if (!atual) return;
+        entry.conflict = atual;
+        err.insertAdjacentHTML("beforeend", `<div class="err-acoes">
+          <button type="button" class="btn sm" data-re="theirs">${ic("refresh", "sm")}Carregar a versão atual</button>
+          <button type="button" class="btn sm" data-re="mine">${ic("check", "sm")}Salvar a minha mesmo assim</button></div>`);
+        err.scrollIntoView({ block: "nearest" });
+      }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); save(); });
     // 1.132.0: a ordem das fotos pela alça (o evento `arrastou` do `arrastar`); a capa vai junto com a foto dela
@@ -10025,7 +10070,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (grupo !== "foto" || !R.photos[de] || !R.photos[para]) return;
       const capa = R.photos[R.cover];
       moverEm(R.photos, de, para);
-      R.cover = Math.max(0, R.photos.indexOf(capa)); R.dirty = true; renderPhotos();
+      R.cover = Math.max(0, R.photos.indexOf(capa)); mexeu(); renderPhotos();
       if (teclado) $(`.rph[data-ordem="${para}"] .grip`, dlg)?.focus();
     });
     dlg.addEventListener("click", async (e) => {
@@ -10036,8 +10081,17 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       else if (act === "save") save();
       else if (act === "upload") pickFiles(addFiles);
       else if (act === "camera") camera(addFiles, { max: 12, title: "Fotos do cômodo" });
-      else if (act === "cover") { R.cover = i; R.dirty = true; renderPhotos(); }
-      else if (act === "rm") { R.photos.splice(i, 1); if (R.cover >= R.photos.length) R.cover = 0; else if (R.cover > i) R.cover -= 1; R.dirty = true; renderPhotos(); }
+      else if (act === "cover") { R.cover = i; mexeu(); renderPhotos(); }
+      else if (act === "rm") { R.photos.splice(i, 1); if (R.cover >= R.photos.length) R.cover = 0; else if (R.cover > i) R.cover -= 1; mexeu(); renderPhotos(); }
+      // 1.216.0: o cômodo mudou em outro aparelho enquanto a janela estava aberta
+      else if (act === "theirs" || act === "mine") {
+        const atual = entry.conflict;
+        upsertRoom(atual); derive(); refreshAll();
+        R.base = atual.updatedAt || "";
+        $("[data-err]", dlg).hidden = true;
+        if (act === "mine") { save(); return; }
+        finalizeTroca(entry, () => openRoomEdit(id));
+      }
       else if (act === "delete") {
         if (count) { toast(`Mova ou apague os ${count} itens de ${r.name} antes de apagar o cômodo.`, { error: true }); return; }
         const ok = await confirmBox({ title: `Apagar ${r.name}?`, ok: "Apagar cômodo", danger: true });
@@ -10222,18 +10276,20 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     try { const res = await API.post("api/backups"); toast(`Backup salvo: ${res.backup.name}`); loadDataPanels(); }
     catch (e) { fail(e); btn.disabled = false; btn.innerHTML = `${ic("archive")}Criar backup`; }
   }
+  // 1.216.0: importar ou restaurar liga a opção do que veio e estava desligado aqui (os consumíveis, a garantia…), e o aviso diz
+  const toastLigou = (msg, ligou) => toast(ligou ? `${msg}. ${ligou}` : msg, ligou ? { ms: 9000 } : {});
   async function restoreBackup(name) {
     // PADROES.md: na confirmação, só o Apagar é vermelho
     const ok = await confirmBox({ title: "Restaurar este backup?", body: `O inventário atual vira o de <b>${esc(name)}</b>. Antes, o app guarda uma cópia do atual.`, ok: "Restaurar" });
     if (!ok) return false;
-    try { await API.post("api/backups/restore", { name }); await loadData(); refreshAll(); toast("Backup restaurado"); return true; }
+    try { const res = await API.post("api/backups/restore", { name }); await loadData(); refreshAll(); toastLigou("Backup restaurado", res.ligou); return true; }
     catch (e) { fail(e); return false; }
   }
   const VERSION_WHY = { auto: "automática", restore: "antes de restaurar", import: "antes de importar", erase: "antes de apagar tudo" };
   async function restoreHistory(v) {
     const ok = await confirmBox({ title: "Restaurar esta versão?", body: `O inventário volta a ser o de <b>${esc(dateTime(v.date))}</b>${v.items != null ? `, com ${esc(plural(v.items, "item", "itens"))} em ${esc(plural(v.rooms || 0, "cômodo", "cômodos"))}` : ""}. Antes, o app guarda uma cópia do atual.`, ok: "Restaurar" });
     if (!ok) return false;
-    try { await API.post("api/history/restore", { name: v.name }); await loadData(); refreshAll(); toast("Versão restaurada"); return true; }
+    try { const res = await API.post("api/history/restore", { name: v.name }); await loadData(); refreshAll(); toastLigou("Versão restaurada", res.ligou); return true; }
     catch (e) { fail(e); return false; }
   }
   // 1.118.0: Ver backups, como o Ver versões: a lista na janela, cada um com a data, o tamanho e o Restaurar
@@ -10367,6 +10423,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         xbtn.disabled = false;
         result.photos += res.photosAdded || 0;
         if (res.replaced) result.replaced = true;
+        if (res.ligou) result.ligou = res.ligou;
         result.items = res.items;
         result.rooms = res.rooms;
       }
@@ -10374,7 +10431,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       await loadData();
       // fecha e só depois vai para o Início: o voltar do histórico da janela desfazia a ida
       finalizeThen(entry, () => { if (base.name !== "home") nav("#/"); else refreshAll(); });
-      if (result.replaced) toast(`Inventário importado: ${plural(result.items, "item", "itens")} em ${plural(result.rooms, "cômodo", "cômodos")}${result.photos ? `, ${plural(result.photos, "foto", "fotos")}` : ""}`);
+      if (result.replaced) toastLigou(`Inventário importado: ${plural(result.items, "item", "itens")} em ${plural(result.rooms, "cômodo", "cômodos")}${result.photos ? `, ${plural(result.photos, "foto", "fotos")}` : ""}`, result.ligou);
       else toast(result.photos ? `${plural(result.photos, "foto adicionada", "fotos adicionadas")} ao inventário` : "As fotos desse arquivo já estavam no inventário.");
     } catch (e) {
       done = true;
@@ -10647,6 +10704,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         LS.set(ls, [...shut]);
         sec.classList.toggle("fechada", fechar);
         b.setAttribute("aria-expanded", String(!fechar));
+        if (!fechar) maisLinhas(); // 1.216.0: as linhas do grupo que estava fechado
         break;
       }
       case "agrupar-dobra": LS.set(`${b.dataset.k}-fechado`, !(LS.get(`${b.dataset.k}-fechado`, false) === true)); renderView(false); break;
@@ -10655,7 +10713,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "comodo-agrupar": LS.set("comodo-agrupar", b.dataset.v); renderView(false); break;
       case "search-clear": { const inp = $('#view [data-input="search-q"]'); if (inp) { inp.value = ""; inp.focus(); } updateSearch({ q: "" }); break; }
       case "search-reset": base.q = { q: base.q.q || "" }; renderView(false); try { history.replaceState(history.state, "", hashOf(base)); } catch { /* ok */ } break;
-      case "more-results": searchLimit += 120; selRender(); break;
       case "sel-start": selStart(); break;
       case "sel-end": selEnd(); break;
       case "sel-toggle": { const id = b.dataset.id; if (SEL) { if (SEL.has(id)) SEL.delete(id); else SEL.add(id); selRender(); } break; }
@@ -10795,7 +10852,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (k === "search-tipo") { // cada tipo tem as suas categorias: a escolhida sai; o cômodo fica se o tipo novo filtra por ele
       base.q = { ...base.q, tipo: t.value, cat: "", ...(filtrosDe(t.value).room ? {} : { room: "" }) };
       try { history.replaceState(history.state, "", hashOf(base)); } catch { /* sem histórico */ }
-      searchLimit = 120; renderView(false);
+      renderView(false);
     }
     else if (k === "search-room") updateSearch({ room: t.value });
     else if (k === "search-cat") updateSearch({ cat: t.value });

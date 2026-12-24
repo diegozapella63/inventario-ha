@@ -44,13 +44,13 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_icones_botoes` | 1.215.0: nenhum botão perde o ícone por um CSS (no Relatório, no Tema, no Agrupar por, nos Filtros e na Nota fiscal, em 320, 360 e 390 px, claro e escuro): só o `semcorte.js`, medindo; nada cortado, 50 px também com o nome em duas linhas; a chave do Relatório com 50 × 30, uma por linha no celular |
 | `e2e_pedidos_1215` | 1.215.0: o Nunca controlar em duas colunas; o lápis dos Gostos (a janela, o mesmo registro, o Amei que vira Odiei, o nome repetido, o Desfazer); o Cômodo e a Categoria um embaixo do outro nos Filtros; os botões do Tipo, do Tema e da Cor até a borda; o nome por primeiro e as Opções no fim de cada janela |
 | `e2e_busca_tipos` | com mais de um tipo: o link de uma categoria escolhe o tipo dela (da casa, dos consumíveis, Veículos dos bens), o Filtros fechado diz o tipo e a categoria, uma ordem desconhecida fica a do maior valor |
-| `e2e_busca` | zonas na busca, mais resultados, limpar, Voltar, ordem por relevância, filtros pelo endereço |
+| `e2e_busca` | zonas na busca, muitos itens (900: as linhas conforme rola, sem botão), limpar, Voltar, ordem por relevância, filtros pelo endereço |
 | `e2e_itens` | ficha, cadastro com foto, salvar e adicionar outro, editar, mover, duplicar, excluir e desfazer, conflito, rascunho, atalhos |
 | `e2e_editor` | cada campo do cadastro: avisos, quantidades, valores, valor por unidade, detalhes longos, categoria nova, Cancelar |
 | `e2e_fotos_item` | várias fotos, limite de 12, capa, tirar, colar, arrastar, arquivo que não é imagem, fotos do cômodo no cadastro |
 | `e2e_ficha` | galeria, foto grande e setas, link do cômodo, foto da internet com o site, sem foto, celular e computador |
 | `e2e_comodos` | lista, a ordem pela alça, novo, editar pelo lápis da lista (nome, código, foto), excluir, zonas, barra lateral |
-| `e2e_fotos_comodo` | fotos do cômodo: adicionar, legenda, capa, subir, tirar; os itens de cada foto no visualizador |
+| `e2e_fotos_comodo` | fotos do cômodo: adicionar, legenda, capa, subir, tirar; os itens de cada foto no visualizador; o mesmo cômodo mudado em dois aparelhos |
 | `e2e_organizar` | a alça sempre na lista (sem o Organizar), ordem gravada, as setas na alça, Início, barra lateral, relatório e outro aparelho |
 | `e2e_comodos_lista` | Mais › Cômodos: o Procurar (nome e código; a alça some), o lápis abre o Editar cômodo sem sair da lista, a linha abre o cômodo (sem o Editar cômodo no alto), arrastar grava a ordem, 320 px e computador |
 | `e2e_pessoas_cor` | 1.210.0: no Quem recebe, a pessoa achada pelo nome no `pessoas` da CronologIA (o arquivo de mentira) com o pontinho na cor dela e, marcada, o fundo na cor; a sem cor com o ícone; a régua contra o botão sem cor; a cor do app igual, 390 e 1280 px, claro e escuro |
@@ -102,7 +102,7 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_memoria_anotacoes` | Anotações no MemorIA na ficha do item (um MemorIA de mentira): o cartão em Integrações desligado de início, os blocos ligados, a folha no papel do bloco e o item sem bloco |
 | `e2e_acessibilidade` | nomes dos botões de ícone, aria-current, janelas com nome, imagens com alt, abas e chaves |
 | `e2e_erros` | servidor fora do ar ao abrir, erro ao gravar sem perder o digitado, resposta lenta |
-| `e2e_boasvindas` | primeiro uso: criar o primeiro cômodo e importar backup |
+| `e2e_boasvindas` | primeiro uso: criar o primeiro cômodo e importar backup (e o que veio nele, ligado) |
 | `e2e_tablet` | todas as telas no tablet, retrato e paisagem |
 | `e2e_computador` | layout do computador em 1280 e 1920: barra lateral, botões do alto, janelas |
 | `e2e_telas` | todas as telas e janelas em todos os tamanhos e temas: nada passa da largura, janelas cabem, botões não se sobrepõem nem cortam |

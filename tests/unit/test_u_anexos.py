@@ -1,7 +1,8 @@
 """1.180.0 (o dono: «Pode fazer conforme todas suas sugestões»): os Anexos de um item da casa, de um bem e de um vendido.
 Guardar (conferido pelos primeiros bytes, até 15 MB, até 6), apagar, a varredura dos soltos depois de 30 dias, o backup e o
 restaurar, o Ler com a IA (só sugestões, sem número de série nem IMEI), o Mandar ao Gemini Notebook (pela pasta de entrada,
-só com o CorrerIA conectado), a ferramenta anexos do CorrerIA e o ler_arquivo com PDF e PNG. Documentos inventados."""
+só com o CorrerIA conectado), a ferramenta anexos do CorrerIA e o ler_arquivo com PDF e PNG. Documentos inventados.
+1.216.0: as fotos que ninguém usa saem do mesmo jeito (o fotos_varrer)."""
 import base64
 import io
 import json
@@ -130,6 +131,69 @@ class Apagar(Base):
             i.pop("anexos", None)
         self.store.replace_all(dados)
         self.assertGreater(os.path.getmtime(self.arq(g)), time.time() - 60, "o arquivo novo sem ele: 30 dias de hoje")
+
+
+class FotosSoltas(UnitBase):
+    """1.216.0 (a revisão da primeira versão): a foto de um item apagado, ou de um item novo que não foi salvo, ficava para sempre."""
+    DIA = 86400
+
+    def setUp(self):
+        super().setUp()
+        self.agora = time.time()
+        for n in ("solta.jpg", "outra.jpg"):
+            self.por(n)
+
+    def por(self, nome, dias=200):
+        for d in (S.PHOTOS_DIR, S.THUMBS_DIR):
+            p = os.path.join(d, nome)
+            with open(p, "wb") as f:
+                f.write(JPG)
+            os.utime(p, (self.agora - dias * self.DIA,) * 2)
+
+    def tem(self, nome):
+        return [os.path.exists(os.path.join(d, nome)) for d in (S.PHOTOS_DIR, S.THUMBS_DIR)]
+
+    def test_30_dias_de_quando_foi_vista_solta(self):
+        antes = sorted(os.listdir(S.PHOTOS_DIR))
+        self.assertEqual(S.fotos_varrer(self.agora), 0, "a data do arquivo é a da foto: os dias contam de hoje")
+        self.assertEqual(S.fotos_varrer(self.agora + 29 * self.DIA), 0)
+        self.assertEqual(S.fotos_varrer(self.agora + 31 * self.DIA), 2)
+        self.assertEqual((self.tem("solta.jpg"), self.tem("outra.jpg")), ([False, False], [False, False]))
+        self.assertEqual(sorted(os.listdir(S.PHOTOS_DIR)), [n for n in antes if n not in ("solta.jpg", "outra.jpg")], "as da casa ficam")
+        self.assertEqual(S.read_json_ok(S.FOTOS_SOLTAS), {})
+
+    def test_em_uso_em_qualquer_lugar_fica(self):
+        for n in ("versao.jpg", "vendido.jpg", "estragado.jpg", "comodo.jpg", "voltou.jpg"):
+            self.por(n)
+        self.store.data["sold"] = [{"id": "v1", "name": "Banqueta", "photos": ["vendido.jpg"]}]
+        self.store.data["rooms"][0]["photos"] = [{"file": "comodo.jpg", "label": ""}]
+        self.store.save()
+        S.write_json_atomic(os.path.join(S.HISTORY_DIR, "inventario-20260101-120000.json"), {"rooms": [], "items": [{"id": "x", "photos": ["versao.jpg"]}]})
+        with open(os.path.join(S.DATA_DIR, "inventario.json.corrompido"), "w", encoding="utf-8") as f:
+            f.write('{"rooms": [], "items": [{"id": "y", "photos": ["estragado.jpg"], ')  # o estragado que alguém ainda pode recuperar
+        S.fotos_varrer(self.agora)
+        self.store.update_item("sal-001", {"photos": ["voltou.jpg"]}, None)  # solta por um tempo e usada de novo: os dias recomeçam
+        S.fotos_varrer(self.agora + 20 * self.DIA)
+        self.store.update_item("sal-001", {"photos": []}, None)
+        for f in os.listdir(S.HISTORY_DIR):
+            if f != "inventario-20260101-120000.json":
+                os.unlink(os.path.join(S.HISTORY_DIR, f))
+        self.assertEqual(S.fotos_varrer(self.agora + 31 * self.DIA), 2, "só a solta e a outra")
+        for n in ("versao.jpg", "vendido.jpg", "estragado.jpg", "comodo.jpg", "voltou.jpg"):
+            self.assertEqual(self.tem(n), [True, True], n)
+
+    def test_sem_saber_o_que_esta_em_uso_nao_apaga(self):
+        S.fotos_varrer(self.agora)
+        depois = self.agora + 90 * self.DIA
+        with mock.patch.object(self.store, "ruim", True):
+            self.assertEqual(S.fotos_varrer(depois), 0, "os dados não abriram")
+        with mock.patch.object(S, "HISTORY_DIR", os.path.join(S.DATA_DIR, "nao-existe")):
+            self.assertEqual(S.fotos_varrer(depois), 0, "a pasta das versões não abriu")
+        self.assertEqual(self.tem("solta.jpg"), [True, True])
+        S.write_json_atomic(S.FOTOS_SOLTAS, {"solta.jpg": "lixo", "outra.jpg": -5})  # a lista estragada: os dias recomeçam
+        self.assertEqual(S.fotos_varrer(depois), 0)
+        with mock.patch.object(S, "write_json_atomic", side_effect=OSError("disco cheio")):
+            self.assertEqual(S.fotos_varrer(depois + self.DIA), 0, "sem gravar a lista, o app sobe do mesmo jeito")
 
 
 class Arquivo(Base):

@@ -107,7 +107,8 @@ async def body(r, p):
     r.check(vals == sorted(vals) and vals[-1] >= 90 and len(set(vals)) >= 3, f"a barra só anda para a frente ({vals})")
     r.check({"inventario-parte1.zip", "inventario-parte2.zip", "inventario-parte3.zip"} <= {x[0] for x in seen}, "o nome de cada arquivo aparece enquanto vai")
     await pg.locator(".toast", has_text="Inventário importado").wait_for(timeout=8000)
-    r.eq((await pg.text_content(".toast .tmsg")).strip(), "Inventário importado: 39 itens em 6 cômodos, 3 fotos", "no fim: itens, cômodos e as fotos novas")
+    r.eq((await pg.text_content(".toast .tmsg")).strip(), "Inventário importado: 39 itens em 6 cômodos, 3 fotos. Liguei as zonas, que vieram junto.",
+         "no fim: itens, cômodos, as fotos novas e, 1.216.0, o que o backup trouxe e estava desligado")
     bike = r.item_named("Bicicleta ergométrica")
     st_code = r.app.get("thumbs/parte2-bike.jpg")[0]
     r.check(bike is not None and st_code == 200, f"o item da parte 1 tem a foto que veio na parte 2 ({st_code})")

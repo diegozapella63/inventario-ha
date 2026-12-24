@@ -289,7 +289,9 @@ class ZipCompleto(UnitBase):
 
     def test_leia_me_diz_o_que_tem_e_como_restaurar(self):
         texto = self.abrir().read("LEIA-ME.txt").decode("utf-8")
-        for trecho in ("inventario.json", "inventario.csv", "photos/", "thumbs/", "share/inventario"):
+        # 1.216.0: o caminho de hoje (mandava para «Dados e backup > Restaurar», que não existe mais)
+        for trecho in ("inventario.json", "inventario.csv", "photos/", "thumbs/", "anexos/",
+                       "Para restaurar: no InventarIA, abra Mais › Configurações › Dados › Importar e escolha este .zip."):
             with self.subTest(trecho=trecho):
                 self.assertIn(trecho, texto)
 

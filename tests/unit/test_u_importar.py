@@ -532,6 +532,61 @@ class Envios(UnitBase):
         self.assertEqual((r["replaced"], r["photosAdded"], r["safety"], r["items"]), (False, 1, None, 38))
         self.assertTrue(S.photo_exists("enviada.jpg"))
 
+    def casa_cheia(self) -> dict:
+        d = pouco()
+        d["rooms"].append({"id": "consumiveis", "name": "Consumíveis", "kind": "consumiveis"})
+        d["items"][0].update(warranty="2028-01-10", anexos=[{"file": "a" * 24 + ".pdf", "nome": "Nota", "tipo": "application/pdf", "tam": 10, "em": "2026-11-01"}])
+        d["items"].append({"id": "c1", "room": "consumiveis", "name": "Café exemplo", "dur": 30})
+        return d
+
+    def test_importar_liga_o_que_veio(self):
+        """1.216.0 (a revisão da primeira versão): num app novo, os consumíveis, a garantia e os anexos vinham no arquivo e não
+        apareciam: as opções deles começam desligadas."""
+        self.store.settings["garantia"] = False  # como num app novo
+        frase = "Liguei os consumíveis, a garantia e os anexos, que vieram junto."
+        self.envio(json.dumps(self.casa_cheia()).encode())
+        h = Resposta()
+        S.r_upload_restore(h, UID, query={})
+        self.assertEqual(h.json()["ligou"], frase)
+        self.assertEqual([self.store.settings.get(k) for k in ("consumiveis", "garantia", "anexos", "zones")], [True, True, True, None], "as zonas não vieram")
+        with open(S.SETTINGS_FILE, encoding="utf-8") as f:
+            self.assertTrue(json.load(f)["consumiveis"], "a opção fica gravada")
+        # o Importar de um JSON (a prévia e o app antigo): o mesmo; já ligadas, sem a frase; desligada antes de importar, liga
+        h = Resposta({"data": self.casa_cheia()})
+        S.r_import(h, query={})
+        self.assertNotIn("ligou", h.json())
+        S.aplicar_ajustes({"garantia": False})
+        h = Resposta({"data": self.casa_cheia()})
+        S.r_import(h, query={})
+        self.assertEqual(h.json()["ligou"], "Liguei a garantia, que veio junto.")
+
+    def test_restaurar_so_liga_o_que_a_casa_nao_tinha(self):
+        """Voltar a um backup ou a uma versão daqui não desfaz a opção que alguém desligou; num app vazio, liga tudo o que veio."""
+        self.store.settings["garantia"] = False
+        helpers.write_file(os.path.join(S.SHARE_DIR, "cheio.zip"), helpers.zip_bytes({"inventario.json": json.dumps(self.casa_cheia())}))
+        self.store.data["rooms"], self.store.data["items"] = [], []
+        self.store.save()
+        h = Resposta({"name": "cheio.zip"})
+        S.r_backup_restore(h, query={})
+        self.assertEqual(h.json()["ligou"], "Liguei os consumíveis, a garantia e os anexos, que vieram junto.")
+        S.aplicar_ajustes({"garantia": False})
+        h = Resposta({"name": "cheio.zip"})
+        S.r_backup_restore(h, query={})
+        self.assertNotIn("ligou", h.json())
+        self.assertIs(self.store.settings["garantia"], False, "desligada por alguém, continua desligada")
+        S.write_json_atomic(os.path.join(S.HISTORY_DIR, "inventario-20260101-120000.json"), helpers.fixture_data())
+        h = Resposta({"name": "inventario-20260101-120000.json"})
+        S.r_history_restore(h, query={})
+        self.assertEqual(h.json()["ligou"], "Liguei as zonas, que vieram junto.")
+
+    def test_a_opcao_que_nao_grava_nao_desfaz_o_importar(self):
+        self.envio(json.dumps(self.casa_cheia()).encode())
+        h = Resposta()
+        with mock.patch.object(S, "aplicar_ajustes", side_effect=S.ApiError(507, "O disco do Home Assistant está cheio. Nada foi salvo.")):
+            S.r_upload_restore(h, UID, query={})
+        self.assertEqual((h.json()["ok"], h.json().get("ligou")), (True, None))
+        self.assertEqual(len(self.store.data["items"]), 2)
+
     def test_informacao_do_envio_completo(self):
         self.envio(helpers.zip_bytes({"inventario.json": inventario(), "photos/a.jpg": helpers.jpeg()}))
         h = Resposta(command="GET")

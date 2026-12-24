@@ -327,7 +327,7 @@ class Exportar(DadosCase):
             self.assertTrue({"LEIA-ME.txt", "inventario.csv", "inventario.json"} <= set(z.namelist()))
             self.assertEqual(json.loads(z.read("inventario.json")), self.app.stored())
             self.assertEqual(z.read("inventario.csv"), self.app.get("api/export.csv")[2])
-            self.assertIn("share/inventario", z.read("LEIA-ME.txt").decode())
+            self.assertIn("Dados › Importar", z.read("LEIA-ME.txt").decode())
 
     def test_zip_leva_fotos_dos_itens_e_dos_comodos_com_miniaturas_e_deixa_as_soltas(self):
         app = self.fresh()

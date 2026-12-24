@@ -36,7 +36,7 @@ class Tela1172(unittest.TestCase):
         self.assertIn('<div class="iacts">${poucos}</div>', self.row)
         self.assertIn("itemRow(it, { toks, acoes: itens, editar: true })", self.js)
         # a seleção continua sem botões
-        self.assertNotIn("editar", self.js[self.js.index("pick: pickable.includes(it)") - 80:self.js.index("pick: pickable.includes(it)") + 80])
+        self.assertNotIn("editar", self.js[self.js.index("pick: marca.has(it)") - 80:self.js.index("pick: marca.has(it)") + 80])
         self.assertIn('case "item-edit": if (item) openEditor({ item }); break;', self.js)
 
     def test_duas_colunas_a_partir_de_1200px(self):

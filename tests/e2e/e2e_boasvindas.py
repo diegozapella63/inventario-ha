@@ -84,6 +84,37 @@ async def body(r, p):
     r.check(ok, "as fotos vieram junto")
     await r.shot(pg, "importado")
     await ctx.close()
+
+    # 1.216.0: um backup com consumíveis, garantia e anexos num app novo, onde as opções deles começam desligadas: o app liga
+    # o que veio e diz (antes, o aviso falava de 39 itens, e o Buscar só achava 38)
+    r.app.stop()
+    r.start(seed=False, search=False)
+    casa = helpers.fixture_data()
+    casa["rooms"].append({"id": "consumiveis", "name": "Consumíveis", "kind": "consumiveis", "order": 9})
+    casa["items"][0].update(warranty="2099-01-10", anexos=[{"file": "a" * 24 + ".pdf", "nome": "Nota da TV", "tipo": "application/pdf", "tam": 10, "em": "2026-11-01"}])
+    casa["items"].append({"id": "con-001", "room": "consumiveis", "seq": 1, "name": "Café em grãos", "dur": 30})
+    completo = os.path.join(TMP, "completo.json")
+    with open(completo, "w", encoding="utf-8") as f:
+        json.dump(casa, f)
+    for size in ("cel", "pc"):
+        ctx, pg = await r.page(b, size, "dark")
+        if size == "cel":
+            await r.open(pg, "#/", ".welcome")
+            async with pg.expect_file_chooser() as fc:
+                await pg.click('.welcome [data-act="import-file"]')
+            await (await fc.value).set_files(completo)
+            t = pg.locator(".toast", has_text="Inventário importado")
+            await t.wait_for(timeout=20000)
+            r.eq((await t.locator(".tmsg").inner_text()).strip(),
+                 "Inventário importado: 39 itens em 7 cômodos. Liguei os consumíveis, as zonas, a garantia e os anexos, que vieram junto.", "o aviso diz o que ligou")
+            r.check(await pg.evaluate(OVERFLOW), "o aviso cabe na tela")
+            await r.shot(pg, "importado-ligou")
+        await r.open(pg, "#/buscar?q=graos", "#results .irow")
+        r.eq(await pg.locator("#results .irow .nm").all_inner_texts(), ["Café em grãos"], f"[{size}] o consumível importado aparece na busca")
+        await r.open(pg, "#/i/sal-001", "dialog.sheet h1")
+        ficha = await pg.inner_text("dialog.sheet")
+        r.check("10/01/2099" in ficha and "Nota da TV" in ficha, f"[{size}] a ficha mostra a garantia e o anexo")
+        await ctx.close()
     await b.close()
 
 

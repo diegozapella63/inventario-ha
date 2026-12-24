@@ -327,13 +327,15 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
     gap = 10
     tw = (W - gap * (n - 1)) / n
     claro = _tom(A, 0.16)
+    # 1.216.0: o valor aparece inteiro («R$ 1.529.680»), como na tela: quando um não cabe, a letra dos números diminui, igual em todos
+    letra = max(8, min([17] + [17 * (tw - 24) / max(1, pdf.largura(val, 17, True)) for _, val in d["numeros"]]))
     for k, (rot, val) in enumerate(d["numeros"]):
         x = M + k * (tw + gap)
         # como na tela: o ícone num quadrado na cor do app e o nome em cima, o número embaixo
         doc.retangulo(x, y[0], tw, 60, borda=LIN, raio=8)
         doc.icone_quadro(x + 10, y[0] + 9, 17, icone_de(rot, IC_NUMERO), T, claro)
         doc.texto(x + 33, y[0] + 21, pdf.cortar(rot, tw - 43, 9), 9, False, MUT)
-        doc.texto(x + 12, y[0] + 47, pdf.cortar(val, tw - 24, 17, True), 17, True, FG)
+        doc.texto(x + 12, y[0] + 47, pdf.cortar(val, tw - 23, letra, True), letra, True, FG)
     y[0] += 74
 
     # os gráficos em duas colunas, cada um num cartão (como na tela Gráficos), no mosaico: cada um na coluna mais curta
@@ -410,9 +412,8 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
 
     # os cômodos, um depois do outro
     FOTO = 30
+    TOTAL = 26
     for s in d["secoes"]:
-        cabe(80)
-
         def cabeca(cont=False):
             cw_ = pdf.largura(s["codigo"], 9, True) + 10
             doc.retangulo(M, y[0] + 2, cw_, 15, borda=LIN, fundo=CARD, raio=3)
@@ -436,12 +437,16 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
         x_qtd = x_val - 92
         x_zona = x_qtd - 86
         larg_nome = (x_zona if s["zonas"] else x_qtd - (64 if s.get("cons") else 0)) - x_nome - 22
-        cabeca()
-        for k, it in enumerate(s["itens"]):
+        prontos = []
+        for it in s["itens"]:
             linhas = pdf.quebrar(it["nome"], larg_nome, 10.5)[:3]
             det = pdf.quebrar(it["detalhes"], larg_nome, 8.5)[:2] if it["detalhes"] else []
-            h = max(FOTO + 8 if com_foto else 0, 8 + len(linhas) * 13 + len(det) * 10.5 + 6)
-            if y[0] + h > FIM:
+            prontos.append((it, linhas, det, max(FOTO + 8 if com_foto else 0, 8 + len(linhas) * 13 + len(det) * 10.5 + 6)))
+        # 1.216.0: o título leva o primeiro item, e o total fica com a última linha (sozinho na folha, não dizia de qual cômodo é)
+        cabe(max(80, 40 + (prontos[0][3] if prontos else 0) + (TOTAL if len(prontos) < 2 else 0)))
+        cabeca()
+        for k, (it, linhas, det, h) in enumerate(prontos):
+            if k and y[0] + h + (TOTAL if k == len(prontos) - 1 else 0) > FIM:
                 novo()
                 cabeca(True)
             if com_foto:
@@ -463,7 +468,6 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
                 doc.texto(x_val, y[0] + 15, brl(it["valor"]), 10, True, FG, "direita")
             y[0] += h
             doc.linha(x_cod if com_foto else M, y[0], M + W, y[0], LIN2, 0.6)
-        cabe(26)
         doc.texto(M, y[0] + 16, "Total dos consumíveis" if s.get("cons") else ("Total dos bens" if s["bens"] else "Subtotal"), 10, True, FG)
         doc.texto(M + W, y[0] + 16, s["resumo"] if s.get("cons") else brl(s["total"]), 10.5, True, FG, "direita")
         y[0] += 36

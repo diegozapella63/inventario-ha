@@ -2027,6 +2027,8 @@ class Store:
             room = self.room(rid)
             if not room:
                 raise ApiError(404, "Este cômodo não existe mais.")
+            if "_base" in body and str(body["_base"] or "") != str(room.get("updatedAt") or ""):  # 1.216.0: como no item
+                raise ApiError(409, "Este cômodo foi alterado em outro aparelho. Confira a versão atual antes de salvar.", room=room)
             upd = {}  # confere tudo antes: um pedido recusado não muda nada
             if "name" in body:
                 upd["name"] = text(body["name"], 60, "nome do cômodo", required=True)
@@ -2207,6 +2209,46 @@ class Store:
 
 STORE = Store()
 
+# 1.216.0 (a revisão da primeira versão): o que cada opção mostra. O backup traz os consumíveis, as garantias e os anexos, e num
+# app novo as opções deles começam desligadas: quem importava não via o que tinha vindo
+PARTES = (("itens", "os itens da casa"), ("bens", "os bens"), ("consumiveis", "os consumíveis"), ("zones", "as zonas"),
+          ("garantia", "a garantia"), ("anexos", "os anexos"))
+
+
+def partes_de(data: dict) -> set:
+    """As opções que este inventário usa (as chaves do PARTES)."""
+    areas = {r.get("id"): r.get("kind") or "itens" for r in data.get("rooms") or []}
+    itens = data.get("items") or []
+    tem = {areas.get(i.get("room")) for i in itens} & {"itens", "bens", "consumiveis"}
+    for opcao, usa in (("zones", lambda i: str(i.get("zone") or "").strip()), ("garantia", lambda i: i.get("warranty")),
+                       ("anexos", lambda i: clean_anexos(i.get("anexos")))):
+        if any(usa(i) for i in itens):
+            tem.add(opcao)
+    return tem
+
+
+def ligar_partes(antes=()) -> str:
+    """Depois de trocar o inventário: liga as opções do que veio e não estava aqui (antes: o partes_de de antes; ao importar,
+    nada: liga tudo o que o arquivo usa). Nunca desliga. Devolve a frase para a tela."""
+    ligada = {"itens": itens_enabled, "bens": bens_enabled, "consumiveis": consumiveis_enabled, "zones": zones_enabled,
+              "garantia": garantia_enabled, "anexos": anexos_enabled}
+    with STORE.lock:
+        vieram = partes_de(STORE.data) - set(antes)
+    quais = {k: nome for k, nome in PARTES if k in vieram and not ligada[k]()}
+    if not quais:
+        return ""
+    try:
+        aplicar_ajustes({k: True for k in quais})
+    except ApiError as e:  # as opções não gravaram: o inventário já entrou
+        log.warning("Importar: não liguei %s: %s", ", ".join(quais), e.msg)
+        return ""
+    return f"Liguei {lista_e(quais.values())}, que {'veio' if list(quais) == ['garantia'] else 'vieram'} junto."
+
+
+def com_ligou(out: dict, antes=()) -> dict:
+    frase = ligar_partes(antes)
+    return dict(out, ligou=frase) if frase else out
+
 
 # ---------------------------------------------------------------------------
 # Exportação e backups
@@ -2244,9 +2286,9 @@ inventario.json  cômodos e itens (JSON). Cada item tem room (cômodo), zone (zo
 inventario.csv   a mesma lista em planilha (abre no Excel: separador ponto e vírgula, UTF-8).
 photos/          fotos em tamanho cheio (JPG).
 thumbs/          miniaturas (JPG).
+anexos/          os anexos dos itens (PDF e fotos), quando há.
 
-Para restaurar no app do Home Assistant: copie este .zip para a pasta share/inventario
-e use Dados e backup > Restaurar.
+Para restaurar: no InventarIA, abra Mais › Configurações › Dados › Importar e escolha este .zip.
 """
 
 
@@ -8854,6 +8896,46 @@ def anexos_varrer(agora=None) -> int:
     return n
 
 
+FOTOS_SOLTAS = os.path.join(DATA_DIR, "fotos-soltas.json")
+FOTO_NO_JSON = re.compile('"(' + SAFE_FILE.pattern + ')"')
+
+
+def fotos_varrer(agora=None) -> int:
+    """1.216.0 (a revisão da primeira versão): as fotos que ninguém usa saem depois de ANEXO_SOLTO_DIAS, como os anexos (os
+    backups do Home Assistant cresciam com elas). Em uso: a que aparece em qualquer .json da pasta de dados e do history (os
+    itens, os cômodos, os vendidos, as versões anteriores, a cópia de um arquivo estragado). Os dias contam de quando ela foi
+    vista solta (o fotos-soltas.json): a data do arquivo é a da foto. Devolve quantas saíram."""
+    if STORE.ruim:
+        return 0
+    agora = agora or time.time()
+    usadas, soltas = set(), read_json_ok(FOTOS_SOLTAS) or {}
+    try:
+        for pasta in (DATA_DIR, HISTORY_DIR):
+            for n in os.listdir(pasta):
+                if ".json" in n and n != os.path.basename(FOTOS_SOLTAS):
+                    with open(os.path.join(pasta, n), encoding="utf-8", errors="replace") as f:
+                        usadas.update(FOTO_NO_JSON.findall(f.read()))
+        nomes = {n for d in (PHOTOS_DIR, THUMBS_DIR) for n in os.listdir(d) if SAFE_FILE.fullmatch(n)}
+    except OSError as e:  # sem ler tudo, não dá para dizer que ninguém usa
+        log.warning("Fotos soltas: não conferi agora: %s", e)
+        return 0
+    desde, sairam = {}, 0
+    for n in nomes - usadas:
+        visto = soltas.get(n) if isinstance(soltas, dict) else None
+        desde[n] = min(int(visto), int(agora)) if isinstance(visto, (int, float)) and visto > 0 else int(agora)
+        if agora - desde[n] > ANEXO_SOLTO_DIAS * 86400:
+            for d in (PHOTOS_DIR, THUMBS_DIR):
+                apagar_arquivo(os.path.join(d, n))
+            del desde[n]
+            sairam += 1
+    if desde != soltas:
+        try:
+            write_json_atomic(FOTOS_SOLTAS, desde)
+        except OSError as e:
+            log.warning("Fotos soltas: não gravei a lista: %s", e)
+    return sairam
+
+
 def anexo_guardar(iid: str, dado: bytes, nome: str) -> dict:
     """POST /api/items/<id>/anexos (o arquivo cru no corpo; o nome na ?nome=): confere e guarda. Devolve o item."""
     if not anexos_enabled():
@@ -10763,8 +10845,9 @@ def r_backup_create(h, query):
 
 def r_backup_restore(h, query):
     body = h.read_body()
+    antes = partes_de(STORE.data)
     safety = restore_backup(body.get("name"))
-    h.send_json({"ok": True, "safety": safety, "rev": STORE.data["rev"]})
+    h.send_json(com_ligou({"ok": True, "safety": safety, "rev": STORE.data["rev"]}, antes))
 
 
 def r_import(h, query):
@@ -10772,7 +10855,7 @@ def r_import(h, query):
     data = STORE.check_inventory(body.get("data"))
     safety_backup("antes-de-importar")
     STORE.replace_all(data, "import")
-    h.send_json({"ok": True, "rev": STORE.data["rev"]})
+    h.send_json(com_ligou({"ok": True, "rev": STORE.data["rev"]}))
 
 
 def r_upload_start(h, query):
@@ -10828,8 +10911,9 @@ def r_upload_restore(h, uid, query):
     finally:
         drop_upload(uid)
     with STORE.lock:
-        h.send_json({"ok": True, "rev": STORE.data["rev"], "items": len(STORE.data["items"]),
-                     "rooms": len(STORE.data["rooms"]), "safety": safety, "photosAdded": added, "replaced": replaced})
+        out = {"ok": True, "rev": STORE.data["rev"], "items": len(STORE.data["items"]), "rooms": len(STORE.data["rooms"]),
+               "safety": safety, "photosAdded": added, "replaced": replaced}
+    h.send_json(com_ligou(out) if replaced else out)
 
 
 def r_upload_info(h, uid, query):
@@ -10881,8 +10965,9 @@ def r_history_restore(h, query):
         raise ApiError(400, "Esta versão está corrompida. Escolha outra.") from None
     if data is None:
         raise ApiError(404, "Versão não encontrada.")
+    antes = partes_de(STORE.data)
     STORE.replace_all(data)
-    h.send_json({"ok": True, "rev": STORE.data["rev"]})
+    h.send_json(com_ligou({"ok": True, "rev": STORE.data["rev"]}, antes))
 
 
 # ---------------------------------------------------------------- outros apps
@@ -12077,6 +12162,7 @@ def main():
     busca_migrar()  # 1.186.0: sem a chave própria; o recall do mês vira a conferência sozinha
     cleanup_uploads()
     anexos_varrer()  # 1.180.0: os anexos sem item há mais de 30 dias
+    fotos_varrer()  # 1.216.0: e as fotos que ninguém usa
     web_jobs_cleanup(max_age=0)
     threading.Thread(target=usage_sensor_loop, daemon=True).start()
     threading.Thread(target=news_auto_loop, daemon=True).start()

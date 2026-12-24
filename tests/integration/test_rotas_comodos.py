@@ -281,6 +281,17 @@ class EditarComodo(ComodosCase):
         self.assertEqual((out["id"], out["order"]), (r["id"], r["order"]))
         self.assertNotIn("foo", out)
 
+    def test_mudou_em_outro_aparelho_409_com_a_versao_de_agora(self):
+        """1.216.0: a foto que outra pessoa pôs sumia quando a primeira salvava só o código. A janela manda o updatedAt de quando
+        abriu (_base); sem ele (o CorrerIA), como antes."""
+        r = self.novo("Garagem")
+        out = self.erro("PUT", f"api/rooms/{r['id']}", {"code": "GRG", "_base": "2000-01-01T00:00:00-03:00"}, 409,
+                        "Este cômodo foi alterado em outro aparelho. Confira a versão atual antes de salvar.")
+        self.assertEqual(out["room"], self.comodo(r["id"]), "vai a versão de agora, para a janela carregar")
+        self.assertEqual(self.comodo(r["id"])["code"], r["code"], "nada muda")
+        self.assertEqual(self.app.ok("PUT", f"api/rooms/{r['id']}", {"code": "GRG", "_base": r["updatedAt"]})["room"]["code"], "GRG")
+        self.assertEqual(self.app.ok("PUT", f"api/rooms/{r['id']}", {"name": "Garagem coberta"})["room"]["name"], "Garagem coberta")
+
     def test_corpo_vazio_so_atualiza_a_data(self):
         r = self.novo()
         out = self.app.ok("PUT", f"api/rooms/{r['id']}", None)["room"]
