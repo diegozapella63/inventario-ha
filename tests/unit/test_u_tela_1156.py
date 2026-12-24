@@ -31,7 +31,7 @@ class Tela1156(unittest.TestCase):
         cartao = v.index('<section class="panel" id="g-kpis">')
         self.assertLess(linha, cartao, "o Abrir tudo logo abaixo do título, antes do Resumo")
         self.assertIn('<h2>${secIc("gauge")}Resumo</h2>', v)
-        self.assertLess(cartao, v.index('<div class="kpis">'), "os números dentro do cartão")
+        self.assertLess(cartao, v.index('<div class="kpis" style="${kpiN('), "os números dentro do cartão")
         # 1.181.0: sem itens com valor, só os gráficos novos (num return só deles); 1.182.0: o chart-pair depois do Resumo e,
         # no fim, Onde está o valor; 1.187.0: cada um é um cartão (C), e o cartoesGraficos os põe na Ordem dos cartões (a de
         # sempre é essa: o e2e_ordem_cartoes confere a tela)

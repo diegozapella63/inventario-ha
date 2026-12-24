@@ -41,15 +41,16 @@ class Tela1172(unittest.TestCase):
 
     def test_duas_colunas_a_partir_de_1200px(self):
         bloco = self.css[self.css.index("/* 1.172.0 (o dono, com o print dos Itens"):]
-        sel =":where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms)"
+        # 1.216.0: as Vendas, com quatro botões em toda linha, ficam em uma coluna
+        sel = ":where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *)"
         self.assertLess(bloco.index("@media (min-width: 1200px) {"), bloco.index(sel))
         self.assertIn(sel + " {\n    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0;", bloco.replace("\r\n", "\n"))
         # a linha em pé entre as colunas e o vão de cada lado
         self.assertIn(sel + " > li:nth-child(odd) { padding-left: 0; padding-right: 14px; box-shadow: inset -1px 0 0 var(--line); }", bloco)
         self.assertIn(sel + " > li:nth-child(even) { padding-left: 14px; padding-right: 0; }", bloco)
-        self.assertIn(sel + " > li:only-child { box-shadow: none; }", bloco)
+        self.assertIn(sel + " > li:only-child { grid-column: 1 / -1; padding-right: 0; box-shadow: none; }", bloco)  # 1.216.0: sozinho, a largura toda
         # a última linha do cartão sem a linha de baixo; fora do cartão, o último sozinho com a linha até o fim
-        self.assertIn(".zone > .ilist:not(.rooms) > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }", bloco)
+        self.assertIn(".zone > .ilist:not(.rooms, .vendas *) > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }", bloco)
         self.assertRegex(bloco, re.escape("li:nth-child(odd):last-child:not(:first-child)::after {") + r"\s*content: \"\"; position: absolute; left: 100%;")
         # um grupo fechado continua fechado (o :where não passa por cima do display: none)
         self.assertIn(".dobra-z.fechada > .ilist { display: none; }", self.css)
@@ -62,14 +63,14 @@ class Tela1172(unittest.TestCase):
         self.assertNotIn("@container linha (max-width: 700px)", bloco)
         self.assertIn("li.ia-li:has(> .iacts.durs) > .irow { flex: 1 0 100%;", bloco)
         # os Cômodos (a lista que se arrasta) ficam numa coluna
-        self.assertIn(".ilist:not(.rooms)", sel)
+        self.assertIn(".ilist:not(.rooms,", sel)
 
     def test_resumo_em_cartoes_com_icones(self):
         # o dono, com o print do alto do Relatório: "deixar em forma de cards separados com icones, igual voce fez nos outros apps"
         self.assertIn('const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") =>', self.js)
         self.assertIn('<span class="kpi-ic" aria-hidden="true">${ic(icone)}</span><span class="kpi-t">${nome}</span><b>${valor}</b>', self.js)
         # o alto do Relatório e o Resumo dos Gráficos com os cartões
-        self.assertIn('<div class="kpis rtotal">', self.js)
+        self.assertIn('<div class="kpis rtotal" style="${kpiN(', self.js)  # 1.216.0: com as letras do número mais comprido
         for icone, nome in (("wallet", 'nb ? "Na casa" : "Patrimônio"'), ("package", '"Itens"'), ("rooms", '"Cômodos"'), ("home", '"Bens"'), ("drop", '"Consumíveis"')):
             self.assertIn(f'kpiCard("{icone}", {nome},', self.js)
         for icone in ("tag", "image"):

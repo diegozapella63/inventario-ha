@@ -42,7 +42,7 @@ async def body(r, p):
         # os três lado a lado, com 50 px, do mesmo tamanho, sem cortar
         seg = await pg.evaluate("""() => [...document.querySelectorAll('dialog[open] [data-nfce-li="0"] .nfce-dest')].map((b) => { const x = b.getBoundingClientRect();
           const rg = document.createRange(); rg.selectNodeContents(b); const t = rg.getBoundingClientRect();
-          return [b.textContent.trim(), Math.round(x.height), Math.round(x.width), t.left >= x.left + 6 && t.right <= x.right - 6, x.right <= innerWidth + 1]; })""")
+          return [b.textContent.trim(), Math.round(x.height), Math.round(x.width), t.left >= x.left + 5.5 && t.right <= x.right - 5.5, x.right <= innerWidth + 1]; })""")  # a tolerância do semcorte.js: 6 menos meio
         r.eq([x[0] for x in seg], ["Consumível", "Item", "Ignorar"], f"[{size}] o Consumível, o Item e o Ignorar")
         r.eq({(x[1], x[3], x[4]) for x in seg}, {(50, True, True)}, f"[{size}] 50 px, o texto com folga da borda, dentro da tela")
         r.check(max(x[2] for x in seg) - min(x[2] for x in seg) <= 1, f"[{size}] da mesma largura ({[x[2] for x in seg]})")

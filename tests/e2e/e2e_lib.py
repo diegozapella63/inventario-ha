@@ -351,6 +351,7 @@ INV_FAKE = """() => {
   window.slot = (s) => (document.querySelector('#view [data-slot="' + s + '"]') || {}).textContent || '';
   window.todas = () => { T.PESQ_TODAS = true; T.renderView(false); };
   window.ultimo = () => { const t = [...document.querySelectorAll('#toasts .toast')].pop(); return t ? t.querySelector('.tmsg').textContent : ''; };
-  window.acao = async (ms = 150) => { const t = [...document.querySelectorAll('#toasts .toast')].pop(); const b = t && t.querySelector('button'); if (b) b.click(); await window.dorme(ms); return !!b; };
+  window.ate = async (f, ms = 8000) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await window.dorme(40); return !!f(); };
+window.acao = async (ms = 150) => { const t = [...document.querySelectorAll('#toasts .toast')].pop(); const b = t && t.querySelector('button'); if (b) b.click(); await window.dorme(ms); return !!b; };
   return true;
 }"""

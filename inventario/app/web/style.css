@@ -225,7 +225,7 @@ kbd { font: 500 12px/1 var(--font); color: var(--muted); border: 1px solid var(-
 .side-h { display: flex; align-items: baseline; justify-content: space-between; padding: 22px 10px 8px; }
 .side-h h2 { margin: 0; font: 600 17px/1.2 var(--font-c); color: var(--ink); }
 .side-h span { font-size: 13px; color: var(--muted); }
-.side-rooms { display: grid; gap: 1px; }
+.side-rooms { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; } /* 1.216.0: um cômodo de nome comprido não empurra os valores para fora */
 /* 1.136.0: o Procurar dos cômodos da barra lateral, como o do ResolvIA e do CorrerIA */
 .side-busca { display: flex; align-items: center; gap: 8px; margin: 0 4px 8px; padding: 0 10px; min-height: 40px; border: 1px solid var(--line-2); border-radius: var(--r); color: var(--muted); background: var(--surface-2); }
 .side-busca:focus-within { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
@@ -847,10 +847,24 @@ mark { background: var(--tag-soft); color: inherit; border-radius: 2px; padding:
 /* ---------- aba Cômodos (1.139.0: o Procurar no alto; em cada linha, o link do cômodo, o lápis e a alça; procurando, sem a alça) */
 .rooms-busca { margin-top: 18px; }
 .room-nova { margin-top: 4px; border-bottom: 0; }
+.zone > .ilist.rooms { border-top: 0; } /* 1.216.0: a lista num cartão, sem título (o da tela já é Cômodos) */
+.zone:has(> .ilist.rooms > li):not(:has(> .ilist.rooms > li:not([hidden]))) { display: none; } /* a busca que não acha nada */
 .croom.irow { grid-template-columns: minmax(0, 1fr) auto; padding-top: 0; padding-bottom: 0; }
 .croom-a { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; column-gap: 14px; align-items: center; min-width: 0; min-height: 76px; padding: 10px 0; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-@media (max-width: 480px) { .croom-a { grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 12px; } }
-.croom .meta .rc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 480px) { /* 1.216.0: o nome em cima, com o valor; o código e os itens embaixo, na largura toda */
+  .croom-a { grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 4px; align-content: center; }
+  .croom-a > .thumb { grid-row: 1 / span 2; }
+  .croom-a > .ib { display: contents; }
+  .croom-a .meta { grid-column: 2 / -1; grid-row: 2; }
+  .croom-a > .iv { grid-column: 3; grid-row: 1; }
+  .croom.irow { column-gap: 8px; }
+}
+@media (max-width: 359px) { /* em 320 px, o valor vai para baixo, e o nome fica com a linha dele */
+  .croom-a { grid-template-columns: 40px minmax(0, 1fr); }
+  .croom-a > .thumb { grid-row: 1 / span 3; width: 40px; height: 40px; }
+  .croom-a > .iv { grid-column: 2; grid-row: 3; justify-items: start; }
+}
+.croom .meta .rc { white-space: nowrap; }
 .croom .thumb .ic { width: 24px; height: 24px; }
 .croom .ra { display: flex; align-items: center; gap: 6px; }
 .ilist.rooms.buscando .grip { display: none; }
@@ -939,7 +953,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .zone.fechada > .zone-h { padding-bottom: 10px; }  /* 1.150.2: fechado, o mesmo respiro em cima e embaixo do título (13 px até a borda) */
 .zone > .ilist > li:last-child > .irow, .zone > .ilist > li:last-child { border-bottom: 0; }
 .ilist > li:nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto none auto 78px; }
-.zone .irow { padding-left: 0; padding-right: 0; }
+.zone .irow:not(.selr) { padding-left: 0; padding-right: 0; }
 /* 1.91.1: a escolha dos cômodos como nos outros apps: duas colunas, Nenhum e Todos em cima */
 .pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 /* 1.97.0: o Cômodo e a Categoria do item são botões na tela; a caixa de seleção que guarda o valor fica fora da vista */
@@ -980,7 +994,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 /* 1.134.0 (o dono: "revisar para os botões ficarem em toda a largura, igual o resolvia"): a barra na largura do cartão */
 .seg.agrupar-seg { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); width: 100%; }
 .seg.agrupar-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 50px; min-height: 50px; padding: 0 6px; min-width: 0; font-size: 14px; cursor: pointer; }
-.seg.agrupar-seg button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seg.agrupar-seg button > span { min-width: 0; white-space: nowrap; } /* 1.216.0: sem o corte (o «Vencimento» perdia um pedaço do «o»); quem ajusta a letra é o semcorte.js */
 .seg.agrupar-seg button[aria-pressed="true"] { font-weight: 600; }
 .seg.agrupar-seg button[aria-pressed="true"] .ic { color: inherit; }
 /* 1.215.0 (PADROES.md, «O texto de um botão nunca é cortado»): nenhum CSS esconde o ícone de um botão por falta de lugar;
@@ -1034,13 +1048,22 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .ssum.sel .btn:last-child { margin-right: -6px; }
 #results .irow, .mscreen.cons .irow, .mscreen.bens .irow, .mscreen.vendas .irow { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } /* segurar o dedo começa o Selecionar */
 button.irow { width: 100%; font: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
-.irow.selr[aria-pressed="true"] { background: var(--tag-soft); }
+/* 1.216.0 (o PADROES.md, Selecionar; o dono: "o check de seleção de cada linha fique em um lugar só na esquerda"): o círculo na
+   coluna dele, antes da foto, e a linha marcada com o fundo clarinho, os cantos redondos e um respiro nas pontas */
+.irow.selr { grid-template-columns: 26px 56px minmax(0, 1fr) auto; padding-left: 8px; padding-right: 8px; }
+.irow.selr[aria-pressed="true"] { background: var(--tag-soft); border-radius: 12px; border-bottom-color: transparent; }
 .irow.selr:disabled { opacity: 0.45; cursor: default; }
-.irow .tw { position: relative; display: block; width: 56px; height: 56px; }
-.irow .pk { position: absolute; left: -6px; top: -6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+.irow .pk { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
   background: var(--surface); border: 2px solid var(--line-2); color: transparent; }
 .irow .pk .ic { width: 15px; height: 15px; stroke-width: 3; }
-.irow.selr[aria-pressed="true"] .pk { background: var(--tag); border-color: var(--surface); color: var(--tag-ink); }
+.irow.selr[aria-pressed="true"] .pk { background: var(--tag); border-color: var(--tag); color: var(--tag-ink); }
+@media (max-width: 480px) { .irow.selr { grid-template-columns: 26px 48px minmax(0, 1fr) auto; column-gap: 10px; } }
+@media (max-width: 359px) { /* em 320 px, o valor vai para baixo do nome */
+  .irow.selr { grid-template-columns: 26px 40px minmax(0, 1fr); row-gap: 4px; }
+  .irow.selr > .thumb { width: 40px; height: 40px; }
+  .irow.selr > :is(.pk, .thumb) { grid-row: 1 / span 2; }
+  .irow.selr > .iv { grid-column: 3; grid-row: 2; justify-items: start; text-align: left; }
+}
 .selbar { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
   margin: 12px -6px 0; padding: 10px 6px; background: var(--paper); border-top: 1px solid var(--line); }
 .selbar .btn { min-width: 0; padding: 0 8px; }
@@ -1053,13 +1076,17 @@ button.irow { width: 100%; font: inherit; text-align: left; background: none; bo
    categoria, a zona, o À venda) em duas colunas; os percentuais e os dias em três, os que diminuem em cima e os que
    aumentam embaixo; o Manter na largura toda, antes deles */
 .chips.colunas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* 1.215.0: o último, sozinho na linha, vai até a borda (com o Manter na linha toda, a conta muda de par) */
-.chips.colunas:not(.sc-linha):not(:has(> .chip > input[value="__manter__"])) > .chip:last-child:nth-child(odd),
-.chips.colunas:not(.sc-linha):has(> .chip > input[value="__manter__"]) > .chip:last-child:nth-child(even) { grid-column: 1 / -1; }
+/* 1.215.0: o último, sozinho na linha, vai até a borda (com o Manter na linha toda, a conta muda de par); 1.216.0: só onde a
+   grade tem duas colunas (com três ou mais, no computador, a conta deixava um vão no meio) */
+@media (max-width: 999px) {
+  .chips.colunas:not(:has(> .chip > input[value="__manter__"])) > .chip:last-child:nth-child(odd),
+  .chips.colunas:has(> .chip > input[value="__manter__"]) > .chip:last-child:nth-child(even) { grid-column: 1 / -1; }
+}
+@container card (max-width: 540px) { .chips.colunas[data-sc-grade] > .chip:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .chips.vp-pcts, .chips.passos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .chips.colunas > .chip, .chips.vp-pcts > .chip, .chips.passos > .chip { justify-content: center; text-align: center; min-width: 0; padding: 6px 10px;
-  line-height: 1.2; border-radius: 14px; }
-.chips:is(.colunas, .vp-pcts, .passos) > .chip:has(> input[value="__manter__"]) { grid-column: 1 / -1; }
+  line-height: 1.2; }
+.chips:is(.colunas, .vp-pcts, .passos):not(.sc-linha) > .chip:has(> input[value="__manter__"]) { grid-column: 1 / -1; } /* 1.216.0: numa linha só (o computador), o Manter vai na linha com os outros */
 .vp-outro .input { flex: 1 1 auto; min-width: 0; }
 .vp-outro > span { color: var(--muted); font-weight: 600; white-space: nowrap; }
 .vp-lista { list-style: none; margin: 0; padding: 4px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 92%, var(--ink)); }
@@ -1267,10 +1294,15 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 .chip:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* escolhas lado a lado, do mesmo tamanho (como no ResolvIA): as listas e o prazo do Nova tarefa */
 .chips.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr)); }
-.chips.grid .chip { justify-content: center; text-align: center; min-width: 0; padding: 6px 10px; line-height: 1.2; border-radius: 14px; }
+.chips.grid .chip { justify-content: center; text-align: center; min-width: 0; padding: 6px 10px; line-height: 1.2; }
 .chips.grid > .muted { margin: 0; }
+/* 1.216.0 (o PADROES.md, Escolhas em botões; o dono: "botões devem ocupar a largura inteira da tela."): nas grades de duas
+   colunas, a última escolha, sozinha na linha, vai até a borda */
+@media (max-width: 999px) { .pick-grid:not(.sf-pick, .nfce-dest-seg, :has(> :not(.pk), > [hidden])) > .pk:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (max-width: 480px) { :is(.sf-pick, .chips.grid:not(.durs, .dur-saltos)):not(:has(> [hidden])) > :is(.pk, .chip):last-child:nth-child(odd) { grid-column: 1 / -1; } }
 /* a lista do ResolvIA: a bolinha na cor de lá; escolhida, o fundo na cor dela */
 .lchip { gap: 8px; }
+.chip > .ic.sm, .pick-grid .pk > .ic.sm, .quem-p > .ic.sm { width: 17px; height: 17px; } /* 1.216.0: a medida do botão de escolha dos 8 apps */
 .chip[data-outra], .chip:has(> .ic) { gap: 6px; } /* 1.151.2: o ícone de toda escolha com o vão do Outra data (o Hoje, o Lançar, a Garantia) */
 /* Outra data: o mês, no visual do app */
 .tcal { margin-top: 10px; padding: 8px 8px 10px; border: 1px solid var(--line-2); border-radius: 16px; background: var(--surface); }
@@ -1291,7 +1323,7 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 .tcal-d.on { background: var(--tag); color: var(--tag-ink); font-weight: 700; box-shadow: none; }
 .tcal-d[disabled] { color: var(--muted); opacity: .45; cursor: default; } /* 1.134.0: o dia que não dá para escolher (o Vendido: depois de amanhã) */
 .lchip .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--c, var(--tag-text)); }
-.chip.lchip:has(input:checked) { background: color-mix(in srgb, var(--c, var(--tag-text)) 18%, var(--surface)); border-color: var(--c, var(--tag-edge)); }
+.chip.lchip:has(input:checked) { background: color-mix(in srgb, var(--c, var(--tag-text)) 18%, var(--surface)); border-color: var(--c, var(--tag-edge)); color: var(--ink); }
 .njob { display: grid; gap: 10px; margin: 14px 0 0; }
 .njob p { display: flex; align-items: center; gap: 10px; margin: 0; }
 .njob .btn { justify-self: start; }
@@ -1650,8 +1682,16 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--p
   align-content: start; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
 .kpi-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--tag-soft); color: var(--tag-text); }
 .kpi-ic .ic { width: 18px; height: 18px; }
-.kpi .kpi-t { min-width: 0; font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kpi b { grid-column: 1 / -1; font: 700 clamp(21px, 6.6vw, 28px)/1.05 var(--font-c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+/* 1.216.0: o número nunca é cortado: a letra é a que cabe no cartão (--n: as letras do mais comprido do quadro, e todos ficam do
+   mesmo tamanho); o nome quebra em duas linhas */
+.kpi { container-type: inline-size; }
+.kpi .kpi-t { min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--ink); overflow-wrap: break-word; }
+.kpi b { grid-column: 1 / -1; font: 700 clamp(15px, calc(100cqi / (var(--n, 7) * 0.42)), 28px)/1.05 var(--font-c); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@media (max-width: 360px) { /* o ícone pequeno, sem o quadrado: sobra lugar para o nome */
+  .kpi { grid-template-columns: 18px minmax(0, 1fr); column-gap: 6px; padding: 12px 10px; }
+  .kpi-ic { width: 18px; background: none; }
+  .kpi .kpi-t { font-size: 13px; }
+}
 .kpi small { grid-column: 1 / -1; margin-top: -4px; color: var(--muted); font-size: 13px; }
 /* 1.172.0: o anel dos Remédios de hoje (o da CronologIA) num cartão que conta X de Y: à direita do número */
 .anel { position: relative; width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; }
@@ -1664,6 +1704,7 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--p
 .anel b { font: 700 13px/1 var(--font-c); color: var(--ink); font-variant-numeric: tabular-nums; }
 .anel.longo b { font-size: 10px; }
 .kpi.com-anel { grid-template-columns: 30px minmax(0, 1fr) auto; }
+@media (max-width: 360px) { .kpi.com-anel { grid-template-columns: 18px minmax(0, 1fr) auto; } }
 .kpi.com-anel b:not(.anel b) { grid-column: 1 / 3; }
 .kpi.com-anel .kpi-t { grid-column: 2 / -1; }
 /* na linha do número, à direita: o nome fica com a linha de cima inteira (no celular, duas colunas estreitas) */
@@ -1945,11 +1986,28 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 .rtable tfoot td { font-weight: 600; border-bottom: 0; border-top: 1.5px solid var(--ink-2); }
 .rtable .d { color: var(--muted); font-size: 13px; display: block; margin-top: 2px; }
 .rtable td { overflow-wrap: anywhere; }
-@media (max-width: 480px) { /* celular estreito: a tabela do relatório cabe sem a página encolher */
+/* 1.216.0: no celular, cada item é um bloco: o código e o valor em cima, o nome na largura toda e, embaixo, a zona e a quantidade
+   (a de um só não aparece). A linha dos nomes das colunas fica só para o leitor de tela */
+@media screen and (max-width: 480px) {
   .report { padding: 16px 12px; }
-  .rtable th, .rtable td { padding-left: 4px; padding-right: 4px; }
-  .rtable .t { width: 42px; }
-  .rtable .t img { width: 36px; height: 36px; }
+  .rtable, .rtable tbody, .rtable tfoot, .rtable td { display: block; }
+  .rtable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rtable td, .rtable tfoot td { padding: 0; border: 0; overflow-wrap: break-word; }
+  .rtable tbody { border-top: 1.5px solid var(--ink-2); }
+  .rtable tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: baseline; padding: 10px 0; }
+  .rtable tbody tr + tr { border-top: 1px solid var(--line); }
+  .rtable tbody tr:has(> .t) { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .rtable .t { grid-column: 1; grid-row: 1 / span 3; align-self: start; width: auto; }
+  .rtable .c, .rtable .z { grid-column: -3 / -2; }
+  .rtable .q, .rtable .v { grid-column: -2 / -1; }
+  .rtable .n { grid-column: -3 / -1; font-size: 15px; font-weight: 500; }
+  .rtable .n .d { font-weight: 400; }
+  .rtable .z, .rtable .q { color: var(--muted); font-size: 13px; }
+  .rtable .q::before { content: "Qtd. "; }
+  .rtable .q.um, .rtable .z:empty, .rtable tfoot td:empty { display: none; }
+  .rtable .v { grid-row: 1; font: 600 17px/1.2 var(--font-c); }
+  .rtable .v .d { display: inline; margin: 0 0 0 6px; font: 400 13px/1.2 var(--font); }
+  .rtable tfoot tr { display: flex; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1.5px solid var(--ink-2); }
 }
 .rep-room { margin-top: 36px; }
 .rep-room h2 { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 24px/1.2 var(--font-c); }
@@ -2039,14 +2097,16 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 .aviso-quando { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .aviso-quando > .field { margin: 0; min-width: 0; }
 .quem { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.quem-p { display: flex; justify-content: center; align-items: center; gap: 7px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: var(--r); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 500 15px/1.2 var(--font); cursor: pointer; }
+/* 1.216.0: a medida do botão de escolha dos 8 apps, como o A cada ao lado; a última pessoa, sozinha na linha, vai até a borda */
+.quem:not(.sc-linha) > .quem-p:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.quem-p { display: flex; justify-content: center; align-items: center; gap: 6px; min-width: 0; min-height: 50px; padding: 6px 10px; border-radius: 12px; border: 1.5px solid var(--line-2); background: var(--surface); color: var(--ink-2); font: 500 14px/1.2 var(--font); cursor: pointer; }
 /* 1.186.0: o nome nunca encolhe para caber o «sem celular»: ele desce para a linha de baixo (a 390 px, o Beto virava «B») */
 .quem-p { flex-wrap: wrap; row-gap: 2px; }
-.quem-p b { flex: none; max-width: calc(100% - 23px); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quem-p span { color: var(--muted); font-size: 13px; white-space: nowrap; }
-.quem-p .ic { flex: none; color: var(--muted); }
-.quem-p.on { border-color: var(--tag-edge); background: var(--tag-soft); }
-.quem-p.on .ic { color: var(--tag-text); }
+.quem-p b { flex: none; max-width: calc(100% - 23px); font-weight: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quem-p span { color: var(--muted); font-size: 13px; font-weight: 400; white-space: nowrap; }
+.quem-p .ic { flex: none; }
+.quem-p.on { border-color: var(--tag-edge); background: var(--tag); color: var(--tag-ink); font-weight: 600; }
+.quem-p.on > span { color: inherit; }
 .quem + .help, .aviso-quem .help { margin-top: 8px; }
 .aviso-testar { margin-top: 12px; height: 44px; }
 
@@ -2226,6 +2286,7 @@ a.tipo .tv { font: 600 15px/1.2 var(--font-c); margin-top: 6px; white-space: now
 .cat-tile .ic { width: 21px; height: 21px; }
 .catrow.nova .cat-tile { background: none; border: 1.5px dashed var(--line-2, var(--line)); color: var(--a-text); }
 .cat-dot { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--a); box-shadow: inset 0 0 0 1px var(--a-edge); }
+.chip > .cat-dot, .pick-grid .pk > .cat-dot, .quem-p > .cat-dot { width: 10px; height: 10px; }
 /* 1.209.0: o pontinho na cor do cômodo, antes do nome, na barra lateral, no Agora, em Cômodos e no alto do cômodo */
 .chip > .cat-dot, .side-room .rn > .cat-dot, .rrow .rn > .cat-dot, .croom .nm > .cat-dot { margin-right: 6px; vertical-align: -1px; }
 .rhead-name > .cat-dot { margin-left: 8px; vertical-align: middle; }
@@ -2705,28 +2766,30 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
    ficava estreita para o nome, o valor e os botões numa linha), as linhas de cada grupo
    (e da lista sem grupos) em duas colunas, como no ResolvIA: a linha fina em pé entre as colunas, a de baixo na largura da
    coluna e, na última linha do cartão, nenhuma. Cada linha mede a própria largura (`linha`): estreita, os botões da venda
-   ficam no ⋯ e o consumível vai a duas linhas, como no celular; o que ainda não cabe ao lado do nome desce para baixo dele */
+   ficam no ⋯ e o consumível vai a duas linhas, como no celular; o que ainda não cabe ao lado do nome desce para baixo dele.
+   1.216.0: um item sozinho no grupo usa a largura toda; as Vendas, com quatro botões em toda linha, ficam em uma coluna */
 @media (min-width: 1200px) {
-  :where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) {
+  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0;
   }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li {
+  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li {
     position: relative; min-width: 0; border-bottom: 1px solid var(--line); container: linha / inline-size;
   }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li > .irow { border-bottom: 0; }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li:nth-child(odd) { padding-left: 0; padding-right: 14px; box-shadow: inset -1px 0 0 var(--line); }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li:nth-child(even) { padding-left: 14px; padding-right: 0; }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li:only-child { box-shadow: none; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li > .irow { border-bottom: 0; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:nth-child(odd) { padding-left: 0; padding-right: 14px; box-shadow: inset -1px 0 0 var(--line); }
+  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:nth-child(even) { padding-left: 14px; padding-right: 0; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:only-child { grid-column: 1 / -1; padding-right: 0; box-shadow: none; }
   /* no cartão, a última linha sem a linha de baixo (a da direita, com o número par de itens) */
-  .zone > .ilist:not(.rooms) > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+  .zone > .ilist:not(.rooms, .vendas *) > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
   /* fora do cartão, o último sozinho na linha leva a linha de baixo até o fim da outra coluna */
-  :where(#results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li:last-child { content-visibility: visible; }
-  :where(#results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li:nth-child(odd):last-child:not(:first-child)::after {
+  :where(#results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:last-child { content-visibility: visible; }
+  :where(#results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:nth-child(odd):last-child:not(:first-child)::after {
     content: ""; position: absolute; left: 100%; bottom: -1px; width: 100%; border-bottom: 1px solid var(--line); pointer-events: none;
   }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li.ia-li { flex-wrap: wrap; }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li.ia-li > .irow { flex: 1 1 240px; }
-  #view :where(.zone:not(.fechada), #results, .mscreen.bens, .mscreen.vendas) > .ilist:not(.rooms) > li.ia-li > .iacts { min-width: 0; flex-wrap: wrap; row-gap: 6px; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li.ia-li { flex-wrap: wrap; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li.ia-li > .irow { flex: 1 1 240px; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li.ia-li:has(> .vacts) > .irow { flex-basis: 350px; } /* o nome com 160 px ou mais; sem lugar, os botões embaixo */
+  #view :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li.ia-li > .iacts { min-width: 0; flex-wrap: wrap; row-gap: 6px; }
 }
 @container linha (max-width: 420px) { /* 1.211.0: na linha estreita, os três embaixo do item, como no celular */
   .ilist > li.ia-li > .iacts.vacts { flex: 1 0 100%; margin: 0 0 10px; }
@@ -2851,15 +2914,18 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-voltar-h { flex: none; margin-left: -8px; }
 .nfce-corpo { display: grid; gap: 14px; align-content: start; }
 .nfce-help { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
-.nfce-alert { display: flex; align-items: flex-start; gap: 8px; padding: 11px 13px; border-radius: 12px; font-size: 14px; font-weight: 600; background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 32%, transparent); color: var(--warn); }
+.nfce-alert { display: flex; align-items: flex-start; gap: 8px; padding: 11px 13px; border-radius: 12px; font-size: 14px; font-weight: 600; background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 32%, transparent); color: var(--ink); }
+/* 1.216.0: na faixa de alerta, o texto na cor de ler; o âmbar (o escuro, no tema claro) fica no ícone e na borda */
+.nfce-alert:not(.ok, .erro) > .ic, .aviso-det > summary > .ic:first-child { color: var(--acaba-semana); }
+.api-cota.aviso :is(.api-cota-k, .api-cota-r) { color: var(--ink); }
 .nfce-alert.ok { background: color-mix(in srgb, var(--ok) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--ok) 32%, var(--line)); color: var(--ink); }
 .nfce-alert.erro { background: var(--danger-soft); border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line)); color: var(--danger); }
 /* 1.202.2 (PADROES.md: Faixa de alerta e alerta retrátil) */
 .aviso-det { background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 32%, transparent); border-radius: 12px; overflow: hidden; }
-.aviso-det > summary { display: flex; align-items: center; gap: 8px; padding: 11px 13px; cursor: pointer; list-style: none; font: 650 14px/1.35 var(--font); color: var(--warn); -webkit-tap-highlight-color: transparent; }
+.aviso-det > summary { display: flex; align-items: center; gap: 8px; padding: 11px 13px; cursor: pointer; list-style: none; font: 650 14px/1.35 var(--font); color: var(--ink); -webkit-tap-highlight-color: transparent; }
 .aviso-det > summary::-webkit-details-marker { display: none; }
 .aviso-det > summary .av-t { flex: 1 1 auto; min-width: 0; }
-.aviso-det > summary .av-n { font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); white-space: nowrap; }
+.aviso-det > summary .av-n { font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--ink); white-space: nowrap; }
 .aviso-det > summary .av-ch { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
 .aviso-det[open] > summary .av-ch { transform: rotate(180deg); }
 .aviso-det .nfce-pend-l { padding: 8px 10px 10px; border-top: 1px solid color-mix(in srgb, var(--warn) 18%, transparent); }
@@ -2955,7 +3021,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-ign-t small { margin-left: 4px; }
 .nfce-ign-vazio { margin: 14px 0 0; }
 /* 1.206.0 (a ideia A do dono): o Consumível e o Item lado a lado; 1.216.0: os botões das outras escolhas (.pk), numa fileira só */
-.nfce-dest-seg { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.nfce-dest-seg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.nfce-li.tres .nfce-dest-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .nfce-dest-seg .pk { white-space: nowrap; }
 /* 1.214.0 (o dono: "em telas maiores o quando repor pode ficar na mesma linha"; "inclusive este pode ficar na mesma linha
    também"): com a lista larga, cada item numa linha só: o check, o nome, a foto e os detalhes, os botões e o Quando repor */
@@ -2987,15 +3054,15 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 @media (max-width: 560px) {
   .nfce-bts, .nfce-chave-row, .nfce-acoes-topo, .nfce-ger-row, .nfce-ger-forma, .nfce-pe { grid-template-columns: 1fr; }
   .nfce-li { grid-template-columns: 26px minmax(0, 1fr); }
+  .nfce-li { padding-inline: 10px; }
   .nfce-dest-seg { grid-column: 1 / -1; } /* 1.215.0: na largura toda da linha, para os três caberem com o ícone */
   .nfce-sub :is(.nfce-dur, .nfce-tem), .nfce-li.tres .nfce-sub :is(.nfce-dur, .nfce-tem) { width: 100%; }
   .nfce-li.tres { grid-template-columns: 26px minmax(0, 1fr); }
 }
-@media (max-width: 480px) { .nfce-dest-seg .pk { gap: 3px; padding-inline: 4px; } }
-@media (max-width: 340px) { /* 1.215.0: num celular de 320 px, o «Consumível» com o ícone dentro da borda */
-  .nfce-li { padding-inline: 8px; }
-  .nfce-dest-seg { gap: 4px; }
-  .nfce-dest-seg .pk { font-size: 13px; }
+@media (min-width: 381px) and (max-width: 480px) { .nfce-dest-seg .pk { gap: 3px; padding-inline: 5px; } }
+@media (max-width: 380px) { /* 1.216.0: num celular estreito os três não cabem lado a lado com a letra de 14 px: dois em cima e o Ignorar na linha toda */
+  .nfce-li.tres .nfce-dest-seg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .nfce-li.tres .nfce-dest-seg > .pk:last-child { grid-column: 1 / -1; }
 }
 /* 1.152.0 (CorrerIA), 1.184.0 (GerencIA), 1.206.0 (InventarIA): a dobra Onde ver o consumo e o saldo, com o título como o dos Últimos pedidos */
 .uso-onde { margin: 10px 0 0; }

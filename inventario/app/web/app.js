@@ -1478,7 +1478,7 @@ function recusar(campo, win = window) {
       + (mode === "gosto" && it.archived ? `<span class="arq-tag">Arquivado</span>` : "");
     const porL = mode === "gosto" && (gostoDe(it) || {}).por ? `<span class="gosto-por-l">${esc(gostoDe(it).por)}</span>` : "";
     const thumb = ph ? `<img class="thumb" src="${esc(src(ph))}" alt="" loading="lazy" decoding="async" width="56" height="56">` : `<span class="thumb">${ic("tag")}</span>`;
-    const head = `${pick === null ? thumb : `<span class="tw">${thumb}<span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span>`}
+    const head = `${pick === null ? "" : `<span class="pk" aria-hidden="true">${ic("check", "sm")}</span>`}${thumb}
       <span class="ib"><span class="nm">${hl(it.name, toks)}</span>
         <span class="meta"><span class="mt soft">${esc(tagOf(it))}</span>${it.sale && mode !== "venda" ? `<span class="venda-tag">À venda</span>` : ""}${gTag}${where ? `<span class="z">${where}</span>` : ""}</span>${porL}</span>`;
     const cons = isCons(it.room);
@@ -1545,6 +1545,7 @@ function recusar(campo, win = window) {
   const secIc = (name) => `<span class="sec-ic" aria-hidden="true">${ic(name)}</span>`;
 // 1.172.0 (o dono, com o print do alto do Relatório: "deixar em forma de cards separados com icones"; com os dos Gráficos:
 // "faltou uns icones nesses cards de resumo, de todos os apps"): o cartão de um número do resumo, com o ícone ao lado do nome
+const kpiN = (...valores) => `--n:${Math.max(7, ...valores.map((v) => [...String(v)].length))}`; // 1.216.0: as letras do número mais comprido do quadro
 const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div class="kpi${cls ? ` ${cls}` : ""}${roda ? " com-anel" : ""}"><span class="kpi-ic" aria-hidden="true">${ic(icone)}</span><span class="kpi-t">${nome}</span><b>${valor}</b>${roda}${sub ? `<small>${sub}</small>` : ""}</div>`;
   // 1.172.0 (o dono, com a Rotina da casa da CronologIA: "deixa aquela mesma vibe ali do 3/5 do remédios… isso vale para
   // todos esses cards que tem quantidade X de X"): o anel dos Remédios de hoje, com «feitos/total» no meio (verde com todos)
@@ -3833,6 +3834,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // sem os consumíveis, o Mostrar fotos fica à vista, com a escolha guardada, só de leitura (`leitura`: o porquê no title)
     const swBtn = (cls, inp, icon, label, on, leitura = "") => `<label class="btn rep-sw ${cls}${leitura ? " so-leitura" : ""}"${leitura ? ` aria-disabled="true" title="${esc(leitura)}"` : ""}>${ic(icon, "sm")}<span class="rep-sw-l">${label}</span><span class="switch"><input type="checkbox" role="switch" switch data-input="${inp}"${on ? " checked" : ""}${leitura ? " disabled" : ""}><span class="track"></span></span></label>`;
     const nTools = 3 + (nc ? 1 : 0);
+    // 1.216.0: a coluna da foto só na tabela que tem alguma; as classes das colunas são do bloco do celular (style.css)
+    const fotoDe = (it) => (withPhotos && it.photos && it.photos[0]) || "", thFoto = `<th class="t"><span class="sr">Foto</span></th>`;
+    const tdFoto = (it) => `<td class="t">${fotoDe(it) ? `<img src="${esc(src(fotoDe(it)))}" alt="" width="44" height="44" loading="lazy" decoding="async">` : ""}</td>`;
+    const tdNome = (it) => `<td class="c">${esc(tagOf(it))}</td><td class="n">${esc(it.name)}${it.details ? `<span class="d">${esc(snippet(it.details, 140))}</span>` : ""}${fotoDe(it) && (it.photoSrc || {})[fotoDe(it)] ? `<span class="d">Foto ilustrativa, de ${esc(siteOf(it.photoSrc[fotoDe(it)]))}</span>` : ""}</td>`;
     const semFotos = withItems || withCons ? "" : nc ? "Ligue o Mostrar itens ou o Mostrar consumíveis para escolher." : "Ligue o Mostrar itens para escolher.";
     return `
     <div class="rep-tools no-print" style="--n:${nTools}">
@@ -3844,7 +3849,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <article class="report">
       <header class="rcab">${APP_ICON}<div><div class="rapp"><span class="wm">Inventar<b>IA</b></span> · inventário da casa</div>
         <h2 class="rtit">Relatório</h2><p class="rmeta">${plural(D.houseCount, "item", "itens")} em ${plural(D.rooms.length, "cômodo", "cômodos")}${nc ? ` · ${plural(D.consItems.length, "consumível", "consumíveis")}` : ""}${deprecOn() ? " · valor de hoje" : ""} · ${when}</p></div></header>
-      <div class="kpis rtotal">
+      <div class="kpis rtotal" style="${kpiN(moneyR(D.houseTotal), nb ? moneyR(D.bensTotal) : "")}">
         ${kpiCard("wallet", nb ? "Na casa" : "Patrimônio", moneyR(D.houseTotal))}
         ${kpiCard("package", "Itens", int(D.houseCount))}
         ${kpiCard("rooms", "Cômodos", int(D.rooms.length))}
@@ -3857,25 +3862,23 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${partes ? `<section class="rep-g rep-valor" id="rg-valor"><h2>${secIc("wallet")}Onde está o valor</h2><div class="valor-partes">${partes}</div></section>` : ""}
       ${[...D.rooms, ...(nb ? [D.bens] : [])].filter((r) => withItems && (D.byRoom.get(r.id) || []).length).map((r) => {
         const its = D.byRoom.get(r.id) || [];
-        const bens = r === D.bens, zc = zonesOn() && !bens;
+        const bens = r === D.bens, zc = zonesOn() && !bens, cf = its.some(fotoDe);
         return `<section class="rep-room${bens ? " rep-bens" : ""}"><h2><span class="mt">${esc(r.code)}</span>${esc(r.name)}</h2>
           <p class="rs">${bens ? `${plural(its.length, "bem", "bens")} fora de casa` : plural(its.length, "item", "itens")}, ${money(D.roomTotals.get(r.id) || 0)}</p>
-          <table class="rtable"><thead><tr>${withPhotos ? '<th class="t"><span class="sr">Foto</span></th>' : ""}<th>Código</th><th>Item</th>${zc ? "<th>Zona</th>" : ""}<th class="r">Qtd.</th><th class="r">Valor</th></tr></thead><tbody>
-          ${its.map((it) => `<tr>${withPhotos ? `<td class="t">${it.photos && it.photos[0] ? `<img src="${esc(src(it.photos[0]))}" alt="" width="44" height="44" loading="lazy" decoding="async">` : ""}</td>` : ""}
-            <td class="c">${esc(tagOf(it))}</td><td>${esc(it.name)}${it.details ? `<span class="d">${esc(snippet(it.details, 140))}</span>` : ""}${withPhotos && it.photos && it.photos[0] && (it.photoSrc || {})[it.photos[0]] ? `<span class="d">Foto ilustrativa, de ${esc(siteOf(it.photoSrc[it.photos[0]]))}</span>` : ""}</td>
-            ${zc ? `<td>${esc(it.zone || "")}</td>` : ""}<td class="r">${esc(qtyClean(it.qty))}</td><td class="r">${money(vl(it))}</td></tr>`).join("")}
-          </tbody><tfoot><tr>${withPhotos ? "<td></td>" : ""}<td colspan="${zc ? 4 : 3}">${bens ? "Total dos bens" : "Subtotal"}</td><td class="r">${money(D.roomTotals.get(r.id) || 0)}</td></tr></tfoot></table></section>`;
+          <table class="rtable"><thead><tr>${cf ? thFoto : ""}<th>Código</th><th>Item</th>${zc ? "<th>Zona</th>" : ""}<th class="r">Qtd.</th><th class="r">Valor</th></tr></thead><tbody>
+          ${its.map((it) => `<tr>${cf ? tdFoto(it) : ""}${tdNome(it)}${zc ? `<td class="z">${esc(it.zone || "")}</td>` : ""}
+            <td class="r q${qtyClean(it.qty) === "1" ? " um" : ""}">${esc(qtyClean(it.qty))}</td><td class="r v">${money(vl(it))}</td></tr>`).join("")}
+          </tbody><tfoot><tr>${cf ? "<td></td>" : ""}<td colspan="${zc ? 4 : 3}">${bens ? "Total dos bens" : "Subtotal"}</td><td class="r">${money(D.roomTotals.get(r.id) || 0)}</td></tr></tfoot></table></section>`;
       }).join("")}
       ${withCons ? (() => {
         const cr = D.cons || { code: "CON", name: "Consumíveis" };
-        const its = D.consItems;
+        const its = D.consItems, cf = its.some(fotoDe);
         return `<section class="rep-room rep-cons-sec"><h2><span class="mt">${esc(cr.code)}</span>${esc(cr.name)}</h2>
           <p class="rs">${plural(its.length, "consumível", "consumíveis")}</p>
-          <table class="rtable"><thead><tr>${withPhotos ? '<th class="t"><span class="sr">Foto</span></th>' : ""}<th>Código</th><th>Consumível</th><th>Categoria</th><th class="r">Duração</th></tr></thead><tbody>
-          ${its.map((it) => `<tr>${withPhotos ? `<td class="t">${it.photos && it.photos[0] ? `<img src="${esc(src(it.photos[0]))}" alt="" width="44" height="44" loading="lazy" decoding="async">` : ""}</td>` : ""}
-            <td class="c">${esc(tagOf(it))}</td><td>${esc(it.name)}${it.details ? `<span class="d">${esc(snippet(it.details, 140))}</span>` : ""}${withPhotos && it.photos && it.photos[0] && (it.photoSrc || {})[it.photos[0]] ? `<span class="d">Foto ilustrativa, de ${esc(siteOf(it.photoSrc[it.photos[0]]))}</span>` : ""}</td>
-            <td>${esc(CCAT[it.cat] || "Outros")}</td><td class="r">${durNum(it.dur) ? `${esc(durText(it.dur))}${durAte(it) ? `<span class="d">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span>` : ""}` : "–"}</td></tr>`).join("")}
-          </tbody><tfoot><tr>${withPhotos ? "<td></td>" : ""}<td colspan="3">Total dos consumíveis</td><td class="r">${plural(its.length, "consumível", "consumíveis")}</td></tr></tfoot></table></section>`;
+          <table class="rtable"><thead><tr>${cf ? thFoto : ""}<th>Código</th><th>Consumível</th><th>Categoria</th><th class="r">Duração</th></tr></thead><tbody>
+          ${its.map((it) => `<tr>${cf ? tdFoto(it) : ""}${tdNome(it)}
+            <td class="z">${esc(CCAT[it.cat] || "Outros")}</td><td class="r v">${durNum(it.dur) ? `${esc(durText(it.dur))}${durAte(it) ? `<span class="d">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span>` : ""}` : "–"}</td></tr>`).join("")}
+          </tbody><tfoot><tr>${cf ? "<td></td>" : ""}<td colspan="3">Total dos consumíveis</td><td class="r">${plural(its.length, "consumível", "consumíveis")}</td></tr></tfoot></table></section>`;
       })() : ""}
       ${D.pat.length || nc ? "" : `<p class="muted">Nenhum item cadastrado.</p>`}
       ${MARCA}
@@ -3898,9 +3901,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }
     const last = D.rooms.length - 1;
     const rows = D.rooms.map((r, i) => {
-      const n = (D.byRoom.get(r.id) || []).length, nph = (r.photos || []).length;
+      const n = (D.byRoom.get(r.id) || []).length;
       const id = esc(r.id), name = esc(r.name);
-      const body = `<span class="ib"><span class="nm">${pontoRoom(r.id)}${name}</span><span class="meta"><span class="mt soft">${esc(r.code)}</span><span class="rc">${plural(n, "item", "itens")}, ${plural(nph, "foto", "fotos")}</span></span></span>`;
+      const body = `<span class="ib"><span class="nm">${pontoRoom(r.id)}${name}</span><span class="meta"><span class="mt soft">${esc(r.code)}</span><span class="rc">${plural(n, "item", "itens")}</span></span></span>`;
       // 1.132.0: a alça (arrastar e soltar, `alca`/`arrastar`); o toque no resto da linha abre o cômodo
       return `<li data-ordem="${i}" data-id="${id}" data-busca="${esc(`${r.name} ${r.code}`)}"><div class="irow croom" data-room-row="${id}">
         <a class="croom-a" href="#/c/${encodeURIComponent(r.id)}">${roomThumb(r)}${body}<span class="iv"><span class="val">${moneyR(D.roomTotals.get(r.id) || 0)}</span></span></a>
@@ -3908,7 +3911,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }).join("");
     return `
     <div class="rooms-busca">${campoBusca("comodos", "Procurar cômodo", "Nenhum cômodo com esse nome.")}</div>
-    <ul class="ilist rooms">${rows}</ul>`;
+    <section class="zone"><ul class="ilist rooms">${rows}</ul></section>`;
   }
 
   // -- dados e ajustes
@@ -4171,7 +4174,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // 1.156.0 (o dono: os números do alto num cartão que fecha, com o Abrir tudo logo abaixo do título da tela)
     C.kpis = `<section class="panel" id="g-kpis">
       <h2>${secIc("gauge")}Resumo</h2>
-      <div class="kpis">
+      <div class="kpis" style="${kpiN(moneyR(D.total))}">
       ${kpiCard("wallet", "Patrimônio", moneyR(D.total), nb ? `${moneyR(D.bensTotal)} em bens` : "")}
       ${kpiCard("package", "Itens", int(c.items.length), plural(D.rooms.length, "cômodo", "cômodos"))}
       ${kpiCard("tag", "Valor médio", moneyR(c.valued.length ? T / c.valued.length : 0), "por item com valor")}

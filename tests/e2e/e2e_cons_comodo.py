@@ -48,7 +48,7 @@ async def body(r, p):
     cx = await pg.evaluate("[...document.querySelectorAll('#f-usado .pk')].slice(0, 4).map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.height)]; })")
     r.check(cx[0][0] == cx[2][0] and cx[1][0] == cx[3][0] and cx[0][0] != cx[1][0] and len({(w, h) for _, w, h in cx}) == 1 and cx[0][2] >= 50, f"duas colunas, do mesmo tamanho ({cx})")
     # 1.91.2: o nome de cada botão aparece dentro dele (a 1.91.1 saiu só com os ícones)
-    dentro = await pg.evaluate("[...document.querySelectorAll('#f-usado .pk')].every(b => { const s = b.querySelector('span').getBoundingClientRect(), r = b.getBoundingClientRect(); return s.width > 10 && s.top >= r.top && s.bottom <= r.bottom && s.left >= r.left && s.right <= r.right && getComputedStyle(b.querySelector('span')).position === 'static'; })")
+    dentro = await pg.evaluate("[...document.querySelectorAll('#f-usado .pk')].every(b => { const n = b.querySelector('span:not(.cat-dot)'), s = n.getBoundingClientRect(), r = b.getBoundingClientRect(); return s.width > 10 && s.top >= r.top && s.bottom <= r.bottom && s.left >= r.left && s.right <= r.right && getComputedStyle(n).position === 'static'; })")
     r.check(dentro, "o nome de cada cômodo dentro do botão")
     r.eq(await pg.get_attribute('#f-usado [data-usado=""]', "aria-pressed"), "true", "começa em Nenhum")
     await pg.click('#f-usado [data-usado="*"]')

@@ -66,8 +66,10 @@ async def body(r, p):
         r.check(len(geo["quando"]) == 1 and geo["quando"][0][3] == 50 and geo["quando"][0][1] + 50 < cada["alto"], f"{size} {scheme}: o Horário em cima, com 50 px ({geo['quando']}, {cada['alto']})")
         r.check(cada["larguras"] == 1 and all(h >= 50 for h in cada["alturas"]) and all(abs(x) <= 1 for x in cada["pontas"]),
                 f"{size} {scheme}: os botões do A cada do mesmo tamanho, até o fim do campo ({cada})")
-        ws = {round(w) for _, _, w, _ in geo["quem"]}
-        r.check(len(ws) == 1 and len({y for _, y, _, _ in geo["quem"][:2]}) == 1, f"{size} {scheme}: os botões das pessoas do mesmo tamanho, lado a lado ({geo['quem']})")
+        # 1.216.0: duas por linha, do mesmo tamanho; a terceira, sozinha na linha, até a borda
+        q = geo["quem"]
+        r.check(len(q) == 3 and abs(q[0][2] - q[1][2]) <= 1 and q[0][1] == q[1][1] and q[2][1] > q[0][1] and abs(q[2][2] - (q[1][0] + q[1][2] - q[0][0])) <= 1 and {round(x[3]) for x in q} == {50},
+                f"{size} {scheme}: os botões das pessoas do mesmo tamanho, lado a lado, e o último até a borda ({q})")
         r.check(abs(geo["testar"][2] - geo["largura"]) < 1 and geo["testar"][1] > max(y for _, y, _, _ in geo["quem"]), f"{size} {scheme}: Testar no meu celular na largura toda, embaixo ({geo['testar']}, {geo['largura']})")
         # 1.59.1: as opções de cada chave num quadro recuado logo abaixo dela (Horário e A cada do Conferir sozinho; Quem
         # recebe e Testar do Avisar no celular), como Apps detectados

@@ -28,6 +28,11 @@ PARTIDAS = """(raiz) => { const out = [];
       const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
       if (new Set([...g.getClientRects()].filter((q) => q.width > 0.5).map((q) => Math.round(q.top))).size > 1) out.push(m[0]); } }
   return out; }"""
+# a letra do Linux (e a maior de um celular de verdade) sai mais larga do que a do Windows: o mesmo aperto aqui
+LARGA = "() => { const s = document.createElement('style'); s.textContent = '* { letter-spacing: 0.3px !important }'; document.head.append(s); window.semCorte.conferir(document); }"
+LINHAS = """() => { const m = new Map();
+  for (const b of document.querySelector('dialog[open] .nfce-li').querySelectorAll('.nfce-dest')) { const r = b.getBoundingClientRect(), y = Math.round(r.top); m.set(y, [...(m.get(y) || []), [b.innerText.trim(), Math.round(r.left), Math.round(r.right)]]); }
+  return [...m.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1].sort((a, b) => a[1] - b[1])); }"""
 ONDE = {"o Agrupar por": ".agrupar:not(.ordenar) .agrupar-seg > button", "os Filtros": ".sfilters .pk", "o Tema": ".seg.themes > button",
         "as chaves do Relatório": ".rep-tools > .btn", "o Consumível, o Item e o Ignorar": "dialog[open] .nfce-dest", "os da nota inteira": "dialog[open] .nfce-barra > .btn",
         "a duração": "dialog[open] .chip", "o cômodo do item da nota": "dialog[open] .pick-grid .pk"}
@@ -103,6 +108,14 @@ async def body(r, p):
             await confere(pg, "os da nota inteira", t, True)
             await pg.locator("dialog[open] .nfce-li").first.scroll_into_view_if_needed()
             await r.shot(pg, f"nota-{larg}-{tema}")
+            # num celular estreito, dois em cima e o Ignorar na linha toda; nos outros, os três lado a lado, sempre nesta ordem
+            ls = await pg.evaluate(LINHAS)
+            r.eq([[x[0] for x in li] for li in ls], [["Consumível", "Item"], ["Ignorar"]] if larg <= 360 else [["Consumível", "Item", "Ignorar"]], f"{t}: o Consumível, o Item e o Ignorar, nesta ordem")
+            r.eq((ls[-1][0][1], ls[-1][-1][2]), (ls[0][0][1], ls[0][-1][2]), f"{t}: a linha de baixo na largura da de cima")
+            await pg.evaluate(LARGA)
+            await pg.wait_for_timeout(200)
+            for onde in ("o Consumível, o Item e o Ignorar", "os da nota inteira"):
+                await confere(pg, onde, f"{t}, com a letra mais larga", True)
             await ctx.close()
 
     ctx, pg = await r.page(b, "t1000", "light", sem_csp=True)

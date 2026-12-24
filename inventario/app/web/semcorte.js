@@ -5,7 +5,8 @@
      1. o nome vai para a linha de baixo, entre as palavras, com o ícone, na altura de antes;
      2. se ainda não cabe (uma palavra sozinha, ou mais linhas do que a altura), a letra da fileira diminui aos poucos,
         até 80%;
-     3. se ainda não cabe, os botões da fileira perdem o ícone, todos juntos (ficam iguais);
+     3. se ainda não cabe, os botões da fileira perdem o ícone, todos juntos (ficam iguais), e a letra volta ao maior
+        tamanho que cabe sem ele (a revisão da primeira versão: ficava em 11,2 px, num celular estreito, com lugar para 14);
      4. e, se nem assim, a palavra quebra: nunca o «…» nem a letra comida pela borda.
    O nome que cabe mas encosta na borda (menos de 6 px de um lado, ou menos do que o respiro do botão, se for menor)
    também pede ajuda (a revisão da primeira versão: «Ler código de barras», «Recebimento» e «Vegetariano» colados nas
@@ -256,16 +257,20 @@
     return true;
   }
 
-  // a fileira sobe de passo até nenhum botão cortar (ou até o último): a linha de baixo, a letra até 80%, sem o ícone e a
-  // palavra que quebra. A que só encosta na borda para na letra de 90%, com o ícone
+  // a fileira sobe de passo até nenhum botão cortar (ou até o último): a linha de baixo, a letra até 80%, sem o ícone (a
+  // letra recomeça do tamanho de sempre e desce só até caber) e a palavra que quebra. A que só encosta na borda para na
+  // letra de 90%
   function subir(f, n, k) {
     aplicar(f, n, k);
-    while (n < 4 && (algum(f) || (n < 3 && k - PASSO >= MIN_ENCOSTA - 1e-9 && colado(f)))) {
+    while (n < 4 && (algum(f) || (k - PASSO >= MIN_ENCOSTA - 1e-9 && colado(f)))) {
       if (n === 1) {
         n = 2;
         if (k === 1) k = 1 - PASSO;
-      } else if (n === 2 && k - PASSO >= MIN - 1e-9) k = Math.round((k - PASSO) * 100) / 100;
-      else n++;
+      } else if (k - PASSO >= MIN - 1e-9) k = Math.round((k - PASSO) * 100) / 100;
+      else if (n === 2) {
+        n = 3;
+        k = 1;
+      } else n = 4;
       aplicar(f, n, k);
     }
   }

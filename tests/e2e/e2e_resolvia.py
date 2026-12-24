@@ -17,6 +17,11 @@ BOTAO_SECAO = """(sel) => { const b = document.querySelector(sel), box = b.paren
   return [getComputedStyle(b).backgroundColor, ref, Math.round(b.getBoundingClientRect().width), Math.round(box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)),
     Math.round(b.getBoundingClientRect().height), b.classList.contains('nova'), !!b.querySelector('use[href="#i-plus"]')]; }"""
 
+# 1.216.0: o contraste do nome da lista escolhida com o fundo dela, como o WCAG manda
+CONTRASTE = """(s) => { const cor = (v) => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const e = getComputedStyle(document.querySelector(s)), [a, b] = [lum(cor(e.color)), lum(cor(e.backgroundColor))].sort((x, y) => y - x); return Math.round((a + 0.05) / (b + 0.05) * 10) / 10; }"""
+
 e2e_lib.SIZES.setdefault("cel390", (390, 844, True))
 LISTAS = [{"entity_id": "todo.casa", "state": "0", "attributes": {"friendly_name": "Casa", "supported_features": 1 | 16}},
           {"entity_id": "todo.mercado", "state": "0", "attributes": {"friendly_name": "Mercado", "supported_features": 1}},
@@ -74,6 +79,10 @@ async def body(r, p):
     cores = await chips.locator(".dot").evaluate_all("es => es.map(e => getComputedStyle(e).backgroundColor)")
     r.eq(cores, ["rgb(78, 211, 166)", "rgb(255, 90, 79)"], "a bolinha na cor de cada lista no ResolvIA")
     r.eq(await dlg.locator('input[name="lista"]:checked').input_value(), "todo.casa", "a primeira já escolhida")
+    for tema in ("light", "dark"):
+        await pg.emulate_media(color_scheme=tema)
+        ct = await pg.evaluate(CONTRASTE, "dialog[open] .lchip:has(input:checked)")
+        r.check(ct >= 4.5, f"1.216.0: [{tema}] o nome da lista escolhida se lê ({ct})")
     r.eq([t.strip() for t in await dlg.locator("[data-tn-prazo] .chip").all_text_contents()], ["Sem prazo", "Hoje", "Amanhã", "Em 7 dias", "Em 30 dias", "Outra data"],
          "o prazo em botões, sem a janela do celular")
     hs = await dlg.locator('#tn-nome, [data-slot="tn-listas"] .chip, [data-tn-prazo] .chip, .dlg-f .btn').evaluate_all("es => es.map(e => Math.round(e.getBoundingClientRect().height))")
