@@ -203,16 +203,16 @@ async def body(r, p):
     r.eq(await rows(pg), sum(1 for i in items if i["room"] == "lavanderia"), "acha pelo nome do cômodo")
 
     # -- o X limpa
-    r.check(await pg.is_visible('[data-act="search-clear"]'), "com texto, o X de limpar aparece")
-    await pg.click('[data-act="search-clear"]')
+    r.check(await pg.is_visible(".sbar .busca-x"), "com texto, o X de limpar aparece")
+    await pg.click(".sbar .busca-x")
     await pg.wait_for_timeout(250)
     r.check(await pg.input_value('[data-input="search-q"]') == "" and await pg.evaluate("document.activeElement.dataset.input") == "search-q"
-            and await rows(pg) == 38 and "q=" not in hash_(pg) and await pg.is_hidden('[data-act="search-clear"]'),
+            and await rows(pg) == 38 and "q=" not in hash_(pg) and await pg.is_hidden(".sbar .busca-x"),
             "o X apaga o texto, deixa o cursor na busca, volta tudo, tira do endereço e some")
 
     # -- zonas: desligadas, a zona não entra na busca; ligadas, entra e aparece na linha
     await query(pg, "bancada")
-    r.check(await pg.locator("#view .empty").count() == 1 and "Procurar por nome, marca ou detalhe" == await pg.get_attribute('[data-input="search-q"]', "aria-label"),
+    r.check(await pg.locator("#results > .busca-nada").count() == 1 and "Procurar por nome, marca ou detalhe" == await pg.get_attribute('[data-input="search-q"]', "aria-label"),
             "zonas desligadas: Bancada (só zona) não acha nada")
     r.api("PUT", "api/settings", {"zones": True})
     await r.open(pg, "#/buscar?q=bancada", ".ssum")

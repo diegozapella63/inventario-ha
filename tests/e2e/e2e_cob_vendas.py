@@ -66,8 +66,8 @@ async def body(r, p):
         const it0 = T.D.items, b0 = T.D.bensItems; T.D.items = []; T.D.bensItems = []; T.openVendaEscolher(); T.D.items = it0; T.D.bensItems = b0;
         res.push(ultimo());
         T.openVendaEscolher(); await dorme(60); const d = topo(), inp = d.querySelector('[data-vq]');
-        inp.value = 'zzzz'; inp.dispatchEvent(new Event('input', { bubbles: true })); res.push(d.querySelector('[data-vq-nada]').hidden, d.querySelector('[data-vq-x]').hidden);
-        await clica('[data-vq-x]'); res.push(d.querySelector('[data-vq-nada]').hidden, d.querySelectorAll('.venda-esc > li:not([hidden])').length > 1);
+        inp.value = 'zzzz'; inp.dispatchEvent(new Event('input', { bubbles: true })); res.push(d.querySelector('[data-vq-nada]').hidden, d.querySelector('.busca-rapida .busca-x').hidden);
+        await clica('.busca-rapida .busca-x'); res.push(d.querySelector('[data-vq-nada]').hidden, d.querySelectorAll('.venda-esc > li:not([hidden])').length > 1);
         await clica('[data-x]', 400); res.push(!!topo());
         T.openVendaEscolher(); await dorme(60); topo().querySelector('[data-vid="' + V.sem + '"]').click(); await dorme(900);
         res.push(topo() && topo().textContent.includes('Pôr à venda'), !topo().querySelector('[data-f="pct"]'));

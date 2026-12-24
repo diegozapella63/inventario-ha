@@ -66,14 +66,14 @@ async def body(r, p):
     await pg.wait_for_selector("dialog.rv-quadro.pronto")
     await r.shot(pg, "cronologia-editar")
     await q.evaluate("parent.postMessage({novo: 'salvo', tipo: 'editar', nome: 'Trocar o filtro'}, location.origin)")
-    await pg.locator(".toast", has_text="Salvo na CronologIA: Trocar o filtro").wait_for(timeout=6000)
+    await pg.locator(".toast", has_text="Salvo no CronologIA: Trocar o filtro").wait_for(timeout=6000)
     await pg.wait_for_timeout(300)
     r.eq(await pg.locator("dialog.rv-quadro").count(), 0, "salvo, o quadro fecha")
     # o evento que a CronologIA não acha mais: sem a tela do ResolvIA, o aviso
     await pg.click('[data-slot="item-tarefas"] button.tabre')
     q = await quadro_de(pg, "editar=")
     await q.evaluate("parent.postMessage({novo: 'fechou', tipo: 'editar', erro: 'evento'}, location.origin)")
-    await pg.locator(".toast", has_text="A CronologIA não abriu").wait_for(timeout=6000)
+    await pg.locator(".toast", has_text="O CronologIA não abriu").wait_for(timeout=6000)
     r.eq(await pg.locator("dialog.rv-quadro").count(), 0, "o quadro fecha")
     await ctx.close()
     # com a tela do ResolvIA: as duas abrem; a da CronologIA que não abre lá cai na janela do ResolvIA

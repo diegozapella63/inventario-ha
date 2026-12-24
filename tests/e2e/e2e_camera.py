@@ -46,6 +46,7 @@ async def body(r, p):
     await pg.wait_for_timeout(500)
     t = (await pg.text_content('[data-cam="done"]')).strip()
     r.check(t == "Pronto (2)" and await pg.locator("[data-cam-shots] img").count() == 2, f"duas fotos, com as miniaturas ({t})")
+    r.eq(await pg.get_attribute('[data-cam="done"] use', "href"), "#i-check", "1.216.0: o Pronto continua com o ícone de certo")
     await r.shot(pg, "camera-duas")
     await pg.click('[data-cam="done"]')
     await pg.wait_for_selector("dialog.camera", state="detached")

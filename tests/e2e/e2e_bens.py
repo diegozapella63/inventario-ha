@@ -147,7 +147,7 @@ async def body(r, p):
     ics = await pg.evaluate("""[...document.querySelectorAll('.sfilters .sf-grupo')].map(g => [g.querySelector('select').dataset.input,
       [...g.querySelectorAll('.pk')].map(b => b.querySelector('.cat-dot') ? 'cor:' + b.dataset.accent : (b.querySelector('use') || {getAttribute: () => ''}).getAttribute('href'))])""")
     tipos = dict(ics)
-    r.eq(tipos["search-tipo"], ["#i-layers", "#i-rooms", "#i-home", "#i-car", "#i-gem"], "o Tipo: o ícone de cada tipo")
+    r.eq(tipos["search-tipo"], ["#i-layers", "#i-package", "#i-home", "#i-car", "#i-gem"], "o Tipo: o ícone de cada tipo")
     # 1.209.0: cada cômodo com o pontinho na cor dele (como a categoria); o de todos com o ícone
     r.check(tipos["search-room"][0] == "#i-layers" and len(tipos["search-room"]) > 1 and all(x.startswith("cor:") for x in tipos["search-room"][1:]),
             f"o Cômodo: o de todos com o ícone e cada cômodo com o pontinho na cor dele ({tipos['search-room']})")

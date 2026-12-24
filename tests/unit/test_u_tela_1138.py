@@ -103,7 +103,7 @@ class Tela1138(unittest.TestCase):
         self.assertLess(busca, agrupar)
         self.assertLess(agrupar, fotos)
         # 1.148.0: o Abrir tudo ao lado do Procurar do cômodo; sem a busca (6 itens ou menos), na linha da contagem
-        self.assertIn('autocomplete="off"></label>${dobrarGrupos("#zones")}</div>', sala)
+        self.assertIn('"Procurar neste cômodo", roomFilter[id])}${dobrarGrupos("#zones")}</div>', sala)
         zonas = self.js[self.js.index("function zonesHtml(id)"):self.js.index("const comodoOpcoes")]
         self.assertIn('${all.length > 6 ? "" : dobrarGrupos("#zones")}<button type="button" class="sel-go" data-act="sel-start">', zonas)
         self.assertNotIn("agruparHtml(", zonas)

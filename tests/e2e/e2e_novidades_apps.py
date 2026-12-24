@@ -301,12 +301,12 @@ async def body(r, p):
     busca = f"{det} [data-input='apps-busca']"
     VIS = f"""[...document.querySelectorAll("{det} .app-det")].filter(l => !l.hidden && l.offsetParent).map(l => l.querySelector('b').textContent)"""
     r.check(await pg.locator(busca).is_visible(), "Buscar app aparece")
-    hb = await pg.evaluate(f"""(() => {{ const i = document.querySelector("{busca}"); return [Math.round(i.getBoundingClientRect().height), !!i.closest('label').querySelector('svg')]; }})()""")
+    hb = await pg.evaluate(f"""(() => {{ const i = document.querySelector("{busca}"); return [Math.round(i.getBoundingClientRect().height), !!i.parentNode.querySelector('svg')]; }})()""")
     r.eq(hb, [50, True], "da altura dos outros campos, com a lupa")
     # 1.169.0 (o dono: "parece que os espaçamentos estão fora do padrão"): o texto, o Encontrar com IA, o Procurar e a
     # linha do primeiro app com o mesmo vão
     vaos = await pg.evaluate(f"""(() => {{ const d = document.querySelector("{det}"), r = (s) => d.querySelector(s).getBoundingClientRect();
-      const h = d.querySelector(':scope > .help'), b = r(':scope > .app-det-ia'), s = r(':scope > .apps-busca'), l = r(':scope > .app-det-l > .app-det');
+      const h = d.querySelector(':scope > .help'), b = r(':scope > .app-det-ia'), s = r(':scope > .busca-rapida'), l = r(':scope > .app-det-l > .app-det');
       return [h ? Math.round(b.top - h.getBoundingClientRect().bottom) : 12, Math.round(s.top - b.bottom), Math.round(l.top - s.bottom)]; }})()""")
     r.eq(vaos, [12, 12, 12], "o texto, o Encontrar com IA, o Procurar e a lista: 12 px entre um e outro")
     await pg.fill(busca, "MAPA facil")
@@ -316,11 +316,11 @@ async def body(r, p):
     await pg.fill(busca, "mercad")
     r.check(await pg.evaluate(VIS) == ["Mercadinho"] and await pg.eval_on_selector(inat, "d => d.open"), "um de Inativos: a lista abre")
     await pg.fill(busca, "xyz")
-    r.check(await pg.evaluate(VIS) == [] and await pg.locator(f"{det} .apps-nada").is_visible()
-            and "Nenhum app com “xyz”." in await pg.text_content(f"{det} .apps-nada"), "nada: diz que não achou")
+    r.check(await pg.evaluate(VIS) == [] and await pg.locator(f"{det} [data-apps-nada]").is_visible()
+            and "Nada com esse nome. Tente outra palavra." in await pg.text_content(f"{det} [data-apps-nada]"), "nada: diz que não achou")
     await r.shot(pg, "buscar-app")
     await pg.fill(busca, "")
-    r.check(len(await pg.evaluate(VIS)) >= 7 and await pg.locator(f"{det} .apps-nada").is_hidden(), "vazio: todos de novo")
+    r.check(len(await pg.evaluate(VIS)) >= 7 and await pg.locator(f"{det} [data-apps-nada]").is_hidden(), "vazio: todos de novo")
     # 1.68.0: Apagar um app: pede confirmação, sai da lista (e do que foi achado)
     await pg.click(f"{det} [data-act='app-del'][data-id='ia.mapa_facil']")
     await pg.wait_for_selector("dialog.modal.narrow [data-r]", timeout=4000)

@@ -76,13 +76,13 @@ async def body(r, p):
         res.push(d.querySelector('[data-err]').textContent); T.requestClose(T.stack[T.stack.length - 1], { force: true }); await dorme(900);
         // quem recebe o aviso: a lista que não veio, uma pessoa que não está nela
         F('PUT', '^api/settings$', {}); F('GET', '^api/news/people$', { __erro: 'x' });
-        const n0 = T.S.settings.news; T.S.settings.news = true; T.newsPeople = null; await T.loadNewsTargets(); res.push(T.newsPeople.length);
+        const n0 = T.S.settings.news; T.S.settings.news = true; T.newsPeople = null; await T.loadNewsTargets(); res.push(T.newsPeople);
         T.newsPeople = null; T.toggleNewsPessoa('person.nao_ha'); await dorme(150); res.push(ultimo());
         T.toggleNewsPessoa('person.nao_ha'); await dorme(150); res.push(ultimo()); T.S.settings.news = n0;
         // o Uso da IA sem os dias
         const u = document.createElement('div'); T.usageData = { today: { calls: 1 } }; T.renderUsage(u); res.push(u.textContent.trim()); T.usageData = null;
         Flimpa(); location.hash = '#/'; await dorme(300);
-        return res"""), [True, True, True, True, "Nome repetido", 0, "A pessoa recebe o aviso", "A pessoa não recebe o aviso",
+        return res"""), [True, True, True, True, "Nome repetido", None, "A pessoa recebe o aviso", "A pessoa não recebe o aviso",
          "Sem dados de uso ainda."], "a barra das abas, apagar categoria com itens, a categoria sem cor, quem recebe e o Uso sem os dias")
 
 

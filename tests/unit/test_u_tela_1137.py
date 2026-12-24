@@ -37,20 +37,20 @@ class Tela1137(unittest.TestCase):
 
     def test_so_procurar_dentro_de_toda_busca(self):
         buscas = re.findall(r'<input[^>]*type="search"[^>]*>', self.js)
-        self.assertGreaterEqual(len(buscas), 8)  # 1.154.0: saíram as duas das listas das Pesquisas da IA
+        self.assertEqual(len(buscas), 3)  # 1.216.0: o procurar() (o campo de toda tela e janela), o da barra lateral e o da foto na internet
         for b in buscas:  # 1.138.0: também a busca de foto na internet (#wq)
             with self.subTest(busca=b[:90]):
                 self.assertIn('placeholder="Procurar"', b)
-                self.assertRegex(b, r'aria-label="(Procurar[^"]*|\$\{esc\(ph\)\}|\$\{ph\}|\$\{zonesOn\(\) \? "Procurar[^"]*" : "Procurar[^"]*"\})"')
+                self.assertRegex(b, r'aria-label="(Procurar[^"]*|\$\{esc\(rot\)\})"')
         self.assertNotRegex(self.js, r'placeholder="(Buscar|Filtrar|Nome, marca)')
-        self.assertIn('aria-label="Procurar entre ${esc(plural(n, "item", "itens"))}"', self.js)
-        self.assertIn('aria-label="Procurar neste cômodo"', self.js)
+        self.assertIn('`Procurar entre ${plural(n, "item", "itens")}`)', self.js)
+        self.assertIn('"Procurar neste cômodo", roomFilter[id])', self.js)
         self.assertIn('campoBusca("pesq", "Procurar nas pesquisas"', self.js)  # 1.154.0: uma só, no alto
 
     def test_o_fundo_cinza_das_buscas(self):
         self.assertIn('.input[type="search"] { background: var(--surface-2); border-radius: var(--r); }', self.css)
         self.assertRegex(self.css, r"\.side-busca \{[^}]*border: 1px solid var\(--line-2\); border-radius: var\(--r\);[^}]*background: var\(--surface-2\);")
-        self.assertIn(".homesearch .input { height: 50px; padding-left: 44px; font-size: 17px; border-radius: var(--r); }", self.css)
+        self.assertNotIn(".homesearch", self.css, "1.216.0: a busca do Agora com o desenho das outras")
 
     def test_os_campos_obrigatorios(self):
         for campo in ('id="vd-valor"', 'id="cn-name"', 'id="tn-nome"', 'id="f-name"', 'id="rn-name"', 'id="re-name"'):

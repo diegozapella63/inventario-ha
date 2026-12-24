@@ -206,6 +206,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .app-ic { display: inline-block; width: 1.15em; height: 1.15em; margin-right: 0.26em; vertical-align: -0.24em; color: var(--ink-2); overflow: visible; }
 .brand .app-ic { width: 32px; height: 32px; margin: -4px 0; flex: none; }
 .brand-name { font: 700 22px/1 var(--font-c); letter-spacing: 0.01em; }
+.brand-name span { color: var(--tag-text); } /* 1.216.0: o IA na cor do app, como no alto das telas e nos outros apps */
 .nav { display: grid; gap: 2px; }
 .nav a, .side-room {
   display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 10px; border-radius: var(--r);
@@ -233,6 +234,7 @@ kbd { font: 500 12px/1 var(--font); color: var(--muted); border: 1px solid var(-
 .side-room[hidden], .side-vazio[hidden] { display: none !important; }
 .side-vazio { margin: 4px 10px 8px; font-size: 13px; color: var(--muted); }
 .side-room { min-height: 38px; padding: 6px 10px; font-weight: 400; }
+.side-room .mt { min-width: 53px; } /* 1.216.0: os nomes começam no mesmo ponto, com o código de 3 ou de 4 letras */
 button.side-room { width: 100%; border: 0; background: none; text-align: left; font: inherit; color: var(--muted); }
 .side-room .rn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-room .rv { font: 500 15px/1 var(--font-c); color: var(--muted); }
@@ -362,7 +364,8 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
 /* 1.208.0 (o PADROES.md, «Título de campo»: 7–8 px até o campo ou os botões; antes, 6 px) */
 .field { display: grid; gap: 8px; min-width: 0; align-content: start; }
 .field > label, .field > .lbl { font-size: 14px; font-weight: 500; color: var(--ink-2); }
-.field .help { font-size: 13px; color: var(--muted); margin: 0; }
+.help { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.field .help { margin: 0; }
 .field .err { font-size: 13px; color: var(--danger); margin: 0; }
 .input, .select, .textarea {
   width: 100%; min-width: 0; height: 44px; padding: 0 12px; border-radius: var(--r); border: 1.5px solid var(--line-2);
@@ -490,7 +493,7 @@ button.chip { font: 500 14px/1.2 var(--font); text-align: left; }
 .chat-ctx { margin: 0 4px; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-in { display: flex; align-items: flex-end; gap: 8px; }
 /* 1.211.0 (a revisão dos padrões: o campo da Conversa com 44 px, os outros apps com 46): 46 px, o campo e os botões */
-.chat-in .input { flex: 1; min-width: 0; height: 46px; min-height: 46px; max-height: 140px; padding: 11px 12px; resize: none; line-height: 1.4; }
+.chat-in .input { flex: 1; min-width: 0; height: 46px; min-height: 46px; max-height: 140px; padding: 11px 16px; border-radius: 23px; resize: none; line-height: 1.4; }
 .chat-in .btn.icon { flex: none; width: 46px; height: 46px; }
 /* 1.133.0 (PADROES.md; o dono, com o print da barra da Conversa larga: "em modo tela cheia pode colocar os labels nos botões,
    isso vale para todos os apps"): com a barra larga (600 px ou mais), cada botão com o nome ao lado do ícone; estreita (o
@@ -703,9 +706,19 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .mt.y { background: var(--tag); border-color: var(--tag-edge); color: var(--tag-ink); }
 
 /* etiqueta grande da página inicial */
-.hero { display: grid; gap: 28px; align-items: center; padding: 18px 0 0; } /* a auditoria UX de 9/12: 18 px até o cartão seguinte (eram 26) */
-@media (min-width: 860px) { .hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; padding-top: 28px; } }
-.tagwrap { position: relative; padding: 34px 0 6px 6px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 18px 0 0; } /* a auditoria UX de 9/12: 18 px até o cartão seguinte (eram 26) */
+/* 1.216.0 (a revisão final dos 8 apps; o PADROES.md, «Tela grande»): no computador, o Procurar e o Fechar tudo numa linha inteira
+   em cima; embaixo, a etiqueta e o Resumo lado a lado, com a mesma altura (com menos de 1180 px, um embaixo do outro) */
+@media (min-width: 860px) {
+  .hero > .home-busca { order: -1; grid-column: 1 / -1; }
+  .hero:has(> .home-busca) { padding-top: 14px; }
+}
+@media (min-width: 1180px) {
+  .hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); column-gap: 40px; }
+  .hero > .fechada { align-self: start; }
+  .hero > .welcome-text { align-self: center; }
+}
+.tagwrap { position: relative; display: grid; padding: 34px 0 6px 6px; }
 .tag {
   position: relative; display: grid; grid-template-columns: 58px 1fr; min-height: 196px; width: 100%;
   background: var(--tag); color: var(--tag-ink);
@@ -722,17 +735,19 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .tag::after { /* picote */
   content: ""; position: absolute; left: 58px; top: 14px; bottom: 14px; border-left: 2px dashed rgba(29, 33, 37, 0.28);
 }
-.tag-body { grid-column: 2; padding: 22px 26px 22px 22px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.tag-body { grid-column: 2; padding: 22px 26px 22px 22px; display: flex; flex-direction: column; justify-content: center; min-width: 0; container-type: inline-size; }
 .tag-label, .tag-value, .tag-sub { color: var(--tag-ink); }
 .tag-label { margin: 0; font: 600 16px/1.2 var(--font); }
-.tag-value { margin: 2px 0 0; font: 700 clamp(48px, 13vw, 76px)/0.95 var(--font-c); letter-spacing: -0.01em; white-space: nowrap; }
+/* 1.216.0: o valor inteiro em qualquer largura (o --n: quantos caracteres ele tem; em 320 px, o de um milhão passava da etiqueta) */
+.tag-value { --alto: 76px; --cabe: calc(100cqi / (var(--n, 5) * 0.37 + 0.52)); margin: 2px 0 0; font: 700 min(clamp(48px, 13vw, var(--alto)), var(--cabe))/0.95 var(--font-c); letter-spacing: -0.01em; white-space: nowrap; }
+@media (min-width: 1180px) { .hero .tag-value { --alto: 112px; } }
 .tag-value .cur { font-size: 0.42em; font-weight: 600; margin-right: 0.18em; vertical-align: 0.82em; letter-spacing: 0; }
 .tag-sub { margin: 10px 0 0; font: 500 16px/1.3 var(--font); }
 .tag-code { position: absolute; right: 16px; bottom: 12px; font: 600 13px/1 var(--font-c); letter-spacing: 0.06em; opacity: 0.55; }
 /* o fio fica preso na .tagswing (que gira junto) e sobe até o topo da .tagwrap: -6px e -34px desfazem o padding dela */
-.string { position: absolute; left: -6px; top: -34px; width: 120px; height: 140px; overflow: visible; pointer-events: none; z-index: 2; }
-.string path { fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-linecap: round; }
-.tagswing { position: relative; transform-origin: 19px -34px; }
+.string { position: absolute; left: -6px; top: -34px; width: 120px; height: calc(50% + 34px); overflow: visible; pointer-events: none; z-index: 2; }
+.string path { fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.tagswing { position: relative; display: grid; transform-origin: 19px -34px; }
 .tagswing.go { animation: swing 1.25s cubic-bezier(0.3, 0.7, 0.35, 1) both; }
 @keyframes swing {
   0% { transform: rotate(-9deg); }
@@ -742,33 +757,30 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 }
 
 .facts { margin: 0; display: grid; gap: 0; border-top: 1px solid var(--line); }
-.facts > div { position: relative; display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 12px 2px 12px 52px; border-bottom: 1px solid var(--line); }
+.facts > div { position: relative; display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 12px 2px 12px 46px; border-bottom: 1px solid var(--line); }
 /* o ícone fica dentro do dt, mas se apoia na linha inteira: centrado ao lado do rótulo e do valor */
 .facts .sec-ic { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
 .facts dt { color: var(--muted); font-size: 14px; }
-.facts dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+/* 1.216.0 (a revisão da primeira versão: «Apartament…» com lugar sobrando): o nome vai a duas linhas em vez de cortar */
+.facts dd:not(.fv) { margin: 0; min-width: 0; font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .facts dd a { text-decoration: none; }
 .facts dd a:hover { text-decoration: underline; }
-.facts .fv { font: 600 18px/1 var(--font-c); white-space: nowrap; }
-/* em telas largas cada linha tem uma linha só de texto: quadradinho menor para não encostar nas divisórias */
-@media (min-width: 561px) {
-  .facts > div { padding-left: 46px; }
-  .facts .sec-ic { width: 32px; height: 32px; border-radius: 9px; }
-  .facts .sec-ic .ic { width: 18px; height: 18px; }
-}
-@media (max-width: 560px) {
-  .facts > div { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding-top: 10px; padding-bottom: 10px; }
+.facts .fv { margin: 0; font: 600 18px/1 var(--font-c); white-space: nowrap; }
+/* cada linha tem uma linha só de texto: quadradinho menor para não encostar nas divisórias */
+.facts .sec-ic { width: 32px; height: 32px; border-radius: 9px; }
+.facts .sec-ic .ic { width: 18px; height: 18px; }
+/* 1.216.0: pela largura do Resumo (no computador ele divide a linha com a etiqueta): estreito, o rótulo em cima do nome */
+@container resumo (max-width: 480px) {
+  .facts > div { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding: 10px 2px 10px 52px; }
   .facts dt { grid-column: 1 / -1; font-size: 13px; }
+  .facts .sec-ic { width: 38px; height: 38px; border-radius: 11px; }
+  .facts .sec-ic .ic { width: 21px; height: 21px; }
 }
-
-/* busca da página inicial */
-/* a busca do Início fica acima dos destaques (Mais valioso…): no celular logo abaixo da etiqueta, no computador no alto da coluna da direita */
-.hero-side { display: grid; gap: 20px; min-width: 0; }
-.homesearch { position: relative; margin: 0; }
-.homesearch .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-.homesearch .input { height: 50px; padding-left: 44px; font-size: 17px; border-radius: var(--r); }
-.homesearch kbd { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
-@media (pointer: coarse) { .homesearch kbd { display: none; } }
+@container resumo (max-width: 300px) { /* em 320 px, o valor ao lado do rótulo: o nome fica com a linha inteira */
+  .facts dt { grid-column: 1; }
+  .facts .fv { grid-area: 1 / 2; }
+  .facts dd:not(.fv) { grid-area: 2 / 1 / auto / -1; }
+}
 
 /* ---------- seções */
 /* 1.120.5 (o PADROES.md: cada seção principal é um cartão; a linha fina entre as entradas, sem a do fim): as seções do Agora */
@@ -777,7 +789,12 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .sec > .rows > li:last-child > .rrow, .sec > .ilist > li:last-child > .irow { border-bottom: 0; }
 .sec > .rows:has(+ .room-nova) > li:last-child > .rrow { border-bottom: 1px solid var(--line); }
 .sec .rrow, .sec .irow { padding-left: 0; padding-right: 0; column-gap: 12px; }
-.sec .rrow .mt { min-width: 48px; }
+/* 1.216.0 (a revisão da primeira versão: as barras começavam em pontos diferentes, conforme o tamanho do código): o código, o nome e
+   o valor nas mesmas colunas em todas as linhas */
+@supports (grid-template-columns: subgrid) {
+  .sec > .rows { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; }
+  .sec > .rows > li, .sec > .rows > li > .rrow { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+}
 @media (max-width: 420px) { .sec .rrow .rn small { display: none; } } /* no celular, o nome inteiro do cômodo (a parte dele já vem no %) */
 .sec-h h2 { flex: 1 1 auto; }
 @media (max-width: 380px) { .sec { padding: 18px 14px 4px; } }
@@ -791,7 +808,7 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .sec.dobra.fechada > :not(.sec-h) { display: none !important; }
 .sec.dobra.fechada > .sec-h { margin-bottom: 0; }
 .sec.dobra.fechada { padding-bottom: 20px; }
-/* 1.211.0 (o dono, com os prints da CronologIA: "Cards fora do tamanho padrão, revisar todos os apps, os cards devem ter uma altura padrão em TODOS os APPS"): fechado, todo cartão com título tem a mesma altura nos 8 apps, 78 px por dentro, com o título no meio */
+/* 1.211.0 (o dono, com os prints do CronologIA: "Cards fora do tamanho padrão, revisar todos os apps, os cards devem ter uma altura padrão em TODOS os APPS"): fechado, todo cartão com título tem a mesma altura nos 8 apps, 78 px por dentro, com o título no meio */
 .sec.dobra.fechada { padding-top: 0 !important; padding-bottom: 0 !important; }
 .sec.dobra.fechada > .sec-h { box-sizing: border-box; min-height: 78px; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 8px !important; padding-bottom: 8px !important; }
 .sec-ic { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--tag-soft); color: var(--tag-text); }
@@ -936,16 +953,6 @@ mark { background: var(--tag-soft); color: inherit; border-radius: 2px; padding:
 .strip .ph.add { display: grid; place-items: center; align-content: center; gap: 6px; background: transparent; border: 1.5px dashed var(--line-2); color: var(--muted); font-size: 14px; font-weight: 500; }
 @media (max-width: 560px) { .strip .ph { width: 120px; } }
 
-.filterbar { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
-.filterbar .search { position: relative; flex: 1; max-width: 360px; }
-.filterbar .search .ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-.filterbar .search .input { padding-left: 40px; height: 40px; }
-/* 1.67.0: Apps detectados › Buscar app, na largura do quadro, da altura dos outros campos */
-.filterbar.apps-busca { margin: 12px 0; }
-.filterbar.apps-busca .search { max-width: none; }
-.filterbar.apps-busca .search .input { height: var(--altura); width: 100%; }
-.apps-nada { margin: 8px 0 0; }
-
 .zone { margin-top: 30px; }
 .zone-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 6px 8px; }
 .zone-h h3 { margin: 0; font: 600 20px/1.2 var(--font-c); display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -1028,15 +1035,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .zone-h .zs b { color: var(--ink); font: 600 17px/1 var(--font-c); margin-left: 10px; }
 
 /* ---------- busca */
-.sbar { display: grid; gap: 0; padding: 14px 0 4px; } /* 1.109.0: o Filtros e o Agrupar por um embaixo do outro, sem vão */
-.sbar .q { margin-bottom: 12px; }
-/* 1.135.1: a busca e o Abrir tudo dos grupos na mesma linha */
-.sbar .busca-linha { margin: 0 0 12px; }
-.sbar .busca-linha > .q { flex: 1; min-width: 0; margin: 0; }
-.sbar .q { position: relative; }
-.sbar .q .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-.sbar .q .input { height: 52px; padding-left: 46px; padding-right: 44px; font-size: 18px; border-radius: var(--r); }
-.sbar .q .clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+.sbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 14px 0 4px; } /* 1.109.0: o Filtros e o Agrupar por um embaixo do outro, sem vão */
 /* 1.80.0: Buscar › Filtros: o título dos filtros (como nos outros apps), que fecha e abre num toque */
 .filtros-h { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 500; font-size: 15px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .filtros-h > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1057,9 +1056,9 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 @media (max-width: 384px) { .sfilters .select { padding-left: 8px; padding-right: 22px; background-position: right 4px center; background-size: 16px; } }
 .ssum { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0 8px; padding: 0 2px; color: var(--muted); font-size: 15px; }
 /* 1.109.0 (PADROES.md): a contagem (e a soma) à esquerda, o Selecionar à direita, na cor do app */
-.ssum .ssum-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ssum .ssum-n { min-width: 0; } /* 1.216.0: sem lugar, a soma desce inteira para a linha de baixo (o corte escondia o valor) */
 .ssum .sel-go { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; margin: -8px 0; padding: 0 2px; border: 0; background: none; color: var(--tag-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.ssum b { color: var(--ink); font: 600 19px/1 var(--font-c); }
+.ssum b { color: var(--ink); font: 600 19px/1 var(--font-c); white-space: nowrap; }
 /* 1.136.0 (o dono: "o fechar tudo e abrir tudo deve ficar do lado do selecionar"): na linha da contagem, colado à esquerda do Selecionar */
 .ssum > .dobrar-tudo { flex: none; margin: -8px 4px -8px auto; }
 /* Buscar › Selecionar: marcar vários e mudar o cômodo, a categoria ou a zona de uma vez */
@@ -1126,6 +1125,7 @@ button.irow { width: 100%; font: inherit; text-align: left; background: none; bo
 .empty { padding: 48px 20px; text-align: center; color: var(--muted); max-width: 500px; margin: 0 auto; }
 .empty h2 { margin: 12px 0 6px; color: var(--ink); font: 600 24px/1.2 var(--font-c); }
 .empty p { margin: 0 0 18px; }
+.empty h2 + .acts { margin-top: 18px; }
 /* 1.216.0 (a revisão da primeira versão: cada botão tinha uma largura): os botões de um vazio, do mesmo tamanho: no celular, um
    embaixo do outro, na largura toda; onde cabem dois, lado a lado */
 :is(.empty, .welcome, .home-primeiro) .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; }
@@ -1284,7 +1284,7 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 .phs .ph:hover .mkcover, .phs .ph:focus-within .mkcover { opacity: 1; }
 @media (pointer: coarse) { .phs .ph .mkcover { opacity: 1; } }
 .phs .ph.loading { display: grid; place-items: center; color: var(--muted); }
-.phs .ph .web { position: absolute; left: 5px; top: 5px; padding: 3px 7px; border-radius: 5px; background: rgba(18, 21, 24, 0.72); color: #fff; font: 600 11px/1 var(--font); }
+.phs .ph .web { position: absolute; left: 5px; top: 5px; padding: 3px 7px; border-radius: 5px; background: rgba(18, 21, 24, 0.72); color: #fff; font: 600 12px/1 var(--font); }
 
 /* buscar foto na internet */
 .wq { display: flex; gap: 8px; }
@@ -1423,6 +1423,7 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
    px embaixo dele) e as margens se juntam numa só */
 .apps-det .help { margin: 4px 0 12px; }
 .apps-det > .app-det-ia { display: flex; margin: 12px 0; }
+.apps-det > .busca-rapida { margin: 12px 0; }
 .app-det-l { list-style: none; margin: 0; padding: 0; }
 .app-det { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .app-det-t { display: grid; gap: 2px; min-width: 0; justify-items: start; }
@@ -1703,6 +1704,7 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--p
    outros apps, com o ícone da cor do app num quadrado ao lado do nome; o número embaixo, na largura do cartão */
 .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 22px 0 0; }
 @media (min-width: 700px) { .kpis { grid-template-columns: repeat(var(--k, 4), minmax(0, 1fr)); } }
+@media (max-width: 699px) { .kpis > .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; } } /* 1.216.0: o que sobra na última linha, na largura toda */
 .kpi { min-width: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 6px;
   align-content: start; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
 .kpi-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--tag-soft); color: var(--tag-text); }
@@ -1718,7 +1720,7 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--p
   .kpi .kpi-t { font-size: 13px; }
 }
 .kpi small { grid-column: 1 / -1; margin-top: -4px; color: var(--muted); font-size: 13px; }
-/* 1.172.0: o anel dos Remédios de hoje (o da CronologIA) num cartão que conta X de Y: à direita do número */
+/* 1.172.0: o anel dos Remédios de hoje (o do CronologIA) num cartão que conta X de Y: à direita do número */
 .anel { position: relative; width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; }
 .anel svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .anel circle { fill: none; stroke-width: 3.6; }
@@ -2004,7 +2006,7 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 .marca .nome i { font-style: normal; color: var(--tag-text); }
 .marca small { display: block; margin-top: 4px; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
 /* 1.172.0: o alto do relatório são os cartões do .kpis, quantos couberem na linha, na largura toda */
-@media (min-width: 700px) { .report .rtotal { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } }
+@media (min-width: 700px) { .report .rtotal { display: flex; flex-wrap: wrap; } .report .rtotal > .kpi { flex: 1 1 150px; } }
 .rtable { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
 .rtable th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; padding: 8px 8px; border-bottom: 1.5px solid var(--ink-2); }
 .rtable td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -2015,6 +2017,18 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 .rtable tfoot td { font-weight: 600; border-bottom: 0; border-top: 1.5px solid var(--ink-2); }
 .rtable .d { color: var(--muted); font-size: 13px; display: block; margin-top: 2px; }
 .rtable td { overflow-wrap: anywhere; }
+/* 1.216.0: as colunas no mesmo lugar em todos os cômodos, com a largura do <colgroup>: só a do Item estica (no relatório
+   estreito, cada tabela com as suas, e sem a coluna da foto na que não tem nenhuma) */
+.report { container: relatorio / inline-size; }
+@container relatorio (min-width: 620px) {
+  .rcols { table-layout: fixed; }
+  .rcols col.t { width: 60px; }
+  .rcols col.c { width: 88px; }
+  .rcols col.z { width: 20%; }
+  .rcols col.q { width: 64px; }
+  .rcols col.v { width: 128px; }
+}
+@container relatorio (max-width: 619.98px) { .rtable:not(:has(img)) .t { display: none; } .rtable .z { min-width: 84px; } }
 /* 1.216.0: no celular, cada item é um bloco: o código e o valor em cima, o nome na largura toda e, embaixo, a zona e a quantidade
    (a de um só não aparece). A linha dos nomes das colunas fica só para o leitor de tela */
 @media screen and (max-width: 480px) {
@@ -2025,7 +2039,8 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
   .rtable tbody { border-top: 1.5px solid var(--ink-2); }
   .rtable tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: baseline; padding: 10px 0; }
   .rtable tbody tr + tr { border-top: 1px solid var(--line); }
-  .rtable tbody tr:has(> .t) { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .rtable colgroup { display: none; }
+  .rtable:has(img) tbody tr { grid-template-columns: 44px minmax(0, 1fr) auto; }
   .rtable .t { grid-column: 1; grid-row: 1 / span 3; align-self: start; width: auto; }
   .rtable .c, .rtable .z { grid-column: -3 / -2; }
   .rtable .q, .rtable .v { grid-column: -2 / -1; }
@@ -2184,8 +2199,6 @@ dialog.camera::backdrop { background: #000; }
 .cam-flash { position: absolute; inset: 0; background: #fff; pointer-events: none; animation: camflash 0.35s ease-out both; }
 @keyframes camflash { from { opacity: 0.85; } to { opacity: 0; } }
 
-/* Bens (Mais > Bens): os grupos como as zonas de um cômodo */
-.bens .zone:first-of-type { margin-top: 18px; }
 /* o tipo de um bem (Imóvel, Veículo, Outro): três botões do mesmo tamanho */
 .seg.tipo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .seg.tipo button { height: 40px; padding: 0 6px; }
@@ -2196,7 +2209,7 @@ dialog.camera::backdrop { background: #000; }
 :root { --altura: 50px; }
 .btn:not(.icon), .btn.sm:not(.icon) { height: var(--altura); }
 @media (pointer: coarse) { .btn:not(.icon), .btn.sm:not(.icon) { height: var(--altura); } }
-.input, .select, .sfilters .select, .sbar .q .input, .homesearch .input { height: var(--altura); }
+.input, .select, .sfilters .select { height: var(--altura); }
 /* 1.53.0: a text of one line that can be long (the name, the note, the task, the hint for the AI) shows all of it, growing
    with the text; the corner makes it bigger (textareas.js), like the other apps of the family */
 textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh; padding: 12px; field-sizing: content; resize: vertical; display: block; line-height: 1.4; }
@@ -2243,7 +2256,7 @@ textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh;
 .sub-box.sensor-list { padding: 4px 14px; display: grid; }
 .sensor-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
 .sensor-row:first-child { border-top: 0; }
-.sensor-row code { font-size: 13px; padding: 1px 6px; border-radius: 6px; background: var(--bg); color: var(--text); overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+.sensor-row code { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
 
 /* 1.61.2: numa janela, os campos de escolhas fecham e abrem pelo título (a seta no fim); fechado, só o título */
 .field.dobravel > .lbl { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -2266,22 +2279,22 @@ textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh;
 .chip > .ic.sm + span { min-width: 0; }
 
 /* 1.78.0: Agora, com mais de um tipo ligado (itens da casa, bens, consumíveis): um quadro para cada, lado a lado, com a
-   contagem, o total e um toque para abrir a tela do tipo */
-.tipos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 28px; }
+   contagem, o total e um toque para abrir a tela do tipo. 1.216.0: as linhas dos três são as mesmas (o subgrid), para os números
+   ficarem alinhados quando um nome vai a duas linhas */
+.tipos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 10px; margin: 4px 0 14px; }
 .tipos.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-a.tipo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: start; min-width: 0; padding: 14px 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none; }
+a.tipo { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; grid-row: span 5; gap: 2px; align-content: start; min-width: 0; padding: 14px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none; }
 a.tipo:active { background: var(--surface-2); }
 a.tipo .sec-ic { width: 34px; height: 34px; border-radius: 10px; margin-bottom: 8px; }
 a.tipo b { font: 600 14px/1.25 var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 a.tipo .tn { font: 700 30px/1.05 var(--font-c); margin-top: 4px; }
 a.tipo .ts { color: var(--muted); font-size: 13px; line-height: 1.2; }
 a.tipo .tv { font: 600 15px/1.2 var(--font-c); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (min-width: 700px) { .tipos { gap: 14px; } a.tipo { padding: 18px 18px 16px; } a.tipo b { font-size: 16px; } a.tipo .tn { font-size: 36px; } }
-/* no celular, o nome um pouco menor e com menos margem, para "Itens da casa" caber com folga em qualquer fonte */
-@media (max-width: 480px) { a.tipo { padding: 14px 10px; } a.tipo b { font-size: 13px; } }
-/* no celular estreito, o nome do tipo pode ir para duas linhas (os três com a mesma altura, para os números ficarem alinhados) */
-@media (max-width: 380px) { .tipos { gap: 6px; } a.tipo { padding: 12px 8px; } a.tipo b { font-size: 13px; white-space: normal; min-height: 2.5em; overflow-wrap: anywhere; } a.tipo .ts { font-size: 12px; } a.tipo .tv { font-size: 13px; } }
-@media (max-width: 340px) { a.tipo { padding-inline: 5px; } a.tipo b, .home-resumo a.tipo b { font-size: 12px; } } /* 1.216.0: «Consumíveis» sem partir no meio */
+/* pela largura do Resumo (no computador ele divide a linha com a etiqueta): estreito, o nome um pouco menor e com menos margem, em
+   duas linhas se precisar, em vez de cortar («Itens da casa» cortava no GitHub, com a fonte de lá) */
+@container resumo (max-width: 400px) { a.tipo { padding-inline: 10px; } a.tipo b { font-size: 13px; white-space: normal; overflow-wrap: anywhere; } }
+@container resumo (max-width: 330px) { .tipos { column-gap: 6px; } a.tipo { padding: 12px 8px; } a.tipo .ts { font-size: 12px; } a.tipo .tv { font-size: 13px; } }
+@container resumo (max-width: 280px) { a.tipo { padding-inline: 5px; } a.tipo b { font-size: 12px; } } /* «Consumíveis» sem partir no meio */
 /* 1.85.0: Compras no EconomIA, na ficha do consumível: as linhas como as tarefas e os botões lado a lado, do mesmo tamanho */
 .cbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .cbtns:empty { display: none; }
@@ -2357,7 +2370,7 @@ h2 > .cnt, .sec-h h2 .cnt { margin-left: 6px; color: var(--muted); font-weight: 
 /* 1.178.0: as marcas e os produtos odiados (Mais › Amados e odiados › Odiados): o ícone no quadrado em vermelho claro, o
    nome e, embaixo, o porquê; a lixeira em vermelho. 1.186.0: os amados com o ícone na cor do Amei; o cartão vazio só com a
    frase, com o respiro do cartão fechado até a borda de baixo; a linha de um consumível com a mesma lixeira no fim */
-.ilist > li.od-li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 10px 2px 10px 0; border-bottom: 1px solid var(--line); }
+.ilist > li.od-li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 10px 6px 10px 0; border-bottom: 1px solid var(--line); }
 .od-li .od-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--danger-soft); color: var(--danger); }
 .od-li .od-b { min-width: 0; }
 .od-li .od-n { display: block; font-weight: 600; overflow-wrap: anywhere; }
@@ -2399,10 +2412,19 @@ h2 > .cnt, .sec-h h2 .cnt { margin-left: 6px; color: var(--muted); font-weight: 
 .busca-rapida { position: relative; display: flex; align-items: center; margin: 0 0 14px; }
 .busca-rapida > .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .busca-rapida .input { flex: 1; min-width: 0; padding-left: 42px; padding-right: 46px; }
-.busca-rapida .input::-webkit-search-cancel-button, .sbar .q .input::-webkit-search-cancel-button { display: none; } /* 1.148.0: o Buscar tem o X dele (o .clear) */
+.busca-rapida .input::-webkit-search-cancel-button { display: none; }
 .busca-rapida .busca-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .busca-rapida .busca-x[hidden], .busca-nada[hidden], #mp section.panel[hidden], .mem-lista > li[hidden] { display: none !important; }
-.busca-nada { margin: 0 0 14px; }
+/* 1.216.0 (a revisão final dos 8 apps): nada com o que a pessoa procurou, ou o que não carregou: a frase e, embaixo, o botão de
+   contorno, na largura toda (no computador, 280 px) */
+.busca-nada, .nao-veio { display: grid; gap: 8px; margin: 0 0 18px; }
+.busca-nada { color: var(--muted); }
+.busca-nada > p, .nao-veio > p { grid-column: 1 / -1; margin: 0 0 4px; }
+@media (min-width: 700px) { .busca-nada, .nao-veio { grid-template-columns: repeat(auto-fill, minmax(0, 280px)); } }
+:is(.panel, .dlg-b, .sub-box, li) .nao-veio { margin-bottom: 0; }
+.busca-nada:not([hidden]) + ul { display: none; }
+#results > .busca-nada { margin-top: 14px; }
+#zones > .busca-nada { margin-top: 8px; }
 .mem-campo + .sec-acao + .busca-rapida { margin-top: 14px; }
 .more-anchor + .busca-rapida, .more-anchor + .busca-linha { margin-top: 14px; }
 /* 1.134.0 (o dono, com o print das Categorias: "o buscar ficou muito colado com o título"): a busca que abre a tela, o mesmo vão */
@@ -2418,11 +2440,6 @@ dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px 
   dialog.modal.chat::backdrop { background: rgba(0, 0, 0, .12); backdrop-filter: none; }
 }
 
-/* 1.126.0 (o dono: "coloca o buscar dali lá em cima"): no cômodo, o Filtrar logo embaixo do cabeçalho, na largura toda */
-.rhead + .filterbar { margin: 0 0 14px; }
-.rhead + .filterbar .search { max-width: none; }
-.rhead + .filterbar .search .input { height: var(--altura); width: 100%; }
-
 /* PADROES.md (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO"): o Abrir tudo e o
    Fechar tudo (o dobrartudo.js, o mesmo em todos os apps), na cor do app, sem caixa, à direita */
 /* PADROES.md (o dono: "não deixa ele avulso, coloca uma linha e na direita coloca a opção"): sem a busca ao lado, o Abrir
@@ -2436,11 +2453,12 @@ dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px 
    no cabeçalho, antes do X, sem a linha fina; numa tela estreita, só o ícone */
 .dlg-h > .dobrar-tudo.dt-cab { flex: none; margin-left: auto; }
 @media (max-width: 420px) { .dlg-h > .dobrar-tudo.dt-cab .dt-l { display: none; } }
+@media (max-width: 340px) { .dlg-h h2 { font-size: 20px; } } /* 1.216.0: «Alterar 2 consumíveis» inteiro em 320 px */
 .dobrar-tudo { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--tag-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dobrar-tudo[hidden] { display: none; }
 /* PADROES.md (o dono: "Deixa o abrir e o fechar ao lado da busca"): o Abrir tudo e o Fechar tudo na linha da busca, à direita */
 .busca-linha { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
-.busca-linha > .busca-rapida { flex: 1; min-width: 0; margin: 0; }
+.busca-linha > .busca-rapida, .busca-linha > form { flex: 1; min-width: 0; }
 .busca-linha > .dobrar-tudo { flex: none; }
 .busca-linha input { text-overflow: ellipsis; }
 
@@ -2597,23 +2615,17 @@ html[data-janela] dialog::backdrop { background: transparent; }
 /* 1.148.0 (o dono: "O abrir tudo e fechar tudo deve ficar do lado do procurar e deve ter opção de retrair os cards e as
    infos de cima do card, pode ser um retrair só para os dois"): no Agora, a busca com o Abrir tudo e o Fechar tudo à
    direita; o Resumo junta os números de cima e os quadros dos tipos, num cartão que fecha pelo título */
-.hero-side > .home-busca { margin: 0; }
-.busca-linha > .homesearch, .busca-linha > form.q, .filterbar.busca-linha > .search { flex: 1 1 auto; min-width: 0; }
-.home-resumo { margin-top: 0; }
+.hero > .home-busca, .hero > .sec { margin: 0; }
+.home-resumo { container: resumo / inline-size; }
 .home-resumo > .facts { border-top: 0; }
 .home-resumo > .facts > div:last-child { border-bottom: 0; }
-.home-resumo > .tipos { margin: 4px 0 14px; }
-@media (min-width: 700px) { .home-resumo > .tipos { gap: 10px; } .home-resumo a.tipo { padding: 14px 12px; } .home-resumo a.tipo b { font-size: 14px; } .home-resumo a.tipo .tn { font-size: 30px; } }
-/* 1.157.2: no celular, dentro do Resumo (1.148.0) os quadros ficam mais estreitos; o nome vai a duas linhas em vez de cortar
-   («Itens da casa» cortava no GitHub, com a fonte de lá), e os números ficam alinhados */
-@media (max-width: 480px) { .home-resumo a.tipo b { white-space: normal; min-height: 2.5em; overflow-wrap: anywhere; } }
 
 /* 1.149.0 (o PADROES.md, «Espaçamentos»; o dono: "espaçamentos devem ter um padrão"): entre dois blocos de uma tela, 18 px
    (do título para o primeiro bloco, a busca, o cartão do Filtros e do Agrupar por, as abas, cada cartão); a linha sem
    cartão (a da contagem com o Selecionar, a do Abrir tudo sozinha), com 40 px e a 8 px do bloco de cima e do de baixo.
    O #view já tem 4 px em cima: o primeiro bloco fica com 14. */
-.busca-linha, .busca-rapida, .sbar .busca-linha, .sbar .q { margin-bottom: 18px; }
-.busca-linha > .busca-rapida, .sbar .busca-linha > .q { margin-bottom: 0; }
+.busca-linha, .busca-rapida { margin-bottom: 18px; }
+.busca-linha .busca-rapida { margin: 0; }
 .rooms-busca, .kpis, .mscreen > .panel:first-child { margin-top: 14px; }
 .tabs-wrap { margin: 18px 0 0; }
 .more-panel > .panel:first-child { margin-top: 18px; }
@@ -2631,13 +2643,11 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .mscreen > .dobrar-linha:first-child { margin-top: 4px; }
 .dobrar-linha + .more-anchor + .tabs-wrap { margin-top: 0; }
 .mscreen.pesq > .dobrar-linha:first-child { margin: 4px 0 8px; }
-.rhead + .filterbar { margin: 12px 0 18px; }
+.rhead + .busca-linha { margin-top: 12px; }
 .alto-lista + #zones > .ssum:first-child { margin-top: -10px; }
 .strip + #zones > .ssum:first-child { margin-top: -2px; }
 .ssum + .zone { margin-top: 0; }
 .zone + .zone { margin-top: 18px; }
-.hero { row-gap: 18px; }
-.hero-side { gap: 18px; }
 .menu-list { margin-top: 14px; }
 @media (min-width: 700px) { .view { padding-top: 4px; } }
 
@@ -2838,7 +2848,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 /* 1.172.2 (o dono, com o Cômodo e a Categoria da janela do item: "poderia ficar mais organizado, igual nos outros apps, cabe
    mais botoes numa mesma linha"; "no novo consumivel mesma coisa também"): no computador, as escolhas das janelas (o Cômodo,
    a Categoria, os Cômodos onde é usado, a Duração estimada e as do Alterar) com quantas colunas couberem, do mesmo tamanho,
-   como o .chip-row.grid do ResolvIA e da CronologIA; no celular, as duas colunas de sempre */
+   como o .chip-row.grid do ResolvIA e do CronologIA; no celular, as duas colunas de sempre */
 @media (min-width: 1000px) {
   .pick-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5em), 1fr)); }
   .chips.colunas { grid-template-columns: repeat(auto-fit, minmax(min(50% - 4px, 12.5em), 1fr)); } /* 1.215.0: num quadro estreito, as duas colunas do celular */

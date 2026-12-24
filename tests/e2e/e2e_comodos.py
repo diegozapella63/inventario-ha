@@ -103,7 +103,7 @@ async def body(r, p):
     r.check(await pg.locator(".strip .ph").count() >= 3, "fotos do cômodo no alto")
     # o Filtrar logo embaixo do cabeçalho, antes das fotos (1.126.0); o Editar cômodo saiu do alto (o lápis fica na lista)
     r.eq(await pg.locator('.rhead [data-act="room-edit"], .rhead-actions').count(), 0, "o cômodo sem o Editar cômodo no alto")
-    r.check(await pg.evaluate("(f => !!f && f.previousElementSibling.classList.contains('rhead'))(document.querySelector('#view .filterbar'))"), "1.126.0: o Filtrar logo embaixo do cabeçalho")
+    r.check(await pg.evaluate("(f => !!f && f.previousElementSibling.classList.contains('rhead'))(document.querySelector('#view .busca-linha'))"), "1.126.0: o Procurar logo embaixo do cabeçalho")
     await pg.fill('[data-input="room-filter"]', "tv")
     await pg.wait_for_timeout(300)
     names = await pg.evaluate("[...document.querySelectorAll('#view .irow .nm')].map(e => e.textContent)")

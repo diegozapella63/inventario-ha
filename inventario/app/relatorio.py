@@ -207,7 +207,7 @@ ICONES = {
 IC_NUMERO = {"Na casa": "wallet", "Patrimônio": "wallet", "Itens": "package", "Cômodos": "rooms", "Bens": "home", "Consumíveis": "drop"}
 IC_GRAFICO = {"Cômodos": "rooms", "Categorias": "grid", "Itens mais valiosos": "gem", "Bens": "home", "Consumíveis": "drop", "Onde está o valor": "wallet",
               "O que acaba e quando": "hourglass", "Garantias vencendo": "receipt",
-              "Valiosos sem foto": "image", "Depreciação dos bens": "clock"}
+              "Valiosos sem foto": "image", "Valor dos bens daqui a um ano": "clock"}
 
 
 def icone_de(titulo, mapa):

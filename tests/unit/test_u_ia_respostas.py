@@ -202,7 +202,7 @@ class JsonDaResposta(UnitBase):
 
     def test_aspas_tipograficas_no_lugar_das_aspas_sao_recusadas(self):
         raw = "{“items”: [{“name”: “Sofá”}]}"
-        e = self.assertApiError(502, S.extract_json, raw, msg_part="Não deu para entender")
+        e = self.assertApiError(502, S.extract_json, raw, msg_part="Não consegui entender")
         self.assertEqual(e.extra["raw"], raw, "a resposta vai junto para a tela mostrar")
 
     def test_resposta_vazia_e_recusada(self):
@@ -217,10 +217,10 @@ class JsonDaResposta(UnitBase):
         self.assertEqual(S.extract_json('{"items": [{"name": "A"}]} {"items": [{"name": "B"}]}'), {"items": [{"name": "A"}]})
 
     def test_virgula_sobrando_e_recusada(self):
-        self.assertApiError(502, S.extract_json, '{"items": [{"name": "A"},]}', msg_part="Não deu para entender")
+        self.assertApiError(502, S.extract_json, '{"items": [{"name": "A"},]}', msg_part="Não consegui entender")
 
     def test_json_cortado_no_meio_e_recusado(self):
-        e = self.assertApiError(502, S.extract_json, '{"items": [{"name": "Sofá", "details": "cin', msg_part="Não deu para entender")
+        e = self.assertApiError(502, S.extract_json, '{"items": [{"name": "Sofá", "details": "cin', msg_part="Não consegui entender")
         self.assertIn("Sofá", e.extra["raw"])
 
     def test_resposta_enorme_valida_com_texto_depois(self):
@@ -235,7 +235,7 @@ class JsonDaResposta(UnitBase):
         self.assertEqual(len(e.extra["raw"]), 2000)
 
     def test_resposta_enorme_quebrada_guarda_so_2000_caracteres(self):
-        e = self.assertApiError(502, S.extract_json, "{" + '"a": 1, ' * 1000, msg_part="Não deu para entender")
+        e = self.assertApiError(502, S.extract_json, "{" + '"a": 1, ' * 1000, msg_part="Não consegui entender")
         self.assertEqual(len(e.extra["raw"]), 2000)
 
     def test_json_que_nao_e_objeto_nem_lista_nao_vira_item(self):

@@ -26,11 +26,14 @@ class Tela11572(unittest.TestCase):
         self.assertNotIn(".report h1 {", self.css)
 
     def test_os_quadros_do_resumo_no_celular_quebram_o_nome(self):
-        m = re.search(r"@media \(max-width: 480px\) \{ \.home-resumo a\.tipo b \{ ([^}]*) \} \}", self.css)
-        self.assertTrue(m, "a regra dos quadros do Resumo no celular")
-        for parte in ("white-space: normal", "min-height: 2.5em", "overflow-wrap: anywhere"):
+        # 1.216.0: pela largura do Resumo (no computador ele também fica estreito, ao lado da etiqueta), e as linhas dos três
+        # quadros na mesma altura (o subgrid)
+        self.assertIn(".home-resumo { container: resumo / inline-size; }", self.css)
+        m = re.search(r"@container resumo \(max-width: 400px\) \{ a\.tipo \{[^}]*\} a\.tipo b \{ ([^}]*) \} \}", self.css)
+        self.assertTrue(m, "a regra dos quadros no Resumo estreito")
+        for parte in ("white-space: normal", "overflow-wrap: anywhere"):
             self.assertIn(parte, m.group(1))
-        self.assertGreater(m.start(), self.css.index(".home-resumo > .tipos {"), "depois das regras do Resumo")
+        self.assertRegex(self.css, r"a\.tipo \{[^}]*grid-template-rows: subgrid; grid-row: span 5;")
 
 
 if __name__ == "__main__":

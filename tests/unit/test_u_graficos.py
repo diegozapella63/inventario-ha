@@ -203,7 +203,7 @@ def ctx_cheio():
 class Pdf(unittest.TestCase):
     def test_o_pdf_com_os_graficos_novos(self):
         novos = G.para_pdf(ctx_cheio())
-        self.assertEqual([g["titulo"] for g in novos], ["O que acaba e quando", "Garantias vencendo", "Valiosos sem foto", "Depreciação dos bens"],
+        self.assertEqual([g["titulo"] for g in novos], ["O que acaba e quando", "Garantias vencendo", "Valiosos sem foto", "Valor dos bens daqui a um ano"],
                          "1.190.0: sem o Amados × odiados")
         self.assertEqual(novos[2]["linhas"][0], {"nome": "Notebook da Ana", "sub": "Sala", "v": 4200, "pv": ""})
         self.assertEqual(novos[0]["linhas"][0], {"nome": "Já acabou", "sub": "Pilhas", "v": 1})
@@ -221,7 +221,7 @@ class Pdf(unittest.TestCase):
             self.assertEqual(relatorio.partes(g, 300), [g], "um gráfico novo não se divide")
         raw = relatorio.gerar_pdf(d)
         txt = b"\n".join(zlib.decompress(m.group(1)) for m in re.finditer(rb"stream\n(.*?)\nendstream", raw, re.S))
-        for t in (b"O que acaba e quando", b"Garantias vencendo", b"Deprecia", b"hora de comprar de novo", b"com anexo", b"hoje",
+        for t in (b"O que acaba e quando", b"Garantias vencendo", b"Valor dos bens daqui a um ano", b"hora de comprar de novo", b"com anexo", b"hoje",
                   b"previs", b"Valiosos sem foto"):
             self.assertIn(t, txt, t)
         for t in (b"amado", b"odiado", b"sem nota", b"ou nota"):
@@ -411,7 +411,7 @@ class NoServidor(UnitBase):
         h = H()
         S.r_relatorio_pdf(h, {"fotos": ["0"]})
         txt = b"\n".join(zlib.decompress(m.group(1)) for m in re.finditer(rb"stream\n(.*?)\nendstream", h.body, re.S))
-        for t in (b"O que acaba e quando", b"Garantias vencendo", b"Deprecia"):
+        for t in (b"O que acaba e quando", b"Garantias vencendo", b"Valor dos bens daqui a um ano"):
             self.assertIn(t, txt, t)
 
 

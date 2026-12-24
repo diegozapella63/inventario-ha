@@ -107,7 +107,7 @@ async def body(r, p):
     await pg.wait_for_selector('[data-busca-nada="vendas"]:not([hidden])')
     await pg.fill("#busca-vendas", nome3)
     r.eq(await pg.evaluate("document.querySelectorAll('.vendas .ilist > li:not([hidden])').length"), 1, "1.123.0: só o que casa")
-    await pg.click('.vendas [data-act="busca-limpar"]')
+    await pg.click(".vendas .busca-rapida .busca-x")
     await r.open(pg, "#/buscar", ".sbar")
     await pg.fill('[data-input="search-q"]', "Sofá")
     await pg.wait_for_selector(".irow .venda-tag")

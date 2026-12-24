@@ -20,7 +20,7 @@ import graficos as G  # noqa: E402
 
 IDS = list(G.GRAF_CARTOES)
 NOMES = {"kpis": "Resumo", "acaba": "O que acaba e quando", "garantias": "Garantias vencendo", "valiosos": "Valiosos sem foto",
-         "deprec": "Depreciação dos bens", "time": "Patrimônio mês a mês", "valor": "Onde está o valor"}
+         "deprec": "Valor dos bens daqui a um ano", "time": "Patrimônio mês a mês", "valor": "Onde está o valor"}
 TELA = "[...document.querySelectorAll('.mscreen.charts section.panel')].map(s => s.id.slice(2))"
 LINHAS = "[...document.querySelectorAll('dialog[open] .ord-linha')].map(l => l.dataset.id)"
 # a tela por blocos: um mosaico (a lista dos cartões dele) ou um cartão na largura toda

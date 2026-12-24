@@ -64,10 +64,10 @@ async def body(r, p):
         Flimpa(); F('PUT', '^api/settings$', { __erro: 'Não salvou' }); res.push(await T.saveNews({ news_para: [] }, 'x'), ultimo());
         Flimpa(); F('PUT', '^api/settings$', { news_para: ['person.beto'] }); T.toggleNewsPessoa('person.nao-ha'); await dorme(100); res.push(ultimo());
         T.newsPeople = null; T.S.settings.news_every = 0; T.S.settings.news_aviso = false; T.S.settings.news_para = [];
-        Flimpa(); F('GET', '^api/news/people$', { __erro: 'x' }); await T.loadNewsTargets(); res.push(T.newsPeople.length); T.newsPeople = null;
+        Flimpa(); F('GET', '^api/news/people$', { __erro: 'x' }); await T.loadNewsTargets(); res.push(T.newsPeople);
         return res"""),
          [0, "", True, True, "Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).", "person.ana", "", True, True, "Nenhum celular ligado a você no Home Assistant.",
-          True, "", False, "Não salvou", "A pessoa recebe o aviso", 0],
+          True, "", False, "Não salvou", "A pessoa recebe o aviso", None],
          "o Quem recebe: procurando, ninguém, sem celular, ninguém escolhido; o Testar; o horário fora da lista; os erros")
 
     # -- os Apps detectados
@@ -87,9 +87,9 @@ async def body(r, p):
         T.newsOv = { apps: { lista: APPS, sensores: 1, celulares: ['Celular da Ana', 'Celular do Beto'] } };
         T.appsDetBusca = 'App Exemplo 3'; monta(); res.push(document.querySelector('#view .apps-inativos').open, sl().includes('Com o sensor'));
         T.appsDetBusca = 'App Exemplo 1'; monta(); res.push(document.querySelector('#view .apps-inativos').hidden);
-        T.appsDetBusca = 'zzz'; monta(); res.push(!document.querySelector('#view .apps-nada').hidden);
+        T.appsDetBusca = 'zzz'; monta(); res.push(!document.querySelector('#view [data-apps-nada]').hidden);
         T.appsDetBusca = 'App Exemplo 4'; T.filtraAppsDet(); res.push(document.querySelector('#view .apps-inativos').open);
-        T.appsDetBusca = 'zzz'; T.filtraAppsDet(); res.push(document.querySelector('#view .apps-inativos').hidden, !document.querySelector('#view .apps-nada').hidden);
+        T.appsDetBusca = 'zzz'; T.filtraAppsDet(); res.push(document.querySelector('#view .apps-inativos').hidden, !document.querySelector('#view [data-apps-nada]').hidden);
         T.appsDetBusca = ''; T.filtraAppsDet(); monta();
         res.push(sl().includes('pela IA'), sl().includes('novo'), sl().includes('a IA deixou de fora'));
         const det = document.querySelector('#view .apps-det'); det.open = true; await dorme(30); res.push(T.appsDetAberto);
@@ -115,12 +115,12 @@ async def body(r, p):
         T.newsOv = { apps: { lista: APPS } }; t.dataset.pkg = APPS[2].pacote; t.checked = true;
         F('PUT', '^api/news/app$', { __erro: 'Não mudou o app' }); await T.considerarApp(t); res.push(ultimo());
         F('PUT', '^api/news/app$', { apps: { lista: APPS } }); t.checked = false; await T.considerarApp(t); res.push(ultimo());
-        Flimpa(); T.newsOv = null; F('GET', '^api/news$', { __erro: 'x' }); await T.loadAppsDet(); res.push(T.newsOv.apps.sensores);
+        Flimpa(); T.newsOv = null; F('GET', '^api/news$', { __erro: 'x' }); await T.loadAppsDet(); res.push(document.querySelector('#view [data-slot="apps-det"]').textContent.trim(), T.newsOv);
         const na = T.S.settings.news_apps; T.S.settings.news_apps = false; await T.loadAppsDet(); T.S.settings.news_apps = na;
         Flimpa(); document.querySelectorAll('#view [data-slot="apps-det"]').forEach((x) => x.remove());
         return res"""),
          [True, "Não renomeou", "Renomeado: Banco Exemplo", "Renomeado: Outro Nome", False, "Não apagou o app", "App Exemplo 1 apagado", False,
-          "Não mudou o app", "App Exemplo 3: deixado de fora", 0],
+          "Não mudou o app", "App Exemplo 3: deixado de fora", "xTentar de novo", None],
          "Renomear (o mesmo nome, o erro, renomeado), Apagar (Cancelar, erro, apagado), a chave e o erro ao carregar")
     r.eq(await js("""Flimpa(); const res = []; T.newsOv = { apps: { lista: [], sensores: 1 } };
         T.openAppsFinder(); await dorme(80); const d = topo(), ler = () => d.querySelector('[data-af-act="ler"]');
@@ -194,7 +194,7 @@ async def body(r, p):
         F('POST', '^api/memoria-ia$', { lista: [] }); await T.memoriaAcao({ acao: 'nova', texto: 'x' }, 'Lembrado'); res.push(ultimo());
         Flimpa(); F('GET', '^api/memoria-ia$', { __erro: 'x' }); F('GET', '^api/ai/usage$', { __erro: 'Sem uso' });
         T.renderView(false); await T.loadDataPanels(); await dorme(100);
-        res.push(slot('memoria-ia').includes('Não consegui ler'), slot('usage').includes('Sem uso'));
+        res.push(slot('memoria-ia').includes('xTentar de novo'), slot('usage').includes('Sem uso'));
         Flimpa(); F('GET', '^api/backups$', { __erro: 'Sem backups' }); location.hash = '#/config/dados'; await dorme(300); await T.loadDataPanels(); await dorme(50);
         res.push(slot('backups').includes('Sem backups'));
         F('GET', '^api/backups$', { available: false }); await T.loadDataPanels(); await dorme(50); res.push(slot('backups').includes('Confira se há espaço livre'));
@@ -216,7 +216,7 @@ async def body(r, p):
         Flimpa(); await T.aiStatus(true); return res"""),
          ["O app não consegue falar com o Home Assistant. Reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.", "Nenhuma integração de IA encontrada no Home Assistant.",
           "A IA escolhida não aceita fotos. Escolha outra para ler fotos.", "As IAs configuradas não aceitam fotos.",
-          "Não deu para consultar o Home Assistant.", "Caiu", "Na prévia, a leitura é simulada.", "Usando IA A.",
+          "Não consegui consultar o Home Assistant.", "Caiu", "Na prévia, a leitura é simulada.", "Usando IA A.",
           "Usando a IA preferida do Home Assistant. A escolhida saiu do Home Assistant.", True, True, True, True, "error", False, "Sem resposta", False, True, True],
          "aiReasonText de cada jeito, o cartão da IA (prévia, só assistentes, não lê fotos) e o needAi")
 
@@ -226,7 +226,7 @@ async def body(r, p):
         try { await T.uploadPhoto(new File(['x'], 'a.heic', { type: 'image/heic' })); } catch (e) { res.push(e.message.slice(0, 12)); }
         try { await T.uploadPhoto(new File(['x'], 'a.png', { type: 'image/png' })); } catch (e) { res.push(e.message.slice(0, 12)); }
         try { await T.uploadPhoto(null); } catch (e) { res.push(e.message.slice(0, 20)); }
-        return res"""), ["Escolha uma foto em ", "Foto em HEIC", "Não deu para", "Escolha uma foto em "],
+        return res"""), ["Escolha uma foto em ", "Foto em HEIC", "Não consegui", "Escolha uma foto em "],
          "uploadPhoto: não é imagem, HEIC, imagem que não abre e sem arquivo")
 
     await ctx.close()

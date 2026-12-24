@@ -496,6 +496,13 @@ function recusar(campo, win = window) {
   const setRev = (rev) => { if (rev) S.rev = rev; };
 
   // ------------------------------------------------------------------ API
+  /* 1.216.0 (a revisão final dos 8 apps): o que houve e o que fazer, com as mesmas palavras em todos. Onde a tela não
+     carregou, só o começo (o curto), com o Tentar de novo embaixo (o naoVeio); na volta, ela carrega sozinha (o conferirVolta) */
+  const FORA_DO_AR = { rede: ["Sem conexão com o Home Assistant.", "Tente de novo."], app: ["O InventarIA não respondeu.", "Espere um pouco e tente de novo."] };
+  const foraDoAr = (k, status) => Object.assign(new Error(FORA_DO_AR[k].join(" ")), { status, semRede: true, curto: FORA_DO_AR[k][0] });
+  const naoVeio = (e, attr = 'data-act="de-novo"') => `<div class="nao-veio" role="status"${e.semRede ? " data-volta" : ""}><p class="muted">${esc(e.curto || e.message)}</p><button type="button" class="btn" ${attr}>${ic("refresh")}Tentar de novo</button></div>`;
+  const deNovo = (b) => { b.disabled = true; b.innerHTML = `<span class="spin"></span>Carregando`; };
+  const naoCarregou = (e, ...quais) => quais.forEach((k) => $$(`#view [data-slot="${k}"]`).forEach((el) => { el.innerHTML = naoVeio(e); }));
   const API = {
     async req(method, path, body) {
       if (window.INV_BACKEND) return window.INV_BACKEND(method, path, body);
@@ -507,14 +514,14 @@ function recusar(campo, win = window) {
           body: body !== undefined ? JSON.stringify(body) : undefined,
         });
       } catch {
-        throw Object.assign(new Error("Sem conexão com o Home Assistant. Confira a rede e tente de novo."), { status: 0 });
+        throw foraDoAr("rede", 0);
       }
       let data = null;
       if ((res.headers.get("content-type") || "").includes("json")) { try { data = await res.json(); } catch { data = null; } }
       if (!res.ok) {
+        if (!(data && data.error) && [502, 503, 504].includes(res.status)) throw foraDoAr("app", res.status); // o app reiniciando
         const msg = data?.error || (res.status === 401 || res.status === 403
-          ? "A sessão do Home Assistant expirou. Recarregue a página."
-          : res.status === 502 || res.status === 503 ? "O app está reiniciando. Tente de novo em alguns segundos." : `Erro ${res.status} no servidor.`);
+          ? "A sessão do Home Assistant expirou. Recarregue a página." : `Erro ${res.status} no servidor.`);
         throw Object.assign(new Error(msg), { status: res.status, data });
       }
       if (data && data.tirei) toast(data.tirei, { ms: 7000 }); // 1.216.0: «Tirei o IMEI do nome.», venha de que tela vier
@@ -604,7 +611,10 @@ function recusar(campo, win = window) {
   const ICONE_CAMPO = [[/^Fotos/, "image"], [/^Nome|^Tarefa|^Título/, "edit"], [/^Detalhes|^Observa/, "report"], [/^Tipo|^Categoria/, "grid"],
     [/^Cômodo|^Onde/, "rooms"], [/^Zona/, "pin"], [/^Quantidade/, "layers"], [/^Duração/, "clock"], [/^Valor|^Preço/, "wallet"], [/^Código/, "tag"], [/^Lista/, "checks"],
     [/^Prazo|^Data|^Quando|^Garantia/, "calendar"], [/^Hor/, "clock"], [/^Cor/, "palette"], [/^Mensagem|^Texto/, "chat"], [/^Link|^Endereço|^Página/, "external"],
-    [/^Quem|^Pessoa/, "user"], [/^Ícone/, "spark"], [/^Opções/, "toggle"]];
+    [/^Quem|^Pessoa/, "user"], [/^Ícone/, "spark"], [/^Opções/, "toggle"],
+    // 1.216.0 (a revisão da primeira versão): o lápis é só de um nome; cada campo, com o ícone do assunto dele
+    [/^Quanto\b|^Unidade/, "clock"], [/^No lugar/, "swap"], [/^Conta|^Lançar/, "wallet"], [/^Cartão|^Parcelas/, "receipt"], [/^Percentual/, "sliders"],
+    [/^À venda|^Marca|^Modelo/, "tag"], [/^Gosto/, "heart"], [/^Por quê|^O que é|^Descrição/, "report"], [/^Tabela FIPE/, "car"], [/^Dica/, "spark"], [/^Legenda/, "image"]];
   const iconeCampo = (t) => (ICONE_CAMPO.find(([re]) => re.test(t)) || [0, "edit"])[1];
   // 1.215.0 (o dono: "os nomes principais de algo nunca podem ser retraidos, pois eles são o minimo básico, revisar em todos os
   // APPS"): o nome do que se cria ou se edita fica fora das três regras de baixo, mesmo com escolhas ou um texto longo no campo
@@ -1177,7 +1187,7 @@ function recusar(campo, win = window) {
     // 1.128.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): cada link leva o
     // data-caminho do abanova.js (a rota sem o #), que abre a tela no painel do Home Assistant numa aba nova
     el.innerHTML = `
-      <a class="brand" href="#/" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${BRAND}<span class="brand-name">InventarIA</span></a>
+      <a class="brand" href="#/" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${BRAND}<span class="brand-name">Inventar<span>IA</span></span></a>
       <nav class="nav" aria-label="Seções">
         <a href="#/"${cr("home")}>${ic("clock")}Agora</a>
         <a href="#/buscar"${cr("search")}>${ic("search")}Buscar<kbd>/</kbd></a>
@@ -1188,9 +1198,9 @@ function recusar(campo, win = window) {
       </nav>
       ${itensOn() ? `<div class="side-h"><h2>Cômodos</h2><span>${int(D.rooms.length)}</span></div>` : ""}
       ${itensOn() ? `<label class="side-busca">${ic("search", "sm")}<input type="search" id="side-busca" placeholder="Procurar" aria-label="Procurar cômodo" autocomplete="off" enterkeyhint="search" value="${esc(SIDE_Q)}"></label>` : ""}
-      <div class="side-rooms"${itensOn() ? "" : " hidden"}>
-        <p class="side-vazio" hidden>Nenhum cômodo com isso.</p>
-        ${D.rooms.map((r) => `<a class="side-room" href="#/c/${encodeURIComponent(r.id)}" data-busca="${esc(dobra(`${r.name} ${r.code} ${D.items.filter((it) => it.room === r.id).map((it) => it.name).join(" ")}`))}"${cur.name === "room" && cur.id === r.id ? ' aria-current="page"' : ""}>
+      <div class="side-rooms" data-resultados${itensOn() ? "" : " hidden"}>
+        <p class="side-vazio" hidden>${BUSCA_NADA}</p>
+        ${D.rooms.map((r) => `<a class="side-room" data-resultado href="#/c/${encodeURIComponent(r.id)}" data-busca="${esc(dobra(`${r.name} ${r.code} ${D.items.filter((it) => it.room === r.id).map((it) => it.name).join(" ")}`))}"${cur.name === "room" && cur.id === r.id ? ' aria-current="page"' : ""}>
           <span class="mt soft">${esc(r.code)}</span><span class="rn">${pontoRoom(r.id)}${esc(r.name)}</span><span class="rv">${numTxt(Math.round(D.roomTotals.get(r.id) || 0))}</span></a>`).join("")}
         <button type="button" class="side-room" data-act="room-new">${ic("plus", "sm")}<span class="rn">Novo cômodo</span></button>
       </div>
@@ -1377,7 +1387,7 @@ function recusar(campo, win = window) {
       }
     } catch (e) {
       console.error(e);
-      html = `<div class="empty"><h2>Algo deu errado nesta tela</h2><p>${esc(e.message)}</p><div class="acts"><a class="btn" href="#/">${ic("home")}Voltar ao início</a></div></div>`;
+      html = `<div class="empty"><h2>Algo deu errado nesta tela</h2><p>Recarregue a página para tentar de novo.</p><div class="acts"><a class="btn" href="#/">${ic("home")}Voltar ao início</a></div></div>`;
     }
     view.innerHTML = html;
     rendered = key;
@@ -1509,7 +1519,7 @@ function recusar(campo, win = window) {
     if (pick !== null) return `<li><button type="button" class="irow selr" data-act="sel-toggle" data-id="${esc(it.id)}" aria-pressed="${pick === true}"${pick === "off" ? " disabled" : ""}>${head}${iv}</button></li>`;
     const href = `#/i/${encodeURIComponent(it.id)}`;
     const bt = (act, icone, txt, cls = "") => `<button type="button" class="ia-b${cls}" data-act="${act}" data-id="${esc(it.id)}" aria-label="${esc(txt)}" title="${esc(txt)}">${ic(icone)}<span class="ia-t">${esc(txt)}</span></button>`;
-    // 1.172.0 (o dono, com o print das Rotinas da CronologIA: "adicionar lá no canto direito um botão para abrir a edição";
+    // 1.172.0 (o dono, com o print das Rotinas do CronologIA: "adicionar lá no canto direito um botão para abrir a edição";
     // "mesma coisa na aba itens, na aba buscar, na aba bens, e consumíveis"): o lápis no fim da linha abre o Editar do item
     const lapis = editar ? bt("item-edit", "edit", `Editar ${it.name}`, " ia-edit so-ic") : "";
     // 1.169.0: o carrinho diz se está na lista (e o toque tira); 1.215.0: sozinho na linha, no cartão Consumíveis acabando
@@ -1556,7 +1566,7 @@ function recusar(campo, win = window) {
 // "faltou uns icones nesses cards de resumo, de todos os apps"): o cartão de um número do resumo, com o ícone ao lado do nome
 const kpiN = (...valores) => `--n:${Math.max(7, ...valores.map((v) => [...String(v)].length))}`; // 1.216.0: as letras do número mais comprido do quadro
 const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div class="kpi${cls ? ` ${cls}` : ""}${roda ? " com-anel" : ""}"><span class="kpi-ic" aria-hidden="true">${ic(icone)}</span><span class="kpi-t">${nome}</span><b>${valor}</b>${roda}${sub ? `<small>${sub}</small>` : ""}</div>`;
-  // 1.172.0 (o dono, com a Rotina da casa da CronologIA: "deixa aquela mesma vibe ali do 3/5 do remédios… isso vale para
+  // 1.172.0 (o dono, com a Rotina da casa do CronologIA: "deixa aquela mesma vibe ali do 3/5 do remédios… isso vale para
   // todos esses cards que tem quantidade X de X"): o anel dos Remédios de hoje, com «feitos/total» no meio (verde com todos)
   const anel = (feitos, total, tom = "") => {
     const c = 2 * Math.PI * 15, v = total ? Math.min(1, feitos / total) : 1, rot = `${int(feitos)}/${int(total)}`;
@@ -1583,20 +1593,22 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <div class="sec-h"><h2>${secIc("alert")}Os dados não abriram</h2></div>
       <p class="lead">${S.naoAbriu ? NAO_ABRIU : `O arquivo dos dados estragou. Voltei à versão de ${esc(shortDateTime(S.voltou).replace(" às", ","))}. O que mudou depois dela se perdeu.`}</p>
       ${S.naoAbriu ? `<div class="sec-acao"><button type="button" class="btn" data-act="backups">${ic("archive-restore")}Ver backups</button></div>`
-        : `<div class="sec-acao dois"><button type="button" class="btn" data-act="dados-entendi">${ic("check")}Entendi</button>
-        <button type="button" class="btn" data-act="versions">${ic("archive-restore")}Ver versões</button></div>`}
+        : `<div class="sec-acao dois"><button type="button" class="btn" data-act="versions">${ic("archive-restore")}Ver versões</button>
+        <button type="button" class="btn" data-act="dados-entendi">${ic("check")}Entendi</button></div>`}
     </section>`;
   }
   async function dadosEntendi() {
     try { await API.post("api/dados/entendi"); S.voltou = ""; renderView(false); }
     catch (e) { fail(e); }
   }
+  // o fio da etiqueta: vai do alto até o furo (a metade da altura dela), seja qual for a altura (1.216.0)
+  const FIO = `<svg class="string" viewBox="0 0 120 132" preserveAspectRatio="none" aria-hidden="true"><path d="M36 132 C 35 104, 28 50, 25 0"/></svg>`;
   function viewHome() {
     if (itensOn() && !D.rooms.length) {
       return `${avisoDados()}<section class="hero welcome">
         <div class="tagwrap">
           <div class="tagswing">
-            <svg class="string" viewBox="0 0 120 140" aria-hidden="true"><path d="M36 132 C 35 104, 28 50, 25 0"/></svg>
+            ${FIO}
             <div class="tag" role="img" aria-label="Bem-vindo ao InventarIA">
               <div class="tag-body"><p class="tag-label">Bem-vindo ao</p><p class="tag-value">InventarIA</p><p class="tag-sub">Cômodos, itens, fotos e valores</p></div>
             </div>
@@ -1634,24 +1646,23 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="hero">
       <div class="tagwrap">
         <div class="tagswing">
-          <svg class="string" viewBox="0 0 120 140" aria-hidden="true"><path d="M36 132 C 35 104, 28 50, 25 0"/></svg>
+          ${FIO}
           <div class="tag" role="img" aria-label="Patrimônio: ${esc(money(D.total))} em ${esc(plural(D.pat.length, "item", "itens"))}">
             <div class="tag-body">
               <p class="tag-label">${deprecOn() ? "Patrimônio hoje" : "Patrimônio"}</p>
-              <p class="tag-value"><span class="cur">R$</span>${numTxt(Math.round(D.total))}</p>
+              <p class="tag-value" style="--n:${numTxt(Math.round(D.total)).length}"><span class="cur">R$</span>${numTxt(Math.round(D.total))}</p>
               <p class="tag-sub">${conta}</p>
             </div>
           </div>
         </div>
       </div>
-      <div class="hero-side">
       ${/* 1.148.0 (o dono: "O abrir tudo e fechar tudo deve ficar do lado do procurar e deve ter opção de retrair os cards e as
         infos de cima do card, pode ser um retrair só para os dois"): a busca com o Abrir tudo e o Fechar tudo à direita, e
-        os números de cima (Mais valioso…) com os quadros dos tipos num cartão só, o Resumo, que fecha pelo título */ ""}
+        os números de cima (Mais valioso…) com os quadros dos tipos num cartão só, o Resumo, que fecha pelo título.
+        1.216.0 (a revisão final dos 8 apps): no computador, a busca numa linha inteira em cima; embaixo, a etiqueta e o Resumo
+        lado a lado, com a mesma altura (no celular, a etiqueta, a busca e o Resumo, como antes) */ ""}
       <div class="busca-linha home-busca">
-      <form class="homesearch" data-form="homesearch" role="search">
-        ${ic("search")}<input class="input" type="search" name="q" data-input="home-q" placeholder="Procurar" aria-label="Procurar entre ${esc(plural(n, "item", "itens"))}" autocomplete="off" enterkeyhint="search"><kbd>/</kbd>
-      </form>
+      <form data-form="homesearch" role="search">${procurar(`name="q" data-input="home-q"`, `Procurar entre ${plural(n, "item", "itens")}`)}</form>
       <button type="button" class="dobrar-tudo" data-cabecas="section.sec[id] > .sec-h h2" data-escopo="#view" data-min="1" hidden></button>
       </div>
       ${n ? "" : (() => { const c = primeiroItem(); return `<section class="sec home-primeiro"><div class="sec-h"><h2>${secIc(c.icone)}Cadastre o primeiro ${c.nome}</h2></div>
@@ -1666,7 +1677,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       </dl>
       ${tiles}
       </section>` : ""}
-      </div>
     </section>
     ${cartoesAgora({ cons: acabandoCard(), notas: notasCard(), novas: novasCard(), comodos: itensOn() ? `<section class="sec" id="home-comodos">
       <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
@@ -1877,9 +1887,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     ${/* 1.138.0 (o dono: "agrupar por coloca abaixo do filtrar neste comodo"; "criar opção abrir e fechar tudo nesta tela"):
       a busca, com o Abrir tudo e o Fechar tudo dos grupos à direita (sem a busca, no fim da linha fina), e logo embaixo o
       Agrupar por (o «O alto das listas» do PADROES.md); as fotos do cômodo vêm depois */ ""}
-    ${list.length > 6 ? `<div class="filterbar busca-linha"><label class="search">${ic("search")}<span class="sr">Procurar neste cômodo</span>
-      <input class="input" type="search" data-input="room-filter" data-room="${esc(id)}" placeholder="Procurar" aria-label="Procurar neste cômodo" value="${esc(roomFilter[id] || "")}" autocomplete="off"></label>${dobrarGrupos("#zones")}</div>`
-      : ""}
+    ${list.length > 6 ? `<div class="busca-linha">${procurar(`data-input="room-filter" data-room="${esc(id)}"`, "Procurar neste cômodo", roomFilter[id])}${dobrarGrupos("#zones")}</div>` : ""}
     ${list.length ? agruparHtml("comodo-agrupar", comodoOpcoes(), comodoComo(), "comodo-agrupar") : ""}
     <div class="strip" role="list" aria-label="Fotos do cômodo">
       ${photos.map((p, i) => {
@@ -1899,7 +1907,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }
     const toks = tokens(roomFilter[id] || "");
     const list = toks.length ? all.filter((it) => matches(it, toks)) : all;
-    if (!list.length) return `<div class="empty"><h2>Nada com “${esc(roomFilter[id])}”</h2></div>`;
+    if (!list.length) return buscaNada("room-filter");
     // 1.109.0 (o dono: "cadê a opção de agrupar?", no cômodo): Agrupar por Zona (com as zonas ligadas), Categoria ou Nenhum;
     // cada grupo com o ícone, o nome, quantos e o valor, que fecha pelo nome (o aparelho lembra)
     // 1.138.0: o Agrupar por saiu daqui para logo embaixo da busca (viewRoom), antes das fotos do cômodo
@@ -1942,7 +1950,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <p>${BENS_FRASE}</p><div class="acts">${add}</div></div></div>`;
     }
     // 1.151.0: o Agrupar por, com o Tipo (de início), a Garantia (com a garantia ligada) e o Nenhum por último
-    const opcoes = [["tipo", "Tipo", "gem"], ...(garOn() ? [["garantia", "Garantia", "calendar"]] : []), ["", "Nenhum", "sort"]];
+    const opcoes = [["tipo", "Tipo", "layers"], ...(garOn() ? [["garantia", "Garantia", "calendar"]] : []), ["", "Nenhum", "sort"]];
     const pedido = LS.get("bens-agrupar", "tipo"), como = opcoes.some(([k]) => k === pedido) ? pedido : "tipo";
     const porValor = (a, b) => vl(b) - vl(a);
     const porGar = (a, b) => String(a.warranty || "9").localeCompare(String(b.warranty || "9")) || porValor(a, b);
@@ -1963,12 +1971,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === D.bensItems.length ? "Nenhum" : "Todos"}</button></div>`
       : `<div class="ssum"><span class="ssum-n">${plural(D.bensItems.length, "bem", "bens")} · <b>${moneyR(D.bensTotal)}</b></span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     return `<div class="mscreen bens">
-      ${campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.", dobrarGrupos(".mscreen.bens"))}
+      ${campoBusca("bens", "Procurar bem", dobrarGrupos(".mscreen.bens"))}
       ${agruparHtml("bens-agrupar", opcoes, como, "bens-agrupar")}
       ${topo}
       ${como ? cheios.map(([name, its, cls]) => grupoHtml("bens-fechados", name, name, como === "garantia" ? "calendar" : { "Imóveis": "home", "Veículos": "car" }[name] || "gem",
         `${plural(its.length, "bem", "bens")}<b>${moneyR(its.reduce((t, i) => t + vl(i), 0))}</b>`, linhas(its), cls || "")).join("")
-        : grupoHtml("bens-fechados", "-", "Bens", "gem", `${plural(D.bensItems.length, "bem", "bens")}<b>${moneyR(D.bensItems.reduce((t, i) => t + vl(i), 0))}</b>`, linhas(D.bensItems.toSorted(porValor)))}
+        : grupoHtml("bens-fechados", "-", "Bens", "home", `${plural(D.bensItems.length, "bem", "bens")}<b>${moneyR(D.bensItems.reduce((t, i) => t + vl(i), 0))}</b>`, linhas(D.bensItems.toSorted(porValor)))}
       ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "bem", "bens")}` : "Alterar"}</button></div>` : ""}
     </div>`;
   }
@@ -1990,7 +1998,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const dobrarGrupos = (escopo) => `<button type="button" class="dobrar-tudo" data-cabecas="section.zone > .zone-h" data-escopo="${escopo}" data-min="1" hidden></button>`;
   function grupoHtml(ls, key, name, icone, conta, corpo, cls = "", cor = "") { // cor: a da categoria do grupo
     const shut = new Set(LS.get(ls, [])).has(key);
-    return `<section class="zone dobra-z${shut ? " fechada" : ""}${cls ? ` ${cls}` : ""}" data-zk="${esc(key)}" data-ls="${ls}">
+    return `<section class="zone dobra-z${shut ? " fechada" : ""}${cls ? ` ${cls}` : ""}" data-zk="${esc(key)}" data-ls="${ls}" data-resultados>
         <button type="button" class="zone-h" tabindex="-1" data-act="grupo-dobra" aria-expanded="${!shut}"><h3><span class="zone-ic"${cor ? ` data-accent="${esc(cor)}"` : ""} aria-hidden="true">${ic(icone)}</span>${esc(name)}</h3><span class="zs">${conta}</span>${ic("chev", "sm seta")}</button>
         ${corpo}</section>`;
   }
@@ -2224,13 +2232,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ${anxOn() ? `<button type="button" class="btn sm" data-act="vendido-anexos" data-id="${esc(v.id)}">${ic("clip", "sm")}Anexos${(v.anexos || []).length ? ` (${int(v.anexos.length)})` : ""}</button>` : ""}
         <button type="button" class="btn sm danger" data-act="vendido-apagar" data-id="${esc(v.id)}">${ic("trash", "sm")}Apagar</button></div></li>`;
     return `<div class="mscreen vendas">
-      ${campoBusca("vendas", "Procurar item", "Nenhum item com esse nome.", dobrarGrupos(".mscreen.vendas"))}
+      ${campoBusca("vendas", "Procurar item", dobrarGrupos(".mscreen.vendas"))}
       ${its.length ? `${agruparHtml("vendas-agrupar", [["comodo", "Cômodo", "rooms"], ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]], como, "vendas-agrupar")}
         ${sel ? `<div class="ssum sel"><button type="button" class="btn ghost icon sm" data-act="sel-end" aria-label="Cancelar seleção">${ic("close")}</button>
           <span class="sel-n">${ns ? plural(ns, "selecionado", "selecionados") : "Selecionar"}</span>
           <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${ns && ns === its.length ? "Nenhum" : "Todos"}</button></div>`
-        : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · ${esc(money(pedido))}` : ""}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
-        ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : como === "comodo" ? corRoom(ls[0].room) : ""); }).join("") : grupoHtml("vendas-fechados", "-", "À venda", "tag", plural(its.length, "item", "itens"), lista(its))}
+        : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · <b>${esc(money(pedido))}</b>` : ""}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
+        ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, isBens(ls[0].room) ? "home" : como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : como === "comodo" ? corRoom(ls[0].room) : ""); }).join("") : grupoHtml("vendas-fechados", "-", "À venda", "tag", plural(its.length, "item", "itens"), lista(its))}
         ${sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-tirar-venda"${ns ? "" : " disabled"}>${ic("close")}Tirar da venda</button><button type="button" class="btn primary" data-act="sel-change"${ns ? "" : " disabled"}>${ic("edit")}${ns ? `Alterar ${plural(ns, "item", "itens")}` : "Alterar"}</button></div>` : ""}`
         : `<p class="muted vendas-nada">Nada à venda agora.</p>`}
       ${vendidos.length ? `<details class="news-out vendidos"${document.querySelector(".vendidos[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Vendidos (${int(vendidos.length)})</summary>
@@ -2247,22 +2255,20 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const entry = openDialog({
       cls: "modal", label: "Pôr à venda",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", "Pôr à venda")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b"><div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" data-vq autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="Procurar item">
-          <button type="button" class="busca-x" data-vq-x aria-label="Limpar a busca" hidden>${ic("close", "sm")}</button></div>
-          <p class="muted busca-nada" data-vq-nada hidden>Nenhum item com esse nome.</p>
+        <div class="dlg-b">${procurar('data-vq data-input="venda-q"', "Procurar item")}
+          ${buscaNada("venda-q", " data-vq-nada hidden")}
           <ul class="nlist venda-esc" data-resultados>${its.map((it) => `<li data-t="${esc(dobra(`${it.name} ${onde(it)}`))}"><button type="button" class="nrow" data-vid="${esc(it.id)}"><span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(onde(it))}</span></span>${ic("chev", "sm")}</button></li>`).join("")}</ul></div></div>`,
     });
-    const dlg = entry.dlg, inp = $("[data-vq]", dlg), x = $("[data-vq-x]", dlg), nada = $("[data-vq-nada]", dlg);
+    const dlg = entry.dlg, inp = $("[data-vq]", dlg), nada = $("[data-vq-nada]", dlg);
     const filtra = () => {
       const q = dobra(inp.value);
       let algum = false;
       $$(".venda-esc > li", dlg).forEach((li) => { const v = !q || li.dataset.t.includes(q); li.hidden = !v; if (v) algum = true; });
-      x.hidden = !inp.value; nada.hidden = algum;
+      nada.hidden = algum;
     };
     inp.addEventListener("input", filtra);
     dlg.addEventListener("click", (e) => {
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
-      if (e.target.closest("[data-vq-x]")) { inp.value = ""; filtra(); return; }
       const b = e.target.closest("[data-vid]"), it = b && D.itemById.get(b.dataset.vid);
       if (it) finalizeThen(entry, () => openVendaPor(it));
     });
@@ -2336,7 +2342,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         if (my !== mercGen) return;
         if (st.stage === "busy") { mercTimer = setTimeout(poll, 1000); return; }
         API.del(`api/mercado/${mercJob}`).catch(() => {}); mercJob = null;
-        if (st.stage === "error") { mercSlot.innerHTML = `<p class="formerr">${esc(st.msg || "Não deu para pesquisar.")}</p><div class="sec-acao"><button type="button" class="btn" data-vp-buscar>${ic("search")}Buscar preço de mercado</button></div>`; return; }
+        if (st.stage === "error") { mercSlot.innerHTML = `<p class="formerr">${esc(st.msg || "Não consegui pesquisar.")}</p><div class="sec-acao"><button type="button" class="btn" data-vp-buscar>${ic("search")}Buscar preço de mercado</button></div>`; return; }
         pintaVpMerc(st.mercado || {});
       };
       poll();
@@ -2513,10 +2519,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const marcas = marcasCartoes(v === "odiei" ? odiados : amados, v);
     return `<div class="mscreen amados">
       <div class="more-anchor" aria-hidden="true"></div>
-      ${campoBusca("amados", "Procurar", "Nenhum com esse nome.", dobrarGrupos(".mscreen.amados"))}
+      ${campoBusca("amados", "Procurar", dobrarGrupos(".mscreen.amados"))}
       <div class="tabs-wrap"><div class="more-tabs amados-abas" role="tablist" aria-label="Gostos">${abas}</div></div>
       <div class="more-panel" id="am-painel" role="tabpanel" aria-labelledby="am-${v}">
-      ${lista.length ? `<div class="ssum"><span class="ssum-n">${plural(lista.length, "consumível", "consumíveis")}</span></div>`
+      ${/* 1.216.0: a conta da aba (com as marcas e os produtos); a de cada tipo, no cartão dele */ n(v) ? `<div class="ssum"><span class="ssum-n">${v === "odiei" ? plural(n(v), "odiado", "odiados") : plural(n(v), "amado", "amados")}</span></div>`
         // 1.195.0: só mostra frase de vazio quando não há consumível nem marca/produto na aba
         : (!marcas ? `<div class="ssum am-nada"><span class="ssum-n">${v === "amei" ? "Nenhum item amado ainda." : "Nenhum item odiado."}</span></div>` : "")}
       ${groups.map(([key, name, its]) => grupoHtml("amados-fechados", key, name, "drop", plural(its.length, "consumível", "consumíveis"),
@@ -3299,9 +3305,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && n === lista.length ? "Nenhum" : "Todos"}</button></div>`
       : `<div class="ssum"><span class="ssum-n">${plural(lista.length, "consumível", "consumíveis")}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
     return `<div class="mscreen cons">
-      ${campoBusca("cons", "Procurar consumível", "Nenhum consumível com esse nome.", dobrarGrupos(".mscreen.cons"))}
+      ${campoBusca("cons", "Procurar consumível", dobrarGrupos(".mscreen.cons"))}
       <div class="alto-lista">${consFiltrosHtml(filtro)}${agruparHtml("cons-agrupar", opcoes, como, "cons-agrupar", true)}</div>
-      ${lista.length ? topo : `<p class="empty-line" data-slot="cons-nada">${filtro === "amei" ? "Nenhum consumível amado em uso. Os arquivados ficam em Mais › Amados." : filtro === "odiei" ? "Nenhum consumível odiado em uso." : "Nenhum consumível vence nesse período."}</p>`}
+      ${lista.length ? topo : `<p class="empty-line" data-slot="cons-nada">${filtro === "amei" ? "Nenhum consumível amado em uso. Os arquivados ficam em Mais › Gostos." : filtro === "odiei" ? "Nenhum consumível odiado em uso." : "Nenhum consumível vence nesse período."}</p>`}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
         `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : como === "comodo" ? corRoom(key.slice(2)) : "")).join("")}
       ${sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-arquivar"${n ? "" : " disabled"}>${ic("archive")}Arquivar</button><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "consumível", "consumíveis")}` : "Alterar"}</button></div>` : arquivadosHtml()}
@@ -3358,9 +3364,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function gruposDaBusca(q, list) {
     const como = buscaComo(q), tipo = tipoDaBusca(q);
     let ordem;
-    if (como === "comodo") ordem = [...D.rooms.map((r) => [`r:${r.id}`, r.name, "rooms"]), ["a:bens", "Bens", "home"], ["a:cons", "Consumíveis", "drop"], ["r:", "Sem cômodo", "drop"]];
+    if (como === "comodo") ordem = [...D.rooms.map((r) => [`r:${r.id}`, r.name, "rooms"]), ["a:bens", "Bens", "home"], ["a:cons", "Consumíveis", "drop"], ["r:", "Sem cômodo", "rooms"]];
     else if (como === "cat") ordem = tipoCons(tipo) ? CCATS.map(([k, v]) => [k, v, "drop"]) : CATS.map(([k, v]) => [k, v, "grid"]);
-    else ordem = tipos().filter(([k]) => k).map(([k, v]) => [k, v, { casa: "rooms", imoveis: "home", veiculos: "car", outros: "gem", consumiveis: "drop" }[k] || "tag"]);
+    else ordem = tipos().filter(([k]) => k).map(([k, v]) => [k, v, { casa: "package", imoveis: "home", veiculos: "car", outros: "gem", consumiveis: "drop" }[k] || "tag"]);
     const by = new Map(ordem.map(([k]) => [k, []]));
     const por = (it) => {
       if (como === "cat") return [isCons(it.room) ? (CCAT[it.cat] ? it.cat : "c-outros") : CAT[it.cat] ? it.cat : "outros"];
@@ -3381,10 +3387,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `
     <section class="sbar">
       <div class="busca-linha">
-      <form class="q" data-form="search" role="search">${ic("search")}
-        <input class="input" type="search" name="q" data-input="search-q" value="${esc(q.q || "")}" placeholder="Procurar" aria-label="${zonesOn() ? "Procurar por nome, marca, detalhe ou zona" : "Procurar por nome, marca ou detalhe"}" autocomplete="off" enterkeyhint="search">
-        <button type="button" class="btn ghost icon sm clear" data-act="search-clear" aria-label="Limpar busca"${q.q ? "" : " hidden"}>${ic("close", "sm")}</button>
-      </form>
+      <form data-form="search" role="search">${procurar(`name="q" data-input="search-q"`, zonesOn() ? "Procurar por nome, marca, detalhe ou zona" : "Procurar por nome, marca ou detalhe", q.q)}</form>
       ${dobrarGrupos("#results")}
       </div>
       <div class="alto-lista">
@@ -3407,7 +3410,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
      aqui sem as cores"): cada opção com o ícone dela (o tipo, o cômodo, a ordem; o «Todos» com o de todos) e cada categoria
      com o pontinho na cor dela e, marcada, o fundo e a borda na cor dela (como no Cadastro); o resto na cor do app */
   const SF_OP_IC = {
-    "search-tipo": { "": "layers", casa: "rooms", imoveis: "home", veiculos: "car", outros: "gem", consumiveis: "drop", arquivados: "archive" },
+    "search-tipo": { "": "layers", casa: "package", imoveis: "home", veiculos: "car", outros: "gem", consumiveis: "drop", arquivados: "archive" },
     "search-room": { "": "layers" },
     "search-cat": { "": "layers" },
   };
@@ -3521,10 +3524,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const { list, toks } = searchItems(q);
     const sum = list.reduce((s, i) => s + vl(i), 0);
     if (!list.length) {
-      const filtered = q.room || q.cat;
-      return `<div class="empty">${emptyMark()}<h2>${q.q ? `Nada encontrado para “${esc(q.q)}”` : "Nenhum item com esses filtros"}</h2>
-        <p>${filtered ? "Tente limpar os filtros de cômodo e categoria." : "Tente outra palavra, como a marca ou o tipo do objeto."}</p>
-        ${filtered ? `<div class="acts"><button class="btn" data-act="search-reset">${ic("close")}Limpar filtros</button></div>` : ""}</div>`;
+      const semFiltros = q.room || q.cat || (q.tipo && !itens) ? `<button type="button" class="btn" data-act="search-reset">${ic("sliders")}Limpar filtros</button>` : "";
+      return q.q ? buscaNada("search-q", "", semFiltros) : `<div class="empty">${emptyMark()}<h2>Nenhum item com esses filtros</h2>${semFiltros ? `<div class="acts">${semFiltros}</div>` : ""}</div>`;
     }
     const shown = list; // 1.109.0 (o dono: "ódio mortal pelo mostrar mais 120… buscar tudo por padrão"): tudo, sem botão
     RESTO = [];
@@ -3823,8 +3824,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     $$('#view [data-act="busca-ordem"]').forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === ord)));
     const ordVal = $("#view .ordenar .agrupar-val");
     if (ordVal) ordVal.textContent = `· ${ordNome(ord)}`;
-    const clear = $('#view [data-act="search-clear"]');
-    if (clear) clear.hidden = !base.q.q;
   }
 
   // -- relatório: o padrão dos relatórios dos apps (o do ResolvIA e do GerencIA): o cabeçalho (a faixa na cor do app, o
@@ -3865,10 +3864,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // sem os consumíveis, o Mostrar fotos fica à vista, com a escolha guardada, só de leitura (`leitura`: o porquê no title)
     const swBtn = (cls, inp, icon, label, on, leitura = "") => `<label class="btn rep-sw ${cls}${leitura ? " so-leitura" : ""}"${leitura ? ` aria-disabled="true" title="${esc(leitura)}"` : ""}>${ic(icon, "sm")}<span class="rep-sw-l">${label}</span><span class="switch"><input type="checkbox" role="switch" switch data-input="${inp}"${on ? " checked" : ""}${leitura ? " disabled" : ""}><span class="track"></span></span></label>`;
     const nTools = 3 + (nc ? 1 : 0);
-    // 1.216.0: a coluna da foto só na tabela que tem alguma; as classes das colunas são do bloco do celular (style.css)
+    // 1.216.0: a coluna da foto só quando algum item tem uma; as classes das colunas são do bloco do celular (style.css) e dão
+    // a largura de cada uma, a mesma em todos os cômodos (o cols)
     const fotoDe = (it) => (withPhotos && it.photos && it.photos[0]) || "", thFoto = `<th class="t"><span class="sr">Foto</span></th>`;
     const tdFoto = (it) => `<td class="t">${fotoDe(it) ? `<img src="${esc(src(fotoDe(it)))}" alt="" width="44" height="44" loading="lazy" decoding="async">` : ""}</td>`;
     const tdNome = (it) => `<td class="c">${esc(tagOf(it))}</td><td class="n">${esc(it.name)}${it.details ? `<span class="d">${esc(snippet(it.details, 140))}</span>` : ""}${fotoDe(it) && (it.photoSrc || {})[fotoDe(it)] ? `<span class="d">Foto ilustrativa, de ${esc(siteOf(it.photoSrc[fotoDe(it)]))}</span>` : ""}</td>`;
+    const cf = D.pat.some(fotoDe), cols = (zona) => `<colgroup>${cf ? '<col class="t">' : ""}<col class="c"><col>${zona ? '<col class="z">' : ""}<col class="q"><col class="v"></colgroup>`;
     const semFotos = withItems || withCons ? "" : nc ? "Ligue o Mostrar itens ou o Mostrar consumíveis para escolher." : "Ligue o Mostrar itens para escolher.";
     return `
     <div class="rep-tools no-print" style="--n:${nTools}">
@@ -3893,13 +3894,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${partes ? `<section class="rep-g rep-valor" id="rg-valor"><h2>${secIc("wallet")}Onde está o valor</h2><div class="valor-partes">${partes}</div></section>` : ""}
       ${[...D.rooms, ...(nb ? [D.bens] : [])].filter((r) => withItems && (D.byRoom.get(r.id) || []).length).map((r) => {
         const its = D.byRoom.get(r.id) || [];
-        const bens = r === D.bens, zc = zonesOn() && !bens, cf = its.some(fotoDe);
+        const bens = r === D.bens, zc = zonesOn() && !bens;
         return `<section class="rep-room${bens ? " rep-bens" : ""}"><h2><span class="mt">${esc(r.code)}</span>${esc(r.name)}</h2>
           <p class="rs">${bens ? `${plural(its.length, "bem", "bens")} fora de casa` : plural(its.length, "item", "itens")}, ${money(D.roomTotals.get(r.id) || 0)}</p>
-          <table class="rtable"><thead><tr>${cf ? thFoto : ""}<th>Código</th><th>Item</th>${zc ? "<th>Zona</th>" : ""}<th class="r">Qtd.</th><th class="r">Valor</th></tr></thead><tbody>
+          <table class="rtable rcols">${cols(zc)}<thead><tr>${cf ? thFoto : ""}<th>Código</th><th>Item</th>${zc ? "<th>Zona</th>" : ""}<th class="r">Qtd.</th><th class="r">Valor</th></tr></thead><tbody>
           ${its.map((it) => `<tr>${cf ? tdFoto(it) : ""}${tdNome(it)}${zc ? `<td class="z">${esc(it.zone || "")}</td>` : ""}
             <td class="r q${qtyClean(it.qty) === "1" ? " um" : ""}">${esc(qtyClean(it.qty))}</td><td class="r v">${money(vl(it))}</td></tr>`).join("")}
-          </tbody><tfoot><tr>${cf ? "<td></td>" : ""}<td colspan="${zc ? 4 : 3}">${bens ? "Total dos bens" : "Subtotal"}</td><td class="r">${money(D.roomTotals.get(r.id) || 0)}</td></tr></tfoot></table></section>`;
+          </tbody><tfoot><tr>${cf ? '<td class="t"></td>' : ""}<td colspan="${zc ? 4 : 3}">${bens ? "Total dos bens" : "Subtotal"}</td><td class="r">${money(D.roomTotals.get(r.id) || 0)}</td></tr></tfoot></table></section>`;
       }).join("")}
       ${withCons ? (() => {
         const cr = D.cons || { code: "CON", name: "Consumíveis" };
@@ -3909,7 +3910,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <table class="rtable"><thead><tr>${cf ? thFoto : ""}<th>Código</th><th>Consumível</th><th>Categoria</th><th class="r">Duração</th></tr></thead><tbody>
           ${its.map((it) => `<tr>${cf ? tdFoto(it) : ""}${tdNome(it)}
             <td class="z">${esc(CCAT[it.cat] || "Outros")}</td><td class="r v">${durNum(it.dur) ? `${esc(durText(it.dur))}${durAte(it) ? `<span class="d">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span>` : ""}` : "–"}</td></tr>`).join("")}
-          </tbody><tfoot><tr>${cf ? "<td></td>" : ""}<td colspan="3">Total dos consumíveis</td><td class="r">${plural(its.length, "consumível", "consumíveis")}</td></tr></tfoot></table></section>`;
+          </tbody><tfoot><tr>${cf ? '<td class="t"></td>' : ""}<td colspan="3">Total dos consumíveis</td><td class="r">${plural(its.length, "consumível", "consumíveis")}</td></tr></tfoot></table></section>`;
       })() : ""}
       ${D.pat.length || nc ? "" : `<p class="muted">Nenhum item cadastrado.</p>`}
       ${MARCA}
@@ -3941,8 +3942,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <span class="ra"><button type="button" class="btn sm icon" data-act="room-edit" data-room="${id}" aria-label="Editar cômodo" title="Editar cômodo">${ic("edit", "sm")}</button>${last > 0 ? alca("comodo", r.name) : ""}</span></div></li>`;
     }).join("");
     return `
-    <div class="rooms-busca">${campoBusca("comodos", "Procurar cômodo", "Nenhum cômodo com esse nome.")}</div>
-    <section class="zone"><ul class="ilist rooms">${rows}</ul></section>`;
+    <div class="rooms-busca">${campoBusca("comodos", "Procurar cômodo")}</div>
+    <section class="zone"><ul class="ilist rooms" data-resultados>${rows}</ul></section>`;
   }
 
   // -- dados e ajustes
@@ -4119,7 +4120,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         : [caros.length === 1 ? `O item de ${RS}1 mil ou mais tem foto.` : `Os ${plural(caros.length, "item", "itens")} de ${RS}1 mil ou mais têm foto.`, "bom"];
     return { linhas, total: caros.length, frase, sinal };
   }
-  // Depreciação dos bens (com o Valor de hoje): o valor dos bens de 11 meses atrás a daqui a 12 (o 12º ponto é hoje); um bem
+  // Valor dos bens daqui a um ano (a Depreciação dos bens até a 1.215.0; com o Valor de hoje): o valor dos bens de 11 meses atrás a daqui a 12 (o 12º ponto é hoje); um bem
   // conta do dia do valor dele
   function deprecData() {
     if (!deprecOn() || !bensOn()) return null;
@@ -4159,7 +4160,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         sub: D.roomById.get(it.room)?.name || "", v: val, share: "" })), false, undefined, true)
         + (v.linhas.length > 10 ? cap(`E mais ${plural(v.linhas.length - 10, "item", "itens")}.`) : "") : "" });
     const dp = deprecData();
-    if (dp) out.push({ id: "deprec", icon: "clock", title: "Depreciação dos bens", d: dp,
+    if (dp) out.push({ id: "deprec", icon: "clock", title: "Valor dos bens daqui a um ano", d: dp,
       body: `<div class="area" data-slot="area" data-serie="deprec" role="img" aria-label="${esc(`Valor dos bens mês a mês, de ${dp.serie[0].label} a ${dp.serie[23].label}, com a previsão a partir de ${dp.serie[12].label}: de ${moneyR(dp.serie[0].v)} a ${moneyR(dp.serie[23].v)}`)}"></div>
       ${tabela ? `<details class="area-tab"><summary>${ic("chev", "sm")}${oti("calendar")}Ver mês a mês</summary>
         <table><thead><tr><th>Mês</th><th>Valor dos bens</th></tr></thead><tbody>
@@ -4284,7 +4285,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }).catch(() => { /* sem os números, sem o cartão */ }).finally(() => { usoGrafPedido = false; usoGrafEm = Date.now(); });
   }
   const GRAF_CARTOES = [["kpis", "gauge", "Resumo"], ["acaba", "hourglass", "O que acaba e quando"], ["garantias", "receipt", "Garantias vencendo"],
-    ["valiosos", "image", "Valiosos sem foto"], ["deprec", "clock", "Depreciação dos bens"],
+    ["valiosos", "image", "Valiosos sem foto"], ["deprec", "clock", "Valor dos bens daqui a um ano"],
     ["time", "history", "Patrimônio mês a mês"], ["valor", "wallet", "Onde está o valor"],
     ["cotas", "gauge", "Cotas das integrações"], ["uso_ia", "spark", "Uso da IA"]];
   const GRAF_IDS = GRAF_CARTOES.map((x) => x[0]);
@@ -4494,20 +4495,23 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const BUSCA = {};
   const dobra = (t) => String(t == null ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   const temBusca = (k) => !!dobra(BUSCA[k]);
+  /* 1.216.0 (a revisão final dos 8 apps; o PADROES.md, «Toda busca é igual»): um desenho só para a busca de toda tela e janela (a
+     lupa dentro, só «Procurar» escrito e o X, com algo no campo) e uma frase só quando nada casa, com o Limpar embaixo. O X e o
+     Limpar (o busca-x) esvaziam o campo como quem apaga: o input dele refaz a lista */
+  const BUSCA_NADA = "Nada com esse nome. Tente outra palavra.";
+  const procurar = (campo, rot, v = "") => `<div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" ${campo} autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="${esc(rot)}" value="${esc(v)}">
+      <button type="button" class="busca-x" data-act="busca-x" aria-label="Limpar a busca"${v ? "" : " hidden"}>${ic("close", "sm")}</button></div>`;
+  const buscaNada = (campo, attr = "", mais = "") => `<div class="busca-nada" role="status"${attr}><p>${BUSCA_NADA}</p><button type="button" class="btn" data-act="busca-x" data-campo="${campo}">${ic("close")}Limpar</button>${mais}</div>`;
   /** 1.130.0 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo */
-  function campoBusca(k, ph, vazio, lado = "") {
-    const v = BUSCA[k] || "";
-    const campo = `<div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" id="busca-${k}" data-input="busca-${k}" data-busca="${k}" autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="${esc(ph)}" value="${esc(v)}">
-      <button type="button" class="busca-x" data-act="busca-limpar" data-k="${k}" aria-label="Limpar a busca"${v ? "" : " hidden"}>${ic("close", "sm")}</button></div>`;
+  function campoBusca(k, ph, lado = "") {
+    const campo = procurar(`id="busca-${k}" data-input="busca-${k}" data-busca="${k}"`, ph, BUSCA[k]);
     return `${lado ? `<div class="busca-linha">${campo}${lado}</div>` : campo}
-      <p class="muted busca-nada" data-busca-nada="${k}" hidden>${esc(vazio)}</p>`;
+      ${buscaNada(`busca-${k}`, ` data-busca-nada="${k}" hidden`)}`;
   }
   /** Esconde o que não casa (sem desenhar de novo: o teclado não fecha). Configurações: os cartões; Memória: as frases. */
   function aplicarBuscas() {
     for (const inp of $$("#view input[data-busca]")) {
       const k = inp.dataset.busca, q = dobra(BUSCA[k]);
-      const x = inp.parentNode.querySelector(".busca-x");
-      if (x) x.hidden = !BUSCA[k];
       // 1.123.0 (o dono: "Campo para pesquisar categorias"): em Categorias, as linhas das duas listas; procurando, a lista
       // fechada abre e a que não tem nenhuma some (o campo vazio volta como estava)
       if (k === "cats") {
@@ -4604,10 +4608,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const bodies = { dados: () => moreNaoAbriu() + moreExport() + moreData(), integracoes: moreIntegrations, aparencia: moreLook, opcoes: moreOptions };
     // 1.121.0: com algo escrito no campo, os cartões de todas as abas, um embaixo do outro, sem as abas
     if (temBusca("config") || CFG_TODAS) return `<div class="more-anchor" aria-hidden="true"></div>
-    ${campoBusca("config", "Procurar", "Nenhuma configuração com isso.", DOBRAR_CONFIG)}
+    ${campoBusca("config", "Procurar", DOBRAR_CONFIG)}
     <div class="more-panel config-tudo cfg-pares" id="mp">${ALL_TABS.map(([k]) => bodies[k]()).join("")}</div>`;
     return `<div class="more-anchor" aria-hidden="true"></div>
-    ${campoBusca("config", "Procurar", "Nenhuma configuração com isso.", DOBRAR_CONFIG)}
+    ${campoBusca("config", "Procurar", DOBRAR_CONFIG)}
     <div class="tabs-wrap"><div class="more-tabs" role="tablist" aria-label="Seções de Configurações">
       ${moreTabs().map(([k, l, i]) => `<button type="button" role="tab" id="mt-${k}" aria-controls="mp" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-act="more-tab" data-tab="${k}">${ic(i, "sm")}<span>${l}</span></button>`).join("")}
     </div><span class="tabs-fim esq" aria-hidden="true">${ic("back", "sm")}</span><span class="tabs-fim dir" aria-hidden="true">${ic("chev", "sm")}</span></div>
@@ -4627,7 +4631,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <ul class="opts">
         <li><div class="ot"><b>${oti("grid")}Planilha (CSV)</b><span>Abre no Excel e no Google Planilhas.</span></div><div class="oa"><button class="btn" data-act="export" data-kind="csv"${nao}>${ic("download")}Baixar CSV</button></div></li>
         <li><div class="ot"><b>${oti("report")}Dados completos (JSON)</b><span>Todos os campos.</span></div><div class="oa"><button class="btn" data-act="export" data-kind="json"${nao}>${ic("download")}Baixar JSON</button></div></li>
-        <li><div class="ot"><b>${oti("archive")}Tudo com fotos (ZIP)</b><span>JSON, CSV e fotos.</span></div><div class="oa"><button class="btn" data-act="export" data-kind="zip"${nao}>${ic("download")}Baixar ZIP</button></div></li>
+        <li><div class="ot"><b>${oti("archive")}Tudo com fotos (ZIP)</b><span>JSON, CSV e fotos. As chaves das Integrações não vão junto.</span></div><div class="oa"><button class="btn" data-act="export" data-kind="zip"${nao}>${ic("download")}Baixar ZIP</button></div></li>
       </ul>
     </section>`;
   }
@@ -4649,7 +4653,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // o Procurar no alto, com o Abrir tudo ao lado; com algo escrito, os cartões de todas as abas, sem as abas (como nas
     // Configurações)
     const dobrar = `<button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo="#pp"${T.length > 1 ? " data-todas" : ""} hidden></button>`;
-    const busca = campoBusca("pesq", "Procurar nas pesquisas", "Nenhuma pesquisa com isso.", dobrar);
+    const busca = campoBusca("pesq", "Procurar nas pesquisas", dobrar);
     // 1.154.0 (o dono: "ele não está buscando todas as abas… só trás da aba focada"): procurando, só as listas de todas as
     // abas (pesqListas: sem os cartões de conferir e de limpar), e o aplicarBuscas deixa em cada uma só as linhas que casam
     if (temBusca("pesq")) return `<div class="mscreen pesq">${busca}<div class="more-panel pesq-tudo" id="pp" aria-label="Pesquisas da IA">${pesqListas(T)}</div></div>`;
@@ -4838,7 +4842,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   async function loadNews() {
     const desde = Date.now();
     try { poeNews(await API.get("api/news"), desde); }
-    catch (e) { const sl = $('#view [data-slot="news-list"]'); if (sl) sl.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    catch (e) { naoCarregou(e, "news-list", "news-apps", "news-pc"); return; }
     renderNews();
     if (newsOv.job && !newsJob) { newsJob = newsOv.job.id; pollNewsAll(); }
   }
@@ -4922,9 +4926,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // os deixados de fora no fim, recolhidos (o padrão dos apps para o que fica de fora): abertos, ficam abertos
     // enquanto a tela está aberta (conferir um por um não fecha a lista); ao voltar à tela, recolhidos de novo
     const wasOpen = !!$(".news-out[open]", ls);
-    ls.innerHTML = `${chosen.length ? `<ul class="nlist">${chosen.map(newsRow).join("")}</ul>`
+    ls.innerHTML = `${chosen.length ? `<ul class="nlist" data-resultados>${chosen.map(newsRow).join("")}</ul>`
         : `<p class="muted">${ov.pendentes ? "Toque em Os que faltam: a IA escolhe os equipamentos." : "Nenhum item em Eletrônicos."}</p>`}
-      ${out.length ? `<details class="news-out"${wasOpen ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Deixados de fora pela IA (${int(out.length)})</summary><ul class="nlist">${out.map(newsRow).join("")}</ul></details>` : ""}`;
+      ${out.length ? `<details class="news-out"${wasOpen ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Deixados de fora pela IA (${int(out.length)})</summary><ul class="nlist" data-resultados>${out.map(newsRow).join("")}</ul></details>` : ""}`;
     aplicarBuscas();
     if (!newsJob) renderNewsJob(null);
   }
@@ -4949,7 +4953,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       sl.innerHTML = `<p class="muted">${A.sensores ? APPS_NENHUM : APPS_SEM_SENSOR}</p>${pcBotoes(true)}`;
       return;
     }
-    sl.innerHTML = `${chosen.length ? `<ul class="nlist">${chosen.map(appRow).join("")}</ul>` : ""}
+    sl.innerHTML = `${chosen.length ? `<ul class="nlist" data-resultados>${chosen.map(appRow).join("")}</ul>` : ""}
       ${novos ? `<p class="muted">${chosen.length ? `${plural(novos, "app novo entra", "apps novos entram")} na próxima conferência.` : "Toque em Os que faltam: a IA escolhe os apps."}</p>` : ""}
       ${!chosen.length && !novos ? `<p class="muted">Nenhum app acompanhado. Ligue os apps em Configurações › Opções › Apps detectados.</p>` : ""}${pcBotoes(true)}`;
     aplicarBuscas();
@@ -4969,7 +4973,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!sl || !newsOv || !newsOv.pc) return;
     const sortA = (x, y) => newsRank(x.res) - newsRank(y.res) || newsNew(y.res) - newsNew(x.res) || newsCount(y.res) - newsCount(x.res) || x.nome.localeCompare(y.nome, "pt-BR");
     const L = pcLista().toSorted(sortA);
-    sl.innerHTML = `${L.length ? `<ul class="nlist">${L.map(appRow).join("")}</ul>` : `<p class="muted">${PC_NENHUM}</p>`}${pcBotoes()}`;
+    sl.innerHTML = `${L.length ? `<ul class="nlist" data-resultados>${L.map(appRow).join("")}</ul>` : `<p class="muted">${PC_NENHUM}</p>`}${pcBotoes()}`;
     aplicarBuscas();
   }
   // o app de uma das duas listas, pelo pacote (no computador, pc.<nome>)
@@ -5021,7 +5025,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   async function loadRecAll() {
     if (!aiOn()) return;
     try { recOv = await API.get("api/recursos/todos"); }
-    catch (e) { const sl = $('#view [data-slot="rec-list"]'); if (sl) sl.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    catch (e) { naoCarregou(e, "rec-list"); return; }
     renderRecAll();
     if (recOv.job && !newsJob && $('#view [data-slot="news-job"]')) { newsJob = recOv.job.id; newsSo = recOv.job.so || ""; pollNewsAll(); } // uma busca andando: acompanha
   }
@@ -5042,7 +5046,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const sl = $('#view [data-slot="rec-list"]');
     if (!sl || !recOv) return;
     const gs = recGroups().sort((a, b) => Number(!a.r) - Number(!b.r) || a.it.name.localeCompare(b.it.name, "pt-BR"));
-    sl.innerHTML = gs.length ? `<ul class="nlist">${gs.map(({ r, items, it, open }) => {
+    sl.innerHTML = gs.length ? `<ul class="nlist" data-resultados>${gs.map(({ r, items, it, open }) => {
       const rooms = [...new Set(items.map((x) => x.room))];
       const where = rooms.length > 1 ? plural(rooms.length, "cômodo", "cômodos") : (D.roomById.get(rooms[0])?.name || "");
       const st = r ? `${plural(r.n, "recurso", "recursos")} · ${whenShort(r.at)}` : "Ainda não buscado";
@@ -5131,7 +5135,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   async function loadParAll() {
     if (!aiOn() || !consOn()) return;
     try { parOv = await API.get("api/parecer/todos"); }
-    catch (e) { const sl = $('#view [data-slot="par-list"]'); if (sl) sl.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    catch (e) { naoCarregou(e, "par-list"); return; }
     renderParAll();
     if (parOv.job && !parJob) { parJob = parOv.job.id; pollParLote(); }
     else if (!parJob) renderParJob(null);
@@ -5150,9 +5154,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // 1.157.0 (o dono: "os produtos avaliados devem ir para arquivados também (não remover a avaliação, que vai servir pro
     // futuro para nós)"): os arquivados com parecer, no fim, recolhidos; o parecer abre como o dos outros
     const arq = D.arqItems.filter((it) => res[it.id]).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-    sl.innerHTML = (its.length ? `<ul class="nlist">${its.map(linha).join("")}</ul>` : `<p class="muted">Nenhum consumível ainda.</p>`)
+    sl.innerHTML = (its.length ? `<ul class="nlist" data-resultados>${its.map(linha).join("")}</ul>` : `<p class="muted">Nenhum consumível ainda.</p>`)
       + (arq.length ? `<details class="news-out par-arq"${document.querySelector(".par-arq[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Arquivados (${int(arq.length)})</summary>
-        <ul class="nlist">${arq.map(linha).join("")}</ul></details>` : "");
+        <ul class="nlist" data-resultados>${arq.map(linha).join("")}</ul></details>` : "");
     aplicarBuscas();
   }
   function renderParJob(st) {
@@ -5274,7 +5278,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   async function loadMercAll() {
     if (!aiOn() || !(itensOn() || bensOn())) return;
     try { mercOv = await API.get("api/mercado/todos"); }
-    catch (e) { const sl = $('#view [data-slot="merc-list"]'); if (sl) sl.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    catch (e) { naoCarregou(e, "merc-list"); return; }
     renderMercAll();
     if (mercOv.job && !mercJob) { mercJob = mercOv.job.id; pollMercLote(); }
     else if (!mercJob) renderMercJob(null);
@@ -5296,7 +5300,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const sl = $('#view [data-slot="merc-list"]');
     if (!sl || !mercOv) return;
     const gs = mercGroups().sort((a, b) => Number(!a.r) - Number(!b.r) || a.it.name.localeCompare(b.it.name, "pt-BR"));
-    sl.innerHTML = gs.length ? `<ul class="nlist">${gs.map(({ r, items, it, open }) => {
+    sl.innerHTML = gs.length ? `<ul class="nlist" data-resultados>${gs.map(({ r, items, it, open }) => {
       const rooms = [...new Set(items.map((x) => x.room))];
       const where = rooms.length > 1 ? plural(rooms.length, "cômodo", "cômodos") : (D.roomById.get(rooms[0])?.name || "");
       const st = r ? `Usado · ${whenShort(r.at)}` : "Ainda não pesquisado";
@@ -5425,7 +5429,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   async function loadManAll() {
     if (!manPesqOn()) return;
     try { manOv = await API.get("api/manual/todos"); }
-    catch (e) { for (const sl of $$('#view [data-slot="recall-list"], #view [data-slot="manual-list"]')) sl.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    catch (e) { naoCarregou(e, "recall-list", "manual-list"); return; }
     renderManAll();
     if (manOv.job && !manJob) { manJob = manOv.job.id; pollManLote(); }
     else if (!manJob) renderManJob(null);
@@ -5455,7 +5459,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       // 1.190.0: a parte apagada pelo Limpar da aba volta a faltar
       const feito = (g) => !!g.r && !(g.r.limpo || []).includes("recall");
       const ordem = (g) => (!feito(g) ? 2 : g.r.recall && g.r.recall.ha ? 0 : 1);
-      rec.innerHTML = gs.length ? `<ul class="nlist">${gs.toSorted((a, b) => ordem(a) - ordem(b) || nome(a, b)).map((g) => {
+      rec.innerHTML = gs.length ? `<ul class="nlist" data-resultados>${gs.toSorted((a, b) => ordem(a) - ordem(b) || nome(a, b)).map((g) => {
         const ha = feito(g) && g.r.recall ? g.r.recall.ha : null;
         const st = !feito(g) ? "Ainda não buscado" : `${ha ? "Recall" : ha === false ? "Sem recall" : "Sem informação"} · ${whenShort(g.r.em)}`;
         return manLinha(g, st, ha ? `<span class="pill warn">Recall</span>` : "");
@@ -5465,7 +5469,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (man) {
       const feito = (g) => !!g.r && !(g.r.limpo || []).includes("manual");
       const ordem = (g) => (!feito(g) ? 2 : g.r.manual ? 0 : 1);
-      man.innerHTML = gs.length ? `<ul class="nlist">${gs.toSorted((a, b) => ordem(a) - ordem(b) || nome(a, b)).map((g) => {
+      man.innerHTML = gs.length ? `<ul class="nlist" data-resultados>${gs.toSorted((a, b) => ordem(a) - ordem(b) || nome(a, b)).map((g) => {
         const st = !feito(g) ? "Ainda não buscado" : `${g.r.manual ? "Manual achado" : "Sem manual"} · ${whenShort(g.r.em)}`;
         return manLinha(g, st, g.naFicha ? `<span class="pill">Guardado na ficha</span>` : "");
       }).join("")}</ul>` : MAN_VAZIA;
@@ -5670,7 +5674,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <h2>${secIc("activity")}Sensores no Home Assistant</h2>
       <ul class="opts"><li${sensorsOn() ? ' class="tem-sub"' : ""}><div class="ot"><b id="sensors-h">${oti("activity")}Criar sensores</b><span>O que o InventarIA acompanha aparece no Home Assistant, para usar em painéis e automações.</span></div>
         <div class="oa">${switchHtml("sensors-on", sensorsOn(), "sensors-h")}</div></li>
-        ${sensorsOn() ? `<li class="sub"><div class="sub-box sensor-list">${sensores.map(([e, o]) => `<div class="sensor-row"><code>${e}</code><span>${o}</span></div>`).join("")}</div></li>` : ""}</ul>
+        ${sensorsOn() ? `<li class="sub"><div class="sub-box sensor-list">${sensores.map(([e, o]) => `<div class="sensor-row"><code>${e.replace(/_/g, "_<wbr>")}</code><span>${o}</span></div>`).join("")}</div></li>` : ""}</ul>
     </section>` : ""}
 `;
   }
@@ -5718,7 +5722,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // 1.186.0: o Quem recebe da conferência de recall (as pessoas são as mesmas das Novidades: api/news/people)
   async function loadPeople() {
     if (newsPeople) return;
-    try { newsPeople = (await API.get("api/news/people")).people || []; } catch { newsPeople = []; }
+    try { newsPeople = (await API.get("api/news/people")).people || []; }
+    catch (e) { naoCarregou(e, "news-quem", "recall-quem"); return; } // 1.216.0: sem resposta não é «Nenhuma pessoa da casa»
     const n = $('#view [data-slot="news-quem"]'), r = $('#view [data-slot="recall-quem"]');
     if (n) n.innerHTML = quemRecebe();
     if (r) r.innerHTML = quemRecebe("recall");
@@ -5907,9 +5912,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>
     <section class="panel" id="p-import">
       <h2>${secIc("upload")}Importar</h2>
-      <p class="lead">Um .zip, com fotos, ou .json exportado pelo InventarIA. Antes, o app guarda uma cópia do que existe hoje.</p>
+      <p class="lead">Um .zip, com fotos, ou .json exportado pelo InventarIA. Antes, o app guarda uma cópia do que existe hoje. ${MULTI_PICK ? "Backup em partes: escolha todas de uma vez." : "Backup em partes: uma de cada vez, começando pela parte 1."}</p>
       <div class="sec-acao"><button class="btn" data-act="import-file">${ic("upload")}Escolher arquivo</button></div>
-      <p class="help">${MULTI_PICK ? "Backup em partes: escolha todas de uma vez." : "Backup em partes: uma de cada vez, começando pela parte 1."}</p>
     </section>
     <section class="panel" id="p-history">
       <h2>${secIc("archive-restore")}Versões anteriores</h2>
@@ -6036,7 +6040,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!P) h += `<p class="help">Procurando as pessoas da casa…</p>`;
     else if (!P.length) h += `<p class="help">Nenhuma pessoa da casa no Home Assistant.</p>`;
     else {
-      // 1.210.0: a pessoa com a cor da CronologIA (p.cor, achada pelo nome no servidor): o pontinho no lugar do ícone e, marcada,
+      // 1.210.0: a pessoa com a cor do CronologIA (p.cor, achada pelo nome no servidor): o pontinho no lugar do ícone e, marcada,
       // o fundo clarinho na cor dela, como a categoria; sem cor, o ícone e a cor do app
       const corP = (p) => (ACCENTS.some(([k]) => k === p.cor) ? p.cor : "");
       h += `<div class="quem" role="group" aria-labelledby="${lid}">${P.map((p) => `<button type="button" class="quem-p${para.has(p.id) ? " on" : ""}${p.phone ? "" : " sem"}${corP(p) ? " pk-acc" : ""}" data-act="${rc ? "recall" : "news"}-pessoa" data-id="${esc(p.id)}" aria-pressed="${para.has(p.id)}"${corP(p) ? ` data-accent="${esc(corP(p))}"` : ""}>${corP(p) ? `<span class="cat-dot" data-accent="${esc(corP(p))}" aria-hidden="true"></span>` : ic("user", "sm")}<b>${esc(p.name)}</b>${p.phone ? "" : "<span>sem celular</span>"}</button>`).join("")}</div>`;
@@ -6063,8 +6067,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       inat.hidden = !!q.trim() && !vis;
       if (q.trim() && vis) inat.open = true;
     }
-    const nada = $(".apps-nada", box);
-    if (nada) { nada.hidden = !q.trim() || n > 0; nada.textContent = `Nenhum app com “${q.trim()}”.`; }
+    const nada = $("[data-apps-nada]", box);
+    if (nada) nada.hidden = !q.trim() || n > 0;
   }
   function appsDetHtml() {
     const A = newsOv && newsOv.apps;
@@ -6089,12 +6093,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const busca = appsDetBusca.trim(), bate = (a) => appBate(a, busca);
     return `<details class="news-out apps-det"${appsDetAberto ? " open" : ""}><summary>${ic("chev", "sm")}${oti("phone")}Apps detectados (${int(L.length)})</summary>
       ${(A.celulares || []).length ? `<p class="help">Com o sensor: ${esc(joinE(A.celulares))}.</p>` : ""}${encontrarBtn()}
-      ${L.length > 6 ? `<div class="filterbar apps-busca"><label class="search">${ic("search")}<span class="sr">Procurar app</span>
-        <input class="input" type="search" data-input="apps-busca" placeholder="Procurar" aria-label="Procurar app" value="${esc(appsDetBusca)}" autocomplete="off" enterkeyhint="search"></label></div>
-        <p class="muted apps-nada"${appsDetBusca.trim() && !L.some((a) => appBate(a, appsDetBusca)) ? "" : " hidden"}>Nenhum app com “${esc(appsDetBusca.trim())}”.</p>` : ""}
-      ${ativos.length ? `<ul class="app-det-l">${ativos.map(row).join("")}</ul>` : ""}
+      ${L.length > 6 ? procurar(`data-input="apps-busca"`, "Procurar app", appsDetBusca)
+        + buscaNada("apps-busca", ` data-apps-nada${busca && !L.some(bate) ? "" : " hidden"}`) : ""}
+      ${ativos.length ? `<ul class="app-det-l" data-resultados>${ativos.map(row).join("")}</ul>` : ""}
       ${inativos.length ? `<details class="news-out apps-inativos"${appsInatAberto || (busca && inativos.some(bate)) ? " open" : ""}${busca && !inativos.some(bate) ? " hidden" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Inativos (${int(inativos.length)})</summary>
-        <ul class="app-det-l">${inativos.map(row).join("")}</ul></details>` : ""}</details>`;
+        <ul class="app-det-l" data-resultados>${inativos.map(row).join("")}</ul></details>` : ""}</details>`;
   }
   // 1.176.0: os apps do computador em Opções: cada um com o Ver novidades, o Renomear e o Apagar; embaixo, o Novo app e o
   // Encontrar com IA. Abertos de início.
@@ -6299,7 +6302,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   async function loadAppsDet() {
     if (!algumApp()) return;
-    try { poeNews(await API.get("api/news")); } catch { if (!newsOv) newsOv = { apps: { lista: [], sensores: 0 }, pc: { lista: [] } }; }
+    try { poeNews(await API.get("api/news")); }
+    catch (e) { if (!newsOv) { naoCarregou(e, "apps-det", "pc-det"); return; } } // 1.216.0: sem resposta não é «nenhum app»
     paintAppsDet();
   }
   document.addEventListener("toggle", (e) => {
@@ -6310,12 +6314,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     else if (e.target.classList.contains("uso-ult")) usageOpen = e.target.open;  // 1.186.0: como o S.usoAberto do CorrerIA
     if (e.target.classList.contains("apps-inativos")) appsInatAberto = e.target.open;
   }, true);
-  async function loadNewsTargets() {
-    if (newsPeople || !newsOn()) return;
-    try { newsPeople = (await API.get("api/news/people")).people || []; } catch { newsPeople = []; }
-    const slot = $('#view [data-slot="news-quem"]');
-    if (slot) slot.innerHTML = quemRecebe();
-  }
+  async function loadNewsTargets() { if (newsOn()) await loadPeople(); }
   async function saveNews(patch, msg) {
     try {
       const out = await API.put("api/settings", patch);
@@ -6337,8 +6336,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `${moreNewsOptions()}
     <section class="panel" id="p-tipos">
       <h2>${secIc("package")}Inventário</h2>
-      <ul class="opts">${[["itens-on", "itens-h", "rooms", "Usar itens da casa", "Os cômodos e o que há neles.", itensOn()],
-        ["bens-on", "bens-h", "gem", "Usar bens", "Casa, terreno, carro: o que fica fora de casa.", bensOn()],
+      <ul class="opts">${[["itens-on", "itens-h", "package", "Usar itens da casa", "Os cômodos e o que há neles.", itensOn()],
+        ["bens-on", "bens-h", "home", "Usar bens", "Casa, terreno, carro: o que fica fora de casa.", bensOn()],
         ["cons-on", "cons-h", "drop", "Usar consumíveis", "Pasta térmica, creme, pilhas: o que se gasta.", consOn()]]
         // o único ligado fica preso: pelo menos um tipo
         .map(([k, h, i, t, d, on]) => { const so = on && tiposOn() === 1; return `<li><div class="ot"><b id="${h}">${oti(i)}${t}</b><span>${so ? "Pelo menos um fica ligado." : d}</span></div>
@@ -6348,7 +6347,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>
     ${itensOn() ? `<section class="panel" id="p-zones">
       <h2>${secIc("pin")}Zonas</h2>
-      <ul class="opts"><li><div class="ot"><b id="zones-h">${oti("grid")}Usar zonas</b><span>Divide cada cômodo em partes, como Estante ou Rack da TV.</span></div>
+      <ul class="opts"><li><div class="ot"><b id="zones-h">${oti("pin")}Usar zonas</b><span>Divide cada cômodo em partes, como Estante ou Rack da TV.</span></div>
         <div class="oa">${switchHtml("zones-on", zonesOn(), "zones-h")}</div></li></ul>
     </section>` : ""}
     ${itensOn() || bensOn() ? `<section class="panel" id="p-garantia">
@@ -6404,7 +6403,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <h2>${secIc("phone")}Atalho no celular</h2>
       <p class="lead">Um ícone na tela inicial do celular que abre o InventarIA direto.</p>
       <ol class="steps"><li>No app do Home Assistant: <b>Configurações › Aplicativo complementar › Gerenciar atalhos</b>.</li><li>Em <b>Atalho fixado</b>, escolha o tipo <b>Painel</b> e cole o <b>Caminho</b> abaixo.</li></ol>
-      <div class="field atalho-f"><label for="atalho-c">Caminho</label><div class="copy-row"><input id="atalho-c" class="input" readonly value="${esc(S.atalho)}">
+      <div class="field atalho-f"><label for="atalho-c">${oti("external")}Caminho</label><div class="copy-row"><input id="atalho-c" class="input" readonly value="${esc(S.atalho)}">
         <button type="button" class="btn" data-act="copy-field" data-target="atalho-c">${ic("copy")}Copiar</button></div></div>
     </section>`;
   }
@@ -6430,16 +6429,16 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // numa lista vazia. Desfaz a 1.122.8 (a Nova categoria no fim das duas listas)
     const linhas = (pares, cons) => pares.map(([k, v]) => {
       const n = D.catTotals.get(k)?.count || 0;
-      return `<button type="button" class="catrow" data-act="cat-open" data-cat="${esc(k)}"><span class="cat-tile" data-accent="${esc(corCat(k))}">${ic("tag")}</span>
+      return `<button type="button" class="catrow" data-resultado data-act="cat-open" data-cat="${esc(k)}"><span class="cat-tile" data-accent="${esc(corCat(k))}">${ic("tag")}</span>
         <span class="mb"><b>${esc(v)}</b><span>${n ? plural(n, cons ? "consumível" : "item", cons ? "consumíveis" : "itens") : cons ? "Nenhum consumível" : "Nenhum item"}</span></span>${ic("chev", "sm")}</button>`;
     }).join("") + (!pares.length ? `<div class="nova-fim"><button type="button" class="btn nova nova-cat" data-act="cat-new"${cons ? ' data-kind="consumiveis"' : ""}>${ic("plus")}Nova categoria</button></div>` : "");
     // 1.134.0 (o dono, com o print das Categorias: "criar opção para abrir tudo e fechar tudo"): ao lado da busca; com um cartão
     // só (sem os consumíveis), aparece também (data-min="1")
     const dobrar = `<button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.cats" data-min="1" hidden></button>`;
-    return `${campoBusca("cats", "Procurar categoria", "Nenhuma categoria com esse nome.", dobrar)}
+    return `${campoBusca("cats", "Procurar categoria", dobrar)}
     <section class="panel" id="p-cats">
       <h2>${secIc("tag")}Categorias de itens <span class="cnt">${CATS.length}</span></h2>
-      <div class="catlist">${linhas(CATS, false)}</div>
+      <div class="catlist" data-resultados>${linhas(CATS, false)}</div>
     </section>
     ${consOn() ? `<section class="panel" id="p-cats-cons">
       <h2>${secIc("drop")}Categorias dos consumíveis <span class="cnt">${CCATS.length}</span></h2>
@@ -6551,7 +6550,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     slot.innerHTML = `<label class="field mem-campo"><span class="lbl">${oti("edit")}O que lembrar</span>
         <textarea class="input" id="mem-texto" rows="1" maxlength="240" placeholder="Creme é sempre da categoria Higiene"></textarea></label>
       <div class="sec-acao"><button class="btn nova" data-act="mem-add">${ic("plus")}Adicionar na memória</button></div>
-      ${lista.length > 1 ? campoBusca("mem", "Procurar na memória", "Nenhuma frase com isso.") : ""}
+      ${lista.length > 1 ? campoBusca("mem", "Procurar na memória") : ""}
       ${lista.length ? `<ul class="opts mem-lista">${lista.map((x) => `<li><div class="ot"><b>${esc(x.texto)}</b><span>${esc([shortDateTime(x.em), x.app, x.quem].filter(Boolean).join(" · "))}</span></div>
         <div class="oa"><button class="btn icon" data-act="mem-del" data-mid="${esc(x.id)}" tabindex="-1" aria-label="Apagar">${ic("trash")}</button></div></li>`).join("")}</ul>` : ""}`;
     aplicarBuscas();
@@ -6570,7 +6569,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const tab = temBusca("config") ? "tudo" : moreTab(base.tab), em = (t) => tab === t || tab === "tudo";
     const mslot = em("integracoes") ? $('#view [data-slot="memoria-ia"]') : null;
     if (mslot) API.get("api/memoria-ia").then((r) => { if (document.contains(mslot)) renderMemoria(mslot, r); })
-      .catch(() => { if (document.contains(mslot)) mslot.innerHTML = '<p class="help">Não consegui ler a memória.</p>'; });
+      .catch((e) => { if (document.contains(mslot)) mslot.innerHTML = naoVeio(e); });
     if (em("opcoes")) { loadNewsTargets(); loadAppsDet(); }
     if (em("integracoes") && S.busca && S.busca.recall_aviso) loadPeople(); // 1.186.0: o Quem recebe da conferência de recall
     const bslot = em("dados") ? $('#view [data-slot="backups"]') : null;
@@ -6583,7 +6582,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <button class="btn" data-act="backups">${ic("archive-restore")}Ver backups</button></div>
           ${b.available === false ? `<p class="help">${esc(SEM_SHARE)}</p>` : ""}`;
       }
-    } catch (e) { bslot.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+    } catch (e) { bslot.innerHTML = naoVeio(e); }
     if (aslot) { const st = await aiStatus(true); if (document.contains(aslot)) { renderAiPanel(aslot, st); paintVoiceLead(); } }
     showMoreTab();
     const vslot = em("integracoes") ? $('#view [data-slot="voice-panel"]') : null;
@@ -6591,7 +6590,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const uslot = em("integracoes") ? $('#view [data-slot="usage"]') : null;
     if (uslot) {
       try { usageData = PREVIEW ? usageExample() : await API.get("api/ai/usage"); if (document.contains(uslot)) renderUsage(uslot); }
-      catch (e) { if (document.contains(uslot)) uslot.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+      catch (e) { if (document.contains(uslot)) uslot.innerHTML = naoVeio(e); }
     }
     if (em("integracoes")) loadExtApis();
     aplicarBuscas(); // 1.121.0: os cartões que chegaram depois também passam pela busca
@@ -6732,7 +6731,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   async function loadExtApis() {
     if (PREVIEW) { renderExtApis({ vision: { tem_chave: false }, serpapi: { tem_chave: false, fotos: true, mercado: true }, si5: { tem_chave: false } }); return; }
-    try { renderExtApis(await API.get("api/integracoes")); } catch (e) { /* silencioso */ }
+    try { renderExtApis(await API.get("api/integracoes")); }
+    catch (e) { naoCarregou(e, "vision-panel", "serpapi-panel", "si5-panel"); } // 1.216.0: antes, «Carregando…» para sempre
   }
   document.addEventListener("click", async (e) => {
     const btn = e.target.closest && e.target.closest("[data-api-act]");
@@ -6830,7 +6830,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       case "no_api": return NO_API;  // 1.186.0: sem «API» (o texto do servidor)
       case "no_entity": return "Nenhuma integração de IA encontrada no Home Assistant.";
       case "no_vision": return st.selected || st.chat ? "A IA escolhida não aceita fotos. Escolha outra para ler fotos." : "As IAs configuradas não aceitam fotos.";
-      case "error": return st.message || "Não deu para consultar o Home Assistant.";
+      case "error": return st.message || "Não consegui consultar o Home Assistant.";
       case "preview": return "Na prévia, a leitura é simulada.";
       case "gone": return st.gone; // 1.184.0: o Claude ou o Gemini do CorrerIA que saiu (fica escolhido, sem outra no lugar)
       default: { const e = (st.entities || []).find((x) => x.id === (st.selected || st.chat)); return (e ? `Usando ${e.name}.` : "Usando a IA preferida do Home Assistant.") + (st.missing ? " A escolhida saiu do Home Assistant." : "") + (st.gone ? ` ${st.gone}` : ""); }
@@ -6899,7 +6899,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
 
   // ------------------------------------------------------------------ fotos: processamento e envio
   function loadImg(url) {
-    return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("Não deu para abrir esta imagem. Use JPG ou PNG.")); im.src = url; });
+    return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("Não consegui abrir esta imagem. Use JPG ou PNG.")); im.src = url; });
   }
   function toJpeg(img, max, q) {
     const w0 = img.width || img.naturalWidth, h0 = img.height || img.naturalHeight;
@@ -6910,7 +6910,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
     g.imageSmoothingQuality = "high";
     g.drawImage(img, 0, 0, c.width, c.height);
-    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Não deu para processar a foto."))), "image/jpeg", q));
+    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Não consegui processar a foto."))), "image/jpeg", q));
   }
   const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   async function uploadPhoto(file) {
@@ -6992,7 +6992,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         }).catch((err) => {
           if (!document.contains(dlg)) return;
           const n = (err && err.name) || "";
-          fail(n === "NotAllowedError" || n === "SecurityError" ? "Sem permissão para a câmera. Libere a câmera para o app do Home Assistant nas configurações do celular." : n === "NotReadableError" ? "A câmera está sendo usada por outro app." : "Não consegui abrir a câmera.");
+          fail(n === "NotAllowedError" || n === "SecurityError" ? "Sem permissão para a câmera. Libere a câmera para o app do Home Assistant nas configurações do celular ou escolha uma foto." : n === "NotReadableError" ? "A câmera está sendo usada por outro app. Você pode escolher uma foto." : "Não consegui abrir a câmera. Você pode escolher uma foto.");
         });
       }
       async function snap() {
@@ -7012,7 +7012,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         const flash = document.createElement("div"); flash.className = "cam-flash"; $(".cam", dlg).append(flash); setTimeout(() => flash.remove(), 400);
         const n = out.length;
         $("[data-cam-shots]", dlg).innerHTML = shots.slice(-3).map((u) => `<img src="${u}" alt="" loading="lazy" decoding="async">`).join("") + (n > 3 ? `<span>+${n - 3}</span>` : "");
-        done.disabled = false; done.textContent = `Pronto (${n})`;
+        done.disabled = false; done.innerHTML = `${ic("check", "sm")}Pronto (${n})`; // 1.216.0: o ícone de certo fica depois da primeira foto
         shoot.disabled = n >= max;
         hint.textContent = n >= max ? "Limite de fotos deste item." : "";
       }
@@ -7865,11 +7865,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function tarefasHtml(it) {
     const st = TAREFAS.id === it.id ? TAREFAS.st : null;
     if (!st) return `<p class="muted">Carregando…</p>`;
-    if (st.erro) return `<p class="muted">${esc(st.erro)}</p>`;
+    if (st.erro) return naoVeio(st.erro, 'data-act="de-novo" data-de="tarefas"');
     if (!st.lista.length) return `<p class="muted">Nenhuma tarefa aberta.</p>`;
     // 1.156.0 (o dono: "eu poder clicar ali na tarefa e abrir as alterações dela. e também poder ao lado da tarefa marcar
     // como concluida"): o ✓ à esquerda conclui; o toque no nome abre a janela da tarefa no próprio ResolvIA
-    // 1.174.0: uma manutenção ou rotina da CronologIA (o cal e o ev) abre o Editar de lá, também sem a tela do ResolvIA
+    // 1.174.0: uma manutenção ou rotina do CronologIA (o cal e o ev) abre o Editar de lá, também sem a tela do ResolvIA
     return `<ul class="tlist">${st.lista.map((t, k) => { const abre = podeAbrir(t); return `<li class="trow"><button type="button" class="tchk" data-act="tarefa-concluir" data-id="${esc(it.id)}" data-k="${k}" aria-label="Concluir: ${esc(t.tarefa)}" title="Concluir">${ic("check")}</button><${abre ? `button type="button" class="tabre" data-act="tarefa-abrir" data-id="${esc(it.id)}" data-k="${k}"` : `div class="tabre"`}><span class="ttx"><b>${esc(t.tarefa)}</b><span>${esc(t.nome_lista)}${t.prazo ? ` · ${esc(prazoCurto(t.prazo))}` : ""}${t.iguais > 1 ? ` · ${int(t.iguais)} iguais na lista` : ""}</span></span>${abre ? `${ic("chev")}</button>` : "</div>"}</li>`; }).join("")}</ul>`;
   }
   const daCronologia = (t) => !!(t && t.cal && t.ev && S.cronologiaTela);
@@ -7897,7 +7897,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     paintTarefas(it);
     API.get(`api/resolvia/tarefas?item=${encodeURIComponent(it.id)}`)
       .then((r) => { if (TAREFAS.id === it.id) { TAREFAS.st = { lista: r.tarefas || [] }; paintTarefas(it); } })
-      .catch((e) => { if (TAREFAS.id === it.id) { TAREFAS.st = { erro: e.message }; paintTarefas(it); } });
+      .catch((e) => { if (TAREFAS.id === it.id) { TAREFAS.st = { erro: e }; paintTarefas(it); } });
   }
   // -- Anotações no MemorIA (1.153.0; o dono: "E com opção de ativar no inventaria eu poder ver anotações associadas ao
   // equipamento direto por aqui"): os blocos do MemorIA ligados ao item (MemorIA 1.86.0, Usar equipamentos), com a última
@@ -7907,7 +7907,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function anotacoesHtml(it) {
     const st = ANOTA.id === it.id ? ANOTA.st : null;
     if (!st) return `<p class="muted">Carregando…</p>`;
-    if (st.erro) return `<p class="muted">${esc(st.erro)}</p>`;
+    if (st.erro) return naoVeio(st.erro, 'data-act="de-novo" data-de="anotacoes"');
     // 1.169.0: com a Nova folha (a tela do MemorIA), ela mesma liga um bloco ao item
     if (!st.lista.length) return `<p class="muted">${S.memoriaTela ? "Nenhuma anotação deste item ainda." : "Nenhum bloco ligado a este item. No MemorIA, escolha o equipamento no Ajustes do bloco."}</p>`;
     // 1.156.0 (o dono: "mostrar no padrão de caderno aqui bonitinho para poder efetuar a leitura"): embaixo do bloco, a
@@ -7945,7 +7945,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     paintAnotacoes(it);
     API.get(`api/memoria/anotacoes?item=${encodeURIComponent(it.id)}`)
       .then((r) => { if (ANOTA.id === it.id) { ANOTA.st = { lista: r.anotacoes || [] }; paintAnotacoes(it); } })
-      .catch((e) => { if (ANOTA.id === it.id) { ANOTA.st = { erro: e.message }; paintAnotacoes(it); } });
+      .catch((e) => { if (ANOTA.id === it.id) { ANOTA.st = { erro: e }; paintAnotacoes(it); } });
   }
   /** O bloco no MemorIA: o caminho /app/<slug>/bloco/<id> no Home Assistant em volta (como os links das rondas). */
   function abrirAnotacao(bloco) {
@@ -7988,7 +7988,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function comprasHtml(it) {
     const st = COMPRAS.id === it.id ? COMPRAS.st : null;
     if (!st) return `<p class="muted">Carregando…</p>`;
-    if (st.erro) return `<p class="muted">${esc(st.erro)}</p>`;
+    if (st.erro) return naoVeio(st.erro, 'data-act="de-novo" data-de="compras"');
     const c = st.c, rep = c.reposicao;
     // 1.86.0: o item de lá que casou pelo nome parecido aparece com o nome dele ("Creme de mãos Nivea 50 g")
     const outro = c.item && c.item.trim().toLowerCase() !== it.name.trim().toLowerCase() ? ` · ${c.item}` : "";
@@ -8017,7 +8017,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     paintCompras(it);
     API.get(`api/economia/compras?item=${encodeURIComponent(it.id)}`)
       .then((r) => { marcaCompra(it.id, !!(r.compras && r.compras.na_lista)); if (COMPRAS.id === it.id) { COMPRAS.st = { c: r.compras }; paintCompras(it); } })
-      .catch((e) => { if (COMPRAS.id === it.id) { COMPRAS.st = { erro: e.message }; paintCompras(it); } });
+      .catch((e) => { if (COMPRAS.id === it.id) { COMPRAS.st = { erro: e }; paintCompras(it); } });
   }
   async function compraFazer(b) {
     const it = D.itemById.get(b.dataset.id);
@@ -8191,20 +8191,20 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       semResposta: () => { if (t) toast("O ResolvIA não abriu. Tente de novo."); else openTarefaNova(it); },
     });
   }
-  /* 1.174.0 (o dono, com a janela de uma tarefa da CronologIA: "ele poderia abrir o editar lá do cronologia quando é isso
-     aqui, tanto no resolvia quanto no inventaria"): a manutenção ou a rotina que a CronologIA leva ao ResolvIA abre o Editar
+  /* 1.174.0 (o dono, com a janela de uma tarefa do CronologIA: "ele poderia abrir o editar lá do cronologia quando é isso
+     aqui, tanto no resolvia quanto no inventaria"): a manutenção ou a rotina que o CronologIA leva ao ResolvIA abre o Editar
      dela, num quadro da mesma origem: <tela>/?editar=<cal>|<ev>&janela=1 (CronologIA 1.183.0). O evento que ela não acha
      (fechou com o erro) ou sem o pronto em 10 s: a janela da tarefa no ResolvIA, ou o aviso. */
   function abrirTarefa(it, t) {
     if (!daCronologia(t)) { openNovoResolvia(it, t); return; }
-    const noResolvia = () => { if (S.resolviaTela) openNovoResolvia(it, t); else toast("A CronologIA não abriu. Tente de novo."); };
+    const noResolvia = () => { if (S.resolviaTela) openNovoResolvia(it, t); else toast("O CronologIA não abriu. Tente de novo."); };
     janelaDoApp({
       url: `${S.cronologiaTela}/?editar=${encodeURIComponent(`${t.cal}|${t.ev}`)}&janela=1`,
-      app: "CronologIA", rotulo: "Tarefa na CronologIA",
+      app: "CronologIA", rotulo: "Tarefa no CronologIA",
       fim: (salvo, nome, erro) => {
         if (erro) { noResolvia(); return; }
         if (!salvo) return;
-        toast(`Salvo na CronologIA: ${nome || t.tarefa}`);
+        toast(`Salvo no CronologIA: ${nome || t.tarefa}`);
         loadTarefas(it, true);
       },
       semResposta: noResolvia,
@@ -8248,7 +8248,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const fim = (salvo, nome, erro = "") => {
       if (est.fim) return;
       est.fim = true;
-      // 1.174.0: o que vem depois (a janela do ResolvIA quando a CronologIA não acha o evento) só depois de esta sair do
+      // 1.174.0: o que vem depois (a janela do ResolvIA quando o CronologIA não acha o evento) só depois de esta sair do
       // histórico: aberta antes, o Voltar desta fechava a nova
       finalizeThen(entry, () => aoFim(salvo, nome, erro));
     };
@@ -8272,7 +8272,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         mede = setInterval(medir, 250); // o que muda lá dentro (um campo que abre) muda a altura daqui
       }
       else if (e.data.novo === "salvo") fim(true, typeof e.data.nome === "string" ? e.data.nome.slice(0, 120) : "");
-      // 1.174.0: o fechou com o erro (a CronologIA não achou o evento) vai junto
+      // 1.174.0: o fechou com o erro (o CronologIA não achou o evento) vai junto
       else if (e.data.novo === "fechou") fim(false, "", typeof e.data.erro === "string" ? e.data.erro.slice(0, 40) : "");
     };
     window.addEventListener("message", ouvir);
@@ -8593,7 +8593,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   // da vista. 1.216.0: também no Mover e no Identificar com IA.
   const campoEscolha = (id, name, rot, ops, grade = "pick-grid") => `<div class="field"><span class="lbl" id="${id}-l">${rot}</span><select id="${id}" class="select fora" name="${name}" tabindex="-1" aria-hidden="true" aria-labelledby="${id}-l">${ops}</select><div class="${grade}" id="${id}-g" role="group" aria-labelledby="${id}-l"></div></div>`;
   const escolhas = (sel, qual) => [...sel.options].filter((o) => o.value).map((o) => {
-    const area = o.value === BENS_NEW || (D.bens && o.value === D.bens.id) ? "gem" : o.value === CONS_NEW || (D.cons && o.value === D.cons.id) ? "drop" : "";
+    const area = o.value === BENS_NEW || (D.bens && o.value === D.bens.id) ? "home" : o.value === CONS_NEW || (D.cons && o.value === D.cons.id) ? "drop" : "";
     // 1.209.0: o cômodo também, com a cor dele (corRoom); a área Bens e a Consumíveis, com o ícone
     const cor = qual === "cat" ? corCat(o.value) : area ? "" : corRoom(o.value), icone = cor ? "" : area || "rooms";
     const on = o.value === sel.value;
@@ -8728,7 +8728,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const entry = openDialog({
       cls: "modal", label: title,
       html: `<div class="dlg">
-        <div class="dlg-h"><h2>${dlgT(bem ? "gem" : cons ? "drop" : "package", `${title}`)}</h2><button type="button" class="btn ghost icon" data-ed="cancel" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-h"><h2>${dlgT(bem ? "home" : cons ? "drop" : "package", `${title}`)}</h2><button type="button" class="btn ghost icon" data-ed="cancel" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b drop" data-ed-form novalidate autocomplete="off">
           <div class="form">
             ${/* 1.215.0 (o dono: "deixar o nome por primeiro"): o Nome e, logo depois, as Fotos e IA */ ""}
@@ -9164,7 +9164,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (n === "NoApi") return window.isSecureContext === false
       ? "O microfone só funciona com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud."
       : "Este navegador não deixa usar o microfone aqui.";
-    return `Não consegui abrir o microfone (${(err && err.message) || n || "erro"}).`;
+    console.warn("microfone:", err); // 1.216.0: o texto do navegador, em inglês, só no registro
+    return "Não consegui abrir o microfone. Tente de novo.";
   }
   async function loadVoice(fresh = false) {
     try { S.voice = await API.get(`api/voice/status${fresh ? "?fresh=1" : ""}`); } catch (e) { S.voice = { ready: false, reason: e.message }; }
@@ -9346,8 +9347,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // a parte de baixo: o menu do clipe, as perguntas prontas (ou a edição delas) e os arquivos escolhidos
     const U = { menu: false, quick: false, ed: null, files: [], fonte: "" };
     const entry = openDialog({
-      cls: "modal chat", label: "Conversar",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("chat", `Conversar`)}</h2>
+      cls: "modal chat", label: "Conversa",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("chat", "Conversa")}</h2>
           <button type="button" class="btn ghost sm" data-new${CHAT.msgs.length ? "" : " hidden"}>${ic("plus", "sm")}Nova conversa</button>
           <button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b chat-b" data-slot="msgs" aria-live="polite"></div>
@@ -10200,7 +10201,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const g = ev.target && ev.target.closest && ev.target.closest(".grip[data-arrasta]");
     if (g) arrastar(ev, g);
   });
-  document.addEventListener("keydown", (ev) => {
+  // 1.216.0: na janela do navegador, antes do teclas.js: na alça, as setas mudam a ordem (nas linhas, elas andam pela lista)
+  window.addEventListener("keydown", (ev) => {
     const g = ev.target && ev.target.closest && ev.target.closest(".grip[data-arrasta]");
     if (!g || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
     const linha = g.closest("[data-ordem]");
@@ -10332,19 +10334,22 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     });
     const slot = $('[data-slot="bks"]', entry.dlg);
     let list = [];
-    try {
+    const carregar = async () => { try { // 1.216.0: também pelo Tentar de novo
       const b = await API.get("api/backups");
       list = (b.backups || []).slice(0, 10);
       slot.innerHTML = b.available === false ? `<p class="muted" style="margin:0">${esc(SEM_SHARE)}</p>`
         : list.length ? `<ul class="opts bk-lista">${list.map((x, i) => `<li><div class="ot"><b>${esc(shortDateTime(x.date))}</b><span title="${esc(x.name)}">${esc(fmtSize(x.size))} · ${esc(x.name)}</span></div>
           <div class="oa"><button type="button" class="btn sm" data-bk="${i}">${ic("history", "sm")}Restaurar</button></div></li>`).join("")}</ul>`
           : `<p class="muted" style="margin:0">Nenhum backup. ${S.naoAbriu ? "Importe um arquivo em Mais › Configurações › Dados." : "Toque em Criar backup."}</p>`;
-    } catch (e) { slot.innerHTML = `<p class="muted" style="margin:0">${esc(e.message)}</p>`; }
+    } catch (e) { slot.innerHTML = naoVeio(e, "data-de-novo"); } };
     entry.dlg.addEventListener("click", async (e) => {
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      const dn = e.target.closest("[data-de-novo]");
+      if (dn) { deNovo(dn); carregar(); return; }
       const b = e.target.closest("[data-bk]");
       if (b && list[+b.dataset.bk] && (await restoreBackup(list[+b.dataset.bk].name))) requestClose(entry, { force: true });
     });
+    await carregar();
   }
   // Versões anteriores, como no ResolvIA: o botão abre a lista, e cada versão tem o Restaurar
   async function openVersions() {
@@ -10355,18 +10360,21 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     });
     const slot = $('[data-slot="versions"]', entry.dlg);
     let list = [];
-    try {
+    const carregar = async () => { try {
       list = (await API.get("api/history")).history || [];
       slot.innerHTML = list.length ? `<ul class="opts bk-lista versions">${list.map((v, i) => `<li><div class="ot"><b>${esc(shortDateTime(v.date))}</b>
           <span>${esc([Date.now() - parseDate(v.date) < 7 * 864e5 && ago(v.date), v.items != null && plural(v.items, "item", "itens"), VERSION_WHY[v.reason] || "automática"].filter(Boolean).join(" · "))}</span></div>
           <div class="oa"><button type="button" class="btn sm" data-ver="${i}">${ic("history", "sm")}Restaurar</button></div></li>`).join("")}</ul>`
         : `<p class="muted" style="margin:0">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>`;
-    } catch (e) { slot.innerHTML = `<p class="muted" style="margin:0">${esc(e.message)}</p>`; }
+    } catch (e) { slot.innerHTML = naoVeio(e, "data-de-novo"); } };
     entry.dlg.addEventListener("click", async (e) => {
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      const dn = e.target.closest("[data-de-novo]");
+      if (dn) { deNovo(dn); carregar(); return; }
       const b = e.target.closest("[data-ver]");
       if (b && list[+b.dataset.ver] && (await restoreHistory(list[+b.dataset.ver]))) requestClose(entry, { force: true });
     });
+    await carregar();
   }
   $("#pick-import").addEventListener("change", (e) => {
     const files = [...e.target.files];
@@ -10592,10 +10600,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "cat-open": case "cat-edit": openCatName(b.dataset.cat); break;
       case "cat-del": deleteCat(b.dataset.cat); break;
       case "room-edit": openRoomEdit(b.dataset.room); break;
-      case "busca-limpar": { // 1.121.0: o X limpa o campo e a lista volta inteira
-        const k = b.dataset.k, tudo = (k === "config" || k === "pesq") && temBusca(k);
-        delete BUSCA[k];
-        if (tudo) renderView(false); else { const i = $(`#busca-${k}`); if (i) i.value = ""; aplicarBuscas(); }
+      case "busca-x": { // 1.121.0: o X limpa o campo e a lista volta inteira; 1.216.0: um só para toda busca, e o Limpar também
+        const inp = b.dataset.campo ? $(`[data-input="${b.dataset.campo}"]`, b.closest("dialog") || document) : $("input", b.parentNode);
+        inp.value = ""; inp.focus();
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
         break;
       }
       case "room-photo-add": {
@@ -10740,8 +10748,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "busca-agrupar": LS.set("busca-agrupar", b.dataset.v); renderView(false); break;
       case "busca-ordem": updateSearch({ ord: b.dataset.v }); break; // 1.207.0: o Ordenar por
       case "comodo-agrupar": LS.set("comodo-agrupar", b.dataset.v); renderView(false); break;
-      case "search-clear": { const inp = $('#view [data-input="search-q"]'); if (inp) { inp.value = ""; inp.focus(); } updateSearch({ q: "" }); break; }
-      case "search-reset": base.q = { q: base.q.q || "" }; renderView(false); try { history.replaceState(history.state, "", hashOf(base)); } catch { /* ok */ } break;
+      case "search-reset": base.q = { q: base.q.q || "", ...(base.name === "itens" ? { tipo: "casa" } : {}) }; renderView(false); try { history.replaceState(history.state, "", hashOf(base)); } catch { /* ok */ } break;
       case "sel-start": selStart(); break;
       case "sel-end": selEnd(); break;
       case "sel-toggle": { const id = b.dataset.id; if (SEL) { if (SEL.has(id)) SEL.delete(id); else SEL.add(id); selRender(); } break; }
@@ -10843,7 +10850,17 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         } catch { /* outra origem */ }
         break;
       }
-      case "retry": boot(); break;
+      case "retry": case "de-novo": { // 1.216.0: o que não carregou, de novo: a tela inteira, um cartão da ficha ou os da tela
+        const it = sheet && D.itemById.get(sheet.itemId), de = b.dataset.de;
+        deNovo(b);
+        if (act === "retry") boot();
+        else if (de === "tarefas") { TAREFAS.st = null; loadTarefas(it); }
+        else if (de === "anotacoes") loadAnotacoes(it);
+        else if (de === "compras") { COMPRAS.st = null; loadCompras(it); }
+        else if (base.name === "news") loadPesq();
+        else loadDataPanels();
+        break;
+      }
       default: break;
     }
   });
@@ -10860,7 +10877,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const t = e.target;
     const k = t.dataset && t.dataset.input;
     if (!k) return;
-    if (k === "search-q") { onSearchInput(t.value); const c = $('#view [data-act="search-clear"]'); if (c) c.hidden = !t.value; }
+    if (t.matches(".busca-rapida > input")) $(".busca-x", t.parentNode).hidden = !t.value; // 1.216.0: o X de toda busca
+    if (k === "search-q") onSearchInput(t.value);
     else if (k === "room-filter") onRoomFilter(t.dataset.room, t.value);
     else if (k === "apps-busca") { appsDetBusca = t.value; filtraAppsDet(); }
     else if (CADA[k]) { // 1.215.0: o número do Outro (dia ou dias)
@@ -11102,6 +11120,22 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   }
   setInterval(checkRev, 30000);
   document.addEventListener("visibilitychange", checkRev);
+  // 1.216.0: o que não carregou por falta de conexão carrega sozinho na volta: a cada 5 segundos, com a tela à vista, e quando o
+  // aparelho diz que a rede voltou. É o toque no Tentar de novo (na tela, um só: ele refaz todos os cartões). Se o app responde e
+  // o cartão não carrega mesmo assim, a espera dobra a cada vez, até um minuto. Com algo escrito num campo da tela e ainda não
+  // salvo (uma chave das Integrações), espera o toque: refazer os cartões apagaria o que a pessoa escreveu
+  const VOLTA = { passo: 5, quando: 0 };
+  const porSalvar = () => $$("#view :is(input[type=text], input[type=password], input[type=number], textarea)").some((c) => c.value !== c.defaultValue);
+  async function conferirVolta(e) {
+    const quais = () => [!porSalvar() && $("#view [data-volta] .btn"), ...$$("dialog [data-volta] .btn")].filter((b) => b && !b.disabled);
+    if (document.hidden || !quais().length || (!e && Date.now() < VOLTA.quando)) return;
+    try { await API.get("api/rev"); } catch { VOLTA.passo = 5; return; }
+    VOLTA.passo = Math.min(VOLTA.passo * 2, 60);
+    VOLTA.quando = Date.now() + VOLTA.passo * 1000;
+    quais().forEach((b) => b.click());
+  }
+  setInterval(conferirVolta, 5000);
+  window.addEventListener("online", conferirVolta);
 
   // ------------------------------------------------------------------ início
   async function boot() {
@@ -11109,7 +11143,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     try {
       await loadData();
     } catch (e) {
-      view.innerHTML = `<div class="empty">${emptyMark()}<h2>Não deu para abrir o inventário</h2><p>${esc(e.message)}</p><div class="acts"><button class="btn primary" data-act="retry">${ic("refresh")}Tentar de novo</button></div></div>`;
+      view.innerHTML = `<div class="empty"${e.semRede ? " data-volta" : ""}>${emptyMark()}<h2>${e.semRede ? esc(e.curto) : "Não consegui abrir o inventário"}</h2>${e.semRede ? "" : `<p>${esc(e.message)}</p>`}<div class="acts"><button type="button" class="btn" data-act="retry">${ic("refresh")}Tentar de novo</button></div></div>`;
       return;
     }
     if (JANELA) { abrirJanelaNovo(); return; } // 1.141.0: só a janela de cadastro, sem a tela atrás
@@ -12063,7 +12097,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (base.name === "data") { CFG_TODAS = !!e.detail.liga; renderView(false); }
     else if (base.name === "news") { PESQ_TODAS = !!e.detail.liga; renderView(false); } // 1.136.0: as abas das Pesquisas da IA
   });
-  if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: "dialog[open]:not(.ss-wrap)", grupos: ".pick-grid, .seg, .chips, .swatches, [role=radiogroup], [role=group]", adicionar: ".tabbar .tab-add" });
+  if (window.tecladoComputador) window.tecladoComputador({ raiz: () => document, janelas: "dialog[open]:not(.ss-wrap)", grupos: ".pick-grid, .seg, .chips, .swatches, [role=radiogroup], [role=group]", adicionar: ".tabbar .tab-add", abas: "#side a, .tabbar a, [role=tab]" });
   if (!PREVIEW || window.INV_BACKEND) boot();
   else window.INV_BOOT = boot;
 })();

@@ -7,7 +7,7 @@ boa ou ruim (sinal: bom, ruim ou neutro).
 - Garantias vencendo: as que acabam nos próximos 90 dias, com o anexo do item, quando há.
 - Amados e odiados: os consumíveis marcados (também os arquivados e os marcados pelo EconomIA) e as marcas e os produtos; desde a
   1.190.0, só nos números do indicadores (o gráfico saiu da tela, do Relatório e do PDF).
-- Depreciação dos bens: o valor dos bens de 11 meses atrás a daqui a 12 meses, com o Valor de hoje (a taxa do GerencIA).
+- Valor dos bens daqui a um ano: o valor dos bens de 11 meses atrás a daqui a 12 meses, com o Valor de hoje (a taxa do GerencIA).
 
 Também o registro do log dos indicadores (/data/indicadores.json, gravado pelo server.py): um por mês, 36 meses, para o
 mensal do indicadores.
@@ -256,7 +256,7 @@ def para_pdf(ctx) -> list:
                     "linhas": [{"nome": x["nome"], "sub": x["sala"], "v": x["v"], "pv": ""} for x in v["linhas"][:10]]})
     d = ctx.get("deprec")
     if d:
-        out.append({"titulo": "Depreciação dos bens", "frase": d["frase"], "sinal": d["sinal"], "serie": d["serie"]})
+        out.append({"titulo": "Valor dos bens daqui a um ano", "frase": d["frase"], "sinal": d["sinal"], "serie": d["serie"]})
     return out
 
 
@@ -337,7 +337,7 @@ def graficos_compactos(ctx) -> list:
                     "sinal": v["sinal"], "frase": v["frase"], "serie": [{"rotulo": x["nome"][:40], "v": round(x["v"])} for x in v["linhas"][:24]]})
     d = ctx.get("deprec")
     if d:
-        out.append({"id": "depreciacao", "titulo": "Depreciação dos bens", "pergunta": "Quanto valem os bens mês a mês, com a previsão de 12 meses?",
+        out.append({"id": "depreciacao", "titulo": "Valor dos bens daqui a um ano", "pergunta": "Quanto valem os bens mês a mês, com a previsão de 12 meses?",
                     "sinal": d["sinal"], "frase": d["frase"],
                     "serie": [{"mes": x["mes"], "v": round(x["v"]), **({"previsao": True} if x.get("previsao") else {})} for x in d["serie"]]})
     return out

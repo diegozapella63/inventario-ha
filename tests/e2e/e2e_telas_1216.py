@@ -146,7 +146,7 @@ async def relatorio(r, b):
         await r.open(pg, "#/relatorio", ".rep-room")
         m = await pg.evaluate("""() => { const r = (e) => e.getBoundingClientRect(), t = [...document.querySelectorAll('.rep-room')], um = (l) => { const c = r(l.querySelector('.c')), n = r(l.querySelector('.n')), v = r(l.querySelector('.v'));
             return { nome: Math.round(n.width), linha: Math.round(r(l).width), embaixo: n.top >= c.bottom - 1, valor: Math.abs(v.top - c.top) < 12 && Math.round(r(l).right - v.right), cortado: [...l.querySelectorAll('td')].some((d) => d.scrollWidth > d.clientWidth + 1) }; };
-          return { linhas: t.flatMap((s) => [...s.querySelectorAll('tbody tr')].map(um)), fotos: t.map((s) => [!!s.querySelector('td.t'), !!s.querySelector('td.t img')]), cabeca: r(document.querySelector('.rtable thead')).height,
+          return { linhas: t.flatMap((s) => [...s.querySelectorAll('tbody tr')].map(um)), fotos: t.map((s) => [[...s.querySelectorAll('td.t')].some((d) => d.getClientRects().length), !!s.querySelector('td.t img')]), cabeca: r(document.querySelector('.rtable thead')).height,
             um: [...document.querySelectorAll('.rtable .q')].filter((q) => q.textContent === '1' && q.getClientRects().length).length, dois: [...document.querySelectorAll('.rtable .q')].filter((q) => q.textContent !== '1' && q.getClientRects().length).length }; }""")
         ls = m["linhas"]
         r.check(ls and all(x["embaixo"] and x["valor"] is not False and x["valor"] <= 1 and not x["cortado"] for x in ls), f"[{tam}] cada item é um bloco: o código e o valor em cima, o nome embaixo, inteiro ({[x for x in ls if x['cortado'] or not x['embaixo']][:3]})")

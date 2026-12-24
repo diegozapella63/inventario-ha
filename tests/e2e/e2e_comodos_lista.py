@@ -32,8 +32,8 @@ async def body(r, p):
     r.eq(await pg.evaluate(ORDEM), ["Lavanderia"], "pelo código (LAV)")
     await campo.fill("garagem")
     r.check(await pg.locator('[data-busca-nada="comodos"]').is_visible(), "nada casa: diz que não há")
-    r.eq(txt(await pg.inner_text('[data-busca-nada="comodos"]')), "Nenhum cômodo com esse nome.", "o texto de quando nada casa")
-    await pg.click('.rooms-busca [data-act="busca-limpar"]')
+    r.eq(txt(await pg.inner_text('[data-busca-nada="comodos"] p')), "Nada com esse nome. Tente outra palavra.", "o texto de quando nada casa")
+    await pg.click(".rooms-busca .busca-rapida .busca-x")
     r.eq(len(await pg.evaluate(ORDEM)), 6, "o X limpa e a lista volta inteira")
     r.check(await pg.locator(".ilist.rooms > li .grip").first.is_visible(), "a alça volta")
 

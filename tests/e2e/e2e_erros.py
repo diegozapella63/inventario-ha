@@ -64,8 +64,7 @@ async def body(r, p):
         hold.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         hold.bind(("0.0.0.0", port))
         await r.open(pg, "#/", "#view .empty")
-        r.eq(txt(await pg.text_content("#view .empty h2")), "Não deu para abrir o inventário", "servidor fora do ar: a tela diz que não abriu")
-        r.eq(txt(await pg.text_content("#view .empty p")), "Sem conexão com o Home Assistant. Confira a rede e tente de novo.", "e diz o que fazer")
+        r.eq([txt(await pg.text_content("#view .empty h2")), await pg.locator("#view .empty p").count()], ["Sem conexão com o Home Assistant.", 0], "servidor fora do ar: a tela diz o que houve")
         retry = pg.locator('#view [data-act="retry"]')
         r.check(await retry.is_visible() and txt(await retry.text_content()) == "Tentar de novo" and await pg.locator("#view .skel").count() == 0,
                 "com o botão Tentar de novo, sem o esqueleto de carregando")
@@ -80,9 +79,8 @@ async def body(r, p):
     await asyncio.sleep(0.3)
     if r.app.proc.poll() is not None:
         raise RuntimeError("o servidor não voltou na mesma porta: " + r.app.logtext()[-500:])
-    await pg.click('#view [data-act="retry"]')
-    await pg.wait_for_selector(".tag-sub", timeout=8000)
-    r.eq(txt(await pg.text_content(".tag-sub")), "39 itens em 6 cômodos", "servidor de volta: Tentar de novo abre o Início, com o que foi gravado antes")
+    await pg.wait_for_selector(".tag-sub", timeout=15000)  # 1.216.0: sem tocar em nada
+    r.eq(txt(await pg.text_content(".tag-sub")), "39 itens em 6 cômodos", "servidor de volta: o Agora abre sozinho, com o que foi gravado antes")
     await pg.click('.tabbar [data-tab="search"]')
     await pg.wait_for_selector(".ssum", timeout=4000)
     r.check(True, "e o app segue normal (abas funcionam)")
@@ -92,12 +90,18 @@ async def body(r, p):
     msgs = {}
     for status in (502, 401, 500):
         ctx, pg = await r.page(b, "cel", "light")
-        await pg.route("**/api/data", fail_with(status))
+        h = fail_with(status)
+        await pg.route("**/api/data", h)
         await r.open(pg, "#/", "#view .empty")
-        msgs[status] = txt(await pg.text_content("#view .empty p"))
+        msgs[status] = [txt(x) for x in await pg.locator("#view .empty :is(h2, p)").all_text_contents()]
+        if status == 500:  # o que não é a conexão espera o toque
+            await pg.unroute("**/api/data", h)
+            await pg.click('#view [data-act="retry"]')
+            await pg.wait_for_selector(".tag-sub", timeout=8000)
+            r.check(True, "Tentar de novo abre o Agora")
         await ctx.close()
-    r.eq(msgs, {502: "O app está reiniciando. Tente de novo em alguns segundos.", 401: "A sessão do Home Assistant expirou. Recarregue a página.",
-                500: "Erro 500 no servidor."}, "cada erro com a sua mensagem: reiniciando (502), sessão expirada (401), erro do servidor (500)")
+    r.eq(msgs, {502: ["O InventarIA não respondeu."], 401: ["Não consegui abrir o inventário", "A sessão do Home Assistant expirou. Recarregue a página."],
+                500: ["Não consegui abrir o inventário", "Erro 500 no servidor."]}, "cada erro com a sua mensagem: sem resposta (502), sessão expirada (401), erro do servidor (500)")
 
     # -- gravação que falha: o que foi digitado fica
     ctx, pg = await r.page(b, "pc", "light", accent="verde")
@@ -138,7 +142,7 @@ async def body(r, p):
     await pg.route("**/api/items/*", h)
     await pg.click('[data-ed="save"]')
     await pg.wait_for_selector('[data-slot="formerr"]:not([hidden])', timeout=5000)
-    r.check(txt(await pg.text_content('[data-slot="formerr"]')) == "Sem conexão com o Home Assistant. Confira a rede e tente de novo."
+    r.check(txt(await pg.text_content('[data-slot="formerr"]')) == "Sem conexão com o Home Assistant. Tente de novo."
             and await pg.input_value("#f-name") == "Varal de chão grande", "sem conexão ao salvar: avisa e o nome novo continua no campo")
     await pg.unroute("**/api/items/*", h)
     await pg.fill("#f-value", "2.000.000.000")

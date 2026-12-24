@@ -37,9 +37,9 @@ class Tela1135(unittest.TestCase):
 
     def test_buscar_com_o_abrir_tudo_dos_grupos(self):
         """1.135.1 (o dono, com o print do Buscar: "opção de abrir tudo e fechar tudo")."""
-        self.assertRegex(self.js, r'<section class="sbar">\s*<div class="busca-linha">\s*<form class="q" data-form="search"')
+        self.assertRegex(self.js, r'<section class="sbar">\s*<div class="busca-linha">\s*<form data-form="search" role="search">\$\{procurar\(')
         self.assertIn('${dobrarGrupos("#results")', self.js)
-        self.assertIn(".sbar .busca-linha > .q { flex: 1; min-width: 0; margin: 0; }", self.css)
+        self.assertIn(".busca-linha > .busca-rapida, .busca-linha > form { flex: 1; min-width: 0; }", self.css)
 
 
 if __name__ == "__main__":

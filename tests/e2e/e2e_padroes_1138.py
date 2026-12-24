@@ -57,7 +57,7 @@ async def body(r, p):
     await pg.hover(".menu-list li:not(.na-lateral) .menu-row")
     r.eq(await pg.evaluate(PINTA, ".menu-list li:not(.na-lateral) .menu-row"), antes, "a linha do Mais não muda ao passar o mouse")
     await r.open(pg, "#/", ".tag")
-    for sel in ('.top-actions [data-act="add-menu"]', ".chat-top", ".homesearch .input"):
+    for sel in ('.top-actions [data-act="add-menu"]', ".chat-top", ".home-busca .busca-rapida .input"):
         antes = await pg.evaluate(PINTA, sel)
         await pg.hover(sel)
         await pg.wait_for_timeout(200)
@@ -83,7 +83,7 @@ async def body(r, p):
     r.check(-1 not in o and o == sorted(o), f"a busca, o Agrupar por, as fotos e os grupos, nesta ordem ({o})")
     # 1.148.0: com a busca (mais de 6 itens), o Fechar tudo ao lado dela; sem ela, logo antes do Selecionar
     if await pg.locator('[data-input="room-filter"]').count():
-        r.eq(await pg.locator(".filterbar.busca-linha .dobrar-tudo").count(), 1, "o Fechar tudo ao lado do Procurar")
+        r.eq(await pg.locator(".rhead + .busca-linha .dobrar-tudo").count(), 1, "o Fechar tudo ao lado do Procurar")
     else:
         r.eq(await pg.locator("#zones .ssum .dobrar-tudo + .sel-go").count(), 1, "o Fechar tudo logo antes do Selecionar")
     r.eq(await pg.locator(".rhead .btn").count(), 0, "embaixo do nome, nenhum botão (o Editar cômodo é o lápis da lista de Cômodos)")

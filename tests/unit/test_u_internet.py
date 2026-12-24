@@ -814,7 +814,7 @@ class CicloDaBusca(Base):
     def test_erro_inesperado_vira_mensagem_generica(self):
         with mock.patch.object(S, "page_images", side_effect=RuntimeError("defeito")):
             _, job = self.rodar({"paginas": [self.site.base + "produto-a.html"]})
-        self.assertEqual((job["stage"], job["msg"]), ("error", "Não deu para buscar agora. Tente de novo em instantes."))
+        self.assertEqual((job["stage"], job["msg"]), ("error", "Não consegui buscar agora. Tente de novo em instantes."))
 
     def test_cancelada_antes_das_fotos_nao_baixa_nada(self):
         jid = "d" * 16

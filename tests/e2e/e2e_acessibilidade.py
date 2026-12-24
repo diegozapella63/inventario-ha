@@ -58,7 +58,7 @@ async def body(r, p):
 
     # -- nomes que o navegador calcula para os botões só de ícone
     await r.open(pg, "#/buscar?q=mesa", ".sbar")
-    r.eq(await pg.get_by_role("button", name="Limpar busca", exact=True).count(), 1, "o X da busca se chama Limpar busca")
+    r.eq(await pg.get_by_role("button", name="Limpar a busca", exact=True).count(), 1, "o X da busca se chama Limpar a busca, como nos outros apps")
     await r.open(pg, "#/comodos", ".ilist.rooms")
     r.check(await pg.get_by_role("button", name="Editar cômodo", exact=True).first.is_visible(), "o lápis de cada cômodo (só o ícone) se chama Editar cômodo")
     await r.open(pg, "#/c/sala", ".rhead")

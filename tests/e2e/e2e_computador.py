@@ -54,9 +54,10 @@ async def body(r, p):
         r.check(len(top) == 1 and top[0]["h"] == 50
                 and near(top[0]["r"], m["topbar"]["r"] - m["padR"]), f"{tag} Adicionar item no alto, à direita ({top})")
 
-        # -- Início em duas colunas, com largura máxima
-        hero = await pg.evaluate("[document.querySelector('.hero .tagwrap'), document.querySelector('.hero .hero-side')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top)]; })")
-        r.check(hero[1][0] > hero[0][1] and abs(hero[0][2] - hero[1][2]) < 80, f"{tag} etiqueta e busca lado a lado ({hero})")
+        # -- 1.216.0: o Procurar e o Fechar tudo numa linha inteira; embaixo, a etiqueta e o Resumo lado a lado, da mesma altura
+        busca, etiqueta, resumo = await pg.evaluate("['.home-busca', '.tagwrap', '#home-resumo'].map(s => { const r = document.querySelector('.hero ' + s).getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom].map(Math.round); })")
+        r.check(busca[3] < min(etiqueta[2], resumo[2]) and near(busca[0], etiqueta[0]) and near(busca[1], resumo[1]), f"{tag} o Procurar em cima, na largura toda ({busca})")
+        r.check(etiqueta[1] < resumo[0] and near(etiqueta[2], resumo[2]) and near(etiqueta[3], resumo[3]), f"{tag} a etiqueta e o Resumo lado a lado, da mesma altura ({etiqueta}, {resumo})")
         secs = await pg.evaluate("[...document.querySelectorAll('#view .sec:not(.home-resumo)')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; })")
         r.check(len(secs) == 2 and all(s == secs[0] for s in secs), f"{tag} Cômodos e Cadastrados recentemente na largura toda ({secs})")
         if w == 1920:

@@ -73,7 +73,7 @@ async def body(r, p):
 
     reply["catalogo"] = '{"items": [{"name": "Abajur", "value": 1'
     msg = await read_error(pg)
-    r.eq(msg, "Não deu para entender a resposta da IA. Tente de novo.", "JSON cortado: não deu para entender")
+    r.eq(msg, "Não consegui entender a resposta da IA. Tente de novo.", "JSON cortado: a frase")
     await pg.click("dialog details summary")
     r.eq(await pg.text_content("dialog details pre"), reply["catalogo"], "e mostra o JSON cortado")
 

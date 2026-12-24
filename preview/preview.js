@@ -51,7 +51,7 @@
   async function data() {
     if (!ST.data) {
       const r = await fetch("data.json", { cache: "no-store" });
-      if (!r.ok) fail("Não deu para carregar os dados da prévia.", 500);
+      if (!r.ok) fail("Não consegui carregar os dados da prévia.", 500);
       ST.data = await r.json();
     }
     return ST.data;

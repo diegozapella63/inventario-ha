@@ -52,7 +52,7 @@ async def body(r, p):
         await r.open(pg)
         c = await pg.evaluate(CARTAO, "#home-dados")
         r.eq((c["primeiro"], c["titulo"], c["textos"]), (True, "Os dados não abriram", [f"O arquivo dos dados estragou. Voltei à versão de {dia}. O que mudou depois dela se perdeu."]), f"{tam}: o aviso no alto do Agora")
-        await botoes_do(c, tam, ["Entendi", "Ver versões"])
+        await botoes_do(c, tam, ["Ver versões", "Entendi"])
         r.check(await pg.evaluate(OVERFLOW), f"{tam}: sem rolagem para o lado")
         r.eq(await pg.locator("#home-comodos .rrow").count(), 6, f"{tam}: a casa da versão continua embaixo")
         await r.shot(pg, f"voltou-{tam}-{tema}")

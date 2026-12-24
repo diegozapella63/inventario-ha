@@ -18,7 +18,7 @@ class Tela1154(unittest.TestCase):
         cls.js = ler("app.js")
 
     def test_procurar_no_alto_com_o_abrir_tudo_ao_lado(self):
-        self.assertIn('const busca = campoBusca("pesq", "Procurar nas pesquisas", "Nenhuma pesquisa com isso.", dobrar);', self.js)
+        self.assertIn('const busca = campoBusca("pesq", "Procurar nas pesquisas", dobrar);', self.js)
         self.assertIn('return `<div class="mscreen pesq">${busca}${bar}<div class="more-panel" id="pp" role="tabpanel"', self.js)
 
     def test_procurando_as_listas_de_todas_as_abas(self):
@@ -27,7 +27,9 @@ class Tela1154(unittest.TestCase):
             self.assertIn(f, self.js[self.js.index("function pesqListas(T) {"):][:400])
         # o primeiro caractere e o campo vazio de novo desenham a tela; o X também; o loadPesq carrega as três
         self.assertIn('if ((k === "config" || k === "pesq") && antes !== temBusca(k)) { renderView(false); return; }', self.js)
-        self.assertIn('tudo = (k === "config" || k === "pesq") && temBusca(k);', self.js)
+        x = self.js[self.js.index('case "busca-x": {'):][:600]  # 1.216.0: o X (e o Limpar) é quem apaga: o input do campo faz o resto
+        self.assertIn('inp.value = ""; inp.focus();', x)
+        self.assertIn('inp.dispatchEvent(new Event("input", { bubbles: true }));', x)
         self.assertIn('const abas = temBusca("pesq") ? pesqTabs().map(([k]) => k) : [pesqTab(base.tab)];', self.js)
 
     def test_linha_por_linha_e_sem_a_busca_de_cada_lista(self):

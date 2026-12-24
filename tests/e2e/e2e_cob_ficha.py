@@ -334,7 +334,7 @@ async def body(r, p):
         F('GET', '^api/parecer/p9$', { stage: 'error', msg: 'A IA não achou' }); T.avaliarItem(it('cons')); await dorme(100); res.push(fs('item-par'));
         T.IPAR.st = { busy: false }; T.paintItemPar(); res.push(fs('item-par').includes('Buscar de novo'));
         return res"""),
-         ["Parecer da IASem parecerBuscar de novo", "EconomIA fora do ar", None, True, "A IA está de", True, 3, 1,
+         ["Parecer da IASem parecerBuscar de novo", "EconomIA fora do arTentar de novo", None, True, "A IA está de", True, 3, 1,
           "Parecer da IACaiuBuscar de novo", "Parecer da IAA IA não achouBuscar de novo", True],
          "o Parecer da ficha de um consumível de cada jeito")
     r.eq(await js("""const res = [], c = it('cons'), d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -363,7 +363,7 @@ async def body(r, p):
         res.push(T.prazoCurto(''), T.prazoCurto(d(0)), T.prazoCurto(d(1)), T.prazoCurto(d(-3)).startsWith('atrasada desde'), T.prazoCurto(d(5)).startsWith('até'));
         await ficha('casa'); const t = it('casa'); T.TAREFAS.id = t.id; T.TAREFAS.st = { lista: [{ tarefa: 'Trocar Exemplo', nome_lista: 'Casa', prazo: d(0), iguais: 2 }, { tarefa: 'Sem prazo', nome_lista: 'Casa' }] };
         let e = document.createElement('div'); e.innerHTML = T.tarefasHtml(t); res.push(e.textContent.replace(/\\s+/g, ' ').trim());
-        T.TAREFAS.st = { erro: 'ResolvIA fora do ar' }; e.innerHTML = T.tarefasHtml(t); res.push(e.textContent);
+        T.TAREFAS.st = { erro: new Error('ResolvIA fora do ar') }; e.innerHTML = T.tarefasHtml(t); res.push(e.textContent);
         T.loadTarefas(t); res.push(fs('tarefas-lista'));
         F('GET', '^api/resolvia/tarefas', async () => { await dorme(100); return { tarefas: [] }; }); T.loadTarefas(t, true); T.TAREFAS.id = 'outro'; await dorme(200);
         F('GET', '^api/resolvia/tarefas', async () => { await dorme(100); throw new Error('x'); }); T.loadTarefas(t, true); T.TAREFAS.id = 'outro'; await dorme(200);
@@ -377,7 +377,7 @@ async def body(r, p):
           "Lista de comprasEstá na listaÚltima compraNenhumaReposiçãoNão Tirar da lista Repor a cada 1 mês Em qual lista? MercadoFeira",
           "", "01/11/2026", True, "Sem chave", False, "Na lista de compras do EconomIA.", "Na Reposição do EconomIA.", "Texto Exemplo",
           "Lista de comprasEstá na listaÚ", "Lista de comprasEstá na listaÚ", "", "hoje", "amanhã", True, True,
-          "Trocar ExemploCasa · hoje · 2 iguais na listaSem prazoCasa", "ResolvIA fora do ar", "ResolvIA fora do ar", "Sem lista"],
+          "Trocar ExemploCasa · hoje · 2 iguais na listaSem prazoCasa", "ResolvIA fora do arTentar de novo", "ResolvIA fora do arTentar de novo", "Sem listaTentar de novo"],
          "as Compras no EconomIA e as Tarefas no ResolvIA de cada jeito")
 
 

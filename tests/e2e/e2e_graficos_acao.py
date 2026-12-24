@@ -1,6 +1,6 @@
 """1.181.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»; «Gostei de todas as sugestões, faça
 todas»): os Gráficos e o Relatório (390 e 1280 px) com os gráficos que levam a uma ação, no começo: O que acaba e quando,
-Garantias vencendo (com o Baixar do anexo), Amados × odiados e Depreciação dos bens (com o Valor de hoje, a previsão
+Garantias vencendo (com o Baixar do anexo), Amados × odiados e Valor dos bens daqui a um ano (com o Valor de hoje, a previsão
 tracejada). Cada um com a frase do sinal, a mesma do graficos.py (a ferramenta indicadores do CorrerIA), na cor dele; o
 Categorias dos consumíveis saiu; o PDF com os mesmos; cada chave desligada tira o gráfico dela. 1.182.0: os quatro primeiro e,
 no fim, «Onde está o valor» (fechado de início; no Relatório e no PDF, aberto); no indicadores, as garantias de 30 dias, o
@@ -155,9 +155,9 @@ async def body(r, p):
     # o PDF com os mesmos gráficos
     st, _, raw = r.app.get("api/relatorio.pdf?fotos=0")
     t = b"\n".join(zlib.decompress(m.group(1)) for m in re.finditer(rb"stream\n(.*?)\nendstream", raw, re.S))
-    r.check(st == 200 and all(x in t for x in (b"O que acaba e quando", b"Garantias vencendo", b"Deprecia", b"com anexo", b"Valiosos sem foto")) and b"Amados" not in t and b"sem nota" not in t,
+    r.check(st == 200 and all(x in t for x in (b"O que acaba e quando", b"Garantias vencendo", b"Valor dos bens daqui a um ano", b"com anexo", b"Valiosos sem foto")) and b"Amados" not in t and b"sem nota" not in t,
             "o PDF com os gráficos novos (a garantia com anexo), sem o Amados × odiados e sem a nota")
-    r.check(t.index(b"Deprecia") < t.index(b"Onde est") < t.index(b"Itens mais valiosos") and b"Faixas de valor" not in t,
+    r.check(t.index(b"Valor dos bens daqui a um ano") < t.index(b"Onde est") < t.index(b"Itens mais valiosos") and b"Faixas de valor" not in t,
             "o PDF: os quatro primeiro, depois Onde está o valor; sem as Faixas de valor")
 
     # cada chave desligada tira o gráfico dela

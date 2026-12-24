@@ -19,7 +19,7 @@ class Tela1134(unittest.TestCase):
     def test_categorias_com_o_abrir_tudo_ao_lado_da_busca(self):
         self.assertIn('html = `<div class="mscreen cats">${viewCats()}</div>`', self.js)
         self.assertIn('data-cabecas="section.panel > h2" data-escopo=".mscreen.cats" data-min="1" hidden', self.js)
-        self.assertIn('campoBusca("cats", "Procurar categoria", "Nenhuma categoria com esse nome.", dobrar)', self.js)
+        self.assertIn('campoBusca("cats", "Procurar categoria", dobrar)', self.js)
 
     def test_pesquisas_da_ia_com_o_abrir_tudo(self):
         # 1.136.0 (o dono: "o fechar tudo deve estar acima da parte de novidades e recursos e deve fechar e abrir tudo de
@@ -40,7 +40,7 @@ class Tela1134(unittest.TestCase):
         # os Bens, os Consumíveis e as Vendas, na linha da contagem, antes do Selecionar (test_u_tela_1136; os Bens com o
         # Selecionar, e2e_bens_selecionar)
         self.assertIn('data-cabecas="section.zone > .zone-h" data-escopo="${escopo}" data-min="1" hidden', self.js)
-        self.assertIn('campoBusca("bens", "Procurar bem", "Nenhum bem com esse nome.", dobrarGrupos(".mscreen.bens"))', self.js)  # 1.148.0: ao lado do Procurar
+        self.assertIn('campoBusca("bens", "Procurar bem", dobrarGrupos(".mscreen.bens"))', self.js)  # 1.148.0: ao lado do Procurar
 
     def test_o_agrupar_por_na_largura_toda(self):
         self.assertIn(".seg.agrupar-seg { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); width: 100%; }", self.css)

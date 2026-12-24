@@ -91,7 +91,7 @@ ECONOMIA_ARQ = os.environ.get("INV_ECONOMIA") or os.path.join(os.path.dirname(SH
 RESOLVIA_ARQ = os.environ.get("INV_RESOLVIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "resolvia", "integracao.json")
 # o do MemorIA (1.153.0): com Usar equipamentos ligado lá (MemorIA 1.86.0), ele publica a rota das anotações de cada item
 MEMORIA_APP_ARQ = os.environ.get("INV_MEMORIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "memoria", "integracao.json")
-# o da CronologIA (1.174.0): a tela dela no navegador e o espelho (as manutenções e as rotinas que ela leva às listas do
+# o do CronologIA (1.174.0): a tela dele no navegador e o espelho (as manutenções e as rotinas que ele leva às listas do
 # ResolvIA, com o calendário e o evento de lá, CronologIA 1.183.0), para a ficha abrir o Editar de lá
 CRONOLOGIA_ARQ = os.environ.get("INV_CRONOLOGIA") or os.path.join(os.path.dirname(SHARE_DIR.rstrip("/")), "cronologia", "integracao.json")
 # o central.json do CorrerIA (1.183.0): a central da chave do Gemini, sem segredo; com o `buscar`, a busca com fonte vai por ele
@@ -2289,6 +2289,7 @@ thumbs/          miniaturas (JPG).
 anexos/          os anexos dos itens (PDF e fotos), quando há.
 
 Para restaurar: no InventarIA, abra Mais › Configurações › Dados › Importar e escolha este .zip.
+As chaves das Integrações não vão junto: em outro Home Assistant, cole cada uma de novo em Configurações › Integrações.
 """
 
 
@@ -2934,7 +2935,7 @@ def item_hoje(it: dict, taxas: dict, hoje=None) -> float:
 # ---- Tarefas no ResolvIA (1.47.0): com Usar equipamentos ligado no ResolvIA (Mais › Configurações › Integrações ›
 # InventarIA de lá, que publica "equipamentos" em share/resolvia/integracao.json), a ficha de cada item mostra as tarefas
 # abertas ligadas a ele e cria uma nova. A tarefa entra na lista do Home Assistant (todo.add_item, como o Novo › Tarefa
-# da CronologIA) e o evento resolvia_comodo liga a tarefa ao item e ao cômodo no ResolvIA, pelo nome da tarefa (a
+# do CronologIA) e o evento resolvia_comodo liga a tarefa ao item e ao cômodo no ResolvIA, pelo nome da tarefa (a
 # taskKey de lá). Nada muda no ResolvIA nem aqui.
 _rv = {"mtime": None, "info": None}
 TODO_CREATE, TODO_DUE_DATE = 1, 16
@@ -2992,14 +2993,14 @@ def cronologia_info() -> dict | None:
 
 
 def cronologia_tela() -> str | None:
-    """1.174.0: o endereço da tela da CronologIA no navegador (a tela do integracao.json de lá, 1.95.0), para a ficha abrir
+    """1.174.0: o endereço da tela do CronologIA no navegador (a tela do integracao.json de lá, 1.95.0), para a ficha abrir
     o Editar de lá (<tela>/?editar=<cal>|<ev>&janela=1). Sem ela, None."""
     t = (cronologia_info() or {}).get("tela")
     return t if isinstance(t, str) and re.fullmatch(r"/api/hassio_ingress/[A-Za-z0-9_-]{8,128}", t) else None
 
 
 def cronologia_espelho() -> dict:
-    """1.174.0: as tarefas que a CronologIA leva às listas do ResolvIA e o evento de cada uma lá:
+    """1.174.0: as tarefas que o CronologIA leva às listas do ResolvIA e o evento de cada uma lá:
     {todo.x: {uid: {cal, ev}}} (o espelho, CronologIA 1.183.0). Com as Tarefas do ResolvIA desligadas lá, ou sem a tela, nada."""
     info = cronologia_info() or {}
     esp = info.get("espelho")
@@ -3072,7 +3073,7 @@ def _ligados(eid: str, chave: str) -> list:
 
 def resolvia_tarefas(item_id: str) -> list:
     """As tarefas abertas ligadas ao item no ResolvIA: {lista, nome_lista, tarefa, prazo, uid?, iguais?, cal?, ev?}, as com
-    prazo primeiro (cal e ev: uma tarefa que a CronologIA leva ao ResolvIA, 1.174.0).
+    prazo primeiro (cal e ev: uma tarefa que o CronologIA leva ao ResolvIA, 1.174.0).
     No ResolvIA, as tarefas de mesmo nome numa lista são uma só (a taskKey guarda os pontos, o cômodo e os equipamentos):
     aparecem uma vez, com quantas há (iguais) quando há mais de uma, e o prazo mais perto."""
     links = ((resolvia_info() or {}).get("equipamentos") or {}).get("tarefas") or {}
@@ -3101,7 +3102,7 @@ def resolvia_tarefas(item_id: str) -> list:
             uid = str(t.get("uid") or "")
             if uid:  # 1.156.0: o ResolvIA abre a janela da tarefa por ele, e o Concluir a marca por ele
                 vistas[k]["uid"] = uid
-                # 1.174.0: uma manutenção ou rotina da CronologIA: o calendário e o evento de lá, para abrir o Editar dela
+                # 1.174.0: uma manutenção ou rotina do CronologIA: o calendário e o evento de lá, para abrir o Editar dela
                 if espelho is None:
                     espelho = cronologia_espelho()
                 vistas[k].update((espelho.get(eid) or {}).get(uid) or {})
@@ -4331,7 +4332,7 @@ def extract_json(raw) -> dict:
                 return json.loads(s[start:end])
             except ValueError:
                 continue
-    raise ApiError(502, "Não deu para entender a resposta da IA. Tente de novo.", raw=s[:2000])
+    raise ApiError(502, "Não consegui entender a resposta da IA. Tente de novo.", raw=s[:2000])
 
 
 def clean_ai_items(parsed, room: dict | None, per_item: bool = False, consumivel: bool = False) -> list[dict]:
@@ -5884,7 +5885,7 @@ def _web_job_run(jid: str, name: str, details: str, entity: str, qty: str = "1",
         job.update(stage="error", msg=e.msg)
     except Exception:  # noqa: BLE001
         log.exception("busca de fotos")
-        job.update(stage="error", msg="Não deu para buscar agora. Tente de novo em instantes.")
+        job.update(stage="error", msg="Não consegui buscar agora. Tente de novo em instantes.")
     finally:
         if job.get("cancelled"):
             for p in _web_job_files(jid):
@@ -6082,7 +6083,7 @@ def _news_job_run(jid: str, name: str, details: str, entity: str, iid: str = "")
         job.update(stage="error", msg=e.msg)
     except Exception:  # noqa: BLE001
         log.exception("novidades")
-        job.update(stage="error", msg="Não deu para buscar agora. Tente de novo em instantes.")
+        job.update(stage="error", msg="Não consegui buscar agora. Tente de novo em instantes.")
 
 
 def news_job_start(body: dict) -> dict:
@@ -6601,7 +6602,7 @@ def _rec_job_run(jid: str, iid: str, name: str, details: str, entity: str):
         job.update(stage="error", msg=e.msg)
     except Exception:  # noqa: BLE001
         log.exception("recursos")
-        job.update(stage="error", msg="Não deu para ver os recursos agora. Tente de novo em instantes.")
+        job.update(stage="error", msg="Não consegui ver os recursos agora. Tente de novo em instantes.")
 
 
 def rec_job_start(body: dict) -> dict:
@@ -6784,7 +6785,7 @@ def _par_job_run(jid: str, iid: str):
         job.update(stage="error", msg=e.msg)
     except Exception:  # noqa: BLE001
         log.exception("parecer")
-        job.update(stage="error", msg="Não deu para avaliar agora. Tente de novo em instantes.")
+        job.update(stage="error", msg="Não consegui avaliar agora. Tente de novo em instantes.")
 
 
 def par_job_start(body: dict) -> dict:
@@ -6856,7 +6857,7 @@ def _par_lote_run(jid: str, ids: list[str]):
                    summary={"avaliados": feitos, "erros": erros, "total": total})
     except Exception:  # noqa: BLE001
         log.exception("avaliar consumíveis")
-        job.update(stage="error", msg="Não deu para avaliar agora. Tente de novo em instantes.", summary={"avaliados": feitos, "erros": erros, "total": total})
+        job.update(stage="error", msg="Não consegui avaliar agora. Tente de novo em instantes.", summary={"avaliados": feitos, "erros": erros, "total": total})
 
 
 def par_lote_start(body: dict) -> dict:
@@ -7069,7 +7070,7 @@ def _merc_job_run(jid: str, iid: str):
         job.update(stage="error", msg=e.msg)
     except Exception:  # noqa: BLE001
         log.exception("mercado")
-        job.update(stage="error", msg="Não deu para pesquisar o preço agora. Tente de novo em instantes.")
+        job.update(stage="error", msg="Não consegui pesquisar o preço agora. Tente de novo em instantes.")
 
 
 def merc_job_start(body: dict) -> dict:
@@ -7135,7 +7136,7 @@ def _merc_lote_run(jid: str, grupos: list[list[dict]]):
                    summary={"pesquisados": feitos, "erros": erros, "total": total})
     except Exception:  # noqa: BLE001
         log.exception("preços de mercado")
-        job.update(stage="error", msg="Não deu para pesquisar agora. Tente de novo em instantes.",
+        job.update(stage="error", msg="Não consegui pesquisar agora. Tente de novo em instantes.",
                    summary={"pesquisados": feitos, "erros": erros, "total": total})
 
 
@@ -7471,7 +7472,7 @@ def _news_batch_run(jid: str):
         job.update(stage="error", msg=msg, summary={"conferidos": done, "com_novidades": found, "recursos": rec_done})
     except Exception:  # noqa: BLE001
         log.exception("novidades de todos")
-        job.update(stage="error", msg="Não deu para conferir agora. Tente de novo em instantes.")
+        job.update(stage="error", msg="Não consegui conferir agora. Tente de novo em instantes.")
 
 
 # ---------- Apps do celular (1.56.0): as novidades dos apps que a casa usa, pelo sensor Último app usado do app Home
@@ -7927,7 +7928,7 @@ def _app_news_job_run(jid: str, pkg: str, nome: str, entity: str):
         job.update(stage="error", msg=e.msg)
     except Exception:  # noqa: BLE001
         log.exception("novidades de app")
-        job.update(stage="error", msg="Não deu para buscar agora. Tente de novo em instantes.")
+        job.update(stage="error", msg="Não consegui buscar agora. Tente de novo em instantes.")
 
 
 def app_news_job_start(body: dict) -> dict:
@@ -8338,7 +8339,7 @@ def ha_notify(phones, note: dict, data: dict, rotulo: str) -> int:
     return sent
 
 
-# -- as pessoas que recebem avisos: o app olha para a pessoa, nunca para um aparelho (como no ResolvIA e na CronologIA,
+# -- as pessoas que recebem avisos: o app olha para a pessoa, nunca para um aparelho (como no ResolvIA e no CronologIA,
 # lib/phones.js). Os celulares de uma pessoa são os do app Home Assistant entre os rastreadores dela (Configurações > Pessoas).
 _people_cache = {"at": 0.0, "value": None}
 
@@ -9837,7 +9838,7 @@ def r_news_all(h, query):
 def r_news_people(h, query):
     me = my_person(h.headers.get("X-Remote-User-Id") or "")
     # 1.210.0 (o dono: "também termos cores para as pessoas e pets e os botões se entenderem nessas cores em todos os apps"):
-    # a cor de cada pessoa vem da CronologIA (o `pessoas` do integracao.json de lá), achada pelo nome; sem achar, sem cor
+    # a cor de cada pessoa vem do CronologIA (o `pessoas` do integracao.json de lá), achada pelo nome; sem achar, sem cor
     cores = pessoas_cor.ler(CRONOLOGIA_ARQ)
     h.send_json({"people": [{"id": p["id"], "name": p["name"], "phone": bool(p["phones"]), "eu": bool(me and me["id"] == p["id"]),
                              **({"cor": c} if (c := pessoas_cor.cor_de(p["name"], cores)) else {})} for p in news_people()]})

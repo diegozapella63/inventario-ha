@@ -79,7 +79,8 @@ class Tela1172(unittest.TestCase):
         # cada número num cartão (a borda, o fundo e os cantos), o ícone num quadrado na cor do app
         self.assertRegex(self.css, r"\.kpi \{[^}]*padding: 12px 14px; border-radius: 14px; background: var\(--surface-2\); border: 1px solid var\(--line\);")
         self.assertIn(".kpi-ic { width: 30px; height: 30px; border-radius: 9px;", self.css)
-        self.assertIn(".report .rtotal { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }", self.css)
+        # 1.216.0: a última linha também vai até a borda
+        self.assertIn("@media (min-width: 700px) { .report .rtotal { display: flex; flex-wrap: wrap; } .report .rtotal > .kpi { flex: 1 1 150px; } }", self.css)
 
 class Anel1172(unittest.TestCase):
     """O dono, com a Rotina da casa da CronologIA: "deixa aquela mesma vibe ali do 3/5 do remédios… isso vale para todos

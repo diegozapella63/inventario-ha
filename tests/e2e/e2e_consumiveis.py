@@ -134,7 +134,7 @@ async def body(r, p):
     await pg.fill("#busca-cons", "pilhas")
     vis = await pg.evaluate("[...document.querySelectorAll('.mscreen.cons .zone:not([hidden]) .ilist > li:not([hidden]) .nm')].map(n => n.textContent)")
     r.eq(vis, ["Pilhas AA"], "1.123.0: só o consumível que casa, sem maiúscula")
-    await pg.click('.mscreen.cons [data-act="busca-limpar"]')
+    await pg.click(".mscreen.cons .busca-rapida .busca-x")
     import re as _re
     ate = grupos[1][2][0][1]
     r.check(_re.fullmatch(r"até \d\d/\d\d/\d{4}", ate), f"1.168.0: a linha diz até quando dura em destaque, com o ano quando não é este ({ate})")
@@ -283,7 +283,7 @@ async def body(r, p):
     await pg.fill("#busca-cats", "jardim")
     vis = await pg.evaluate("[...document.querySelectorAll('#view section.panel:not([hidden]) .catrow:not([hidden]) b')].map(b => [b.closest('section').id, b.textContent])")
     r.eq(vis, [["p-cats-cons", "Jardim"]], "1.123.0: só a categoria que casa")
-    await pg.click('[data-act="busca-limpar"][data-k="cats"]')
+    await pg.click(".mscreen.cats .busca-rapida .busca-x")
     await ctx.close()
 
     # -- computador: a lateral com os três tipos; os quadros

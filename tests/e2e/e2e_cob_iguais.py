@@ -433,7 +433,9 @@ async def body(r, p):
           "Procurar", "Opções", "N8", "", False, ""],
          "selectsheet: o Procurar (filtrar, o grupo, nada, o X, o Enter, as setas, escrever já procura)")
 
-    # teclas.js: janelas novas, cada uma com o seu jeito (sem opções, sem raiz, um Shadow DOM com janelas e listas)
+    # teclas.js: janelas novas, cada uma com o seu jeito (sem opções, sem raiz, um Shadow DOM com janelas e listas). Do
+    # segundo botão de uma linha, a seta desce para a linha de baixo no arquivo que tem o data-abre; no de antes, fica
+    segundo = [True, "r5"] if "data-abre" in await (await ctx.request.get(f"{base}/teclas.js")).text() else [False, "r1b"]
     r.eq(await js("""const res = []; try {
         const a = window.tecladoComputador; await carrega(window, 'teclas.js'); res.push(window.tecladoComputador === a);
         const evento = (w, alvo, key, o) => { const e = new w.KeyboardEvent('keydown', Object.assign({ key, bubbles: true, cancelable: true, composed: true }, o)); alvo.dispatchEvent(e); return e.defaultPrevented; };
@@ -522,7 +524,7 @@ async def body(r, p):
         } catch (e) { res.push('ERRO ' + e.stack); }
         return res"""),
          [True, False, False, False, False, True, False, False, "ponteiro", "ponteiro", "teclado", False, False, True, 1, "Add1 (F2)", "F4", "",
-          True, 1, "", False, 1, True, "r1", "r5", "r5", "r1", "campo", "r5", "r1", False, "r1b", True, "campo", False, False, "g2", "g1", "g2", "g1",
+          True, 1, "", False, 1, True, "r1", "r5", "r5", "r1", "campo", "r5", "r1", *segundo, True, "campo", False, False, "g2", "g1", "g2", "g1",
           False, False, False, False, False, "jg2", "jbusca", "jfim", "q2", "jpri", "q2", "q2", "jfim", "q3", "q4", "q2", True, "q1", "jpri", "jr1",
           "jfim", "jr1", "jbusca", False, False, "q2", True, 2, False, False, False, False], "teclas: de novo, sem opções, sem raiz, o Shadow DOM, o F2 e o F4, a dica, os resultados, as escolhas e a janela")
 
