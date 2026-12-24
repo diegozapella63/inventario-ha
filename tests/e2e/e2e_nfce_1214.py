@@ -112,11 +112,11 @@ async def body(r, p):
         await pg.wait_for_function("() => window.SALVOU", timeout=6000)
         r.eq(await pg.evaluate("() => window.SALVOU.itens.map((i) => i.nome)"), [n for i, n in enumerate(NOMES) if i != 2], f"[{size}] o ignorado não vai")
         await ctx.close()
-    # Configurações › Opções › Nota fiscal: o EAN com a marca dele
+    # Configurações › Opções › Nota fiscal: o código de barras com a marca dele (1.216.0: por extenso)
     r.app.request("PUT", "api/settings", {"nfce_ignorar": [EAN, "alface"]})
     ctx, pg = await r.page(b, "pc", "dark")
     await r.por_dentro(pg, "#/mais/opcoes", "#p-nfce")
-    r.eq([" ".join(t.split()) for t in await pg.locator("#p-nfce .nfce-ign-l li .nfce-ign-t").all_inner_texts()], [f"{EAN} EAN", "alface"], "[pc] o EAN com a marca")
+    r.eq([" ".join(t.split()) for t in await pg.locator("#p-nfce .nfce-ign-l li .nfce-ign-t").all_inner_texts()], [f"{EAN} código de barras", "alface"], "[pc] o código de barras com a marca")
     await ctx.close()
     r.app.request("PUT", "api/settings", {"nfce_ignorar": []})
     await b.close()

@@ -711,6 +711,53 @@ def parse_value(v) -> float | int:
     return int(x) if x.is_integer() else x
 
 
+CAMPOS_SEM_IDS = {"name": "do nome", "details": "dos detalhes", "zone": "da zona", "flag": "da observação"}
+
+
+def sem_ids(v) -> str:
+    """1.216.0: o texto sem IMEI, número de série nem telefone (busca.sem_ids)."""
+    return busca.sem_ids(v)[0]
+
+
+def lista_e(partes) -> str:
+    """«o IMEI», «o IMEI e o telefone», «a, b e c», sem repetir."""
+    p = list(dict.fromkeys(partes))
+    return " e ".join(x for x in (", ".join(p[:-1]), p[-1] if p else "") if x)
+
+
+def frase_tirei(saiu, campos=()) -> str:
+    """«Tirei o IMEI do nome.»; nada saiu: ""."""
+    return f"Tirei {' '.join(x for x in (lista_e(saiu), lista_e(campos)) if x)}." if saiu else ""
+
+
+def tirar_ids(corpos, antes=None) -> str:
+    """1.216.0 (a revisão da primeira versão; o AGENTS.md: «Nunca guarde IMEI, número de série ou telefone em nenhum lugar»):
+    tira os três dos corpos de itens (no lugar), venham da nota fiscal, da IA, do CorrerIA ou de quem digitou, e devolve a
+    frase para a tela. O que já estava gravado igual no item (antes) fica como está: só muda quando a pessoa mexe nele."""
+    saiu, campos = [], []
+    for c in corpos:
+        for k, onde in CAMPOS_SEM_IDS.items():
+            v = c.get(k)
+            if not isinstance(v, str) or (antes and v.strip() == str(antes.get(k) or "").strip()):
+                continue
+            limpo, tipos = busca.sem_ids(v)
+            if not tipos:
+                continue
+            if k == "name" and not limpo:
+                raise ApiError(400, f"O nome só tinha {lista_e(tipos)}. Escreva o que é o item.")
+            c[k] = limpo
+            saiu += tipos
+            campos.append(onde)
+        venda = c.get("sale")  # a observação de uma venda (o contato de quem compra)
+        if isinstance(venda, dict) and not venda.get("at") and str(venda.get("note") or "").strip() != str(((antes or {}).get("sale") or {}).get("note") or "").strip():
+            limpo, tipos = busca.sem_ids(venda.get("note"))
+            if tipos:
+                c["sale"] = dict(venda, note=limpo)
+                saiu += tipos
+                campos.append("da observação")
+    return frase_tirei(saiu, campos)
+
+
 def text(v, limit: int, field: str, required=False) -> str:
     s = "" if v is None else str(v).strip()
     if required and not s:
@@ -1174,6 +1221,9 @@ class Store:
     # -- itens
     def build_item(self, body: dict, user: str | None, restore=False) -> dict:
         cat_pedida(body)
+        if not restore:  # o Desfazer volta o item como era
+            body = dict(body)
+            tirar_ids([body])
         room = self.room(body.get("room"))
         if not room:
             raise ApiError(400, "Escolha um cômodo que exista.")
@@ -1269,6 +1319,8 @@ class Store:
             if not it:
                 raise ApiError(404, "Este item não existe mais. Atualize a página.")
             cat_pedida(body)
+            body = dict(body)
+            tirar_ids([body], antes=it)
             base = body.get("_base")
             if base and base != it.get("updatedAt"):
                 raise ApiError(409, "Este item foi alterado em outro aparelho. Confira a versão atual antes de salvar.", item=it)
@@ -1413,7 +1465,7 @@ class Store:
                         raise ApiError(400, "Escolha uma categoria que exista.")
                     new["cat"] = ch["cat"]
                 if "zone" in ch:
-                    new["zone"] = text(ch["zone"], 120, "zona")
+                    new["zone"] = text(sem_ids(ch["zone"]), 120, "zona")
                 if "usedIn" in ch and self.is_cons(new.get("room", it["room"])):  # 1.89.0: o cômodo onde o consumível é usado ("" tira)
                     quer = [x for x in (ch["usedIn"] if isinstance(ch["usedIn"], list) else [ch["usedIn"]]) if x not in ("", None)]
                     if len(self.home_rooms(quer)) != len(set(map(str, quer))):
@@ -2787,9 +2839,10 @@ def r_amado_del(h, oid, query):
 def r_item_substitute(h, iid, query):
     """1.157.0: POST /api/items/<id>/substitute {id} ou {name, details?, cat?, photos?, photoSrc?}, dur?."""
     body = h.read_body() or {}
+    tirei = tirar_ids([body])
     with STORE.lock:
         out = dict(STORE.substitute(iid, body, h.user()), rev=STORE.data["rev"])
-    h.send_json(out)
+    h.send_json(com_tirei(out, tirei))
 
 
 def r_item_sell(h, iid, query):
@@ -4260,7 +4313,7 @@ def clean_ai_items(parsed, room: dict | None, per_item: bool = False, consumivel
     for raw in items[:25]:
         if not isinstance(raw, dict):
             continue
-        name = str(raw.get("name") or "").strip()[:200]
+        name = sem_ids(raw.get("name") or "").strip()[:200]  # 1.216.0: o pedido já diz para não trazer; o que vier não passa
         if not name:
             continue
         try:
@@ -4271,10 +4324,10 @@ def clean_ai_items(parsed, room: dict | None, per_item: bool = False, consumivel
         existing = str(raw.get("existing") or "").strip()
         rid = (ai_room_id(raw.get("room")) or top or fixed) if per_item else (fixed or top)
         out.append({
-            "name": name, "details": str(raw.get("details") or "").strip()[:1000],
+            "name": name, "details": sem_ids(raw.get("details") or "").strip()[:1000],
             "cat": raw.get("cat") if isinstance(raw.get("cat"), str) and raw.get("cat") in STORE.cat_map() else "outros",
             "qty": str(raw.get("qty") or "1").strip()[:30] or "1", "value": value,
-            "zone": str(raw.get("zone") or "").strip()[:120], "room": rid,
+            "zone": sem_ids(raw.get("zone") or "").strip()[:120], "room": rid,
             "existing": existing if existing in (names.get(rid, set()) if rid else house) else "",
             "confidence": conf if conf in ("alta", "media", "baixa") else "media",
         })
@@ -4472,11 +4525,11 @@ def identificar_clean(parsed, eh_cons: bool = False, eh_bem: bool = False) -> di
         obj = obj["items"][0]
     if not isinstance(obj, dict):
         raise ApiError(502, "A IA não respondeu no formato esperado. Tente de novo.")
-    name = " ".join(str(obj.get("name") or "").split())[:200]
+    name = sem_ids(" ".join(str(obj.get("name") or "").split()))[:200]
     brand = "" if eh_cons else " ".join(str(obj.get("brand") or "").split())[:60]
     model = "" if eh_cons else " ".join(str(obj.get("model") or "").split())[:60]
-    details = re.sub(r"\n{3,}", "\n\n", str(obj.get("details") or "").replace("\r\n", "\n")).strip()[:4000]
-    resumo = re.sub(r"\n{3,}", "\n\n", str(obj.get("resumo") or "").replace("\r\n", "\n")).strip()[:4000]
+    details = re.sub(r"\n{3,}", "\n\n", sem_ids(str(obj.get("details") or "").replace("\r\n", "\n"))).strip()[:4000]
+    resumo = re.sub(r"\n{3,}", "\n\n", sem_ids(str(obj.get("resumo") or "").replace("\r\n", "\n"))).strip()[:4000]
     if not name and not details and not resumo:
         raise ApiError(422, "Não consegui identificar este item pela foto. Tente enviar uma foto mais nítida ou escreva uma dica.")
     raw_cat = str(obj.get("cat") or "").strip().lower()
@@ -5613,8 +5666,8 @@ def web_product(data: dict, cons: bool = False) -> dict | None:
     p = data.get("produto") or data.get("product")
     if not isinstance(p, dict):
         return None
-    name = " ".join(str(p.get("nome") or p.get("name") or "").split())[:200]
-    details = str(p.get("detalhes") or p.get("details") or "").strip()[:1000]
+    name = sem_ids(" ".join(str(p.get("nome") or p.get("name") or "").split()))[:200]
+    details = sem_ids(p.get("detalhes") or p.get("details") or "").strip()[:1000]
     cat = p.get("categoria") or p.get("cat") or ""
     try:
         value = parse_value(p.get("valor", p.get("value")))
@@ -9408,12 +9461,18 @@ def r_health(h, query):
     h.send_json({"ok": True, "version": VERSION})
 
 
+def com_tirei(out: dict, frase: str) -> dict:
+    """1.216.0: a resposta com o «Tirei o IMEI do nome.», que a tela mostra num aviso (o API.req do app.js)."""
+    return dict(out, tirei=frase) if frase else out
+
+
 def r_item_create(h, query):
     body = h.read_body()
     restore = bool(body.pop("_restore", False))
+    tirei = "" if restore else tirar_ids([body])
     with STORE.lock:  # a revisão: o rev desta mudança, não o de outra que entrou no meio
         out = {"item": STORE.create_items([body], h.user(), restore=restore)[0], "rev": STORE.data["rev"]}
-    h.send_json(out, 201)
+    h.send_json(com_tirei(out, tirei), 201)
 
 
 def r_items_bulk(h, query):
@@ -9431,16 +9490,18 @@ def r_items_batch(h, query):
     rp = body.get("roomPhoto")
     if rp is not None and not isinstance(rp, dict):
         raise ApiError(400, "Foto do cômodo inválida.")
+    tirei = tirar_ids([b for b in bodies if isinstance(b, dict)])
     with STORE.lock:
         out = {"items": STORE.create_items(bodies, h.user(), room_photo=rp), "rev": STORE.data["rev"], "rooms": list(STORE.data["rooms"])}
-    h.send_json(out, 201)
+    h.send_json(com_tirei(out, tirei), 201)
 
 
 def r_item_update(h, iid, query):
     body = h.read_body()
     with STORE.lock:
+        tirei = tirar_ids([body], antes=STORE.item(iid))
         out = {"item": STORE.update_item(iid, body, h.user()), "rev": STORE.data["rev"]}
-    h.send_json(out)
+    h.send_json(com_tirei(out, tirei))
 
 
 def r_item_delete(h, iid, query):
@@ -10938,7 +10999,7 @@ NOVOS = (("item", "Item", "package", itens_enabled),
          # um só, a janela escolhe Amei ou Odiei
          ("gosto", "Gostos", "heart", consumiveis_enabled),
          # 1.196.0 / 1.197.0: Nota / Cupom fiscal (NF-e / NFC-e) movido do CorrerIA para o InventarIA
-         ("cupom", "Nota fiscal (NF-e / NFC-e)", "receipt", lambda: itens_enabled() or consumiveis_enabled()))
+         ("cupom", "Nota fiscal", "receipt", lambda: itens_enabled() or consumiveis_enabled()))
 # 1.179.1 (o dono, com o print do Adicionar do CorrerIA: "Tirar app do computador aqui do menu"): o Novo app dos apps do
 # computador saiu do menu (era da 1.176.0); pelo chat, a ferramenta continua
 
@@ -11088,7 +11149,8 @@ def r_integracao_itens(h, query):
         rooms, items = visible_data(consumiveis=False)  # com Usar bens desligado, os bens não entram no patrimônio do GerencIA; os consumíveis, nunca
         order = {r["id"]: r.get("order", 0) for r in rooms}
         items = sorted(items, key=lambda it: (order.get(it.get("room"), 999), (it.get("name") or "").lower()))
-        out = [{"id": it["id"], "nome": (it.get("name") or "")[:120], "comodo": it.get("room") or "", "zona": (it.get("zone") or "")[:60],
+        # 1.216.0: um IMEI, uma série ou um telefone gravados antes no nome não seguem para os outros apps
+        out = [{"id": it["id"], "nome": sem_ids(it.get("name"))[:120], "comodo": it.get("room") or "", "zona": sem_ids(it.get("zone"))[:60],
                 "categoria": it.get("cat") or "outros", "valor": round(float(it.get("value") or 0), 2),
                 "valor_em": str(it.get("valueAt") or it.get("createdAt") or "")[:10]} for it in items if it.get("id")]
         cats = STORE.cat_map()  # as categorias da casa (editáveis em Mais > Categorias)
@@ -11103,14 +11165,14 @@ def r_integracao_consumiveis(h, query):
         items = [it for it in STORE.data["items"] if room and it.get("room") == room["id"] and it.get("id") and not it.get("archived")]  # 1.157.0
         items.sort(key=lambda it: (it.get("name") or "").lower())
         # 1.82.0: sem quantidade (um consumível não tem mais); a duração estimada, em dias (0: sem), para o A cada do EconomIA
-        out = [{"id": it["id"], "nome": (it.get("name") or "")[:120], "categoria": STORE.cat_of(it),
-                "duracao_dias": clean_dur(it.get("dur")), "duracao": dur_text(it.get("dur")), "dura_ate": dur_until(it), "para_que_serve": " ".join(str(it.get("details") or "").split())[:240],
+        out = [{"id": it["id"], "nome": sem_ids(it.get("name"))[:120], "categoria": STORE.cat_of(it),
+                "duracao_dias": clean_dur(it.get("dur")), "duracao": dur_text(it.get("dur")), "dura_ate": dur_until(it), "para_que_serve": " ".join(sem_ids(it.get("details")).split())[:240],
                 **({"comodo": used_in(it)[0]["name"], "comodos": [r["name"] for r in used_in(it)]} if used_in(it) else {}),
                 **({"foto": True} if capa_miniatura(it) else {})} for it in items]  # 1.88.0: o cômodo onde se usa; 1.179.2: tem foto
         # 1.178.0: o Amei e o Odiei, também dos arquivados (o EconomIA mostra na lista de compras e compara o preço)
         com = [it for it in STORE.data["items"] if room and it.get("room") == room["id"] and it.get("id") and clean_gosto(it.get("gosto"))]
         com.sort(key=lambda it: (bool(it.get("archived")), (it.get("name") or "").lower()))
-        gostos = [{"nome": (it.get("name") or "")[:120], "categoria": STORE.cat_of(it), "gosto": it["gosto"]["v"],
+        gostos = [{"nome": sem_ids(it.get("name"))[:120], "categoria": STORE.cat_of(it), "gosto": it["gosto"]["v"],
                    **({"porque": it["gosto"]["por"]} if it["gosto"].get("por") else {}), **({"arquivado": True} if it.get("archived") else {})} for it in com]
         # e as marcas e os produtos odiados (o EconomIA nunca sugere uma oferta com eles)
         odiados = [{"tipo": o["tipo"], "nome": o["nome"], **({"porque": o["por"]} if o.get("por") else {})}
@@ -11217,8 +11279,15 @@ def correria_chrome_info() -> dict | None:
     return d
 
 
+CORRERIA_MUDO = "O CorrerIA não respondeu. Abra o CorrerIA e tente de novo."
+GASTO_SEM_CORRERIA = "O CorrerIA não respondeu. Abra o CorrerIA e lance de novo."
+GASTO_DUVIDA = "O GerencIA não respondeu a tempo. Confira lá se o gasto entrou antes de lançar de novo."
+
+
 def correria_chrome_chamar(metodo: str, rota: str, corpo: dict | None = None, timeout: int = 20) -> dict:
-    """Chama /api/central/chrome/* no CorrerIA pela rede interna, autenticado com a chave da integração."""
+    """Chama /api/central/chrome/* e /api/central/gerencia/* no CorrerIA pela rede interna, com a chave da integração. 1.216.0
+    (a revisão da primeira versão): um pedido que chegou lá e ficou sem resposta não vai de novo pelo outro endereço (o gasto
+    da nota entrava duas vezes no GerencIA); o erro técnico vai só para o Registro."""
     info = correria_chrome_info()
     if not info:
         raise ApiError(409, "Ligue a integração com o CorrerIA (Configurações › Integrações) e atualize o CorrerIA para usar o Chrome virtual. Você ainda pode importar o XML ou HTML aqui.")
@@ -11242,10 +11311,18 @@ def correria_chrome_chamar(metodo: str, rota: str, corpo: dict | None = None, ti
                 msg = str(err_d.get("erro") or "")
             except ValueError:
                 msg = ""
-            raise ApiError(e.code if 400 <= e.code < 500 else 502, msg or f"O CorrerIA recusou o pedido ({e.code}).") from None
-        except (urllib.error.URLError, OSError, TimeoutError, ValueError) as e:
+            if not msg:
+                log.warning("CorrerIA: respondeu %s em %s", e.code, rota)
+            raise ApiError(e.code if 400 <= e.code < 500 else 502, msg or "O CorrerIA recusou o pedido. Tente de novo.") from None
+        except urllib.error.URLError as e:
+            ultimo_erro = getattr(e, "reason", None) or e  # não chegou a mandar (o nome não resolve, a conexão não abre)
+        except (OSError, http.client.HTTPException, ValueError) as e:
             ultimo_erro = e
-    raise ApiError(503, f"Não consegui falar com o Chrome virtual no CorrerIA agora ({ultimo_erro}).")
+            if metodo == "POST":
+                log.warning("CorrerIA: sem resposta em %s (%s)", rota, type(e).__name__)
+                raise erro_tecnico(504, CORRERIA_MUDO, e, demorou=True) from None
+    log.warning("CorrerIA: não atendeu em %s (%s)", rota, ultimo_erro)
+    raise erro_tecnico(503, CORRERIA_MUDO, ultimo_erro or "sem endereço")
 
 
 def _gerencia_opcoes() -> dict:
@@ -11327,14 +11404,18 @@ def _nfce_cache_ler(chave):
         if not isinstance(nota, dict) or not isinstance(nota.get("itens"), list) or not nota["itens"]:
             return None
         out = json.loads(json.dumps(nota, ensure_ascii=False))
+        for it in out["itens"]:  # 1.216.0: uma nota lida antes desta versão pode ter o IMEI no nome
+            if isinstance(it, dict):
+                it.update({k: sem_ids(it[k]) or "Item da nota" for k in ("nome", "nome_original") if it.get(k)})
         nfce.aplicar_cache_ean(out.get("itens") or [], EAN_CACHE_FILE)
         return {**out, **_nfce_marcas(reg)}
 
 
 def _nfce_marcas(reg) -> dict:
-    """O que a tela precisa saber de uma nota guardada: já lançada no GerencIA (quando e quanto) e, 1.215.0, os itens já
-    entraram aqui, mas o gasto não entrou lá (falta_gasto)."""
+    """O que a tela precisa saber de uma nota guardada: já lançada no GerencIA (quando e quanto); 1.215.0, os itens já
+    entraram aqui, mas o gasto não entrou lá (falta_gasto); 1.216.0, quando os itens entraram e quais (lancado_inventario)."""
     return {**({"lancado_gerencia": dict(reg["lancado_gerencia"])} if isinstance(reg.get("lancado_gerencia"), dict) else {}),
+            **({"lancado_inventario": dict(reg["lancado_inventario"])} if isinstance(reg.get("lancado_inventario"), dict) else {}),
             **({"falta_gasto": True} if reg.get("falta_gasto") else {})}
 
 
@@ -11346,7 +11427,7 @@ def _nfce_cache_gravar(nota) -> dict:
     if len(ch) != 44 or not nota.get("itens"):
         return {}
     copia = json.loads(json.dumps({**nota, "ean_achados": 0}, ensure_ascii=False))
-    copia.pop("lancado_gerencia", None)
+    copia.pop("lancado_gerencia", None), copia.pop("lancado_inventario", None)
     eans_novo = sum(1 for i in copia.get("itens") or [] if isinstance(i, dict) and i.get("ean"))
     with _NFCE_CACHE_LOCK:
         try:
@@ -11454,8 +11535,13 @@ def _nfce_cache_marcar_gerencia(chave, resumo):
     _nfce_cache_atualizar(chave, {"lancado_gerencia": {"em": int(time.time()), "resumo": str(resumo or "")[:160]}, "falta_gasto": False})
 
 
-def _nfce_cache_marcar_inventario(chave, n_cons, n_itens):
-    _nfce_cache_atualizar(chave, {"lancado_inventario": {"em": int(time.time()), "consumiveis": int(n_cons), "itens": int(n_itens)}, "dispensada": False})
+def _nfce_cache_marcar_inventario(chave, n_cons, n_itens, linhas=()):
+    """1.216.0: linhas, os nomes que entraram, como estão na nota: lida de novo, ela diz quando entrou e quais. Somam com os
+    da vez de antes (a pessoa volta só para o que faltou)."""
+    antes = ((_nfce_cache_ler(chave) or {}).get("lancado_inventario") or {}).get("linhas") or []
+    _nfce_cache_atualizar(chave, {"lancado_inventario": {
+        "em": int(time.time()), "consumiveis": int(n_cons), "itens": int(n_itens),
+        "linhas": list(dict.fromkeys([*antes, *(str(x)[:160] for x in linhas if x)]))[:240]}, "dispensada": False})
 
 
 _NFCE_PEND = [None, []]  # o arquivo lido por último e as pendentes dele: o /api/rev pergunta a cada 30 s
@@ -11556,11 +11642,12 @@ def r_nfce_ler(h, query):
             nota = nfce.parse_conteudo(lido.get("html") or "", url=lido.get("url") or url_pref)
         except ValueError as e:
             raise ApiError(400, str(e)) from None
+    tirei = frase_tirei([x for it in nota["itens"] for x in it.pop("tirei", [])], ["do nome"])
     nota["ean_achados"] = nfce.aplicar_cache_ean(nota["itens"], EAN_CACHE_FILE)
     marcas = _nfce_cache_gravar(nota)
     nfce.marcar_ignorados(nota["itens"], nfce.regras_ignorar(STORE.settings.get("nfce_ignorar")))  # 1.212.0: depois de guardar
     nota.update(marcas)
-    h.send_json({"nota": nota, "pendentes": _nfce_pendentes()})
+    h.send_json(com_tirei({"nota": nota, "pendentes": _nfce_pendentes()}, tirei))
 
 
 def r_nfce_identificar(h, query):
@@ -11604,7 +11691,7 @@ def r_nfce_identificar(h, query):
             idx = row["i"]
             if not (0 <= idx < len(itens)):
                 continue
-            novo_nome = " ".join(str(row.get("nome") or "").split())[:140]
+            novo_nome = sem_ids(" ".join(str(row.get("nome") or "").split()))[:140]
             if novo_nome:
                 itens[idx]["nome"] = novo_nome
                 itens[idx]["ia_achado"] = True
@@ -11685,8 +11772,11 @@ def _nfce_lancar_gasto(ger, emitente, data_n, modelo, chave_n) -> dict:
         if str(ger.get("categoria") or "").strip():
             payload_g["categoria"] = str(ger.get("categoria")).strip()[:80]
         if parc_g >= 2:
-            payload_g["parcelas"] = parc_g
-        r_g = correria_chrome_chamar("POST", "/api/central/gerencia/lancar", payload_g, timeout=15)
+            # 1.216.0: o total vai junto, para o GerencIA dividir com a sobra na primeira parcela (R$ 100,00 em 3 vezes), quando
+            # o CorrerIA e ele souberem ler; até lá, vale o valor de cada uma
+            payload_g["parcelas"], payload_g["valor_total"] = parc_g, val_tot
+        # o CorrerIA espera o GerencIA por 15 s: um pouco mais aqui, para ouvir dele o que aconteceu
+        r_g = correria_chrome_chamar("POST", "/api/central/gerencia/lancar", payload_g, timeout=20)
         val_fmt = "R$ " + f"{val_tot:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
         forma_txt = (f"Cartão de crédito ({parc_g}x)" if parc_g >= 2 else "Cartão de crédito") if cartao_g else "À vista"
         resumo_g = f"{val_fmt} · {forma_txt}"
@@ -11694,7 +11784,14 @@ def _nfce_lancar_gasto(ger, emitente, data_n, modelo, chave_n) -> dict:
         return {"gerencia_ok": True, "gerencia_resumo": resumo_g, "gerencia_texto": str((r_g or {}).get("texto") or "")}
     except (ApiError, ValueError, TypeError) as e:
         _nfce_cache_atualizar(chave_n, {"falta_gasto": True})
-        return {"gerencia_ok": False, "gerencia_erro": str(getattr(e, "msg", None) or e)}
+        msg = str(getattr(e, "msg", None) or e)
+        if getattr(e, "demorou", False) or "não respondeu a tempo" in msg:  # pode ter entrado lá: a tela não diz que não
+            return {"gerencia_ok": False, "gerencia_duvida": True, "gerencia_erro": GASTO_DUVIDA}
+        if getattr(e, "status", 0) == 503:
+            msg = GASTO_SEM_CORRERIA
+        elif getattr(e, "status", 0) == 409 and not correria_chrome_info():
+            msg = "Ligue o CorrerIA em Configurações › Integrações e lance de novo."
+        return {"gerencia_ok": False, "gerencia_erro": msg}
 
 
 def r_nfce_gasto(h, query):
@@ -11726,7 +11823,7 @@ def r_nfce_salvar(h, query):
     cons_room = STORE.create_room({"kind": "consumiveis"}) if consumiveis_enabled() else None
     valid_c = {c["id"] for c in STORE.cons_cats()}
     valid_i = {c["id"] for c in STORE.cats()}
-    bodies, n_cons, n_itens = [], 0, 0
+    bodies, n_cons, n_itens, renovar = [], 0, 0, []
 
     for raw in itens_in[:120]:
         if not isinstance(raw, dict):
@@ -11735,6 +11832,12 @@ def r_nfce_salvar(h, query):
         if not nome:
             continue
         dest = "item" if raw.get("destino") == "item" else "consumivel"
+        # 1.216.0 (a revisão da primeira versão): o consumível que a casa já tem é renovado (o Comprei: o Dura até conta de hoje)
+        # em vez de criar outro com o mesmo nome; se ele saiu nesse meio tempo, entra como novo
+        tem = STORE.item(raw.get("renovar")) if dest == "consumivel" and isinstance(raw.get("renovar"), str) else None
+        if tem and STORE.is_cons(tem["room"]):
+            renovar.append((tem["id"], clean_dur(raw.get("dur")) if not clean_dur(tem.get("dur")) else 0))
+            continue
         un = " ".join(str(raw.get("un") or "UN").split()).upper()[:10] or "UN"
         try:
             qtd = float(raw.get("qtd") or 1)
@@ -11750,7 +11853,7 @@ def r_nfce_salvar(h, query):
         ean = nfce.ean_valido(raw.get("ean"))
         if dest == "consumivel":
             if not cons_room:
-                raise ApiError(409, "Ligue Consumíveis nas Configurações para adicionar consumíveis do cupom.")
+                raise ApiError(409, "Ligue Usar consumíveis em Mais › Configurações › Opções.")
             det_parts = [f"{q_txt} {un}" if (q_txt != "1" or un != "UN") else ""]
             if val > 0:
                 det_parts.append("R$ " + f"{val:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."))
@@ -11771,7 +11874,7 @@ def r_nfce_salvar(h, query):
         else:
             if not room_id:
                 raise ApiError(400, "Escolha o cômodo para adicionar os itens da casa.")
-            det_parts = ["NF-e" if str(body.get("modelo") or "") == "55" else "Cupom fiscal"]
+            det_parts = ["Nota fiscal"]
             if ean:
                 det_parts.append(f"EAN {ean}")
             if origem:
@@ -11790,20 +11893,24 @@ def r_nfce_salvar(h, query):
             bodies.append(entry)
             n_itens += 1
 
-    if not bodies:
+    if not bodies and not renovar:
         raise ApiError(400, "Nenhum item válido para adicionar.")
-    criados = []
+    tirei, criados, renovados = tirar_ids(bodies), [], {}
     with STORE.lock:
         for i in range(0, len(bodies), 60):
             criados.extend(STORE.create_items(bodies[i:i + 60], h.user()))
+        for iid, dur in renovar:
+            if STORE.item(iid):
+                renovados[iid] = STORE.update_item(iid, {"_comprado": True, **({"dur": dur} if dur else {})}, h.user())
         rev = STORE.data["rev"]
         rooms = list(STORE.data["rooms"])
     chave_n = re.sub(r"\D", "", str(body.get("chave") or ""))
-    _nfce_cache_marcar_inventario(chave_n, n_cons, n_itens)
+    _nfce_cache_marcar_inventario(chave_n, n_cons, n_itens, [r.get("nome_original") for r in itens_in[:120] if isinstance(r, dict)])
 
     ger = body.get("gerencia")
     extra = _nfce_lancar_gasto(ger, emitente, data_n, str(body.get("modelo") or ""), chave_n) if isinstance(ger, dict) and ger.get("ativo") else {}
-    h.send_json({"ok": True, "consumiveis": n_cons, "itens": n_itens, "items": criados, "rooms": rooms, "rev": rev, "pendentes": _nfce_pendentes(), **extra}, 201)
+    h.send_json(com_tirei({"ok": True, "consumiveis": n_cons, "itens": n_itens, "renovados": len(renovados), "items": criados, "mudados": list(renovados.values()),
+                           "rooms": rooms, "rev": rev, "pendentes": _nfce_pendentes(), **extra}, tirei), 201)
 
 
 ROUTES = [(m, re.compile(p), fn) for m, p, fn in [

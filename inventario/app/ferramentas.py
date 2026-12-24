@@ -1416,9 +1416,10 @@ def _cadastrar(srv, a, quem, fotos=None) -> str:
         corpos[0]["photos"] = list(fotos)
     _, items = srv.visible_data()
     iguais = {srv.fold(i.get("name") or ""): i for i in items if i.get("room") == room["id"]}
+    tirei = srv.tirar_ids(corpos)  # 1.216.0: o IMEI, a série e o telefone não entram, e a IA conta para a pessoa
     novos = srv.STORE.create_items(corpos, quem)
     txt = (f"Cadastrado em {room.get('name')}: " if len(novos) == 1 else f"Cadastrados {len(novos)} itens em {room.get('name')}: ")
-    txt += "; ".join(_frase(srv, it) for it in novos) + "."
+    txt += "; ".join(_frase(srv, it) for it in novos) + "." + (f" {tirei}" if tirei else "")
     if len(novos) > 1 and not cons:
         txt += f" Total: {srv._money(sum(_num(i.get('value')) for i in novos))}."
     repetidos = [(it, iguais[srv.fold(it['name'])]) for it in novos if srv.fold(it["name"]) in iguais]
@@ -1470,6 +1471,7 @@ def _editar(srv, a, quem) -> str:
         novo["details"] = _texto(srv, a["detalhes"], 4000, "detalhes", linhas=True)
     if "observacao" in a:
         novo["flag"] = _texto(srv, a["observacao"], 200, "observação") or None
+    tirei = srv.tirar_ids([novo], antes=it)  # 1.216.0
     if not novo:
         raise ErroFerramenta("Diga o que muda: nome, categoria, duracao_dias, detalhes ou observacao." if cons
                              else "Diga o que muda: nome, valor, quantidade, categoria, zona, detalhes ou observacao.")
@@ -1496,10 +1498,10 @@ def _editar(srv, a, quem) -> str:
     antes = {k: (it.get(k) if k != "cat" else (it.get("cat") if it.get("cat") in cats else (srv.CONS_OUTROS if cons else "outros"))) for k in novo}
     mudou = [k for k in novo if (antes[k] or None) != (novo[k] or None) and not (k == "value" and _num(antes[k]) == _num(novo[k]))]
     if not mudou:
-        return f"Nada mudou: {_frase(srv, it)} já estava assim."
+        return f"Nada mudou: {_frase(srv, it)} já estava assim." + (f" {tirei}" if tirei else "")
     feito = srv.STORE.update_item(it["id"], {k: novo[k] for k in mudou}, quem)
     partes = [f"{rotulo[k]}: {mostra(k, antes[k])} → {mostra(k, feito.get(k))}" for k in mudou]
-    return f"Alterado: {_frase(srv, feito)}. " + "; ".join(partes) + "."
+    return f"Alterado: {_frase(srv, feito)}. " + "; ".join(partes) + "." + (f" {tirei}" if tirei else "")
 
 
 def _mover(srv, a, quem) -> str:

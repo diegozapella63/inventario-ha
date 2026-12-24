@@ -329,7 +329,7 @@ class NotasPorLancar(Base):
             r = self.pedir(S.r_nfce_gasto, gasto)
         self.assertEqual((r["gerencia_ok"], r["gerencia_resumo"], [x["emitente"] for x in r["pendentes"]]), (True, "R$ 50,00 · Cartão de crédito (2x)", ["Mercado 3", "Mercado 2"]))
         self.assertEqual(pediu, [("POST", "/api/central/gerencia/lancar", {"descricao": "Compra do mês", "valor": 25.0, "cartao": True, "obs": f"NFC-e · Chave {nota(1)['chave']}",
-                                                                          "data": "2026-12-20", "conta": "k-1", "parcelas": 2})], "com a data, a chave e a forma da nota")
+                                                                          "data": "2026-12-20", "conta": "k-1", "parcelas": 2, "valor_total": 50.0})], "com a data, a chave e a forma da nota")
         self.assertEqual(len(self.store.data["items"]), n_itens, "os itens não entram de novo")
         self.assertIn("lancado_gerencia", self.pedir(S.r_nfce_abrir, {"url": nota(1)["chave"]})["nota"])
         self.assertApiError(409, S.r_nfce_gasto, Tela(gasto), {})

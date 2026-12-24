@@ -278,6 +278,8 @@ Se o `inventario.json` estragar (a luz caiu no meio de uma gravação, por exemp
 
 Se o disco do Home Assistant encher, o app avisa na hora de salvar («O disco do Home Assistant está cheio. Nada foi salvo.»), e o que já estava guardado continua inteiro. Libere espaço e salve de novo.
 
+**O IMEI, o número de série e o telefone não ficam guardados** (1.216.0). O app tira esses números do nome, dos detalhes, da zona e da observação ao salvar e avisa: «Tirei o IMEI do nome.» Vale para o que você digita, para a nota fiscal, para a IA e para o CorrerIA. O que já estava gravado antes fica como está até você mexer naquele campo, mas não vai para os outros apps.
+
 ## Cômodos e itens nos outros apps
 
 A ligação é automática, sem nada para configurar aqui: o InventarIA grava `share/inventario/integracao.json` com o endereço dele na rede interna dos apps e uma chave, e responde só a lista de cômodos e de itens (nome, cômodo, zona, categoria, valor e a data do valor) para quem tem essa chave. Os outros apps só leem; nada muda aqui. A tela do InventarIA continua abrindo só pelo Home Assistant. Não há uma chave para desligar essa ligação toda: o que os outros apps recebem segue as chaves de cada tipo em **Mais › Configurações › Opções** (**Usar itens da casa**, **Usar bens** e **Usar consumíveis**); um tipo desligado sai também dali.
@@ -293,13 +295,17 @@ A ligação é automática, sem nada para configurar aqui: o InventarIA grava `s
 
 Na **Nota fiscal**, os itens vêm marcados (o círculo na cor do app; tocar desmarca). Com os consumíveis e os itens da casa ligados, cada item mostra **Consumível** e **Item** lado a lado, com o que ele é marcado; **Todos consumíveis** e **Todos itens** trocam todos. Com o **GerencIA** ligado, o **Lançar gasto no GerencIA** pede a forma de pagamento: no **À vista / PIX / Débito**, a escolha mostra as contas do GerencIA que aceitam débito; no **Cartão de crédito**, só as que têm cartão de crédito, e aparecem as **Parcelas**: de 1 a 12 ou **Outro**, para escrever quantas (até 120), com o valor de cada uma embaixo (1.206.0). O campo de quantas parcelas fica ao lado do Outro, com a altura dele (1.207.0).
 
-A nota que você leu e ainda não lançou fica em **Pendentes de lançamento**, no alto desta janela e no **Agora** (1.215.0). Um toque abre a nota; o **X** dispensa, com o **Desfazer**. Se os itens entraram e o GerencIA recusou o gasto, a nota continua ali, com **Falta o gasto no GerencIA**: o toque abre a forma de pagamento e lança só o gasto, sem repetir os itens.
+O consumível que a casa já tem, com o mesmo código de barras ou o mesmo nome, não entra repetido: a linha mostra **Você já tem: renovar**, ligado, e o **Adicionar** faz nele o mesmo que o **Comprei** (a duração conta de hoje). Desligue para criar outro (1.216.0).
+
+Uma nota que já entrou avisa: «Esta nota já entrou em 20/12/2026. Marque só o que faltou.» Os itens vêm desmarcados, com **Já entrou** nos que você adicionou (1.216.0).
+
+A nota que você leu e ainda não lançou fica em **Pendentes de lançamento**, no alto desta janela e no **Agora** (1.215.0). Um toque abre a nota; o **X** dispensa, com o **Desfazer**. Se os itens entraram e o GerencIA recusou o gasto, a nota continua ali, com **Falta o gasto no GerencIA**: o toque abre a forma de pagamento e lança só o gasto, sem repetir os itens. Se o GerencIA demorar a responder, o app não manda de novo sozinho: confira lá se o gasto entrou antes de lançar outra vez (1.216.0).
 
 Cada consumível da nota tem o **Quando repor** ao lado: um toque abre **Sem duração**, **1 semana**, **15 dias**, **1 mês**, **3 meses**, **6 meses**, **1 ano** e **Outro**, para escrever o número e a unidade, de 1 dia a 10 anos (1.215.0). Ele já vem com a duração do consumível de mesmo nome, quando a casa tem um, e vira a **Duração estimada** do consumível ao adicionar (1.212.0).
 
 A nota fiscal não traz foto. Quando o código de barras do produto está nas bases abertas (Open Food Facts e as irmãs) ou na SI5 Global, a linha mostra a foto do produto, e ela entra no item ao adicionar. Sem foto ou sem conseguir baixar, a linha fica sem ela (1.212.0).
 
-Em **Mais › Configurações › Opções › Nota fiscal**, o **Nunca controlar** guarda o que você nunca vai controlar, como alface ou pão. Escreva um pedaço do nome, o NCM do produto (de 2 a 8 números: vale para todos os NCM que começam com ele) ou o código de barras inteiro (de 12 a 14 números) e toque em **Adicionar**; o X tira. Em telas grandes, a lista fica em duas colunas (1.215.0). Ao ler a nota, o que casar vem desmarcado, no grupo **Ignorados**, no fim da lista e fechado. Na revisão da nota, o **Ignorar** ao lado do Consumível e do Item põe o código de barras do produto (ou o nome, sem ele) no Nunca controlar; o Consumível ou o Item num ignorado tira de lá. O NCM vem no XML da nota e na SI5 Global; a nota aberta pelo link da SEFAZ às vezes não traz o NCM, e aí só o nome vale (1.212.0).
+Em **Mais › Configurações › Opções › Nota fiscal**, o **Nunca controlar** guarda o que você nunca vai controlar, como alface ou pão. Escreva um pedaço do nome, o NCM do produto (de 2 a 8 números: vale para todos os NCM que começam com ele) ou o código de barras inteiro (de 12 a 14 números) e toque em **Adicionar**; o X tira. Em telas grandes, a lista fica em duas colunas (1.215.0). Ao ler a nota, o que casar vem desmarcado, no grupo **Ignorados**, no fim da lista e fechado. Na revisão da nota, o **Ignorar** ao lado do Consumível e do Item põe o código de barras do produto (ou o nome, sem ele) no Nunca controlar; o Consumível ou o Item num ignorado tira de lá. O NCM vem no XML da nota e na SI5 Global; a nota aberta pelo link às vezes não traz o NCM, e aí só o nome vale (1.212.0).
 
 ## Valor de hoje (GerencIA)
 

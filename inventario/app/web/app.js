@@ -513,6 +513,7 @@ function recusar(campo, win = window) {
           : res.status === 502 || res.status === 503 ? "O app está reiniciando. Tente de novo em alguns segundos." : `Erro ${res.status} no servidor.`);
         throw Object.assign(new Error(msg), { status: res.status, data });
       }
+      if (data && data.tirei) toast(data.tirei, { ms: 7000 }); // 1.216.0: «Tirei o IMEI do nome.», venha de que tela vier
       return data;
     },
     async raw(method, path, blob) {
@@ -1349,7 +1350,7 @@ function recusar(campo, win = window) {
     if (navigated) { for (const k of Object.keys(BUSCA)) delete BUSCA[k]; cadaOutro = ""; } // a busca (e o Outro sem número) é da tela de onde se saiu
     try {
       if (base.name !== SEL_TELA || (base.name === "room" && base.id !== SEL_ROOM)) SEL = null; // 1.125.0: a seleção é da tela onde começou (o Buscar ou os Consumíveis)
-      switch (S.naoAbriu && !["menu", "data", "about"].includes(base.name) ? "sem-dados" : base.name) {
+      switch (S.naoAbriu && !/^(menu|data|about)$/.test(base.name) ? "sem-dados" : base.name) {
         case "sem-dados": html = avisoDados(); break; // 1.216.0
         case "room": html = viewRoom(base.id); break;
         case "search": case "itens": html = viewSearch(base.q, base.name === "itens"); break;
@@ -6327,7 +6328,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <p class="lead">O que você nunca vai controlar, como alface ou pão, vem desmarcado ao ler a nota. Escreva um pedaço do nome, o NCM ou o código de barras do produto.</p>
       <div class="nfce-ign-add"><input id="nfce-ign-in" class="input" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Nome, NCM ou código de barras" aria-label="Nome, NCM ou código de barras para nunca controlar">
         <button type="button" class="btn" data-act="nfce-ign-add">${ic("plus", "sm")}Adicionar</button></div>
-      ${l.length ? `<ul class="nfce-ign-l" aria-label="Nunca controlar">${l.map((r, i) => `<li><span class="nfce-ign-t">${ic(ehNcm(r) || ehEan(r) ? "receipt" : "tag", "sm")}<span>${esc(r)}${ehNcm(r) ? ' <small class="muted">NCM</small>' : ehEan(r) ? ' <small class="muted">EAN</small>' : ""}</span></span>
+      ${l.length ? `<ul class="nfce-ign-l" aria-label="Nunca controlar">${l.map((r, i) => `<li><span class="nfce-ign-t">${ic(ehNcm(r) || ehEan(r) ? "receipt" : "tag", "sm")}<span>${esc(r)}${ehNcm(r) ? ' <small class="muted">NCM</small>' : ehEan(r) ? ' <small class="muted">código de barras</small>' : ""}</span></span>
         <button type="button" class="btn ghost icon" data-act="nfce-ign-x" data-v="${i}" aria-label="${esc(`Tirar ${r}`)}" title="Tirar">${ic("close", "sm")}</button></li>`).join("")}</ul>` : '<p class="muted nfce-ign-vazio">Nada na lista.</p>'}
     </section>`;
   }
@@ -10184,7 +10185,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       itensOn() && voiceReady() && ["voice", "mic", "Falar os itens", `Diga o que tem e quanto vale; ${voiceSplit(st)}`],
       bensOn() && base.name !== "rooms" && !rid && ["bem", "home", "Adicionar bem", "Casa, terreno, carro: o que fica fora de casa"], // por último: o que não é item da casa; nos cômodos, só itens
       consOn() && base.name !== "rooms" && !rid && ["cons", "drop", "Adicionar consumível", "Pasta térmica, creme, pilhas: o que se gasta"],
-      (consOn() || (itensOn() && (aiOn() || bensOn()))) && base.name !== "rooms" && !rid && ["cupom", "receipt", "Nota fiscal (NF-e / NFC-e)", "Leia o QR Code ou código de barras, abra no Chrome virtual ou importe o XML/HTML"],
+      (consOn() || (itensOn() && (aiOn() || bensOn()))) && base.name !== "rooms" && !rid && ["cupom", "receipt", "Nota fiscal", "A câmera lê o cupom e os itens entram sozinhos"],
     ].filter(Boolean);
     if (opts.length === 1) { openEditor({ room: { item: rid, bem: bensId(), cons: consId() }[opts[0][0]], cat: opts[0][0] === "item" ? cat : "" }); return; } // uma opção só: direto nela, sem um menu de uma linha
     const entry = openDialog({
@@ -11070,8 +11071,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       // 1.205.0 (o dono, com o print da Nota fiscal: "pode aumentar a largura da tela"): a janela larga das de adicionar
       // (PADROES.md, «Janelas largas»: até 1280 px no computador), já ao abrir: o corpo daqui é desenhado depois, sem os campos
       // que o openDialog conta, e a janela fica com a mesma largura em todos os passos
-      cls: "modal nfce-modal larga", label: "Nota fiscal (NF-e / NFC-e)",
-      html: `<div class="dlg"><div class="dlg-h"><button type="button" class="btn ghost icon nfce-voltar-h" data-nfce="voltar-passo" aria-label="Voltar" title="Voltar" hidden>${ic("back")}</button><h2>${dlgT("receipt", "Nota fiscal (NF-e / NFC-e)")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+      cls: "modal nfce-modal larga", label: "Nota fiscal",
+      html: `<div class="dlg"><div class="dlg-h"><button type="button" class="btn ghost icon nfce-voltar-h" data-nfce="voltar-passo" aria-label="Voltar" title="Voltar" hidden>${ic("back")}</button><h2>${dlgT("receipt", "Nota fiscal")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b nfce-corpo"></div></div>`,
       onClose: () => { pararQr(); pararChrome(); notasJanela = null; },
       over: () => st.passo !== "inicio",
@@ -11165,7 +11166,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const abrirNoChrome = async (raw, guardada = false) => {
       const txt = String(raw != null ? raw : st.url || "").trim();
       st.url = txt; st.erro = ""; st.info = "";
-      if (!txt) { st.erro = "Cole o link do QR Code ou a chave de 44 dígitos da nota."; pintar(); return; }
+      if (!txt) { st.erro = "Cole o link do QR Code ou os 44 números da nota."; pintar(); return; }
       pararQr();
       st.ocupado = guardada ? "Abrindo a nota…" : "Abrindo no Chrome virtual…"; pintar();
       try {
@@ -11174,7 +11175,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         st.chave = r.chave || st.chave;
         st.modelo = r.modelo || st.modelo;
         if (r.em_cache && r.nota) {
-          aplicarNota(r.nota, guardada ? "" : "Nota carregada do backup salvo.");
+          aplicarNota(r.nota, guardada ? "" : "Esta nota já estava guardada.");
           return;
         }
         st.chrome = { ...st.chrome, ...(r.chrome || {}), tela: r.tela || st.chrome.tela };
@@ -11189,7 +11190,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const iniciarQr = async () => {
       st.erro = ""; st.info = "";
       if (typeof BarcodeDetector !== "function" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        st.erro = "Este navegador não suporta leitura pela câmera. Leia pela câmera do celular e cole o link ou os 44 dígitos aqui.";
+        st.erro = "Este navegador não lê QR Code. Leia com a câmera do celular e cole o link aqui.";
         pintar(); return;
       }
       try {
@@ -11226,20 +11227,59 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // 1.212.0 (o dono: "Ler NFce já com opção de colocar quando repor em um botão ao lado"): o Quando repor de cada consumível
     // já vem com a duração do consumível de mesmo nome, se a casa tem um
     const durDe = (nome) => { const n = norm(nome).trim(); const c = n && (S.items || []).find((x) => isCons(x.room) && norm(x.name).trim() === n && Number(x.dur) > 0); return c ? Number(c.dur) : 0; };
+    /* 1.216.0 (a revisão da primeira versão: cada compra de café virava mais um consumível com o mesmo nome): o consumível que a
+       casa já tem, pelo código de barras (a nota o deixa nos detalhes) ou pelo mesmo nome; CASA é montado a cada desenho */
+    const semZero = (e) => String(e || "").replace(/^0+/, "");
+    let CASA = { ean: new Map(), nome: new Map() };
+    const verCasa = () => {
+      CASA = { ean: new Map(), nome: new Map() };
+      for (const x of S.items) {
+        if (!isCons(x.room) || x.archived) continue;
+        for (const [, e] of String(x.details || "").matchAll(/\bEAN (\d{8,14})\b/g)) if (!CASA.ean.has(semZero(e))) CASA.ean.set(semZero(e), x);
+        const n = norm(x.name).trim();
+        if (n && !CASA.nome.has(n)) CASA.nome.set(n, x);
+      }
+    };
+    const naCasa = (it) => (it.ean && CASA.ean.get(semZero(it.ean))) || CASA.nome.get(norm(it.nome).trim()) || null;
+    const temDe = (it) => (it.destino === "consumivel" && consOn() && !it.ignorado && naCasa(it)) || null;
+    const renovaDe = (it) => (it.renovar !== false ? temDe(it) : null);
+    const temTxt = (it, tem) => `Você já tem: renovar${tem && norm(tem.name).trim() !== norm(it.nome).trim() ? ` ${tem.name}` : ""}`;
+    const textoAdicionar = () => {
+      const sel = st.itens.filter((i) => i.ok && i.nome.trim()), cons = sel.filter((i) => i.destino === "consumivel");
+      const nRen = cons.filter(renovaDe).length, nCons = cons.length - nRen, nIt = sel.length - cons.length;
+      return !sel.length ? "Marque os itens"
+        : nRen ? (nCons + nIt ? `Adicionar ${nCons + nIt} e renovar ${nRen}` : `Renovar ${plural(nRen, "consumível", "consumíveis")}`)
+        : `Adicionar ${[nCons && plural(nCons, "consumível", "consumíveis"), nIt && plural(nIt, "item", "itens")].filter(Boolean).join(" e ")}`;
+    };
+    // o nome mudou: a linha diz na hora se a casa já tem, sem redesenhar (o cursor fica no campo)
+    const conferirTem = (idx) => {
+      const li = $(`[data-nfce-li="${idx}"]`, corpo), it = st.itens[idx], c = $(".nfce-tem", li), pe = $('.nfce-pe [data-nfce="salvar"] span', corpo);
+      if (c) {
+        const tem = temDe(it), dur = $(".nfce-dur", li);
+        c.hidden = !tem; $("span", c).textContent = temTxt(it, tem);
+        dur.hidden = !!durNum((renovaDe(it) || {}).dur);
+        if (dur.hidden && st.durAberto === idx) { st.durAberto = -1; const o = $(".nfce-dur-ops", li); if (o) o.remove(); }
+      }
+      if (pe) pe.textContent = textoAdicionar();
+    };
     const aplicarNota = (nota, infoExtra = "") => {
       st.nota = nota;
+      // 1.216.0: a nota que já entrou aqui diz quando, e nada vem marcado; o que entrou leva o selo
+      const ja = nota.lancado_inventario, jaNomes = new Set((ja && ja.linhas) || []);
+      verCasa();
       // 1.212.0 (o dono: "deixar fora alguns ncms e tipos por padrão, tipo alface… já deveria trazer desmarcado"): o que casa
       // com o Nunca controlar (Configurações › Opções › Nota fiscal) vem desmarcado, com o selo
       st.itens = (nota.itens || []).map((it) => ({
-        ok: !it.ignorado, ignorado: it.ignorado || "", nome: it.nome || "", nome_original: it.nome_original || it.nome || "",
+        ok: !it.ignorado && !ja, ignorado: it.ignorado || "", nome: it.nome || "", nome_original: it.nome_original || it.nome || "",
+        entrou: jaNomes.has(it.nome_original || it.nome || ""),
         qtd: it.qtd || 1, un: it.un || "UN", valor: it.preco_total || 0,
         ean: it.ean || "", ean_achado: !!it.ean_achado, ean_fonte: it.ean_fonte || "",
         ia_achado: !!it.ia_achado, cat: it.cat || "", ncm: it.ncm || "", foto: !!it.foto, dur: durDe(it.nome),
-        destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (it.destino === "item" ? "item" : "consumivel"),
+        destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (it.destino === "item" && !naCasa(it) ? "item" : "consumivel"),
       }));
       st.soGasto = !!nota.falta_gasto;
       st.passo = st.soGasto ? "financeiro" : "revisar"; st.erro = ""; st.ocupado = "";
-      st.info = st.soGasto ? "" : infoExtra || (nota.ean_achados ? `${nota.ean_achados} ${nota.ean_achados === 1 ? "produto identificado" : "produtos identificados"} pelo código de barras.` : "");
+      st.info = st.soGasto || ja ? "" : infoExtra || (nota.ean_achados ? `${nota.ean_achados} ${nota.ean_achados === 1 ? "produto identificado" : "produtos identificados"} pelo código de barras.` : "");
       iniciarGerForm();
       pintar();
     };
@@ -11348,7 +11388,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const r = await API.post("api/nfce/gasto", { chave: st.nota.chave || st.chave, gerencia: gastoCorpo(valor) });
         poeNotas(r.pendentes);
         if (r.gerencia_ok) { st.resultado = r; st.passo = "feito"; toast("Gasto lançado no GerencIA"); }
-        else st.erro = `O gasto não entrou no GerencIA: ${r.gerencia_erro}`;
+        else st.erro = r.gerencia_duvida ? r.gerencia_erro : `O gasto não entrou. ${r.gerencia_erro}`;
       } catch (e) { st.erro = e.message || "Não consegui lançar o gasto."; }
       st.ocupado = "";
       pintar();
@@ -11366,8 +11406,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (gerAtivo && valGer <= 0) { st.erro = "Informe o valor da compra para lançar no GerencIA (ou desligue o lançamento)."; pintar(); return; }
       st.erro = ""; st.info = ""; st.ocupado = gerAtivo ? "Adicionando no InventarIA e lançando no GerencIA…" : "Adicionando no InventarIA…"; pintar();
       // 1.212.0: a foto do produto achado pelo código de barras vai junto (uma que não baixar fica de fora, sem parar o resto)
-      const fotos = await Promise.all(sel.map(async (i) => {
-        if (!i.foto || !i.ean) return "";
+      verCasa();
+      const renova = sel.map(renovaDe);  // 1.216.0: o que a casa já tem recomeça a contar, em vez de entrar repetido
+      const fotos = await Promise.all(sel.map(async (i, k) => {
+        if (!i.foto || !i.ean || renova[k]) return "";
         try { const r = await fetch(`api/nfce/foto?ean=${encodeURIComponent(i.ean)}`, { credentials: "same-origin" }); if (!r.ok) return ""; return await uploadPhoto(await r.blob()); } catch (_) { return ""; }
       }));
       try {
@@ -11377,21 +11419,24 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           modelo: (st.nota && st.nota.modelo) || st.modelo || "",
           chave: (st.nota && st.nota.chave) || st.chave || "",
           room: st.room,
-          itens: sel.map((i, k) => ({ nome: i.nome.trim(), qtd: i.qtd, un: i.un, valor: i.valor, destino: i.destino, ean: i.ean, cat: i.cat,
-            ...(i.destino === "consumivel" && i.dur ? { dur: i.dur } : {}), ...(fotos[k] ? { foto: fotos[k] } : {}) })),
+          itens: sel.map((i, k) => ({ nome: i.nome.trim(), nome_original: i.nome_original, qtd: i.qtd, un: i.un, valor: i.valor, destino: i.destino, ean: i.ean, cat: i.cat,
+            ...(i.destino === "consumivel" && i.dur ? { dur: i.dur } : {}), ...(renova[k] ? { renovar: renova[k].id } : fotos[k] ? { foto: fotos[k] } : {}) })),
           gerencia: gerAtivo ? gastoCorpo(valGer) : null,
         });
         setRev(r.rev);
         if (Array.isArray(r.rooms)) S.rooms = r.rooms;
         if (Array.isArray(r.items)) r.items.forEach((it) => { S.items.push(it); if (JANELA) janelaAdicionou(it.name, it.id); });
+        if (Array.isArray(r.mudados)) r.mudados.forEach((it) => { upsertItem(it); if (JANELA) janelaAdicionou(it.name, it.id); });
         poeNotas(r.pendentes);
         derive(); refreshAll();
         st.ocupado = ""; st.resultado = r; st.passo = "feito";
-        const msg = [];
-        if (r.consumiveis) msg.push(`${r.consumiveis} ${r.consumiveis === 1 ? "consumível" : "consumíveis"}`);
-        if (r.itens) msg.push(`${r.itens} ${r.itens === 1 ? "item" : "itens"}`);
-        if (r.gerencia_ok) msg.push("gasto no GerencIA");
-        toast(`Adicionados: ${msg.join(" e ")}`);
+        const novos = [], msg = [];
+        if (r.consumiveis) novos.push(plural(r.consumiveis, "consumível", "consumíveis"));
+        if (r.itens) novos.push(plural(r.itens, "item", "itens"));
+        if (novos.length) msg.push(`Adicionados: ${novos.join(" e ")}`);
+        if (r.renovados) msg.push(`Renovados: ${novos.length ? r.renovados : plural(r.renovados, "consumível", "consumíveis")}`);
+        if (r.gerencia_ok) msg.push("Gasto no GerencIA");
+        toast(msg.join(". "));
       } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui adicionar os itens."; }
       pintar();
     };
@@ -11509,7 +11554,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             wrap.innerHTML = "";
             ifr = document.createElement("iframe");
             ifr.src = `${st.chrome.tela}/chrome/?embed=1`;
-            ifr.title = "Chrome virtual — Cupom fiscal";
+            ifr.title = "Chrome virtual: nota fiscal";
             ifr.setAttribute("allow", "autoplay; fullscreen; clipboard-read; clipboard-write");
             wrap.appendChild(ifr);
             if (typeof ResizeObserver === "function") {
@@ -11537,10 +11582,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         corpo.innerHTML = `${errH}${infoH}
           ${st.qrAtivo ? `<div class="nfce-qr-box"><video id="nfce-qr-vid" playsinline muted autoplay></video>
             <button type="button" class="btn" data-nfce="qr-parar">${ic("close", "sm")}Fechar câmera</button></div>` : ""}
-          <div class="field"><label for="nfce-url">Link do QR Code ou chave de 44 dígitos (NF-e / NFC-e)</label>
-            <input id="nfce-url" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="Link da SEFAZ ou 44 dígitos da NF-e / NFC-e" value="${esc(st.url)}"></div>
+          <div class="field"><label for="nfce-url">Link do QR Code ou os 44 números da nota</label>
+            <input id="nfce-url" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="Cole aqui" value="${esc(st.url)}"></div>
           <div class="nfce-bts" data-sc-grade>
-            ${podeChrome ? `<button type="button" class="btn primary nfce-bt-pri" data-nfce="ir-chrome"${st.ocupado ? " disabled" : ""}>${ic("external", "sm")}Abrir NFC-e/NF-e</button>` : ""}
+            ${podeChrome ? `<button type="button" class="btn primary nfce-bt-pri" data-nfce="ir-chrome"${st.ocupado ? " disabled" : ""}>${ic("external", "sm")}Abrir a nota</button>` : ""}
             <button type="button" class="btn" data-nfce="qr"${st.ocupado ? " disabled" : ""}>${ic("scan", "sm")}Ler QR / código de barras</button>
             <label class="btn nfce-arq-lbl">${ic("upload", "sm")}Importar XML / HTML<input type="file" id="nfce-arq" accept=".xml,.html,.htm,text/xml,application/xml,text/html" hidden></label>
           </div>
@@ -11556,12 +11601,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
 
       if (st.passo === "revisar" && st.nota) {
-        const n = st.nota, sel = st.itens.filter((i) => i.ok && i.nome.trim());
-        const nCons = sel.filter((i) => i.destino === "consumivel").length, nIt = sel.filter((i) => i.destino === "item").length;
-        const resumoBt = !sel.length ? "Marque os itens"
-          : nCons && nIt ? `Adicionar ${nCons} consumíveis e ${nIt} ${nIt === 1 ? "item" : "itens"}`
-          : nCons ? `Adicionar ${nCons} ${nCons === 1 ? "consumível" : "consumíveis"}`
-          : `Adicionar ${nIt} ${nIt === 1 ? "item" : "itens"}`;
+        const n = st.nota, sel = st.itens.filter((i) => i.ok && i.nome.trim()), nIt = sel.filter((i) => i.destino === "item").length;
+        const jaEntrou = n.lancado_inventario && !st.soGasto ? new Date(n.lancado_inventario.em * 1000).toLocaleDateString("pt-BR") : "";
+        verCasa();
         const g0 = $(".nfce-ign-grupo", corpo);  // 1.214.0: o Ignorados como a pessoa deixou
         if (g0) st.ignAberto = !g0.classList.contains("shut");
         const nIgn = st.itens.filter((i) => i.ignorado).length;
@@ -11575,24 +11617,29 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               <div class="chips colunas" role="group" aria-label="Unidade">${[[1, "dias"], [7, "semanas"], [30, "meses"], [365, "anos"]].map(([k, t]) => bt("dur-un", k, k === +un, "calendar", t)).join("")}</div>
               <p class="err" role="alert" hidden>De 1 dia a 10 anos.</p></div>` : ""}</div>`;
         };
-        const linhaNf = (it, idx) => `<li class="nfce-li${it.ok ? "" : " off"}${consOn() && itensOn() ? " tres" : ""}" data-nfce-li="${idx}">
+        const linhaNf = (it, idx) => {
+          const repor = it.destino === "consumivel" && consOn() && !it.ignorado, tem = temDe(it), ren = renovaDe(it), semRepor = !!durNum((ren || {}).dur);
+          return `<li class="nfce-li${it.ok ? "" : " off"}${consOn() && itensOn() ? " tres" : ""}" data-nfce-li="${idx}">
             <label class="nfce-ck"><input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? " checked" : ""} aria-label="Selecionar ${esc(it.nome)}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></label>
-            <input type="text" class="input nfce-nome" data-nfce-nome="${idx}" value="${esc(it.nome)}" aria-label="Nome do item">
+            <textarea class="input grow nfce-nome" rows="1" maxlength="200" enterkeyhint="done" data-nfce-nome="${idx}" aria-label="Nome do item">${esc(it.nome)}</textarea>
             ${/* 1.206.0 (o dono: "não ficou claro que se clicar em consumível ele muda para item"; escolheu a ideia A): as duas
               opções lado a lado, a do item marcada */ ""}
             ${/* 1.214.0 (o dono: "ter opção de adicionar aqui para ignorar na adição dos consumiveis, que dai ele vai lá para as
               configurações o EAN ou item"): o Ignorar ao lado, do mesmo tamanho; marcado, o item está no Nunca controlar */ ""}
-            <span class="nfce-dest-seg" role="group" aria-label="${esc(`Destino de ${it.nome}`)}">${[...(consOn() ? [["consumivel", "drop", "Consumível"]] : []), ...(itensOn() ? [["item", "package", "Item"]] : []), ["ignorar", "ban", "Ignorar"]]
+            <span class="pick-grid nfce-dest-seg" role="group" aria-label="${esc(`Destino de ${it.nome}`)}">${[...(consOn() ? [["consumivel", "drop", "Consumível"]] : []), ...(itensOn() ? [["item", "package", "Item"]] : []), ["ignorar", "ban", "Ignorar"]]
               .map(([d, i2, t]) => { const on = it.ignorado ? d === "ignorar" : d !== "ignorar" && (it.destino === "item" ? "item" : "consumivel") === d;
-                return `<button type="button" class="nfce-dest${on ? " on" : ""}" data-nfce="${d === "ignorar" ? "ignorar" : "dest"}" data-v="${idx}" data-d="${d}" aria-pressed="${on}">${ic(i2, "sm")}${t}</button>`; }).join("")}</span>
+                return `<button type="button" class="pk nfce-dest${on ? " on" : ""}" data-nfce="${d === "ignorar" ? "ignorar" : "dest"}" data-v="${idx}" data-d="${d}" aria-pressed="${on}">${ic(i2, "sm")}<span>${t}</span></button>`; }).join("")}</span>
             <div class="nfce-sub"><span class="nfce-info">${it.foto && it.ean ? `<img class="nfce-foto" src="api/nfce/foto?ean=${esc(it.ean)}" alt="" width="40" height="40" loading="lazy" decoding="async">` : ""}
-            <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}</small></span>
-            ${it.destino === "consumivel" && consOn() && !it.ignorado ? `<button type="button" class="btn nfce-dur" data-nfce="dur" data-v="${idx}" aria-expanded="${st.durAberto === idx}" aria-label="${esc(durRotulo(it))}">${ic("clock", "sm")}<span>${esc(durNome(it))}</span>${ic("chev", "sm seta")}</button>` : ""}</div>
-            ${st.durAberto === idx && it.destino === "consumivel" && consOn() && !it.ignorado ? durOps(it, idx) : ""}
+            <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">Código de barras ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · Código ${esc(it.ean)}` : ""}${it.entrou ? ` · <span class="nfce-tag fora">Já entrou</span>` : ""}</small></span>
+            ${repor ? `<label class="check sw-linha nfce-tem"${tem ? "" : " hidden"}><span>${esc(temTxt(it, tem))}</span><span class="switch"><input type="checkbox" role="switch" switch data-nfce-renovar="${idx}"${it.renovar !== false ? " checked" : ""}><span class="track" aria-hidden="true"></span></span></label>
+            <button type="button" class="btn nfce-dur" data-nfce="dur" data-v="${idx}" aria-expanded="${st.durAberto === idx}" aria-label="${esc(durRotulo(it))}"${semRepor ? " hidden" : ""}>${ic("clock", "sm")}<span>${esc(durNome(it))}</span>${ic("chev", "sm seta")}</button>` : ""}</div>
+            ${st.durAberto === idx && repor && !semRepor ? durOps(it, idx) : ""}
           </li>`;
+        };
         const temPendente = st.itens.some((i) => !i.ean_achado && !i.ia_achado);
         const podeIdentificar = temPendente && (st.iaOn || st.itens.some((i) => i.ean && !i.ean_achado));
         corpo.innerHTML = `${errH}${infoH}
+          ${jaEntrou ? `<div class="nfce-alert">${ic("alert", "sm")}<span>Esta nota já entrou em ${jaEntrou}. Marque só o que faltou.</span></div>` : ""}
           <div class="nfce-resumo">
             <div><b>${esc(n.emitente)}</b><small>${[n.data, `${st.itens.length} ${st.itens.length === 1 ? "item" : "itens"}`, n.cnpj].filter(Boolean).map(esc).join(" · ")}</small></div>
             <strong class="nfce-tot">${esc(money(n.total))}</strong>
@@ -11603,13 +11650,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           nIt > 0 ? `<div class="field nfce-comodo"><span class="lbl" id="nfce-room-l">Cômodo para os itens da casa</span>${st.comodos.length
             ? `<div class="pick-grid" role="group" aria-labelledby="nfce-room-l">${st.comodos.map((c) => { const p = roomPk(c.id); return `<button type="button" class="pk${c.id === st.room ? " on" : ""}${p.cls}" data-nfce="room" data-v="${esc(c.id)}" aria-pressed="${c.id === st.room}"${p.attr}>${p.ico}<span>${esc(c.name)}</span></button>`; }).join("")}</div>`
             : '<p class="muted">Nenhum cômodo</p>'}</div>` : ""}
-          <div class="field dobravel nfce-itens"><span class="lbl">${oti("package")}Itens da nota</span>
+          <div class="field dobravel nfce-itens" data-val-fixo="${plural(sel.length, "marcado", "marcados")}"><span class="lbl">${oti("package")}Itens da nota</span>
           <div class="nfce-barra">
             <button type="button" class="btn" data-nfce="marcar" data-v="1">${ic("check", "sm")}Marcar todos</button>
             <button type="button" class="btn" data-nfce="marcar" data-v="0">${ic("close", "sm")}Desmarcar todos</button>
             ${consOn() ? `<button type="button" class="btn" data-nfce="dest-todos" data-v="consumivel">${ic("drop", "sm")}Todos consumíveis</button>` : ""}
             ${itensOn() ? `<button type="button" class="btn" data-nfce="dest-todos" data-v="item">${ic("package", "sm")}Todos itens</button>` : ""}
-            ${podeIdentificar ? `<button type="button" class="btn nfce-id-bt" data-nfce="identificar"${st.ocupado ? " disabled" : ""}>${ic("spark", "sm")}Completar nomes${st.iaOn ? " (EAN / IA)" : " (EAN)"}</button>` : ""}
+            ${podeIdentificar ? `<button type="button" class="btn nfce-id-bt" data-nfce="identificar"${st.ocupado ? " disabled" : ""}>${ic("spark", "sm")}Completar nomes</button>` : ""}
           </div>
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
           <ul class="nfce-lista">${st.itens.map((it, idx) => (it.ignorado ? "" : linhaNf(it, idx))).join("")}</ul>
@@ -11618,10 +11665,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           nIgn ? `<div class="field dobravel nfce-ign-grupo${st.ignAberto ? "" : " shut"}" data-lembra="nao" data-val-fixo="${nIgn} ${nIgn === 1 ? "item" : "itens"}"><span class="lbl">${oti("ban")}Ignorados</span>
             <ul class="nfce-lista">${st.itens.map((it, idx) => (it.ignorado ? linhaNf(it, idx) : "")).join("")}</ul></div>` : ""}</div>
           <div class="nfce-pe">
-            <button type="button" class="btn" data-nfce="voltar">${ic("back", "sm")}Outro cupom</button>
+            <button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outra nota</button>
             ${st.gerencia.ligado
               ? `<button type="button" class="btn primary" data-nfce="ir-fin"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("chev", "sm")}Prosseguir</button>`
-              : `<button type="button" class="btn primary" data-nfce="salvar"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || resumoBt)}</button>`}
+              : `<button type="button" class="btn primary" data-nfce="salvar"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("check", "sm")}<span>${esc(st.ocupado || textoAdicionar())}</span></button>`}
           </div>`;
         iconesCampos(corpo);
         dobrarCampos(entry.dlg);
@@ -11686,9 +11733,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
                 <div class="field"><label for="nfce-ger-desc">Descrição</label><input id="nfce-ger-desc" class="input" type="text" maxlength="120" value="${esc(g.descricao)}"></div>
                 <div class="field"><label for="nfce-ger-val">Valor (R$)</label><input id="nfce-ger-val" class="input" type="text" inputmode="decimal" value="${esc(g.valor)}"></div>
               </div>
-              <div class="nfce-ger-forma" data-sc-grade>
-                <button type="button" class="btn${!g.cartao ? " on" : ""}" data-nfce="ger-forma" data-v="vista">${ic("wallet", "sm")}À vista / PIX / Débito</button>
-                <button type="button" class="btn${g.cartao ? " on" : ""}" data-nfce="ger-forma" data-v="credito">${ic("receipt", "sm")}Cartão de crédito</button>
+              <div class="pick-grid nfce-ger-forma" role="group" aria-label="Forma de pagamento">
+                ${pk("ger-forma", "vista", !g.cartao, "wallet", "À vista / PIX / Débito")}
+                ${pk("ger-forma", "credito", g.cartao, "receipt", "Cartão de crédito")}
               </div>
               ${grade("nfce-ger-conta", g.cartao ? "Cartão" : "Conta / banco", contasDaForma(contas, g.cartao).map((c) => pk("ger-conta", c.id, c.id === g.conta, g.cartao ? "receipt" : "wallet", c.nome, c.cor)),
                 g.cartao ? "Nenhum cartão de crédito no GerencIA." : "Nenhuma conta para à vista, PIX ou débito no GerencIA.")}
@@ -11712,12 +11759,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const nomeCom = (st.comodos.find((c) => c.id === st.room) || {}).name || "";
         if (r.consumiveis) partes.push(`${r.consumiveis} ${r.consumiveis === 1 ? "consumível" : "consumíveis"}`);
         if (r.itens) partes.push(`${r.itens} ${r.itens === 1 ? "item" : "itens"}${nomeCom ? ` em ${nomeCom}` : ""}`);
-        corpo.innerHTML = `${partes.length ? `<div class="nfce-alert ok">${ic("check", "sm")}<span>Adicionados no InventarIA: <b>${esc(partes.join(" e "))}</b>.</span></div>` : ""}
+        const ren = r.renovados ? plural(r.renovados, "consumível", "consumíveis") : "";  // 1.216.0
+        corpo.innerHTML = `${partes.length || ren ? `<div class="nfce-alert ok">${ic("check", "sm")}<span>${partes.length ? `Adicionados no InventarIA: <b>${esc(partes.join(" e "))}</b>.` : ""}${ren ? ` Renovados: <b>${ren}</b>.` : ""}</span></div>` : ""}
           ${r.gerencia_ok ? `<div class="nfce-alert ok">${ic("wallet", "sm")}<span>Gasto lançado no GerencIA: <b>${esc(r.gerencia_resumo || "Lançado")}</b>.</span></div>` : ""}
-          ${r.gerencia_erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>Itens salvos no InventarIA, mas o gasto não foi lançado no GerencIA: ${esc(r.gerencia_erro)}${
+          ${r.gerencia_erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>${r.gerencia_duvida ? "Os itens entraram." : "Os itens entraram, mas o gasto não."} ${esc(r.gerencia_erro)}${
             notasLancar().some((p) => p.falta_gasto && p.chave === st.nota.chave) ? " A nota continua em Pendentes de lançamento." : ""}</span></div>` : ""}
           <div class="nfce-pe">
-            <button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outro cupom</button>
+            <button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outra nota</button>
             <button type="button" class="btn primary" data-nfce="fechar">${ic("check", "sm")}Concluir</button>
           </div>`;
       }
@@ -11799,7 +11847,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         if (out) out.textContent = v > 0 ? `${n}x de ${money(v / n)}` : "";
         return;
       }
-      if (e.target.dataset.nfceNome != null) { const it = st.itens[Number(e.target.dataset.nfceNome)]; if (it) it.nome = e.target.value; }
+      if (e.target.dataset.nfceNome != null) { const i = Number(e.target.dataset.nfceNome), it = st.itens[i]; if (it) { it.nome = e.target.value; conferirTem(i); } }
       if (e.target.dataset.nfceDurn != null) {  // 1.215.0: o número do Outro, sem redesenhar (o cursor fica no campo)
         const t = e.target, it = st.itens[Number(t.dataset.nfceDurn)], b = $(".nfce-dur", t.closest(".nfce-li"));
         if (/\D/.test(t.value)) t.value = t.value.replace(/\D+/g, "");
@@ -11814,6 +11862,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (e.target.id === "nfce-arq") { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) lerArquivo(f); return; }
       if (e.target.id === "nfce-ger-on") { st.ger.ativo = e.target.checked; pintar(); return; }
       if (e.target.dataset.nfceChk != null) { const it = st.itens[Number(e.target.dataset.nfceChk)]; if (it) { it.ok = e.target.checked; pintar(); } }
+      if (e.target.dataset.nfceRenovar != null) { const i = Number(e.target.dataset.nfceRenovar), it = st.itens[i]; if (it) { it.renovar = e.target.checked; conferirTem(i); } }
       if (e.target.dataset.nfceDurn != null) {  // 1.215.0: fora da faixa, diz qual é
         const it = st.itens[Number(e.target.dataset.nfceDurn)];
         if (it && e.target.value && !it.dur) { $(".err", e.target.closest(".sub-box")).hidden = false; e.target.setAttribute("aria-invalid", "true"); }
@@ -11919,7 +11968,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   // 1.127.0 (o dono: "algum atalho para expandir e retrair TUDO"): o Abrir tudo e o Fechar tudo; 1.131.0, nas janelas também,
   // numa linha no alto (o dono: "faltou o abrir tudo e fechar tudo dentro das telas de cadastro")
   // 1.164.0 (o dono: "os textos nunca devem cortar nos botões, em todos os apps"): sem o ícone, a linha de baixo, a letra menor
-  if (window.semCorte) window.semCorte.observar(document, { botoes: ".seg > button, .btn, .chip, .pk, .nfce-dest" });
+  if (window.semCorte) window.semCorte.observar(document, { botoes: ".seg > button, .btn, .chip, .pk" });
   if (window.dobrarTudo) window.dobrarTudo.observar(document, { janelas: [{ janela: ".dlg-b", topo: ".dlg-h", cabecas: ".field.dobravel > [aria-expanded]" }] }); // 1.174.1: o botão no .dlg-h, antes do X
   // 1.131.0 (o dono: "nas telas de configurações o abrir tudo e fechar vale para todas as abas"): por um instante, as
   // Configurações desenham os cartões de todas as abas, e o Abrir tudo e o Fechar tudo tocam em todos

@@ -78,7 +78,7 @@ O `config.yaml` tem o `url` do repositório. O `panel_admin` fica no padrão do 
 
 ## Dados do dono
 
-Este repositório é público e tem **só código**. O inventário real (itens, valores, fotos, cômodos da casa do dono) nunca entra aqui: nem em testes, nem em exemplos, nem em capturas, nem em mensagens de commit. Exemplos e capturas usam a casa inventada (`tests/fixtures/casa`, `tools/demo.py`). Nunca guarde IMEI, número de série ou telefone em nenhum lugar. Valores que o dono informou para os itens dele são dele: nada (script, migração, IA) muda um valor que já está gravado sem ele pedir. Antes de cada push, `git diff --cached` e uma busca por nomes, valores e números que não sejam da casa de teste.
+Este repositório é público e tem **só código**. O inventário real (itens, valores, fotos, cômodos da casa do dono) nunca entra aqui: nem em testes, nem em exemplos, nem em capturas, nem em mensagens de commit. Exemplos e capturas usam a casa inventada (`tests/fixtures/casa`, `tools/demo.py`). Nunca guarde IMEI, número de série ou telefone em nenhum lugar: no app, quem tira é o `tirar_ids` (`busca.sem_ids`), no `build_item` e no `update_item`; uma entrada nova de texto (rota, ferramenta, resposta da IA) passa por ele, com um teste no `test_u_nota_1216`. Valores que o dono informou para os itens dele são dele: nada (script, migração, IA) muda um valor que já está gravado sem ele pedir. Antes de cada push, `git diff --cached` e uma busca por nomes, valores e números que não sejam da casa de teste.
 
 ## Arquivos iguais em todos os apps
 

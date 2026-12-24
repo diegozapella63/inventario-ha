@@ -156,7 +156,7 @@ class TestXml(unittest.TestCase):
     def test_xml_recusado(self):
         for txt, msg in (('<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x/>', "declarações"),
                          ("<nfeProc><infNFe>", "Não consegui ler este XML"),
-                         ("<?xml version='1.0'?><outra><coisa/></outra>", "não parece"),
+                         ("<?xml version='1.0'?><outra><coisa/></outra>", "não é de uma nota fiscal"),
                          (XML_BASE.format(chave=chave(), dets='<det nItem="1"><imposto/></det>'), "Nenhum item")):
             with self.subTest(msg=msg), self.assertRaises(ValueError) as cm:
                 nfce.parse_xml(txt)
@@ -222,10 +222,10 @@ class TestHtml(unittest.TestCase):
     def test_pagina_sem_itens(self):
         with self.assertRaises(ValueError):
             nfce.parse_html("   ")
-        casos = (("<html><body>Confirme que você não é um robô (reCAPTCHA)</body></html>", "", "verificação da SEFAZ"),
+        casos = (("<html><body>Confirme que você não é um robô (reCAPTCHA)</body></html>", "", "ainda pede a verificação"),
                  ("<html><body>Consulta</body></html>", "https://www.nfe.fazenda.gov.br/portal/x", "Produtos e Serviços"),
                  ("<html><body>Dados da NF-e · Produtos e Serviços</body></html>", "", "Produtos e Serviços"),
-                 ("<html><body><table id='tabResult'></table>Nada aqui</body></html>", "", "Não encontrei os itens"))
+                 ("<html><body><table id='tabResult'></table>Nada aqui</body></html>", "", "Não achei os itens"))
         for html, url, msg in casos:
             with self.subTest(msg=msg), self.assertRaises(ValueError) as cm:
                 nfce.parse_html(html, url=url)

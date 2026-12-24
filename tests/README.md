@@ -85,6 +85,7 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_dur_lote` | Consumíveis › Selecionar › Alterar com a Duração estimada: começa em Manter, os atalhos e o número escrito somam ou tiram dias de cada um (o Dura até anda junto; nunca abaixo de 1 dia), o sem duração fica, o número errado não deixa aplicar, o Desfazer volta; 384 e 320 px |
 | `e2e_selecao_janela` | As caixas de seleção dentro de uma janela (Editar item, Mover): a folha das opções abre por cima, muda o valor pelo toque e pelo clique; o Voltar e o Esc fecham só a folha |
 | `e2e_backups` | lista de backups, restaurar um antigo, pasta share indisponível |
+| `e2e_nfce_1216` | 1.216.0: a Nota fiscal que tira o IMEI do nome, renova o consumível que a casa já tem (o **Você já tem: renovar**), avisa que a nota já entrou e lança o gasto uma vez só; as escolhas com o fundo cheio, o nome num campo que cresce e nada cortado, em 7 larguras, claro e escuro |
 | `e2e_dados_estragados` | 1.216.0: o arquivo dos dados estragado (o app volta à versão que abre, o cartão do Agora com o Ver versões e o Entendi) e nenhuma versão que abre (nada é gravado por cima, o Exportar e o Criar backup desligados com o porquê, o restaurar e o importar trazem tudo de volta), em 4 larguras, claro e escuro |
 | `e2e_versoes` | versões anteriores: nenhuma, várias, os motivos, restaurar cada uma |
 | `e2e_importar_partes` | backup em partes, só fotos, cancelar no meio, progresso |

@@ -18,6 +18,8 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
+import busca
+
 PORTAIS_UF = {
     "12": "https://www.sefaznet.ac.gov.br/nfce/consulta",
     "27": "https://nfce.sefaz.al.gov.br/portalNFCE/",
@@ -199,7 +201,7 @@ def normalizar_destino(texto):
     """Recebe o link do QR Code ou a chave de acesso de 44 dígitos (NF-e 55 ou NFC-e 65) e devolve {url, chave, modelo}."""
     t = " ".join(str(texto or "").split())
     if not t:
-        raise ValueError("Cole o link do QR Code ou a chave de 44 dígitos da NF-e ou NFC-e.")
+        raise ValueError("Cole o link do QR Code ou os 44 números da nota.")
     if re.match(r"^https?://", t, re.I):
         url = _url_segura(t)
         m = re.search(r"(\d{44})", url)
@@ -212,7 +214,7 @@ def normalizar_destino(texto):
         if modelo == "55":
             return {"url": PORTAL_NFE_NACIONAL, "chave": dig, "modelo": "55"}
         return {"url": PORTAIS_UF.get(uf, PORTAL_NFE_NACIONAL), "chave": dig, "modelo": modelo}
-    raise ValueError("Cole o link completo do QR Code (https://…) ou os 44 dígitos da chave de acesso da NF-e ou NFC-e.")
+    raise ValueError("Cole o link inteiro do QR Code (https://…) ou os 44 números da nota.")
 
 
 def _num_br(txt):
@@ -335,6 +337,8 @@ def _finalizar_item(nome_orig, codigo="", ean="", qtd=1.0, un="UN", preco_unit=0
     orig = " ".join(str(nome_orig or "").split())
     if not orig:
         return None
+    orig, saiu = busca.sem_ids(orig)  # 1.216.0: muita loja escreve o IMEI ou a série no nome do produto
+    orig = orig or "Item da nota"
     q = round(float(qtd), 3) if qtd and qtd > 0 else 1.0
     if q == int(q):
         q = int(q)
@@ -355,6 +359,7 @@ def _finalizar_item(nome_orig, codigo="", ean="", qtd=1.0, un="UN", preco_unit=0
         "preco_unit": pu,
         "preco_total": pt,
         "destino": sugerir_destino(orig, modelo=modelo),
+        **({"tirei": saiu} if saiu else {}),  # o que saiu do nome, para a tela dizer; não vai para a nota guardada
         **({"ncm": re.sub(r"\D", "", str(ncm))[:8]} if re.sub(r"\D", "", str(ncm or "")) else {}),
     }
 
@@ -386,7 +391,7 @@ def parse_xml(conteudo):
 
     inf = next((el for el in raiz.iter() if tag(el) == "infNFe"), None)
     if inf is None:
-        raise ValueError("Este XML não parece ser uma NF-e ou NFC-e.")
+        raise ValueError("Este XML não é de uma nota fiscal.")
 
     chave = _formatar_chave(str(inf.attrib.get("Id") or "").removeprefix("NFe"))
     emit = achar(inf, "emit")
@@ -728,10 +733,10 @@ def parse_html(html, url=""):
     if not itens:
         baixo = texto.lower()
         if any(k in baixo for k in ("captcha", "não sou um robô", "nao sou um robo", "recaptcha", "hcaptcha", "verificação", "digite o código")):
-            raise ValueError("A página ainda está na verificação da SEFAZ. Resolva no Chrome virtual, espere os itens aparecerem e toque em Ler nota aberta.")
+            raise ValueError("A página ainda pede a verificação. Resolva no Chrome virtual, espere os itens aparecerem e toque em Ler nota aberta.")
         if "nfe.fazenda.gov.br" in str(url or "").lower() or ("dados da nf-e" in baixo and "produtos e serviços" in baixo):
-            raise ValueError("Abra a aba «Produtos e Serviços» da NF-e no Chrome virtual e toque em Ler nota aberta (ou importe o XML da NF-e).")
-        raise ValueError("Não encontrei os itens da nota na aba aberta. Abra a consulta da NF-e ou NFC-e no Chrome virtual e espere a lista de itens aparecer.")
+            raise ValueError("No Chrome virtual, abra Produtos e Serviços e toque em Ler nota aberta. Ou importe o XML da nota.")
+        raise ValueError("Não achei os itens na página aberta. Abra a nota no Chrome virtual e espere a lista aparecer.")
 
     itens = _agrupar_itens(itens)
     m_cnpj = re.search(r"CNPJ\s*:\s*([\d./-]+)", texto, re.I)
@@ -771,7 +776,7 @@ def parse_conteudo(conteudo, url=""):
     if not txt:
         raise ValueError("Nenhum conteúdo recebido da nota.")
     inicio = txt[:600].lower()
-    if "<nfeproc" in inicio or "<infnfe" in inicio or (inicio.startswith("<?xml") and "<nfe" in inicio):
+    if "<nfeproc" in inicio or "<infnfe" in inicio or (inicio.startswith("<?xml") and "<html" not in inicio and "<!doctype" not in inicio):
         return parse_xml(txt)
     return parse_html(txt, url=url)
 

@@ -182,7 +182,7 @@ async def body(r, p):
     await pg.click('dialog[open] [data-nfce="ir-fin"]')
     await pg.wait_for_selector("dialog[open] .nfce-ger")
     await pg.click('dialog[open] [data-nfce="salvar"]')
-    await pg.wait_for_function("() => /GerencIA/.test(document.querySelector('dialog[open]').textContent) && !document.querySelector('dialog[open] [data-nfce=\"salvar\"]')", timeout=20000)
+    await pg.wait_for_function("() => /o gasto não/.test(document.querySelector('dialog[open]').textContent) && !document.querySelector('dialog[open] [data-nfce=\"salvar\"]')", timeout=20000)
     await pg.keyboard.press("Escape")
     await pg.wait_for_selector("dialog[open]", state="detached")
     r.eq(await pg.evaluate("[...document.querySelectorAll('#home-notas .nrow .nm')].map((e) => e.textContent)"), ["16/12/2026 · 1 item", "Falta o gasto no GerencIA"], "os itens entraram, o gasto não: a linha diz o que falta")

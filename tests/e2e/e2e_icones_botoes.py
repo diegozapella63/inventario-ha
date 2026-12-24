@@ -2,14 +2,15 @@
 medindo, é o semcorte.js: o texto em duas linhas, a letra até 80% e, só se ainda não coube, a fileira sem os ícones. No
 Relatório, no Tema, no Agrupar por, nos Filtros e na Nota fiscal, em 320, 360 e 390 px, no claro e no escuro: o ícone à vista
 quando cabe, nada cortado, e o botão com o nome em duas linhas com os mesmos 50 px. A nota é trocada por dentro (o window.F):
-loja, itens e valores inventados."""
+loja, itens e valores inventados. 1.216.0: nenhuma palavra partida no meio («Lavander-ia») nesses botões, na duração e no
+cômodo de um item da nota (com o overflow-wrap: anywhere, o semcorte.js não via que o nome não cabia)."""
 import os
 import tempfile
 
 import e2e_lib
 from e2e_lib import INV_FAKE, OVERFLOW, main
 
-e2e_lib.SIZES.update(c360=(360, 780, True), c390=(390, 844, True))
+e2e_lib.SIZES.update(c360=(360, 780, True), c390=(390, 844, True), t1000=(1000, 800, False))
 NOTA = {"emitente": "Mercado Exemplo", "data": "21/12/2026", "cnpj": "", "total": 30, "itens": [
     {"nome": n, "qtd": 1, "un": "UN", "preco_total": 10, "destino": d} for n, d in (("Sabão Exemplo", "consumivel"), ("Panela Exemplo", "item"), ("Vela Exemplo", "consumivel"))]}
 # de cada botão com texto da raiz: [o nome, o ícone à vista, foi o semcorte.js que tirou, cortado (também o que encosta na
@@ -20,8 +21,16 @@ BOTOES = """(raiz) => [...document.querySelectorAll(raiz)].filter((b) => b.offse
   return [b.innerText.trim().replace(/\\s+/g, ' '), !!r && r.width > 0, b.classList.contains('sc-sem-ic'),
     t.left < c.left + 1 || t.right > c.right - 1 || b.scrollWidth > b.clientWidth + 1 || [...b.querySelectorAll('span')].some((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1),
     Math.round(b.getBoundingClientRect().height), parseFloat(getComputedStyle(b).fontSize)]; })"""
+PARTIDAS = """(raiz) => { const out = [];
+  for (const b of document.querySelectorAll(raiz)) { if (!b.offsetParent) continue;
+    const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) for (const m of n.data.matchAll(/[\\p{L}\\p{N}]{2,}/gu)) {
+      const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
+      if (new Set([...g.getClientRects()].filter((q) => q.width > 0.5).map((q) => Math.round(q.top))).size > 1) out.push(m[0]); } }
+  return out; }"""
 ONDE = {"o Agrupar por": ".agrupar:not(.ordenar) .agrupar-seg > button", "os Filtros": ".sfilters .pk", "o Tema": ".seg.themes > button",
-        "as chaves do Relatório": ".rep-tools > .btn", "o Consumível, o Item e o Ignorar": "dialog[open] .nfce-dest", "os da nota inteira": "dialog[open] .nfce-barra > .btn"}
+        "as chaves do Relatório": ".rep-tools > .btn", "o Consumível, o Item e o Ignorar": "dialog[open] .nfce-dest", "os da nota inteira": "dialog[open] .nfce-barra > .btn",
+        "a duração": "dialog[open] .chip", "o cômodo do item da nota": "dialog[open] .pick-grid .pk"}
 
 
 async def body(r, p):
@@ -29,6 +38,7 @@ async def body(r, p):
     r.app.request("PUT", "api/settings", {"consumiveis": True, "nfce_ignorar": []})
     r.api("POST", "api/rooms", {"kind": "consumiveis"})
     r.api("POST", "api/items", {"room": "consumiveis", "name": "Sabão em pó", "dur": 30})
+    r.api("POST", "api/rooms", {"name": "Lavanderia"})
     b = await r.browser(p)
     arq = os.path.join(tempfile.mkdtemp(), "nota.xml")
     with open(arq, "w", encoding="utf-8") as f:
@@ -42,6 +52,22 @@ async def body(r, p):
         r.check(not [x for x in bs if x[3]], f"{tela}, {onde}: nenhum nome cortado {[x[0] for x in bs if x[3]]}")
         r.eq({x[4] for x in bs}, {50}, f"{tela}, {onde}: todos com 50 px, também os de duas linhas")
         r.check(all(x[5] >= 11.1 for x in bs), f"{tela}, {onde}: a letra a 80% ou mais")
+        await inteiras(pg, onde, tela)
+
+    async def inteiras(pg, onde, tela):
+        r.check(await pg.locator(ONDE[onde]).locator("visible=true").count() > 1, f"{tela}, {onde}: à vista")
+        r.eq(await pg.evaluate(PARTIDAS, ONDE[onde]), [], f"{tela}, {onde}: nenhuma palavra partida no meio")
+
+    async def nota(ctx_pg):
+        await r.por_dentro(ctx_pg, "#/", "#view")
+        await ctx_pg.evaluate(INV_FAKE)
+        await ctx_pg.evaluate("""(nota) => { window.F('POST', '^api/nfce/ler$', { nota });
+          window.F('GET', '^api/nfce/estado$', { chrome: { disponivel: false }, gerencia: { ligado: false }, pendentes: [], ia_on: false }); }""", NOTA)
+        await ctx_pg.evaluate("() => window.INV_T.openCupomFiscal()")
+        await ctx_pg.wait_for_selector("dialog[open] #nfce-arq", state="attached")
+        await ctx_pg.set_input_files("dialog[open] #nfce-arq", arq)
+        await ctx_pg.wait_for_selector("dialog[open] .nfce-li")
+        await ctx_pg.wait_for_timeout(400)
 
     for size, larg in (("estreito", 320), ("c360", 360), ("c390", 390)):
         for tema in ("light", "dark"):
@@ -64,23 +90,26 @@ async def body(r, p):
             await confere(pg, "os Filtros", t, True)
             r.check(await pg.evaluate(OVERFLOW), f"{t}: sem rolagem para o lado")
             await r.shot(pg, f"itens-{larg}-{tema}")
+            await r.open(pg, "#/consumiveis", '[data-act="linha-dur"]')
+            await pg.locator('[data-act="linha-dur"]').locator("visible=true").first.click()
+            await pg.wait_for_selector("dialog[open] .chip")
+            await pg.wait_for_timeout(400)
+            await inteiras(pg, "a duração", t)
             await ctx.close()
 
             ctx, pg = await r.page(b, size, tema, sem_csp=True)
-            await r.por_dentro(pg, "#/", "#view")
-            await pg.evaluate(INV_FAKE)
-            await pg.evaluate("""(nota) => { window.F('POST', '^api/nfce/ler$', { nota });
-              window.F('GET', '^api/nfce/estado$', { chrome: { disponivel: false }, gerencia: { ligado: false }, pendentes: [], ia_on: false }); }""", NOTA)
-            await pg.evaluate("() => window.INV_T.openCupomFiscal()")
-            await pg.wait_for_selector("dialog[open] #nfce-arq", state="attached")
-            await pg.set_input_files("dialog[open] #nfce-arq", arq)
-            await pg.wait_for_selector("dialog[open] .nfce-li")
-            await pg.wait_for_timeout(400)
+            await nota(pg)
             await confere(pg, "o Consumível, o Item e o Ignorar", t, True)
             await confere(pg, "os da nota inteira", t, True)
             await pg.locator("dialog[open] .nfce-li").first.scroll_into_view_if_needed()
             await r.shot(pg, f"nota-{larg}-{tema}")
             await ctx.close()
+
+    ctx, pg = await r.page(b, "t1000", "light", sem_csp=True)
+    await nota(pg)
+    await inteiras(pg, "o cômodo do item da nota", "1000 light")
+    await r.shot(pg, "nota-comodo-1000")
+    await ctx.close()
 
     # computador: duas em cada linha (o nome «Mostrar consumíveis» não cabe em quatro) e, na tela larga, uma linha só
     for size, larg, linhas in (("pc", 1280, 2), ("largo", 1920, 1)):

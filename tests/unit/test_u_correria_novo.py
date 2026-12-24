@@ -26,7 +26,7 @@ class Novos(UnitBase):
             {"tipo": "comodo", "nome": "Cômodo", "ic": "door-open"},
             {"tipo": "categoria", "nome": "Categoria", "ic": "layers"},  # 1.203.0
             {"tipo": "venda", "nome": "Item à venda", "ic": "tag"},  # 1.142.0: o Pôr à venda
-            {"tipo": "cupom", "nome": "Nota fiscal (NF-e / NFC-e)", "ic": "receipt"},  # 1.196.0 / 1.197.0
+            {"tipo": "cupom", "nome": "Nota fiscal", "ic": "receipt"},  # 1.196.0 / 1.216.0
         ])
 
     def test_consumivel_so_com_os_consumiveis_ligados_na_ordem_do_menu(self):
