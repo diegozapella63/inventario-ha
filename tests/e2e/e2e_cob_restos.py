@@ -33,7 +33,7 @@ async def body(r, p):
         try { await T.uploadPhoto(null); } catch (e) { res.push(e.message); }
         T.S.sold = undefined; for (const f of ['desfazerVenda', 'apagarVendido', 'receberVenda']) { try { await T[f]('nao-ha'); } catch (e) { res.push(f + ': ' + e.message); } }
         await dorme(100); res.push(document.querySelectorAll('dialog[open]').length); T.S.sold = S0.sold;
-        return res"""), ["", "rolou", "rolou", "rolou", 0, 4, None, None, 20, None, None, 30, "Escolha uma foto em JPG ou PNG.",
+        return res"""), ["", "rolou", "rolou", "", 0, 4, None, None, 20, None, None, 30, "Escolha uma foto em JPG ou PNG.",  # o quarto: a 10 px do alto, já à vista
          "Escolha uma foto em JPG ou PNG.", 0], "as funções pequenas: o campo fora da tela, os arquivos sem tipo, os percentuais, as vendas sem lista")
 
     # -- o Uso da IA quase vazio, a IA sem entidades, a Tabela FIPE com erro, sem o ano e com o mesmo valor

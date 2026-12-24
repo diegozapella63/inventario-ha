@@ -136,15 +136,18 @@ async def body(r, p):
     confere_mosaico(r, await pg.evaluate(CARTOES, "#g-valor .valor-parte"), 22, "Gráficos, aberto de novo")
     await ctx.close()
 
-    # -- celular: uma coluna, na ordem; as chaves lado a lado e o Baixar PDF embaixo, na largura toda
+    # -- celular: uma coluna, na ordem; as chaves (1.215.0: com 50 × 30 e o ícone) e o Baixar PDF um embaixo do outro, na
+    # largura toda
     for tam in ("cel", "estreito"):
         ctx, pg = await r.page(b, tam, "dark")
         await r.open(pg, "#/relatorio", ".report")
         cs = await pg.evaluate(CARTOES, "#rg-valor .valor-parte")
         r.check(len(cs) == 4 and len({c["x"] for c in cs}) == 1 and [c["top"] for c in cs] == sorted(c["top"] for c in cs), f"{tam}: os gráficos numa coluna, na ordem")
         bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
-        r.check(abs(bb[0]["y"] - bb[1]["y"]) <= 1 and abs(bb[0]["width"] - bb[1]["width"]) <= 1 and bb[2]["y"] > bb[0]["y"] + 10
-                and abs(bb[2]["width"] - (bb[1]["x"] + bb[1]["width"] - bb[0]["x"])) <= 1.5, f"{tam}: as chaves lado a lado e o Baixar PDF embaixo, na largura toda")
+        r.check(bb[0]["y"] < bb[1]["y"] < bb[2]["y"] and len({(round(x["x"]), round(x["width"]), round(x["height"])) for x in bb}) == 1,
+                f"{tam}: as chaves e o Baixar PDF um embaixo do outro, do mesmo tamanho ({[(round(x['x']), round(x['width']), round(x['height'])) for x in bb]})")
+        chaves = await pg.evaluate("() => [...document.querySelectorAll('.rep-sw')].map(b => { const s = b.querySelector('.switch').getBoundingClientRect(); return [s.width, s.height, b.querySelector('.ic').getBoundingClientRect().width > 0]; })")
+        r.eq(chaves, [[50, 30, True]] * 2, f"{tam}: a chave com 50 × 30 e o ícone à vista")
         cortado = await pg.evaluate("() => [...document.querySelectorAll('.rep-tools .btn > span')].filter(s => s.scrollWidth > s.clientWidth + 1).map(s => s.textContent)")
         r.check(not cortado, f"{tam}: nenhum nome cortado {cortado}")
         r.check(await pg.evaluate(OVERFLOW), f"{tam}: sem rolagem para o lado")

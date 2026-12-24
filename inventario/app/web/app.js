@@ -3785,7 +3785,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const partes = D.pat.length ? ondeValor(chartData(), "rg", false) : "";
     // 1.171.1 (o dono: "não faz o mostrar fotos ficar oculto no inventaria, faz ele só ficar somente leitura"): sem os itens e
     // sem os consumíveis, o Mostrar fotos fica à vista, com a escolha guardada, só de leitura (`leitura`: o porquê no title)
-    const swBtn = (cls, inp, icon, label, on, leitura = "") => `<label class="btn rep-sw ${cls}${leitura ? " so-leitura" : ""}"${leitura ? ` aria-disabled="true" title="${esc(leitura)}"` : ""}><span class="rep-sw-l">${ic(icon, "sm")}<span>${label}</span></span><span class="switch"><input type="checkbox" role="switch" switch data-input="${inp}"${on ? " checked" : ""}${leitura ? " disabled" : ""}><span class="track"></span></span></label>`;
+    const swBtn = (cls, inp, icon, label, on, leitura = "") => `<label class="btn rep-sw ${cls}${leitura ? " so-leitura" : ""}"${leitura ? ` aria-disabled="true" title="${esc(leitura)}"` : ""}>${ic(icon, "sm")}<span class="rep-sw-l">${label}</span><span class="switch"><input type="checkbox" role="switch" switch data-input="${inp}"${on ? " checked" : ""}${leitura ? " disabled" : ""}><span class="track"></span></span></label>`;
     const nTools = 3 + (nc ? 1 : 0);
     const semFotos = withItems || withCons ? "" : nc ? "Ligue o Mostrar itens ou o Mostrar consumíveis para escolher." : "Ligue o Mostrar itens para escolher.";
     return `
@@ -4404,8 +4404,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   window.addEventListener("resize", mosaicoDepois);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(mosaicoDepois);
-  // o que muda dentro de um cartão (o título de um que fecha) acaba de mudar no fim da transição (com o «reduzir movimento» do
-  // aparelho, o CSS dá uma a tudo): o mosaico mede de novo
+  // o que muda dentro de um cartão (o título de um que fecha) acaba de mudar no fim da transição: o mosaico mede de novo (com o
+  // «reduzir movimento» do aparelho não há transição, e a medida feita na hora já vale)
   document.addEventListener("transitionend", (e) => { if (e.target.closest && e.target.closest("#view .mosaico")) mosaicoDepois(); });
   /* 1.121.0 (o PADROES.md, «Busca rápida»; o dono: "busca rápida de uma config, vale para todos os apps"; "busca rápida de
      memórias cadastradas"; "deixar o buscar igual os outros apps, direto num campo em cima"): o campo fica sempre no alto da

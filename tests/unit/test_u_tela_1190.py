@@ -55,6 +55,24 @@ class Escolhas(unittest.TestCase):
         sem = [", ".join(a) for a in _chamadas(self.js) if len(a) < 5 and not ICONE.search(a[2])]
         self.assertEqual(sem, [], "chip() chamada sem o ícone (o 5º, ou o ícone já no nome)")
 
+    def test_nenhum_css_esconde_o_icone_de_um_botao(self):
+        # 1.215.0 (PADROES.md, «O texto de um botão nunca é cortado»): por falta de lugar, só o semcorte.js tira, medindo, e só
+        # no fim (o texto em duas linhas, a letra até 80%); as abas das Configurações são as únicas sem o ícone no celular
+        with open(os.path.join(WEB, "style.css"), encoding="utf-8") as f:
+            css = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+        escondem = []
+        for seletores, corpo in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            if re.search(r"(?:^|;)\s*(?:display:\s*none|visibility:\s*hidden)", corpo.strip()):
+                escondem += [s.strip() for s in re.split(r",(?![^(]*\))", seletores) if re.search(r"(?:^|[\s>])(?:\.ic|svg|\.dot)\S*$", s.strip())]
+        self.assertEqual([s for s in escondem if not s.startswith(".more-tabs")], [])
+
+    def test_a_medida_do_semcorte_vale_com_o_movimento_reduzido(self):
+        # com 0,01 ms (e não 0 s), a letra e a altura mudadas pelo semcorte.js ainda eram as de antes na hora de medir
+        with open(os.path.join(WEB, "style.css"), encoding="utf-8") as f:
+            css = f.read()
+        self.assertIn("transition-duration: 0s !important", css)
+        self.assertNotRegex(css, r"transition-duration:\s*0?\.\d+ms")
+
     def test_o_botao_que_conta_nao_perde_o_icone(self):
         # o Usar fotos e o Usar foto: o nome muda no span, e o check fica
         self.assertNotIn("okBtn.textContent", self.js)

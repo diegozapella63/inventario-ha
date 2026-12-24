@@ -84,6 +84,7 @@ async def body(r, p):
         r.eq(await dlg.locator(".nfce-li").first.locator(".nfce-dest.on").get_attribute("data-d"), outra, f"[{size}] tocar de novo no marcado não troca")
         await dlg.locator(".nfce-li").first.locator(f'.nfce-dest[data-d="{antes}"]').click()
         await pg.wait_for_function("(d) => document.querySelector('dialog[open] .nfce-li .nfce-dest.on').dataset.d === d", arg=antes, timeout=4000)
+        await pg.wait_for_timeout(100)  # 1.215.0: a linha desenhada de novo, e o semcorte.js no quadro seguinte
         larg = await pg.evaluate("() => [...document.querySelectorAll('dialog[open] .nfce-li .nfce-dest')].every((b) => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth + 1)")
         r.check(larg, f"[{size}] o Consumível e o Item cabem, sem cortar")
         await r.shot(pg, f"nfce-1206-destino-{size}")

@@ -29,8 +29,11 @@ class RelatorioNaLargura(unittest.TestCase):
         self.assertIn("border: 1px solid var(--line)", regra)
         self.assertIn("padding: 14px", regra)
         self.assertNotIn("max-width", regra)
-        celular = self.css[self.css.index("@media (max-width: 640px) {\n  .rep-tools") + 30:]
-        self.assertNotIn("max-width", celular[:celular.index("}")])
+        # 1.215.0: até 1199 px, duas em cada linha; no celular, uma embaixo da outra (a chave com 50 × 30, com o ícone)
+        meio = self.css[self.css.index("@media (max-width: 1199px) {\n  .rep-tools") + 30:]
+        self.assertNotIn("max-width", meio[:meio.index("}")])
+        self.assertIn("@media (max-width: 480px) { .rep-tools { grid-template-columns: minmax(0, 1fr); } }", self.css)
+        self.assertNotIn(".rep-sw .switch {", self.css, "a chave do Relatório é a das Configurações")
 
     def test_mostrar_fotos_so_de_leitura(self):
         self.assertIn('swBtn("rep-fotos", "rep-photos", "image", "Mostrar fotos", withItems || withCons ? withPhotos : LS.get("reportPhotos", true), semFotos)', self.rep)

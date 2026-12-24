@@ -981,7 +981,8 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .seg.agrupar-seg button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seg.agrupar-seg button[aria-pressed="true"] { font-weight: 600; }
 .seg.agrupar-seg button[aria-pressed="true"] .ic { color: inherit; }
-@media (max-width: 380px) { .seg.agrupar-seg button .ic { display: none; } }
+/* 1.215.0 (PADROES.md, «O texto de um botão nunca é cortado»): nenhum CSS esconde o ícone de um botão por falta de lugar;
+   quem decide, medindo, é o semcorte.js (o texto em duas linhas, a letra menor e só então a fileira sem os ícones) */
 /* 1.208.0 (o PADROES.md, «Proibido» 8: a marcada clarinha num lugar e cheia em outro): cheia na cor do app, como o .pk.on */
 .chip[aria-pressed="true"] { background: var(--tag); border-color: var(--tag-edge); color: var(--tag-ink); font-weight: 600; }
 .zone-h .zs { color: var(--muted); font-size: 14px; white-space: nowrap; }
@@ -1014,7 +1015,6 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .sfilters .select { height: 44px; font-size: 16px; padding-left: 10px; padding-right: 26px; background-position: right 6px center; } /* "Todas as categorias" cabe em meia largura */
 .sf-grupo .sf-t { display: flex; align-items: center; gap: 8px; } /* 1.208.0: o ícone de 18 px na cor do app (o .ot-ic), 8 px até o nome */
 .sf-pick { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } /* 1.215.0: auto-fit, poucas opções vão até a borda */
-.sf-pick .pk { min-height: 44px; padding-top: 4px; padding-bottom: 4px; line-height: 1.15; } /* 1.210.1: o nome em duas linhas (o «Todos os cômodos» num celular) cabe nos 44 px, como os de uma linha: a fileira não cresce (o semcorte.js: «na altura de antes») */
 @media (max-width: 384px) { .sfilters .select { padding-left: 8px; padding-right: 22px; background-position: right 4px center; background-size: 16px; } }
 .ssum { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0 8px; padding: 0 2px; color: var(--muted); font-size: 15px; }
 /* 1.109.0 (PADROES.md): a contagem (e a soma) à esquerda, o Selecionar à direita, na cor do app */
@@ -1864,35 +1864,16 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 /* 1.171.1 (o dono: "não faz o mostrar fotos ficar oculto no inventaria, faz ele só ficar somente leitura"): sem os itens
    e sem os consumíveis, o Mostrar fotos fica, com a escolha guardada, mas não muda */
 .rep-sw.so-leitura { opacity: .55; cursor: default; }
-@media (max-width: 640px) {
+/* 1.215.0: a chave com os 50 × 30 de todo lugar, o ícone e a letra de sempre: no celular, uma embaixo da outra; até
+   1199 px, duas em cada linha */
+@media (max-width: 1199px) {
   .rep-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .rep-tools > .rep-pdf { grid-column: 1 / -1; }
-  .rep-tools > .btn:nth-child(3):not(.rep-pdf) { grid-column: 1 / -1; }
+  .rep-tools > .btn:nth-child(3):last-child { grid-column: 1 / -1; }
 }
+@media (max-width: 480px) { .rep-tools { grid-template-columns: minmax(0, 1fr); } }
 .rep-tools .btn { justify-content: center; min-width: 0; }
-.rep-sw { justify-content: space-between !important; gap: 10px; padding: 0 12px 0 14px; cursor: pointer; }
-.rep-sw-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
-.rep-sw-l > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rep-sw .switch { width: 44px; height: 26px; }
-.rep-sw .switch .track { border-radius: 13px; }
-.rep-sw .switch .track::after { top: 3px; left: 3px; width: 20px; height: 20px; }
-.rep-sw .switch input:checked + .track::after { transform: translateX(18px); }
-@media (max-width: 480px) {
-  .rep-sw { padding: 0 8px 0 10px; gap: 6px; font-size: 13px; }
-  .rep-sw .ic { display: none; }
-  .rep-sw .switch { width: 38px; height: 22px; }
-  .rep-sw .switch .track { border-radius: 11px; }
-  .rep-sw .switch .track::after { top: 2px; left: 2px; width: 18px; height: 18px; }
-  .rep-sw .switch input:checked + .track::after { transform: translateX(16px); }
-}
-@media (max-width: 380px) {
-  .rep-tools { gap: 6px; }
-  .rep-sw { padding: 0 6px 0 8px; gap: 4px; font-size: 12px; }
-  .rep-sw .switch { width: 34px; height: 20px; }
-  .rep-sw .switch .track { border-radius: 10px; }
-  .rep-sw .switch .track::after { top: 2px; left: 2px; width: 16px; height: 16px; }
-  .rep-sw .switch input:checked + .track::after { transform: translateX(14px); }
-}
+.rep-tools .rep-sw { justify-content: flex-start; gap: 8px; padding: 0 12px 0 14px; cursor: pointer; }
+.rep-sw-l { flex: 1 1 auto; min-width: 0; text-align: left; }
 .report { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: clamp(16px, 4vw, 40px); }
 .rcab { display: flex; align-items: center; gap: 14px; background: var(--surface-2); border: 1px solid var(--line); border-left: 6px solid var(--a); border-radius: 16px; padding: 16px 18px; }
 .rcab .app-ic { width: 52px; height: 52px; flex: none; color: var(--ink); }
@@ -1989,8 +1970,10 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 }
 
 /* ---------- movimento reduzido */
+/* 1.215.0: a transição com 0 s (não 0,01 ms): com ela, a letra e a altura que o semcorte.js acabou de mudar ainda eram as de
+   antes na hora de medir, e a fileira perdia o ícone à toa */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
   .tagswing.go { animation: none; }
   .scan::before { animation: none; top: 0; height: 100%; background: rgba(245, 196, 0, 0.12); background: color-mix(in srgb, var(--tag) 12%, transparent); }
 }
@@ -2140,7 +2123,6 @@ textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh;
    deles ao Tipo do bem; e o botão marcado ocupa a altura da barra, como nos outros */
 .seg.tipo button { min-height: var(--altura); }
 .seg.themes button .ic { width: 18px; height: 18px; flex: none; }
-@media (max-width: 380px) { .seg.themes button .ic { display: none; } }
 .found .input, .found .select { height: 38px; }
 
 /* Encontrar apps com IA (1.59.0): o botão em Apps detectados, os prints escolhidos e a lista para marcar */
@@ -2913,7 +2895,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 /* 1.211.0 (o dono: "Deixar botões ali do marcar todos desmarcar no padrão dos apps"): como o Marcar todos e o Desmarcar
    todos do GerencIA, botões em duas colunas iguais; o que sobra sozinho ocupa a linha */
 .nfce-barra { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.nfce-barra > .btn { min-width: 0; height: auto; min-height: 44px; padding-block: 6px; justify-content: center; white-space: normal; text-align: center; line-height: 1.2; }
+.nfce-barra > .btn { min-width: 0; height: auto; min-height: var(--altura, 50px); padding-block: 6px; justify-content: center; white-space: normal; text-align: center; line-height: 1.2; }
 .nfce-barra > .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .nfce-id-bt { border-color: color-mix(in srgb, var(--tag-text) 45%, var(--line)); color: var(--tag-text); }
 .nfce-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -3001,13 +2983,17 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 @media (max-width: 560px) {
   .nfce-bts, .nfce-chave-row, .nfce-acoes-topo, .nfce-ger-row, .nfce-ger-forma, .nfce-pe { grid-template-columns: 1fr; }
   .nfce-li { grid-template-columns: 26px minmax(0, 1fr); }
-  .nfce-dest-seg { grid-column: 2 / -1; }
+  .nfce-dest-seg { grid-column: 1 / -1; } /* 1.215.0: na largura toda da linha, para os três caberem com o ícone */
   .nfce-sub { flex-wrap: wrap; }
   .nfce-sub .nfce-dur, .nfce-li.tres .nfce-sub .nfce-dur { width: 100%; }
   .nfce-li.tres { grid-template-columns: 26px minmax(0, 1fr); }
 }
-/* 1.214.0: no celular estreito, os três não cabem com o ícone: a fileira perde os ícones (como o semcorte faz) */
-@media (max-width: 480px) { .nfce-dest-seg .nfce-dest { padding: 0 8px; } .nfce-dest-seg .nfce-dest > .ic { display: none; } }
+@media (max-width: 480px) { .nfce-dest-seg .nfce-dest { padding: 0 8px; } }
+@media (max-width: 340px) { /* 1.215.0: num celular de 320 px, o «Consumível» com o ícone dentro da borda */
+  .nfce-li { padding-inline: 8px; }
+  .nfce-dest-seg { gap: 4px; }
+  .nfce-dest-seg .nfce-dest { gap: 4px; padding: 0 4px; }
+}
 /* 1.152.0 (CorrerIA), 1.184.0 (GerencIA), 1.206.0 (InventarIA): a dobra Onde ver o consumo e o saldo, com o título como o dos Últimos pedidos */
 .uso-onde { margin: 10px 0 0; }
 .uso-onde .uso-nota:first-of-type { margin-top: 4px; }

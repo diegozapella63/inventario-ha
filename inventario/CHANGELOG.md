@@ -14,6 +14,7 @@
 - **Buscar › Filtros**: o Cômodo ocupa a largura toda, e a Categoria fica logo embaixo.
 - **Configurações › Nota fiscal**: em telas grandes, a lista do **Nunca controlar** fica em duas colunas.
 - **Botões**: os do Tipo do bem, do Tema e da Cor do app vão até a borda.
+- **Botões no celular**: os do **Agrupar por**, do **Tema** e da **Nota fiscal** ficam com o ícone também nas telas estreitas. No **Relatório**, cada chave tem o tamanho de sempre, uma em cada linha.
 
 ## 1.214.1
 
