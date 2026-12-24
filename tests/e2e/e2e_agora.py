@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "integration"))
 from test_economia import CHAVE, EconomiaFalso  # noqa: E402  o mesmo EconomIA de mentira dos testes do servidor
 
-from e2e_lib import OVERFLOW, SIZES, main  # noqa: E402
+from e2e_lib import CONTRASTE, OVERFLOW, SIZES, main  # noqa: E402
 
 SIZES.update(c390=(390, 844, True), t1000=(1000, 800, False))
 
@@ -27,12 +27,6 @@ VER = """() => { const t = (e) => e.textContent.replace(/\\s+/g, ' ').trim(), li
   return { cartoes: [...document.querySelectorAll('#view > section.sec')].map((s) => s.id.slice(5)),
     titulos: ['cons', 'notas', 'novas'].map((id) => n(`#home-${id} h2`)).filter(Boolean), cons: linhas('cons', '.irow .nm'), notas: linhas('notas', '.nrow b'), novas: linhas('novas', '.nrow b'),
     lado: n('#side .side-badge'), aba: n('#tabbar .badge'), nomes: ['#side .nav a[href="#/"]', '#tabbar [data-tab="home"]'].map((s) => document.querySelector(s).getAttribute('aria-label')) }; }"""
-# o contraste do texto de cada seletor com o fundo dele (o primeiro com cor, subindo), como o WCAG manda
-CONTRASTE = """(sels) => { const cor = (s) => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
-  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
-  return sels.map((s) => { const e = [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); if (!e) return null;
-    let p = e, f = cor(getComputedStyle(p).backgroundColor); while (f[3] < 255 && p.parentElement) { p = p.parentElement; f = cor(getComputedStyle(p).backgroundColor); }
-    const [a, b] = [lum(cor(getComputedStyle(e).color)), lum(f)].sort((x, y) => y - x); return Math.round((a + 0.05) / (b + 0.05) * 10) / 10; }); }"""
 # o que passa da borda do cartão, e o que ficou cortado: o título, e o nome de cada consumível, loja e equipamento
 CORTES = """() => [...document.querySelectorAll('#home-cons, #home-notas, #home-novas')].flatMap((c) => { const f = c.getBoundingClientRect();
   return [...c.querySelectorAll('button, a, b, .nm, .val, h2')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > f.right + 1 || r.left < f.left - 1); }).map((e) => `${c.id}: ${e.textContent.trim().slice(0, 30)}`)

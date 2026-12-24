@@ -2,7 +2,7 @@
 a conversa que continua, Nova conversa, da ficha do item, erro e Tentar de novo, ditar a pergunta e a IA desligada."""
 import json
 
-from e2e_lib import OVERFLOW, FakeHA, main
+from e2e_lib import CONTRASTE, OVERFLOW, FakeHA, main
 
 MSGS = "[...document.querySelectorAll('dialog.chat .msg:not(.typing)')].map(m => [m.classList.contains('me') ? 'eu' : 'ia', m.textContent.trim()])"
 
@@ -145,6 +145,11 @@ async def body(r, p):
     # Falar ao lado do Enviar; e (o dono: "pode enviar vários arquivos de uma vez") o Adicionar mais e os PDFs juntos
     r.eq(await pg.locator("dialog.chat .chat-in .chat-falar2[data-mic]").count(), 1, "com arquivo: o Falar ao lado do Enviar")
     r.eq(await pg.locator("dialog.chat [data-quick]:not([hidden])").count(), 0, "com arquivo, sem as perguntas prontas")
+    # 1.216.0: na cor de ler do tema (no escuro, ele ficava com a tinta do claro)
+    for tema in ("light", "dark"):
+        await pg.emulate_media(color_scheme=tema)
+        c = (await pg.evaluate(CONTRASTE, ["dialog.chat .chat-mais"]))[0]
+        r.check(c >= 4.5, f"{tema}: dá para ler o Adicionar mais ({c}:1)")
     async with pg.expect_file_chooser() as fc:
         await pg.click("dialog.chat [data-mais]")
     chooser = await fc.value

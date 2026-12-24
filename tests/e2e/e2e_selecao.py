@@ -4,7 +4,7 @@ marcada na cor do app, no claro e no escuro. Escolher entra na própria caixa (o
 celular, o X e tocar fora fecham só ela, e o Voltar seguinte é o do app. No computador, no meio; o teclado também.
 A caixa fechada (1.41.0) é igual aos outros campos: 50 px de altura (1.45, a da família; 38 nas linhas do Catalogar, como os campos de lá),
 os mesmos cantos, a seta na cor do texto apagado do tema (claro e escuro) e o texto inteiro, em 384 e 320 px."""
-from e2e_lib import main
+from e2e_lib import CONTRASTE, main
 
 HEX = "(h) => { h = h.trim().replace('#', ''); return `rgb(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)})`; }"
 
@@ -84,11 +84,17 @@ async def body(r, p):
         r.eq(await sheet.locator(".ss-head .ss-ic use").get_attribute("href"), "#i-camera", f"{scheme}: o título com o ícone do que se escolhe")
         r.eq([t.strip() for t in await sheet.locator(".ss-opt").all_inner_texts()], opts, f"{scheme}: as opções em linhas")
         r.eq([t.strip() for t in await sheet.locator(".ss-opt.on").all_inner_texts()], [opts[atual]], f"{scheme}: a atual marcada")
+        # 1.216.0: o selectsheet.js é igual nos apps: o mais novo pinta a marca e o ícone com a cor de ler do tema (--rv-accent-ink); o
+        # de antes, com a cor do app, que no claro quase não se lê
+        nova = "--rv-accent-ink" in await pg.evaluate("fetch('selectsheet.js').then((x) => x.text())")
         cores = await pg.evaluate(f"""(() => {{ const hex = {HEX}, c = getComputedStyle(document.documentElement), s = document.querySelector('.ss-sheet');
           return [getComputedStyle(s).backgroundColor, hex(c.getPropertyValue('--surface')), getComputedStyle(s.querySelector('.ss-opt.on svg')).color,
-                  hex(c.getPropertyValue('--a')), getComputedStyle(s).color, hex(c.getPropertyValue('--ink'))]; }})()""")
+                  hex(c.getPropertyValue('{"--rv-accent-ink" if nova else "--a"}')), getComputedStyle(s).color, hex(c.getPropertyValue('--ink'))]; }})()""")
         r.eq(cores[0], cores[1], f"{scheme}: o fundo das janelas do app")
         r.eq(cores[2], cores[3], f"{scheme}: a marca na cor do app")
+        if nova or scheme == "dark":
+            c = await pg.evaluate(CONTRASTE, [".ss-wrap.in .ss-opt.on svg", ".ss-wrap.in .ss-ic svg"])
+            r.check(min(c) >= 4.5, f"{scheme}: a marca e o ícone dão para ver ({c})")
         r.eq(cores[4], cores[5], f"{scheme}: o texto do app")
         bx = await sheet.bounding_box()
         r.check(abs(bx["y"] + bx["height"] - 854) < 2 and bx["width"] >= 383, f"{scheme}: de baixo para cima, na largura do celular ({bx})")

@@ -330,6 +330,14 @@ ALTO_ABERTO = """try { for (const k of ['cons-filtros', 'busca-filtros', 'cons-a
   if (localStorage.getItem(`inv:${k}-fechado`) === null) localStorage.setItem(`inv:${k}-fechado`, 'false'); } catch (e) {}"""
 # nada mais largo que a tela: no celular, o Chrome encolhe a página inteira quando algo passa da largura (innerWidth cresce)
 OVERFLOW = "innerWidth <= screen.width + 1 && document.documentElement.scrollWidth <= innerWidth + 1"
+# o contraste do texto de cada seletor com o fundo dele (o primeiro com cor, subindo; um fundo que deixa ver o de trás conta por cima
+# dele), como o WCAG manda
+CONTRASTE = """(sels) => { const cor = (s) => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const fundo = (e) => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), pilha = []; for (let p = e; p; p = p.parentElement) pilha.unshift(getComputedStyle(p).backgroundColor);
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1); for (const f of pilha) { c.fillStyle = f; c.fillRect(0, 0, 1, 1); } return [...c.getImageData(0, 0, 1, 1).data]; };
+  return sels.map((s) => { const e = [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); if (!e) return null;
+    const [a, b] = [lum(cor(getComputedStyle(e).color)), lum(fundo(e))].sort((x, y) => y - x); return Math.round((a + 0.05) / (b + 0.05) * 10) / 10; }); }"""
 # 1.216.0: o texto no meio da etiqueta: [o texto, quanto a letra (da linha de baixo ao alto de um H) fica fora do meio da caixa]
 MEIO = """(sel) => { const c = document.createElement('canvas').getContext('2d'); return [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length && e.textContent.trim()).map((e) => {
   const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.textContent.trim() ? 1 : 2 }), n = w.nextNode(), s = getComputedStyle(n.parentElement), g = document.createRange(); g.selectNodeContents(n);

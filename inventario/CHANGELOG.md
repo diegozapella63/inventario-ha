@@ -1,5 +1,28 @@
 # Mudanças
 
+## 1.216.0
+
+- **Dados**: se o arquivo do inventário estragar, o app volta à última versão que abre, e o **Agora** mostra a data da versão. O arquivo estragado fica guardado. Com o disco cheio, o app avisa ao salvar, e o que já estava guardado continua inteiro.
+- **Erros**: o que a IA, a fala para texto e o Home Assistant recusam aparece em português, com o que fazer.
+- **Sem conexão**: o cartão que não carregou diz «Sem conexão com o Home Assistant.» e tem o **Tentar de novo**. Quando a conexão volta, o cartão carrega sozinho.
+- **IMEI, número de série e telefone**: o app tira esses números ao salvar e avisa, venham da nota fiscal, da IA, do CorrerIA ou da digitação.
+- **Nota fiscal**: o consumível que a casa já tem vem com **Você já tem: renovar**, e não entra repetido. A nota que já entrou avisa a data, com os itens desmarcados. O gasto entra uma vez só no GerencIA.
+- **Editar cômodo**: se outra pessoa mudou o cômodo enquanto você editava, o app avisa ao salvar, e você escolhe qual versão fica.
+- **Importar backup**: o app liga o que veio no arquivo e estava desligado, como os consumíveis e a garantia, e avisa.
+- **Buscar**: a lista responde na hora também com milhares de itens.
+- **Procurar**: o campo é igual em todas as telas. Quando nada tem aquele nome, o **Limpar** fica embaixo da frase.
+- **Agora no computador**: o **Procurar** e o **Fechar tudo** ficam em cima, numa linha inteira. A etiqueta e o **Resumo** ficam lado a lado, com a mesma altura.
+- **Listas no celular**: **Filtros**, **Agrupar por** e **Ordenar por** começam fechados, com o escolhido ao lado do nome. Os nomes, os valores e os botões aparecem inteiros também nas telas estreitas.
+- **Selecionar**: o círculo fica à esquerda da foto, e a linha marcada ganha um fundo.
+- **Telas vazias**: cada uma diz o que cadastrar e traz o botão.
+- **Relatório**: no celular, cada item é um bloco, com o nome inteiro. No PDF, todo valor aparece inteiro, e o subtotal vai junto com o último item.
+- **Janelas**: os botões do fim têm o mesmo tamanho, com o ícone e o nome. **Mover** e **Identificar com IA** escolhem o cômodo e a categoria em botões.
+- **Pesquisas da IA**: toda pesquisa tem **Buscar de novo**, **Apagar** e **Ver item**, com as fontes numa lista. Em **Apagar pesquisas**, cada botão diz o que apaga.
+- **Gráficos**: a Depreciação dos bens agora se chama **Valor dos bens daqui a um ano**.
+- **Exportar**: a linha **Tudo (ZIP)** avisa que as chaves das Integrações não vão junto.
+- **Fotos**: a foto que nenhum item, cômodo ou versão usa sai sozinha depois de 30 dias.
+- **Letras e cores**: os textos bem pequenos cresceram. Dá para ler os avisos amarelos no tema claro e o **Adicionar mais** da Conversa no tema escuro.
+
 ## 1.215.0
 
 - **Agora**: o número vermelho ao lado do nome diz quantas coisas pedem uma ação sua. Ele soma os consumíveis acabando, as notas fiscais por lançar e as novidades para ler. Um cartão escondido na **Ordem dos cartões** não conta.

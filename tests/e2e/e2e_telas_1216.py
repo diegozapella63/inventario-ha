@@ -8,19 +8,11 @@ import json
 import os
 
 import e2e_lib
-from e2e_lib import OVERFLOW, TMP, FakeHA, main
+from e2e_lib import CONTRASTE, OVERFLOW, TMP, FakeHA, main
 
 e2e_lib.SIZES.update(c360=(360, 780, True), c390=(390, 844, True), t1000=(1000, 800, False))
 LONGO = "Quarto de hóspedes, escritório da Ana e depósito das caixas"
 CELS = ("estreito", "c360", "c390")
-# o contraste do texto de cada seletor com o fundo dele (o primeiro com cor, subindo; um fundo que deixa ver o de trás conta por cima
-# dele), como o WCAG manda
-CONTRASTE = """(sels) => { const cor = (s) => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
-  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
-  const fundo = (e) => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), pilha = []; for (let p = e; p; p = p.parentElement) pilha.unshift(getComputedStyle(p).backgroundColor);
-    c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1); for (const f of pilha) { c.fillStyle = f; c.fillRect(0, 0, 1, 1); } return [...c.getImageData(0, 0, 1, 1).data]; };
-  return sels.map((s) => { const e = [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); if (!e) return null;
-    const [a, b] = [lum(cor(getComputedStyle(e).color)), lum(fundo(e))].sort((x, y) => y - x); return Math.round((a + 0.05) / (b + 0.05) * 10) / 10; }); }"""
 # as linhas de item à vista: o nome, a largura dele, a da linha e a do lugar que a lista dá (o cartão, sem o espaço de dentro)
 LINHAS = """(raiz) => [...document.querySelectorAll(raiz + ' .ilist > li')].filter((l) => l.getClientRects().length).map((l) => { const r = (e) => e.getBoundingClientRect(), n = l.querySelector('.nm'), i = l.querySelector('.irow');
   return { nome: n.textContent.trim(), ib: Math.round(r(l.querySelector('.ib')).width), li: Math.round(r(l).width), lista: Math.round(r(l.parentElement).width), cortado: n.scrollHeight > n.clientHeight + 1,
@@ -276,7 +268,8 @@ async def grupos(r, b):
             await r.open(pg, tela, f"{raiz} .ilist > li")
             r.eq(await pg.evaluate(ENCONTRA, raiz), [], f"[{tam} {tema}] {tela}: nenhum texto por cima de outro")
             ns = await pg.evaluate("(raiz) => [...document.querySelectorAll(raiz + ' .ilist > li .nm')].filter((n) => n.getClientRects().length).map((n) => Math.round(n.getBoundingClientRect().width))", raiz)
-            r.check(min(ns) >= 145, f"[{tam} {tema}] {tela}: o nome com lugar ({min(ns)} px no menor)")
+            # o menor é o do apartamento de sete dígitos no Agora a 360 px (145 px no Windows; a letra do Linux é um pouco mais larga)
+            r.check(min(ns) >= 140, f"[{tam} {tema}] {tela}: o nome com lugar ({min(ns)} px no menor)")
             r.check(await pg.evaluate(OVERFLOW), f"[{tam} {tema}] {tela}: nada passa da largura")
         await r.shot(pg, f"linhas-{tam}")
         await r.open(pg, "#/vendas", ".mscreen.vendas .irow")

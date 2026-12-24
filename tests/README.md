@@ -86,6 +86,11 @@ Um clique ou uma leitura que não acha o que procura desiste em 8 s (o `set_defa
 | `e2e_selecao_janela` | As caixas de seleção dentro de uma janela (Editar item, Mover): a folha das opções abre por cima, muda o valor pelo toque e pelo clique; o Voltar e o Esc fecham só a folha |
 | `e2e_backups` | lista de backups, restaurar um antigo, pasta share indisponível |
 | `e2e_nfce_1216` | 1.216.0: a Nota fiscal que tira o IMEI do nome, renova o consumível que a casa já tem (o **Você já tem: renovar**), avisa que a nota já entrou e lança o gasto uma vez só; as escolhas com o fundo cheio, o nome num campo que cresce e nada cortado, em 7 larguras, claro e escuro |
+| `e2e_telas_1216` | 1.216.0: as linhas em toda largura (o item sozinho no grupo, as Vendas, o Selecionar, os Cômodos), as listas que começam fechadas no celular, as telas vazias com o botão, os avisos legíveis no claro, o Relatório em blocos no celular |
+| `e2e_janelas_1216` | 1.216.0: o pé de toda janela (os botões do mesmo tamanho, com o ícone e o nome), o Mover e o Identificar com IA em botões, o Editar categoria, o Apagar pesquisas, as fontes, as Versões anteriores e as abas |
+| `e2e_busca_1216` | 1.216.0: o mesmo campo de procurar em 12 telas e nas janelas (a altura, a letra, a lupa, o X), a frase com o Limpar quando nada casa, o Limpar filtros, dois filtros sem passar da largura |
+| `e2e_rede_1216` | 1.216.0: sem conexão, cada cartão das Configurações, das Pesquisas da IA e da ficha e as janelas Backups e Versões com o Tentar de novo; a volta sozinha; o 502 e o 500; salvar sem conexão |
+| `e2e_desenho_1216` | 1.216.0: nenhum texto com menos de 12 px em 20 telas, a etiqueta com mais de um milhão, o alto do Agora no computador, as barras alinhadas, as colunas do Relatório, a janela Conversa |
 | `e2e_dados_estragados` | 1.216.0: o arquivo dos dados estragado (o app volta à versão que abre, o cartão do Agora com o Ver versões e o Entendi) e nenhuma versão que abre (nada é gravado por cima, o Exportar e o Criar backup desligados com o porquê, o restaurar e o importar trazem tudo de volta), em 4 larguras, claro e escuro |
 | `e2e_versoes` | versões anteriores: nenhuma, várias, os motivos, restaurar cada uma |
 | `e2e_importar_partes` | backup em partes, só fotos, cancelar no meio, progresso |
