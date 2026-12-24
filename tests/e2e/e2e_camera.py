@@ -28,7 +28,7 @@ async def body(r, p):
     await pg.click('[data-cam="shoot"]')
     await pg.wait_for_selector("dialog.camera", state="detached", timeout=8000)
     await pg.wait_for_selector(".cat-photo img", timeout=10000)
-    r.check(await pg.is_enabled('[data-ct="read"]'), "a foto entra no Catalogar e Digitalizar com IA liga")
+    r.check(await pg.is_enabled('[data-ct="read"]'), "a foto entra na janela e o Catalogar liga")
     await ctx.close()
 
     # editor: várias fotos, Pronto (n); Voltar e X fecham sem foto

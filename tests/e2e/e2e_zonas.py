@@ -85,13 +85,13 @@ async def body(r, p):
     await pg.click('[data-ed="cancel"]')
     await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
 
-    # -- sem zona: grupo Sem zona; a ficha mostra a zona
+    # -- sem zona: grupo Sem zona; a ficha só tem a linha da zona quando há uma (1.216.0)
     solto = r.api("POST", "api/items", {"name": "Banqueta", "room": "sala", "value": 120})["item"]
     await r.open(pg, "#/c/sala", ".rhead")
     last = (await pg.evaluate(ZONES))[-1]
     r.check(last[0] == "Sem zona" and last[3] == 1, f"item sem zona vai para Sem zona ({last})")
     await r.open(pg, f"#/i/{solto['id']}", "dialog.sheet h1")
-    r.eq((await props(pg)).get("Zona"), "Sem zona", "ficha de item sem zona: Sem zona")
+    r.check("Zona" not in await props(pg), "ficha de item sem zona: sem a linha da zona")
     await r.open(pg, "#/i/sal-007", "dialog.sheet h1")
     r.eq((await props(pg)).get("Zona"), "Rack", "ficha: a zona do item")
 

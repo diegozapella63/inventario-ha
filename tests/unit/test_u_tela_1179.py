@@ -32,10 +32,11 @@ class Tela1179(unittest.TestCase):
             self.assertIn(botao, f, cabeca)
             self.assertIn('if (e.target.closest("[data-outro]")) go(true);', f, cabeca)
             self.assertIn('toast("Adicionado. Pode adicionar o próximo.");', f, cabeca)
-        # a categoria: só na nova; a pé com os dois botões do mesmo tamanho
+        # a categoria: só na nova; o pé com os dois botões do mesmo tamanho (1.216.0: a regra de todo pé de janela)
         self.assertIn('${id ? "" : `<button type="button" class="btn outro" data-outro>', corpo(self.js, "function openCatName"))
-        self.assertIn('id ? "so-salvar" : "dois-pe"', corpo(self.js, "function openCatName"))
-        self.assertIn(".dlg-f.dois-pe { display: grid; grid-template-columns: 1fr 1fr; }", self.css)
+        self.assertIn("  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px;", self.css[self.css.index("\n.dlg-f {"):][:200])
+        for velha in ("so-salvar", "dois-pe", "pe-apagar", "sair-bts", "app-news-f"):
+            self.assertNotIn(velha, self.js + self.css, velha)
 
     def test_o_outro_na_janela_do_correria(self):
         self.assertIn("const outro = !item && !dup;", self.js)

@@ -103,6 +103,8 @@ async def body(r, p):
         await pg.wait_for_selector("dialog.modal .anx-sug")
         sug = [" ".join(t.split()) for t in await pg.locator("dialog.modal .anx-sug-t").all_text_contents()]
         r.eq([t.strip() for t in await pg.locator("dialog.modal .anx-sug-t b").all_text_contents()], ["Comprado em", "Valor", "Loja", "Garantia até"], f"{tag} as quatro sugestões")
+        v = await pg.evaluate("[...document.querySelectorAll('dialog.modal .anx-sug .nfce-chk:checked + .pk')].map((k) => getComputedStyle(k.querySelector('.ic')).color === getComputedStyle(k).color)")
+        r.eq(v, [True] * 4, f"{tag} 1.216.0: o visto na cor que se lê em cima da cor do app")
         r.check(not any("SN4455667788" in s or "111111111111111" in s for s in sug), f"{tag} sem número de série nem IMEI")
         await r.shot(pg, f"ler-{w}")
         await pg.locator("dialog.modal input.fcheck[value='loja']").uncheck()

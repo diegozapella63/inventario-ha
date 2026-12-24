@@ -341,8 +341,9 @@ async def body(r, p):
     r.eq(await pg.locator("dialog[open] [data-del]").count(), 0, "Outros não se apaga")
     await pg.click("dialog[open] [data-x]")
     await pg.click('#p-cats .catrow[data-cat="eletronicos"]')
-    await pg.wait_for_selector("dialog[open] #cn-name")
-    r.check(await pg.is_disabled("#cn-name") and await pg.locator("dialog[open] [data-del]").count() == 0, "Eletrônicos: o nome não muda nem se apaga")
+    await pg.wait_for_selector("dialog[open] .news-of")
+    r.eq([await pg.text_content("dialog[open] h2"), await pg.text_content("dialog[open] .news-of"), await pg.locator("#cn-name, dialog[open] [data-del]").count()], ["Editar categoria", "Eletrônicos", 0],
+         "Eletrônicos: o nome não muda nem se apaga (1.216.0: escrito, sem um campo desligado)")
     await pg.click('dialog[open] .sw[data-accent="indigo"]')
     await pg.click("dialog[open] [data-ok]")
     await pg.locator(".toast", has_text="Categoria salva").wait_for(timeout=5000)

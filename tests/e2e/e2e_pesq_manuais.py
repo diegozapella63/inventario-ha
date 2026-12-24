@@ -1,7 +1,7 @@
 """1.189.0 (o dono: «Ter aqui também os recalls e manuais com opção de buscar apagar, buscar os que faltam.. enfim igual as
 outras abas»): Mais › Pesquisas da IA › Recalls e Manuais, como os Preços de mercado. A lista dos itens com marca e modelo
-(um por marca e modelo), Os que faltam, a janela de um item (Guardar o link do manual, Apagar, Ver item), Limpar manuais e
-recalls (o link guardado na ficha fica; 1.190.0: o Limpar de cada aba, só o dela), o Procurar do alto e as abas só com a
+(um por marca e modelo), Os que faltam, a janela de um item (Guardar o link do manual, Apagar, Ver item), Apagar manuais e
+recalls (o link guardado na ficha fica; 1.190.0: o Apagar pesquisas de cada aba, só o dela), o Procurar do alto e as abas só com a
 busca com fonte ligada. 1.191.0: o Todos (manda os ids de todos e busca de novo, também os já buscados) ao lado do Os que
 faltam, do mesmo tamanho; o Escolher quais saiu. A central do CorrerIA é de mentira (sem rede); os itens são inventados."""
 import json
@@ -73,16 +73,16 @@ async def body(r, p):
         r.eq(await pg.evaluate(LINHAS, "recall-list"), [["Geladeira Marca X", "2 cômodos · Ainda não buscado", ""], ["TV Marca Y", "Sala de estar · Ainda não buscado", ""]],
              f"{aparelho}: um por marca e modelo, sem o item sem marca")
         r.eq([txt(await pg.text_content(f"#view #{i} h2")) for i in ("p-recall-list", "p-recall", "p-recall-clear")],
-             ["Itens com marca e modelo", "Buscar recalls", "Limpar"], f"{aparelho}: os cartões, como nos Preços de mercado")
+             ["Recalls dos itens", "Buscar recalls", "Apagar pesquisas"], f"{aparelho}: os cartões, como nos Preços de mercado")
         r.eq([txt(await pg.text_content(s)) for s in ('#view [data-act="man-todos"]', '#view [data-act="man-faltam"]', '#view [data-act="recall-clear"]')],
-             ["Todos", "Os que faltam", "Limpar recalls"], f"{aparelho}: os botões")
+             ["Todos", "Os que faltam", "Apagar recalls"], f"{aparelho}: os botões")
         # 1.191.0 (o dono: "padronizar os botoes"): o Todos e o Os que faltam, nessa ordem, do mesmo tamanho e na mesma linha
         lote = await pg.evaluate("""[...document.querySelectorAll('#view #p-recall .oa .btn')].map((b) => { const q = b.getBoundingClientRect();
           return [b.textContent.trim(), Math.round(q.width), Math.round(q.height), Math.round(q.top)]; })""")
         r.check([x[0] for x in lote] == ["Todos", "Os que faltam"] and lote[0][1:] == lote[1][1:], f"{aparelho}: o Todos e o Os que faltam lado a lado, do mesmo tamanho ({lote})")
         r.eq(await pg.locator('#view [data-act="man-escolher"]').count(), 0, f"{aparelho}: sem o Escolher quais")
         r.eq((txt(await pg.text_content("#view #p-recall-clear .ot > span")), await pg.locator('#view [data-act="man-clear"]').count()),
-             ("Os recalls de todos os itens.", 0), f"{aparelho}: o Limpar da aba Recalls, só dos recalls")
+             ("De todos os itens.", 0), f"{aparelho}: o Apagar pesquisas da aba Recalls, só dos recalls")
         r.check(await pg.evaluate(OVERFLOW), f"{aparelho}: sem rolagem para o lado")
         await r.shot(pg, f"pesq-recalls-{aparelho}")
         await ctx.close()
@@ -151,33 +151,33 @@ async def body(r, p):
          "Procurar: só o que casa, nas duas listas")
     await pg.fill('#view input[data-busca="pesq"]', "")
     await pg.wait_for_selector("#pt-manuais", timeout=5000)
-    # -- 1.190.0 (o dono: «a aba é de manuais mas o botão mostra limpar manuais e recalls, wtf?»): o Limpar dos Manuais, só
+    # -- 1.190.0 (o dono: «a aba é de manuais mas o botão mostra limpar manuais e recalls, wtf?»): o Apagar manuais, só
     # dos manuais (os recalls ficam); o link guardado na ficha fica
     await pg.wait_for_selector('[data-slot="manual-list"] .nlist', timeout=8000)
     r.eq((txt(await pg.text_content('#view [data-act="man-clear"]')), txt(await pg.text_content("#view #p-manual-clear .ot > span")),
-          await pg.locator('#view [data-act="recall-clear"]').count()), ("Limpar manuais", "Os manuais de todos os itens.", 0), "o Limpar da aba Manuais")
+          await pg.locator('#view [data-act="recall-clear"]').count()), ("Apagar manuais", "De todos os itens.", 0), "o Apagar pesquisas da aba Manuais")
     antes = {k: (v or {}).get("recall") for k, v in r.api("GET", "api/manual/todos")["itens"].items()}
     await pg.click('#view [data-act="man-clear"]')
-    await pg.locator("dialog.narrow h2", has_text="Limpar os manuais?").wait_for(timeout=5000)
+    await pg.locator("dialog.narrow h2", has_text="Apagar os manuais?").wait_for(timeout=5000)
     await pg.click('dialog.narrow [data-r="1"]')
-    await pg.locator(".toast", has_text="Manuais limpos.").wait_for(timeout=5000)
+    await pg.locator(".toast", has_text="Manuais apagados.").wait_for(timeout=5000)
     depois = r.api("GET", "api/manual/todos")["itens"]
     r.eq({k: (v or {}).get("recall") for k, v in depois.items()}, antes, "os recalls ficam")
     r.check(all(not (v or {}).get("manual") for v in depois.values()), "os manuais saem")
     await pg.wait_for_function("() => !document.querySelector('[data-slot=manual-list]').textContent.includes('Manual achado')", timeout=5000)
     r.eq(await pg.evaluate(LINHAS, "manual-list"), [["Geladeira Marca X", "2 cômodos · Ainda não buscado", "Guardado na ficha"], ["TV Marca Y", "Sala de estar · Ainda não buscado", ""]],
-         "Limpar: tudo volta a faltar; o link guardado na ficha fica")
+         "Apagar manuais: tudo volta a faltar; o link guardado na ficha fica")
     await r.shot(pg, "pesq-manuais-limpo")
-    # o Limpar dos Recalls, só dos recalls
+    # o Apagar recalls, só dos recalls
     await r.open(pg, "#/pesquisas/recalls", ".more-tabs")
     await pg.wait_for_selector('[data-slot="recall-list"] .nlist', timeout=8000)
     await pg.click('#view [data-act="recall-clear"]')
-    await pg.locator("dialog.narrow h2", has_text="Limpar os recalls?").wait_for(timeout=5000)
+    await pg.locator("dialog.narrow h2", has_text="Apagar os recalls?").wait_for(timeout=5000)
     await pg.click('dialog.narrow [data-r="1"]')
-    await pg.locator(".toast", has_text="Recalls limpos.").wait_for(timeout=5000)
+    await pg.locator(".toast", has_text="Recalls apagados.").wait_for(timeout=5000)
     await pg.wait_for_function("() => !/Recall ·|Sem recall/.test(document.querySelector('[data-slot=recall-list]').textContent)", timeout=5000)
     r.eq(await pg.evaluate(LINHAS, "recall-list"), [["Geladeira Marca X", "2 cômodos · Ainda não buscado", ""], ["TV Marca Y", "Sala de estar · Ainda não buscado", ""]],
-         "Limpar recalls: os recalls voltam a faltar")
+         "Apagar recalls: os recalls voltam a faltar")
     # -- a busca com fonte desligada: sem as duas abas
     r.api("PUT", "/api/settings", {"busca": "desligado"})
     await r.open(pg, "#/pesquisas/recalls", ".more-tabs")

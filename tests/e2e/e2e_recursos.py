@@ -1,5 +1,5 @@
 """1.54.0: Recursos. Na ficha de um eletrônico, de uma utilidade ou de um veículo, a seção Recursos (1.55.0: com título e
-ícone, como Tarefas no ResolvIA e Novidades) e o botão Ver recursos (na largura toda, como o Buscar novidades e o Nova tarefa) pede à IA o que o equipamento tem; a lista fica na ficha, com a fonte e Ver de novo. Um móvel
+ícone, como Tarefas no ResolvIA e Novidades) e o botão Ver recursos (na largura toda, como o Buscar novidades e o Nova tarefa) pede à IA o que o equipamento tem; a lista fica na ficha, com a fonte e Buscar de novo. Um móvel
 não tem o botão; com a IA desligada, some. Em Mais › Categorias, Utilidades e Veículos ficam fixas, como Eletrônicos.
 1.65.0: Novidades › Eletrônicos, os recursos de todos os eletrônicos: a lista e a janela de um; 1.68.0: Conferir novidades ›
 Só eletrônicos busca os que faltam. 1.107.0: a aba Recursos das Pesquisas da IA (Buscar recursos) e o Apagar. 1.191.0: em
@@ -32,11 +32,12 @@ async def body(r, p):
     r.eq(await sec.locator(".inews-h").count(), 1, "o título não repete")
     itens = [t.split("\n")[0] for t in await pg.locator("dialog.sheet .rec-list li").all_inner_texts()]
     r.eq(itens, ["Wi-Fi", "Modo econômico", "Timer"], "os recursos que a IA disse")
-    r.check("exemplo.com.br" in await pg.locator("dialog.sheet .rec-src").inner_text(), "com a fonte")
-    r.eq((await pg.locator('dialog.sheet [data-act="item-rec"]').inner_text()).strip(), "Ver de novo", "e Ver de novo")
+    r.eq([await pg.locator("dialog.sheet .man-fontes-h").inner_text(), [t.strip() for t in await pg.locator("dialog.sheet .man-fontes a").all_inner_texts()]], ["Fonte", ["exemplo.com.br"]],
+         "1.216.0: a fonte embaixo, na lista, como em toda pesquisa")
+    r.eq((await pg.locator('dialog.sheet [data-act="item-rec"]').inner_text()).strip(), "Buscar de novo", "e Buscar de novo")
     # 1.107.0: e o Apagar, ao lado, do mesmo tamanho (como nas Novidades)
     b2 = await pg.evaluate("""[...document.querySelectorAll('dialog.sheet [data-slot="item-rec"] .inews-acts .btn')].map(b => { const q = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(q.width), Math.round(q.top)]; })""")
-    r.check([x[0] for x in b2] == ["Ver de novo", "Apagar"] and b2[0][1:] == b2[1][1:], f"Ver de novo e Apagar lado a lado, do mesmo tamanho ({b2})")
+    r.check([x[0] for x in b2] == ["Buscar de novo", "Apagar"] and b2[0][1:] == b2[1][1:], f"Buscar de novo e Apagar lado a lado, do mesmo tamanho ({b2})")
     r.check(await pg.evaluate(OVERFLOW), "nada passa da largura")
     await r.shot(pg, "recursos")
     # fechada e aberta de novo: os recursos continuam lá
@@ -57,8 +58,8 @@ async def body(r, p):
     for cid in ("eletronicos", "utilidades", "veiculos"):
         if await pg.locator(f'#p-cats .catrow[data-cat="{cid}"]').count():
             await pg.click(f'#p-cats .catrow[data-cat="{cid}"]')
-            await pg.wait_for_selector("dialog[open] #cn-name")
-            r.check(await pg.is_disabled("#cn-name") and await pg.locator("dialog[open] [data-del]").count() == 0, f"{cid}: fixa, sem mudar o nome nem apagar")
+            await pg.wait_for_selector("dialog[open] .news-of")
+            r.eq(await pg.locator("dialog[open] #cn-name, dialog[open] [data-del]").count(), 0, f"{cid}: fixa, sem mudar o nome nem apagar")
             await pg.click("dialog[open] [data-x]")
             await pg.wait_for_timeout(250)
     # 1.65.0: Novidades › Eletrônicos; 1.107.0: a aba Recursos das Pesquisas da IA, com os eletrônicos e Buscar recursos
@@ -129,12 +130,12 @@ async def body(r, p):
          f"Todos: manda os ids de todos os eletrônicos ({corpos})")
     r.eq((await pg.locator("#toasts .tmsg").last.inner_text()).strip(), f"Recursos de {len(rows)} eletrônicos.", "e busca de novo todos, mesmo os que já tinham")
     await r.shot(pg, "buscar-recursos")
-    # um toque abre os recursos, guardados, com Ver de novo e Ver item
+    # um toque abre os recursos, guardados, com Buscar de novo, Apagar e Ver item
     await pg.locator("#p-news-rec .nrow").first.click()
     await pg.wait_for_selector("dialog.modal .rec-list li", timeout=6000)
     r.eq((await pg.text_content("dialog.modal .dlg-h h2")).strip(), "Recursos", "a janela dos recursos")
     r.eq([t.split("\n")[0] for t in await pg.locator("dialog.modal .rec-list li").all_inner_texts()], ["Wi-Fi", "Modo econômico", "Timer"], "os guardados")
-    r.eq([t.strip() for t in await pg.locator("dialog.modal .dlg-f .btn:visible").all_inner_texts()], ["Ver de novo", "Apagar", "Ver item"], "Ver de novo, Apagar e Ver item")
+    r.eq([t.strip() for t in await pg.locator("dialog.modal .dlg-f .btn:visible").all_inner_texts()], ["Buscar de novo", "Apagar", "Ver item"], "Buscar de novo, Apagar e Ver item")
     await r.shot(pg, "eletronicos-janela")
     # 1.107.0: Apagar, com a confirmação; a lista diz Ainda não buscado
     nome = (await pg.text_content("dialog.modal .news-of")).strip()
@@ -162,16 +163,16 @@ async def body(r, p):
     await pg.locator("dialog[open] [data-r=\"1\"]").last.click()
     await pg.locator(".toast", has_text="Recursos apagados").wait_for(timeout=6000)
     r.eq((await pg.locator('dialog.sheet [data-act="item-rec"]').inner_text()).strip(), "Ver recursos", "na ficha: apagados, volta o Ver recursos")
-    # 1.109.0: Pesquisas da IA › Recursos › Limpar › Limpar recursos, com a confirmação
+    # 1.109.0: Pesquisas da IA › Recursos › Apagar pesquisas › Apagar recursos, com a confirmação
     await pg.keyboard.press("Escape")
     await pg.wait_for_timeout(300)
     await r.open(pg, "#/pesquisas/recursos", "#p-news-rec")
     await pg.wait_for_selector("#p-news-rec .nlist .nrow", timeout=8000)
     await pg.click('#p-rec-clear [data-act="rec-clear"]')
     await pg.locator('dialog[open] [data-r="1"]').last.click()
-    await pg.locator(".toast", has_text="Recursos limpos").wait_for(timeout=6000)
-    await pg.wait_for_timeout(400)
-    r.check(all(x[1].endswith("Ainda não buscado") for x in await pg.evaluate(ROWS)), "Limpar recursos: nenhum eletrônico com recursos")
+    await pg.wait_for_function("() => [...document.querySelectorAll('#p-news-rec .nrow')].every((x) => x.textContent.includes('Ainda não buscado'))", timeout=6000)
+    r.eq((await pg.locator("#toasts .tmsg").last.inner_text()).strip(), "Recursos apagados.", "e o aviso")
+    r.check(all(x[1].endswith("Ainda não buscado") for x in await pg.evaluate(ROWS)), "Apagar recursos: nenhum eletrônico com recursos")
     await pg.keyboard.press("Escape")
     await pg.wait_for_timeout(300)
     r.check(await pg.evaluate(OVERFLOW), "nada passa da largura")

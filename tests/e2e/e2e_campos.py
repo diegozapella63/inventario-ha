@@ -79,7 +79,7 @@ async def body(r, p):
     r.check("Aquário Teste" in nomes("consCats") and "Aquário Teste" not in nomes("cats"), "1.169.0: criada nas categorias dos consumíveis")
     await r.open(pg, "#/novidades", "#p-news")
     ids = await pg.evaluate("[...document.querySelectorAll('#view section.panel')].map(s => s.id)")
-    r.eq(ids[-1], "p-news-clear", "Limpar novidades no fim da tela")
+    r.eq(ids[-1], "p-news-clear", "Apagar pesquisas no fim da tela")
     r.eq(ids[-2], "p-news", "1.61.2: Conferir novidades logo acima do Limpar, depois do que foi achado")
     conf = await pg.evaluate(LARG, '#p-news [data-act="news-all"]')
     r.check(len(conf) == 2 and abs(conf[0] - conf[1]) <= 1 and sum(conf) > 300, f"1.191.0: Todos e Os que faltam lado a lado, do mesmo tamanho, na largura do cartão ({conf})")

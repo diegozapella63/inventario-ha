@@ -1,6 +1,6 @@
 """1.103.0 (o dono: "criar botão para avaliar com a IA, para que a IA traga um parecer do consumível, qualidade, etc."): na
 ficha de um consumível, a seção Parecer da IA com Avaliar com IA; avaliando, "Avaliando…"; depois, a nota em estrelas, o
-resumo, o preço, os pontos fortes e fracos, as dicas, as outras opções, as fontes e Avaliado em, com Avaliar de novo. Fechada
+resumo, o preço, os pontos fortes e fracos, as dicas, as outras opções, as fontes e Avaliado em, com Buscar de novo. Fechada
 e aberta de novo, a ficha mostra o parecer guardado. Um item da casa não tem a seção; com a IA desligada, some. IA simulada,
 consumível inventado; 390 px escuro e 320 px claro. 1.107.0: Pesquisas da IA › Pareceres e o Apagar. 1.191.0: em Avaliar
 consumíveis, o Todos (manda os ids de todos os consumíveis da lista e avalia de novo) e o Os que faltam (o servidor escolhe),
@@ -36,7 +36,7 @@ async def body(r, p):
             r.check(await sec.locator(".par-nota .on").count() == 4, "a nota em estrelas (4 de 5)")
             t = txt(await sec.inner_text())
             for parte in ("Bem avaliado pelos compradores", "Preço hoje: R$ 20 a R$ 30", "Pontos fortes", "Rende bastante", "Pontos fracos", "Dicas",
-                          "Outras opções", "Outra marca de exemplo", "Fontes: exemplo.com.br", "Avaliado em", "Avaliar de novo"):
+                          "Outras opções", "Outra marca de exemplo", "Fonte Avaliações", "Avaliado em", "Buscar de novo"):
                 r.check(parte in t, f"o parecer mostra «{parte}»")
             await r.shot(pg, "parecer", full_page=True)
         else:
@@ -78,10 +78,10 @@ async def body(r, p):
     await pg.click('[data-act="par-todos"]')
     await pg.locator(".toast", has_text="3 consumíveis avaliados").wait_for(timeout=20000)
     r.check(len(corpos) == 1 and sorted(json.loads(corpos[0]).get("itens") or []) == sorted(todos), f"Todos: manda os três, também os já avaliados ({corpos})")
-    # a janela de um: o parecer guardado, Avaliar de novo, Apagar e Ver item; Apagar pede confirmação
+    # a janela de um: o parecer guardado, Buscar de novo, Apagar e Ver item; Apagar pede confirmação
     await pg.locator("#p-par-list .nrow").first.click()
     await pg.wait_for_selector("dialog.modal .par", timeout=6000)
-    r.eq([t.strip() for t in await pg.locator("dialog.modal .dlg-f .btn:visible").all_inner_texts()], ["Avaliar de novo", "Apagar", "Ver item"], "Avaliar de novo, Apagar e Ver item")
+    r.eq([t.strip() for t in await pg.locator("dialog.modal .dlg-f .btn:visible").all_inner_texts()], ["Buscar de novo", "Apagar", "Ver item"], "Buscar de novo, Apagar e Ver item")
     await pg.click("dialog.modal [data-apagar]")
     await pg.locator('dialog[open] [data-r="1"]').last.click()
     await pg.locator(".toast", has_text="Parecer apagado").wait_for(timeout=6000)
@@ -91,20 +91,20 @@ async def body(r, p):
     r.eq(await pg.locator("dialog[open] [data-slot=par]").count(), 0, "o X da janela do parecer fecha")
     rows = await pg.evaluate(ROWS)
     r.check(rows[-1][1].endswith("Ainda não avaliado") and rows[-1][2] == "", f"e a lista também, no fim ({rows[-1]})")
-    # 1.109.0 (o dono: "criar opção para apagar todos", igual ao Limpar das Novidades): Limpar › Limpar pareceres, com a confirmação
-    r.eq((await pg.locator("#p-par-clear h2").inner_text()).strip(), "Limpar", "o cartão Limpar, depois do Avaliar consumíveis")
+    # 1.109.0 (o dono: "criar opção para apagar todos", igual ao das Novidades): Apagar pesquisas › Apagar pareceres, com a confirmação
+    r.eq((await pg.locator("#p-par-clear h2").inner_text()).strip(), "Apagar pesquisas", "o cartão Apagar pesquisas, depois do Avaliar consumíveis")
     await pg.click('#p-par-clear [data-act="par-clear"]')
     await pg.locator('dialog[open] [data-r="1"]').last.click()
-    await pg.locator(".toast", has_text="Pareceres limpos").wait_for(timeout=6000)
+    await pg.locator(".toast", has_text="Pareceres apagados").wait_for(timeout=6000)
     await pg.wait_for_timeout(400)
     r.check(all(x[1].endswith("Ainda não avaliado") for x in await pg.evaluate(ROWS)), "todos sem parecer")
-    # na ficha: Avaliar de novo e Apagar lado a lado
+    # na ficha: Buscar de novo e Apagar lado a lado
     await r.open(pg, f"#/i/{cid}", ".dlg .ihead")
     if await pg.locator('[data-act="item-par-del"]').count() == 0:
         await pg.click('[data-act="item-par"]')
     await pg.wait_for_selector('[data-act="item-par-del"]', timeout=15000)
     b2 = await pg.evaluate("""[...document.querySelectorAll('[data-slot="item-par"] .inews-acts .btn')].map(b => { const q = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(q.width), Math.round(q.top)]; })""")
-    r.check([x[0] for x in b2] == ["Avaliar de novo", "Apagar"] and b2[0][1:] == b2[1][1:], f"na ficha, Avaliar de novo e Apagar lado a lado ({b2})")
+    r.check([x[0] for x in b2] == ["Buscar de novo", "Apagar"] and b2[0][1:] == b2[1][1:], f"na ficha, Buscar de novo e Apagar lado a lado ({b2})")
     await pg.click('[data-act="item-par-del"]')
     await pg.locator('dialog[open] [data-r="1"]').last.click()
     await pg.locator(".toast", has_text="Parecer apagado").wait_for(timeout=6000)

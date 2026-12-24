@@ -83,11 +83,12 @@ async def body(r, p):
     await pg.wait_for_timeout(300)
     r.check(await pg.text_content(".rhead h1") == "Sala de estar" and await pg.locator("dialog[open]").count() == 0, "o cômodo abre a página do cômodo")
 
-    # -- botões: no celular, só ícones com nome; o que cada um abre
+    # -- botões: também no celular, os três com o ícone e o nome, do mesmo tamanho (1.216.0); o que cada um abre
     await r.open(pg, f"#/i/{it['id']}", "dialog.sheet h1")
-    btns = await pg.evaluate("[...document.querySelectorAll('dialog.sheet .dlg-f .btn')].map(b => [b.dataset.act, b.getAttribute('aria-label'), b.innerText.trim()])")
-    r.eq(btns, [["item-move", "Mover", ""], ["item-dup", "Duplicar", ""], ["item-edit", None, "Editar"]],
-         "celular: Mover e Duplicar só com o ícone (e o nome para o leitor de tela); Editar com o texto; o Apagar fica no Editar")
+    btns = await pg.evaluate("[...document.querySelectorAll('dialog.sheet .dlg-f .btn')].map(b => [b.dataset.act, b.innerText.trim(), !!b.querySelector('svg'), Math.round(b.getBoundingClientRect().width), b.scrollWidth > b.clientWidth])")
+    r.check([x[:3] for x in btns] == [["item-move", "Mover", True], ["item-dup", "Duplicar", True], ["item-edit", "Editar", True]]
+            and max(x[3] for x in btns) - min(x[3] for x in btns) <= 1 and not any(x[4] for x in btns),
+            f"celular: Mover, Duplicar e Editar com o ícone e o nome, do mesmo tamanho; o Apagar fica no Editar ({btns})")
     await pg.click('dialog.sheet [data-act="item-edit"].primary')
     await pg.wait_for_selector("#f-name")
     r.check(await pg.text_content("dialog.modal h2") == "Editar item" and await pg.input_value("#f-name") == it["name"], "Editar abre o cadastro do item")

@@ -1,7 +1,7 @@
 """As caixas de seleção dentro de uma janela (1.38.4): a janela do app é modal (fica por cima de tudo e o resto não recebe
 o toque), então a folha das opções (selectsheet.js) também abre como janela modal, por cima dela. No Editar item, o
 Cômodo e a Categoria mudam pelo toque, no celular, e pelo clique, no computador; o Voltar do celular fecha só a folha;
-no Mover, o cômodo também muda."""
+na Duração de um consumível, a Unidade também muda. 1.216.0: o Cômodo do Mover é botões, como o do Editar."""
 from e2e_lib import OVERFLOW, main
 
 # o que está no ponto do meio da primeira opção não marcada: a folha (e não a janela de baixo)
@@ -20,6 +20,9 @@ async def tap(pg, sel):
 
 async def body(r, p):
     r.start()
+    r.api("PUT", "api/settings", {"consumiveis": True})
+    area = r.api("POST", "api/rooms", {"kind": "consumiveis"})["room"]["id"]
+    det = r.api("POST", "api/items", {"room": area, "name": "Detergente Exemplo", "dur": 45})["item"]["id"]
     b = await r.browser(p)
     for scheme in ("dark", "light"):
         ctx, pg = await r.page(b, "cel", scheme, accent="coral")
@@ -68,37 +71,44 @@ async def body(r, p):
     await pg.click('[data-ed="save"]')
     await pg.wait_for_selector("#f-room", state="detached", timeout=6000)
     r.eq(next(i for i in r.data()["items"] if i["id"] == "qua-001")["cat"], "eletronicos", "Salvar alterações grava a categoria escolhida")
-    # Mover: o cômodo de destino também abre por cima
+    # Mover: o cômodo de destino em botões, com o de agora marcado, sem a folha
     await pg.wait_for_selector('dialog.sheet [data-act="item-move"]')
     await pg.click('dialog.sheet [data-act="item-move"]')
-    await pg.wait_for_selector("#mv-room")
+    await pg.wait_for_selector("#mv-room-g .pk")
+    r.eq([t.strip() for t in await pg.locator("#mv-room-g .pk.on").all_inner_texts()], ["Quarto"], "Mover: o cômodo de agora vem marcado")
+    await pg.locator("#mv-room-g .pk", has_text="Escritório").click()
+    r.eq([await pg.input_value("#mv-room"), [t.strip() for t in await pg.locator("#mv-room-g .pk.on").all_inner_texts()], await pg.locator(".ss-wrap").count()], ["escritorio", ["Escritório"], 0],
+         "Mover: um toque muda o cômodo, e só ele fica marcado")
+    # a Unidade da duração de um consumível: a folha abre por cima da janela
+    await r.open(pg, "#/consumiveis", f'[data-act="linha-dur"][data-id="{det}"]')
+    await pg.locator(f'[data-act="linha-dur"][data-id="{det}"]').locator("visible=true").first.click()
+    await pg.wait_for_selector("#ld-un")
     await pg.wait_for_timeout(500)  # a janela termina de subir
-    await pg.wait_for_selector(".toast", state="detached", timeout=10000)  # o aviso do Salvar não fica por cima da caixa
-    await tap(pg, "#mv-room")
-    r.eq(await pg.evaluate(EM_CIMA), "folha", "Mover: a folha fica por cima")
-    await pg.locator(".ss-wrap.in .ss-opt", has_text="Escritório").click()
+    await tap(pg, "#ld-un")
+    r.eq(await pg.evaluate(EM_CIMA), "folha", "Duração: a folha fica por cima")
+    await pg.locator(".ss-wrap.in .ss-opt", has_text="semanas").click()
     await pg.wait_for_timeout(400)
-    r.eq(await pg.input_value("#mv-room"), "escritorio", "Mover: o cômodo muda")
-    # o Voltar do celular fecha só a folha; o Mover continua aberto, com o que mudou
-    await tap(pg, "#mv-room")
+    r.eq(await pg.input_value("#ld-un"), "7", "Duração: a unidade muda")
+    # o Voltar do celular fecha só a folha; a janela continua aberta, com o que mudou
+    await tap(pg, "#ld-un")
     await pg.go_back()
     await pg.wait_for_timeout(500)
-    r.check(await pg.locator(".ss-wrap").count() == 0 and await pg.locator("#mv-room").is_visible(), "o Voltar fecha só a folha")
-    r.eq(await pg.input_value("#mv-room"), "escritorio", "e nada se perde")
+    r.check(await pg.locator(".ss-wrap").count() == 0 and await pg.locator("#ld-un").is_visible(), "o Voltar fecha só a folha")
+    r.eq(await pg.input_value("#ld-un"), "7", "e nada se perde")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await ctx.close()
     # no computador, pelo clique; o Esc fecha só a folha
     ctx, pg = await r.page(b, "pc", "light")
-    await r.open(pg, "#/i/sal-001", "dialog.sheet h1")
-    await pg.click('dialog.sheet [data-act="item-move"]')
-    await pg.wait_for_selector("#mv-room")
+    await r.open(pg, "#/consumiveis", f'[data-act="linha-dur"][data-id="{det}"]')
+    await pg.locator(f'[data-act="linha-dur"][data-id="{det}"]').locator("visible=true").first.click()
+    await pg.wait_for_selector("#ld-un")
     await pg.wait_for_timeout(400)
-    await pg.click("#mv-room", force=True)
+    await pg.click("#ld-un", force=True)
     await pg.wait_for_timeout(400)
     r.eq(await pg.evaluate(EM_CIMA), "folha", "computador: a folha fica por cima")
     await pg.keyboard.press("Escape")
     await pg.wait_for_timeout(400)
-    r.check(await pg.locator(".ss-wrap").count() == 0 and await pg.locator("#mv-room").is_visible(), "computador: o Esc fecha só a folha")
+    r.check(await pg.locator(".ss-wrap").count() == 0 and await pg.locator("#ld-un").is_visible(), "computador: o Esc fecha só a folha")
     await pg.keyboard.press("Escape")
     await pg.wait_for_timeout(400)
     await r.open(pg, "#/i/sal-001", "dialog.sheet h1")

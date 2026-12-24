@@ -82,7 +82,7 @@ async def body(r, p):
         F('GET', 'api/mercado\\\\?item=', { preco_medio: 777, preco_min: 600, preco_max: 900, resumo: 'Usados em bom estado', at: '2026-11-01T10:00:00',
           fontes: [{ url: 'https://exemplo.com.br/a', site: 'Exemplo' }, { url: 'https://b.exemplo.com.br' }] });
         T.openMerc(it); await dorme(80);
-        res.push(sl().includes('Usados em bom estado'), sl().includes('Faixa encontrada'), sl().includes('Fontes: Exemplo'), !topo().querySelector('[data-apagar]').hidden);
+        res.push(sl().includes('Usados em bom estado'), sl().includes('Faixa encontrada') && sl().includes('preço médio de um usado no Brasil'), sl().includes('FontesExemplob.exemplo.com.br'), !topo().querySelector('[data-apagar]').hidden);
         await clica('[data-apagar]', 80); await resp(0); res.push(sl().includes('Usados'));
         F('DELETE', 'api/mercado\\\\?item=', { __erro: 'Não apagou' }); await clica('[data-apagar]', 80); await resp(1); res.push(sl().includes('Usados'));
         F('DELETE', 'api/mercado\\\\?item=', {}); F('GET', '^api/mercado/todos$', MERC); T.IMERC.id = it.id; await clica('[data-apagar]', 80); await resp(1); T.IMERC.id = null;
@@ -96,7 +96,7 @@ async def body(r, p):
         await acao(400); res.push(manualOk && T.D.itemById.get(it.id).value === it.value + 111);
         await clica('[data-x]', 400); res.push(!!topo());
         return res"""), [True, True, True, True, True, True, True, True, True, True, True, True, True, True, False],
-         "openMerc: IA desligada, o guardado, o Apagar (Cancelar, erro e apagado), Pesquisar de novo, Usar este valor e Desfazer")
+         "openMerc: IA desligada, o guardado, o Apagar (Cancelar, erro e apagado), Buscar de novo, Usar este valor e Desfazer")
     r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(MI.b), sl = () => topo().querySelector('[data-slot="merc"]').textContent;
         F('GET', 'api/mercado\\\\?item=', {}); F('POST', '^api/mercado$', { __erro: 'Sem busca na web' });
         T.openMerc(it); await dorme(100); res.push(sl().includes('Sem busca na web')); await clica('[data-x]', 400);
@@ -134,7 +134,7 @@ async def body(r, p):
     # -- o Preço de mercado na ficha do item
     r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(MI.c), sl = () => document.querySelector('dialog[open] [data-slot="item-merc"]').textContent;
         F('GET', 'api/mercado\\\\?item=', {}); location.hash = '#/i/' + encodeURIComponent(it.id); await dorme(700);
-        res.push(sl().includes('Pesquisar preço de usado'));
+        res.push(sl().includes('Buscar preço de mercado'));
         const ai = T.S.settings.ai; T.S.settings.ai = false; await T.searchItemMerc(it); T.S.settings.ai = ai; res.push(ultimo().includes('Ligue a IA ou o SerpApi'));
         F('POST', '^api/mercado$', { __erro: 'Sem busca na web' }); await T.searchItemMerc(it); await dorme(50); res.push(sl().includes('Sem busca na web'));
         F('POST', '^api/mercado$', { id: 'mf' }); F('GET', '^api/mercado/mf$', { __erro: 'Caiu' }); await T.searchItemMerc(it); await dorme(80); res.push(sl().includes('Caiu'));
@@ -148,7 +148,7 @@ async def body(r, p):
         await acao(400); res.push(T.D.itemById.get(it.id).value === v0);
         F('PUT', '^api/items/', { __erro: 'Não gravou' }); await T.usarMerc(T.D.itemById.get(it.id), 99); res.push(ultimo().includes('Não gravou'));
         F('DELETE', 'api/mercado\\\\?item=', {}); document.querySelector('dialog[open] [data-act="item-merc-del"]').click(); await resp(1); await dorme(100);
-        res.push(sl().includes('Pesquisar preço de usado'));
+        res.push(sl().includes('Buscar preço de mercado'));
         return res"""), [True, True, True, True, True, True, True, True, True, True, True, True, True],
          "na ficha: IA desligada, os erros, andando, pronto, Usar este valor, Desfazer, o erro ao gravar e Apagar")
     await js("history.back(); await dorme(500); return true")
@@ -178,7 +178,7 @@ async def body(r, p):
         return res"""),
          [True, True, "A IA não respondeu", "Identificar de novo", "qual modelo?", 2, True, False, True, "Dê um nome ao item.", "Não gravou", False,
           True, "Nome pela IA", True, "Item atualizado pela IA", True, True, False],
-         "Identificar com IA num item da casa: desligada, sem foto, o erro, a dica, o Enter no meio, o nome vazio, o erro ao gravar, Atualizar e Desfazer")
+         "Identificar com IA num item da casa: desligada, sem foto, o erro, a dica, o Enter no meio, o nome vazio, o erro ao gravar, Salvar e Desfazer")
     r.eq(await js("""Flimpa(); const res = [];
         const bem = T.D.pat.find((x) => x.name === 'Carro Exemplo'), con = T.D.consItems.find((x) => x.name === 'Detergente Exemplo');
         bem.photos = ['bem.jpg']; con.photos = ['con.jpg'];
@@ -186,7 +186,8 @@ async def body(r, p):
         F('PUT', '^api/items/', grava);
         F('POST', '^api/ai/item$', { item: { name: 'Carro pela IA', cat: 'veiculos', value: 48000 } });
         window.ALVO = bem.id; T.openIdentificar(bem); await dorme(150);
-        res.push([...topo().querySelectorAll('#id-cat option')].map((o) => o.value).join(), topo().querySelector('label[for="id-cat"]').textContent.trim());
+        res.push([...topo().querySelectorAll('#id-cat option')].map((o) => o.value).join(), topo().querySelector('#id-cat-l').textContent.trim(),
+          [...topo().querySelectorAll('#id-cat-g button')].map((x) => [x.textContent.trim(), x.querySelector('use').getAttribute('href'), x.getAttribute('aria-pressed')].join(' ')).join());
         await clica('[data-id-save]', 600); res.push(window.CORPO.value, 'warranty' in window.CORPO, ultimo());
         await acao(400); res.push(window.CORPO.value);
         F('POST', '^api/ai/item$', { item: { name: 'Detergente pela IA', details: 'Para louça', cat: con.cat, dur: 45 } });
@@ -197,8 +198,8 @@ async def body(r, p):
         F('PUT', '^api/items/', { __erro: 'Não voltou' }); T.openIdentificar(con); await dorme(150);
         F('PUT', '^api/items/', grava); await clica('[data-id-save]', 600); F('PUT', '^api/items/', { __erro: 'Não voltou' }); await acao(400); res.push(ultimo());
         return res"""),
-         ["imoveis,veiculos,outros", "Tipo", 50000, True, "Item atualizado pela IA", 50000, "O que é e para que serve", False, True, 30, False, 30, "Não voltou"],
-         "Identificar com IA num bem (o Tipo, o valor sem mudar) e num consumível (a duração), com o Desfazer e o erro do Desfazer")
+         ["imoveis,veiculos,outros", "Tipo", "Imóvel #i-home false,Veículo #i-car true,Outro #i-gem false", 50000, True, "Item atualizado pela IA", 50000, "O que é e para que serve", False, True, 30, False, 30, "Não voltou"],
+         "Identificar com IA num bem (o Tipo em botões, como no cadastro; o valor sem mudar) e num consumível (a duração), com o Desfazer e o erro do Desfazer")
     await ctx.close()
     await b.close()
 

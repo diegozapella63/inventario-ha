@@ -253,7 +253,7 @@ class Pesquisas(Base):
         self.assertEqual((r, S.par_of(self.cons["id"])), ({"apagado": "parecer", "todos": True}, {}))
         r = json.loads(F.chamar(S, "apagar_pesquisa", {"o_que": "recursos", "todos": True}, {"nome": "Ana"}, "Claude"))
         self.assertEqual(r["apagado"], "recursos")
-        for args, parte in (({"o_que": "novidades", "todos": True}, "Limpar"), ({"o_que": "parecer"}, "id do item")):
+        for args, parte in (({"o_que": "novidades", "todos": True}, "Apagar pesquisas"), ({"o_que": "parecer"}, "id do item")):
             with self.assertRaises(F.ErroFerramenta) as e:
                 F.chamar(S, "apagar_pesquisa", args, {"nome": "Ana"}, "Claude")
             self.assertIn(parte, str(e.exception))

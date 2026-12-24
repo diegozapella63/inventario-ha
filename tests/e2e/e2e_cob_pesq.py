@@ -27,20 +27,20 @@ async def body(r, p):
     r.check(await js("return ['news-list', 'news-apps', 'news-job', 'rec-list', 'par-list', 'par-job'].every((s) => document.querySelector('#view [data-slot=\"' + s + '\"]'))"),
             "PESQ_TODAS: os cartões das três abas juntos")
 
-    # -- o Limpar dos Recursos e dos Pareceres
-    r.eq(await js("Flimpa(); const p = T.clearPesquisa('recursos'); await resp(0); await p; return Fviu('DELETE')"), False, "Limpar: Cancelar não apaga")
-    r.eq(await js("Flimpa(); F('DELETE', 'todos=1', { __erro: 'Falhou ao limpar' }); const p = T.clearPesquisa('pareceres'); await resp(1); await p;"
-                  " return document.querySelector('#toasts').textContent.includes('Falhou ao limpar')"), True, "Limpar: o erro do servidor")
+    # -- o Apagar recursos e o Apagar pareceres
+    r.eq(await js("Flimpa(); const p = T.clearPesquisa('recursos'); await resp(0); await p; return Fviu('DELETE')"), False, "Apagar pesquisas: Cancelar não apaga")
+    r.eq(await js("Flimpa(); F('DELETE', 'todos=1', { __erro: 'Falhou ao apagar' }); const p = T.clearPesquisa('pareceres'); await resp(1); await p;"
+                  " return document.querySelector('#toasts').textContent.includes('Falhou ao apagar')"), True, "Apagar pesquisas: o erro do servidor")
     r.eq(await js("""Flimpa(); F('DELETE', 'todos=1', {}); F('GET', '^api/recursos/todos$', { itens: {} });
         const res = [];
         for (const [job, ov] of [['j1', { job: { so: 'recursos' } }], ['j2', null], ['j3', { job: { so: 'itens' } }], ['j4', {}]]) {
           T.newsJob = job; T.newsOv = ov; const p = T.clearPesquisa('recursos'); await resp(1); await p; res.push(T.newsJob);
         }
-        T.newsJob = null; return res"""), [None, None, "j3", None], "Limpar recursos: para a busca de recursos andando, não a das novidades")
+        T.newsJob = null; return res"""), [None, None, "j3", None], "Apagar recursos: para a busca de recursos andando, não a das novidades")
     r.eq(await js("""Flimpa(); F('DELETE', 'todos=1', {}); F('GET', '^api/parecer/todos$', { itens: {} });
         const res = [];
         for (const job of ['p1', null]) { T.parJob = job; const p = T.clearPesquisa('pareceres'); await resp(1); await p; res.push(T.parJob); }
-        return res"""), [None, None], "Limpar pareceres: com e sem a avaliação andando")
+        return res"""), [None, None], "Apagar pareceres: com e sem a avaliação andando")
 
     # -- as Novidades: o erro, a conferência que já andava
     r.check("falhou" in await js("Flimpa(); F('GET', '^api/news$', { __erro: 'falhou a lista' }); await T.loadNews(); return slot('news-list')"),
@@ -225,7 +225,7 @@ async def body(r, p):
         await clica('[data-again]', 1500); res.push(sl().includes('Bluetooth'), sl().includes('exemplo.com.br'));
         await clica('[data-x]', 400); res.push(!!topo());
         return res"""), [True, True, True, False, True, True, True, True, True, False],
-         "openRec: IA desligada, o guardado, o Apagar (Cancelar, erro e apagado), Ver de novo andando e pronto")
+         "openRec: IA desligada, o guardado, o Apagar (Cancelar, erro e apagado), Buscar de novo andando e pronto")
     r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(RI.g), sl = () => topo().querySelector('[data-slot="rec"]').textContent;
         F('GET', 'api/recursos\\\\?item=', {}); F('POST', '^api/recursos$', { __erro: 'Sem busca na web' });
         T.openRec(it); await dorme(100); res.push(sl().includes('Sem busca na web')); await clica('[data-x]', 400);
@@ -318,7 +318,7 @@ async def body(r, p):
         await clica('[data-again]', 1500); res.push(sl().includes('Dura muito'));
         await clica('[data-x]', 400); res.push(!!topo());
         return res"""), [True, True, True, True, True, True, None, True, False],
-         "openPar: IA desligada, o guardado, o Apagar (Cancelar, erro e apagado) e Avaliar de novo")
+         "openPar: IA desligada, o guardado, o Apagar (Cancelar, erro e apagado) e Buscar de novo")
     r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(PI.b), sl = () => topo().querySelector('[data-slot="par"]').textContent;
         F('GET', 'api/parecer\\\\?item=', { fortes: ['Só os fortes'] }); T.openPar(it); await dorme(80); res.push(sl().includes('Só os fortes')); await clica('[data-x]', 400);
         F('GET', 'api/parecer\\\\?item=', {}); F('POST', '^api/parecer$', { __erro: 'Sem busca na web' });

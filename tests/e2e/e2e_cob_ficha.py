@@ -203,7 +203,7 @@ async def body(r, p):
         F('DELETE', '^api/recursos/', { __erro: 'x' });
         Fseq('GET', '^api/recursos/r2$', [{ stage: 'busy' }, { stage: 'done', rec: { recursos: [{ nome: 'Wi-Fi', detalhe: '5 GHz' }, { nome: 'Bluetooth' }], fonte: 'https://exemplo.com/r' } }]);
         T.searchItemRec(it('ele')); await dorme(20); T.searchItemRec(it('ele')); await dorme(1700);
-        res.push(fs('item-rec').includes('Wi-Fi5 GHz'), fs('item-rec').includes('Fonte: https://exemplo.com/r'));
+        res.push(fs('item-rec').includes('Wi-Fi5 GHz'), fs('item-rec').includes('Fonteexemplo.com'));
         F('POST', '^api/recursos$', { id: 'r9' }); F('GET', '^api/recursos/r9$', { __erro: 'Caiu' }); T.searchItemRec(it('ele')); await dorme(100); res.push(fs('item-rec'));
         F('GET', '^api/recursos/r9$', { stage: 'error', msg: 'A IA não achou' }); T.searchItemRec(it('ele')); await dorme(100); res.push(fs('item-rec'));
         let m = 0; F('POST', '^api/news$', async () => { m++; if (m === 1) await dorme(200); return { id: 'n' + m }; });
@@ -215,9 +215,9 @@ async def body(r, p):
         F('POST', '^api/news$', { id: 'n9' }); F('GET', '^api/news/n9$', { __erro: 'Caiu' }); T.searchItemNews(it('ele')); await dorme(100); res.push(fs('item-news'));
         F('GET', '^api/news/n9$', { stage: 'error', msg: 'A IA não achou' }); T.searchItemNews(it('ele')); await dorme(100); res.push(fs('item-news'));
         return res"""),
-         [True, True, "RecursosSem recursosVer de novo", "RecursosSem recursosVer de novo", "NovidadesSem novidadesBuscar de novo",
-          True, True, True, False, "A IA está de", "A IA está de", True, True, "RecursosCaiuVer de novo",
-          "RecursosA IA não achouVer de novo", True, True, "NovidadesCaiuBuscar de novo", "NovidadesA IA não achouBuscar de novo"],
+         [True, True, "RecursosSem recursosBuscar de novo", "RecursosSem recursosBuscar de novo", "NovidadesSem novidadesBuscar de novo",
+          True, True, True, False, "A IA está de", "A IA está de", True, True, "RecursosCaiuBuscar de novo",
+          "RecursosA IA não achouBuscar de novo", True, True, "NovidadesCaiuBuscar de novo", "NovidadesA IA não achouBuscar de novo"],
          "a ficha de um eletrônico: os Recursos e as Novidades de cada jeito")
     r.eq(await js("""const res = [];
         Flimpa(); F('POST', '^api/news/visto$', {});
@@ -267,10 +267,10 @@ async def body(r, p):
         Flimpa(); F('POST', '^api/news/visto$', {}); F('DELETE', '^api/news/[a-z]', { __erro: 'x' });
         const s = T.S.settings.news_apps; T.S.settings.news_apps = false; res.push(T.openAppNews({ nome: 'X' }) === undefined && !topo()); T.S.settings.news_apps = s;
         const a = { pacote: 'com.exemplo.app', nome: 'App Exemplo', res: { news: { novidades: [{ titulo: 'Versão 2', fonte: 'https://exemplo.com' }] }, at: '' } };
-        T.newsOv = null; T.openAppNews(a); await dorme(80); res.push(n().includes('Versão 2'), !!topo().querySelector('[data-apagar-app]'));
-        await clica('[data-apagar-app]'); await resp('0');
-        F('DELETE', '^api/news\\\\?pacote=', { __erro: 'Não apagou' }); await clica('[data-apagar-app]'); await resp('1'); await dorme(80); res.push(ultimo());
-        F('DELETE', '^api/news\\\\?pacote=', { news: { novidades: [] }, at: '' }); await clica('[data-apagar-app]'); await resp('1'); await dorme(80); res.push(ultimo(), n().slice(0, 12));
+        T.newsOv = null; T.openAppNews(a); await dorme(80); res.push(n().includes('Versão 2'), !topo().querySelector('[data-apagar]').hidden);
+        await clica('[data-apagar]'); await resp('0');
+        F('DELETE', '^api/news\\\\?pacote=', { __erro: 'Não apagou' }); await clica('[data-apagar]'); await resp('1'); await dorme(80); res.push(ultimo());
+        F('DELETE', '^api/news\\\\?pacote=', { news: { novidades: [] }, at: '' }); await clica('[data-apagar]'); await resp('1'); await dorme(80); res.push(ultimo(), n().slice(0, 12));
         F('PUT', '^api/news/app$', { __erro: 'Não mudou' }); await clica('[data-fora]', 100); res.push(ultimo());
         T.newsOv = { apps: { lista: [{ ...a }] } };
         let k = 0; F('POST', '^api/news/app$', async () => { k++; if (k === 1) await dorme(200); return { id: 'a' + k }; });
@@ -332,10 +332,10 @@ async def body(r, p):
         res.push(fs('item-par').includes('Bom Exemplo'), T.sheet.dlg.querySelectorAll('.par-nota .on').length, T.sheet.dlg.querySelectorAll('.par-nota .meia').length);
         F('POST', '^api/parecer$', { id: 'p9' }); F('GET', '^api/parecer/p9$', { __erro: 'Caiu' }); T.avaliarItem(it('cons')); await dorme(100); res.push(fs('item-par'));
         F('GET', '^api/parecer/p9$', { stage: 'error', msg: 'A IA não achou' }); T.avaliarItem(it('cons')); await dorme(100); res.push(fs('item-par'));
-        T.IPAR.st = { busy: false }; T.paintItemPar(); res.push(fs('item-par').includes('Avaliar de novo'));
+        T.IPAR.st = { busy: false }; T.paintItemPar(); res.push(fs('item-par').includes('Buscar de novo'));
         return res"""),
-         ["Parecer da IASem parecerAvaliar de novo", "EconomIA fora do ar", None, True, "A IA está de", True, 3, 1,
-          "Parecer da IACaiuAvaliar de novo", "Parecer da IAA IA não achouAvaliar de novo", True],
+         ["Parecer da IASem parecerBuscar de novo", "EconomIA fora do ar", None, True, "A IA está de", True, 3, 1,
+          "Parecer da IACaiuBuscar de novo", "Parecer da IAA IA não achouBuscar de novo", True],
          "o Parecer da ficha de um consumível de cada jeito")
     r.eq(await js("""const res = [], c = it('cons'), d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
         const H = () => { const e = document.createElement('div'); e.innerHTML = T.comprasHtml(c); return e.textContent.replace(/\\s+/g, ' ').trim(); };

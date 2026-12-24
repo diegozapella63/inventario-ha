@@ -219,7 +219,7 @@ async def janelas(r, b):
         ("bem novo", "#/bens", mais, "Nome", "Fotos", True), ("bem", f"#/i/{carro['id']}", editar, "Nome", "Fotos", True),
         ("consumível novo", "#/consumiveis", mais, "Nome", "Fotos", True), ("consumível", f"#/i/{det['id']}", editar, "Nome", "Fotos", True),
         ("cômodo novo", "#/comodos", mais, "Nome", "", True), ("cômodo", "#/comodos", toca('[data-act="room-edit"][data-room="sala"]'), "Nome", "", True),
-        ("categoria nova", "#/categorias", mais, "Nome", "", True), ("categoria", "#/categorias", toca("#p-cats .catrow"), "Nome", "", False),
+        ("categoria nova", "#/categorias", mais, "Nome", "", True), ("categoria", "#/categorias", toca('#p-cats .catrow[data-cat="livros"]'), "Nome", "", True),
         ("gosto novo", "#/amados", mais, "Nome", "Gosto", True), ("gosto", "#/amados", toca("#am-amei", f'[data-act="odiado-editar"][data-id="{marca}"]'), "Nome", "Gosto", True),
         ("substituir", f"#/i/{det['id']}", toca('dialog.sheet [data-act="item-substituir"]'), "Nome do novo", "", True),
         ("app novo", "#/pesquisas/novidades", toca('[data-act="pc-novo"]'), "Nome", "", True), ("app", "#/config/opcoes", toca('.pc-det [data-act="app-rename"]'), "Nome", "", True),

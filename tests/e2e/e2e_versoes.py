@@ -9,7 +9,7 @@ import time
 from e2e_lib import OVERFLOW, TMP, helpers, main
 
 ROWS = """[...document.querySelectorAll('dialog .versions li')].map(li => [li.querySelector('b').textContent,
-  li.querySelector('.ot span').textContent.split(' · ').slice(1).join(' · ')])"""
+  li.querySelector('.ot span').textContent.split(' · ').filter(x => !/^(agora|há )/.test(x)).join(' · ')])"""
 DLG = 'dialog[aria-label="Versões anteriores"]'
 ASK = 'dialog[aria-label="Restaurar esta versão?"]'
 
@@ -67,11 +67,10 @@ async def body(r, p):
     rows = await versions()
     r.eq([x[1] for x in rows], ["38 itens · automática", "30 itens · antes de restaurar", "25 itens · antes de importar"],
          "três versões, da mais nova à mais antiga, com os itens e o motivo")
-    dates = await pg.evaluate("(ts) => ts.map(t => new Intl.DateTimeFormat('pt-BR', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'}).format(new Date(t * 1000)))",
-                              [t for _, _, t in olds])
-    r.eq([x[0] for x in rows[1:]], dates, "cada uma com a data e a hora da cópia")
+    dates = [time.strftime("%d/%m/%Y às %H:%M", time.localtime(t)) for _, _, t in olds]
+    r.eq([x[0] for x in rows[1:]], dates, "cada uma com a data e a hora da cópia, como nos Backups (1.216.0)")
     when = await pg.evaluate("[...document.querySelectorAll('dialog .versions li .ot span')].map(s => s.textContent.split(' · ')[0])")
-    r.check(when[0] in ("agora", "há 1 minuto") and "de 20" in when[1], f"quanto tempo faz: agora, ou a data quando passou de uma semana ({when[:2]})")
+    r.check(when[0] in ("agora", "há 1 minuto") and when[1] == "30 itens", f"quanto tempo faz, só na última semana (depois, a data de cima já diz: {when[:2]})")
     btns = await pg.evaluate(f"[...document.querySelectorAll('{DLG} [data-ver]')].map(b => b.textContent.trim())")
     r.eq(btns, ["Restaurar"] * 3, "cada uma tem o seu Restaurar")
     await r.shot(pg, "tres-versoes")

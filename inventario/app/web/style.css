@@ -342,7 +342,6 @@ button.btn.nova { background: var(--nova, #c83c0a); border-color: transparent; c
 .spin.sm { width: 13px; height: 13px; }
 .spin.lg { width: 24px; height: 24px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (max-width: 480px) { .dlg-f .btn .lbl { display: none; } .dlg-f .btn:has(.lbl) { padding: 0 12px; } .hide-narrow { display: none; } }
 html { scrollbar-gutter: stable; }
 /* com uma janela aberta, a página não rola e a barra de rolagem sai: a ficha encosta na borda e o fundo escurece inteiro */
 html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
@@ -903,7 +902,7 @@ mark { background: var(--tag-soft); color: inherit; border-radius: 2px; padding:
 .opts > li.rph { display: grid; grid-template-columns: 64px minmax(0, 1fr) 9.5em auto auto; grid-template-areas: "img lbl cov up rm"; align-items: center; gap: 8px; }
 .rph img { grid-area: img; width: 64px; height: 48px; object-fit: cover; border-radius: 6px; }
 .rph .input { grid-area: lbl; height: 38px; min-width: 0; }
-.rph [data-re="cover"] { grid-area: cov; justify-self: stretch; } /* Capa e Usar como capa do mesmo tamanho: as legendas ficam alinhadas */
+.rph [data-re="cover"] { grid-area: cov; justify-self: stretch; justify-content: center; } /* Capa e Usar como capa do mesmo tamanho: as legendas ficam alinhadas */
 .rph .grip, .rph .grip-vazio { grid-area: up; }
 .rph [data-re="rm"] { grid-area: rm; }
 /* 1.132.0 (PADROES.md, «Mudar a ordem é arrastar e soltar»): a alça (o .grip) e a linha que anda; as outras abrem espaço */
@@ -1153,35 +1152,25 @@ dialog[open]::backdrop { opacity: 1; }
 .dlg-ic .ic { width: 18px; height: 18px; stroke-width: 1.9; }
 .dlg-tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dlg-b { padding: 20px; overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
+/* 1.216.0 (o PADROES.md, «Pé da janela»: "o botão do pé fica na largura da janela, também no computador"): em toda janela, os
+   botões do pé dividem a largura por igual, com o ícone e o nome: um só ocupa a janela, dois ficam meio a meio (as
+   confirmações, o Adicionar e abrir outro com o Adicionar) e três em três colunas (a ficha). O que só tem o ícone fica à
+   esquerda, com 58 px: a lixeira (1.150.3, o dono, na janela da categoria: "não seria o botão de apagar sem label na esquerda
+   e o botão de salvar ocupando a largura?") e o Falar de novo. Sem Cancelar onde o X e o Voltar já fecham (1.150.5) */
 .dlg-f {
-  display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; flex: none;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; align-items: center; flex: none;
   padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface);
 }
-.dlg-f .grow { flex: 1; }
-/* 1.129.0: o item novo só com o Salvar, na largura da janela (o PADROES.md) */
-.dlg-f.so-salvar > .grow, .dlg-f.so-salvar > [data-ed="cancel"] { display: none; }
-.dlg-f.so-salvar > .btn.primary { flex: 1 1 auto; justify-content: center; }
-/* 1.150.5 (o dono, nas janelas: "Tirar o cancelar, se clicar fora ou clicar em voltar no celular já volta então não precisa"):
-   sem o Cancelar no pé, o botão principal na largura da janela; no Catalogar, o Outra foto e o Adicionar dividem a linha */
-.dlg-f > .btn.primary:only-child { flex: 1 1 auto; justify-content: center; }
-.dlg-f:has(> [data-ct="back"]):has(> [data-ct="add"]) { display: grid; grid-template-columns: 1fr 1fr; }
-/* 1.195.0: na revisão do Catalogar, Adicionar e abrir outro e Adicionar dividem a largura igualmente; no Falar (com microfone so-ic), 58 px 1fr 1fr */
-.dlg-f:has(> [data-ct="outro"]) { display: grid; grid-template-columns: 1fr 1fr; }
-.dlg-f:has(> [data-ct="outro"]) > .btn { min-width: 0; justify-content: center; }
-.dlg-f:has(> [data-ct="back"].so-ic):has(> [data-ct="outro"]) { grid-template-columns: 58px 1fr 1fr; }
-.dlg-f:has(> [data-ct="back"]:not(.so-ic)):has(> [data-ct="outro"]) { grid-template-columns: auto 1fr 1fr; }
-.dlg-f:has(> [data-ct="outro"]) > .btn.so-ic { padding: 0; }
-.dlg-f:has(> [data-ct="back"]):has(> [data-ct="add"]) > .btn { min-width: 0; justify-content: center; }
-/* 1.150.3 (o dono, na janela da categoria: "não seria o botão de apagar sem label na esquerda e o botão de salvar ocupando a
-   largura?"): com o Apagar, só a lixeira à esquerda e o Salvar no resto da largura, como nos outros apps (sem o Cancelar: o X
-   e o Voltar fecham) */
-/* 1.177.0: o Adicionar e abrir outro (com contorno) e o Adicionar, do mesmo tamanho, lado a lado */
-.dlg-f.dois-pe { display: grid; grid-template-columns: 1fr 1fr; }
-.dlg-f.dois-pe > .btn { min-width: 0; justify-content: center; }
-.dlg-f.pe-apagar { display: grid; grid-template-columns: 58px 1fr; }
-.dlg-f.pe-apagar > .grow, .dlg-f.pe-apagar > [data-ed="cancel"], .dlg-f.pe-apagar > [data-re="cancel"] { display: none; }
-.dlg-f.pe-apagar > .btn { min-width: 0; justify-content: center; }
-.dlg-f.pe-apagar > .btn.so-ic { padding: 0; }
+.dlg-f:empty { display: none; }
+.dlg-f > .btn { min-width: 0; justify-content: center; }
+.dlg-f:has(> .so-ic) { grid-template-columns: 58px; }
+.dlg-f > .btn.so-ic { padding: 0; }
+@media (max-width: 480px) { .dlg-f { padding-inline: 16px; } .dlg-f > .btn { padding-inline: 8px; } }
+/* as pesquisas da IA, com o Apagar: no celular, o Buscar de novo e o Apagar lado a lado, e o terceiro embaixo, na largura toda */
+@media (max-width: 599.98px) {
+  .dlg-f.news-f:has(> [data-apagar]:not([hidden])) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dlg-f.news-f:has(> [data-apagar]:not([hidden])) > :is([data-item], [data-fora]) { grid-column: 1 / -1; }
+}
 
 /* gaveta à direita (detalhe do item) */
 dialog.sheet { width: min(560px, 100vw); height: 100vh; height: 100dvh; margin: 0 0 0 auto; border-left: 1px solid var(--line); }
@@ -1235,9 +1224,10 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 /* 1.166.0: Identificar com IA dentro da ficha do item (abaixo da foto) e janela de identificação */
 .gal-id { margin-top: 10px; }
 .gal-id .btn { width: 100%; justify-content: center; }
-.id-refino { display: flex; gap: 8px; margin-bottom: 14px; }
-.id-refino .input { flex: 1; min-width: 0; }
-.id-refino .btn { flex: none; white-space: nowrap; }
+.field:has(> .id-refino) { margin-bottom: 18px; }
+.id-refino { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.id-refino .btn { white-space: nowrap; }
+@media (max-width: 480px) { .id-refino { grid-template-columns: minmax(0, 1fr); } }
 .id-resumo { padding: 14px 16px; margin-bottom: 16px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); font-size: 15px; line-height: 1.55; color: var(--ink); }
 .id-resumo p { margin: 0 0 10px; }
 .id-resumo p:last-child { margin-bottom: 0; }
@@ -1362,6 +1352,7 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 .nrow b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nrow .nm { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nrow .ic { color: var(--muted); flex: none; }
+.nrow .nfce-ck .ic { color: inherit; } /* 1.216.0: o visto do círculo marcado, na cor de cima da cor do app */
 /* 1.215.0: as Novidades para ler do Agora: a novidade embaixo do cômodo, em até duas linhas; a de recall em vermelho */
 .nrow .nm.nt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; color: var(--ink-2); }
 .nrow .nm.ruim { color: var(--danger); font-weight: 600; }
@@ -1478,7 +1469,6 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 .inews-acts > .btn:only-child { grid-column: 1 / -1; }
 .btn.fipe-usar { display: flex; width: 100%; margin-top: 8px; justify-content: center; }
 .inews-acts > .btn { width: 100%; min-width: 0; justify-content: center; }
-.app-news-del { margin-top: 14px; }  /* 1.70.0: Apagar as novidades de um app */
 .inews > .formerr { margin: 10px 0 0; }
 .inews .wbusy { padding: 8px 4px; }
 /* tarefas no ResolvIA, na ficha do item */
@@ -1489,7 +1479,6 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 .rec-list li:first-child { border-top: 0; }
 .rec-list b { font-weight: 600; }
 .rec-list span { color: var(--muted); font-size: 15px; line-height: 1.4; }
-.rec-src { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 /* 1.183.0: o Manual e recall na ficha e a chave do Gemini nas Integrações (Busca com fonte) */
 .man-resumo { margin: 10px 0 0; line-height: 1.45; }
 .man-rec { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: 15px; line-height: 1.4; }
@@ -1679,6 +1668,13 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--p
    CorrerIA; o que não cabe rola, com a ponta que some e a seta */
 @media (max-width: 400px) { .more-tabs button { padding: 0 6px; font-size: 14px; } }
 @media (max-width: 360px) { .more-tabs { gap: 0; padding: 3px; } .more-tabs button { padding: 0 4px; font-size: 13.5px; } }
+/* 1.216.0 (o PADROES.md, «Abas»): as quatro das Configurações cabem inteiras em 390 px: até 600 px de largura, só com o
+   texto, em 13 px. É a única fileira que perde o ícone pelo CSS: as das Pesquisas da IA e a dos Gostos ficam com ele */
+@media (max-width: 600px) {
+  .more-tabs:has(> #mt-dados) { gap: 1px; }
+  .more-tabs:has(> #mt-dados) button { padding: 0 4px; font-size: 13px; }
+  .more-tabs:has(> #mt-dados) .ic { display: none; }
+}
 /* o conteúdo da aba ocupa ao menos a tela: trocar de aba com a página rolada mantém as abas no alto, sem pular */
 .more-panel { min-height: calc(100vh - 120px); min-height: calc(100dvh - 120px); }
 .more-panel > .panel:first-child, .mscreen > .panel:first-child { margin-top: 22px; }
@@ -2119,11 +2115,17 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 #p-backup .bk-lista .ot b { font-variant-numeric: tabular-nums; }
 #p-backup .bk-lista .ot b, #p-backup .bk-lista .ot span, .dlg .bk-lista .ot b, .dlg .bk-lista .ot span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #p-backup .bk-lista .oa, .dlg .bk-lista .oa { flex: none; }
+.dlg .versions .ot span { white-space: normal; }
 /* na janela, o cabeçalho já tem a linha: sem a segunda em cima da primeira linha */
 .dlg-b > .opts.bk-lista, .dlg-b > .opts.versions { border-top: 0; }
 .dlg-b > .opts.bk-lista > li:first-child, .dlg-b > .opts.versions > li:first-child { padding-top: 0; }
 #p-backup .bk-lista .oa > .btn { width: auto; padding: 0 16px; }
 .sec-acao > .btn.danger { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+/* 1.216.0 (o PADROES.md: o respiro do cartão é igual em cima e embaixo; em quase todos sobravam de 12 a 24 px embaixo): o
+   último de um cartão fica sem o espaço que o separaria do próximo */
+.panel > :is(p, div, ul):last-child, .panel > div:last-child > :is(p, div, ul):last-child { margin-bottom: 0; }
+:is(.panel, .panel > div:last-child) > .opts:is(:last-child, :has(+ :last-child:empty)) > li:last-child, .panel > .sub-op:last-child { padding-bottom: 0; }
+.panel > .opts:last-child > li:last-child > .btn:last-child { margin-bottom: 0; }
 
 /* o aviso no celular (o mesmo componente dos apps da família): Horário e A cada lado a lado, do mesmo tamanho; Quem recebe
    com um botão por pessoa, dois por linha, do mesmo tamanho; Testar no meu celular na largura toda, embaixo */
@@ -2262,18 +2264,6 @@ textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh;
 .dlg-b .form > .fixo-fim { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
 .field > label:has(> .ot-ic), .field > .lbl:has(> .ot-ic) { display: flex; align-items: center; gap: 8px; }
 .chip > .ic.sm + span { min-width: 0; }
-/* Salvar e adicionar outro e Salvar: lado a lado, do mesmo tamanho, no celular */
-@media (max-width: 480px) {
-  .dlg-f:has(> [data-ed="again"]) { display: grid; grid-template-columns: 1fr 1fr; }
-  .dlg-f:has(> [data-ed="again"]) > .grow, .dlg-f:has(> [data-ed="again"]) > .hide-narrow { display: none; }
-  .dlg-f:has(> [data-ed="again"]) > .btn { min-width: 0; white-space: normal; line-height: 1.15; text-align: center; justify-content: center; }
-  /* 1.179.4: ver .app-news-f, fora do @media */
-  /* 1.63.0: a janela das Novidades de um equipamento: Buscar de novo e Apagar lado a lado, Ver item embaixo, na largura toda */
-  .dlg-f.news-f:has(> [data-apagar]:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; }
-  .dlg-f.news-f:has(> [data-apagar]:not([hidden])) > .grow { display: none; }
-  .dlg-f.news-f:has(> [data-apagar]:not([hidden])) > [data-item] { grid-column: 1 / -1; }
-  .dlg-f.news-f:has(> [data-apagar]:not([hidden])) > .btn { min-width: 0; justify-content: center; }
-}
 
 /* 1.78.0: Agora, com mais de um tipo ligado (itens da casa, bens, consumíveis): um quadro para cada, lado a lado, com a
    contagem, o total e um toque para abrir a tela do tipo */
@@ -2401,8 +2391,6 @@ h2 > .cnt, .sec-h h2 .cnt { margin-left: 6px; color: var(--muted); font-weight: 
 /* PADROES.md, «Apagar sempre em vermelho»: o Apagar de uma frase da Memória da IA */
 .btn.icon[data-act="mem-del"] { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
 
-/* 1.121.0 (o PADROES.md, «Mudanças sem salvar»): «Salvar as mudanças?», o Descartar e o Salvar do mesmo tamanho, lado a lado */
-.dlg-f.sair-bts { display: grid; grid-template-columns: 1fr 1fr; }
 /* 1.121.0 (o PADROES.md, «Nova coisa no fim da lista»; o dono: "gostei do padrão do ResolvIA, considera ele como o padrão"):
    a Nova categoria e o Novo cômodo são o botão com contorno no fim da lista, como a Nova lista do ResolvIA */
 .nova-fim { display: flex; margin-top: 12px; }
@@ -2777,7 +2765,7 @@ p, .lead, .help, .hint { text-wrap: pretty; }
   .skeleton[aria-busy="true"] { --skeleton-tone: GrayText; --skeleton-highlight: GrayText; }
   .skeleton[aria-busy="true"] .skel-bar { forced-color-adjust: none; }
 }
-::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--a, var(--tag)) 28%, var(--surface)); color: inherit; text-decoration: underline 2px var(--a, var(--tag)); text-underline-offset: 2px; }
+::highlight(busca-rapida) { background-color: color-mix(in srgb, var(--a, var(--tag)) 28%, var(--surface)); color: var(--ink); text-decoration: underline 2px var(--a, var(--tag)); text-underline-offset: 2px; }
 input[type="checkbox"][switch] { accent-color: var(--a, var(--tag)); }
 input[type="checkbox"][switch]:focus-visible { outline: 3px solid var(--focus, var(--a)); outline-offset: 3px; }
 .area svg { content-visibility: auto; contain-intrinsic-size: auto none auto 200px; }
@@ -2865,10 +2853,6 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
    do padrão"): a barra de abas das Configurações; embaixo dela, a linha da contagem (ou a do «Nenhum…») com 8 px em cima e
    embaixo */
 #am-painel > .ssum:first-child { margin-top: 8px; }
-/* 1.179.4 (o dono: "Buscar deixa ocupando a largura inteira"): nas Novidades de um app, o botão que sobra sozinho no pé
-   (o Buscar de novo de um app do computador, sem o Deixar de fora) ocupa a largura toda */
-.dlg-f.app-news-f:not(:has(> .btn:not([hidden]) ~ .btn:not([hidden]))) > .grow { display: none; }
-.dlg-f.app-news-f:not(:has(> .btn:not([hidden]) ~ .btn:not([hidden]))) > .btn { flex: 1 1 auto; justify-content: center; }
 
 /* 1.180.0: Anexos (a ficha do item e do bem, o Editar e os vendidos): cada arquivo numa linha, com o nome, o tipo, o
    tamanho e a data; os botões embaixo, que quebram linha sem cortar o texto */

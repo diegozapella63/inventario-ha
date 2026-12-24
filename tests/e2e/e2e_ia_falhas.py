@@ -83,14 +83,14 @@ async def body(r, p):
     r.eq(results(r)[0], "erro", "o uso conta como erro")
     await pg.click('dialog .dlg-f [data-ct="back"]')
     await pg.wait_for_selector('dialog .dlg-f [data-ct="read"]:not([disabled])', timeout=4000)
-    r.eq((await pg.text_content('dialog .dlg-f [data-ct="read"]')).strip(), "Digitalizar com IA", "Voltar: de novo em Digitalizar com IA, com a mesma foto")
+    r.eq((await pg.text_content('dialog .dlg-f [data-ct="read"]')).strip(), "Catalogar", "Voltar: de novo no Catalogar, com a mesma foto")
 
     ha.ai_error = None
     reply["catalogo"] = json.dumps({"items": []})
     await pg.click('dialog .dlg-f [data-ct="read"]')
     await pg.wait_for_function("() => (document.querySelector('dialog .dlg-b') || {}).textContent?.includes('Nenhum item encontrado')", timeout=15000)
     r.check("Nenhum objeto encontrado. Tente uma foto mais próxima ou uma dica." in await pg.text_content("dialog .dlg-b"), "nenhum item: sugere outra foto ou uma dica")
-    r.check(await pg.is_disabled('[data-ct="add"]'), "nenhum item: Adicionar desligado")
+    r.eq(await pg.evaluate("[...document.querySelectorAll('dialog .dlg-f .btn')].map(b => [b.textContent.trim(), b.classList.contains('primary')])"), [["Outra foto", True]], "nenhum item: só o Outra foto (sem um Adicionar desligado ao lado)")
     await r.shot(pg, "catalogar-nenhum")
 
     reply["catalogo"] = json.dumps({"items": GOOD})

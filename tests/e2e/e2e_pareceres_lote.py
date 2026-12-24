@@ -1,6 +1,6 @@
 """Pesquisas da IA › Pareceres (1.107.0): as abas pelo toque (Novidades, Recursos e Pareceres, o endereço junto), o Parar
 no meio da avaliação de vários (os já avaliados ficam), a janela de um consumível ainda sem parecer (avalia na hora:
-Avaliando… e o parecer), o Avaliar de novo e o Ver item. IA simulada, consumíveis inventados, 390 px. 1.191.0: avaliando, o
+Avaliando… e o parecer), o Buscar de novo e o Ver item. IA simulada, consumíveis inventados, 390 px. 1.191.0: avaliando, o
 Todos e o Os que faltam ficam inativos; parado, voltam."""
 from e2e_lib import OVERFLOW, main
 
@@ -59,10 +59,10 @@ async def body(r, p):
     await pg.wait_for_selector("dialog.modal [data-slot=par] .par", timeout=10000)
     r.check("Bem avaliado pelos compradores" in txt(await pg.text_content("dialog.modal [data-slot=par]")), "sem parecer guardado, a janela avalia e mostra o parecer")
     r.check(await pg.locator("dialog.modal [data-again]").is_visible() and await pg.locator("dialog.modal [data-apagar]").is_visible(),
-            "com o parecer, o Avaliar de novo e o Apagar")
+            "com o parecer, o Buscar de novo e o Apagar")
     await pg.click("dialog.modal [data-again]")
     await pg.wait_for_selector("dialog.modal [data-slot=par] .par", timeout=10000)
-    r.check(await pg.locator("dialog.modal [data-again]").is_visible(), "o Avaliar de novo avalia e mostra de novo")
+    r.check(await pg.locator("dialog.modal [data-again]").is_visible(), "o Buscar de novo avalia e mostra de novo")
     r.check(await pg.evaluate(OVERFLOW), "a janela sem rolagem para o lado")
     await pg.click("dialog.modal [data-item]")
     await pg.wait_for_selector("dialog.sheet h1", timeout=6000)

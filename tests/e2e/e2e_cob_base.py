@@ -48,7 +48,7 @@ async def body(r, p):
          ["", "", "1", "1", 0, 5, 1234, True, "", 10], "esc, norm, qtyClean, parseMoney e snippet")
     r.eq(await js("window.INV_PHOTO_URL = (f, k) => k + ':' + f; const a = T.src('x.jpg'); delete window.INV_PHOTO_URL; return [a, T.src('a b.jpg', 'photos')]"),
          ["thumbs:x.jpg", "photos/a%20b.jpg"], "src: pelo INV_PHOTO_URL e o padrão")
-    r.eq(await js("return [T.dateTime(''), T.shortDateTime(''), T.ago(''), T.ago(new Date().toISOString())]"), ["", "", "", "agora"],
+    r.eq(await js("return [T.shortDateTime(''), T.shortDateTime('2026-12-04T09:05:00'), T.ago(''), T.ago(new Date().toISOString())]"), ["", "04/12/2026 às 09:05", "", "agora"],
          "datas vazias e agora")
     r.eq(await js("const h = Date.now(); return [T.ago(new Date(h - 2 * 3600e3).toISOString()), T.ago(new Date(h - 3 * 86400e3).toISOString()),"
                   " T.ago(new Date(h - 30 * 86400e3).toISOString()).length > 5, T.ago(new Date(h - 5 * 60e3).toISOString())]"),

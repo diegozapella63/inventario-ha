@@ -140,14 +140,16 @@ async def body(r, p):
     r.check(set(depois) == set(antes) and all(depois[k] != antes[k] for k in antes), f"e confere de novo os três apps do computador ({antes} → {depois})")
     r.check(not await pg.is_disabled(TODOS) and not await pg.is_disabled(FALTAM), "acabada a conferência, os botões voltam")
 
-    # a janela de um app: o guardado, só com o Buscar de novo (um app da lista é sempre conferido)
+    # a janela de um app: o guardado, com o Buscar de novo e o Apagar (um app da lista é sempre conferido)
     await pg.click(f"{CARTAO} [data-act='app-open'][data-id='pc.editor_facil']")
     await pg.wait_for_selector("dialog.modal [data-again]:not([hidden])", timeout=8000)
-    r.eq(await pg.evaluate(TEXTS, "dialog.modal .dlg-f button:not([hidden])"), ["Buscar de novo"], "sem o Acompanhar e o Deixar de fora")
-    # 1.179.4 (o dono: "Buscar deixa ocupando a largura inteira")
-    larg = await pg.evaluate("""() => { const f = document.querySelector('dialog.modal .dlg-f'), b = f.querySelector('[data-again]'), s = getComputedStyle(f);
-      return [Math.round(b.getBoundingClientRect().width), Math.round(f.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight))]; }""")
+    r.eq(await pg.evaluate(TEXTS, "dialog.modal .dlg-f button:not([hidden])"), ["Buscar de novo", "Apagar"], "sem o Acompanhar e o Deixar de fora")
+    # 1.179.4 (o dono: "Buscar deixa ocupando a largura inteira"): sozinho, sem nada para apagar, a largura toda; com o Apagar, meio a meio
+    larg = await pg.evaluate("""() => { const f = document.querySelector('dialog.modal .dlg-f'), b = f.querySelector('[data-again]'), a = f.querySelector('[data-apagar]'), s = getComputedStyle(f);
+      const w = (e) => Math.round(e.getBoundingClientRect().width), dois = [w(b), w(a)]; a.hidden = true; const um = w(b); a.hidden = false;
+      return [um, Math.round(f.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)), dois]; }""")
     r.check(abs(larg[0] - larg[1]) <= 1, f"o Buscar de novo sozinho ocupa a largura toda do pé {larg}")
+    r.check(abs(larg[2][0] - larg[2][1]) <= 1 and larg[2][0] * 2 + 8 >= larg[1] - 1, f"e divide o pé meio a meio com o Apagar {larg}")
     await pg.click("dialog.modal [data-x]")
     r.check(await pg.evaluate(OVERFLOW), "Novidades: sem rolagem para o lado")
     await r.shot(pg, "novidades")
@@ -189,7 +191,8 @@ async def body(r, p):
     r.check(len(cb) == 2 and cb[0][3:] == cb[1][3:], f"do mesmo tamanho, lado a lado ({cb})")
     await pg.click(f"{CEL} [data-act='apps-ia']")
     await pg.wait_for_selector("dialog.modal #af-txt", timeout=4000)
-    r.eq((await pg.text_content("dialog.modal .dlg-h h2")).strip(), "Encontrar apps com IA", "o Encontrar com IA abre a janela dos apps do celular")
+    r.eq((await pg.text_content("dialog.modal .dlg-h h2")).strip(), "Encontrar com IA", "o Encontrar com IA abre a janela de mesmo nome")
+    r.eq((await pg.text_content("dialog.modal .news-of")).strip(), "Apps do celular", "que diz de quais apps")
     await pg.click("dialog.modal [data-x]")
     await pg.wait_for_selector("dialog.modal", state="detached", timeout=4000)
     await pg.click(f"{CEL} [data-act='apps-novo']")

@@ -157,7 +157,12 @@ class DadosQueNaoAbrem(ServerCase):
         app = self.fresh()
         if versao:
             app.ok("POST", "api/items", {"room": "sala", "name": "Marca"})
-        with open(app.path("data", "integracao.key"), encoding="utf-8") as f:
+        arq = app.path("data", "integracao.key")
+        for _ in range(150):  # a chave nasce num fio à parte, logo depois de o servidor abrir
+            if os.path.isfile(arq):
+                break
+            time.sleep(0.1)
+        with open(arq, encoding="utf-8") as f:
             chave = {"Authorization": "Bearer " + f.read().strip()}
         app.stop(clean=False)
         if not versao:

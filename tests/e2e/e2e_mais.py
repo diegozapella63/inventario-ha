@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import os
+import re
 import zipfile
 
 from e2e_lib import OVERFLOW, TMP, main
@@ -171,6 +172,9 @@ async def body(r, p):
     await pg.wait_for_selector("dialog .versions li", timeout=8000)
     rows = await pg.evaluate("[...document.querySelectorAll('dialog .versions li .ot span')].map(e => e.textContent)")
     r.check(any("antes de restaurar" in x for x in rows), f"a versão de antes de restaurar ({rows})")
+    datas = await pg.evaluate("[...document.querySelectorAll('dialog .versions li .ot b')].map(e => e.textContent)")
+    r.check(datas and all(re.fullmatch(r"\d\d/\d\d/\d{4} às \d\d:\d\d", x) for x in datas), f"1.216.0: a data como nos Backups ({datas[:2]})")
+    r.check(await pg.evaluate("[...document.querySelectorAll('dialog .versions li')].every((li) => li.querySelector('.btn').getBoundingClientRect().left >= li.querySelector('.ot').getBoundingClientRect().right - 1)"), "e o Restaurar ao lado dela")
     await r.shot(pg, "versoes")
     await pg.click('dialog .versions [data-ver="0"]')
     await pg.wait_for_selector('[data-r="1"]')

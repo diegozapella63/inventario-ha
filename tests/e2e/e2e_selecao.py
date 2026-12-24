@@ -28,7 +28,7 @@ CLOSED = """() => { const bad = [], muted = getComputedStyle(document.documentEl
   }
   return n ? bad : ['nenhuma caixa']; }"""
 
-PICKS = """() => { const bad = [], bs = [...document.querySelectorAll('[data-ct-pick]')];
+PICKS = """() => { const bad = [], bs = [...document.querySelectorAll('[data-ct-pick], [data-escolha]')];
   if (!bs.length) return ['nenhum botão'];
   for (const k of bs) { const r = k.getBoundingClientRect();
     if (Math.round(r.height) !== 50) bad.push(k.textContent.trim() + ': altura ' + r.height);
@@ -47,6 +47,9 @@ async def tap(pg, sel):
 
 async def body(r, p):
     r.start()
+    r.api("PUT", "api/settings", {"consumiveis": True})
+    area = r.api("POST", "api/rooms", {"kind": "consumiveis"})["room"]["id"]
+    r.api("POST", "api/items", {"room": area, "name": "Detergente Exemplo", "dur": 45})
     b = await r.browser(p)
     PRONTO = ('[data-slot="voice-panel"] .opts, [data-slot="voice-panel"] .status')
     for scheme in ("light", "dark"):
@@ -176,22 +179,22 @@ async def body(r, p):
                 await pg.wait_for_timeout(500)
                 bad = await pg.evaluate(CLOSED)
                 r.check(not bad, f"[{size} {scheme}] {h}: as caixas fechadas iguais aos campos" + (f": {bad[:3]}" if bad else ""))
-            for h, opener, wait in (("#/i/sal-002", 'dialog.sheet [data-act="item-move"]', "#mv-room"),
+            for h, opener, wait in (("#/consumiveis", '[data-act="linha-dur"]', "#ld-un"), ("#/i/sal-002", 'dialog.sheet [data-act="item-move"]', "#mv-room"),
                                     ("#/c/quarto", "catalog", "#c-room")):
-                await r.open(pg, h, "dialog.sheet h1, .rhead")
+                await r.open(pg, h, "dialog.sheet h1, .rhead, .mscreen.cons .irow")
                 if opener == "catalog":  # 1.138.0: o Catalogar do alto no computador; no celular, o + da barra
                     await r.adicionar(pg, "catalog")
                 else:
-                    await pg.click(opener)
-                await pg.wait_for_selector(wait)
+                    await pg.locator(opener).locator("visible=true").first.click()
+                await pg.wait_for_selector(wait, state="attached")
                 await pg.wait_for_timeout(400)
-                if wait == "#c-room":  # 1.110.3: o Cômodo do Catalogar é botões; a caixa fica fora da vista
+                if wait in ("#c-room", "#mv-room"):  # 1.110.3 e 1.216.0: o Cômodo do Catalogar e o do Mover são botões; a caixa fica fora da vista
                     bad = await pg.evaluate(PICKS)
                     r.check(not bad, f"[{size} {scheme}] {wait}: os botões do cômodo com 50 px, dentro da tela" + (f": {bad[:3]}" if bad else ""))
                     continue
                 bad = await pg.evaluate(CLOSED)
                 r.check(not bad, f"[{size} {scheme}] {wait}: as caixas fechadas iguais aos campos" + (f": {bad[:3]}" if bad else ""))
-                if wait == "#mv-room" and size == "cel":
+                if size == "cel":
                     await r.shot(pg, f"fechada-{scheme}")
             await ctx.close()
     await b.close()

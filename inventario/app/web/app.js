@@ -232,11 +232,9 @@ function recusar(campo, win = window) {
   const src = (f, kind = "thumbs") => (window.INV_PHOTO_URL && window.INV_PHOTO_URL(f, kind)) || `${kind}/${encodeURIComponent(f)}`;
   const parseDate = (s) => { const t = Date.parse(s || ""); return Number.isNaN(t) ? 0 : t; };
   const dfDate = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" });
-  const dfDateTime = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const dfLong = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" });
   const rtf = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
-  const dateTime = (s) => (parseDate(s) ? dfDateTime.format(parseDate(s)) : "");
-  // a data e a hora de um backup, curta como no ResolvIA: "09/11/2026 às 21:17"
+  // a data e a hora de um backup e de uma versão, curta como no ResolvIA: "09/11/2026 às 21:17"
   const shortDateTime = (s) => {
     const t = parseDate(s), d = new Date(t), p = (n) => String(n).padStart(2, "0");
     return t ? `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} às ${p(d.getHours())}:${p(d.getMinutes())}` : "";
@@ -993,6 +991,10 @@ function recusar(campo, win = window) {
     else if (e.key === "Tab") sugClose();
   }, true);
 
+  // o pé da janela de uma pesquisa da IA: perguntar outra vez, apagar o que foi achado e abrir a ficha (os dois primeiros, com resposta)
+  const pePesq = (ultimo = `<button type="button" class="btn primary" data-item>${ic("external")}Ver item</button>`) =>
+    `<div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Buscar de novo</button>
+          <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button>${ultimo}</div>`;
   function confirmBox({ title, body = "", ok = "Confirmar", cancel = "Cancelar", danger = false }) {
     return new Promise((resolve) => {
       let answer = false;
@@ -1000,7 +1002,7 @@ function recusar(campo, win = window) {
         cls: "modal narrow", label: title,
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(danger ? "trash" : "info", `${esc(title)}`)}</h2></div>
           ${body ? `<div class="dlg-b"><p style="margin:0">${body}</p></div>` : ""}
-          <div class="dlg-f"><span class="grow"></span><button type="button" class="btn" data-r="0">${ic("close")}${esc(cancel)}</button>
+          <div class="dlg-f"><button type="button" class="btn" data-r="0">${ic("close")}${esc(cancel)}</button>
           <button type="button" class="btn ${danger ? "danger" : "primary"}" data-r="1">${ic(danger ? "trash" : "check")}${esc(ok)}</button></div></div>`,
         onClose: () => resolve(answer),
       });
@@ -1026,7 +1028,7 @@ function recusar(campo, win = window) {
         cls: "modal narrow sair", label: "Salvar as mudanças?", routed: true,
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("info", "Salvar as mudanças?")}</h2></div>
           <div class="dlg-b"><p style="margin:0">Você mudou e ainda não salvou.</p></div>
-          <div class="dlg-f sair-bts"><button type="button" class="btn danger" data-r="descartar">${ic("close")}Descartar</button>
+          <div class="dlg-f"><button type="button" class="btn danger" data-r="descartar">${ic("close")}Descartar</button>
           <button type="button" class="btn primary" data-r="salvar">${ic("check")}Salvar</button></div></div>`,
         onClose: () => resolve(answer),
       });
@@ -2134,7 +2136,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       cls: "modal", label: "Ler com a IA",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", "Ler com a IA")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="muted anx-lendo" data-slot="anx-ler" aria-live="polite"><span class="spin"></span>Lendo ${esc(a.nome)}…</p></div>
-        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-ok disabled>${ic("check")}Usar os marcados</button></div></div>`,
+        <div class="dlg-f"><button type="button" class="btn primary" data-ok disabled>${ic("check")}Usar os marcados</button></div></div>`,
     });
     const slot = $('[data-slot="anx-ler"]', entry.dlg), okB = $("[data-ok]", entry.dlg);
     const atual = (k) => (k === "comprado_em" ? (+it0.value ? `o valor é de ${dataCurta(it0.valueAt || it0.createdAt)}` : "")
@@ -2148,7 +2150,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const ks = NOMES.filter(([k]) => sug[k] !== undefined && sug[k] !== "");
       slot.classList.remove("muted");
       slot.outerHTML = ks.length
-        ? `<div data-slot="anx-ler"><p class="help">Marque o que usar no item. Nada muda sem o Usar.</p>
+        ? `<div data-slot="anx-ler"><p class="help">Marque o que a IA acertou e toque em Usar os marcados.</p>
           <ul class="nlist anx-sug">${ks.map(([k, t]) => `<li><label class="nrow"><span class="nfce-ck"><input type="checkbox" class="fcheck nfce-chk" value="${k}" checked><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span>
             <span class="anx-sug-t"><b>${t}</b><span>${esc(mostra(k, sug[k]))}</span><small>${esc(atual(k))}</small></span></label></li>`).join("")}</ul></div>`
         : `<p class="muted" data-slot="anx-ler">A IA não achou a data da compra, o valor, a loja nem a garantia neste arquivo.</p>`;
@@ -2302,7 +2304,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <div class="field"><label for="vp-nota">Observação</label><textarea id="vp-nota" class="input grow" rows="1" name="nota" maxlength="200" placeholder="Opcional" autocomplete="off">${esc(s.note || "")}</textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}${editar ? "Salvar" : "Pôr à venda"}</button></div></div>`,
+        <div class="dlg-f"><button class="btn primary" data-ok>${ic("check")}${editar ? "Salvar" : "Pôr à venda"}</button></div></div>`,
       onClose: () => { mercGen++; clearTimeout(mercTimer); if (mercJob) API.del(`api/mercado/${mercJob}`).catch(() => {}); mercJob = null; },
     });
     const form = $("[data-vp]", entry.dlg), err = $("[data-err]", entry.dlg);
@@ -2468,7 +2470,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             placeholder="${amei ? "Ex.: não resseca a pele, cheiro suave, rende bem" : "Ex.: cheiro forte demais, acaba rápido"}">${esc(g.por || "")}</textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}Salvar</button></div></div>`,
+        <div class="dlg-f"><button class="btn primary" data-ok>${ic("check")}Salvar</button></div></div>`,
     });
     const form = $("[data-gp]", entry.dlg), err = $("[data-err]", entry.dlg);
     const go = async () => {
@@ -2613,8 +2615,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <div class="field" data-f="por"><label for="od-por">Por quê</label><textarea id="od-por" class="input grow" rows="2" name="por" maxlength="300" autocomplete="off" placeholder="${OD_TXT[lista].por}">${esc((ed && ed.por) || "")}</textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        ${ed ? `<div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}Salvar</button></div>`
-          : `<div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div>`}</div>`,
+        ${ed ? `<div class="dlg-f"><button class="btn primary" data-ok>${ic("check")}Salvar</button></div>`
+          : `<div class="dlg-f"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div>`}</div>`,
     });
     const form = $("[data-od]", entry.dlg), err = $("[data-err]", entry.dlg);
     setTimeout(() => form.nome.focus(), 50); // 1.215.0: no computador, o cursor no Nome (no celular, o foco do app não vale)
@@ -2735,7 +2737,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             </div></div></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("swap")}Substituir</button></div></div>`,
+        <div class="dlg-f"><button class="btn primary" data-ok>${ic("swap")}Substituir</button></div></div>`,
     });
     const form = $("[data-sb]", entry.dlg), err = $("[data-err]", entry.dlg), novo = $("[data-sb-novo]", entry.dlg);
     const ler = $("[data-sb-ler]", entry.dlg), fotosF = $("[data-sb-fotos]", entry.dlg), ok = $("[data-ok]", entry.dlg);
@@ -2813,7 +2815,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("paste", "Colar mensagem")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
           <form class="dlg-b" data-sb-msg><div class="form">
             <div class="field"><label for="sb-msg">Mensagem</label><textarea id="sb-msg" class="input grow" rows="4" maxlength="4000" aria-required="true"></textarea></div></div></form>
-          <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("spark")}Ler com IA</button></div></div>`,
+          <div class="dlg-f"><button class="btn primary" data-ok>${ic("spark")}Ler com IA</button></div></div>`,
       });
       const ta = $("#sb-msg", sub.dlg);
       const vai = () => {
@@ -2934,7 +2936,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <div class="dur-cal" data-dur-cal></div>
           </div>
         </div></div>
-        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-dur-ok>${ic("check")}Salvar</button></div></div>`,
+        <div class="dlg-f"><button type="button" class="btn primary" data-dur-ok>${ic("check")}Salvar</button></div></div>`,
       guard: guardaPor(() => totalAtual() !== orig && !saving, () => salvar()),
     });
     const form = $("[data-dur-form]", entry.dlg), okBtn = $("[data-dur-ok]", entry.dlg);
@@ -3095,7 +3097,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <div class="vp-outro"><input id="bv-pct-n" class="input" inputmode="text" placeholder="Outro: -15 ou 15" autocomplete="off" aria-label="Outro percentual"><span aria-hidden="true">%</span></div></div>
           <div class="field dobravel" data-f="previa"><span class="lbl" id="bv-l-previa">${oti("tag")}Como vão ficar</span><ul class="vp-lista" data-vp-lista aria-labelledby="bv-l-previa"></ul></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
+        <div class="dlg-f"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
     });
     const dlg = entry.dlg, outro = $("#bv-pct-n", dlg), ul = $("[data-vp-lista]", dlg), previa = $('[data-f="previa"]', dlg);
     const val = (name) => { const r = $(`input[name="${name}"]:checked`, dlg); return r ? r.value : KEEP; };
@@ -3190,7 +3192,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             : (S.motivos || {}).receber ? `<p class="help motivo" data-slot="vd-rec-motivo">${esc(S.motivos.receber)}</p>` : ""}
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}Vendido</button></div></div>`,
+        <div class="dlg-f"><button class="btn primary" data-ok>${ic("check")}Vendido</button></div></div>`,
     });
     const dlg = entry.dlg, form = $("[data-vd]", dlg), err = $("[data-err]", dlg);
     const val = (name) => (form.querySelector(`input[name="${name}"]:checked`) || {}).value || "";
@@ -3625,7 +3627,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <div class="field" data-f="venda"><span class="lbl" id="bk-l-venda">À venda</span>
             <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-venda">${chip("bk-venda", KEEP, "Manter", true, "check")}${chip("bk-venda", "sim", "Sim", false, "tag")}${chip("bk-venda", "nao", "Não", false, "close")}</div></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
+        <div class="dlg-f"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
     });
     const dlg = entry.dlg;
     const val = (name) => { const r = $(`input[name="${name}"]:checked`, dlg); return r ? r.value : KEEP; };
@@ -3691,7 +3693,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <div class="chips grid" role="radiogroup" aria-labelledby="bk-l-gar">${chip("bk-gar", KEEP, "Manter", true, "check")}${GARANTIAS.map(([v, t, i]) => chip("bk-gar", v, `${ic(i, "sm")}<span${v === "outra" ? " data-gar-l" : ""}>${t}</span>`)).join("")}</div>
             <div data-gar-cal hidden></div></div>` : ""}
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
+        <div class="dlg-f"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
     });
     const dlg = entry.dlg;
     const val = (name) => { const r = $(`input[name="${name}"]:checked`, dlg); return r ? r.value : KEEP; };
@@ -3760,7 +3762,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <div class="chips passos" role="radiogroup" aria-labelledby="bk-l-dur">${chip("bk-dur", KEEP, "Manter", true, "check")}${DIAS_LOTE.map((d) => chip("bk-dur", d, diasRotulo(d), false, d > 0 ? "plus" : "minus").replace("<input ", `<input aria-label="${diasRotulo(d)} a ${d > 0 ? "mais" : "menos"}" `)).join("")}</div>
             <div class="vp-outro"><input id="bk-dur-n" class="input" name="dur" inputmode="text" placeholder="Outro: -10 ou 10" autocomplete="off" aria-label="Outro número de dias"><span aria-hidden="true">dias</span></div></div>` : ""}
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
+        <div class="dlg-f"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
     });
     const dlg = entry.dlg, outro = $("#bk-dur-n", dlg);
     const val = (name) => { const r = $(`input[name="${name}"]:checked`, dlg); return r ? r.value : KEEP; };
@@ -4660,6 +4662,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `${ks.includes("novidades") ? pesqNovListas() : ""}${ks.includes("recursos") ? pesqRecLista() : ""}${ks.includes("mercado") ? pesqMercLista() : ""}${ks.includes("recalls") ? pesqRecallLista() : ""}${ks.includes("manuais") ? pesqManLista() : ""}${ks.includes("pareceres") ? pesqParLista() : ""}`;
   }
   function loadPesq() {
+    showMoreTab();
     // 1.150.3: procurando, todas as abas (os cartões de todas as abas estão na tela); a busca passa de novo no que chegou
     const LOAD = { novidades: loadNews, recursos: loadRecAll, mercado: loadMercAll, recalls: loadManAll, manuais: loadManAll, pareceres: loadParAll };
     const abas = temBusca("pesq") ? pesqTabs().map(([k]) => k) : [pesqTab(base.tab)];
@@ -4676,7 +4679,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     renderView(false);
     window.scrollTo(0, Math.min(y, natural));
     $(`#pt-${k}`)?.focus({ preventScroll: true });
-    showMoreTab();
     loadPesq();
   }
   // Novidades: o que foi achado (Equipamentos, Apps do celular), depois Conferir novidades e, por último, Limpar (1.61.2)
@@ -4699,23 +4701,32 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // escolher quais pode tirar fora de todas as abas"; "ou é todos, ou é os que faltam"): em toda aba das Pesquisas da IA, o
   // mesmo par, do mesmo tamanho: Todos (pesquisa de novo todos) e Os que faltam. 1.193.2 (o dono, com o print: "Os que faltam não
   // deve ficar em verde na tela de pesquisas da ia"): os dois de contorno, na cor normal
-  const loteHtml = (todos, faltam, parar) => `<ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>${parar}</span></div>
+  // 1.216.0: antes de começar, o que os dois fazem; o que o Parar guarda só aparece com o lote andando
+  const loteHtml = (todos, faltam, verbo) => `<ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>A IA ${verbo} todos de uma vez, ou só os que faltam.</span></div>
         <div class="oa lote-dois"><button type="button" class="btn" ${todos}>${ic("checks")}Todos</button><button type="button" class="btn" ${faltam}>${ic("spark")}Os que faltam</button></div></li></ul>`;
+  // o lote andando, igual nas abas: em que ponto está, a barra, o que o Parar guarda e o Parar
+  const loteAndando = (st, msg, parar) => {
+    const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
+    return `<div class="njob"><p aria-live="polite"><span class="spin"></span><span>${esc(st.msg || msg)}</span></p>
+        <div class="prog" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+        <p class="help">Se parar, o que já foi feito fica guardado.</p>
+        <button type="button" class="btn sm" data-act="${parar}">${ic("close", "sm")}Parar</button></div>`;
+  };
   const appsTxt = () => (appsOn() && pcOn() ? " e dos apps do celular e do computador" : appsOn() ? " e dos apps do celular" : pcOn() ? " e dos apps do computador" : "");
   function pesqNovidades() {
     return `${pesqNovListas()}
     <section class="panel" id="p-news">
       <h2>${secIc("spark")}Conferir novidades</h2>
       <p class="lead">A IA avisa de atualização, modelo novo, recall e fim de suporte dos seus eletrônicos${appsTxt()}.</p>
-      ${loteHtml('data-act="news-all" data-so="" data-todos="1"', 'data-act="news-all" data-so=""', "Parar guarda o que já foi conferido.")}
+      ${loteHtml('data-act="news-all" data-so="" data-todos="1"', 'data-act="news-all" data-so=""', "confere")}
       <div data-slot="news-job"></div>
     </section>
     <section class="panel" id="p-news-clear">
-      <h2>${secIc("trash")}Limpar</h2>
-      <ul class="opts"><li><div class="ot"><b>${oti("trash")}Apagar o que foi achado</b><span>As novidades encontradas e as escolhas da IA.</span></div>
-        ${algumApp() ? `<div class="oa news-tres"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button>
-          <button type="button" class="btn danger" data-act="news-clear" data-so="itens">${ic("trash")}Só equipamentos</button><button type="button" class="btn danger" data-act="news-clear" data-so="apps">${ic("trash")}Só apps</button></div>`
-          : `<div class="oa limpar-um"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Limpar novidades</button></div>`}</li></ul>
+      <h2>${secIc("trash")}Apagar pesquisas</h2>
+      <ul class="opts"><li><div class="ot"><b>${oti("spark")}Novidades</b><span>As que a IA achou e as escolhas dela.</span></div>
+        ${algumApp() ? `<div class="oa news-tres"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Apagar todas</button>
+          <button type="button" class="btn danger" data-act="news-clear" data-so="itens">${ic("trash")}Apagar as dos equipamentos</button><button type="button" class="btn danger" data-act="news-clear" data-so="apps">${ic("trash")}Apagar as dos apps</button></div>`
+          : `<div class="oa limpar-um"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Apagar novidades</button></div>`}</li></ul>
     </section>`;
   }
   // Recursos: os eletrônicos (Novidades › Eletrônicos até a 1.106) e Buscar recursos (antes, Conferir novidades › Só eletrônicos)
@@ -4729,22 +4740,23 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="panel" id="p-rec">
       <h2>${secIc("spark")}Buscar recursos</h2>
       <p class="lead">Funções, modos e conexões de cada eletrônico, pela página do fabricante.</p>
-      ${loteHtml('data-act="news-all" data-so="recursos" data-todos="1"', 'data-act="news-all" data-so="recursos"', "Parar guarda o que já foi buscado.")}
+      ${loteHtml('data-act="news-all" data-so="recursos" data-todos="1"', 'data-act="news-all" data-so="recursos"', "busca")}
       <div data-slot="news-job"></div>
     </section>
-    ${limparHtml("p-rec-clear", "Os recursos de todos os eletrônicos.", "rec-clear", "Limpar recursos")}`;
+    ${limparHtml("p-rec-clear", "sliders", "Recursos", "De todos os eletrônicos.", "rec-clear", "Apagar recursos")}`;
   }
-  // 1.109.0 (o dono: "criar opção para apagar todos", igual ao Limpar das Novidades): o cartão Limpar dos Recursos e dos Pareceres
-  function limparHtml(id, sub, act, rot) {
+  // 1.109.0 (o dono: "criar opção para apagar todos"): o cartão Apagar pesquisas de cada aba (1.216.0: chamava-se Limpar); o botão
+  // diz o que sai
+  function limparHtml(id, icone, nome, sub, act, rot) {
     return `<section class="panel" id="${id}">
-      <h2>${secIc("trash")}Limpar</h2>
-      <ul class="opts"><li><div class="ot"><b>${oti("trash")}Apagar o que foi achado</b><span>${sub}</span></div>
+      <h2>${secIc("trash")}Apagar pesquisas</h2>
+      <ul class="opts"><li><div class="ot"><b>${oti(icone)}${nome}</b><span>${sub}</span></div>
         <div class="oa limpar-um"><button type="button" class="btn danger" data-act="${act}">${ic("trash")}${rot}</button></div></li></ul>
     </section>`;
   }
   async function clearPesquisa(qual) {
     const rec = qual === "recursos", merc = qual === "mercado";
-    const ok = await confirmBox({ title: rec ? "Limpar os recursos?" : merc ? "Limpar os preços de mercado?" : "Limpar os pareceres?", body: "O inventário não muda, e dá para buscar de novo.", ok: "Limpar", danger: true });
+    const ok = await confirmBox({ title: rec ? "Apagar os recursos?" : merc ? "Apagar os preços de mercado?" : "Apagar os pareceres?", body: "O inventário não muda, e dá para buscar de novo.", ok: "Apagar", danger: true });
     if (!ok) return;
     try { await API.del(rec ? "api/recursos?todos=1" : merc ? "api/mercado?todos=1" : "api/parecer?todos=1"); }
     catch (e) { fail(e); return; }
@@ -4752,22 +4764,22 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (rec) { if (newsJob && (newsOv && newsOv.job ? newsOv.job.so : "recursos") === "recursos") { newsJob = null; clearTimeout(newsTimer); renderNewsJob(null); } IREC.st = null; loadRecAll(); }
     else if (merc) { if (mercJob) { mercJob = null; clearTimeout(mercTimer); renderMercJob(null); } IMERC.st = null; loadMercAll(); }
     else { if (parJob) { parJob = null; clearTimeout(parTimer); renderParJob(null); } IPAR.st = null; loadParAll(); }
-    toast(rec ? "Recursos limpos." : merc ? "Preços de mercado limpos." : "Pareceres limpos.");
+    toast(rec ? "Recursos apagados." : merc ? "Preços de mercado apagados." : "Pareceres apagados.");
   }
   // 1.189.0: o Limpar dos Recalls e dos Manuais (a mesma busca acha os dois); o link guardado na ficha fica
   // 1.190.0 (o dono: «a aba é de manuais mas o botão mostra limpar manuais e recalls, wtf? mesma coisa na aba recalls»): o
   // Limpar de cada aba apaga só o dela (so: manual ou recall)
   async function clearManuais(so) {
     const man = so === "manual";
-    const ok = await confirmBox({ title: man ? "Limpar os manuais?" : "Limpar os recalls?",
-      body: man ? "O link guardado na ficha de cada item fica, e dá para buscar de novo." : "Dá para buscar de novo.", ok: "Limpar", danger: true });
+    const ok = await confirmBox({ title: man ? "Apagar os manuais?" : "Apagar os recalls?",
+      body: man ? "O link guardado na ficha de cada item fica, e dá para buscar de novo." : "Dá para buscar de novo.", ok: "Apagar", danger: true });
     if (!ok) return;
     try { await API.del(`api/manual?todos=1&so=${so}`); }
     catch (e) { fail(e); return; }
     if (manJob) { manJob = null; clearTimeout(manTimer); renderManJob(null); } // o lote parou no servidor
     IMAN.id = null; IMAN.st = null;
     loadManAll();
-    toast(man ? "Manuais limpos." : "Recalls limpos.");
+    toast(man ? "Manuais apagados." : "Recalls apagados.");
   }
   // Pareceres: os consumíveis, com a nota de cada um, e Avaliar consumíveis (os sem parecer, ou os escolhidos)
   const pesqParLista = () => `
@@ -4780,10 +4792,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="panel" id="p-par">
       <h2>${secIc("star")}Avaliar consumíveis</h2>
       <p class="lead">Nota, pontos fortes e fracos, dicas e outras opções, pelas avaliações na internet.</p>
-      ${loteHtml('data-act="par-todos"', 'data-act="par-faltam"', "Parar guarda o que já foi avaliado.")}
+      ${loteHtml('data-act="par-todos"', 'data-act="par-faltam"', "avalia")}
       <div data-slot="par-job"></div>
     </section>
-    ${limparHtml("p-par-clear", "Os pareceres de todos os consumíveis.", "par-clear", "Limpar pareceres")}`;
+    ${limparHtml("p-par-clear", "star", "Pareceres", "De todos os consumíveis.", "par-clear", "Apagar pareceres")}`;
   }
   // 1.165.0: Preços de mercado (venda de usados no Brasil): os itens das categorias fixas (Eletrônicos, Utilidades e Veículos)
   const pesqMercLista = () => `
@@ -4794,32 +4806,32 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function pesqMercado() {
     return `${pesqMercLista()}
     <section class="panel" id="p-merc">
-      <h2>${secIc("spark")}Pesquisar preços</h2>
+      <h2>${secIc("spark")}Buscar preços de mercado</h2>
       <p class="lead">Preço médio de venda de usados no Brasil, pesquisado pela IA na internet.</p>
-      ${loteHtml('data-act="merc-todos"', 'data-act="merc-faltam"', "Parar guarda o que já foi pesquisado.")}
+      ${loteHtml('data-act="merc-todos"', 'data-act="merc-faltam"', "busca")}
       <div data-slot="merc-job"></div>
     </section>
-    ${limparHtml("p-merc-clear", "Os preços de mercado pesquisados pela IA.", "merc-clear", "Limpar preços")}`;
+    ${limparHtml("p-merc-clear", "wallet", "Preços de mercado", "De todos os itens.", "merc-clear", "Apagar preços")}`;
   }
   // 1.189.0: Recalls e Manuais (a busca com fonte): os itens com marca e modelo, Buscar e Limpar, como os Preços de mercado
-  const manListaHtml = (id, icone, slot) => `
+  const manListaHtml = (id, icone, slot, titulo) => `
     <section class="panel" id="${id}">
-      <h2>${secIc(icone)}Itens com marca e modelo</h2>
+      <h2>${secIc(icone)}${titulo}</h2>
       <div data-slot="${slot}"><p class="sr-only">Carregando…</p><div class="skeleton" aria-busy="true" aria-hidden="true"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:84%"></div></div></div>
     </section>`;
-  const pesqRecallLista = () => manListaHtml("p-recall-list", "alert", "recall-list");
-  const pesqManLista = () => manListaHtml("p-manual-list", "book", "manual-list");
+  const pesqRecallLista = () => manListaHtml("p-recall-list", "alert", "recall-list", "Recalls dos itens");
+  const pesqManLista = () => manListaHtml("p-manual-list", "book", "manual-list", "Manuais dos itens");
   const manBuscarHtml = (id, titulo, lead) => `
     <section class="panel" id="${id}">
       <h2>${secIc("spark")}${titulo}</h2>
       <p class="lead">${lead}</p>
-      ${loteHtml('data-act="man-todos"', 'data-act="man-faltam"', "Parar guarda o que já foi buscado.")}
+      ${loteHtml('data-act="man-todos"', 'data-act="man-faltam"', "busca")}
       <div data-slot="man-job"></div>
     </section>`;
   const pesqRecalls = () => `${pesqRecallLista()}${manBuscarHtml("p-recall", "Buscar recalls", "Avisos de recall no Brasil, com as fontes.")}
-    ${limparHtml("p-recall-clear", "Os recalls de todos os itens.", "recall-clear", "Limpar recalls")}`;
+    ${limparHtml("p-recall-clear", "alert", "Recalls", "De todos os itens.", "recall-clear", "Apagar recalls")}`;
   const pesqManuais = () => `${pesqManLista()}${manBuscarHtml("p-manual", "Buscar manuais", "O manual oficial de cada item, com as fontes.")}
-    ${limparHtml("p-manual-clear", "Os manuais de todos os itens.", "man-clear", "Limpar manuais")}`;
+    ${limparHtml("p-manual-clear", "book", "Manuais", "De todos os itens.", "man-clear", "Apagar manuais")}`;
   let newsOv = null, newsJob = null, newsTimer = null, newsNums = null;
   // o que o servidor mandou das novidades; 1.215.0: com as que ninguém leu, do Agora
   function poeNews(ov, desde) { newsOv = ov; if (ov && usaPend("novas", ov.novas, desde)) pintaAgora(); }
@@ -4967,10 +4979,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!js) return;
     for (const btn of $$('#view [data-act="news-all"]')) btn.disabled = !!(st && st.stage === "busy");
     if (st && st.stage === "busy") {
-      const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
-      js.innerHTML = `<div class="njob" aria-live="polite"><p><span class="spin"></span><span>${esc(st.msg || "Conferindo…")}</span></p>
-        <div class="prog" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
-        <button type="button" class="btn sm" data-act="news-cancel">${ic("close", "sm")}Parar</button></div>`;
+      js.innerHTML = loteAndando(st, "Conferindo…", "news-cancel");
       return;
     }
     if (st && st.stage === "error") { js.innerHTML = `<p class="formerr njob">${esc(st.msg)}</p>`; return; }
@@ -5073,15 +5082,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       cls: "modal", label: "Recursos",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("sliders", "Recursos")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div data-slot="rec" aria-live="polite"></div></div>
-        <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Ver de novo</button>
-          <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
-          <button type="button" class="btn primary" data-item>${ic("external")}Ver item</button></div></div>`,
+        ${pePesq()}</div>`,
       onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/recursos/${job}`).catch(() => {}); job = null; },
     });
     const dlg = entry.dlg, slot = $('[data-slot="rec"]', dlg), again = $("[data-again]", dlg), apagar = $("[data-apagar]", dlg);
     const show = (html, done, tem = false) => { slot.innerHTML = html; again.hidden = !done; apagar.hidden = !tem; };
     const render = (r) => show(`<ul class="rec-list">${(r.recursos || []).map((x) => `<li><b>${esc(x.nome)}</b>${x.detalhe ? `<span>${esc(x.detalhe)}</span>` : ""}</li>`).join("")}</ul>
-      ${r.fonte ? `<p class="rec-src">Fonte: <a href="${esc(r.fonte)}" target="_blank" rel="noopener">${esc(r.site || r.fonte)}</a></p>` : ""}`, true, !!(r.recursos || []).length);
+      ${fontesHtml(r.fonte ? [{ url: r.fonte, site: r.site }] : [])}`, true, !!(r.recursos || []).length);
     async function poll(my) {
       let st;
       try { st = await API.get(`api/recursos/${job}`); }
@@ -5153,10 +5160,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!js) return;
     for (const b of $$('#view [data-act="par-faltam"], #view [data-act="par-todos"]')) b.disabled = !!(st && st.stage === "busy");
     if (st && st.stage === "busy") {
-      const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
-      js.innerHTML = `<div class="njob" aria-live="polite"><p><span class="spin"></span><span>${esc(st.msg || "Avaliando…")}</span></p>
-        <div class="prog" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
-        <button type="button" class="btn sm" data-act="par-cancel">${ic("close", "sm")}Parar</button></div>`;
+      js.innerHTML = loteAndando(st, "Avaliando…", "par-cancel");
       return;
     }
     js.innerHTML = st && st.stage === "error" ? `<p class="formerr njob">${esc(st.msg)}</p>` : "";
@@ -5203,9 +5207,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       cls: "modal", label: "Parecer da IA",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("star", "Parecer da IA")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div data-slot="par" aria-live="polite"></div></div>
-        <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Avaliar de novo</button>
-          <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
-          <button type="button" class="btn primary" data-item>${ic("external")}Ver item</button></div></div>`,
+        ${pePesq()}</div>`,
       onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/parecer/${job}`).catch(() => {}); job = null; },
     });
     const dlg = entry.dlg, slot = $('[data-slot="par"]', dlg), again = $("[data-again]", dlg), apagar = $("[data-apagar]", dlg);
@@ -5258,7 +5260,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return true;
   }
   async function dismissPar(it) {
-    const ok = await confirmBox({ title: "Apagar o parecer?", body: "Dá para avaliar de novo quando quiser.", ok: "Apagar", danger: true });
+    const ok = await confirmBox({ title: "Apagar o parecer?", body: "Dá para buscar de novo quando quiser.", ok: "Apagar", danger: true });
     if (!ok) return false;
     try { await API.del(`api/parecer?item=${encodeURIComponent(it.id)}`); }
     catch (e) { fail(e); return false; }
@@ -5309,10 +5311,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!js) return;
     for (const b of $$('#view [data-act="merc-faltam"], #view [data-act="merc-todos"]')) b.disabled = !!(st && st.stage === "busy");
     if (st && st.stage === "busy") {
-      const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
-      js.innerHTML = `<div class="njob" aria-live="polite"><p><span class="spin"></span><span>${esc(st.msg || "Pesquisando…")}</span></p>
-        <div class="prog" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
-        <button type="button" class="btn sm" data-act="merc-cancel">${ic("close", "sm")}Parar</button></div>`;
+      js.innerHTML = loteAndando(st, "Pesquisando…", "merc-cancel");
       return;
     }
     js.innerHTML = st && st.stage === "error" ? `<p class="formerr njob">${esc(st.msg)}</p>` : "";
@@ -5358,9 +5357,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       cls: "modal", label: "Preço de mercado",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("wallet", "Preço de mercado")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div data-slot="merc" aria-live="polite"></div></div>
-        <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Pesquisar de novo</button>
-          <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
-          <button type="button" class="btn primary" data-item>${ic("external")}Ver item</button></div></div>`,
+        ${pePesq()}</div>`,
       onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/mercado/${job}`).catch(() => {}); job = null; },
     });
     const dlg = entry.dlg, slot = $('[data-slot="merc"]', dlg), again = $("[data-again]", dlg), apagar = $("[data-apagar]", dlg);
@@ -5411,7 +5408,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     API.get(`api/mercado?item=${encodeURIComponent(it.id)}`).then((r) => { if (my0 === gen) { if (r && r.preco_medio) pintar(r); else start(); } }).catch(() => { if (my0 === gen) start(); });
   }
   async function dismissMerc(it) {
-    const ok = await confirmBox({ title: "Apagar o preço de mercado?", body: "Dá para pesquisar de novo quando quiser.", ok: "Apagar", danger: true });
+    const ok = await confirmBox({ title: "Apagar o preço de mercado?", body: "Dá para buscar de novo quando quiser.", ok: "Apagar", danger: true });
     if (!ok) return false;
     try { await API.del(`api/mercado?item=${encodeURIComponent(it.id)}`); }
     catch (e) { fail(e); return false; }
@@ -5479,12 +5476,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const slots = $$('#view [data-slot="man-job"]');
     for (const b of $$('#view [data-act="man-faltam"], #view [data-act="man-todos"]')) b.disabled = !!(st && st.stage === "busy");
     let html = st && st.stage === "error" ? `<p class="formerr njob">${esc(st.msg)}</p>` : "";
-    if (st && st.stage === "busy") {
-      const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
-      html = `<div class="njob" aria-live="polite"><p><span class="spin"></span><span>${esc(st.msg || "Buscando…")}</span></p>
-        <div class="prog" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
-        <button type="button" class="btn sm" data-act="man-cancel">${ic("close", "sm")}Parar</button></div>`;
-    }
+    if (st && st.stage === "busy") html = loteAndando(st, "Buscando…", "man-cancel");
     for (const js of slots) js.innerHTML = html;
   }
   async function startManLote(itens) {
@@ -5529,9 +5521,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       cls: "modal", label: "Manual e recall",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("book", "Manual e recall")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div class="iman" data-slot="man" aria-live="polite"></div></div>
-        <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Buscar de novo</button>
-          <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
-          <button type="button" class="btn primary" data-item>${ic("external")}Ver item</button></div></div>`,
+        ${pePesq()}</div>`,
       onClose: () => { gen++; },
     });
     const dlg = entry.dlg, slot = $('[data-slot="man"]', dlg), again = $("[data-again]", dlg), apagar = $("[data-apagar]", dlg);
@@ -5578,7 +5568,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // 1.64.0: Limpar todas, só as dos equipamentos ou só as dos apps do celular
   async function clearNews(so = "") {
     const de = { itens: " dos equipamentos", apps: " dos apps" }[so] || "";
-    const ok = await confirmBox({ title: `Limpar as novidades${de}?`, body: so === "apps" ? "Os apps que você acompanha continuam." : "O inventário não muda.", ok: "Limpar", danger: true });
+    const ok = await confirmBox({ title: `Apagar as novidades${de}?`, body: so === "apps" ? "Os apps que você acompanha continuam." : "O inventário não muda.", ok: "Apagar", danger: true });
     if (!ok) return;
     try {
       poeNews(await API.del(so ? `api/news?so=${so}` : "api/news"));
@@ -5587,7 +5577,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       renderNews();
       if (!corre) renderNewsJob(null);
       paintAppsDet();
-      toast(`Novidades${de} limpas.`);
+      toast(`Novidades${de} apagadas.`);
     } catch (e) { fail(e); }
   }
   async function cancelNewsAll() {
@@ -6130,7 +6120,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <p class="help">A IA confere as novidades deste app junto com as dos outros.</p></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
+        <div class="dlg-f"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
     });
     const form = $("[data-pn]", entry.dlg), err = $("[data-err]", entry.dlg);
     setTimeout(() => form.nome.focus(), 50); // 1.215.0
@@ -6173,7 +6163,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <div class="field"><label for="an-name">Nome</label><textarea id="an-name" class="input grow" rows="1" name="nome" maxlength="60" placeholder="${esc(a.nome)}" autocomplete="off">${esc(a.nome)}</textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}Salvar</button></div></div>`,
+        <div class="dlg-f"><button class="btn primary" data-ok>${ic("check")}Salvar</button></div></div>`,
     });
     const form = $("[data-an]", entry.dlg), err = $("[data-err]", entry.dlg);
     setTimeout(() => { form.nome.focus(); form.nome.select(); }, 50);
@@ -6202,14 +6192,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // Encontrar apps com IA (1.59.0): prints da lista de apps do celular ou os nomes colados; a IA lê, a pessoa marca quais
   // entram em Apps detectados (acompanhados). Só com a IA ligada.
-  const encontrarBtn = () => (aiOn() ? `<button type="button" class="btn block app-det-ia" data-act="apps-ia">${ic("spark")}Encontrar apps com IA</button>` : "");
+  const encontrarBtn = () => (aiOn() ? `<button type="button" class="btn block app-det-ia" data-act="apps-ia">${ic("spark")}Encontrar com IA</button>` : "");
   function openAppsFinder(pc = false) {
     const F = { fotos: [], texto: "", step: "entrada", lidos: [], erro: "", lendo: false };
     const rota = pc ? "api/news/pc" : "api/news/apps";
     const entry = openDialog({
-      cls: "modal", label: "Encontrar apps com IA",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", `Encontrar apps com IA`)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b" data-slot="af"></div><div class="dlg-f" data-slot="af-f"></div></div>`,
+      cls: "modal", label: "Encontrar com IA",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", "Encontrar com IA")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b"><p class="news-of">Apps do ${pc ? "computador" : "celular"}</p><div data-slot="af"></div></div><div class="dlg-f" data-slot="af-f"></div></div>`,
     });
     const dlg = entry.dlg, body = $('[data-slot="af"]', dlg), foot = $('[data-slot="af-f"]', dlg);
     const pode = () => F.fotos.length > 0 || F.texto.trim().length > 0;
@@ -6224,7 +6214,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         body.innerHTML = F.lidos.length ? `<ul class="apps-achados">${F.lidos.map((x, i) => `<li><label class="check${x.ja ? " ja" : ""}"><span class="nfce-ck"><input type="checkbox" class="nfce-chk" data-af="${i}"${x.on ? " checked" : ""}${x.ja ? " disabled" : ""}><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span>
             <span><b>${esc(x.nome)}</b>${x.ja ? `<small>${pc ? "já está na lista" : "já está em Apps detectados"}</small>` : x.sistema ? "<small>do sistema</small>" : ""}</span></label></li>`).join("")}</ul>`
           : `<p class="muted">A IA não achou apps.</p>`;
-        foot.innerHTML = `<button type="button" class="btn" data-af-act="voltar">${ic("back")}Voltar</button><span class="grow"></span>
+        foot.innerHTML = `<button type="button" class="btn" data-af-act="voltar">${ic("back")}Voltar</button>
           <button type="button" class="btn primary" data-af-act="add"${n ? "" : " disabled"}>${ic("plus")}${n === 1 ? "Adicionar 1 app" : n ? `Adicionar ${n} apps` : "Adicionar"}</button>`;
         return;
       }
@@ -6233,7 +6223,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <button type="button" class="btn block" data-af-act="fotos"${F.fotos.length >= 6 ? " disabled" : ""}>${ic("image")}Escolher fotos</button>
           <div class="field"><label for="af-txt">${oti("chat")}Colar mensagem</label><textarea id="af-txt" class="input grow" rows="2" data-af-in maxlength="4000" placeholder="${pc ? "Ex.: Editor Fácil, Planilha Lua" : "Ex.: Banco Lua, Mapa Fácil"}">${esc(F.texto)}</textarea></div>
           ${F.erro ? `<p class="formerr">${esc(F.erro)}</p>` : ""}</div>`;
-      foot.classList.add("so-salvar");
       foot.innerHTML = `<button type="button" class="btn primary" data-af-act="ler"${pode() ? "" : " disabled"}>${ic("spark")}Ler com IA</button>`;
     }
     async function addFiles(files) {
@@ -6468,22 +6457,22 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const tipoBtns = () => [["", "tag", "Itens"], ["consumiveis", "drop", "Consumíveis"]].map(([k, i, t]) =>
       `<button type="button" data-cn-tipo="${k}" aria-pressed="${(k === "consumiveis") === cons}">${ic(i, "sm")}<span>${t}</span></button>`).join("");
     const entry = openDialog({
-      cls: "modal narrow", label: id ? "Categoria" : "Nova categoria",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", id ? "Categoria" : "Nova categoria")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+      cls: "modal narrow", label: id ? "Editar categoria" : "Nova categoria",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", id ? "Editar categoria" : "Nova categoria")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-cn><div class="dobrar-linha dt-janela"><button type="button" class="dobrar-tudo" data-cabecas=".field.dobravel > [aria-expanded]" data-escopo="^.dlg-b" data-min="1" tabindex="-1" hidden></button></div><div class="form">
-          <div class="field"><label for="cn-name">Nome</label><textarea id="cn-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60" placeholder="${cons ? "Ex.: Piscina" : "Ex.: Ferramentas"}" autocomplete="off"${fixa ? " disabled" : ""}>${esc(old)}</textarea>
-            ${fixa ? `<p class="help">As novidades e os recursos usam esta categoria: o nome não muda.</p>` : ""}</div>
+          ${fixa ? `<div><p class="news-of">${esc(old)}</p><p class="help">As novidades e os recursos usam esta categoria: o nome não muda.</p></div>`
+            : `<div class="field"><label for="cn-name">Nome</label><textarea id="cn-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60" placeholder="${cons ? "Ex.: Piscina" : "Ex.: Ferramentas"}" autocomplete="off">${esc(old)}</textarea></div>`}
           ${escolhe ? `<div class="field"><span class="lbl" id="cn-tipo-l">Tipo</span><div class="seg cn-tipo" role="group" aria-labelledby="cn-tipo-l">${tipoBtns()}</div></div>` : ""}
           ${campoCor("cn-cor", cor0)}
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f ${id && !fixa && !outros ? "pe-apagar" : id ? "so-salvar" : "dois-pe"}">${id && !fixa && !outros ? `<button class="btn danger so-ic" data-del aria-label="Apagar" title="Apagar">${ic("trash")}</button>` : ""}${id ? "" : `<button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button>`}<button class="btn primary" data-ok>${ic(id ? "check" : "plus")}${id ? "Salvar" : "Adicionar"}</button></div></div>`,
+        <div class="dlg-f">${id && !fixa && !outros ? `<button class="btn danger so-ic" data-del aria-label="Apagar" title="Apagar">${ic("trash")}</button>` : ""}${id ? "" : `<button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button>`}<button class="btn primary" data-ok>${ic(id ? "check" : "plus")}${id ? "Salvar" : "Adicionar"}</button></div></div>`,
     });
     const form = $("[data-cn]", entry.dlg), err = $("[data-err]", entry.dlg);
     if (!fixa) setTimeout(() => { form.name.focus(); if (!id) form.name.select(); }, 50);
     // 1.179.0 (o dono: "Cadê os adicionar e abrir outra?"): na nova, o outro grava e deixa a janela limpa, com a próxima cor livre
     const go = async (outro = false) => {
-      const name = form.name.value.trim(), cor = (form.querySelector("input[name=cor]:checked") || {}).value || cor0;
+      const name = fixa ? old : form.name.value.trim(), cor = (form.querySelector("input[name=cor]:checked") || {}).value || cor0;
       if (!name) { err.hidden = false; err.textContent = "Dê um nome à categoria."; recusar(form.name); return; }
       if (id && name === old && cor === cor0) { requestClose(entry, { force: true }); return; }
       try {
@@ -7074,7 +7063,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("images", `Fotos de ${esc(r?.name || "cômodo")}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
           <div class="dlg-b">${photos.length ? `<div class="pick">${photos.map((p, k) => `<label><span class="nfce-ck"><input type="checkbox" class="nfce-chk" value="${esc(p.file)}" aria-label="${esc(p.label || `Foto ${k + 1}`)}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span><img src="${esc(src(p.file))}" alt="" width="72" height="72" loading="lazy" decoding="async">${p.label ? `<span>${esc(p.label)}</span>` : ""}</label>`).join("")}</div>`
             : `<p class="muted" style="margin:0">Este cômodo ainda não tem outras fotos.</p>`}</div>
-          <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}<span>Usar fotos</span></button></div></div>`,
+          <div class="dlg-f"><button class="btn primary" data-ok disabled>${ic("check")}<span>Usar fotos</span></button></div></div>`,
         onClose: () => resolve(chosen),
       });
       const okBtn = $("[data-ok]", entry.dlg);
@@ -7163,7 +7152,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <input id="wq" class="input" type="search" name="q" value="${esc(name)}" maxlength="200" autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="Procurar foto na internet"></label>
             <button type="submit" class="btn" data-go>${ic("search")}<span class="lbl">Buscar</span></button></form>
             <div data-slot="web" aria-live="polite"></div></div>
-          <div class="dlg-f so-salvar">
+          <div class="dlg-f">
             <button type="button" class="btn primary" data-ok disabled>${ic("check")}<span>Usar foto</span></button></div></div>`,
         onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/web-photos/${job}`).catch(() => {}); resolve(got); },
       });
@@ -7275,6 +7264,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const buscaOn = () => aiOn() && !!S.busca && S.busca.modo !== "desligado";
   const manualOn = (it) => buscaOn() && !isCons(it.room);
   const IMAN = { id: null, st: null, gen: 0 };
+  // as fontes de uma pesquisa da IA, sempre assim: uma lista, no fim da resposta (cada uma {url, titulo ou site})
+  const fontesHtml = (fs) => (fs && fs.length ? `<p class="man-fontes-h">${fs.length === 1 ? "Fonte" : "Fontes"}</p><ul class="man-fontes">${fs.map((f) => `<li>${linkFora(f.url, f.titulo || f.site)}</li>`).join("")}</ul>` : "");
   const linkFora = (url, txt, icone = "") => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icone ? ic(icone, "sm") : ""}${esc(txt || siteOf(url))}</a>`;
   function itemManualHtml(it) {
     const head = `<h3 class="inews-h">${ic("book")}Manual e recall</h3>`;
@@ -7299,7 +7290,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${man ? `<div class="man-link">${linkFora(man.url, man.titulo, "file")}${guardado ? `<span class="pill">Guardado na ficha</span>`
         : `<button type="button" class="btn sm" data-act="item-manual-guardar" data-id="${esc(it.id)}">${ic("check", "sm")}Guardar o link do manual</button>`}</div>`
         : `<p class="muted">Nenhum manual oficial apareceu na busca.</p>`}
-      ${(r.fontes || []).length ? `<p class="man-fontes-h">Fontes</p><ul class="man-fontes">${r.fontes.map((f) => `<li>${linkFora(f.url, f.titulo)}</li>`).join("")}</ul>` : ""}
+      ${fontesHtml(r.fontes)}
       <p class="muted news-foot">${st.ia === "correria.claude" ? "Pelo Claude com a busca na web" : "Pelo Gemini com a busca do Google"}, ${esc(whenShort(st.em))}${st.cache ? " (guardado)" : ""}.</p>`;
   }
   function paintItemManual() {
@@ -7352,11 +7343,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const head = `<h3 class="inews-h">${ic("sliders")}Recursos</h3>`;
     if (!st) return `${head}<p class="muted">Funções, modos e conexões deste modelo.</p>${btn("spark", "Ver recursos")}`;
     if (st.busy) return `${head}<div class="wbusy"><span class="spin"></span><p><b>Procurando os recursos…</b><span>Pode levar até um minuto.</span></p></div>`;
-    if (st.error) return `${head}<p class="formerr">${esc(st.error)}</p>${btn("refresh", "Ver de novo")}`;
+    if (st.error) return `${head}<p class="formerr">${esc(st.error)}</p>${btn("refresh", "Buscar de novo")}`;
     const r = st.r || {};
     const list = (r.recursos || []).map((x) => `<li><b>${esc(x.nome)}</b>${x.detalhe ? `<span>${esc(x.detalhe)}</span>` : ""}</li>`).join("");
-    const src = r.fonte ? `<p class="rec-src">Fonte: <a href="${esc(r.fonte)}" target="_blank" rel="noopener">${esc(r.site || r.fonte)}</a></p>` : "";
-    return `${head}<ul class="rec-list">${list}</ul>${src}<div class="inews-acts">${btn("refresh", "Ver de novo")}<button type="button" class="btn danger" data-act="item-rec-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button></div>`;
+    return `${head}<ul class="rec-list">${list}</ul>${fontesHtml(r.fonte ? [{ url: r.fonte, site: r.site }] : [])}<div class="inews-acts">${btn("refresh", "Buscar de novo")}<button type="button" class="btn danger" data-act="item-rec-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button></div>`;
   }
   function paintItemRec() {
     const slot = sheet && sheet.itemId === IREC.id && $('[data-slot="item-rec"]', sheet.dlg);
@@ -7410,20 +7400,19 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const head = `<h3 class="inews-h">${ic("star")}Parecer da IA</h3>`;
     if (!st) return `${head}<p class="muted">Qualidade, pontos fortes e fracos, dicas e outras opções, pelas avaliações na internet.</p>${btn("spark", "Avaliar com IA")}`;
     if (st.busy) return `${head}<div class="wbusy"><span class="spin"></span><p><b>Avaliando…</b><span>Pode levar até um minuto.</span></p></div>`;
-    if (st.error) return `${head}<p class="formerr">${esc(st.error)}</p>${btn("refresh", "Avaliar de novo")}`;
-    return `${head}${parBody(st.p || {})}<div class="inews-acts">${btn("refresh", "Avaliar de novo")}<button type="button" class="btn danger" data-act="item-par-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button></div>`;
+    if (st.error) return `${head}<p class="formerr">${esc(st.error)}</p>${btn("refresh", "Buscar de novo")}`;
+    return `${head}${parBody(st.p || {})}<div class="inews-acts">${btn("refresh", "Buscar de novo")}<button type="button" class="btn danger" data-act="item-par-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button></div>`;
   }
   // o parecer (na ficha e na janela das Pesquisas da IA): a nota, o resumo, o preço, os pontos fortes e fracos, as dicas e as fontes
   function parBody(p) {
     const lista = (icon, titulo, xs) => xs && xs.length ? `<div class="par-bloco"><b>${ic(icon, "sm")}${titulo}</b><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
     const alts = (p.alternativas || []).length ? `<div class="par-bloco"><b>${ic("layers", "sm")}Outras opções</b><ul>${p.alternativas.map((a) => `<li><span class="par-alt">${esc(a.nome)}</span>${a.porque ? ` · ${esc(a.porque)}` : ""}</li>`).join("")}</ul></div>` : "";
-    const fontes = (p.fontes || []).length ? `<p class="rec-src">Fontes: ${p.fontes.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener" tabindex="-1">${esc(f.site || f.url)}</a>`).join(", ")}</p>` : "";
     return `<div class="par">
         ${p.nota ? estrelas(p.nota) : ""}
         ${p.resumo ? `<p class="par-resumo">${esc(p.resumo)}</p>` : ""}
         ${p.preco ? `<p class="par-preco">${ic("receipt", "sm")}<span>Preço hoje: <b>${esc(p.preco)}</b></span></p>` : ""}
-        ${lista("check", "Pontos fortes", p.fortes)}${lista("alert", "Pontos fracos", p.fracos)}${lista("info", "Dicas", p.dicas)}${alts}${fontes}
-        ${p.at ? `<p class="par-em">Avaliado em ${esc(dataCurta(p.at.slice(0, 10)))}</p>` : ""}</div>`;
+        ${lista("check", "Pontos fortes", p.fortes)}${lista("alert", "Pontos fracos", p.fracos)}${lista("info", "Dicas", p.dicas)}${alts}
+        ${p.at ? `<p class="par-em">Avaliado em ${esc(dataCurta(p.at.slice(0, 10)))}</p>` : ""}${fontesHtml(p.fontes)}</div>`;
   }
   function paintItemPar() {
     const slot = sheet && sheet.itemId === IPAR.id && $('[data-slot="item-par"]', sheet.dlg);
@@ -7510,7 +7499,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   function mercBody(m, it) {
     const cur = (it && D.itemById.get(it.id)) || it;
-    const fontes = (m.fontes || []).length ? `<p class="rec-src">Fontes: ${m.fontes.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener" tabindex="-1">${esc(f.site || f.url)}</a>`).join(", ")}</p>` : "";
     const faixa = m.preco_min && m.preco_max ? `<p class="par-preco">${ic("tag", "sm")}<span>Faixa encontrada: <b>${esc(money(m.preco_min))} a ${esc(money(m.preco_max))}</b></span></p>` : "";
     const valPadrao = m.preco_medio ? (+m.preco_medio).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
     const usar = cur && m.preco_medio
@@ -7519,20 +7507,19 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <button type="button" class="btn merc-usar-btn" data-act="merc-usar" data-id="${esc(cur.id)}" data-v="${esc(String(m.preco_medio))}">${ic("check", "sm")}Usar este valor</button>
         </div>` : "";
     return `<div class="par">
-      ${m.preco_medio ? `<div class="merc-val"><b>${esc(money(m.preco_medio))}</b><span>média de venda usado no Brasil</span></div>` : ""}
+      ${m.preco_medio ? `<div class="merc-val"><b>${esc(money(m.preco_medio))}</b><span>preço médio de um usado no Brasil</span></div>` : ""}
       ${faixa}${usar}
       ${m.resumo ? `<p class="par-resumo">${esc(m.resumo)}</p>` : ""}
-      ${fontes}
-      ${m.at ? `<p class="par-em">Pesquisado em ${esc(dataCurta(m.at.slice(0, 10)))}</p>` : ""}</div>`;
+      ${m.at ? `<p class="par-em">Pesquisado em ${esc(dataCurta(m.at.slice(0, 10)))}</p>` : ""}${fontesHtml(m.fontes)}</div>`;
   }
   function itemMercHtml(it) {
     const st = IMERC.id === it.id ? IMERC.st : null;
     const btn = (icon, label) => `<button type="button" class="btn" data-act="item-merc" data-id="${esc(it.id)}">${ic(icon)}${label}</button>`;
     const head = `<h3 class="inews-h">${ic("wallet")}Preço de mercado</h3>`;
-    if (!st) return `${head}<p class="muted">Preço médio de venda de usados no Brasil, pesquisado pela IA.</p>${btn("spark", "Pesquisar preço de usado")}`;
+    if (!st) return `${head}<p class="muted">Preço médio de venda de usados no Brasil, pesquisado pela IA.</p>${btn("spark", "Buscar preço de mercado")}`;
     if (st.busy) return `${head}<div class="wbusy"><span class="spin"></span><p><b>Pesquisando preço de mercado…</b><span>Pode levar até um minuto.</span></p></div>`;
-    if (st.error) return `${head}<p class="formerr">${esc(st.error)}</p>${btn("refresh", "Pesquisar de novo")}`;
-    return `${head}${mercBody(st.m || {}, it)}<div class="inews-acts">${btn("refresh", "Pesquisar de novo")}<button type="button" class="btn danger" data-act="item-merc-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button></div>`;
+    if (st.error) return `${head}<p class="formerr">${esc(st.error)}</p>${btn("refresh", "Buscar de novo")}`;
+    return `${head}${mercBody(st.m || {}, it)}<div class="inews-acts">${btn("refresh", "Buscar de novo")}<button type="button" class="btn danger" data-act="item-merc-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button></div>`;
   }
   function paintItemMerc() {
     const slot = sheet && sheet.itemId === IMERC.id && $('[data-slot="item-merc"]', sheet.dlg);
@@ -7667,9 +7654,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       cls: "modal", label: "Novidades",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", `Novidades`)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(it.name)}</p><div data-slot="news" aria-live="polite"></div></div>
-        <div class="dlg-f news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Buscar de novo</button>
-          <button type="button" class="btn danger" data-apagar hidden>${ic("trash")}Apagar</button><span class="grow"></span>
-          <button type="button" class="btn primary" data-item>${ic("external")}Ver item</button></div></div>`,
+        ${pePesq()}</div>`,
       onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/news/${job}`).catch(() => {}); job = null; },
     });
     const dlg = entry.dlg, slot = $('[data-slot="news"]', dlg), again = $("[data-again]", dlg), apagar = $("[data-apagar]", dlg);
@@ -7733,16 +7718,15 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       cls: "modal", label: "Novidades",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("spark", `Novidades`)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p class="news-of">${esc(a.nome)}</p><div data-slot="news" aria-live="polite"></div></div>
-        <div class="dlg-f app-news-f"><button type="button" class="btn" data-again hidden>${ic("refresh")}Buscar de novo</button><span class="grow"></span>
-          <button type="button" class="btn" data-fora hidden>${ic("archive")}Deixar de fora</button><button type="button" class="btn primary" data-dentro hidden>${ic("plus")}Acompanhar</button></div></div>`,
+        ${pePesq(`<button type="button" class="btn" data-fora hidden>${ic("archive")}Deixar de fora</button><button type="button" class="btn primary" data-dentro hidden>${ic("plus")}Acompanhar</button>`)}</div>`,
       onClose: () => { gen++; clearTimeout(timer); if (job) API.del(`api/news/${job}`).catch(() => {}); job = null; },
     });
-    const dlg = entry.dlg, slot = $('[data-slot="news"]', dlg), again = $("[data-again]", dlg), fora = $("[data-fora]", dlg), dentro = $("[data-dentro]", dlg);
-    const show = (html, done) => { slot.innerHTML = html; again.hidden = !done; fora.hidden = !done || !!a.pc; dentro.hidden = true; };
+    const dlg = entry.dlg, slot = $('[data-slot="news"]', dlg), again = $("[data-again]", dlg), apagar = $("[data-apagar]", dlg), fora = $("[data-fora]", dlg), dentro = $("[data-dentro]", dlg);
+    const show = (html, done, n = 0) => { slot.innerHTML = html; again.hidden = !done; apagar.hidden = !(done && n); fora.hidden = !done || !!a.pc; dentro.hidden = true; };
     const error = (m) => show(`<p class="formerr">${esc(m)}</p>`, true);
     // 1.70.0: Apagar as novidades do app (como as de um equipamento): não voltam nas próximas conferências
     const render = (r) => {
-      show(newsListHtml(r, { name: a.nome }) + (newsCount(r) ? `<div class="app-news-del"><button type="button" class="btn block danger" data-apagar-app>${ic("trash")}Apagar</button></div>` : ""), true);
+      show(newsListHtml(r, { name: a.nome }), true, newsCount(r));
       seenNews({ pacote: a.pacote }, r);
     };
     async function dismissApp() {
@@ -7797,7 +7781,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     dlg.addEventListener("click", (e) => {
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
       if (e.target.closest("[data-again]")) start();
-      if (e.target.closest("[data-apagar-app]")) dismissApp();
+      if (e.target.closest("[data-apagar]")) dismissApp();
       if (e.target.closest("[data-fora]")) choose(false);
       if (e.target.closest("[data-dentro]")) choose(true);
     });
@@ -8313,7 +8297,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
 </div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro disabled>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok disabled>${ic("plus")}Adicionar</button></div></div>`,
+        <div class="dlg-f"><button type="button" class="btn outro" data-outro disabled>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok disabled>${ic("plus")}Adicionar</button></div></div>`,
     });
     // 1.179.1 (o dono: "Já falei 200x que vale pra tudo"): o Adicionar e abrir outro também aqui
     const form = $("[data-tn]", entry.dlg), err = $("[data-err]", entry.dlg), ok = $("[data-ok]", entry.dlg), outroBt = $("[data-outro]", entry.dlg);
@@ -8380,8 +8364,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function itemSheetHtml(it) {
     const room = D.roomById.get(it.room) || { id: it.room, code: "?", name: it.room };
     const n = qtyNum(it.qty);
-    const lbl = (icon, text) => `${ic(icon)}<span class="lbl">${text}</span>`;
-    return `<div class="dlg">
+      return `<div class="dlg">
       <div class="dlg-h"><span class="mt">${esc(tagOf(it))}</span><h2 class="sr">${esc(it.name)}</h2><span style="flex:1"></span>
         ${/* 1.138.0 (o dono: "tirar a opção de conversa lá de cima"): sem o Conversar no alto da janela do item */ ""}
         <button type="button" class="btn ghost icon" data-act="sheet-close" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
@@ -8400,7 +8383,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ${it.flag ? `<p class="inote">${ic("info")}<span>${esc(it.flag)}</span></p>` : ""}
         <dl class="props">
           <dt>${room.kind ? "Onde" : "Cômodo"}</dt><dd><a tabindex="-1" href="${room.kind === "bens" ? "#/bens" : room.kind === "consumiveis" ? "#/consumiveis" : `#/c/${encodeURIComponent(room.id)}`}"><span class="mt soft">${esc(room.code)}</span><span class="rnm">${esc(room.name)}</span></a></dd>
-          ${zonesOn() && room.kind !== "consumiveis" ? `<dt>Zona</dt><dd>${esc(it.zone || "Sem zona")}</dd>` : ""}
+          ${zonesOn() && it.zone && room.kind !== "consumiveis" ? `<dt>Zona</dt><dd>${esc(it.zone)}</dd>` : ""}
           ${room.kind === "consumiveis"
             ? `<dt>Categoria</dt><dd><a tabindex="-1" href="#/buscar?tipo=consumiveis&amp;cat=${esc(CCAT[it.cat] ? it.cat : "c-outros")}"><span class="rnm">${esc(CCAT[it.cat] || "Outros")}</span></a></dd>
           ${consComodoOn() ? `<dt>Usado em</dt><dd data-slot="usado-em">${usadoEm(it).length ? usadoEm(it).map((r) => `<a tabindex="-1" href="#/c/${encodeURIComponent(r.id)}"><span class="rnm">${esc(r.name)}</span></a>`).join(", ") : "Nenhum cômodo"}</dd>` : ""}
@@ -8440,9 +8423,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         ${newsOn() && it.cat === "eletronicos" ? `<div class="inews" data-slot="item-news" aria-live="polite">${itemNewsHtml(it)}</div>` : ""}
       </div>
       <div class="dlg-f">
-        <span class="grow"></span>
-        <button type="button" class="btn" data-act="item-move" data-id="${esc(it.id)}" aria-label="Mover">${lbl("move", "Mover")}</button>
-        <button type="button" class="btn" data-act="item-dup" data-id="${esc(it.id)}" aria-label="Duplicar">${lbl("copy", "Duplicar")}</button>
+        <button type="button" class="btn" data-act="item-move" data-id="${esc(it.id)}">${ic("move")}Mover</button>
+        <button type="button" class="btn" data-act="item-dup" data-id="${esc(it.id)}">${ic("copy")}Duplicar</button>
         <button type="button" class="btn primary" data-act="item-edit" data-id="${esc(it.id)}">${ic("edit")}Editar</button>
       </div></div>`;
   }
@@ -8459,17 +8441,18 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       cls: "modal", label: "Identificar com IA",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("scan", "Identificar com IA")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b">
-          <div class="id-refino">
-            <input type="text" class="input" data-id-hint maxlength="400" autocomplete="off" placeholder="Pergunta ou dica, ex.: qual modelo é esse?" aria-label="Pergunta ou dica para a IA">
+          <div class="field"><label for="id-dica">${oti("spark")}Dica para a IA</label><div class="id-refino">
+            <input type="text" id="id-dica" class="input" data-id-hint maxlength="400" autocomplete="off" placeholder="Ex.: qual modelo é esse?">
             <button type="button" class="btn" data-id-again>${ic("refresh")}Identificar</button>
-          </div>
+          </div></div>
           <div data-slot="id-body" aria-live="polite"></div>
           <div class="formerr" data-id-err hidden></div>
         </div>
-        <div class="dlg-f so-salvar"><button type="button" class="btn primary" data-id-save disabled>${ic("check")}Atualizar item</button></div></div>`,
+        <div class="dlg-f"><button type="button" class="btn primary" data-id-save disabled>${ic("check")}Salvar</button></div></div>`,
       onClose: () => { gen++; },
     });
     const dlg = entry.dlg, slot = $('[data-slot="id-body"]', dlg), err = $("[data-id-err]", dlg);
+    ligarEscolhas(slot);
     const hintIn = $("[data-id-hint]", dlg), againBtn = $("[data-id-again]", dlg), saveBtn = $("[data-id-save]", dlg);
     const catOpts = (sel) => {
       const list = cons ? CCATS : bem ? [["imoveis", "Imóvel"], ["veiculos", "Veículo"], ["outros", "Outro"]] : catsCasa(sel);
@@ -8492,10 +8475,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <div class="field"><label for="id-model">${oti("tag")}Modelo</label><input id="id-model" class="input" name="model" maxlength="60" autocomplete="off" value="${esc(r.model || it.model || "")}" placeholder="Ex.: SF100"></div>
           </div>`}
           <div class="field"><label for="id-details">${oti("report")}${cons ? "O que é e para que serve" : "Detalhes atualizados"}</label><textarea id="id-details" class="textarea" rows="5" name="details" maxlength="4000">${esc(r.details || it.details || "")}</textarea></div>
-          <div class="field"><label for="id-cat">${oti("grid")}${bem ? "Tipo" : "Categoria"}</label><select id="id-cat" class="select" name="cat">${catOpts(r.cat || it.cat)}</select></div>
+          ${bem ? campoEscolha("id-cat", "cat", `${oti("grid")}Tipo`, catOpts(r.cat || it.cat), "seg tipo") : campoEscolha("id-cat", "cat", `${oti("grid")}Categoria`, catOpts(r.cat || it.cat))}
           ${campoOpcoes(showVal ? `<label class="id-opt"><span><b>Atualizar valor estimado</b><small>Sugerido: ${money(r.value)}${+it.value > 0 ? ` · atual: ${money(it.value)}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" switch name="useVal"${useValDefault ? " checked" : ""}><span class="track"></span></span></label>` : "",
           showDur ? `<label class="id-opt"><span><b>Atualizar duração estimada</b><small>Sugerida: ${esc(durText(r.dur))}${durNum(it.dur) ? ` · atual: ${esc(durText(it.dur))}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" switch name="useDur"${useDurDefault ? " checked" : ""}><span class="track"></span></span></label>` : "")}
         </form>`;
+      pintaEscolhas($("[data-id-form]", slot));
       iconesCampos(slot); dobrarCampos(dlg); // 1.215.0: os campos chegam depois de a janela abrir: fecham pelo título, menos o nome
       saveBtn.disabled = false;
     };
@@ -8604,6 +8588,38 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     } catch (e) { fail(e); }
   }
 
+  // 1.97.0 (o dono: "faz as opções de cômodo e categoria igual os outros apps, direto na tela"): o Cômodo e a Categoria de uma
+  // janela são um botão por opção, em duas colunas. A caixa de seleção continua no formulário (quem guarda o valor é ela), fora
+  // da vista. 1.216.0: também no Mover e no Identificar com IA.
+  const campoEscolha = (id, name, rot, ops, grade = "pick-grid") => `<div class="field"><span class="lbl" id="${id}-l">${rot}</span><select id="${id}" class="select fora" name="${name}" tabindex="-1" aria-hidden="true" aria-labelledby="${id}-l">${ops}</select><div class="${grade}" id="${id}-g" role="group" aria-labelledby="${id}-l"></div></div>`;
+  const escolhas = (sel, qual) => [...sel.options].filter((o) => o.value).map((o) => {
+    const area = o.value === BENS_NEW || (D.bens && o.value === D.bens.id) ? "gem" : o.value === CONS_NEW || (D.cons && o.value === D.cons.id) ? "drop" : "";
+    // 1.209.0: o cômodo também, com a cor dele (corRoom); a área Bens e a Consumíveis, com o ícone
+    const cor = qual === "cat" ? corCat(o.value) : area ? "" : corRoom(o.value), icone = cor ? "" : area || "rooms";
+    const on = o.value === sel.value;
+    // 1.206.0 (o dono: "em alguns apps mesmo com cores, o botão fica sempre na cor do tema"): a categoria marcada no fundo da
+    // cor dela (data-accent no botão dá o --a da categoria), como as listas do ResolvIA; o resto da tela, na cor do app
+    const acc = icone ? "" : ` data-accent="${esc(cor)}"`;
+    return `<button type="button" class="pk${on ? " on" : ""}${icone ? "" : " pk-acc"}" data-escolha="${qual}" data-v="${esc(o.value)}" aria-pressed="${on}"${acc}>${icone ? ic(icone, "sm") : qual === "cat" ? pontoCat(o.value) : pontoRoom(o.value)}<span>${esc(o.textContent)}</span></button>`;
+  }).join("");
+  // o Tipo de um bem: três botões numa fileira, com o ícone de cada um
+  const botaoTipo = (k, on, attr) => `<button type="button" ${attr} data-v="${k}" aria-pressed="${on}">${ic({ imoveis: "home", veiculos: "car" }[k] || "gem", "sm")}${{ imoveis: "Imóvel", veiculos: "Veículo" }[k] || "Outro"}</button>`;
+  const pintaEscolhas = (form) => {
+    for (const q of ["room", "cat"]) {
+      const sel = form[q], g = sel && $(`#${sel.id}-g`, form);
+      if (g) g.innerHTML = g.matches(".tipo") ? [...sel.options].map((o) => botaoTipo(o.value, o.value === sel.value, `data-escolha="${q}"`)).join("") : escolhas(sel, q);
+    }
+  };
+  // o toque num botão muda a caixa de seleção (e avisa, como se ela tivesse mudado); a caixa que muda pinta os botões
+  function ligarEscolhas(raiz) {
+    raiz.addEventListener("click", (e) => {
+      const p = e.target.closest("[data-escolha]");
+      if (!p) return;
+      const sel = p.closest("form")[p.dataset.escolha];
+      if (sel.value !== p.dataset.v) { sel.value = p.dataset.v; for (const ev of ["input", "change"]) sel.dispatchEvent(new Event(ev, { bubbles: true })); }
+    });
+    raiz.addEventListener("change", (e) => { if (e.target.matches("select.fora")) pintaEscolhas(e.target.form); });
+  }
   function moveItem(it) {
     const zones = zonesOn();
     const zonesFor = (rid) => zonesOf(rid).map((z) => `<option value="${esc(z)}">`).join("");
@@ -8612,14 +8628,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("move", `Mover item`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-mv><div class="form">
           <p class="muted" style="margin:0">${esc(it.name)}</p>
-          <div class="field"><label for="mv-room">Para o cômodo</label><select id="mv-room" class="select" name="room">${roomOptions(it.room)}</select>
-            ${zones ? "" : `<p class="help">Em outro cômodo, o item ganha um código novo.</p>`}</div>
-          ${zones ? `<div class="field"><label for="mv-zone">Zona</label><input id="mv-zone" class="input" name="zone" data-sug="mv-zones" value="${esc(it.zone || "")}" autocomplete="off"><datalist id="mv-zones">${zonesFor(it.room)}</datalist>
-            <p class="help">Em outro cômodo, o item ganha um código novo.</p></div>` : ""}
+          ${campoEscolha("mv-room", "room", `${oti("rooms")}Para o cômodo`, roomOptions(it.room))}
+          ${zones ? `<div class="field"><label for="mv-zone">Zona</label><input id="mv-zone" class="input" name="zone" data-sug="mv-zones" value="${esc(it.zone || "")}" autocomplete="off"><datalist id="mv-zones">${zonesFor(it.room)}</datalist></div>` : ""}
+          <p class="help">Em outro cômodo, o item ganha um código novo.</p>
         </div></form>
-        <div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("move")}Mover</button></div></div>`,
+        <div class="dlg-f"><button class="btn primary" data-ok>${ic("move")}Mover</button></div></div>`,
     });
     const form = $("[data-mv]", entry.dlg);
+    ligarEscolhas(form); pintaEscolhas(form); valoresCampos(entry.dlg);
     if (zones) form.room.addEventListener("change", () => { $("#mv-zones", entry.dlg).innerHTML = zonesFor(form.room.value); if (form.room.value !== it.room) form.zone.value = ""; });
     const go = async () => {
       const moved = form.room.value !== it.room;
@@ -8691,7 +8707,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // fica aberta e recebe o adicionado (o janelaAdicionou)
     const outro = !item && !dup;
     const otherCat = BENS_GROUPS.some(([k]) => k && k === F.cat) ? "outros" : F.cat || "outros"; // Outro guarda a categoria de um item que veio de um cômodo
-    const tipoBtns = () => BENS_GROUPS.map(([k, name]) => { const on = (k || "") === bensGroup(F); return `<button type="button" data-ed="tipo" data-v="${k}" aria-pressed="${on}">${ic({ imoveis: "home", veiculos: "car" }[k] || "gem", "sm")}${{ imoveis: "Imóvel", veiculos: "Veículo" }[k] || "Outro"}</button>`; }).join("");
+    const tipoBtns = () => BENS_GROUPS.map(([k]) => botaoTipo(k, (k || "") === bensGroup(F), `data-ed="tipo"`)).join("");
     // 1.82.0: a duração estimada de um consumível: os atalhos (e a de agora, se for outra, como a que veio do CorrerIA)
     // 1.83.0: e a Outra, com o número e a unidade num quadro logo abaixo (a duração que não é um atalho abre nela)
     if (F.durOutra === undefined) F.durOutra = !!durNum(F.dur) && !DURS.some(([k]) => k === durNum(F.dur));
@@ -8707,20 +8723,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         <p class="err" data-err="dur" hidden></p></div>`;
     };
     const durConta = () => { const n = Math.trunc(+String(F.durN ?? "").replace(",", ".")), un = +(F.durU ?? 30); F.dur = n > 0 ? String(n * un) : ""; };
-    // 1.97.0 (o dono: "faz as opções de cômodo e categoria igual os outros apps, direto na tela"): um botão por opção, em duas
-    // colunas, como o Cômodos onde é usado. A caixa de seleção continua no formulário (quem guarda o valor é ela), fora da vista.
-    const escolhas = (sel, qual) => [...sel.options].filter((o) => o.value).map((o) => {
-      const area = o.value === BENS_NEW || (D.bens && o.value === D.bens.id) ? "gem" : o.value === CONS_NEW || (D.cons && o.value === D.cons.id) ? "drop" : "";
-      // 1.209.0: o cômodo também, com a cor dele (corRoom); a área Bens e a Consumíveis, com o ícone
-      const cor = qual === "cat" ? corCat(o.value) : area ? "" : corRoom(o.value), icone = cor ? "" : area || "rooms";
-      const on = o.value === sel.value;
-      // 1.206.0 (o dono: "em alguns apps mesmo com cores, o botão fica sempre na cor do tema"): a categoria marcada no fundo da
-      // cor dela (data-accent no botão dá o --a da categoria), como as listas do ResolvIA; o resto da tela, na cor do app
-      const acc = icone ? "" : ` data-accent="${esc(cor)}"`;
-      return `<button type="button" class="pk${on ? " on" : ""}${icone ? "" : " pk-acc"}" data-escolha="${qual}" data-v="${esc(o.value)}" aria-pressed="${on}"${acc}>${icone ? ic(icone, "sm") : qual === "cat" ? pontoCat(o.value) : pontoRoom(o.value)}<span>${esc(o.textContent)}</span></button>`;
-    }).join("");
-    const pintaEscolhas = () => { for (const q of ["room", "cat"]) { const g = $(`#f-${q}-g`, form); if (g && form[q]) g.innerHTML = escolhas(form[q], q); } };
-    const roomField = `<div class="field"><span class="lbl" id="f-room-l">Cômodo</span><select id="f-room" class="select fora" name="room" tabindex="-1" aria-hidden="true" aria-label="Cômodo">${roomOptions(F.room)}</select><div class="pick-grid" id="f-room-g" role="group" aria-labelledby="f-room-l"></div></div>`;
+    const roomField = campoEscolha("f-room", "room", "Cômodo", roomOptions(F.room));
     const zoneField = `<div class="field"><label for="f-zone">Zona</label><input id="f-zone" class="input" name="zone" data-sug="f-zones" maxlength="120" autocomplete="off" value="${esc(F.zone)}" placeholder="Ex.: Estante, Bancada"><datalist id="f-zones"></datalist></div>`;
     const entry = openDialog({
       cls: "modal", label: title,
@@ -8736,7 +8739,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <div class="field"><label for="f-details">${cons ? "O que é e para que serve" : "Detalhes"}</label><textarea id="f-details" class="textarea" name="details" rows="3" maxlength="4000" placeholder="${bem ? "Endereço, modelo, ano e estado" : cons ? "Ex.: Pasta para o processador, ao trocar o cooler" : "Marca, modelo, cor, tamanho e estado"}">${esc(F.details)}</textarea></div>
             ${bem ? `<div class="field"><span class="lbl" id="f-tipo-l">Tipo</span><div class="seg tipo" role="group" aria-labelledby="f-tipo-l" data-slot="tipo">${tipoBtns()}</div></div>`
               : `${cons ? "" : zonesOn() ? `${roomField}${zoneField}` : roomField}
-            <div class="field"><span class="lbl" id="f-cat-l">Categoria</span><select id="f-cat" class="select fora" name="cat" tabindex="-1" aria-hidden="true" aria-label="Categoria"><option value="">Escolha a categoria</option>${(cons ? CCATS : catsCasa(F.cat)).map(([k, v]) => `<option value="${k}"${k === F.cat ? " selected" : ""}>${esc(v)}</option>`).join("")}</select><div class="pick-grid" id="f-cat-g" role="group" aria-labelledby="f-cat-l"></div></div>`}
+            ${campoEscolha("f-cat", "cat", "Categoria", `<option value="">Escolha a categoria</option>${(cons ? CCATS : catsCasa(F.cat)).map(([k, v]) => `<option value="${k}"${k === F.cat ? " selected" : ""}>${esc(v)}</option>`).join("")}`)}`}
             ${cons && consComodoOn() ? `<div class="field"><span class="lbl" id="f-usado-l">Cômodos onde é usado</span><div class="pick-grid" id="f-usado" role="group" aria-labelledby="f-usado-l">${usadoBotoes()}</div></div>` : ""}
             ${cons ? `<div class="field" id="f-dur"><span class="lbl" id="f-dur-l">Duração estimada</span>
               <div class="chips grid durs" role="radiogroup" aria-labelledby="f-dur-l" data-slot="durs">${durChips()}</div>
@@ -8763,7 +8766,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <div class="formerr" data-slot="formerr" hidden></div>
           </div>
         </form>
-        <div class="dlg-f ${F.id ? "pe-apagar" : outro ? "dois-pe" : "so-salvar"}">
+        <div class="dlg-f">
           ${F.id ? `<button type="button" class="btn danger so-ic" data-ed="delete" aria-label="Apagar" title="Apagar">${ic("trash")}</button>`
             : ""}${outro ? `<button type="button" class="btn outro" data-ed="again">${ic("plus")}Adicionar e abrir outro</button>` : ""}
           <button type="button" class="btn primary" data-ed="save">${saveLbl}</button>
@@ -8830,7 +8833,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       b.innerHTML = on ? `<span class="spin"></span>Salvando` : saveLbl;
     };
 
-    renderZones(); renderPhotos(); renderUnit(); pintaEscolhas();
+    renderZones(); renderPhotos(); renderUnit(); pintaEscolhas(form);
     // 1.135.0 (o dono: "campos de data deve ser no padrão"): a Garantia até em botões e, na Outra data, o mês no visual do app;
     // a data fica no campo escondido, DD/MM/AAAA, como quando era escrita (o salvar e o fill seguem iguais)
     const garF = $("#f-gar-f", dlg);
@@ -8878,13 +8881,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (t.name === "value") fieldErr("value", "");
     });
     // 1.91.1 (o dono: "no mesmo padrão de seleção do resto dos apps"): Nenhum e Todos em cima, depois um botão por cômodo, em duas colunas
+    ligarEscolhas(form);
     form.addEventListener("click", (e) => {
-      const p = e.target.closest("[data-escolha]");
-      if (p) { // Cômodo e Categoria: o botão muda a caixa de seleção (e avisa, como se ela tivesse mudado)
-        const sel = form[p.dataset.escolha];
-        if (sel.value !== p.dataset.v) { sel.value = p.dataset.v; for (const ev of ["input", "change"]) sel.dispatchEvent(new Event(ev, { bubbles: true })); }
-        return;
-      }
       const b = e.target.closest("[data-usado]");
       if (!b) return;
       const v = b.dataset.usado, todos = D.rooms.map((r) => r.id);
@@ -8895,7 +8893,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       $("#f-usado", form).innerHTML = usadoBotoes();
     });
     form.addEventListener("change", (e) => {
-      if (e.target.name === "room" || e.target.name === "cat") pintaEscolhas();
       if (e.target.name === "room") {
         F.room = e.target.value;
         if (form.zone && !item) { F.zone = LS.get("lastZone:" + F.room, "") || ""; form.zone.value = F.zone; } // a zona lembrada é a deste cômodo
@@ -8943,7 +8940,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     function fill() {
       form.name.value = F.name; form.details.value = F.details;
       if (form.cat) form.cat.value = (cons ? CCAT : CAT)[F.cat] ? F.cat : "";
-      pintaEscolhas();
+      pintaEscolhas(form);
       if (bem) slot("tipo").innerHTML = tipoBtns();
       if (cons) { F.durOutra = undefined; F.durN = F.durU = undefined; slot("durs").innerHTML = durChips(); slot("dur-outra").innerHTML = durOutra(); iconesCampos(dlg); }
       form.qty.value = F.qty; form.value.value = F.value; form.flag.value = F.flag; if (form.warranty) { form.warranty.value = F.warranty; pintaGar(); }
@@ -9623,10 +9620,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           ${C.error ? `<div class="formerr cat-err">${esc(C.error)}</div>` : ""}
           <p class="voice-note">${useAi ? "" : "Sem IA, o app separa pelas vírgulas. "}Até 2 minutos.${PREVIEW ? " Na prévia, o microfone não grava: entra um exemplo." : ""}</p>`;
         // 1.120.2 (o dono: "tirar o botão cancelar dessa parte em todos os apps"): só o Pronto; o X e o Voltar fecham
-        foot.innerHTML = `<button type="button" class="btn primary grow" data-ct="done"${on ? "" : " disabled"}>${ic("check")}Pronto</button>`;
+        foot.innerHTML = `<button type="button" class="btn primary" data-ct="done"${on ? "" : " disabled"}>${ic("check")}Pronto</button>`;
       } else if (C.step === "transcribing") {
         body.innerHTML = `<div class="ai-wait voice-wait"><span class="spin lg"></span><b>Transcrevendo…</b></div>`;
-        foot.innerHTML = `<span class="grow"></span><button type="button" class="btn ghost" data-ct="stop">${ic("close")}Cancelar</button>`;
+        foot.innerHTML = `<button type="button" class="btn" data-ct="stop">${ic("close")}Cancelar</button>`;
       } else if (C.step === "photo" || C.step === "ready") {
         const hasRoomPhotos = (D.roomById.get(C.room)?.photos || []).length > 0;
         body.innerHTML = `<div class="form">
@@ -9646,17 +9643,17 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <datalist id="c-zones">${zonesOf(C.room).map((z) => `<option value="${esc(z)}">`).join("")}</datalist></div>` : ""}
           <div class="field"><label for="c-hint">Dica para a IA</label><textarea id="c-hint" class="input grow" rows="1" data-ct-in="hint" maxlength="300" placeholder="Ex.: são taças de cristal; o vaso é de cerâmica" autocomplete="off">${esc(C.hint)}</textarea></div>
         </div>`;
-        foot.innerHTML = `<button type="button" class="btn primary" data-ct="read"${C.file ? "" : " disabled"}>${ic("scan")}Digitalizar com IA</button>`;
+        foot.innerHTML = `<button type="button" class="btn primary" data-ct="read"${C.file ? "" : " disabled"}>${ic("scan")}Catalogar</button>`;
       } else if (C.step === "reading") {
         body.innerHTML = C.voice ? `${heardBox()}<div class="ai-wait voice-wait"><span class="spin lg"></span><b>Separando os itens…</b></div>`
           : `<div class="cat-photo"><img src="${esc(src(C.file, "photos"))}" alt="" decoding="async" fetchpriority="high"><div class="scan"></div></div>
           <div class="ai-wait"><b>Lendo a foto…</b><span>Pode levar até um minuto.</span></div>`;
-        foot.innerHTML = `<span class="grow"></span><button type="button" class="btn ghost" data-ct="stop">${ic("close")}${C.voice ? "Cancelar" : "Cancelar leitura"}</button>`;
+        foot.innerHTML = `<button type="button" class="btn" data-ct="stop">${ic("close")}${C.voice ? "Cancelar" : "Cancelar leitura"}</button>`;
       } else if (C.step === "error") {
         body.innerHTML = `${C.voice ? heardBox() : `<div class="cat-photo"><img src="${esc(src(C.file, "thumbs"))}" alt="" class="cat-prev" loading="lazy" decoding="async"></div>`}
           <div class="formerr cat-err">${esc(C.error)}</div>
           ${C.raw ? `<details class="ia-cru"><summary class="muted">Ver resposta da IA</summary><pre>${esc(C.raw)}</pre></details>` : ""}`;
-        foot.innerHTML = `<button type="button" class="btn" data-ct="back">${ic(C.voice ? "mic" : "back", "sm")}${C.voice ? "Falar de novo" : "Voltar"}</button><span class="grow"></span><button type="button" class="btn primary" data-ct="read">${ic("refresh")}Tentar de novo</button>`;
+        foot.innerHTML = `<button type="button" class="btn" data-ct="back">${ic(C.voice ? "mic" : "back", "sm")}${C.voice ? "Falar de novo" : "Voltar"}</button><button type="button" class="btn primary" data-ct="read">${ic("refresh")}Tentar de novo</button>`;
       } else if (C.step === "review") {
         const on = C.results.filter((r) => r.on).length;
         const all = shared(), each = perItem();
@@ -9682,10 +9679,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           ${!C.file || !house(all) || (D.roomById.get(all)?.photos || []).some((p) => p.file === C.file) ? "" : `<div class="form cat-opcoes">${campoOpcoes(`<label class="id-opt"><span><b>Guardar esta foto</b><small>Nas fotos de ${esc(roomName(all))}.</small></span><span class="switch"><input type="checkbox" role="switch" switch data-ct-in="keep"${C.keep ? " checked" : ""}><span class="track" aria-hidden="true"></span></span></label>`)}</div>`}`
           : `<p class="muted">${C.voice ? "Não achei itens no que você falou." : "Nenhum objeto encontrado. Tente uma foto mais próxima ou uma dica."}</p>`}`;
         // 1.195.0 (o dono: "tirar esse botão de dentro do catalogar itens com IA"): na revisão do Catalogar com itens, só Adicionar e abrir outro e Adicionar
-        const volta = C.voice
-          ? `<button type="button" class="btn so-ic" data-ct="back" aria-label="Falar de novo" title="Falar de novo">${ic("mic", "sm")}</button>`
-          : (!C.results.length ? `<button type="button" class="btn" data-ct="back">${ic("image", "sm")}Outra foto</button>` : "");
-        foot.innerHTML = `${volta}
+        // 1.216.0: sem nada para adicionar, só o que resolve: falar de novo ou escolher outra foto
+        foot.innerHTML = !C.results.length ? `<button type="button" class="btn primary" data-ct="back">${C.voice ? `${ic("mic")}Falar de novo` : `${ic("image")}Outra foto`}</button>`
+          : `${C.voice ? `<button type="button" class="btn so-ic" data-ct="back" aria-label="Falar de novo" title="Falar de novo">${ic("mic", "sm")}</button>` : ""}
           <button type="button" class="btn outro" data-ct="outro"${on ? "" : " disabled"}>${ic("plus")}Adicionar e abrir outro</button>
           <button type="button" class="btn primary" data-ct="add"${on ? "" : " disabled"}>${ic("plus")}${on > 1 ? `Adicionar ${on} itens` : on === 1 ? "Adicionar 1 item" : "Adicionar"}</button>`;
       }
@@ -9895,7 +9891,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <button type="button" class="btn primary" data-v="additem">${ic("plus")}Adicionar item com esta foto</button>
             ${aiOn() ? `<button type="button" class="btn" data-v="catalog">${ic("scan")}Catalogar esta foto com IA</button>` : ""}
             <button type="button" class="btn" data-v="cover"${isCover ? " disabled" : ""}>${ic("image")}${isCover ? "Capa do cômodo" : "Usar como capa do cômodo"}</button>
-            <button type="button" class="btn" data-v="remove">${ic("trash")}Tirar do cômodo</button></div>` : ""}
+            <button type="button" class="btn danger" data-v="remove">${ic("trash")}Tirar do cômodo</button></div>` : ""}
         </div>`;
     };
     const step = (d) => { if (photos.length > 1) { i = (i + d + photos.length) % photos.length; render(); } };
@@ -9990,7 +9986,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           ${campoCor("rn-cor", corLivreRoom())}
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
+        <div class="dlg-f"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
     });
     const form = $("[data-rn]", entry.dlg);
     let touched = false;
@@ -10046,7 +10042,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <div class="field"><span class="lbl">Fotos do cômodo</span><div data-slot="rphotos"></div></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f pe-apagar"><button type="button" class="btn danger so-ic" data-re="delete" aria-label="Apagar cômodo" title="${count ? `Mova ou apague os ${count} itens antes` : "Apagar cômodo"}">${ic("trash")}</button><button type="button" class="btn primary" data-re="save">${ic("check")}Salvar</button></div></div>`,
+        <div class="dlg-f"><button type="button" class="btn danger so-ic" data-re="delete" aria-label="Apagar cômodo" title="${count ? `Mova ou apague os ${count} itens antes` : "Apagar cômodo"}">${ic("trash")}</button><button type="button" class="btn primary" data-re="save">${ic("check")}Salvar</button></div></div>`,
       guard: guardaPor(() => R.dirty, () => save()),
     });
     const dlg = entry.dlg;
@@ -10056,9 +10052,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       $('[data-slot="rphotos"]', dlg).innerHTML = `<ul class="opts">${R.photos.map((p, i) => `<li class="rph" data-ordem="${i}">
           <img src="${esc(src(p.file))}" alt="" loading="lazy" decoding="async">
           <textarea class="input grow" rows="1" data-re-label="${i}" placeholder="Legenda" aria-label="Legenda da foto" data-size="legenda">${esc(p.label || "")}</textarea>
-          <button type="button" class="btn sm${R.cover === i ? " primary" : ""}" data-re="cover" data-i="${i}" aria-pressed="${R.cover === i}">${ic("image", "sm")}${R.cover === i ? "Capa" : "Usar como capa"}</button>
+          <button type="button" class="chip" data-re="cover" data-i="${i}" aria-pressed="${R.cover === i}">${ic("image", "sm")}${R.cover === i ? "Capa" : "Usar como capa"}</button>
           ${R.photos.length > 1 ? alca("foto", p.label || `foto ${i + 1}`) : `<span class="grip-vazio"></span>`}
-          <button type="button" class="btn sm icon" data-re="rm" data-i="${i}" tabindex="-1" aria-label="Apagar foto">${ic("trash", "sm")}</button></li>`).join("")}</ul>
+          <button type="button" class="btn sm icon danger" data-re="rm" data-i="${i}" tabindex="-1" aria-label="Apagar foto">${ic("trash", "sm")}</button></li>`).join("")}</ul>
         ${R.uploading ? `<p class="rph-add muted rph-env"><span class="spin sm"></span> Enviando ${R.uploading} foto(s)…</p>` : ""}`;
     };
     const addFiles = async (files) => {
@@ -10322,7 +10318,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   }
   const VERSION_WHY = { auto: "automática", restore: "antes de restaurar", import: "antes de importar", erase: "antes de apagar tudo" };
   async function restoreHistory(v) {
-    const ok = await confirmBox({ title: "Restaurar esta versão?", body: `O inventário volta a ser o de <b>${esc(dateTime(v.date))}</b>${v.items != null ? `, com ${esc(plural(v.items, "item", "itens"))} em ${esc(plural(v.rooms || 0, "cômodo", "cômodos"))}` : ""}. Antes, o app guarda uma cópia do atual.`, ok: "Restaurar" });
+    const ok = await confirmBox({ title: "Restaurar esta versão?", body: `O inventário volta a ser o de <b>${esc(shortDateTime(v.date))}</b>${v.items != null ? `, com ${esc(plural(v.items, "item", "itens"))} em ${esc(plural(v.rooms || 0, "cômodo", "cômodos"))}` : ""}. Antes, o app guarda uma cópia do atual.`, ok: "Restaurar" });
     if (!ok) return false;
     try { const res = await API.post("api/history/restore", { name: v.name }); await loadData(); refreshAll(); toastLigou("Versão restaurada", res.ligou); return true; }
     catch (e) { fail(e); return false; }
@@ -10361,8 +10357,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     let list = [];
     try {
       list = (await API.get("api/history")).history || [];
-      slot.innerHTML = list.length ? `<ul class="opts versions">${list.map((v, i) => `<li><div class="ot"><b>${esc(dateTime(v.date))}</b>
-          <span>${esc(ago(v.date))}${v.items != null ? ` · ${esc(plural(v.items, "item", "itens"))}` : ""} · ${esc(VERSION_WHY[v.reason] || "automática")}</span></div>
+      slot.innerHTML = list.length ? `<ul class="opts bk-lista versions">${list.map((v, i) => `<li><div class="ot"><b>${esc(shortDateTime(v.date))}</b>
+          <span>${esc([Date.now() - parseDate(v.date) < 7 * 864e5 && ago(v.date), v.items != null && plural(v.items, "item", "itens"), VERSION_WHY[v.reason] || "automática"].filter(Boolean).join(" · "))}</span></div>
           <div class="oa"><button type="button" class="btn sm" data-ver="${i}">${ic("history", "sm")}Restaurar</button></div></li>`).join("")}</ul>`
         : `<p class="muted" style="margin:0">Nenhuma versão anterior. A primeira aparece depois que você mudar alguma coisa.</p>`;
     } catch (e) { slot.innerHTML = `<p class="muted" style="margin:0">${esc(e.message)}</p>`; }
@@ -10399,7 +10395,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <div class="prog" role="progressbar" aria-label="Progresso do envio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
           <p class="muted env-st" data-st>Preparando o envio…</p>
           <p class="muted env-dica">Deixe esta tela aberta até terminar.</p></div>
-        <div class="dlg-f"><span class="grow"></span><button type="button" class="btn ghost" data-x>${ic("close")}Cancelar</button></div></div>`,
+        <div class="dlg-f"><button type="button" class="btn" data-x>${ic("close")}Cancelar</button></div></div>`,
       guard: async () => {
         if (done) return true;
         const ok = await confirmBox({

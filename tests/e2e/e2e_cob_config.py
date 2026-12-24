@@ -147,7 +147,7 @@ async def body(r, p):
         T.openAppsFinder(); await dorme(80); await clica('[data-x]', 400); res.push(!topo());
         T.appsDetAberto = false; Flimpa(); return res"""),
          [True, False, True, True, True, "Adicionar 2 apps", "Adicionar 1 app", True, "Não adicionou", "1 app adicionado", True, "0 apps adicionados", True],
-         "Encontrar apps com IA: o texto, o erro, lendo, nenhum, a revisão, Voltar, o erro ao adicionar e adicionados")
+         "Encontrar com IA: o texto, o erro, lendo, nenhum, a revisão, Voltar, o erro ao adicionar e adicionados")
 
     # -- Copiar, as categorias
     r.eq(await js("""const res = [];
@@ -159,7 +159,7 @@ async def body(r, p):
         delete navigator.clipboard; i.remove(); return res"""), ["Toque e segure no texto para copiar", "Copiado"], "copyField: sem área de transferência e copiado")
     r.eq(await js("""Flimpa(); const res = []; location.hash = '#/categorias'; await dorme(300);
         const fixa = T.FIXED_CATS[0];
-        T.openCatName(fixa); await dorme(80); let d = topo(); res.push(d.querySelector('#cn-name').disabled, !d.querySelector('[data-del]'));
+        T.openCatName(fixa); await dorme(80); let d = topo(); res.push(!d.querySelector('#cn-name'), !d.querySelector('[data-del]'));
         const cor = [...d.querySelectorAll('input[name=cor]')].find((x) => !x.checked); cor.checked = true;
         F('PUT', '^api/cats/', { __erro: 'Não salvou a cor' }); await clica('[data-ok]', 150); res.push(d.querySelector('[data-err]').textContent);
         Flimpa(); await clica('[data-ok]', 900); res.push(ultimo());
