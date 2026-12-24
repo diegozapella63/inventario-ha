@@ -47,6 +47,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from html.parser import HTMLParser
 
+import administra
 import ferramentas
 import fipe
 import memoria_ia
@@ -9389,6 +9390,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(403, "Abra o InventarIA pelo Home Assistant.")
             else:  # 1.139.0: a tela pelo ingress diz o endereço dela no navegador (o tela do correria.json)
                 CORRERIA.nota_tela(self.headers.get("X-Ingress-Path"))
+                if method == "POST":
+                    self.so_quem_administra(path)
             query = parse_qs(url.query)
             for m, rx, fn in ROUTES:
                 if m == method:
@@ -9411,6 +9414,14 @@ class Handler(BaseHTTPRequestHandler):
             if disco_cheio(e):  # 1.216.0: outro arquivo que não coube (um envio, as pesquisas da IA)
                 return self.send_json({self._erro: DISCO_CHEIO}, 507)
             self.send_json({self._erro: "Erro interno. Tente de novo."}, 500)  # a revisão: o detalhe fica no log, não vai à tela
+
+    def so_quem_administra(self, path):
+        """1.217.0 (o combinado dos 8 apps; o dono: "sim para todos"): importar (já no começo do envio), restaurar e apagar tudo, só
+        quem administra o Home Assistant. A recusa vem antes de o app olhar o que chegou."""
+        acao = next((a for rx, a in SO_ADM if re.fullmatch(rx, path)), None)
+        nao = administra.recusa(ha_ws, str(self.headers.get("X-Remote-User-Id") or ""), acao, DEV) if acao else None
+        if nao:
+            raise ApiError(nao[0], nao[1], codigo="so_adm")
 
     def drain(self):
         if not self._body_read and self.command in ("POST", "PUT", "DELETE"):
@@ -12148,6 +12159,8 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/history/restore", r_history_restore),
     ("POST", r"/api/erase", r_erase),
 ]]
+# 1.217.0: o que só quem administra o Home Assistant faz (Handler.so_quem_administra)
+SO_ADM = ((r"/api/(import|upload|upload/[a-f0-9]{16}/restore)", "importar"), (r"/api/(backups|history)/restore", "restaurar"), (r"/api/erase", "zerar"))
 
 
 class Servidor(ThreadingHTTPServer):

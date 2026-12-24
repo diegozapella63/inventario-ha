@@ -13,7 +13,8 @@ Responde o que o InventarIA usa do Home Assistant, e guarda cada pedido para os 
 - GET  /core/api/history/period/<início>       o histórico de uma entidade (os apps do sensor Último app usado)
 - WS   /core/websocket                        auth + assist_pipeline/pipeline/list, config/entity_registry/list_for_display,
                                               config/device_registry/list (os aparelhos dos rastreadores das pessoas),
-                                              config/entity_registry/list (o registro completo: o sensor Último app usado)
+                                              config/entity_registry/list (o registro completo: o sensor Último app usado),
+                                              config/auth/list (as pessoas e quem administra)
 
 Uso:
     ha = FakeHA(media_root="/tmp/media")   # sobe numa porta livre
@@ -54,6 +55,9 @@ DEFAULT_DEVICES = [
     {"id": "d-ana", "name": "Celular da Ana", "identifiers": [["mobile_app", "abc123"]]},
     {"id": "d-rot", "name": "Roteador", "identifiers": [["ping", "192.0.2.1"]]},
 ]
+# as pessoas do Home Assistant (config/auth/list, 1.217.0): a Ana administra, o Beto não
+DEFAULT_USERS = [{"id": "u-ana", "name": "Ana", "is_owner": True, "group_ids": ["system-admin"]},
+                 {"id": "u-beto", "name": "Beto", "is_owner": False, "group_ids": ["system-users"]}]
 DEFAULT_TRACKERS = [{"ei": "device_tracker.pixel_ana", "di": "d-ana"}, {"ei": "device_tracker.roteador_beto", "di": "d-rot"}]
 
 DEFAULT_PIPELINES = {"preferred_pipeline": "gemini", "pipelines": [
@@ -84,6 +88,7 @@ class FakeHA:
         self.phones = ["mobile_app_celular_da_ana", "mobile_app_tablet_da_sala", "mobile_app_celular_velho"]  # notify.mobile_app_* (inventados)
         self.devices = json.loads(json.dumps(DEFAULT_DEVICES))  # config/device_registry/list
         self.trackers = json.loads(json.dumps(DEFAULT_TRACKERS))  # config/entity_registry/list_for_display (os rastreadores)
+        self.users = json.loads(json.dumps(DEFAULT_USERS))  # config/auth/list
         self.registry = None  # config/entity_registry/list: None = os rastreadores (com device_id); uma lista troca tudo
         self.history = {}  # entidade -> [estados] do GET /history/period (só os depois do início, mais o de antes, como o HA)
         self.notify_status = 200
@@ -314,6 +319,8 @@ class FakeHA:
                 send({"id": cmd.get("id"), "type": "result", "success": False, "error": {"code": "unknown", "message": "falhou"}})
             elif cmd.get("type") == "assist_pipeline/pipeline/list":
                 send({"id": cmd.get("id"), "type": "result", "success": True, "result": self.pipelines})
+            elif cmd.get("type") == "config/auth/list":
+                send({"id": cmd.get("id"), "type": "result", "success": True, "result": self.users})
             elif cmd.get("type") == "config/entity_registry/list_for_display":
                 send({"id": cmd.get("id"), "type": "result", "success": True, "result": {"entity_categories": {}, "entities": self.trackers}})
             elif cmd.get("type") == "config/entity_registry/list":

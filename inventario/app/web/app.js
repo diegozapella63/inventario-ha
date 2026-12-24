@@ -1595,14 +1595,26 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // 1.216.0 (a revisão final dos 8 apps): o arquivo dos dados estragou. O app volta sozinho à versão mais nova que abre (o cartão
   // fica no alto do Agora até alguém da casa tocar em Entendi) ou, sem nenhuma, não grava nada por cima até restaurar, importar
   // ou começar do zero: as telas dos dados mostram só o cartão, e nada abre para cadastrar o que não ficaria guardado
-  const NAO_ABRIU = "Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.";
+  /* 1.217.0 (o combinado dos 8 apps; o dono: "sim para todos"): importar, restaurar e começar do zero são de quem administra o
+     Home Assistant. Para os outros, esses cartões e botões não aparecem; sem saber quem é, aparecem, e o servidor decide */
+  function administra() {
+    for (const w of [window.parent, window.top]) {
+      try {
+        const ha = w && w !== window && w.document.querySelector("home-assistant");
+        if (ha && ha.hass && ha.hass.user && ha.hass.user.is_admin === false) return false;
+      } catch { /* fora do Home Assistant */ }
+    }
+    return true;
+  }
+  const naoAbriu = () => `Não consegui abrir os dados guardados. Nada foi apagado. ${administra() ? "Restaure um backup ou importe um arquivo." : "Quem administra o Home Assistant pode restaurar uma versão."}`;
   function avisoDados() {
     if (!S.naoAbriu && !S.voltou) return "";
+    const dono = administra();
     return `<section class="sec" id="home-dados">
       <div class="sec-h"><h2>${secIc("alert")}Os dados não abriram</h2></div>
-      <p class="lead">${S.naoAbriu ? NAO_ABRIU : `O arquivo dos dados estragou. Voltei à versão de ${esc(shortDateTime(S.voltou).replace(" às", ","))}. O que mudou depois dela se perdeu.`}</p>
-      ${S.naoAbriu ? `<div class="sec-acao"><button type="button" class="btn" data-act="backups">${ic("archive-restore")}Ver backups</button></div>`
-        : `<div class="sec-acao dois"><button type="button" class="btn" data-act="versions">${ic("archive-restore")}Ver versões</button>
+      <p class="lead">${S.naoAbriu ? naoAbriu() : `O arquivo dos dados estragou. Voltei à versão de ${esc(shortDateTime(S.voltou).replace(" às", ","))}. O que mudou depois dela se perdeu.`}</p>
+      ${S.naoAbriu ? (dono ? `<div class="sec-acao"><button type="button" class="btn" data-act="backups">${ic("archive-restore")}Ver backups</button></div>` : "")
+        : `<div class="sec-acao${dono ? " dois" : ""}">${dono ? `<button type="button" class="btn" data-act="versions">${ic("archive-restore")}Ver versões</button>` : ""}
         <button type="button" class="btn" data-act="dados-entendi">${ic("check")}Entendi</button></div>`}
     </section>`;
   }
@@ -1614,6 +1626,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const FIO = `<svg class="string" viewBox="0 0 120 132" preserveAspectRatio="none" aria-hidden="true"><path d="M36 132 C 35 104, 28 50, 25 0"/></svg>`;
   function viewHome() {
     if (itensOn() && !D.rooms.length) {
+      const dono = administra(); // 1.217.0: importar um backup é de quem administra
       return `${avisoDados()}<section class="hero welcome">
         <div class="tagwrap">
           <div class="tagswing">
@@ -1625,9 +1638,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         </div>
         <div class="welcome-text">
           <h1>Vamos começar</h1>
-          <p>Crie o primeiro cômodo. Se você já tem um backup, importe.</p>
-          <div class="acts"><button type="button" class="btn nova" data-act="room-new">${ic("plus")}Criar o primeiro cômodo</button>
-            <button type="button" class="btn" data-act="import-file">${ic("upload")}Importar backup</button></div>
+          <p>Crie o primeiro cômodo.${dono ? " Se você já tem um backup, importe." : ""}</p>
+          <div class="acts"><button type="button" class="btn nova" data-act="room-new">${ic("plus")}Criar o primeiro cômodo</button>${dono ? `
+            <button type="button" class="btn" data-act="import-file">${ic("upload")}Importar backup</button>` : ""}</div>
           ${"" /* 1.216.0: a frase das partes aparece com o toque no Importar (quem começa não tem um backup) */}<p class="muted bk-dica" hidden>${MULTI_PICK ? "Backup em partes: escolha todas de uma vez." : "Backup em partes: uma de cada vez, começando pela parte 1."}</p>
         </div>
       </section>`;
@@ -4629,7 +4642,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // 1.216.0: com os dados sem abrir, o Exportar e o Criar backup guardariam uma casa vazia: desligados, com o porquê em cima
   const moreNaoAbriu = () => (S.naoAbriu ? `<section class="panel" id="p-nao-abriu">
       <h2>${secIc("alert")}Os dados não abriram</h2>
-      <p class="lead">${NAO_ABRIU}</p>
+      <p class="lead">${naoAbriu()}</p>
       <p class="lead">Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia.</p>
     </section>` : "");
   function moreExport() {
@@ -5913,12 +5926,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const SEM_SHARE = "O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.";
   const NAO_E_BACKUP = "Este arquivo não é um backup do InventarIA. Escolha o arquivo de um Exportar ou de um backup.";
   function moreData() {
+    const dono = administra(); // 1.217.0: o Importar, as Versões anteriores e o Começar do zero
     return `
     <section class="panel" id="p-backup">
       <h2>${secIc("archive")}Backup na pasta share</h2>
       <p class="lead">Cópia completa, com fotos, em <span class="codepath">share/inventario</span>. Os backups do Home Assistant também incluem o InventarIA.</p>
       <div data-slot="backups"><p class="muted">Carregando backups…</p></div>
-    </section>
+    </section>${dono ? `
     <section class="panel" id="p-import">
       <h2>${secIc("upload")}Importar</h2>
       <p class="lead">Um .zip, com fotos, ou .json exportado pelo InventarIA. Antes, o app guarda uma cópia do que existe hoje. ${MULTI_PICK ? "Backup em partes: escolha todas de uma vez." : "Backup em partes: uma de cada vez, começando pela parte 1."}</p>
@@ -5928,16 +5942,16 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <h2>${secIc("archive-restore")}Versões anteriores</h2>
       <p class="lead">O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.</p>
       <div class="sec-acao"><button class="btn" data-act="versions">${ic("archive-restore")}Ver versões</button></div>
-    </section>
+    </section>` : ""}
     <section class="panel" id="p-where">
       <h2>${secIc("database")}Onde ficam os dados</h2>
       <p class="lead">Itens em <span class="codepath">inventario.json</span> e fotos em JPG, dentro do app, no backup do Home Assistant.</p>
-    </section>
+    </section>${dono ? `
     <section class="panel" id="p-zero">
       <h2>${secIc("trash")}Começar do zero</h2>
       <p class="lead">Apaga os cômodos, os itens, os bens, os consumíveis e as vendas. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.</p>
       <div class="sec-acao"><button type="button" class="btn danger" data-act="erase-all"${S.items.length || S.rooms.length || S.naoAbriu ? "" : " disabled"}>${ic("trash")}Apagar tudo</button></div>
-    </section>`;
+    </section>` : ""}`;
   }
   function moreLook() {
     const theme = LS.get("theme", "auto");
@@ -6587,8 +6601,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const b = await API.get("api/backups");
       if (document.contains(bslot)) {
         // 1.118.0 (PADROES.md: "o restaurar backup deve estar dentro de um botão de backups, igual o ver versões")
-        bslot.innerHTML = `<div class="sec-acao dois"><button class="btn primary" data-act="backup-create"${b.available === false || S.naoAbriu ? " disabled" : ""}>${ic("archive")}Criar backup</button>
-          <button class="btn" data-act="backups">${ic("archive-restore")}Ver backups</button></div>
+        // 1.217.0: o Ver backups é de quem administra; sozinho, o Criar backup fica como os outros botões da aba
+        const dono = administra();
+        bslot.innerHTML = `<div class="sec-acao${dono ? " dois" : ""}"><button class="btn primary" data-act="backup-create"${b.available === false || S.naoAbriu ? " disabled" : ""}>${ic("archive")}Criar backup</button>${dono ? `
+          <button class="btn" data-act="backups">${ic("archive-restore")}Ver backups</button>` : ""}</div>
           ${b.available === false ? `<p class="help">${esc(SEM_SHARE)}</p>` : ""}`;
       }
     } catch (e) { bslot.innerHTML = naoVeio(e); }
@@ -10593,7 +10609,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (!b) return;
     const act = b.dataset.act;
     const item = b.dataset.id ? D.itemById.get(b.dataset.id) : null;
-    if (S.naoAbriu && SO_COM_DADOS.includes(act)) { fail(new Error(NAO_ABRIU)); return; }
+    if (S.naoAbriu && SO_COM_DADOS.includes(act)) { fail(new Error(naoAbriu())); return; }
     switch (act) {
       case "add-menu": openAddMenu(); break;
       case "graf-ordem": abrirOrdemGraficos(); break; // 1.187.0: Gráficos › Ordem dos cartões

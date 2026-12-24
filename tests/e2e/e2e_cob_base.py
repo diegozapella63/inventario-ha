@@ -108,7 +108,8 @@ async def body(r, p):
           await tenta(() => T.API.raw('POST', 'api/teste-abort', new Blob(['x']))), await tenta(() => T.API.raw('POST', 'api/teste-ruim', new Blob(['x']))),
           await tenta(() => T.API.raw('POST', 'api/teste-erro', new Blob(['x']))), await tenta(() => T.API.raw('POST', 'api/teste-texto', new Blob(['x'])))]"""),
          ["Sem conexão com o Home Assistant. Tente de novo.", "A sessão do Home Assistant expirou. Recarregue a página.",
-          "O InventarIA não respondeu. Espere um pouco e tente de novo.", "Erro 500 no servidor.", "Deu ruim aqui", None,
+          "O InventarIA não respondeu. Espere um pouco e tente de novo.", "Erro 500 no servidor.", "Deu ruim aqui",
+          "O InventarIA não respondeu. Espere um pouco e tente de novo.",  # 1.216.0: uma página no lugar dos dados
           "A conexão caiu durante o envio.", "Erro 500 no envio.", "Deu ruim aqui", None], "API: sem rede, 401, 503, 500, o erro e o texto")
     r.eq(await js("""
         window.INV_BACKEND = async (m, p) => (p === 'api/data' ? {} : { ok: m });

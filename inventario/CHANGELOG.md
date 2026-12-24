@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.217.0
+
+- **Dados**: **Importar**, **Versões anteriores**, **Ver backups** e **Começar do zero** aparecem só para quem administra o Home Assistant. Exportar e criar backup continuam para todos.
+- **Cômodos no celular**: o nome do cômodo aparece inteiro. Quando falta lugar, o valor vai para baixo dele.
+
 ## 1.216.0
 
 - **Dados**: se o arquivo do inventário estragar, o app volta à última versão que abre, e o **Agora** mostra a data da versão. O arquivo estragado fica guardado. Com o disco cheio, o app avisa ao salvar, e o que já estava guardado continua inteiro.

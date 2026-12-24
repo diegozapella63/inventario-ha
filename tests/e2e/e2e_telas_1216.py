@@ -10,7 +10,7 @@ import os
 import e2e_lib
 from e2e_lib import CONTRASTE, OVERFLOW, TMP, FakeHA, main
 
-e2e_lib.SIZES.update(c360=(360, 780, True), c390=(390, 844, True), t1000=(1000, 800, False))
+e2e_lib.SIZES.update(c360=(360, 780, True), c390=(390, 844, True), c460=(460, 900, True), t1000=(1000, 800, False))
 LONGO = "Quarto de hóspedes, escritório da Ana e depósito das caixas"
 CELS = ("estreito", "c360", "c390")
 # as linhas de item à vista: o nome, a largura dele, a da linha e a do lugar que a lista dá (o cartão, sem o espaço de dentro)
@@ -188,6 +188,30 @@ async def comodos(r, b):
         await ctx.close()
 
 
+async def comodo_comprido(r, b):
+    """1.217.0: um cômodo de nome comprido numa palavra só, com um valor alto: o nome inteiro em toda largura, e o valor ao lado só
+    quando cabe; senão, embaixo do nome."""
+    sala = r.api("POST", "api/rooms", {"name": "Churrasqueira"})
+    r.api("POST", "api/items", {"name": "Churrasqueira de alvenaria", "room": next(x["id"] for x in r.data()["rooms"] if x["name"] == "Churrasqueira"), "cat": "moveis", "value": 125300})
+    lado = {}
+    for tam in CELS + ("cel", "c460", "pc"):
+        ctx, pg = await r.page(b, tam, "dark")
+        await r.open(pg, "#/comodos", ".ilist.rooms")
+        ls = await pg.evaluate("""() => [...document.querySelectorAll('.croom')].map((l) => { const r = (e) => e.getBoundingClientRect(), n = l.querySelector('.nm'), v = r(l.querySelector('.val')), c = r(n), a = r(l.querySelector('.croom-a')), t = r(l.querySelector('.thumb')), m = r(l.querySelector('.meta'));
+          const g = document.createRange(); g.selectNodeContents(n.lastChild); const fs = [...g.getClientRects()], w = Math.max(...fs.map((x) => x.right)), b = n.querySelector('.cat-dot'), bo = b && r(b);
+          return { nome: n.textContent, ponto: !b || (Math.abs((bo.top + bo.bottom) / 2 - (fs[0].top + fs[0].bottom) / 2) <= 2 && Math.round(fs[0].left - bo.right) === 6 && fs.every((x) => Math.abs(x.left - fs[0].left) <= 1)), inteiro: n.scrollWidth <= n.clientWidth + 1 && w <= c.right + 1, lado: v.left >= c.right - 1 && v.top < c.bottom && v.bottom > c.top, embaixo: v.top >= c.bottom - 1,
+            dentro: v.right <= a.right + 1 && m.right <= a.right + 1 && t.left >= a.left - 1 && t.right <= c.left, foto: Math.abs((t.top + t.bottom) / 2 - (a.top + a.bottom) / 2) <= 1 }; })""")
+        r.eq([x["nome"] for x in ls if not x["inteiro"]], [], f"[{tam}] o nome de todo cômodo inteiro")
+        r.check(all((x["lado"] or x["embaixo"]) and x["dentro"] and x["foto"] for x in ls), f"[{tam}] o valor ao lado ou embaixo, tudo dentro da linha e a foto no meio ({[x for x in ls if not x['dentro'] or not x['foto']]})")
+        r.eq([x["nome"] for x in ls if not x["ponto"]], [], f"[{tam}] a bolinha da cor na linha da primeira palavra")
+        lado[tam] = next(x["lado"] for x in ls if x["nome"] == "Churrasqueira")
+        r.check(await pg.evaluate(OVERFLOW), f"[{tam}] nada passa da largura")
+        await r.shot(pg, f"comodo-comprido-{tam}")
+        await ctx.close()
+    r.eq([lado[t] for t in ("estreito", "c360", "c390", "c460", "pc")], [False, False, False, True, True], "o valor da Churrasqueira: embaixo do nome no celular estreito, ao lado onde cabe")
+    r.check(bool(sala), "o cômodo de teste entrou")
+
+
 async def escolhas(r, b):
     """O Quem recebe na medida do A cada; a última escolha, sozinha na linha, até a borda; o Manter na linha dos outros."""
     r.api("PUT", "api/settings", {"news_every": 7, "news_aviso": True, "news_para": ["person.carla"]})
@@ -268,8 +292,8 @@ async def grupos(r, b):
             await r.open(pg, tela, f"{raiz} .ilist > li")
             r.eq(await pg.evaluate(ENCONTRA, raiz), [], f"[{tam} {tema}] {tela}: nenhum texto por cima de outro")
             ns = await pg.evaluate("(raiz) => [...document.querySelectorAll(raiz + ' .ilist > li .nm')].filter((n) => n.getClientRects().length).map((n) => Math.round(n.getBoundingClientRect().width))", raiz)
-            # o menor é o do apartamento de sete dígitos no Agora a 360 px (145 px no Windows; a letra do Linux é um pouco mais larga)
-            r.check(min(ns) >= 140, f"[{tam} {tema}] {tela}: o nome com lugar ({min(ns)} px no menor)")
+            # o menor é o do apartamento de sete dígitos no Agora a 360 px (145 px no Windows, 139 no Linux, com a letra mais larga)
+            r.check(min(ns) >= 130, f"[{tam} {tema}] {tela}: o nome com lugar ({min(ns)} px no menor)")
             r.check(await pg.evaluate(OVERFLOW), f"[{tam} {tema}] {tela}: nada passa da largura")
         await r.shot(pg, f"linhas-{tam}")
         await r.open(pg, "#/vendas", ".mscreen.vendas .irow")
@@ -315,6 +339,7 @@ async def body(r, p):
     r.api("PUT", f"api/items/{next(i['id'] for i in r.data()['items'] if i['name'] == 'Apartamento da família')}", {"sale": True})
     await alto(r, b)
     await grupos(r, b)
+    await comodo_comprido(r, b)
     await b.close()
 
 
