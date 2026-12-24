@@ -155,7 +155,7 @@ XML_BASE = """<?xml version="1.0" encoding="UTF-8"?>
 class TestXml(unittest.TestCase):
     def test_xml_recusado(self):
         for txt, msg in (('<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x/>', "declarações"),
-                         ("<nfeProc><infNFe>", "XML inválido"),
+                         ("<nfeProc><infNFe>", "Não consegui ler este XML"),
                          ("<?xml version='1.0'?><outra><coisa/></outra>", "não parece"),
                          (XML_BASE.format(chave=chave(), dets='<det nItem="1"><imposto/></det>'), "Nenhum item")):
             with self.subTest(msg=msg), self.assertRaises(ValueError) as cm:
@@ -285,7 +285,7 @@ class TestSi5(unittest.TestCase):
     def test_erros(self):
         self.assertIsNone(nfce.consultar_si5(EAN13, "tok", abrir=_abrir_que(_erro_http(404))))
         for erro, status, msg in ((_erro_http(401), 401, "recusou a chave"), (_erro_http(403), 403, "recusou a chave"),
-                                  (_erro_http(429), 429, "limite diário"), (_erro_http(500), 500, "erro 500"),
+                                  (_erro_http(429), 429, "limite diário"), (_erro_http(500), 500, "A SI5 Global falhou. Tente de novo mais tarde."),
                                   (urllib.error.URLError("sem rede"), 502, "falar com a SI5"),
                                   (TimeoutError(), 502, "falar com a SI5"), (b"{nao e json", 502, "resposta inválida")):
             with self.subTest(status=status, msg=msg), self.assertRaises(nfce.SI5Error) as cm:

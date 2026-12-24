@@ -119,12 +119,12 @@ async def body(r, p):
     ha.stt_status = 500
     await speak()
     msg = await voice_error()
-    r.eq(msg, "A fala para texto do Home Assistant falhou (500: falhou).", "a fala para texto falhou: diz o que houve")
+    r.eq(msg, "A fala para texto do Home Assistant falhou. Tente de novo.", "a fala para texto falhou: diz o que houve")
     r.check(await pg.locator(".voice").count() == 1 and await pg.is_disabled('[data-ct="done"]'), "e volta para o microfone, sem ouvir")
     await r.shot(pg, "erro-fala-para-texto")
     ha.stt_status = 400
     await speak(start=False)
-    r.eq(await voice_error(), "A fala para texto não aceitou o áudio (falhou).", "a fala para texto recusou o áudio: diz isso")
+    r.eq(await voice_error(), "A fala para texto não aceitou o áudio. Tente de novo.", "a fala para texto recusou o áudio: diz isso")
     ha.stt_status, ha.stt_result = 200, "error"
     await speak(start=False)
     r.eq(await voice_error(), "Não entendi. Tente de novo, mais perto do microfone.", "não entendeu: pede para falar mais perto")

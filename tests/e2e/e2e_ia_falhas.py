@@ -52,7 +52,7 @@ async def body(r, p):
 
     ha.ai_error = (500, QUOTA)
     msg = await read_error(pg)
-    r.check("limite da ia acabou" in msg.lower(), "cota excedida: o aviso diz em português que o limite da IA acabou")
+    r.eq(msg, "A IA chegou ao limite de uso por agora. Tente de novo mais tarde.", "cota excedida: o aviso diz em português que o limite acabou")
     r.eq(await pg.locator("dialog details").count(), 0, "cota excedida: sem Ver resposta da IA (não houve resposta)")
     foot = await pg.evaluate("[...document.querySelectorAll('dialog .dlg-f .btn')].map(b => b.textContent.trim())")
     r.eq(foot, ["Voltar", "Tentar de novo"], "na falha: Voltar e Tentar de novo")
@@ -79,7 +79,7 @@ async def body(r, p):
 
     ha.ai_error = (500, "Erro inesperado no modelo")
     msg = await read_error(pg)
-    r.eq(msg, "O Home Assistant recusou o pedido: Erro inesperado no modelo", "erro do Home Assistant: a mensagem dele")
+    r.eq(msg, "A IA não respondeu. Tente de novo.", "erro do provedor: a frase da família, sem o texto dele (1.216.0)")
     r.eq(results(r)[0], "erro", "o uso conta como erro")
     await pg.click('dialog .dlg-f [data-ct="back"]')
     await pg.wait_for_selector('dialog .dlg-f [data-ct="read"]:not([disabled])', timeout=4000)
@@ -125,8 +125,8 @@ async def body(r, p):
         return " ".join((await t.first.text_content()).split())
 
     ha.ai_error = (500, QUOTA)
-    msg = await fill_error("limite da IA acabou")
-    r.check("limite da IA acabou" in msg, f"Preencher com IA, cota excedida: diz em português ({msg[:70]})")
+    msg = await fill_error("limite de uso")
+    r.check("A IA chegou ao limite de uso por agora." in msg, f"Preencher com IA, cota excedida: diz em português ({msg[:70]})")
     r.eq(await pg.input_value("#f-name"), "", "e os campos ficam como estavam")
     await r.shot(pg, "preencher-cota")
     ha.ai_error = None
@@ -159,7 +159,7 @@ async def body(r, p):
 
     ha.ai_error = (500, QUOTA)
     msg = await web_error()
-    r.check("limite da IA acabou" in msg, f"busca, cota excedida: diz em português ({msg[:70]})")
+    r.check("A IA chegou ao limite de uso por agora." in msg, f"busca, cota excedida: diz em português ({msg[:70]})")
     r.check(await pg.locator(".wgrid, .wprod").count() == 0 and await pg.is_disabled("dialog [data-ok]"), "sem fotos, sem dados e Usar foto desligado")
     r.eq(await pg.locator(".wtip").count(), 0, "cota excedida: sem a dica da busca na web")
     await r.shot(pg, "busca-cota")

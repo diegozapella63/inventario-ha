@@ -17,6 +17,8 @@ import csv
 import gzip
 import hashlib
 import hmac
+import errno
+import filecmp
 import html
 import http.client
 import io
@@ -107,6 +109,7 @@ AI_MOCK = os.environ.get("INV_AI_MOCK") == "1"
 
 DATA_FILE = os.path.join(DATA_DIR, "inventario.json")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
+VOLTOU_FILE = os.path.join(DATA_DIR, "voltou.json")  # 1.216.0: {"em": a data da versão que entrou no lugar do arquivo estragado}
 USAGE_FILE = os.path.join(DATA_DIR, "uso_ia.json")
 NEWS_FILE = os.path.join(DATA_DIR, "novidades.json")  # novidades conferidas e a escolha da IA (não entra no inventário)
 FIPE_FILE = os.path.join(DATA_DIR, "fipe.json")  # 1.114.0: a Tabela FIPE de cada código consultado (guardada por FIPE_DIAS)
@@ -181,9 +184,47 @@ log = logging.getLogger("inventario")
 
 
 class ApiError(Exception):
+    """msg: a frase para a pessoa. tecnico (1.216.0): o texto do Home Assistant ou da IA como veio, em inglês e com
+    códigos, só para o Registro e o Uso da IA, nunca para a tela. demorou: passou do tempo de esperar a resposta."""
+    tecnico, demorou = "", False
+
     def __init__(self, status: int, msg: str, **extra):
         super().__init__(msg)
         self.status, self.msg, self.extra = status, msg, extra
+
+
+def erro_tecnico(status: int, msg: str, tecnico, demorou: bool = False) -> ApiError:
+    """O ApiError com a frase para a pessoa e, à parte, o texto técnico numa linha só."""
+    e = ApiError(status, msg)
+    e.tecnico, e.demorou = " ".join(str(tecnico).split())[:300], demorou
+    return e
+
+
+# 1.216.0 (a revisão final): as frases da família, as mesmas nos 8 apps (a da cota é a QUOTA_MSG)
+HA_MUDO = "O Home Assistant não respondeu. Espere um pouco e tente de novo."
+HA_RECUSOU = "O Home Assistant recusou o pedido. Tente de novo."
+IA_MUDA = "A IA não respondeu. Tente de novo."
+
+
+# 1.216.0 (a revisão final dos 8 apps): o arquivo dos dados que não abre e o disco que não grava
+NAO_ABRIU = "Não consegui abrir os dados guardados, e nada foi gravado. Restaure um backup em Mais › Configurações › Dados."
+NAO_ABRIU_FORA = "O InventarIA não conseguiu abrir os dados dele. Abra o InventarIA e restaure um backup."
+DISCO_CHEIO = "O disco do Home Assistant está cheio. Nada foi salvo."
+NAO_GRAVOU = "Não consegui gravar no disco do Home Assistant. Nada foi salvo. Tente de novo."
+
+
+class NaoGravou(ApiError, OSError):
+    """O disco não gravou (cheio ou com defeito): a memória volta ao que está nele, e a tela diz o porquê. É também um
+    OSError, para quem já trata a gravação que falha."""
+
+
+def disco_cheio(e) -> bool:
+    return isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT)
+
+
+def nao_gravou(e) -> NaoGravou:
+    log.error("não gravou no disco: %s", e)
+    return NaoGravou(507, DISCO_CHEIO) if disco_cheio(e) else NaoGravou(500, NAO_GRAVOU)
 
 
 def now_iso() -> str:
@@ -261,6 +302,30 @@ def read_json_ok(path, default=None):
         return default
 
 
+def inventario_ok(d) -> bool:
+    """O mínimo de um inventário: os cômodos e os itens em listas. Um arquivo cortado, vazio ou com outra coisa não passa."""
+    return isinstance(d, dict) and isinstance(d.get("rooms"), list) and isinstance(d.get("items"), list)
+
+
+def guardar_ruim(path: str) -> str:
+    """1.216.0: a cópia de um arquivo que não abre, ao lado dele (<arquivo>.corrompido-<data e hora>): uma por arquivo
+    estragado, e nada a apaga. Devolve o nome dela, ou "" quando não deu para copiar."""
+    pasta, base = os.path.dirname(path), os.path.basename(path) + ".corrompido-"
+    try:
+        for n in os.listdir(pasta):  # reabrir o mesmo arquivo estragado não faz outra cópia
+            if n.startswith(base) and filecmp.cmp(path, os.path.join(pasta, n), shallow=False):
+                return n
+        nome, k = f"{base}{datetime.now():%Y%m%d-%H%M%S}", 2
+        while os.path.exists(os.path.join(pasta, nome)):
+            nome, k = f"{base}{datetime.now():%Y%m%d-%H%M%S}-{k}", k + 1
+        shutil.copy2(path, os.path.join(pasta, nome + ".tmp"))
+        os.replace(os.path.join(pasta, nome + ".tmp"), os.path.join(pasta, nome))
+        return nome
+    except OSError as e:
+        log.error("não deu para guardar uma cópia de %s: %s", os.path.basename(path), e)
+        return ""
+
+
 def _firmar_pasta(pasta):
     """Grava no cartão a troca de nome feita na pasta: sem isso, faltar luz logo depois pode desfazer a troca."""
     try:
@@ -273,6 +338,13 @@ def _firmar_pasta(pasta):
         pass
     finally:
         os.close(fd)
+
+
+def apagar_arquivo(p) -> None:
+    try:
+        os.unlink(p)
+    except OSError:
+        pass
 
 
 def write_json_atomic(path: str, obj) -> None:
@@ -687,6 +759,10 @@ class Store:
         self.settings: dict = {}
         self.last_snapshot = 0.0
         self.snap_rev = None  # o rev do que a última cópia guardou
+        # 1.216.0: ruim = o arquivo não abriu e não há versão boa (nada é gravado por cima até importar, restaurar ou começar
+        # do zero); voltou = a data da versão que entrou no lugar dele, até alguém tocar em Entendi
+        self.ruim, self.voltou = False, ""
+        self._no_disco, self._opcoes_no_disco = "", "{}"  # o que está gravado: uma gravação que falha volta a memória para cá
         self.recebendo: set = set()  # os vendidos com o recebimento indo agora para o GerencIA (só na memória)
 
     # -- carga e gravação
@@ -695,12 +771,18 @@ class Store:
             os.makedirs(d, exist_ok=True)
         if not os.path.exists(DATA_FILE):
             self.seed()
+        era_ruim, self.ruim = self.ruim, False
+        self.voltou = str((read_json_ok(VOLTOU_FILE, {}) or {}).get("em") or "")
         try:
-            self.data = read_json(DATA_FILE) or {}
-            if not isinstance(self.data, dict):
+            self.data = read_json(DATA_FILE)
+            if not inventario_ok(self.data):
                 raise ValueError("não é um inventário")
-        except (ValueError, OSError) as e:
-            self.data = self.recover(e)
+        except ValueError as e:
+            self.data = self.recover(e, era_ruim)
+        except OSError as e:  # não deu para ler (pode ser passageiro): nada muda no disco, e a tela tenta de novo (reabrir)
+            if not era_ruim:
+                log.error("inventario.json não abriu: %s", e)
+            self.data, self.ruim = {}, True
         self.data.setdefault("format", "inventario-casa")
         self.data.setdefault("schema", 1)
         self.data.setdefault("rev", 1)
@@ -708,43 +790,65 @@ class Store:
         self.data.setdefault("items", [])
         # 1.209.0: um inventário de antes ganha as cores dos cômodos, gravadas já (sem mudar a revisão): o arquivo fica igual
         # ao que o app mostra, exporta e põe no backup
-        if isinstance(self.data["rooms"], list) and any(isinstance(r, dict) and r.get("id") is not None and r.get("cor") not in CORES for r in self.data["rooms"]):
+        if any(isinstance(r, dict) and r.get("id") is not None and r.get("cor") not in CORES for r in self.data["rooms"]):
             comodos_com_cor(self.data["rooms"])
             try:
                 write_json_atomic(DATA_FILE, self.data)
             except OSError:
                 log.warning("As cores dos cômodos ficam para a próxima vez que o inventário for gravado")
+        self._no_disco = json.dumps(self.data, ensure_ascii=False)
         try:
             self.settings = read_json(SETTINGS_FILE, {}) or {}
             if not isinstance(self.settings, dict):
                 raise ValueError
         except (ValueError, OSError):
-            log.warning("settings.json ilegível: valem as opções padrão")
+            log.warning("settings.json ilegível: valem as opções padrão; a cópia dele fica em %s", guardar_ruim(SETTINGS_FILE) or "(não deu)")
             self.settings = {}
+        self._opcoes_no_disco = json.dumps(self.settings, ensure_ascii=False)
         self.prune_history()  # quem vinha de uma versão que guardava mais cópias fica só com as últimas
         snaps = self.history_list()
         if snaps:
             self.last_snapshot = os.path.getmtime(os.path.join(HISTORY_DIR, snaps[0]["name"]))
         log.info("InventarIA: inventário carregado com %d cômodos e %d itens", len(self.data["rooms"]), len(self.data["items"]))
 
-    def recover(self, err) -> dict:
-        """inventario.json ilegível (disco cheio, desligou no meio): guarda o arquivo e volta para a última versão anterior boa."""
-        keep = f"{DATA_FILE}.corrompido-{stamp()}"
-        try:
-            os.replace(DATA_FILE, keep)
-        except OSError:
-            keep = ""
-        log.error("inventario.json ilegível (%s); guardado em %s", err, keep or "(não deu para guardar)")
-        for snap in self.history_list(details=False):
-            try:
-                data = read_json(os.path.join(HISTORY_DIR, snap["name"]))
-            except (ValueError, OSError):
+    def recover(self, err, de_novo=False) -> dict:
+        """inventario.json ilegível (cartão com defeito, desligou no meio): guarda uma cópia dele e volta à versão anterior
+        mais nova que abre. A data dela fica em voltou.json, para o Agora avisar também depois de reiniciar. Sem versão boa,
+        ou sem conseguir guardar a cópia, nada é gravado por cima (ruim). de_novo: já estava assim (não enche o registro)."""
+        copia = guardar_ruim(DATA_FILE)
+        if not de_novo:
+            log.error("inventario.json ilegível (%s); a cópia dele fica em %s", err, copia or "(não deu para guardar)")
+        for snap in self.history_list(details=False) if copia else ():
+            data = read_json_ok(os.path.join(HISTORY_DIR, snap["name"]))
+            if not inventario_ok(data):
                 continue
-            if isinstance(data, dict) and isinstance(data.get("rooms"), list) and isinstance(data.get("items"), list):
-                log.warning("inventário de volta à versão %s", snap["name"])
+            try:
+                write_json_atomic(VOLTOU_FILE, {"em": snap["date"]})  # antes dos dados: desligar no meio não tira o aviso
                 write_json_atomic(DATA_FILE, data)
-                return data
+            except OSError as e:
+                log.error("não deu para voltar à versão %s: %s", snap["name"], e)
+                self.entendi()
+                break
+            log.warning("inventário de volta à versão %s", snap["name"])
+            self.voltou = snap["date"]
+            return data
+        self.ruim = True
         return {}
+
+    def reabrir(self):
+        """Com os dados sem abrir, tenta de novo (o disco voltou, ou alguém pôs um arquivo bom no lugar)."""
+        if self.ruim:
+            with self.lock:
+                if self.ruim:
+                    self.load()
+
+    def entendi(self):
+        """O Entendi do aviso do Agora (e importar, restaurar ou começar do zero): ele sai para a casa toda."""
+        self.voltou = ""
+        try:
+            os.unlink(VOLTOU_FILE)
+        except OSError:
+            pass
 
     def seed(self):
         src = os.path.join(SEED_DIR, "inventario.json")
@@ -767,18 +871,40 @@ class Store:
         if not data.get("items") and not os.path.exists(SETTINGS_FILE):
             write_json_atomic(SETTINGS_FILE, {"news": False, "garantia": False})  # 1.124.0: e a Garantia até
 
-    def save(self):
-        self.snapshot_if_due()
-        self.data["rev"] = int(self.data.get("rev", 0)) + 1
-        self.data["updatedAt"] = now_iso()
-        write_json_atomic(DATA_FILE, self.data)
+    def save(self, novo=False):
+        """Grava o inventário. 1.216.0: se não gravar (o disco cheio ou com defeito, os dados que não abriram), a memória
+        volta ao que está no disco e o pedido dá erro: um pedido que falhou não muda nada. novo: o inventário inteiro foi
+        trocado (importar, restaurar, começar do zero), o que também resolve os dados que não abriram."""
+        try:
+            if self.ruim:
+                if not novo:
+                    raise ApiError(409, NAO_ABRIU)
+                guardar_ruim(DATA_FILE)  # a cópia que não deu para fazer ao abrir
+            self.snapshot_if_due()
+            self.data["rev"] = int(self.data.get("rev", 0)) + 1
+            self.data["updatedAt"] = now_iso()
+            write_json_atomic(DATA_FILE, self.data)
+        except Exception as e:
+            self.data = json.loads(self._no_disco)
+            if isinstance(e, OSError):
+                raise nao_gravou(e) from e
+            raise
+        self._no_disco = json.dumps(self.data, ensure_ascii=False)
+        if novo:
+            self.ruim = False
+            self.entendi()
 
     def save_settings(self):
-        write_json_atomic(SETTINGS_FILE, self.settings)
+        try:
+            write_json_atomic(SETTINGS_FILE, self.settings)
+        except OSError as e:
+            self.settings = json.loads(self._opcoes_no_disco)
+            raise nao_gravou(e) from e
+        self._opcoes_no_disco = json.dumps(self.settings, ensure_ascii=False)
 
     # -- histórico local
     def snapshot_if_due(self, force=False, reason="auto"):
-        if not os.path.exists(DATA_FILE):
+        if self.ruim or not os.path.exists(DATA_FILE):  # o arquivo que não abre não vira versão
             return
         now = time.time()
         if not force and now - self.last_snapshot < HISTORY_EVERY:
@@ -793,12 +919,16 @@ class Store:
         while os.path.exists(os.path.join(HISTORY_DIR, name)):  # outra cópia no mesmo segundo: não passa por cima dela
             name, n = f"{base}-{n}.json", n + 1
         tmp = os.path.join(HISTORY_DIR, f".{name}.tmp")
-        shutil.copyfile(DATA_FILE, tmp)  # copia e só depois dá o nome: desligar no meio não deixa uma versão cortada
-        os.replace(tmp, os.path.join(HISTORY_DIR, name))
+        try:
+            shutil.copyfile(DATA_FILE, tmp)  # copia e só depois dá o nome: desligar no meio não deixa uma versão cortada
+            os.replace(tmp, os.path.join(HISTORY_DIR, name))
+        except OSError:  # o disco cheio: a cópia pela metade não fica
+            apagar_arquivo(tmp)
+            raise
         self.last_snapshot = now
         self.snap_rev = self.data.get("rev")  # fora do save, o rev da memória é o do arquivo (o save sobe e grava junto)
         if reason != "auto":
-            reasons = read_json(os.path.join(HISTORY_DIR, HISTORY_REASONS), {}) or {}
+            reasons = read_json_ok(os.path.join(HISTORY_DIR, HISTORY_REASONS), {}) or {}
             reasons[name] = reason
             write_json_atomic(os.path.join(HISTORY_DIR, HISTORY_REASONS), reasons)
         self.prune_history()
@@ -818,7 +948,10 @@ class Store:
                     pass
         keep = {k: v for k, v in reasons.items() if os.path.exists(os.path.join(HISTORY_DIR, k))}
         if keep != reasons:
-            write_json_atomic(path, keep)
+            try:
+                write_json_atomic(path, keep)
+            except OSError:  # o disco cheio: a lista se arruma na próxima vez (e o app abre)
+                pass
 
     def history_list(self, details=True):
         try:
@@ -2013,7 +2146,7 @@ class Store:
             uso = self.anexos_em_uso()
             self.data = data
             try:
-                self.save()
+                self.save(novo=True)
             except Exception:
                 self.data = antes
                 raise
@@ -2101,7 +2234,15 @@ def backups_list():
     return sorted(out, key=lambda b: b["date"], reverse=True)
 
 
+def exigir_dados():
+    """1.216.0: com os dados sem abrir, um backup, uma exportação ou o relatório sairia com a casa vazia, e a IA da Conversa
+    diria que não há nada nela."""
+    if STORE.ruim:
+        raise ApiError(409, NAO_ABRIU)
+
+
 def create_backup(prefix="inventario") -> dict:
+    exigir_dados()
     if not share_available():
         raise ApiError(500, SEM_SHARE)
     os.makedirs(SHARE_DIR, exist_ok=True)
@@ -2183,11 +2324,11 @@ def _extract_media(z: zipfile.ZipFile) -> int:
             try:
                 with z.open(info) as src, open(dst + ".tmp", "wb") as out:
                     shutil.copyfileobj(src, out)
+            except OSError as e:  # o disco cheio: a foto pela metade não fica
+                apagar_arquivo(dst + ".tmp")
+                raise nao_gravou(e) from e
             except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError) as e:  # RuntimeError: a senha e o NotImplementedError
-                try:
-                    os.unlink(dst + ".tmp")
-                except OSError:
-                    pass
+                apagar_arquivo(dst + ".tmp")
                 log.warning("Importar: %s %s não abre: %s", "o anexo" if kind == "anexos" else "a foto", name, e)
                 raise ApiError(400, COMPACTADO if isinstance(e, NotImplementedError) else COM_SENHA if isinstance(e, RuntimeError) else DANIFICADO) from None
             if kind == "anexos":
@@ -2358,13 +2499,26 @@ def ha_request(method: str, path: str, body=None, timeout=20):
             detail = json.loads(detail).get("message", detail)
         except (ValueError, AttributeError):
             pass
-        if e.code == 429 or is_quota(detail):
-            log.info("cota da IA: %s", " ".join(str(detail).split())[:300])
-            raise ApiError(502, QUOTA_MSG)
-        raise ApiError(502, f"O Home Assistant recusou o pedido: {detail}")
+        err = erro_tecnico(502, HA_RECUSOU, f"{e.code}: {detail}")
+        if not (method == "GET" and e.code == 404):  # o sensor que ainda não existe: a conferência pergunta à toa
+            log.info("Home Assistant: %s %s: %s", method, path.split("?")[0], err.tecnico)
+        raise err from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         log.info("sem resposta do Home Assistant: %s", e)
-        raise ApiError(504, "O Home Assistant não respondeu. Tente de novo em instantes.")
+        raise erro_tecnico(504, HA_MUDO, e, demorou=isinstance(e, TimeoutError) or "timed out" in str(e)) from None
+
+
+def ia_do_ha(path: str, payload: dict, timeout: float):
+    """Um pedido à IA do Home Assistant (a tarefa de IA ou o assistente de conversa). 1.216.0: a falha vira uma das frases da
+    família: a cota, o Home Assistant parado ou a IA que não respondeu; o texto do provedor vai junto, no tecnico."""
+    try:
+        return ha_request("POST", path, payload, timeout=timeout)
+    except ApiError as e:
+        if e.status not in (502, 504):  # sem acesso ao Home Assistant: já é a frase certa
+            raise
+        tecnico = e.tecnico or e.msg
+        msg = QUOTA_MSG if is_quota(tecnico) else HA_MUDO if e.status == 504 and not e.demorou else IA_MUDA
+        raise erro_tecnico(e.status, msg, tecnico, demorou=e.demorou) from None
 
 
 def ai_entities():
@@ -2454,7 +2608,7 @@ def ia_gerar(tarefa: str, instrucoes: str, entity: str, arquivos=(), timeout=240
                                                "media_content_type": tipo})
         if entity:
             payload["entity_id"] = entity
-        res = ha_request("POST", "/services/ai_task/generate_data?return_response", payload, timeout=timeout)
+        res = ia_do_ha("/services/ai_task/generate_data?return_response", payload, timeout)
     finally:
         for tmp in tmps:
             try:
@@ -3459,24 +3613,30 @@ def usage_day(ts=None) -> str:
 
 # 1.186.0 (o dono: «chamada» vira «pedido» e «cota» vira «limite»; a skill textos, regras 3 e 8): sem o parêntese da regra
 # de outro serviço
-QUOTA_MSG = "O limite da IA acabou por agora. Tente de novo mais tarde."
+QUOTA_MSG = "A IA chegou ao limite de uso por agora. Tente de novo mais tarde."
 
 
 def is_quota(msg) -> bool:
     t = str(msg or "").lower()
-    return "429" in t or "quota" in t or "resource_exhausted" in t or "rate limit" in t or "cota da ia acabou" in t or "limite da ia acabou" in t
+    return "429" in t or "quota" in t or "resource_exhausted" in t or "rate limit" in t or "chegou ao limite de uso" in t
 
 
-def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: int, seconds: float, result: str, uso=None):
+def ia_parou(e: ApiError) -> bool:
+    """Num lote, a falha que se repete em todos: a cota (daqui ou do CorrerIA), a IA desligada ou que saiu, sem a chave ou
+    sem a busca na web. O lote para em vez de perguntar mais uma vez por item."""
+    return e.status in (409, 429, 503) or is_quota(e.msg) or "busca na web" in e.msg
+
+
+def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: int, seconds: float, result: str, uso=None, erro=""):
     """uso (1.184.0, o Claude e o Gemini pelo CorrerIA): {entrada, saida, custo_usd}, os tokens de verdade e o custo
-    estimado lá; sem ele, os tokens são estimados pelo tamanho do texto."""
+    estimado lá; sem ele, os tokens são estimados pelo tamanho do texto. erro (1.216.0): o texto técnico do que falhou."""
     tokens = round((chars_in + chars_out) / 4)  # estimativa: uns 4 caracteres por token, só o texto
     custo = 0.0
     if uso:
         tokens, custo = int(uso.get("entrada") or 0) + int(uso.get("saida") or 0), float(uso.get("custo_usd") or 0)
     day = usage_day()
     with USAGE_LOCK:
-        u = read_json(USAGE_FILE, {}) or {}
+        u = read_json_ok(USAGE_FILE, {}) or {}
         days = u.setdefault("days", {})
         d = days.setdefault(day, {})
         for k, v in (("calls", 1), ("tokens", tokens), ("images", images), ("seconds", round(seconds, 1)),
@@ -3507,6 +3667,8 @@ def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: 
                           "seconds": round(seconds, 1), "tokens": tokens, "images": images})
         if custo:
             recent[0]["custo_usd"] = round(custo, 6)
+        if erro:
+            recent[0]["error"] = " ".join(str(erro).split())[:300]
         del recent[40:]
         write_json_atomic(USAGE_FILE, u)
     threading.Thread(target=publish_usage_sensor, daemon=True).start()
@@ -3547,9 +3709,11 @@ class AiCall:
 
     def __exit__(self, et, ev, tb):
         _IA_AGORA.call = self._antes
-        result = self.result or ("ok" if et is None else "cota" if is_quota(getattr(ev, "msg", ev)) else "erro")
+        erro = "" if et is None else getattr(ev, "tecnico", "") or getattr(ev, "msg", "") or str(ev) or et.__name__
+        result = self.result or ("ok" if et is None else "cota" if is_quota(erro) else "erro")
         try:
-            record_usage(self.kind, self.entity, self.chars_in, self.out, self.images, time.time() - self.t0, result, uso=self.uso)
+            record_usage(self.kind, self.entity, self.chars_in, self.out, self.images, time.time() - self.t0, result, uso=self.uso,
+                         erro=erro if result in ("cota", "erro") else "")
         except Exception:  # noqa: BLE001
             log.exception("uso da IA")
         return False
@@ -3557,7 +3721,7 @@ class AiCall:
 
 def usage_summary() -> dict:
     with USAGE_LOCK:
-        u = read_json(USAGE_FILE, {}) or {}
+        u = read_json_ok(USAGE_FILE, {}) or {}
     days = u.get("days") or {}
     today = usage_day()
     week = [usage_day(time.time() - i * 86400) for i in range(6, -1, -1)]
@@ -3672,7 +3836,7 @@ def recall_state() -> dict:
 
 
 def publish_recall_sensor(force: bool = False):
-    if not SUPERVISOR_TOKEN or AI_MOCK or not sensors_enabled() or not ai_enabled() or not news_enabled():
+    if not SUPERVISOR_TOKEN or AI_MOCK or not sensors_enabled() or not ai_enabled() or not news_enabled() or STORE.ruim:
         return
     body = recall_state()
     sig = json.dumps(body, sort_keys=True)
@@ -3763,7 +3927,7 @@ def _tirar_sensor(ent: str):
 def publish_mais_sensores(force: bool = False):
     """Os sensores que não dependem da IA: manda o que mudou (ou, com force, todos) e, de 15 em 15 minutos, de novo; o que
     tem o recurso desligado sai (com force, sempre; senão, só se tinha ido)."""
-    if not SUPERVISOR_TOKEN or AI_MOCK or not sensors_enabled():
+    if not SUPERVISOR_TOKEN or AI_MOCK or not sensors_enabled() or STORE.ruim:  # 1.216.0: com os dados sem abrir, ficam os de antes
         return
     for ent, estado in MAIS_SENSORES:
         st = _mais_sensores[ent]
@@ -3833,7 +3997,7 @@ def sumiu_do_home_assistant(ent: str) -> bool:
     try:
         ha_request("GET", "/states/" + ent, timeout=10)
     except ApiError as e:
-        return e.status == 502 and ("404" in e.msg or "not found" in e.msg.lower())
+        return e.status == 502 and ("404" in e.tecnico or "not found" in e.tecnico.lower())
     return False
 
 
@@ -3877,6 +4041,7 @@ def usage_sensor_loop():
     while True:
         time.sleep(60)
         try:
+            STORE.reabrir()  # 1.216.0: os dados que não abriram, de novo, sem esperar alguém abrir a tela
             sensores_volta()
         except Exception:  # noqa: BLE001
             log.exception("sensores")
@@ -4345,7 +4510,7 @@ def identificar_clean(parsed, eh_cons: bool = False, eh_bem: bool = False) -> di
 
 
 def segredos_ler() -> dict:
-    d = read_json(SEGREDOS_FILE, {})
+    d = read_json_ok(SEGREDOS_FILE, {})  # 1.216.0: estragado, vale vazio (antes, o app inteiro não abria)
     return d if isinstance(d, dict) else {}
 
 
@@ -4371,7 +4536,7 @@ def si5_chave() -> str | None:
 
 
 def si5_cota() -> dict | None:
-    d = (read_json(APIS_CACHE_FILE, {}) or {}).get("si5")
+    d = (read_json_ok(APIS_CACHE_FILE, {}) or {}).get("si5")
     if not isinstance(d, dict) or d.get("dia") != _dia_atual():
         return None
     usadas = int(d.get("usadas") or 0)
@@ -4381,7 +4546,7 @@ def si5_cota() -> dict | None:
 def _si5_contar() -> dict:
     dia = _dia_atual()
     with APIS_LOCK:
-        tudo = read_json(APIS_CACHE_FILE, {}) or {}
+        tudo = read_json_ok(APIS_CACHE_FILE, {}) or {}
         atual = tudo.get("si5") if isinstance(tudo.get("si5"), dict) and tudo["si5"].get("dia") == dia else {"dia": dia, "usadas": 0}
         atual["usadas"] = int(atual.get("usadas") or 0) + 1
         tudo["si5"] = atual
@@ -4427,7 +4592,7 @@ def vision_chave() -> str | None:
 
 
 def vision_cota() -> dict | None:
-    d = (read_json(APIS_CACHE_FILE, {}) or {}).get("vision")
+    d = (read_json_ok(APIS_CACHE_FILE, {}) or {}).get("vision")
     if not isinstance(d, dict) or d.get("mes") != _mes_atual():
         return None
     usadas = int(d.get("usadas") or 0)
@@ -4437,7 +4602,7 @@ def vision_cota() -> dict | None:
 def _vision_contar() -> dict:
     mes = _mes_atual()
     with APIS_LOCK:
-        tudo = read_json(APIS_CACHE_FILE, {}) or {}
+        tudo = read_json_ok(APIS_CACHE_FILE, {}) or {}
         atual = tudo.get("vision") if isinstance(tudo.get("vision"), dict) and tudo["vision"].get("mes") == mes else {"mes": mes, "usadas": 0}
         atual["usadas"] = int(atual.get("usadas") or 0) + 1
         tudo["vision"] = atual
@@ -4472,18 +4637,21 @@ def vision_analisar(img_bytes: bytes) -> dict:
             msg = str(((json.loads(e.read(20000).decode("utf-8") or "{}") or {}).get("error") or {}).get("message") or "")[:140]
         except Exception:  # noqa: BLE001
             msg = ""
+        log.info("Google Cloud Vision: %s %s", e.code, msg)  # 1.216.0: o texto deles, em inglês, só no Registro
         if e.code in (400, 401, 403):
-            raise ApiError(502, f"O Google recusou a chave do Vision ({e.code}{': ' + msg if msg else ''}).") from e
+            raise ApiError(502, "O Google recusou a chave do Vision. Confira a chave e se a API Cloud Vision está ligada no Google Cloud.") from e
         if e.code == 429:
             raise ApiError(429, "Acabou o limite do Google Cloud Vision por agora. Tente mais tarde.") from e
-        raise ApiError(502, f"O Google Cloud Vision respondeu com erro {e.code}.") from e
+        raise ApiError(502, "O Google Cloud Vision falhou. Tente de novo mais tarde.") from e
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise ApiError(502, f"Não consegui falar com o Google Cloud Vision ({e}).") from e
+        log.info("Google Cloud Vision: sem resposta (%s)", e)
+        raise ApiError(502, "O Google Cloud Vision não respondeu. Tente de novo.") from e
     _vision_contar()
     resps = d.get("responses") if isinstance(d, dict) else None
     r0 = resps[0] if isinstance(resps, list) and resps and isinstance(resps[0], dict) else {}
     if isinstance(r0.get("error"), dict):
-        raise ApiError(502, f"O Google Cloud Vision respondeu com erro: {str(r0['error'].get('message') or '')[:140]}")
+        log.info("Google Cloud Vision: %s", str(r0["error"].get("message") or "")[:140])
+        raise ApiError(502, "O Google Cloud Vision não conseguiu ler esta foto. Tente outra.")
     return r0
 
 
@@ -4562,7 +4730,7 @@ def serpapi_mercado_on() -> bool:
 def serpapi_estado() -> dict:
     s = serpapi_conf()
     tem = bool(str(s.get("key") or "").strip())
-    cota = (read_json(APIS_CACHE_FILE, {}) or {}).get("serpapi_conta") if tem else None
+    cota = (read_json_ok(APIS_CACHE_FILE, {}) or {}).get("serpapi_conta") if tem else None
     out = {"tem_chave": tem, "fotos": s.get("fotos") is not False, "mercado": s.get("mercado") is not False}
     if isinstance(cota, dict) and cota.get("mes"):
         out["cota"] = cota
@@ -4580,9 +4748,11 @@ def serpapi_pede(url: str, params: dict) -> dict:
             raise ApiError(502, "O SerpApi recusou a chave. Confira em serpapi.com.") from e
         if e.code == 429:
             raise ApiError(429, "Acabou o limite de buscas do SerpApi por agora. Tente de novo mais tarde.") from e
-        raise ApiError(502, f"O SerpApi respondeu com erro {e.code}.") from e
+        log.info("SerpApi: erro %s", e.code)
+        raise ApiError(502, "O SerpApi falhou. Tente de novo mais tarde.") from e
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise ApiError(502, f"Não consegui falar com o SerpApi ({e}).") from e
+        log.info("SerpApi: sem resposta (%s)", e)
+        raise ApiError(502, "O SerpApi não respondeu. Tente de novo.") from e
     d = d if isinstance(d, dict) else {}
     erro = str(d.get("error") or "").strip()
     if erro:
@@ -4619,7 +4789,7 @@ def serpapi_conta() -> dict:
     cota = {"usadas": usadas, "restam": restam, "mes": mes}
     if mes:
         with APIS_LOCK:
-            tudo = read_json(APIS_CACHE_FILE, {}) or {}
+            tudo = read_json_ok(APIS_CACHE_FILE, {}) or {}
             tudo["serpapi_conta"] = cota
             write_json_atomic(APIS_CACHE_FILE, tudo)
     return cota
@@ -4631,7 +4801,7 @@ def serpapi_busca(params: dict) -> dict:
         raise ApiError(400, "Falta a chave do SerpApi em Mais › Configurações › Integrações.")
     d = serpapi_pede(SERPAPI_API, dict(params, api_key=chave))
     with APIS_LOCK:
-        tudo = read_json(APIS_CACHE_FILE, {}) or {}
+        tudo = read_json_ok(APIS_CACHE_FILE, {}) or {}
         conta = tudo.get("serpapi_conta")
         if isinstance(conta, dict) and conta.get("mes"):
             conta["usadas"] = int(conta.get("usadas") or 0) + 1
@@ -5052,15 +5222,17 @@ def voice_text(pcm: bytes) -> dict:
         r = conn.getresponse()
         status, raw = r.status, r.read().decode("utf-8", "replace")
     except (OSError, http.client.HTTPException) as err:
-        raise ApiError(504, f"Sem resposta da fala para texto do Home Assistant ({err}).") from None
+        log.info("fala para texto (%s): sem resposta (%s)", e["engine"], err)
+        raise erro_tecnico(504, HA_MUDO, err) from None
     finally:
         conn.close()
     if not 200 <= status < 300:
         _voice_cache["at"] = 0.0
         detail = " ".join(raw.split())[:200]
         log.info("fala para texto (%s): %s %s", e["engine"], status, detail)
-        raise ApiError(502, f"A fala para texto não aceitou o áudio ({detail or status})." if status in (400, 415)
-                       else f"A fala para texto do Home Assistant falhou ({status}{': ' + detail if detail else ''}).")
+        # 1.216.0: as três frases da família (com a HA_MUDO); o que veio de lá, só no Registro
+        raise erro_tecnico(502, "A fala para texto não aceitou o áudio. Tente de novo." if status in (400, 415)
+                           else "A fala para texto do Home Assistant falhou. Tente de novo.", f"{status}: {detail}")
     try:
         j = json.loads(raw)
     except ValueError:
@@ -5395,12 +5567,13 @@ def ai_call_text(task_name: str, instructions: str, entity: str, timeout=300, pe
     """Pergunta à IA escolhida: uma tarefa de IA (ai_task) ou um assistente de conversa (conversation). pesquisar (1.188.0):
     um pedido de pesquisar na internet (pelo CorrerIA, com o pesquisar; o ia_gerar)."""
     if entity.startswith("conversation."):
-        res = ha_request("POST", "/services/conversation/process?return_response",
-                         {"text": so_material(instructions), "agent_id": entity}, timeout=timeout)
+        res = ia_do_ha("/services/conversation/process?return_response", {"text": so_material(instructions), "agent_id": entity}, timeout)
         resp = ((res or {}).get("service_response") or {}).get("response") or {}
         speech = (((resp.get("speech") or {}).get("plain") or {}).get("speech")) or ""
-        if resp.get("response_type") == "error":
-            raise ApiError(502, "O assistente de conversa respondeu com erro: " + " ".join(speech.split())[:160])
+        if resp.get("response_type") == "error":  # 1.216.0: o que ele disse (muitas vezes o erro do provedor) fica no Registro
+            err = erro_tecnico(502, QUOTA_MSG if is_quota(speech) else IA_MUDA, speech or "erro sem texto")
+            log.info("assistente de conversa (%s): %s", entity, err.tecnico)
+            raise err
         return speech
     return ia_gerar(task_name, instructions, entity, timeout=timeout, pesquisar=pesquisar)
 
@@ -6274,7 +6447,7 @@ def ai_find_rec(name: str, details: str, entity: str) -> dict:
 
 
 def rec_read() -> dict:
-    d = read_json(REC_FILE, None)
+    d = read_json_ok(REC_FILE, None)
     return d if isinstance(d, dict) else {}
 
 
@@ -6448,7 +6621,7 @@ def ai_find_par(it: dict, entity: str) -> dict:
 def par_of(iid: str) -> dict:
     """O parecer guardado de um item (vazio quando o item mudou depois)."""
     it = STORE.item(iid)
-    d = read_json(PAR_FILE, None)
+    d = read_json_ok(PAR_FILE, None)
     p = d.get(iid) if isinstance(d, dict) else None
     if not it or not isinstance(p, dict) or p.get("sig") != item_sig(it):
         return {}
@@ -6457,7 +6630,7 @@ def par_of(iid: str) -> dict:
 
 def par_save(iid: str, found: dict) -> dict:
     with PAR_LOCK:
-        d = read_json(PAR_FILE, None)
+        d = read_json_ok(PAR_FILE, None)
         d = {k: v for k, v in (d if isinstance(d, dict) else {}).items() if STORE.item(k)}  # os que saíram do inventário saem daqui
         it = STORE.item(iid)
         d[iid] = {"at": now_iso(), "sig": item_sig(it) if it else "", **found}
@@ -6469,7 +6642,7 @@ def par_dismiss(iid: str) -> dict:
     """1.107.0: Apagar o parecer de um consumível."""
     it = par_item(iid)
     with PAR_LOCK:
-        d = read_json(PAR_FILE, None)
+        d = read_json_ok(PAR_FILE, None)
         if isinstance(d, dict) and it["id"] in d:
             d.pop(it["id"])
             write_json_atomic(PAR_FILE, d)
@@ -6545,7 +6718,7 @@ def par_overview() -> dict:
     """Os consumíveis e o parecer guardado de cada um ({id: {nota, at} ou None}) e a avaliação de vários em andamento."""
     need_ai_on()
     need_cons_on()
-    d = read_json(PAR_FILE, None)
+    d = read_json_ok(PAR_FILE, None)
     d = d if isinstance(d, dict) else {}
     itens = {}
     for it in STORE.data["items"]:
@@ -6576,7 +6749,7 @@ def _par_lote_run(jid: str, ids: list[str]):
             try:
                 avaliar(iid)  # guarda já: um que chega depois do Parar também fica (a IA já foi usada)
             except ApiError as e:
-                if is_quota(e.msg) or "busca na web" in e.msg or e.status in (409, 503):
+                if ia_parou(e):
                     raise  # a cota acabou, a IA não busca na web ou foi desligada: os próximos também não vão
                 erros += 1
                 continue
@@ -6731,7 +6904,7 @@ def ai_find_merc(it: dict, entity: str) -> dict:
 def merc_of(iid: str) -> dict:
     """O preço de mercado guardado de um item (vazio quando o item mudou depois)."""
     it = STORE.item(iid)
-    d = read_json(MERC_FILE, None)
+    d = read_json_ok(MERC_FILE, None)
     m = d.get(iid) if isinstance(d, dict) else None
     if not it or not isinstance(m, dict) or m.get("sig") != item_sig(it) or not m.get("preco_medio"):
         return {}
@@ -6740,7 +6913,7 @@ def merc_of(iid: str) -> dict:
 
 def merc_save(iid: str, found: dict) -> dict:
     with MERC_LOCK:
-        d = read_json(MERC_FILE, None)
+        d = read_json_ok(MERC_FILE, None)
         d = {k: v for k, v in (d if isinstance(d, dict) else {}).items() if STORE.item(k)}
         it = STORE.item(iid)
         d[iid] = {"at": now_iso(), "sig": item_sig(it) if it else "", **found}
@@ -6753,7 +6926,7 @@ def merc_dismiss(iid: str) -> dict:
     it = merc_item(iid)
     ids = set(news_group_ids(it["id"])) if it.get("cat") in MERC_CATS else {it["id"]}
     with MERC_LOCK:
-        d = read_json(MERC_FILE, None)
+        d = read_json_ok(MERC_FILE, None)
         if isinstance(d, dict) and any(k in d for k in ids):
             write_json_atomic(MERC_FILE, {k: v for k, v in d.items() if k not in ids})
     return {}
@@ -6820,7 +6993,7 @@ def merc_overview() -> dict:
     """Os itens das categorias fixas (Eletrônicos, Utilidades e Veículos) com o preço de mercado guardado de cada um."""
     if not serpapi_mercado_on():
         need_ai_on()
-    d = read_json(MERC_FILE, None)
+    d = read_json_ok(MERC_FILE, None)
     d = d if isinstance(d, dict) else {}
     vis = visible_data(consumiveis=False)[1]
     itens, grupos = {}, {}
@@ -6855,7 +7028,7 @@ def _merc_lote_run(jid: str, grupos: list[list[dict]]):
                 for m in ativos:
                     merc_save(m["id"], found)
             except ApiError as e:
-                if is_quota(e.msg) or "busca na web" in e.msg or e.status in (409, 503):
+                if ia_parou(e):
                     raise
                 erros += 1
                 continue
@@ -7146,7 +7319,7 @@ def _news_batch_run(jid: str):
                 else:
                     res = ai_find_app_news(nome, alvo, entity)
             except ApiError as e:
-                if is_quota(e.msg) or "busca na web" in e.msg or e.status == 409:
+                if ia_parou(e):
                     raise  # a cota acabou, a IA não busca na web ou a IA foi desligada: as próximas também não vão
                 errors += 1
                 continue
@@ -8171,7 +8344,7 @@ def news_auto_due(now: float) -> bool:
     conferência que terminou, a partir do horário; nunca conferido, hoje a partir do horário. Depois de uma tentativa
     que deu erro, espera 6 horas para não gastar a IA à toa."""
     every = news_every()
-    if not every or not news_enabled() or not ai_enabled():
+    if not every or not news_enabled() or not ai_enabled() or STORE.ruim:  # 1.216.0: sem os dados, ficaria como feita sem ver nada
         return False
     d = news_read()
 
@@ -8475,6 +8648,7 @@ def chat_com_arquivos(prompt: str, entity: str, anexos: list, tarefa: str = "Inv
 
 def ai_chat(body: dict, user: str | None) -> dict:
     need_ai_on()
+    exigir_dados()
     raw = body.get("messages") if isinstance(body, dict) else None
     if not isinstance(raw, list) or not raw:
         raise ApiError(400, "Escreva uma mensagem.")
@@ -8606,6 +8780,8 @@ def anexos_soltos(it, files=None) -> None:
 
 def anexos_varrer(agora=None) -> int:
     """Tira os anexos que nenhum item usa há mais de ANEXO_SOLTO_DIAS (como o sweepPhotos do ResolvIA). Devolve quantos."""
+    if STORE.ruim:  # 1.216.0: sem os dados, nenhum anexo parece ter dono
+        return 0
     try:
         nomes = os.listdir(ANEXOS_DIR)
     except OSError:
@@ -8641,10 +8817,14 @@ def anexo_guardar(iid: str, dado: bytes, nome: str) -> dict:
     os.makedirs(ANEXOS_DIR, exist_ok=True)
     f = f"{secrets.token_hex(12)}.{ANEXO_EXT[tipo]}"
     p = os.path.join(ANEXOS_DIR, f)
-    fd = os.open(p + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "wb") as out:
-        out.write(dado)
-    os.replace(p + ".tmp", p)
+    try:
+        fd = os.open(p + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as out:
+            out.write(dado)
+        os.replace(p + ".tmp", p)
+    except OSError as e:
+        apagar_arquivo(p + ".tmp")
+        raise nao_gravou(e) from e
     meta = {"file": f, "nome": anexo_nome(nome, tipo), "tipo": tipo, "tam": len(dado), "em": now_iso()}
     try:
         return STORE.add_anexo(iid, meta)
@@ -8885,10 +9065,15 @@ def save_photo(body: dict) -> dict:
     if thumb is not None and thumb[:2] != b"\xff\xd8":
         thumb = None
     name = f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}.jpg"
-    for d, content in ((PHOTOS_DIR, full), (THUMBS_DIR, thumb or full)):
-        with open(os.path.join(d, name + ".tmp"), "wb") as f:
-            f.write(content)
-        os.replace(os.path.join(d, name + ".tmp"), os.path.join(d, name))
+    try:
+        for d, content in ((PHOTOS_DIR, full), (THUMBS_DIR, thumb or full)):
+            with open(os.path.join(d, name + ".tmp"), "wb") as f:
+                f.write(content)
+            os.replace(os.path.join(d, name + ".tmp"), os.path.join(d, name))
+    except OSError as e:  # sem espaço: a foto pela metade não fica
+        for d in (PHOTOS_DIR, THUMBS_DIR):
+            apagar_arquivo(os.path.join(d, name + ".tmp")), apagar_arquivo(os.path.join(d, name))
+        raise nao_gravou(e) from e
     return {"file": name}
 
 
@@ -9062,6 +9247,8 @@ class Handler(BaseHTTPRequestHandler):
                 # outros apps do Home Assistant (ResolvIA) chegam pela rede interna, com a chave de share/inventario
                 if not CONEXAO.autorizado(self.headers):
                     raise ApiError(401, "Chave inválida.")
+                if STORE.ruim:  # 1.216.0: um erro, e não uma lista vazia: o outro app fica com o que já tinha lido
+                    raise ApiError(503, NAO_ABRIU_FORA)
             elif not DEV and self.client_address[0] not in ALLOWED_IPS:
                 raise ApiError(403, "Abra o InventarIA pelo Home Assistant.")
             else:  # 1.139.0: a tela pelo ingress diz o endereço dela no navegador (o tela do correria.json)
@@ -9085,6 +9272,8 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001
             log.exception("Erro em %s %s", method, self.path)
             self.drain()
+            if disco_cheio(e):  # 1.216.0: outro arquivo que não coube (um envio, as pesquisas da IA)
+                return self.send_json({self._erro: DISCO_CHEIO}, 507)
             self.send_json({self._erro: "Erro interno. Tente de novo."}, 500)  # a revisão: o detalhe fica no log, não vai à tela
 
     def drain(self):
@@ -9161,11 +9350,12 @@ def app_accent_daily():
 
 
 def r_data(h, query):
+    STORE.reabrir()
     correria_conferir()
     indicadores_talvez()  # 1.181.0
     with STORE.lock:
         out = STORE.public()
-    out.update({"version": VERSION, "user": h.user(),
+    out.update({"version": VERSION, "user": h.user(), "nao_abriu": STORE.ruim, "voltou": STORE.voltou,  # 1.216.0
                 "settings": {"ai_entity": STORE.settings.get("ai_entity") or "", "ai_search": STORE.settings.get("ai_search") or "",
                              "ai_chat": STORE.settings.get("ai_chat") or "",
                              "voice_stt": STORE.settings.get("voice_stt") or "", "ai": ai_enabled(), "zones": zones_enabled(), "bens": bens_enabled(), "itens": itens_enabled(), "consumiveis": consumiveis_enabled(), "cons_comodo": STORE.settings.get("cons_comodo") is True, "ha_sensors": sensors_enabled(),
@@ -9201,9 +9391,17 @@ def r_data(h, query):
 def r_rev(h, query):
     # correria_uso: a tela mostra quando o CorrerIA usou as ferramentas por último (uma leitura não muda a rev). 1.215.0: novas, as
     # novidades por ler (a conferência sozinha acha e outro aparelho lê), e notas, as por lançar (outro aparelho lê uma ou
-    # dispensa): também não mudam a rev
+    # dispensa): também não mudam a rev. 1.216.0: voltou e nao_abriu, para o Entendi de um aparelho tirar o aviso dos outros
     h.send_json({"rev": STORE.data.get("rev"), "correria_uso": correria_uso() if correria_enabled() else None,
-                 "novas": novas_por_ler(), "notas": notas_por_lancar()})
+                 "novas": novas_por_ler(), "notas": notas_por_lancar(), "voltou": STORE.voltou, "nao_abriu": STORE.ruim})
+
+
+def r_dados_entendi(h, query):
+    """1.216.0: o Entendi do aviso «Os dados não abriram» do Agora: sai para a casa toda."""
+    h.read_body()
+    with STORE.lock:
+        STORE.entendi()
+    h.send_json({"ok": True})
 
 
 def r_health(h, query):
@@ -9385,7 +9583,7 @@ def r_integracoes_put(h, query):
         if not novo:
             seg.pop("serpapi", None)
             with APIS_LOCK:
-                tudo = read_json(APIS_CACHE_FILE, {}) or {}
+                tudo = read_json_ok(APIS_CACHE_FILE, {}) or {}
                 if "serpapi_conta" in tudo:
                     tudo.pop("serpapi_conta", None)
                     write_json_atomic(APIS_CACHE_FILE, tudo)
@@ -9812,6 +10010,8 @@ def indicadores(com_graficos=False) -> dict:
 
 def indicadores_registrar() -> None:
     """Os números de hoje no log do mês (o último do mês fica)."""
+    if STORE.ruim:
+        return
     try:
         hoje = news_today()
         log = read_json_ok(INDICADORES_ARQ, {})
@@ -9908,7 +10108,10 @@ def busca_migrar():
                 s["recall_every"], s["recall_hora"] = 30, NEWS_HORA
             mudou = True
         if mudou:
-            STORE.save_settings()
+            try:
+                STORE.save_settings()
+            except ApiError:  # o disco cheio não impede o app de abrir: fica para a próxima vez
+                pass
     try:
         os.unlink(GEMINI_KEY_VELHA)
         log.info("busca com fonte: a chave própria do Gemini foi apagada (1.186.0)")
@@ -10144,7 +10347,7 @@ def _manual_lote_run(jid: str, grupos: list[list[dict]]):
             try:
                 buscar_manual(it, de_novo=True)
             except ApiError as e:
-                if e.status in (409, 429, 503):  # desligada, a escolhida saiu, o limite, a central sem a chave: para
+                if ia_parou(e):  # desligada, a escolhida saiu, o limite, a central sem a chave: para
                     raise
                 erros += 1
                 continue
@@ -10382,7 +10585,7 @@ def recall_avisar(novos, itens, agora: datetime | None = None) -> int:
 def recall_na_hora(agora: datetime) -> bool:
     """Está na hora da conferência de recall? A cada N dias, no horário (hora local): N dias depois do dia da última que
     terminou, a partir do horário; nunca feita, hoje a partir do horário. Depois de uma tentativa, espera 6 horas."""
-    if not recall_ligado():
+    if not recall_ligado() or STORE.ruim:
         return False
     est = busca_estado()
     tent = busca._quando(est.get("recall_tentativa"))
@@ -10419,6 +10622,7 @@ def r_relatorio_pdf(h, query):
     """Mais > Relatório > Baixar PDF: o relatório do inventário como arquivo (o app do Home Assistant no Android não imprime
     a página). fotos=0 sem as fotos (o Mostrar fotos da tela); itens=0 sem as tabelas de cada cômodo (o Mostrar itens);
     consumiveis=1 inclui os consumíveis (contagem e tabela; 1.181.0: os gráficos que levam a uma ação vêm sempre, no começo); cor e tinta: a cor do app e a do texto em destaque."""
+    exigir_dados()
     um = lambda k, padrao="": (query.get(k) or [padrao])[0]  # noqa: E731
     fotos, itens = um("fotos", "1") != "0", um("itens", "1") != "0"
     mostrar_cons = um("consumiveis", "0") == "1"
@@ -10458,6 +10662,7 @@ def r_relatorio_pdf(h, query):
 
 
 def r_export(h, kind, query):
+    exigir_dados()
     day = datetime.now().strftime("%Y-%m-%d")
     if kind == "csv":
         body = export_csv_bytes()
@@ -10599,7 +10804,7 @@ def r_erase(h, query):
         STORE.data.pop("sold", None)
         STORE.data.pop("odiados", None)  # 1.178.0
         STORE.data.pop("amados", None)  # 1.179.3
-        STORE.save()
+        STORE.save(novo=True)
         rev = STORE.data["rev"]
     log.info("Começar do zero: cômodos e itens apagados (a versão de antes ficou em Versões anteriores)")
     h.send_json({"ok": True, "rev": rev})
@@ -10839,6 +11044,8 @@ def r_ferramentas_usar(h, query):
     """Uma ferramenta chamada pelo CorrerIA: {nome, argumentos, pessoa, cliente} → {texto}. As de gravar passam pelo Store
     (a rev sobe, a versão automática, a tela atualiza sozinha). 400: argumento inválido (a IA lê e tenta de novo)."""
     corpo = h.read_body()
+    if STORE.ruim:  # 1.216.0: a IA diz que os dados não abriram, e não que a casa está vazia
+        raise ApiError(503, NAO_ABRIU_FORA)
     nome = str(corpo.get("nome") or "")
     cliente = " ".join(str(corpo.get("cliente") or "").split())[:40] or "CorrerIA"
     pessoa = corpo.get("pessoa") if isinstance(corpo.get("pessoa"), dict) else {}
@@ -11340,6 +11547,8 @@ def r_nfce_ler(h, query):
         try:
             nota = nfce.parse_conteudo(conteudo, url=url_pref)
         except ValueError as e:
+            if e.__cause__:  # o que o leitor de XML disse, em inglês: só no Registro
+                log.info("nota fiscal: %s (%s)", e, e.__cause__)
             raise ApiError(400, str(e)) from None
     else:
         lido = correria_chrome_chamar("POST", "/api/central/chrome/ler", {"url": url_pref}, timeout=20)
@@ -11608,6 +11817,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/resolvia/tarefa", r_resolvia_nova),
     ("POST", r"/api/resolvia/concluir", r_resolvia_concluir),
     ("GET", r"/api/rev", r_rev),
+    ("POST", r"/api/dados/entendi", r_dados_entendi),  # 1.216.0: o aviso «Os dados não abriram»
     ("GET", r"/api/health", r_health),
     ("GET", r"/api/integracao/comodos", r_integracao_comodos),
     ("GET", r"/api/integracao/itens", r_integracao_itens),

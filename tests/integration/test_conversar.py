@@ -101,7 +101,7 @@ class ComHomeAssistant(unittest.TestCase):
         self.ha.ai_error = (429, "RESOURCE_EXHAUSTED: quota")
         st, _, out = self.app.request("POST", "api/chat", {"messages": conversa("oi")})
         self.assertEqual(st, 502)
-        self.assertIn("limite da IA acabou", out["error"])
+        self.assertEqual("A IA chegou ao limite de uso por agora. Tente de novo mais tarde.", out["error"])
 
     def test_resposta_vem_em_json(self):
         self.ha.ai_reply = lambda kind, payload: "Linha 1\n- item"

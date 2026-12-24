@@ -5,12 +5,15 @@ public, replace_all e a revisão entre as operações.
 O relógio das versões é de mentira (Relogio): o tempo só anda quando o teste manda, sem sleep.
 Complementa test_basicos.py (Carga) e test_dados.py (Versoes), sem repetir o que eles já conferem.
 """
+import errno
+import io
 import json
 import os
 import shutil
 import tempfile
 import time
 import unittest
+import zipfile
 from datetime import datetime
 from unittest import mock
 
@@ -157,6 +160,264 @@ class Carga(UnitBase):
         st.load()
         self.assertEqual(st.settings, {})
         self.assertEqual(len(st.data["rooms"]), 6)
+
+
+def ruins():
+    """As cópias dos arquivos estragados, ao lado do inventario.json."""
+    return sorted(n for n in os.listdir(S.DATA_DIR) if ".corrompido-" in n)
+
+
+class NaoAbre(UnitBase):
+    """1.216.0 (a revisão final dos 8 apps): o arquivo dos dados que não abre. Fica uma cópia dele, o app volta à versão
+    anterior mais nova que abre e avisa (até alguém tocar em Entendi, também depois de reiniciar); sem versão boa, nada é
+    gravado por cima até importar, restaurar ou começar do zero."""
+    QUEBRADO = '{"rooms": [{"id": "sala", "name": "Sala de es'
+
+    def abrir(self):
+        st = S.Store()
+        st.load()
+        S.STORE = st
+        return st
+
+    def estraga(self, texto=QUEBRADO, versao=False):
+        if versao:
+            self.store.save()  # guarda uma versão com a casa inteira
+        helpers.write_file(S.DATA_FILE, texto)
+
+    def test_volta_a_versao_boa_e_avisa_tambem_depois_de_reiniciar(self):
+        self.estraga(versao=True)
+        st = self.abrir()
+        data = st.history_list()[0]["date"]
+        self.assertEqual((st.ruim, st.voltou, len(st.data["items"])), (False, data, 38))
+        self.assertEqual([bytes_de(os.path.join(S.DATA_DIR, n)) for n in ruins()], [self.QUEBRADO.encode()], "uma cópia do arquivo estragado")
+        self.assertEqual(len(S.read_json(S.DATA_FILE)["items"]), 38, "a versão boa virou o arquivo de agora")
+        st = self.abrir()
+        self.assertEqual((st.voltou, len(ruins())), (data, 1), "reiniciar não tira o aviso nem faz outra cópia")
+        st.entendi()
+        self.assertEqual((st.voltou, self.abrir().voltou), ("", ""), "o Entendi vale para a casa toda")
+
+    def test_a_versao_cortada_e_pulada(self):
+        relogio(self)
+        self.store.save()
+        boa = copias()[0]
+        helpers.write_file(os.path.join(S.HISTORY_DIR, "inventario-20990101-000000.json"), '{"rooms": [')
+        self.estraga()
+        st = self.abrir()
+        self.assertEqual((st.ruim, len(st.data["items"])), (False, 38))
+        self.assertEqual(st.voltou, next(v["date"] for v in st.history_list() if v["name"] == boa))
+
+    def test_vazio_de_verdade_continua_valendo_e_outra_coisa_nao(self):
+        for texto, ruim in (('{"rooms": [], "items": []}', False), ("{}", True), ("null", True), ("[]", True), ('{"rooms": {}, "items": []}', True), ("", True)):
+            with self.subTest(texto=texto):
+                self.estraga(texto)
+                self.assertEqual(self.abrir().ruim, ruim)
+
+    def test_sem_versao_boa_nada_e_gravado_por_cima(self):
+        self.estraga()
+        st = self.abrir()
+        self.assertEqual((st.ruim, st.voltou, st.data["rooms"], st.data["items"]), (True, "", [], []))
+        self.abrir()
+        self.assertEqual(len(ruins()), 1, "abrir de novo não faz outra cópia")
+        st = S.STORE
+        for fn, *a in ((st.create_room, {"name": "Sala"}), (st.create_room, {"kind": "bens"}), (st.create_cat, {"name": "Nova"}), (st.save,),
+                       (S.create_backup,), (S.r_export, mock.Mock(), "zip")):
+            with self.subTest(fn=fn.__name__):
+                self.assertApiError(409, fn, *a, **({"query": {}} if fn is S.r_export else {}), msg_part="Não consegui abrir os dados guardados")
+        self.assertEqual((st.data["rooms"], S.backups_list(), copias()), ([], [], []))
+        st.snapshot_if_due(force=True, reason="import")
+        self.assertEqual(copias(), [], "o arquivo que não abre não vira versão")
+        self.assertEqual(bytes_de(S.DATA_FILE), self.QUEBRADO.encode(), "o arquivo fica como está")
+
+    def test_sem_os_dados_nenhum_anexo_e_apagado(self):
+        p = helpers.write_file(os.path.join(S.ANEXOS_DIR, "a" * 24 + ".pdf"), b"%PDF-1.4")
+        os.utime(p, (1, 1))
+        self.estraga()
+        self.abrir()
+        self.assertEqual((S.anexos_varrer(), os.path.exists(p)), (0, True), "sem os dados, nenhum anexo parece ter dono")
+
+    def test_sem_os_dados_nada_se_confere_sozinho_nem_muda_nos_sensores(self):
+        """Uma casa vazia ficaria como conferida, e a automação do Home Assistant veria zero consumíveis e nenhum recall."""
+        ha = self.fake_ha()
+        self.store.settings.update(ha_sensors=True, news_every=7, news_hora="10:00", recall_mensal=True, recall_hora="09:00")
+        self.store.save_settings()
+        quando = datetime(2026, 11, 4, 12, 0)
+        with mock.patch.object(S, "recall_ligado", return_value=True):
+            self.assertEqual((S.news_auto_due(quando.timestamp()), S.recall_na_hora(quando)), (True, True))
+            self.estraga()
+            self.abrir()
+            self.assertEqual((S.news_auto_due(quando.timestamp()), S.recall_na_hora(quando)), (False, False))
+        S.publish_mais_sensores(force=True)
+        S.publish_recall_sensor(force=True)
+        S.indicadores_registrar()
+        self.assertEqual((ha.calls("POST"), os.path.exists(S.INDICADORES_ARQ)), ([], False))
+
+    def test_importar_ou_comecar_do_zero_resolve(self):
+        for jeito in ("importar", "zero"):
+            with self.subTest(jeito=jeito):
+                self.estraga()
+                st = self.abrir()
+                if jeito == "importar":
+                    self.assertIsNone(S.safety_backup("antes-de-importar"), "não há o que guardar")
+                    st.replace_all({"rooms": [{"id": "r", "name": "Só um"}], "items": []}, "import")
+                else:
+                    h = mock.Mock()
+                    h.read_body.return_value = {"confirm": True}
+                    S.r_erase(h, {})
+                self.assertFalse(st.ruim)
+                self.assertEqual(len(S.read_json(S.DATA_FILE)["rooms"]), 1 if jeito == "importar" else 0)
+                self.assertEqual(len(ruins()), 1, "a cópia do arquivo estragado fica")
+                st.create_room({"name": "Copa"})
+
+    def test_o_importar_que_nao_grava_continua_sem_abrir(self):
+        self.estraga()
+        st = self.abrir()
+        with mock.patch.object(S, "write_json_atomic", side_effect=OSError(errno.ENOSPC, "No space left on device")):
+            self.assertApiError(507, st.replace_all, {"rooms": [], "items": []}, "import")
+        self.assertTrue(st.ruim)
+        self.assertEqual(bytes_de(S.DATA_FILE), self.QUEBRADO.encode())
+
+    def test_sem_conseguir_guardar_a_copia_nada_muda(self):
+        self.estraga(versao=True)
+        with mock.patch.object(S.shutil, "copy2", side_effect=OSError(errno.ENOSPC, "cheio")):
+            st = self.abrir()
+        self.assertEqual((st.ruim, bytes_de(S.DATA_FILE)), (True, self.QUEBRADO.encode()), "nem com uma versão boa: o arquivo se perderia")
+        st.reabrir()  # o disco voltou
+        self.assertEqual((st.ruim, bool(st.voltou), len(st.data["items"])), (False, True, 38))
+
+    def test_sem_conseguir_gravar_a_versao_o_aviso_nao_mente(self):
+        self.estraga(versao=True)
+        real = S.write_json_atomic
+
+        def cheio(path, obj):
+            if path == S.DATA_FILE:
+                raise OSError(errno.ENOSPC, "cheio")
+            return real(path, obj)
+        with mock.patch.object(S, "write_json_atomic", cheio):
+            st = self.abrir()
+        self.assertEqual((st.ruim, st.voltou, os.path.exists(S.VOLTOU_FILE)), (True, "", False))
+
+    def test_erro_de_leitura_nao_troca_de_versao(self):
+        self.store.save()
+        real = S.read_json
+
+        def falha(path, default=None):
+            if path == S.DATA_FILE:
+                raise OSError(errno.EIO, "Input/output error")
+            return real(path, default)
+        with mock.patch.object(S, "read_json", falha):
+            st = self.abrir()
+            self.assertEqual((st.ruim, st.voltou, ruins()), (True, "", []))
+        st.reabrir()
+        self.assertEqual((st.ruim, len(st.data["items"])), (False, 38), "a leitura voltou: os dados de agora, sem perder nada")
+
+    def test_opcoes_que_nao_abrem_ficam_guardadas(self):
+        helpers.write_file(S.SETTINGS_FILE, '{"zones": tr')
+        st = self.abrir()
+        self.assertEqual((st.settings, len(ruins())), ({}, 1))
+        self.assertTrue(ruins()[0].startswith("settings.json.corrompido-"))
+
+    def test_um_arquivo_de_apoio_estragado_nao_derruba_a_tela(self):
+        for arq in (S.SEGREDOS_FILE, S.APIS_CACHE_FILE, S.REC_FILE, S.PAR_FILE, S.MERC_FILE, S.USAGE_FILE):
+            helpers.write_file(arq, '{"x": ')
+        iid = self.store.data["items"][0]["id"]
+        self.assertIsNone(S.vision_chave())
+        self.assertIsNone(S.vision_cota())
+        self.assertEqual((S.rec_of(iid), S.par_of(iid), S.usage_summary()["recent"]), ({}, {}, []))
+
+
+class NaoGrava(UnitBase):
+    """1.216.0: com o disco cheio ou com defeito, o pedido dá erro e nada muda na memória: antes, o item recusado já estava na
+    lista, e quem tentava de novo ficava com repetidos."""
+
+    def disco(self, numero=errno.ENOSPC):
+        p = mock.patch.object(S, "write_json_atomic", side_effect=OSError(numero, "não gravou"))
+        p.start()
+        return p
+
+    def test_nenhum_caminho_muda_a_memoria(self):
+        st = self.store
+        st.settings.update(consumiveis=True, bens=True)
+        st.create_items([{"room": "sala", "name": "Para vender", "value": 100}], None)
+        vend = st.sell_item(st.data["items"][-1]["id"], 50, None, None)
+        cons = st.create_room({"kind": "consumiveis"})["id"]
+        gasta, outro = st.create_items([{"room": cons, "name": "Pasta térmica"}, {"room": cons, "name": "Sabão"}], None)
+        iid, antes = st.data["items"][0]["id"], json.dumps(st.data, sort_keys=True)
+        st.last_snapshot = 0  # a cópia automática também está na hora
+        h = mock.Mock()
+        h.read_body.return_value = {"confirm": True}
+        caminhos = [
+            ("criar", lambda: st.create_items([{"room": "sala", "name": "Disco cheio"}], None)),
+            ("editar", lambda: st.update_item(iid, {"name": "Outro nome"}, None)),
+            ("vários", lambda: st.update_items([{"id": iid, "zone": "Estante"}], None)),
+            ("apagar", lambda: st.delete_item(iid)),
+            ("vender", lambda: st.sell_item(iid, 10, None, None)),
+            ("desfazer a venda", lambda: st.unsell_item(vend["id"])),
+            ("apagar o vendido", lambda: st.delete_sold(vend["id"])),
+            ("recebido", lambda: st.mark_received(vend["id"], "Conta")),
+            ("anexo", lambda: st.add_anexo(iid, {"file": "b" * 24 + ".pdf", "nome": "Nota", "tipo": "application/pdf", "tam": 1, "em": "2026-11-04"})),
+            ("arquivar", lambda: st.archive_item(gasta["id"], True, None)),
+            ("substituir", lambda: st.substitute(gasta["id"], {"id": outro["id"]}, None)),
+            ("categoria", lambda: st.create_cat({"name": "Ferramentas"})),
+            ("apagar a categoria", lambda: st.delete_cat("moveis")),
+            ("cômodo", lambda: st.create_room({"name": "Garagem"})),
+            ("bens", lambda: st.create_room({"kind": "bens"})),
+            ("editar o cômodo", lambda: st.update_room("sala", {"name": "Sala de TV"})),
+            ("foto do cômodo", lambda: st.add_room_photo("sala", {"file": "sala-1.jpg"})),
+            ("ordem", lambda: st.reorder_rooms(["cozinha", "sala"])),
+            ("apagar tudo", lambda: S.r_erase(h, {})),
+        ]
+        p = self.disco()
+        try:
+            for nome, fn in caminhos:
+                with self.subTest(caminho=nome):
+                    self.assertApiError(507, fn, msg_part="O disco do Home Assistant está cheio. Nada foi salvo.")
+                    self.assertEqual(json.dumps(st.data, sort_keys=True), antes)
+        finally:
+            p.stop()
+        st.create_items([{"room": "sala", "name": "Disco cheio"}], None)
+        self.assertEqual(sum(i["name"] == "Disco cheio" for i in S.read_json(S.DATA_FILE)["items"]), 1, "liberado o espaço, entra uma vez só")
+
+    def test_as_opcoes_voltam_e_a_causa_que_nao_e_espaco(self):
+        self.store.settings.update(zones=True)
+        self.store.save_settings()
+        p = self.disco(errno.EIO)
+        try:
+            self.assertApiError(500, S.aplicar_ajustes, {"zones": False}, msg_part="Não consegui gravar no disco do Home Assistant. Nada foi salvo.")
+        finally:
+            p.stop()
+        self.assertTrue(self.store.settings["zones"])
+
+    def test_com_o_disco_cheio_o_app_abre(self):
+        self.store.save()
+        helpers.write_file(os.path.join(S.HISTORY_DIR, S.HISTORY_REASONS), '{"inventario-20200101-000000.json": "import"}')
+        p = self.disco()
+        try:
+            st = S.Store()
+            st.load()
+            st.settings["recall_mensal"] = True
+            with mock.patch.object(S, "STORE", st):
+                S.busca_migrar()
+        finally:
+            p.stop()
+        self.assertEqual((st.ruim, len(st.data["items"])), (False, 38))
+
+    def test_a_copia_cortada_e_a_foto_pela_metade_nao_ficam(self):
+        with mock.patch.object(S.shutil, "copyfile", side_effect=OSError(errno.ENOSPC, "cheio")):
+            self.assertApiError(507, self.store.create_room, {"name": "Garagem"})
+        self.assertEqual([n for n in os.listdir(S.HISTORY_DIR) if n.endswith(".tmp")], [])
+        import base64
+        foto = {"full": base64.b64encode(helpers.jpeg()).decode()}
+        antes = [sorted(os.listdir(d)) for d in (S.PHOTOS_DIR, S.THUMBS_DIR)]
+        with mock.patch.object(S.os, "replace", side_effect=OSError(errno.ENOSPC, "cheio")):
+            self.assertApiError(507, S.save_photo, foto)
+        self.assertEqual([sorted(os.listdir(d)) for d in (S.PHOTOS_DIR, S.THUMBS_DIR)], antes)
+        # as fotos de um backup, ao importar
+        z = io.BytesIO()
+        with zipfile.ZipFile(z, "w") as f:
+            f.writestr("photos/nova-1.jpg", helpers.jpeg())
+        with zipfile.ZipFile(z) as f, mock.patch.object(S.shutil, "copyfileobj", side_effect=OSError(errno.ENOSPC, "cheio")):
+            self.assertApiError(507, S._extract_media, f, msg_part="O disco do Home Assistant está cheio.")
+        self.assertEqual(sorted(os.listdir(S.PHOTOS_DIR)), antes[0])
 
 
 class Gravar(UnitBase):

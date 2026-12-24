@@ -88,7 +88,8 @@ class Cota(UnitBase):
                 self.assertTrue(S.is_quota(msg))
 
     def test_cota_le_o_texto_de_um_erro(self):
-        self.assertTrue(S.is_quota(S.ApiError(502, "O Home Assistant recusou o pedido: 429 Too Many Requests")))
+        self.assertTrue(S.is_quota(S.ApiError(502, "429 Too Many Requests")))
+        self.assertTrue(S.is_quota(S.QUOTA_MSG), "a frase da pessoa também é cota (os lotes param com ela)")
 
     def test_erros_comuns_nao_sao_cota(self):
         for msg in ("Sem resposta do Home Assistant (timed out).", "500 Internal Server Error", "Entity not found.", "A IA não devolveu resposta."):
@@ -512,9 +513,46 @@ class PerguntaEmTexto(ComHA):
         self.ha.ai_reply = lambda kind, body: None
         self.assertIsNone(S.ai_call_text("t", "x", ""))
 
-    def test_erro_do_home_assistant_vira_502_com_a_mensagem(self):
-        self.ha.ai_error = (500, "Erro ao gerar dados")
-        self.assertApiError(502, S.ai_call_text, "t", "x", "", msg_part="O Home Assistant recusou o pedido: Erro ao gerar dados")
+    def test_erro_do_provedor_vira_a_frase_e_o_texto_dele_fica_no_registro(self):
+        self.ha.ai_error = (500, "Error generating content due to: 503 UNAVAILABLE. {'error': {'code': 503}}")
+        with self.assertLogs("inventario", "INFO") as reg:
+            e = self.assertApiError(502, S.ai_call_text, "t", "x", "")
+        self.assertEqual(e.msg, "A IA não respondeu. Tente de novo.")
+        self.assertTrue(e.tecnico.startswith("500: Error generating content due to: 503 UNAVAILABLE."))
+        self.assertIn("503 UNAVAILABLE", " ".join(reg.output))
+
+    def test_limite_da_ia_vira_a_frase_do_limite(self):
+        for status, texto in ((500, "Error generating content due to: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429}}"), (429, "Too many requests")):
+            with self.subTest(status=status):
+                self.ha.ai_error = (status, texto)
+                e = self.assertApiError(502, S.ai_call_text, "t", "x", "")
+                self.assertEqual(e.msg, "A IA chegou ao limite de uso por agora. Tente de novo mais tarde.")
+                self.assertIn(texto[:20], e.tecnico)
+
+    def test_uso_da_ia_guarda_o_texto_tecnico_so_do_que_falhou(self):
+        self.ha.ai_error = (500, "Erro   ao gerar\ndados")
+        self.assertApiError(502, S.ai_identify, {"file": "sala-1.jpg"})
+        self.ha.ai_error = None
+        self.ha.ai_reply = lambda kind, body: {"items": [{"name": "Banco"}]}
+        S.ai_identify({"file": "sala-1.jpg"})
+        bom, ruim = S.usage_summary()["recent"][:2]
+        self.assertEqual((ruim["result"], ruim["error"]), ("erro", "500: Erro ao gerar dados"))
+        self.assertEqual((bom["result"], "error" in bom), ("ok", False))
+
+    def test_ia_que_demorou_nao_e_o_home_assistant_parado(self):
+        with mock.patch.object(S.urllib.request, "urlopen", side_effect=TimeoutError("timed out")):
+            e = self.assertApiError(504, S.ai_call_text, "t", "x", "")
+        self.assertEqual(e.msg, "A IA não respondeu. Tente de novo.")
+
+    def test_lote_para_quando_a_falha_vale_para_todos(self):
+        para = (S.ApiError(502, S.QUOTA_MSG), S.ApiError(429, "O limite do dia no CorrerIA acabou."), S.ApiError(409, "A IA está desligada."),
+                S.ApiError(503, S.NO_API), S.ApiError(502, "A IA não usou a busca na web."))
+        for e in para:
+            with self.subTest(msg=e.msg):
+                self.assertTrue(S.ia_parou(e))
+        for e in (S.ApiError(502, S.IA_MUDA), S.ApiError(504, S.HA_MUDO), S.ApiError(404, "Item não encontrado.")):
+            with self.subTest(msg=e.msg):
+                self.assertFalse(S.ia_parou(e))
 
     def test_assistente_de_conversa_recebe_o_texto_e_o_agente(self):
         self.ha.conversation_reply = lambda body: '{"items": []}'
@@ -527,21 +565,29 @@ class PerguntaEmTexto(ComHA):
         self.ha.conversation_reply = lambda body: ""
         self.assertEqual(S.ai_call_text("t", "x", "conversation.google_generative_ai"), "")
 
-    def test_erro_do_assistente_resumido_numa_linha(self):
+    def test_erro_do_assistente_resumido_numa_linha_no_registro(self):
         self.ha.conversation_reply = lambda body: "ERRO:" + "não   entendi\n" * 40
-        e = self.assertApiError(502, S.ai_call_text, "t", "x", "conversation.google_generative_ai", msg_part="respondeu com erro: não entendi não")
-        detalhe = e.msg.split("respondeu com erro: ", 1)[1]
-        self.assertEqual(len(detalhe), 160)
-        self.assertNotIn("\n", detalhe)
-        self.assertNotIn("  ", detalhe)
+        with self.assertLogs("inventario", "INFO") as reg:
+            e = self.assertApiError(502, S.ai_call_text, "t", "x", "conversation.google_generative_ai")
+        self.assertEqual(e.msg, "A IA não respondeu. Tente de novo.")
+        self.assertTrue(e.tecnico.startswith("não entendi não entendi"))
+        self.assertLessEqual(len(e.tecnico), 300)
+        self.assertNotIn("  ", e.tecnico)
+        self.assertIn("assistente de conversa (conversation.google_generative_ai): não entendi", reg.output[-1])
+
+    def test_limite_dito_pelo_assistente_de_conversa(self):
+        self.ha.conversation_reply = lambda body: "ERRO:Sorry, I had a problem talking to Google: 429 RESOURCE_EXHAUSTED"
+        e = self.assertApiError(502, S.ai_call_text, "t", "x", "conversation.google_generative_ai")
+        self.assertEqual(e.msg, S.QUOTA_MSG)
 
     def test_erro_do_home_assistant_no_assistente_de_conversa(self):
         self.ha.ai_error = (500, "Agente indisponível")
-        self.assertApiError(502, S.ai_call_text, "t", "x", "conversation.google_generative_ai", msg_part="Agente indisponível")
+        e = self.assertApiError(502, S.ai_call_text, "t", "x", "conversation.google_generative_ai")
+        self.assertEqual((e.msg, e.tecnico), ("A IA não respondeu. Tente de novo.", "500: Agente indisponível"))
 
     def test_home_assistant_fora_do_ar_da_504(self):
         with mock.patch.object(S, "HA_API", f"http://127.0.0.1:{helpers.free_port()}/core/api"):
-            self.assertApiError(504, S.ai_call_text, "t", "x", "", msg_part="O Home Assistant não respondeu")
+            self.assertApiError(504, S.ai_call_text, "t", "x", "", msg_part="O Home Assistant não respondeu. Espere um pouco e tente de novo.")
 
 
 class PerguntaSemHomeAssistant(UnitBase):

@@ -136,7 +136,7 @@ class Ajustes(unittest.TestCase):
         try:
             st, _, out = self.app.request("POST", "api/news/notify-test", {"who": ANA})
             self.assertEqual(st, 502)
-            self.assertIn("O Home Assistant recusou o pedido", out["error"])
+            self.assertEqual("O Home Assistant recusou o pedido. Tente de novo.", out["error"])
         finally:
             self.ha.notify_status = 200
 

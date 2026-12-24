@@ -351,7 +351,7 @@ class LeituraDeFoto(ComHA):
 
     def test_erro_comum_do_home_assistant_registra_erro(self):
         self.ha.ai_error = (500, "Falha ao gerar")
-        self.assertApiError(502, S.ai_identify, {"file": "sala-1.jpg"}, msg_part="Falha ao gerar")
+        self.assertApiError(502, S.ai_identify, {"file": "sala-1.jpg"}, msg_part="A IA não respondeu. Tente de novo.")
         hoje = S.usage_summary()["today"]
         self.assertEqual((S.usage_summary()["recent"][0]["result"], hoje["errors"], hoje["quota"]), ("erro", 1, 0))
 

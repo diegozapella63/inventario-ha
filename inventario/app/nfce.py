@@ -367,7 +367,7 @@ def parse_xml(conteudo):
     try:
         raiz = ET.fromstring(txt)
     except ET.ParseError as e:
-        raise ValueError(f"XML inválido: {e}") from None
+        raise ValueError("Não consegui ler este XML. Baixe o arquivo da nota de novo.") from e
 
     def tag(el):
         return el.tag.rsplit("}", 1)[-1] if isinstance(el.tag, str) else ""
@@ -836,7 +836,7 @@ def consultar_si5(ean, token, abrir=None, timeout=5, base_url=None):
             raise SI5Error(e.code, "A SI5 Global recusou a chave. Confira em global.si5.com.br.") from e
         if e.code == 429:
             raise SI5Error(429, "O limite diário da SI5 Global foi atingido.") from e
-        raise SI5Error(e.code, f"A SI5 Global respondeu erro {e.code}.") from e
+        raise SI5Error(e.code, "A SI5 Global falhou. Tente de novo mais tarde.") from e
     except (urllib.error.URLError, OSError, TimeoutError) as e:
         raise SI5Error(502, "Não consegui falar com a SI5 Global agora.") from e
     except ValueError as e:

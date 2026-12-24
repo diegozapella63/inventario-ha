@@ -7,7 +7,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
-from _boot import UnitBase, server as S
+from _boot import UnitBase, helpers, server as S
 
 
 class _FakeApi:
@@ -127,11 +127,18 @@ class ApisExternasUnit(UnitBase):
 
             # erros HTTP e erro no payload
             api.rotas["/vision"] = lambda p, c: (403, {"error": {"message": "API key invalid"}})
-            self.assertFalse(S.testar_vision()["ok"])
+            with self.assertLogs("inventario", "INFO") as reg:  # 1.216.0: o texto deles só no Registro
+                r = S.testar_vision()
+            self.assertEqual((r["ok"], r["msg"]), (False, "O Google recusou a chave do Vision. Confira a chave e se a API Cloud Vision está ligada no Google Cloud."))
+            self.assertIn("403 API key invalid", " ".join(reg.output))
+            api.rotas["/vision"] = lambda p, c: (500, {"error": {"message": "Internal"}})
+            self.assertEqual(S.testar_vision()["msg"], "O Google Cloud Vision falhou. Tente de novo mais tarde.")
+            with mock.patch.object(S, "VISION_API", f"http://127.0.0.1:{helpers.free_port()}/vision"):
+                self.assertEqual(S.testar_vision()["msg"], "O Google Cloud Vision não respondeu. Tente de novo.")
             api.rotas["/vision"] = lambda p, c: (429, {"error": {"message": "Quota"}})
             self.assertFalse(S.testar_vision()["ok"])
             api.rotas["/vision"] = lambda p, c: {"responses": [{"error": {"message": "Bad image"}}]}
-            self.assertFalse(S.testar_vision()["ok"])
+            self.assertEqual(S.testar_vision()["msg"], "O Google Cloud Vision não conseguiu ler esta foto. Tente outra.")
 
     def test_serpapi_conta_fotos_e_mercado(self):
         with _FakeApi() as api, mock.patch.object(S, "SERPAPI_API", api.base + "/serp"), \

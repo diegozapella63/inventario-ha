@@ -686,6 +686,8 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .uso-ult li b { color: var(--ink); font-weight: 600; }
 .uso-ult li .r-erro { color: var(--danger); font-weight: 600; }
 .uso-ult li .t { flex-basis: 100%; font-size: 13px; }
+/* 1.216.0: o que a IA ou o Home Assistant disse quando falhou (o texto técnico, que não vai para as janelas) */
+.uso-ult li .uso-motivo { flex-basis: 100%; font-size: 13px; line-height: 1.35; color: var(--danger); overflow-wrap: anywhere; }
 #p-correria .help { margin: 10px 0 0; max-width: 64ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .uso-bar i, :is(.uso-ult, .uso-onde) summary .ic { transition: none; } }
 
@@ -1782,7 +1784,7 @@ html[data-foco="teclado"] .hbar[data-accent]:focus-visible .hb-bar i { backgroun
 .ab-github { display: flex; width: 100%; height: 48px; margin-top: 30px; font-size: 16px; }
 .ab-github .ic { width: 19px; height: 19px; }
 .panel > h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font: 700 23px/1.1 var(--font-c); letter-spacing: 0.005em; }
-.panel > p.lead { margin: 0 0 14px; color: var(--muted); max-width: 64ch; }
+.panel > p.lead, .sec > p.lead { margin: 0 0 14px; color: var(--muted); max-width: 64ch; }
 /* 1.59.0 (padrão da família): dentro de uma seção, as linhas de opções não têm linha entre elas (o ícone de cada uma marca
    onde começa); as listas de dados (categorias, backups, versões, novidades) continuam com a linha fina entre as entradas,
    sem a do fim */
@@ -1907,7 +1909,7 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
   .more-panel.cfg-pares.mos-um > * { grid-column: 1 / -1; }
   /* 1.212.0 (o dono: "Uso da IA … em uma linha só ela inteira separando histórico e consultas em 2 colunas"): o Uso da IA na
      largura toda; dentro, o histórico à esquerda e os Últimos pedidos à direita, com o vão de 18 px das colunas */
-  .more-panel.cfg-pares > #p-usage { grid-column: 1 / -1; }
+  .more-panel.cfg-pares > #p-usage, .more-panel.cfg-pares > #p-nao-abriu { grid-column: 1 / -1; }
   .uso-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
   .uso-cons .uso-ult { margin: 0; }
   .uso-cons .uso-ult summary { padding-top: 0; }

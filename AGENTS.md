@@ -40,7 +40,7 @@ tools/make_logo.py            desenha icon.png e logo.png
 docs/                         capturas de tela do README (de uma casa de exemplo)
 ```
 
-Os dados ficam em `/data` (JSON e as fotos em JPG), backups em `/share/inventario` e versões automáticas a cada 10 minutos de uso.
+Os dados ficam em `/data` (JSON e as fotos em JPG), backups em `/share/inventario` e versões automáticas a cada 10 minutos de uso. Um `inventario.json` que não abre vira uma cópia ao lado (`guardar_ruim`) e o app volta à versão mais nova que abre (`Store.recover`); sem nenhuma, `STORE.ruim`: nada grava por cima até importar, restaurar ou começar do zero (a rota que lê os dados passa pelo `exigir_dados`).
 
 ## Rodar no computador
 

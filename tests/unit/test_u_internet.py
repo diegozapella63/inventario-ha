@@ -809,7 +809,7 @@ class CicloDaBusca(Base):
         self.ha.ai_error = (500, "Erro interno da IA")
         _, job = self.rodar({})
         self.assertEqual(job["stage"], "error")
-        self.assertIn("recusou o pedido: Erro interno da IA", job["msg"])
+        self.assertEqual("A IA não respondeu. Tente de novo.", job["msg"])
 
     def test_erro_inesperado_vira_mensagem_generica(self):
         with mock.patch.object(S, "page_images", side_effect=RuntimeError("defeito")):

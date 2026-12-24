@@ -546,6 +546,7 @@ function recusar(campo, win = window) {
       notebook: d.notebook || { conectado: false, envios: {} }, // 1.180.0: o Mandar ao Gemini Notebook dos anexos
       odiados: Array.isArray(d.odiados) ? d.odiados : [], // 1.178.0: as marcas e os produtos odiados
       amados: Array.isArray(d.amados) ? d.amados : [], // 1.179.3: e os amados de fora do inventário (do EconomIA)
+      naoAbriu: d.nao_abriu === true, voltou: d.voltou || "", // 1.216.0: o arquivo dos dados que estragou
     });
     applyCats(d.cats, d.consCats || null);
     derive();
@@ -1125,7 +1126,7 @@ function recusar(campo, win = window) {
       const it = D.itemById.get(r.id);
       if (!it) {
         if (sheet) finalize(sheet);
-        toast("Este item não existe mais.");
+        if (!S.naoAbriu) toast("Este item não existe mais.");
         location.replace(rendered ? hashOf(base) : "#/");
         return;
       }
@@ -1348,7 +1349,8 @@ function recusar(campo, win = window) {
     if (navigated) { for (const k of Object.keys(BUSCA)) delete BUSCA[k]; cadaOutro = ""; } // a busca (e o Outro sem número) é da tela de onde se saiu
     try {
       if (base.name !== SEL_TELA || (base.name === "room" && base.id !== SEL_ROOM)) SEL = null; // 1.125.0: a seleção é da tela onde começou (o Buscar ou os Consumíveis)
-      switch (base.name) {
+      switch (S.naoAbriu && !["menu", "data", "about"].includes(base.name) ? "sem-dados" : base.name) {
+        case "sem-dados": html = avisoDados(); break; // 1.216.0
         case "room": html = viewRoom(base.id); break;
         case "search": case "itens": html = viewSearch(base.q, base.name === "itens"); break;
         case "report": html = viewReport(); break;
@@ -1562,9 +1564,27 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const dlgT = (icone, titulo) => `<span class="dlg-ic" aria-hidden="true">${ic(icone)}</span><span class="dlg-tt">${titulo}</span>`;
   // 1.59.0: o ícone pequeno antes do título de cada linha de Mais e de Configurações (padrão da família)
   const oti = (name) => `<span class="ot-ic" aria-hidden="true">${ic(name)}</span>`;
+  // 1.216.0 (a revisão final dos 8 apps): o arquivo dos dados estragou. O app volta sozinho à versão mais nova que abre (o cartão
+  // fica no alto do Agora até alguém da casa tocar em Entendi) ou, sem nenhuma, não grava nada por cima até restaurar, importar
+  // ou começar do zero: as telas dos dados mostram só o cartão, e nada abre para cadastrar o que não ficaria guardado
+  const NAO_ABRIU = "Não consegui abrir os dados guardados. Nada foi apagado. Restaure um backup ou importe um arquivo.";
+  function avisoDados() {
+    if (!S.naoAbriu && !S.voltou) return "";
+    return `<section class="sec" id="home-dados">
+      <div class="sec-h"><h2>${secIc("alert")}Os dados não abriram</h2></div>
+      <p class="lead">${S.naoAbriu ? NAO_ABRIU : `O arquivo dos dados estragou. Voltei à versão de ${esc(shortDateTime(S.voltou).replace(" às", ","))}. O que mudou depois dela se perdeu.`}</p>
+      ${S.naoAbriu ? `<div class="sec-acao"><button type="button" class="btn" data-act="backups">${ic("archive-restore")}Ver backups</button></div>`
+        : `<div class="sec-acao dois"><button type="button" class="btn" data-act="dados-entendi">${ic("check")}Entendi</button>
+        <button type="button" class="btn" data-act="versions">${ic("archive-restore")}Ver versões</button></div>`}
+    </section>`;
+  }
+  async function dadosEntendi() {
+    try { await API.post("api/dados/entendi"); S.voltou = ""; renderView(false); }
+    catch (e) { fail(e); }
+  }
   function viewHome() {
     if (itensOn() && !D.rooms.length) {
-      return `<section class="hero welcome">
+      return `${avisoDados()}<section class="hero welcome">
         <div class="tagwrap">
           <div class="tagswing">
             <svg class="string" viewBox="0 0 120 140" aria-hidden="true"><path d="M36 132 C 35 104, 28 50, 25 0"/></svg>
@@ -1601,7 +1621,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${itensOn() ? tile("itens", int(D.houseCount), D.houseCount === 1 ? "item" : "itens", moneyR(D.houseTotal)) : ""}
       ${bensOn() ? tile("bens", int(D.bensItems.length), D.bensItems.length === 1 ? "bem" : "bens", moneyR(D.bensTotal)) : ""}
       ${consOn() ? tile("cons", int(D.consItems.length), D.consItems.length === 1 ? "consumível" : "consumíveis", "") : ""}</nav>` : "";
-    return `
+    return `${avisoDados()}
     <section class="hero">
       <div class="tagwrap">
         <div class="tagswing">
@@ -1700,7 +1720,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   let contaDia = "";
   function pintaConta() {
     const oc = cartoesGraf(S.settings.agora_ocultos, AGORA_IDS);
-    const n = itensOn() && !D.rooms.length ? 0 : Object.keys(AGORA_ACAO).reduce((s, id) => s + (oc.includes(id) ? 0 : AGORA_ACAO[id]().length), 0);
+    const n = S.naoAbriu || (itensOn() && !D.rooms.length) ? 0 : Object.keys(AGORA_ACAO).reduce((s, id) => s + (oc.includes(id) ? 0 : AGORA_ACAO[id]().length), 0);
     const txt = `Agora: ${plural(n, "item precisa", "itens precisam")} de atenção`;
     contaDia = new Date().toDateString();
     for (const [sel, cls] of [['#side .nav a[href="#/"]', "side-badge"], ['#tabbar [data-tab="home"]', "badge"]]) {
@@ -4520,7 +4540,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function viewData() {
     const tab = moreTab(base.tab);
     const label = ALL_TABS.find(([k]) => k === tab)[1];
-    const bodies = { dados: () => moreExport() + moreData(), integracoes: moreIntegrations, aparencia: moreLook, opcoes: moreOptions };
+    const bodies = { dados: () => moreNaoAbriu() + moreExport() + moreData(), integracoes: moreIntegrations, aparencia: moreLook, opcoes: moreOptions };
     // 1.121.0: com algo escrito no campo, os cartões de todas as abas, um embaixo do outro, sem as abas
     if (temBusca("config") || CFG_TODAS) return `<div class="more-anchor" aria-hidden="true"></div>
     ${campoBusca("config", "Procurar", "Nenhuma configuração com isso.", DOBRAR_CONFIG)}
@@ -4532,14 +4552,21 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </div><span class="tabs-fim esq" aria-hidden="true">${ic("back", "sm")}</span><span class="tabs-fim dir" aria-hidden="true">${ic("chev", "sm")}</span></div>
     <div class="more-panel cfg-pares" id="mp" role="tabpanel" aria-labelledby="mt-${tab}" aria-label="${label}">${bodies[tab]()}</div>`;
   }
+  // 1.216.0: com os dados sem abrir, o Exportar e o Criar backup guardariam uma casa vazia: desligados, com o porquê em cima
+  const moreNaoAbriu = () => (S.naoAbriu ? `<section class="panel" id="p-nao-abriu">
+      <h2>${secIc("alert")}Os dados não abriram</h2>
+      <p class="lead">${NAO_ABRIU}</p>
+      <p class="lead">Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia.</p>
+    </section>` : "");
   function moreExport() {
+    const nao = S.naoAbriu ? " disabled" : "";
     return `
     <section class="panel" id="p-export">
       <h2>${secIc("download")}Exportar</h2>
       <ul class="opts">
-        <li><div class="ot"><b>${oti("grid")}Planilha (CSV)</b><span>Abre no Excel e no Google Planilhas.</span></div><div class="oa"><button class="btn" data-act="export" data-kind="csv">${ic("download")}Baixar CSV</button></div></li>
-        <li><div class="ot"><b>${oti("report")}Dados completos (JSON)</b><span>Todos os campos.</span></div><div class="oa"><button class="btn" data-act="export" data-kind="json">${ic("download")}Baixar JSON</button></div></li>
-        <li><div class="ot"><b>${oti("archive")}Tudo com fotos (ZIP)</b><span>JSON, CSV e fotos.</span></div><div class="oa"><button class="btn" data-act="export" data-kind="zip">${ic("download")}Baixar ZIP</button></div></li>
+        <li><div class="ot"><b>${oti("grid")}Planilha (CSV)</b><span>Abre no Excel e no Google Planilhas.</span></div><div class="oa"><button class="btn" data-act="export" data-kind="csv"${nao}>${ic("download")}Baixar CSV</button></div></li>
+        <li><div class="ot"><b>${oti("report")}Dados completos (JSON)</b><span>Todos os campos.</span></div><div class="oa"><button class="btn" data-act="export" data-kind="json"${nao}>${ic("download")}Baixar JSON</button></div></li>
+        <li><div class="ot"><b>${oti("archive")}Tudo com fotos (ZIP)</b><span>JSON, CSV e fotos.</span></div><div class="oa"><button class="btn" data-act="export" data-kind="zip"${nao}>${ic("download")}Baixar ZIP</button></div></li>
       </ul>
     </section>`;
   }
@@ -5771,7 +5798,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const recent = (u.recent || []).map((c) => {
       const res = USAGE_RES[c.result] ?? c.result;
       return `<li><b>${esc(USAGE_KIND[c.kind] || c.kind)}</b><span>${esc(aiName(c.entity))}</span>${res ? `<span class="r-erro">${esc(res)}</span>` : ""}
-        <span class="t">${esc(String(c.seconds).replace(".", ","))} s · ${IA_CENTRAL[c.entity] ? "" : "≈ "}${milTokens(c.tokens)} tokens${c.images ? ` · ${plural(c.images, "imagem", "imagens")}` : ""}${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ""} · ${esc(whenShort(c.at))}</span></li>`;
+        <span class="t">${esc(String(c.seconds).replace(".", ","))} s · ${IA_CENTRAL[c.entity] ? "" : "≈ "}${milTokens(c.tokens)} tokens${c.images ? ` · ${plural(c.images, "imagem", "imagens")}` : ""}${c.custo_usd > 0 ? ` · ${usd(c.custo_usd)}` : ""} · ${esc(whenShort(c.at))}</span>${c.error ? `<span class="uso-motivo">${esc(c.error)}</span>` : ""}</li>`;
     }).join("");
     // 1.184.0: o Claude e o Gemini pelo CorrerIA usam a chave de lá: o consumo e o limite de cada app ficam no CorrerIA.
     // 1.186.0 (o dono: "quando coloquei as opções DIRETO na ia ele deixou somente aquele informativo lá embaixo, que é o
@@ -5847,7 +5874,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="panel" id="p-zero">
       <h2>${secIc("trash")}Começar do zero</h2>
       <p class="lead">Apaga os cômodos, os itens, os bens, os consumíveis e as vendas. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.</p>
-      <div class="sec-acao"><button type="button" class="btn danger" data-act="erase-all"${S.items.length || S.rooms.length ? "" : " disabled"}>${ic("trash")}Apagar tudo</button></div>
+      <div class="sec-acao"><button type="button" class="btn danger" data-act="erase-all"${S.items.length || S.rooms.length || S.naoAbriu ? "" : " disabled"}>${ic("trash")}Apagar tudo</button></div>
     </section>`;
   }
   function moreLook() {
@@ -6504,7 +6531,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const b = await API.get("api/backups");
       if (document.contains(bslot)) {
         // 1.118.0 (PADROES.md: "o restaurar backup deve estar dentro de um botão de backups, igual o ver versões")
-        bslot.innerHTML = `<div class="sec-acao dois"><button class="btn primary" data-act="backup-create"${b.available === false ? " disabled" : ""}>${ic("archive")}Criar backup</button>
+        bslot.innerHTML = `<div class="sec-acao dois"><button class="btn primary" data-act="backup-create"${b.available === false || S.naoAbriu ? " disabled" : ""}>${ic("archive")}Criar backup</button>
           <button class="btn" data-act="backups">${ic("archive-restore")}Ver backups</button></div>
           ${b.available === false ? `<p class="help">${esc(SEM_SHARE)}</p>` : ""}`;
       }
@@ -10223,7 +10250,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       slot.innerHTML = b.available === false ? `<p class="muted" style="margin:0">${esc(SEM_SHARE)}</p>`
         : list.length ? `<ul class="opts bk-lista">${list.map((x, i) => `<li><div class="ot"><b>${esc(shortDateTime(x.date))}</b><span title="${esc(x.name)}">${esc(fmtSize(x.size))} · ${esc(x.name)}</span></div>
           <div class="oa"><button type="button" class="btn sm" data-bk="${i}">${ic("history", "sm")}Restaurar</button></div></li>`).join("")}</ul>`
-          : '<p class="muted" style="margin:0">Nenhum backup. Toque em Criar backup.</p>';
+          : `<p class="muted" style="margin:0">Nenhum backup. ${S.naoAbriu ? "Importe um arquivo em Mais › Configurações › Dados." : "Toque em Criar backup."}</p>`;
     } catch (e) { slot.innerHTML = `<p class="muted" style="margin:0">${esc(e.message)}</p>`; }
     entry.dlg.addEventListener("click", async (e) => {
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
@@ -10423,6 +10450,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   }
 
   // ------------------------------------------------------------------ eventos globais
+  const SO_COM_DADOS = ["add-menu", "room-new", "cat-new", "venda-escolher", "odiar-nova", "amar-nova", "voice", "chat"]; // 1.216.0: com os dados sem abrir, a frase no lugar da janela
   document.addEventListener("click", async (e) => {
     const a = e.target.closest("a[href^='#']");
     if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey) inAppNavs++;
@@ -10459,6 +10487,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (!b) return;
     const act = b.dataset.act;
     const item = b.dataset.id ? D.itemById.get(b.dataset.id) : null;
+    if (S.naoAbriu && SO_COM_DADOS.includes(act)) { fail(new Error(NAO_ABRIU)); return; }
     switch (act) {
       case "add-menu": openAddMenu(); break;
       case "graf-ordem": abrirOrdemGraficos(); break; // 1.187.0: Gráficos › Ordem dos cartões
@@ -10653,6 +10682,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "backup-create": createBackup(b); break;
       case "backup-restore": restoreBackup(b.dataset.name); break;
       case "versions": openVersions(); break;
+      case "dados-entendi": dadosEntendi(); break; // 1.216.0
       case "backups": openBackups(); break;
       case "news-all": if (b.dataset.todos) newsTodos(b.dataset.so || ""); else startNewsAll(b.dataset.so || ""); break;
       case "par-todos": parTodos(); break;
@@ -10976,7 +11006,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const el = $('#view [data-slot="correria-uso"]');
         if (el) el.textContent = correriaUsoTxt();
       }
-      if (r && r.rev !== S.rev) {
+      if (r && (r.rev !== S.rev || (r.nao_abriu === true) !== S.naoAbriu || (r.voltou || "") !== S.voltou)) { // 1.216.0: e o aviso dos dados
         if (stack.some((m) => !m.routed)) { S.stale = true; return; }
         await loadData();
         refreshAll();

@@ -151,7 +151,7 @@ class LerFoto(UnitBase):
         e = self.assertApiError(502, S.ai_identify, {"file": "sala-1.jpg"})
         self.assertIn("raw", e.extra)
         ha.ai_error = (500, "429 RESOURCE_EXHAUSTED quota")
-        self.assertApiError(502, S.ai_identify, {"file": "sala-1.jpg"}, msg_part="limite da IA acabou")
+        self.assertApiError(502, S.ai_identify, {"file": "sala-1.jpg"}, msg_part="chegou ao limite de uso")
         ha.ai_reply = lambda k, p: None
         ha.ai_error = None
         self.assertApiError(502, S.ai_identify, {"file": "sala-1.jpg"}, msg_part="não devolveu")
@@ -184,7 +184,7 @@ class Falado(UnitBase):
         self.store.settings["ai_chat"] = "conversation.google_generative_ai"  # 1.72.0: o Falar vai pela de conversar
         self.assertEqual(S.ai_from_speech({"text": "um banco"})["items"][0]["name"], "Banco")
         ha.conversation_reply = lambda body: "ERRO:Não entendi"
-        self.assertApiError(502, S.ai_from_speech, {"text": "um banco"}, msg_part="respondeu com erro")
+        self.assertApiError(502, S.ai_from_speech, {"text": "um banco"}, msg_part="A IA não respondeu. Tente de novo.")
 
 
 class UsoDaIA(UnitBase):

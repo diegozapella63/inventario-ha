@@ -577,7 +577,8 @@ class AudioParaTexto(Base):
 
     def test_chave_recusada_pela_fala_para_texto(self):
         self.stt_falso(401, b'{"message": "401: Unauthorized"}', tipo="application/json")
-        self.assertApiError(502, S.voice_text, PCM, msg_part="falhou (401: ")
+        e = self.assertApiError(502, S.voice_text, PCM, msg_part="A fala para texto do Home Assistant falhou. Tente de novo.")
+        self.assertIn("401: Unauthorized", e.tecnico)
         self.assertEqual(S._voice_cache["at"], 0.0, "confere de novo qual fala usar")
 
     def test_texto_so_com_espacos_e_nao_entendi(self):
@@ -598,23 +599,29 @@ class AudioParaTexto(Base):
         self.stt_falso(200, b'{"result": "success"}', tipo="application/json")
         self.assertApiError(422, S.voice_text, PCM, msg_part="Não entendi")
 
-    def test_detalhe_do_erro_vai_encurtado_e_em_uma_linha(self):
+    def test_detalhe_do_erro_so_no_registro_encurtado_e_em_uma_linha(self):
         self.stt_falso(500, ("erro   muito\n\ncomprido " * 60).encode())
-        e = self.assertApiError(502, S.voice_text, PCM)
-        detalhe = re.search(r"\(500: (.*)\)\.$", e.msg).group(1)
+        with self.assertLogs("inventario", "INFO") as reg:
+            e = self.assertApiError(502, S.voice_text, PCM)
+        self.assertEqual(e.msg, "A fala para texto do Home Assistant falhou. Tente de novo.")
+        detalhe = re.search(r"fala para texto \(.*?\): 500 (.*)", reg.output[-1]).group(1)
         self.assertEqual(len(detalhe), 200)
-        self.assertNotIn("\n", detalhe)
         self.assertNotIn("  ", detalhe)
 
-    def test_erro_sem_detalhe_mostra_o_numero(self):
-        self.stt_falso(400, b"")
-        e = self.assertApiError(502, S.voice_text, PCM)
-        self.assertEqual(e.msg, "A fala para texto não aceitou o áudio (400).")
+    def test_audio_recusado(self):
+        for status in (400, 415):
+            with self.subTest(status=status):
+                self.stt_falso(status, b"Unsupported format")
+                e = self.assertApiError(502, S.voice_text, PCM)
+                self.assertEqual(e.msg, "A fala para texto não aceitou o áudio. Tente de novo.")
 
     def test_fala_para_texto_fora_do_ar(self):
         S._voice_cache.update(at=time.time(), value={"engine": "stt.teste", "language": "pt-BR", "name": "Teste", "assistant": ""})
         with mock.patch.object(S, "HA_API", f"http://127.0.0.1:{helpers.free_port()}/core/api"), mock.patch.object(S, "SUPERVISOR_TOKEN", "x"):
-            self.assertApiError(504, S.voice_text, PCM, msg_part="Sem resposta da fala para texto")
+            with self.assertLogs("inventario", "INFO") as reg:
+                e = self.assertApiError(504, S.voice_text, PCM)
+        self.assertEqual(e.msg, "O Home Assistant não respondeu. Espere um pouco e tente de novo.")
+        self.assertIn("fala para texto (stt.teste): sem resposta", reg.output[-1])
 
 
 # ---------------------------------------------------------------------------- itens do que foi dito

@@ -78,7 +78,7 @@ class FalaParaTexto(UnitBase):
         self.assertApiError(502, S.voice_text, PCM, msg_part="não aceitou o áudio")
         self.assertEqual(S._voice_cache["at"], 0.0, "uma falha faz conferir a fala para texto de novo")
         ha.stt_status = 500
-        self.assertApiError(502, S.voice_text, PCM, msg_part="falhou (500")
+        self.assertApiError(502, S.voice_text, PCM, msg_part="falhou. Tente de novo.")
 
     def test_simulado(self):
         with mock.patch.object(S, "AI_MOCK", True), mock.patch.object(S.time, "sleep"):

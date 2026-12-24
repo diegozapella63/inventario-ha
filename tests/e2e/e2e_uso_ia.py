@@ -332,6 +332,8 @@ async def body(r, p):
     await panel()
     tile = await pg.evaluate("(t => [t.querySelector('.v').textContent, t.querySelector('.s').textContent])(document.querySelector('.uso-tile'))")
     r.eq(tile, ["6", "1 recusado pelo limite"], "e uma recusada pelo limite: aparece no lugar do erro")
+    motivos = await pg.evaluate("[...document.querySelectorAll('.uso-ult li')].slice(0, 3).map(l => l.querySelector('.uso-motivo')?.textContent || '')")
+    r.eq(motivos, ["500: 429 RESOURCE_EXHAUSTED", "500: Erro inesperado no modelo", ""], "1.216.0: o texto técnico da falha fica aqui, só nos pedidos que falharam")
     # 1.212.0 (o dono: "Uso da IA nas configurações deixar em uma linha só ela inteira separando histórico e consultas em 2
     # colunas"): no computador, o cartão na largura toda das Configurações, o histórico à esquerda e os Últimos pedidos à
     # direita, abertos de início, com o vão de 18 px
