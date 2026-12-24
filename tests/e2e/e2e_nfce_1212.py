@@ -41,6 +41,25 @@ async def body(r, p):
         r.eq([await li.nth(i).locator(".nfce-dur").count() for i in range(3)], [1, 0, 0], f"[{size}] o Quando repor só nos consumíveis (o ignorado sem ele)")
         cx = await pg.evaluate("""() => [...document.querySelectorAll('dialog[open] .nfce-dur')].map((s) => { const b = s.getBoundingClientRect(), d = s.closest('dialog').getBoundingClientRect(); return [Math.round(b.height), b.right <= d.right + 1 && b.left >= d.left - 1]; })""")
         r.eq(cx, [[50, True]], f"[{size}] o Quando repor com 50 px, dentro da janela")
+        # 1.217.4 (o dono, com o print da nota: "A imagem e aquela linha deve ficar acima dos botões ali, e os botões consumível e quando
+        # repor devem ficar no mesmo padrão"): no celular, o nome, a foto com os detalhes, os três botões e o Quando repor, um embaixo
+        # do outro, começando onde começa o nome ("Eles devem começar com espaçamento a esquerda maior, igual o Repor estava"); em
+        # todas as telas, o Quando repor com a letra, a borda, os cantos e a altura dos três, na largura deles
+        linha = await pg.evaluate("""() => { const l = document.querySelector('dialog[open] .nfce-li'), c = (s) => l.querySelector(s).getBoundingClientRect(), n = c('.nfce-nome'), i = c('.nfce-info'), g = c('.nfce-dest-seg'), d = c('.nfce-dur');
+          const j = (e) => { const x = getComputedStyle(e), t = getComputedStyle(e.querySelector('span')); return [x.fontSize, x.fontWeight, x.color, t.fontSize, x.borderTopWidth, x.borderTopColor, x.borderRadius, x.backgroundColor, e.querySelector('svg').getBoundingClientRect().width, Math.round(e.getBoundingClientRect().height)].join(' '); };
+          return [i.top >= n.bottom && g.top >= i.bottom && d.top >= g.bottom, i.left === n.left && g.left === n.left && g.right === n.right, Math.round(d.left - g.left), Math.round(d.right - g.right), j(l.querySelector('.nfce-dest:not(.on)')) === j(l.querySelector('.nfce-dur'))]; }""")
+        r.eq(linha, [size != "pc", size != "pc", 0, 0, True], f"[{size}] a foto e os detalhes em cima dos botões, alinhados ao nome, e o Quando repor no padrão deles")
+        if size == "cel":
+            # sem a barra de rolagem, que num celular não ocupa lugar: com 412 px os três cabem lado a lado; com 390, o Ignorar desce
+            await pg.add_style_tag(content="* { scrollbar-width: none !important; } *::-webkit-scrollbar { display: none !important; }")
+            await pg.evaluate("() => document.querySelector('dialog[open] .nfce-info').insertAdjacentHTML('afterbegin', `<img class=\"nfce-foto\" alt=\"\" width=\"40\" height=\"40\" src=\"data:image/svg+xml,${encodeURIComponent('<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 40\"><rect x=\"12\" y=\"5\" width=\"16\" height=\"30\" rx=\"4\" fill=\"#8a4b2a\"/></svg>')}\">`)")
+            for w, fileiras in ((412, [3]), (390, [2, 1])):
+                await pg.set_viewport_size({"width": w, "height": 844})
+                await pg.wait_for_timeout(500)
+                v = await pg.evaluate("""() => { const l = document.querySelector('dialog[open] .nfce-li'), b = [...l.querySelectorAll('.nfce-dest')], y = b.map((x) => Math.round(x.getBoundingClientRect().top));
+                  return [[...new Set(y)].map((k) => y.filter((q) => q === k).length), [...new Set([...b, l.querySelector('.nfce-dur')].map((x) => getComputedStyle(x.querySelector('span')).fontSize))].join(), b.every((x) => x.scrollWidth <= x.clientWidth), l.querySelectorAll('.nfce-dest svg').length, Math.round(l.parentElement.clientWidth)]; }""")
+                r.eq(v[:4], [fileiras, "14px", True, 3], f"[{w}] os botões e o Quando repor com a letra de 14 px, sem cortar e com os ícones (a lista com {v[4]} px)")
+                await pg.locator("dialog[open] .nfce-lista").first.screenshot(path=r.shot_path(f"nota-{w}"))
         # 1.215.0: a caixa de seleção virou o botão que abre as escolhas embaixo da linha, com o Outro no fim
         bt = li.nth(0).locator(".nfce-dur")
         r.eq([(await bt.inner_text()).strip(), await bt.get_attribute("aria-expanded"), await li.nth(0).locator(".nfce-dur-ops").count()], ["Quando repor", "false", 0], f"[{size}] fechado, só o botão")

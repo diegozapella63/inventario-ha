@@ -11769,6 +11769,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           return `<li class="nfce-li${it.ok ? "" : " off"}${consOn() && itensOn() ? " tres" : ""}" data-nfce-li="${idx}">
             <label class="nfce-ck"><input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? " checked" : ""} aria-label="Selecionar ${esc(it.nome)}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></label>
             <textarea class="input grow nfce-nome" rows="1" maxlength="200" enterkeyhint="done" data-nfce-nome="${idx}" aria-label="Nome do item">${esc(it.nome)}</textarea>
+            ${/* 1.217.4 (o dono, com o print da nota: a imagem e os detalhes "deve ficar acima dos botões ali"): logo embaixo do nome */ ""}
+            <span class="nfce-info">${it.foto && it.ean ? `<img class="nfce-foto" src="api/nfce/foto?ean=${esc(it.ean)}" alt="" width="40" height="40" loading="lazy" decoding="async">` : ""}
+            <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">Código de barras ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · Código ${esc(it.ean)}` : ""}${it.entrou ? ` · <span class="nfce-tag fora">Já entrou</span>` : ""}</small></span>
             ${/* 1.206.0 (o dono: "não ficou claro que se clicar em consumível ele muda para item"; escolheu a ideia A): as duas
               opções lado a lado, a do item marcada */ ""}
             ${/* 1.214.0 (o dono: "ter opção de adicionar aqui para ignorar na adição dos consumiveis, que dai ele vai lá para as
@@ -11776,10 +11779,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <span class="pick-grid nfce-dest-seg" role="group" aria-label="${esc(`Destino de ${it.nome}`)}">${[...(consOn() ? [["consumivel", "drop", "Consumível"]] : []), ...(itensOn() ? [["item", "package", "Item"]] : []), ["ignorar", "ban", "Ignorar"]]
               .map(([d, i2, t]) => { const on = it.ignorado ? d === "ignorar" : d !== "ignorar" && (it.destino === "item" ? "item" : "consumivel") === d;
                 return `<button type="button" class="pk nfce-dest${on ? " on" : ""}" data-nfce="${d === "ignorar" ? "ignorar" : "dest"}" data-v="${idx}" data-d="${d}" aria-pressed="${on}">${ic(i2, "sm")}<span>${t}</span></button>`; }).join("")}</span>
-            <div class="nfce-sub"><span class="nfce-info">${it.foto && it.ean ? `<img class="nfce-foto" src="api/nfce/foto?ean=${esc(it.ean)}" alt="" width="40" height="40" loading="lazy" decoding="async">` : ""}
-            <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">Código de barras ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · Código ${esc(it.ean)}` : ""}${it.entrou ? ` · <span class="nfce-tag fora">Já entrou</span>` : ""}</small></span>
-            ${repor ? `<label class="check sw-linha nfce-tem"${tem ? "" : " hidden"}><span>${esc(temTxt(it, tem))}</span><span class="switch"><input type="checkbox" role="switch" switch data-nfce-renovar="${idx}"${it.renovar !== false ? " checked" : ""}><span class="track" aria-hidden="true"></span></span></label>
-            <button type="button" class="btn nfce-dur" data-nfce="dur" data-v="${idx}" aria-expanded="${st.durAberto === idx}" aria-label="${esc(durRotulo(it))}"${semRepor ? " hidden" : ""}>${ic("clock", "sm")}<span>${esc(durNome(it))}</span>${ic("chev", "sm seta")}</button>` : ""}</div>
+            ${/* o Quando repor é um botão de escolha como os três de cima ("devem ficar no mesmo padrão"), na largura toda deles */
+            repor ? `<div class="pick-grid nfce-sub"><label class="check sw-linha nfce-tem"${tem ? "" : " hidden"}><span>${esc(temTxt(it, tem))}</span><span class="switch"><input type="checkbox" role="switch" switch data-nfce-renovar="${idx}"${it.renovar !== false ? " checked" : ""}><span class="track" aria-hidden="true"></span></span></label>
+            <button type="button" class="pk nfce-dur" data-nfce="dur" data-v="${idx}" aria-expanded="${st.durAberto === idx}" aria-label="${esc(durRotulo(it))}"${semRepor ? " hidden" : ""}>${ic("clock", "sm")}<span>${esc(durNome(it))}</span>${ic("chev", "sm seta")}</button></div>` : ""}
             ${st.durAberto === idx && repor && !semRepor ? durOps(it, idx) : ""}
           </li>`;
         };

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.217.4
+
+- **Nota fiscal**: ao conferir os itens, a foto e o preço ficam em cima dos botões, e o **Quando repor** tem o mesmo desenho e a mesma largura do **Consumível**, do **Item** e do **Ignorar**. No celular, tudo começa alinhado ao nome do item.
+
 ## 1.217.3
 
 - **Aparência**: os cantos dos quadros, dos botões e dos campos e a chave de ligar têm a mesma medida nos 8 apps.

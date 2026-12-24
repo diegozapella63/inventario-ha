@@ -3023,7 +3023,6 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .nfce-li { display: grid; grid-template-columns: 26px minmax(0, 1fr) 264px; align-items: center; gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
 .nfce-li.tres { grid-template-columns: 26px minmax(0, 1fr) 396px; }  /* 1.214.0: o Consumível, o Item e o Ignorar */
-.nfce-li.tres .nfce-sub :is(.nfce-dur, .nfce-tem) { width: 396px; }
 .nfce-li.off { opacity: .48; }
 /* 1.206.0 (o dono: "esse check da tela de nota fiscal está diferente dos outros apps"): o círculo do Selecionar das listas
    (.irow .pk): vazio com a borda; marcado, na cor do app com o visto */
@@ -3042,17 +3041,20 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-tag.ia { background: var(--tag-soft); color: var(--tag-text); }
 /* 1.212.0: a foto do produto (pelo código de barras), o selo do Nunca controlar e o Quando repor, na linha de baixo */
 .nfce-tag.fora { background: var(--surface-2); color: var(--muted); }
-.nfce-sub { grid-column: 2 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; }
-.nfce-sub .nfce-meta { flex: 1 1 auto; min-width: 0; }
 .nfce-foto { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
-.nfce-sub .nfce-dur { flex: none; width: 264px; justify-content: flex-start; }
 /* 1.216.0: o que a casa já tem é renovado (a chave no lugar do Quando repor); desligada, entra outro, com o Quando repor embaixo */
-.nfce-sub { flex-wrap: wrap; justify-content: flex-end; }
-.nfce-sub > .nfce-info { flex-basis: 120px; }
-.nfce-sub .nfce-tem { flex: none; width: 264px; min-height: var(--altura, 50px); font-size: 14px; }
+.nfce-sub .nfce-tem { min-height: var(--altura, 50px); font-size: 14px; }
 .nfce-tem > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+/* 1.217.4 (o dono, com o print da nota: a imagem e os detalhes "deve ficar acima dos botões ali, e os botões consumível e quando
+   repor devem ficar no mesmo padrão"): no celular, o nome, a foto com os detalhes, os três botões e o Quando repor, que é um botão
+   de escolha como eles, na largura deles; com mais espaço, os botões ficam à direita, um embaixo do outro */
+.nfce-li > .nfce-info { grid-column: 2; grid-row: 2; }
+.nfce-li > .nfce-dest-seg { grid-column: 3; grid-row: 1; }
+.nfce-li > .nfce-sub { grid-column: 3; grid-row: 2; grid-template-columns: minmax(0, 1fr); }
+.nfce-info > .nfce-meta { flex: 1 1 auto; min-width: 0; }
 /* 1.215.0: o Quando repor abre as escolhas embaixo, na largura toda da linha */
-.nfce-dur > .seta { margin-left: auto; color: var(--muted); transition: transform .2s; }
+.pick-grid .pk.nfce-dur { position: relative; padding-inline: 34px; }
+.nfce-dur > .seta { position: absolute; right: 12px; color: var(--muted); transition: transform .2s; }
 .nfce-dur[aria-expanded="true"] > .seta { transform: rotate(90deg); }
 .nfce-li > .nfce-dur-ops { grid-column: 1 / -1; grid-row: auto; display: grid; gap: 10px; min-width: 0; }
 .nfce-dur-ops > .dur-outra { margin-top: 0; display: grid; gap: 10px; align-items: center; }
@@ -3087,8 +3089,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   .nfce-li.tres { grid-template-columns: 26px minmax(160px, 1fr) minmax(150px, 230px) 396px 200px; }
   .nfce-li > .nfce-sub { display: contents; }
   .nfce-li > *, .nfce-li > .nfce-sub > * { grid-row: 1; }
-  .nfce-li .nfce-info { grid-column: 3; }
-  .nfce-li .nfce-dest-seg { grid-column: 4; }
+  .nfce-li > .nfce-info { grid-column: 3; grid-row: 1; }
+  .nfce-li > .nfce-dest-seg { grid-column: 4; grid-row: 1; }
   .nfce-lista .nfce-li .nfce-sub :is(.nfce-dur, .nfce-tem) { grid-column: 5; width: 100%; }
   .nfce-li .nfce-tem:not([hidden]) ~ .nfce-dur { grid-row: 2; }
 }
@@ -3108,13 +3110,18 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 @media (max-width: 560px) {
   .nfce-bts, .nfce-chave-row, .nfce-acoes-topo, .nfce-ger-row, .nfce-ger-forma, .nfce-pe { grid-template-columns: 1fr; }
   .nfce-li { grid-template-columns: 26px minmax(0, 1fr); }
-  .nfce-li { padding-inline: 10px; }
-  .nfce-dest-seg { grid-column: 1 / -1; } /* 1.215.0: na largura toda da linha, para os três caberem com o ícone */
-  .nfce-sub :is(.nfce-dur, .nfce-tem), .nfce-li.tres .nfce-sub :is(.nfce-dur, .nfce-tem) { width: 100%; }
+  .nfce-li { row-gap: 8px; padding-inline: 10px; }
+  /* 1.217.4 (o dono: "Eles devem começar com espaçamento a esquerda maior, igual o Repor estava"): tudo começa onde começa o nome */
+  .nfce-li > :is(.nfce-info, .nfce-dest-seg, .nfce-sub, .nfce-dur-ops) { grid-column: 2 / -1; grid-row: auto; }
   .nfce-li.tres { grid-template-columns: 26px minmax(0, 1fr); }
 }
-@media (min-width: 381px) and (max-width: 480px) { .nfce-dest-seg .pk { gap: 3px; padding-inline: 5px; } }
-@media (max-width: 380px) { /* 1.216.0: num celular estreito os três não cabem lado a lado com a letra de 14 px: dois em cima e o Ignorar na linha toda */
+/* pela largura da lista, e não da tela: 371 px num celular de 412 px */
+@container (max-width: 480px) {
+  .nfce-li { column-gap: 8px; }
+  .nfce-dest-seg { gap: 5px; }
+  .nfce-dest-seg .pk { gap: 3px; padding-inline: 4px; }
+}
+@container (max-width: 369px) { /* 1.216.0: num celular estreito os três não cabem lado a lado com a letra de 14 px: dois em cima e o Ignorar na linha toda */
   .nfce-li.tres .nfce-dest-seg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .nfce-li.tres .nfce-dest-seg > .pk:last-child { grid-column: 1 / -1; }
 }

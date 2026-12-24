@@ -306,7 +306,7 @@ Uma nota que já entrou avisa: «Esta nota já entrou em 20/12/2026. Marque só 
 
 A nota que você leu e ainda não lançou fica em **Pendentes de lançamento**, no alto desta janela e no **Agora** (1.215.0). Um toque abre a nota; o **X** dispensa, com o **Desfazer**. Se os itens entraram e o GerencIA recusou o gasto, a nota continua ali, com **Falta o gasto no GerencIA**: o toque abre a forma de pagamento e lança só o gasto, sem repetir os itens. Se o GerencIA demorar a responder, o app não manda de novo sozinho: confira lá se o gasto entrou antes de lançar outra vez (1.216.0).
 
-Cada consumível da nota tem o **Quando repor** ao lado: um toque abre **Sem duração**, **1 semana**, **15 dias**, **1 mês**, **3 meses**, **6 meses**, **1 ano** e **Outro**, para escrever o número e a unidade, de 1 dia a 10 anos (1.215.0). Ele já vem com a duração do consumível de mesmo nome, quando a casa tem um, e vira a **Duração estimada** do consumível ao adicionar (1.212.0).
+Cada consumível da nota tem o **Quando repor** junto dos outros botões: um toque abre **Sem duração**, **1 semana**, **15 dias**, **1 mês**, **3 meses**, **6 meses**, **1 ano** e **Outro**, para escrever o número e a unidade, de 1 dia a 10 anos (1.215.0). Ele já vem com a duração do consumível de mesmo nome, quando a casa tem um, e vira a **Duração estimada** do consumível ao adicionar (1.212.0).
 
 A nota fiscal não traz foto. Quando o código de barras do produto está nas bases abertas (Open Food Facts e as irmãs) ou na SI5 Global, a linha mostra a foto do produto, e ela entra no item ao adicionar. Sem foto ou sem conseguir baixar, a linha fica sem ela (1.212.0).
 

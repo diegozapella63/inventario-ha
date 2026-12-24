@@ -119,8 +119,10 @@ async def body(r, p):
             await pg.locator("dialog[open] .nfce-li").first.scroll_into_view_if_needed()
             await r.shot(pg, f"nota-{larg}-{tema}")
             # num celular estreito, dois em cima e o Ignorar na linha toda; nos outros, os três lado a lado, sempre nesta ordem
+            # (1.217.4: os botões começam onde começa o nome, e quem decide é a largura da lista)
             ls = await pg.evaluate(LINHAS)
-            r.eq([[x[0] for x in li] for li in ls], [["Consumível", "Item"], ["Ignorar"]] if larg <= 360 else [["Consumível", "Item", "Ignorar"]], f"{t}: o Consumível, o Item e o Ignorar, nesta ordem")
+            lista = await pg.evaluate("() => document.querySelector('dialog[open] .nfce-lista').clientWidth")
+            r.eq([[x[0] for x in li] for li in ls], [["Consumível", "Item"], ["Ignorar"]] if lista <= 369 else [["Consumível", "Item", "Ignorar"]], f"{t}: o Consumível, o Item e o Ignorar, nesta ordem")
             r.eq((ls[-1][0][1], ls[-1][-1][2]), (ls[0][0][1], ls[0][-1][2]), f"{t}: a linha de baixo na largura da de cima")
             await pg.evaluate(LARGA)
             await pg.wait_for_timeout(200)

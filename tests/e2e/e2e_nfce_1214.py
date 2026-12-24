@@ -39,13 +39,14 @@ async def body(r, p):
         await pg.wait_for_selector("dialog[open] .nfce-li")
         await pg.wait_for_timeout(300)
         dlg = pg.locator("dialog[open]")
-        # os três lado a lado, com 50 px, do mesmo tamanho, sem cortar
+        # os três com 50 px, do mesmo tamanho, sem cortar (1.217.4: com 390 px, o Ignorar desce e ocupa a linha dos dois)
         seg = await pg.evaluate("""() => [...document.querySelectorAll('dialog[open] [data-nfce-li="0"] .nfce-dest')].map((b) => { const x = b.getBoundingClientRect();
           const rg = document.createRange(); rg.selectNodeContents(b); const t = rg.getBoundingClientRect();
           return [b.textContent.trim(), Math.round(x.height), Math.round(x.width), t.left >= x.left + 5.5 && t.right <= x.right - 5.5, x.right <= innerWidth + 1]; })""")  # a tolerância do semcorte.js: 6 menos meio
         r.eq([x[0] for x in seg], ["Consumível", "Item", "Ignorar"], f"[{size}] o Consumível, o Item e o Ignorar")
         r.eq({(x[1], x[3], x[4]) for x in seg}, {(50, True, True)}, f"[{size}] 50 px, o texto com folga da borda, dentro da tela")
-        r.check(max(x[2] for x in seg) - min(x[2] for x in seg) <= 1, f"[{size}] da mesma largura ({[x[2] for x in seg]})")
+        a, b_, c = [x[2] for x in seg]
+        r.check(abs(a - b_) <= 1 and (abs(c - a) <= 1 if size == "pc" else abs(c - a - b_ - 8) <= 1), f"[{size}] da mesma largura ({[a, b_, c]})")
         # a rolagem: o item tocado fica no mesmo lugar, com o Cômodo do alto aparecendo e sumindo
         await dlg.locator('[data-nfce-li="6"]').scroll_into_view_if_needed()
         await pg.evaluate("() => document.querySelector('dialog[open] [data-nfce-li=\"6\"]').scrollIntoView({ block: 'center' })")
