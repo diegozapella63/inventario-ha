@@ -51,6 +51,7 @@ async def muitos(r, b, size):
     comodos = [{"id": f"q{i}", "name": f"Cômodo {i}", "code": f"Q{i:02d}", "photos": []} for i in range(9)]
     its = [{"id": f"x-{i:04d}", "room": f"q{i % 9}", "seq": i + 1, "name": f"Objeto {i:04d}" + (" azul" if i % 3 == 0 else ""), "details": "", "cat": "outros", "qty": "1", "value": 1000 - i, "zone": "",
             "photos": [], "createdAt": "2026-05-10T10:00:00-03:00", "updatedAt": "2026-05-10T10:00:00-03:00"} for i in range(900)]
+    r.app.stop()  # o de antes: cada largura sobe outro app
     r.start(seed=False, search=False)
     r.api("POST", "api/import", {"data": {"rooms": comodos, "items": its}})
     ctx, pg = await r.page(b, size, "dark")
