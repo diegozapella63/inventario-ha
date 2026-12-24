@@ -65,7 +65,8 @@ class DadosDaCasa(DadosCase):
         self.assertEqual((d["rev"], d["updatedAt"]), (s["rev"], s["updatedAt"]))
 
     def test_rev_responde_so_a_revisao_e_o_uso_do_correria(self):
-        self.assertEqual(self.app.ok("GET", "api/rev"), {"rev": self.app.stored()["rev"], "correria_uso": None})
+        self.assertEqual(self.app.ok("GET", "api/rev"), {"rev": self.app.stored()["rev"], "correria_uso": None, "novas": [], "notas": []},
+                         "1.215.0: com as novidades para ler e as notas por lançar, para o número do Agora")
 
     def test_versao_igual_na_saude_nos_dados_na_pagina_e_no_config_yaml(self):
         with open(os.path.join(ROOT, "config.yaml"), encoding="utf-8") as f:

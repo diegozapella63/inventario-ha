@@ -28,7 +28,7 @@ class Tela1179(unittest.TestCase):
     def test_o_outro_nas_janelas_de_criar(self):
         botao = '<button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button>'
         for cabeca in ("function openRoomNew", "function openCatName", "function openOdiar", "function openPcNovo"):
-            f = corpo(self.js, cabeca)
+            f = corpo(self.js, cabeca, 8000)
             self.assertIn(botao, f, cabeca)
             self.assertIn('if (e.target.closest("[data-outro]")) go(true);', f, cabeca)
             self.assertIn('toast("Adicionado. Pode adicionar o próximo.");', f, cabeca)

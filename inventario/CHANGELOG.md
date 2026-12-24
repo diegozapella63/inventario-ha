@@ -1,5 +1,20 @@
 # Mudanças
 
+## 1.215.0
+
+- **Agora**: o número vermelho ao lado do nome diz quantas coisas pedem uma ação sua. Ele soma os consumíveis acabando, as notas fiscais por lançar e as novidades para ler. Um cartão escondido na **Ordem dos cartões** não conta.
+- **Agora › Consumíveis acabando**: fica antes dos Cômodos, com o que já acabou e o que acaba em até 5 dias. O carrinho põe o consumível na lista de compras do EconomIA, e a linha sai do Agora.
+- **Agora › Pendentes de lançamento**: as notas fiscais que você leu e ainda não lançou. Um toque abre a nota, e o **X** dispensa, com o **Desfazer**.
+- **Agora › Novidades para ler**: o que a pesquisa da IA achou e ninguém abriu ainda, com os recalls em cima. Um toque abre a novidade, e a linha sai.
+- **Nota fiscal**: se os itens entraram e o GerencIA recusou o gasto, a nota continua pendente, e dá para lançar só o gasto.
+- **Gostos**: cada linha tem o lápis ao lado da lixeira. Ele muda o nome, o tipo e o porquê, e também passa de amado para odiado. Num consumível, o lápis abre a ficha dele em **Vocês gostaram?**.
+- **O nome vem primeiro** em toda janela que cria ou edita, e fica sempre aberto. No item, as fotos ficam logo embaixo.
+- **Outro** em toda escolha de tempo: a cada quantos dias conferir as novidades e os recalls, o **Quando repor** da nota fiscal e o **Outro período** nos filtros dos Consumíveis, com o De e o Até. Essas escolhas viraram botões.
+- **Opções**: as chaves do Catalogar e do Identificar com IA ficam num campo que fecha, no fim da janela.
+- **Buscar › Filtros**: o Cômodo ocupa a largura toda, e a Categoria fica logo embaixo.
+- **Configurações › Nota fiscal**: em telas grandes, a lista do **Nunca controlar** fica em duas colunas.
+- **Botões**: os do Tipo do bem, do Tema e da Cor do app vão até a borda.
+
 ## 1.214.1
 
 - **Ícones**: cada coisa tem o mesmo ícone nos apps da casa, como o do **Relatório**, o das **Integrações** e o dos **Sensores no Home Assistant**.

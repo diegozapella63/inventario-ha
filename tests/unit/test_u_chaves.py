@@ -70,7 +70,7 @@ class Lista(Base):
         so_cons = {n for n, p in F.PRECISA.items() if "consumiveis" in p}
         self.assertFalse(so_cons & set(ls), "as dos consumíveis saem")
         b = ls["buscar_itens"]
-        self.assertFalse({"acaba_em_dias", "vencimento", "arquivados", "gosto", "usado_em"} & set(b["entrada"]["properties"]))
+        self.assertFalse({"acaba_em_dias", "acaba_de", "acaba_ate", "vencimento", "arquivados", "gosto", "usado_em"} & set(b["entrada"]["properties"]))
         self.assertNotIn("acaba", b["entrada"]["properties"]["ordem"]["enum"])
         for n in ("buscar_itens", "cadastrar_itens", "editar_item", "resumo", "agora", "mover_itens", "ver_item", "cadastrar_por_foto"):
             self.assertNotIn("onsum", ls[n]["descricao"], n)
@@ -133,12 +133,25 @@ class Lista(Base):
         self.assertIn("zona", ls["mover_itens"]["entrada"]["properties"])
         self.assertIn("garantia_em_dias", ls["buscar_itens"]["entrada"]["properties"])
 
-    def test_agora_sem_consumiveis_e_sem_garantia_sai(self):
-        self.liga(consumiveis=False, garantia=False)
+    def test_agora_segue_o_que_esta_ligado(self):
+        """1.215.0: com as notas por lançar (dos itens da casa ou dos consumíveis) e as novidades por ler, o agora só sai com tudo
+        isso desligado."""
+        self.liga(consumiveis=False, garantia=False, news=False, itens=False)
         self.assertNotIn("agora", self.lista())
+        with self.assertRaises(F.ErroFerramenta) as cm:
+            F.chamar(S, "agora", {}, {}, "Claude")
+        self.assertIn("Os itens da casa, os consumíveis, a garantia e as Novidades estão desligados", str(cm.exception))
         self.liga(garantia=True)
         self.assertEqual(self.lista()["agora"]["descricao"], "Em poucas linhas, o que precisa de atenção agora: as garantias que acabam nos "
                                                               "próximos 30 dias, os mais urgentes primeiro. Para os detalhes, use inventario_buscar_itens.")
+        self.liga(garantia=False, consumiveis=True)
+        self.assertEqual(self.lista()["agora"]["descricao"], "Em poucas linhas, o que precisa de atenção agora: os consumíveis que acabaram ou acabam nesta "
+                         "semana (com na_lista, os que já estão na lista de compras do EconomIA) e as notas fiscais lidas que ainda não foram lançadas "
+                         "(notas_por_lancar diz quantas são), os mais urgentes primeiro. Para os detalhes, use inventario_buscar_itens.")
+        self.liga(consumiveis=False, news=True)
+        self.assertEqual(self.lista()["agora"]["descricao"], "Em poucas linhas, o que precisa de atenção agora: as novidades dos equipamentos e dos apps que "
+                         "ninguém leu ainda (novidades_para_ler diz quantas são), os mais urgentes primeiro. Para os detalhes, use inventario_buscar_itens e "
+                         "inventario_novidades.")
 
     def test_os_outros_apps(self):
         ls = self.lista()

@@ -403,3 +403,81 @@ class DeFora(Base):
         with mock.patch.object(S, "STORE", self.store):
             S.r_erase(h, {})
         self.assertEqual(self.store.amados(), [])
+
+
+class Editar(Base):
+    """1.215.0 (o dono: "faltou o botão editar para eu poider editar um produto amado ou odiado, colocar ao lado do exlcuir"): o
+    lápis de Mais › Gostos muda o registro que já existe (o nome, o tipo, o porquê, a lista). Marcas inventadas."""
+
+    def rota(self, metodo, caminho, corpo):
+        """O que o servidor responde, pela tabela de rotas (o pedido da tela)."""
+        fn, partes = next((f, p.fullmatch(caminho)) for m, p, f in S.ROUTES if m == metodo and p.fullmatch(caminho))
+        h = mock.Mock()
+        h.read_body.return_value = corpo
+        h.user.return_value = "Beto"
+        with mock.patch.object(S, "STORE", self.store):
+            fn(h, *partes.groups(), {})
+        return h.send_json.call_args[0][0]
+
+    def test_muda_o_mesmo_registro_e_nada_duplica(self):
+        a = self.store.add_odiado({"tipo": "produto", "nome": "Leite Vaca Feliz", "porque": "cremoso"}, "EconomIA", "amados")
+        self.store.add_odiado({"tipo": "marca", "nome": "Rex"}, "Ana", "amados")
+        out = self.rota("PUT", f"/api/amados/{a['id']}", {"nome": "  Leite  Vaca Feliz 1 L ", "tipo": "produto", "porque": "cremoso"})
+        self.assertEqual(out["amado"], {**a, "nome": "Leite Vaca Feliz 1 L"}, "o id, o quando e o pelo EconomIA ficam")
+        self.assertEqual(out["rev"], self.store.data["rev"])
+        self.assertEqual([x["nome"] for x in self.store.amados()], ["Leite Vaca Feliz 1 L", "Rex"], "no mesmo lugar da lista")
+        # o que não veio fica; o porquê vazio sai; o tipo troca
+        self.assertEqual(self.store.edit_odiado(a["id"], {"tipo": "marca"}, "amados")["por"], "cremoso")
+        self.assertEqual(self.store.edit_odiado(a["id"], {"porque": " "}, "amados"), {k: v for k, v in {**a, "tipo": "marca", "nome": "Leite Vaca Feliz 1 L"}.items() if k != "por"})
+        # salvar sem mudar nada, ou só o acento e a maiúscula do próprio nome, não é um nome repetido
+        self.assertEqual(self.store.edit_odiado(a["id"], {"nome": "LEITE VACA FELIZ 1 L"}, "amados")["nome"], "LEITE VACA FELIZ 1 L")
+
+    def test_de_amei_para_odiei_muda_de_lista(self):
+        a = self.store.add_odiado({"tipo": "marca", "nome": "Aurora", "porque": "rende"}, "EconomIA", "amados")
+        out = self.rota("PUT", f"/api/amados/{a['id']}", {"lista": "odiados", "tipo": "marca", "nome": "Aurora", "porque": "mudou a fórmula"})
+        self.assertEqual(out["odiado"], {**a, "por": "mudou a fórmula"})
+        self.assertNotIn("amados", self.store.data, "sem nenhum, a chave sai")
+        self.assertEqual([x["id"] for x in self.store.odiados()], [a["id"]])
+        # o Desfazer é o mesmo pedido, com o de antes
+        volta = self.rota("PUT", f"/api/odiados/{a['id']}", {"lista": "amados", "tipo": "marca", "nome": "Aurora", "porque": "rende"})
+        self.assertEqual((volta["amado"], self.store.odiados()), (a, []))
+        # um id que já é de outro na lista de destino ganha um novo
+        self.store.data["odiados"] = [{"id": a["id"], "tipo": "produto", "nome": "Areia Mimi"}]
+        foi = self.store.edit_odiado(a["id"], {"lista": "odiados"}, "amados")
+        self.assertTrue(foi["id"].startswith("od-") and foi["id"] != a["id"])
+        self.assertEqual([x["nome"] for x in self.store.odiados()], ["Areia Mimi", "Aurora"])
+
+    def test_nome_repetido_diz_o_que_aconteceu_e_nada_muda(self):
+        rex = self.store.add_odiado({"tipo": "marca", "nome": "Rex", "porque": "cheiro"}, "Ana")
+        mimi = self.store.add_odiado({"tipo": "marca", "nome": "Mimi"}, "Ana")
+        self.store.add_odiado({"tipo": "marca", "nome": "Aurora"}, "Ana", "amados")
+        antes, rev = self.store.odiados(), self.store.data["rev"]
+        self.assertApiError(409, self.store.edit_odiado, mimi["id"], {"nome": "REX"}, msg_part="Rex já está nos odiados.")
+        self.assertApiError(409, self.store.edit_odiado, rex["id"], {"nome": "Aurora", "lista": "amados"}, msg_part="Aurora já está nos amados.")
+        self.assertEqual((self.store.odiados(), self.store.data["rev"]), (antes, rev), "nem dois iguais, nem o porquê do outro perdido")
+        # a marca e o produto com o mesmo nome são dois
+        self.assertEqual(self.store.edit_odiado(mimi["id"], {"nome": "Rex", "tipo": "produto"})["tipo"], "produto")
+
+    def test_erros(self):
+        o = self.store.add_odiado({"tipo": "marca", "nome": "Rex"}, "Ana")
+        self.assertApiError(404, self.store.edit_odiado, "od-nada", {"nome": "X"}, msg_part="Esta marca ou produto não está mais nos odiados.")
+        self.assertApiError(404, self.store.edit_odiado, o["id"], {"nome": "X"}, "amados", msg_part="não está mais nos amados.")
+        for corpo, parte in (("x", "Mande"), ({"lista": "talvez"}, "lista vale"), ({"tipo": "loja"}, "tipo vale"), ({"nome": " "}, "nome"),
+                             ({"nome": "x" * 81}, "nome"), ({"porque": "x" * 301}, "por quê")):
+            self.assertApiError(400, self.store.edit_odiado, o["id"], corpo, msg_part=parte)
+        self.assertEqual(self.store.odiados(), [o])
+        with mock.patch.object(S, "MAX_ODIADOS", 1):
+            self.store.add_odiado({"tipo": "marca", "nome": "Mimi"}, "Ana", "amados")
+            self.assertApiError(409, self.store.edit_odiado, o["id"], {"lista": "amados"}, msg_part="tire algum antes")
+            self.assertEqual(self.store.edit_odiado(o["id"], {"nome": "Rexona"})["nome"], "Rexona", "na mesma lista, o limite não conta")
+
+    def test_o_economia_e_a_ia_leem_o_nome_novo(self):
+        o = self.store.add_odiado({"tipo": "marca", "nome": "Rexx"}, "Ana")
+        self.rota("PUT", f"/api/odiados/{o['id']}", {"nome": "Rex", "porque": "cheiro forte"})
+        h = mock.Mock()
+        with mock.patch.object(S, "STORE", self.store):
+            S.r_integracao_consumiveis(h, {})
+            self.assertEqual(h.send_json.call_args[0][0]["odiados"], [{"tipo": "marca", "nome": "Rex", "porque": "cheiro forte"}])
+            self.assertEqual(S.odiado_em("Sabão Rex 1 kg")["nome"], "Rex")
+            self.assertIsNone(S.odiado_em("Sabão Rexx 1 kg"))
+        self.assertEqual([m["nome"] for m in json.loads(self.chamar("amados_e_odiados", {}))["marcas_e_produtos_odiados"]], ["Rex"])

@@ -213,7 +213,7 @@ async def body(r, p):
     val = int("".join(ch for ch in await pg.text_content(".tag-value") if ch.isdigit()))
     r.eq(val, round(house_total + 60000), "o patrimônio com os bens e sem os consumíveis")
     r.eq(txt(await pg.text_content(".tag-sub")), f"{n_house} itens em 6 cômodos e 1 bem", "a etiqueta sem os consumíveis")
-    r.eq(await pg.locator("#home-cons .nm").count(), 3, "a seção Consumíveis do Agora")
+    r.eq(await pg.locator("#home-cons").count(), 0, "1.215.0: nenhum acaba nos próximos dias: sem o cartão Consumíveis acabando (o quadro leva à lista)")
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "agora", full_page=True)
     await pg.evaluate("document.querySelector('.tipos').scrollIntoView({ block: 'center' })")

@@ -23,10 +23,17 @@ DADOS = {"resumo": "A Marca X publica o manual do AB123 em PDF.", "manual": {"ur
          "recall": {"ha": True, "resumo": "Risco no compressor: a Marca X troca de graça.", "url": AVISO}}
 ANA = "person.ana"
 PHONE = "mobile_app_celular_da_ana"  # o celular ligado à Ana no Home Assistant de mentira
-# Horário e A cada: lado a lado, do mesmo tamanho; o Até embaixo, na largura toda; Testar no meu celular embaixo das pessoas
+# 1.215.0: os botões de um campo (k: news-every, recall-every, recall-max): os nomes, quantas larguras e alturas, quanto falta
+# para as duas pontas do campo e o alto dele
+GRADE = """(k) => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+  const f = document.getElementById(k + '-l').closest('.field'), bt = [...f.querySelector('.chips').children], q = bt.map(r), c = r(f);
+  return { nomes: bt.map((b) => b.textContent.trim()), marcado: bt.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent.trim()),
+    larguras: new Set(q.map((b) => b[2] - b[0])).size, alturas: [...new Set(q.map((b) => b[3] - b[1]))],
+    pontas: [Math.min(...q.map((b) => b[0])) - c[0], c[2] - Math.max(...q.map((b) => b[2]))], alto: c[1] }; }"""
+# o Horário em cima e, embaixo, na largura toda, o A cada e o Itens por mês em botões (1.215.0); Testar no meu celular embaixo das pessoas
 GEO = """(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
-  const box = document.querySelector('#p-busca .recall-quando');
-  return { quando: [...box.querySelectorAll('.aviso-quando select')].map(r), ate: r(box.querySelector('#recall-max')), larg: Math.round(box.clientWidth - parseFloat(getComputedStyle(box).paddingLeft) - parseFloat(getComputedStyle(box).paddingRight)) }; })()"""
+  const box = document.querySelector('#p-busca .aviso-quando');
+  return { quando: [...box.querySelectorAll('.aviso-quando select')].map(r), larg: Math.round(box.clientWidth - parseFloat(getComputedStyle(box).paddingLeft) - parseFloat(getComputedStyle(box).paddingRight)) }; })()"""
 SUB = """[...document.querySelectorAll('#p-busca .sub-box')].map(b => { const cima = b.closest('li').previousElementSibling;
   return [cima.querySelector('[data-input]').dataset.input, Math.round(b.getBoundingClientRect().left - cima.getBoundingClientRect().left) > 10]; })"""
 PEDIDOS = []
@@ -86,18 +93,35 @@ async def body(r, p):
         if aparelho == "cel":
             await card.locator('label.switch:has([data-input="recall-on"])').click()
             await pg.locator(".toast", has_text="Conferir recalls sozinho: a cada 30 dias, às 10:00").wait_for(timeout=5000)
-            await pg.select_option("#recall-every", "7")
+            await pg.click("#recall-every-7")
             await pg.locator(".toast", has_text="Conferir recalls a cada 7 dias").wait_for(timeout=5000)
             await pg.select_option("#recall-hora", "08:30")
             await pg.locator(".toast", has_text="Conferir recalls às 08:30").wait_for(timeout=5000)
-            await pg.select_option("#recall-max", "20")
-            await pg.wait_for_timeout(400)
+            await pg.click("#recall-max-20")
+            await pg.locator(".toast", has_text="Até 20 itens por mês").wait_for(timeout=5000)
             info = r.api("GET", "/api/busca")
             r.eq((info["recall_every"], info["recall_hora"], info["recall_max"]), (7, "08:30", 20), "a cada 7 dias, às 08:30, até 20 itens por mês")
             geo = await pg.evaluate(GEO)
-            q = geo["quando"]
-            r.check(len(q) == 2 and q[0][1] == q[1][1] and abs(q[0][2] - q[1][2]) <= 1 and all(h == 50 for *_, h in q), f"Horário e A cada lado a lado, do mesmo tamanho ({q})")
-            r.check(abs(geo["ate"][2] - geo["larg"]) <= 1 and geo["ate"][1] > q[0][1], f"o Até embaixo, na largura toda ({geo})")
+            q, cada, ate = geo["quando"], await pg.evaluate(GRADE, "recall-every"), await pg.evaluate(GRADE, "recall-max")
+            r.check(len(q) == 1 and q[0][3] == 50 and abs(q[0][2] - geo["larg"]) <= 1 and q[0][1] < cada["alto"] < ate["alto"], f"o Horário, o A cada e o Itens por mês, um embaixo do outro ({q}, {cada['alto']}, {ate['alto']})")
+            for nome, g in (("A cada", cada), ("Itens por mês", ate)):
+                r.check(g["larguras"] <= 2 and all(h >= 50 for h in g["alturas"]) and all(abs(x) <= 1 for x in g["pontas"]), f"os botões do {nome} até o fim do campo ({g})")
+            r.eq((cada["nomes"], ate["nomes"]), (["7 dias", "15 dias", "30 dias", "Outro"], ["Até 5", "Até 10", "Até 20", "Até 50", "Outro"]), "as escolhas prontas e o Outro")
+            # o Outro dos dois, com a faixa de cada um
+            await pg.click("#recall-max-outro")
+            await pg.fill("#recall-max", "101")
+            await pg.press("#recall-max", "Enter")
+            r.eq([txt(await pg.text_content("#recall-max-err")), r.api("GET", "/api/busca")["recall_max"]], ["De 1 a 100 itens por mês.", 20], "101 itens: a tela diz a faixa")
+            await pg.fill("#recall-max", "35")
+            await pg.press("#recall-max", "Enter")
+            await pg.locator(".toast", has_text="Até 35 itens por mês").wait_for(timeout=5000)
+            await pg.click("#recall-every-outro")
+            await pg.fill("#recall-every", "90")
+            await pg.press("#recall-every", "Enter")
+            await pg.locator(".toast", has_text="Conferir recalls a cada 90 dias").wait_for(timeout=5000)
+            info = r.api("GET", "/api/busca")
+            r.eq((info["recall_every"], info["recall_max"]), (90, 35), "a cada 90 dias, até 35 itens por mês")
+            r.eq([(await pg.evaluate(GRADE, k))["marcado"] for k in ("recall-every", "recall-max")], [["Outro"], ["Outro"]], "os dois com o Outro marcado")
             await card.locator('label.switch:has([data-input="recall-aviso"])').click()
             await pg.locator(".toast", has_text="Aviso no celular ligado").wait_for(timeout=5000)
             await pg.wait_for_selector("#p-busca .quem-p", timeout=8000)

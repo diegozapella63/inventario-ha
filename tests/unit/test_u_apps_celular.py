@@ -343,8 +343,10 @@ class Lote(UnitBase):
 
     def test_aviso_conta_os_apps(self):
         self.store.settings.update(news_apps=True, news_aviso=True, news_para=["person.pessoa_de_teste"])
-        with mock.patch.object(server, "send_news_notice") as aviso:
+        saiu = threading.Event()  # o aviso sai logo depois de a conferência acabar
+        with mock.patch.object(server, "send_news_notice", side_effect=lambda *a, **k: saiu.set()) as aviso:
             self.run_batch(auto=True)
+            self.assertTrue(saiu.wait(20), "o aviso não saiu")
         n, k = aviso.call_args.args[0], aviso.call_args.kwargs
         self.assertEqual(k, {"apps": 3})
         self.assertGreater(n, 0)

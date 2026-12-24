@@ -36,6 +36,8 @@
   --danger: #b3261e;
   --acaba-semana: #8a5a00;
   --acaba-mes: #0a62c9;
+  --conta: #d92d20; /* 1.215.0: o número ao lado do Agora: o vermelho e a letra do ResolvIA (4,8:1; no escuro, 7,1:1) */
+  --conta-ink: #ffffff;
   --amei: #c2255c; /* 1.178.0: o coração do Amei */
   --amei-soft: #fdeaf1;
   --danger-soft: #fdecea;
@@ -79,6 +81,8 @@
     --danger: #ff8a80;
     --acaba-semana: #f5c400;
     --acaba-mes: #6cb6ff;
+    --conta: #ff6b5e;
+    --conta-ink: #1a0806;
     --amei: #ff8fb3;
     --amei-soft: #3d1f2a;
     --danger-soft: #3a1f1d;
@@ -113,6 +117,8 @@
   --danger: #ff8a80;
   --acaba-semana: #f5c400;
   --acaba-mes: #6cb6ff;
+  --conta: #ff6b5e;
+  --conta-ink: #1a0806;
   --amei: #ff8fb3;
   --amei-soft: #3d1f2a;
   --danger-soft: #3a1f1d;
@@ -208,6 +214,13 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .nav a:hover, .side-room:hover { background: var(--surface-2); } /* o PADROES.md: na barra lateral, só o fundo claro */
 .nav a[aria-current="page"], .side-room[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: inset 3px 0 0 var(--tag); }
 .nav kbd { margin-left: auto; }
+/* 1.215.0 (o dono: «no lado do agora pode mostrar em vermelho o numero que importa»; «tudo que eu preciso tomar alguma ação»): o
+   número do que pede ação, na barra lateral e na aba do celular, com as medidas do .side-badge e do .badge do ResolvIA */
+.side-badge, .tabbar .badge {
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 22px; height: 20px; padding: 0 6px;
+  border-radius: 11px; background: var(--conta); color: var(--conta-ink); font: 600 13px/1 var(--font-c); font-variant-numeric: tabular-nums;
+}
+.side-badge { margin-left: auto; }
 kbd { font: 500 12px/1 var(--font); color: var(--muted); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; padding: 3px 6px; background: var(--surface); }
 .side-h { display: flex; align-items: baseline; justify-content: space-between; padding: 22px 10px 8px; }
 .side-h h2 { margin: 0; font: 600 17px/1.2 var(--font-c); color: var(--ink); }
@@ -287,6 +300,8 @@ a.brand-word { text-decoration: none; -webkit-tap-highlight-color: transparent; 
   padding: 6px 0 5px; border: 0; background: none; text-decoration: none; color: var(--muted);
   font-size: 12px; font-weight: 500; line-height: 1.25; white-space: nowrap;
 }
+.tabbar a { position: relative; }
+.tabbar .badge { position: absolute; top: 10px; left: calc(50% + 5px); box-shadow: 0 0 0 2px var(--surface); }
 .tabbar .ic { width: 23px; height: 23px; }
 .tabbar [aria-current="page"] { color: var(--ink); font-weight: 600; }
 .tabbar [aria-current="page"] .ic { stroke: var(--tag-text); stroke-width: 2; }
@@ -398,7 +413,8 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: auto; }
 .seg button { border: 1.5px solid var(--line-2); background: var(--surface); height: 34px; padding: 0 14px; border-radius: 12px; font: 500 14px/1.2 var(--font); color: var(--ink-2); }
 .seg button[aria-pressed="true"] { background: var(--tag); border-color: var(--tag); color: var(--tag-ink); font-weight: 600; }
 /* tema: três botões iguais com o ícone em cima, como as cores logo abaixo; cabe em qualquer celular */
-.seg.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100%, 440px); }
+/* 1.215.0 (o dono, no Tipo do bem: "botões devem ocupar a largura inteira da tela."): o Tema, o Tipo e as cores até a borda do campo */
+.seg.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .seg.themes button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: auto; min-height: 66px; padding: 10px 4px 9px; }
 .seg.themes button .ic { width: 22px; height: 22px; }
 .seg.themes button[aria-pressed="true"] .ic { color: inherit; }
@@ -782,6 +798,7 @@ ul.iag-leg i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
 .sec-h .aside { color: var(--muted); font-size: 14px; white-space: nowrap; }
 .sec-h a.aside { text-decoration: none; font-weight: 500; color: var(--ink-2); }
 .sec-h a.aside:hover { text-decoration: underline; }
+@media (max-width: 340px) { .sec-h { gap: 8px; } .sec-h h2 { gap: 8px; font-size: 20px; } } /* 1.215.0: em 320 px o título não passa por cima do Ver todos */
 
 /* linhas de cômodo com barra de proporção */
 .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
@@ -990,18 +1007,15 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .filtros-h[aria-expanded="false"] .seta { transform: none; }
 .filtros-h:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .sfilters[hidden] { display: none; }
-.sfilters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+/* 1.203.0: os filtros em botões, um grupo embaixo do outro (o título pequeno, os botões em colunas que cabem). 1.215.0 (o dono:
+   "filtro de comodo deve ficar em uma coluna só e categoria logo abaixo."): as duas, três e quatro colunas das caixas de seleção
+   de antes (.n2, .n3, .n4) saíram: ainda punham a Categoria ao lado do Cômodo */
+.sfilters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 4px 0 8px; }
 .sfilters .select { height: 44px; font-size: 16px; padding-left: 10px; padding-right: 26px; background-position: right 6px center; } /* "Todas as categorias" cabe em meia largura */
-.sfilters.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-/* 1.203.0: os filtros em botões, um grupo embaixo do outro (o título pequeno, os botões em colunas que cabem) */
-.sfilters:has(> .sf-grupo) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .sf-grupo .sf-t { display: flex; align-items: center; gap: 8px; } /* 1.208.0: o ícone de 18 px na cor do app (o .ot-ic), 8 px até o nome */
-.sf-pick { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.sf-pick { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } /* 1.215.0: auto-fit, poucas opções vão até a borda */
 .sf-pick .pk { min-height: 44px; padding-top: 4px; padding-bottom: 4px; line-height: 1.15; } /* 1.210.1: o nome em duas linhas (o «Todos os cômodos» num celular) cabe nos 44 px, como os de uma linha: a fileira não cresce (o semcorte.js: «na altura de antes») */
-.sfilters.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 560px) { .sfilters, .sfilters.n4 { grid-template-columns: 1fr 1fr; } .sfilters.n3 .ord { grid-column: span 2; } }
 @media (max-width: 384px) { .sfilters .select { padding-left: 8px; padding-right: 22px; background-position: right 4px center; background-size: 16px; } }
-@media (max-width: 430px) { .sfilters, .sfilters.n4, .sfilters.n2 { grid-template-columns: 1fr; } .sfilters.n3 .ord { grid-column: auto; } } /* no celular, uma por linha: «Todos os cômodos» não cabe em meia largura (nada cortado) */
 .ssum { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 12px 0 8px; padding: 0 2px; color: var(--muted); font-size: 15px; }
 /* 1.109.0 (PADROES.md): a contagem (e a soma) à esquerda, o Selecionar à direita, na cor do app */
 .ssum .ssum-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1037,12 +1051,15 @@ button.irow { width: 100%; font: inherit; text-align: left; background: none; bo
    categoria, a zona, o À venda) em duas colunas; os percentuais e os dias em três, os que diminuem em cima e os que
    aumentam embaixo; o Manter na largura toda, antes deles */
 .chips.colunas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* 1.215.0: o último, sozinho na linha, vai até a borda (com o Manter na linha toda, a conta muda de par) */
+.chips.colunas:not(.sc-linha):not(:has(> .chip > input[value="__manter__"])) > .chip:last-child:nth-child(odd),
+.chips.colunas:not(.sc-linha):has(> .chip > input[value="__manter__"]) > .chip:last-child:nth-child(even) { grid-column: 1 / -1; }
 .chips.vp-pcts, .chips.passos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .chips.colunas > .chip, .chips.vp-pcts > .chip, .chips.passos > .chip { justify-content: center; text-align: center; min-width: 0; padding: 6px 10px;
   line-height: 1.2; border-radius: 14px; overflow-wrap: anywhere; }
 .chips:is(.colunas, .vp-pcts, .passos) > .chip:has(> input[value="__manter__"]) { grid-column: 1 / -1; }
 .vp-outro .input { flex: 1 1 auto; min-width: 0; }
-.vp-outro > span { color: var(--muted); font-weight: 600; }
+.vp-outro > span { color: var(--muted); font-weight: 600; white-space: nowrap; }
 .vp-lista { list-style: none; margin: 0; padding: 4px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 92%, var(--ink)); }
 .vp-lista li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; }
 .vp-lista li + li { border-top: 1px solid var(--line); }
@@ -1282,6 +1299,25 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 .nrow b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nrow .nm { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nrow .ic { color: var(--muted); flex: none; }
+/* 1.215.0: as Novidades para ler do Agora: a novidade embaixo do cômodo, em até duas linhas; a de recall em vermelho */
+.nrow .nm.nt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; color: var(--ink-2); }
+.nrow .nm.ruim { color: var(--danger); font-weight: 600; }
+.sec-h + .nlist { border-top: 0; }
+.sec-h + .nlist .nrow { padding-left: 0; padding-right: 8px; }
+@media (min-width: 700px) { /* com largura, o cômodo e a novidade na mesma linha */
+  .nrow .nb:has(> .nt) { grid-template-columns: auto minmax(0, 1fr); }
+  .nrow .nb:has(> .nt) > b { grid-column: 1 / -1; }
+  .nrow .nt::before { content: "·"; margin: 0 6px 0 4px; color: var(--muted); font-weight: 400; }
+}
+/* 1.215.0: as notas por lançar no Agora: a linha com o total e o X ao lado; até 360 px, o total embaixo do nome */
+.nlist > li:has(> .nfce-pend-x) { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.nlist > li:has(> .nfce-pend-x):last-child { border-bottom: 0; }
+.nlist > li > .nrow:has(+ .nfce-pend-x) { flex: 1; min-width: 0; border-bottom: 0; }
+.nrow:has(+ .nfce-pend-x) b, .nrow .nb:has(> .nt) > b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; line-height: 1.3; }
+.nrow > .val { flex: none; font: 600 19px/1 var(--font-c); white-space: nowrap; }
+.nlist .nfce-pend-x { margin-right: -3px; } /* na coluna da seta do cartão */
+@media (pointer: coarse) { .nlist .nfce-pend-x { margin-right: -5px; } }
+@media (max-width: 360px) { .nrow:has(> .val) { flex-wrap: wrap; row-gap: 6px; } .nrow:has(> .val) > .nb { flex-basis: 100%; } }
 .news-out { margin-top: 18px; }
 /* 1.186.0 (o dono: "quem usou deve estar no mesmo padrão de como criar outra chave … revisar em todos os apps"): as listas
    dentro de um cartão (Arquivados, Vendidos, Apps detectados, Seus apps…) com o resumo dos Últimos pedidos, na cor do app */
@@ -1402,8 +1438,6 @@ dialog.modal.falar { width: min(440px, calc(100vw - 32px)); }
 .man-link a > .ic, dd[data-slot="manual"] a > .ic { margin-right: 6px; vertical-align: -2px; }
 .man-fontes-h { margin: 14px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
 .man-fontes { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
-/* 1.186.0: a conferência de recall, no componente das Novidades: o Horário e o A cada lado a lado; embaixo, o limite do mês */
-.recall-quando { display: grid; gap: 12px; }
 /* 1.103.0: o Parecer da IA de um consumível */
 .par { display: grid; gap: 10px; margin: 10px 0 12px; }
 .par-nota { display: inline-flex; align-items: center; gap: 2px; color: color-mix(in srgb, var(--muted) 55%, transparent); }
@@ -1546,12 +1580,13 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--p
 .viewer .muted { color: var(--muted); }
 
 /* seletor de fotos do cômodo */
-.pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
-.pick label { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: var(--r); overflow: hidden; cursor: pointer; background: var(--line); }
+/* 1.215.0 (o dono: "botões devem ocupar a largura inteira da tela"): poucas fotos crescem até a borda (uma só, até 300 px de altura) */
+.pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.pick label { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 300px; border-radius: var(--r); overflow: hidden; cursor: pointer; background: var(--line); }
 .pick img { width: 100%; height: 100%; object-fit: cover; }
 .pick .nfce-ck { position: absolute; top: 8px; left: 8px; z-index: 1; } /* 1.208.0: o círculo do Selecionar no lugar da caixinha */
 .pick label:has(input:checked) { outline: 3px solid var(--tag); outline-offset: -3px; }
-.pick span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 6px; font-size: 12px; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.7)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick label > span:not(.nfce-ck) { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 6px; font-size: 12px; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.7)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Mais: abas no alto, como no CronologIA e no ResolvIA */
 .tabs-wrap { position: sticky; top: 0; z-index: 15; margin: 20px 0 4px; --aba-fundo: color-mix(in srgb, var(--surface) 95%, var(--ink)); }
@@ -1784,7 +1819,7 @@ summary .ot-ic { margin-right: 2px; } /* os recolhidos também: a seta e o ícon
 
 /* cor do app: amostras em forma de etiqueta, cada uma pintada pelo próprio data-accent */
 .swatches { flex: 1 1 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: -6px -4px 0; min-width: 0; }
-@media (min-width: 520px) { .swatches { grid-template-columns: repeat(6, minmax(0, 76px)); } }
+@container card (min-width: 400px) { .swatches { grid-template-columns: repeat(6, minmax(0, 1fr)); } } /* 1.215.0: pela largura do cartão: em duas colunas, a 1000 px, os nomes ficavam cortados */
 .opts + .swatches { margin-top: 10px; } /* abaixo da Cor do dia */
 /* 1.174.0 (o dono, com a janela de uma categoria: "as cores podem se adequar ao tamanho da tela para não ficar esse espaço
    vazio"): na janela da categoria, as 12 cores vão até a borda do campo, 4, 6 ou 12 por linha (as linhas sempre cheias),
@@ -2015,7 +2050,8 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 
 /* o aviso no celular (o mesmo componente dos apps da família): Horário e A cada lado a lado, do mesmo tamanho; Quem recebe
    com um botão por pessoa, dois por linha, do mesmo tamanho; Testar no meu celular na largura toda, embaixo */
-.aviso-quando { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* 1.215.0 (o dono: "todos esses casos deve ter uma opção 'Outros'"): um embaixo do outro, porque o A cada virou botões */
+.aviso-quando { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .aviso-quando > .field { margin: 0; min-width: 0; }
 .quem { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .quem-p { display: flex; justify-content: center; align-items: center; gap: 7px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: var(--r); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: 500 15px/1.2 var(--font); cursor: pointer; }
@@ -2070,7 +2106,7 @@ dialog.camera::backdrop { background: #000; }
 /* Bens (Mais > Bens): os grupos como as zonas de um cômodo */
 .bens .zone:first-of-type { margin-top: 18px; }
 /* o tipo de um bem (Imóvel, Veículo, Outro): três botões do mesmo tamanho */
-.seg.tipo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100%, 440px); }
+.seg.tipo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .seg.tipo button { height: 40px; padding: 0 6px; }
 
 /* ---------- uma altura só, a mesma em todos os apps da família (50 px): botões, campos, caixas de seleção, botões de
@@ -2210,7 +2246,7 @@ a.tipo .tv { font: 600 15px/1.2 var(--font-c); margin-top: 6px; white-space: now
 .chip > .cat-dot, .side-room .rn > .cat-dot, .rrow .rn > .cat-dot, .croom .nm > .cat-dot { margin-right: 6px; vertical-align: -1px; }
 .rhead-name > .cat-dot { margin-left: 8px; vertical-align: middle; }
 .irow .z > .cat-dot { width: 9px; height: 9px; margin-right: 5px; vertical-align: 0; }
-h2 > .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: .8em; }
+h2 > .cnt, .sec-h h2 .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: .8em; }
 .cn-cores { margin: 2px -4px 0; }
 :root[data-theme="dark"] .cat-tile, :root[data-theme="dark"] .catrow.nova b { color: var(--a); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cat-tile, :root:not([data-theme="light"]) .catrow.nova b { color: var(--a); } }
@@ -2257,9 +2293,17 @@ h2 > .cnt { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 
 .od-li .od-n { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .od-li .od-m { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 .btn.icon.od-tirar { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
-.od-li:has(> [data-lista="amados"]) .od-ic { background: var(--amei-soft); color: var(--amei); }
+.od-li:has([data-lista="amados"]) .od-ic { background: var(--amei-soft); color: var(--amei); }
 .zone .od-vazio { margin: 4px 0 11px; }
 .ilist > li.gosto-li > .iacts { margin-left: 4px; }
+.od-li > .iacts { margin: 0; }
+@media (max-width: 360px) { /* no celular estreito, o lápis e a lixeira embaixo: ao lado, cortavam o nome */
+  .ilist > li.od-li { grid-template-columns: auto minmax(0, 1fr); row-gap: 8px; }
+  .od-li > .iacts { grid-column: 1 / -1; }
+  .ilist > li.ia-li.gosto-li { flex-wrap: wrap; padding-right: 2px; }
+  .ilist > li.ia-li.gosto-li > .irow { flex: 1 0 100%; padding-bottom: 0; }
+  .ilist > li.ia-li.gosto-li > .iacts { margin: 0 0 10px auto; }
+}
 .chip .amei-ic { color: var(--amei); fill: currentColor; margin-right: 2px; }
 .irow .venda-tag { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--tag-text); background: var(--tag-soft); }
 .vendas .vendas-nada { margin: 12px 2px; }
@@ -2360,7 +2404,7 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
    as linhas: os botões ficam alinhados) */
 .iacts.durs { gap: 4px; }
 .iacts.durs:not(.grande) .iv { justify-items: end; text-align: right; }
-.iacts.durs .ia-b { color: var(--tag-text); border-color: color-mix(in srgb, var(--tag) 45%, var(--line-2)); }
+.iacts.durs .ia-b, .ia-b.ia-compra { color: var(--tag-text); border-color: color-mix(in srgb, var(--tag) 45%, var(--line-2)); }
 .iacts.durs .iv-btn, .dur-li > .iv-btn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 6px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .iacts.durs .iv-btn:active, .dur-li > .iv-btn:active { background: var(--tag-soft); }
 .iacts .iv, .dur-li > .iv-btn > .iv { display: grid; gap: 4px; justify-items: center; text-align: center; min-width: 96px; }
@@ -2457,6 +2501,10 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
   white-space: normal; text-align: center; line-height: 1.15; }
 .ia-b.ia-venda .ia-t { display: none; }
 .ia-b.ia-venda { width: 40px; padding: 0; }
+@media (max-width: 480px) { /* 1.215.0: a linha com o carrinho sozinho (Consumíveis acabando): a data embaixo do nome, que fica com a largura toda */
+  .ia-li:has(> .iacts > .ia-compra:first-child) > .irow { grid-template-columns: auto minmax(0, 1fr); }
+  .ia-li:has(> .iacts > .ia-compra:first-child) > .irow > .iv { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; justify-self: start; gap: 4px 8px; margin-top: 6px; }
+}
 @media (max-width: 360px) {
   .ia-li .irow { grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 10px; padding-left: 4px; }
   .ia-li .thumb { width: 40px; height: 40px; }
@@ -2583,6 +2631,11 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .alto-lista .seg.cons-vence { margin-bottom: 8px; }
 .alto-lista .seg.cons-vence[hidden] { display: none; }
 @media (min-width: 1000px) { .seg.cons-vence { --n: 3 !important; } } /* 1.178.0: seis, com os Amados e os Odiados */
+/* 1.215.0 (o dono: "filtros por data também precisam de um Outro"): o Outro período, sozinho na última linha, até a borda; marcado,
+   o De e o Até logo abaixo */
+.seg.cons-vence:not(.sc-linha) > button:last-child { grid-column: 1 / -1; }
+.alto-lista .cons-periodo { margin: 0 0 10px; }
+.cons-periodo > .chips.colunas { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr)); } /* a 320 px, o Até embaixo do De */
 .empty-line { margin: 0 0 18px; color: var(--muted); font-size: 15px; }
 /* 1.161.0: o Substituir de um consumível pela foto, pelo PDF ou pela mensagem colada (os quadrinhos dos outros apps) */
 .imp-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -2716,7 +2769,8 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
    a Categoria, os Cômodos onde é usado, a Duração estimada e as do Alterar) com quantas colunas couberem, do mesmo tamanho,
    como o .chip-row.grid do ResolvIA e da CronologIA; no celular, as duas colunas de sempre */
 @media (min-width: 1000px) {
-  .pick-grid, .chips.colunas { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5em), 1fr)); }
+  .pick-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5em), 1fr)); }
+  .chips.colunas { grid-template-columns: repeat(auto-fit, minmax(min(50% - 4px, 12.5em), 1fr)); } /* 1.215.0: num quadro estreito, as duas colunas do celular */
   .chips.grid.durs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); }
   /* o dono, no Substituir: "o outra poderia ficar na mesma linha ao lado do 1 ano": A mesma em cima, os 6 e o Outra numa
      linha (a grade fica fora da linha só do semcorte.js, data-sc-grade) */
@@ -2887,13 +2941,29 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-sub { grid-column: 2 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .nfce-sub .nfce-meta { flex: 1 1 auto; min-width: 0; }
 .nfce-foto { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
-.nfce-sub .nfce-dur { flex: none; width: 264px; }
+.nfce-sub .nfce-dur { flex: none; width: 264px; justify-content: flex-start; }
+/* 1.215.0: o Quando repor abre as escolhas embaixo, na largura toda da linha */
+.nfce-dur > .seta { margin-left: auto; color: var(--muted); transition: transform .2s; }
+.nfce-dur[aria-expanded="true"] > .seta { transform: rotate(90deg); }
+.nfce-li > .nfce-dur-ops { grid-column: 1 / -1; grid-row: auto; display: grid; gap: 10px; min-width: 0; }
+.nfce-dur-ops > .dur-outra { margin-top: 0; display: grid; gap: 10px; align-items: center; }
+.nfce-dur-ops .vp-outro { margin-top: 0; }
+@container (min-width: 560px) {
+  .nfce-dur-ops .chips.colunas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nfce-dur-ops > .dur-outra { grid-template-columns: 180px minmax(0, 1fr); }
+  .nfce-dur-ops > .dur-outra > .err { grid-column: 1 / -1; }
+}
 /* 1.212.0: Configurações › Opções › Nota fiscal: o campo e o Adicionar lado a lado; cada um da lista com o X */
 .nfce-ign-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
 .nfce-ign-l { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
-.nfce-ign-l > li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: var(--altura, 50px); padding: 0 6px 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
-.nfce-ign-t { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* 1.215.0 (o dono: "em telas grandes coloca ali embaixo os itens em 2 colunas"): linha por linha, da esquerda para a direita; no
+   cartão estreito (a tela de 1000 a 1200 px, com os dois cartões lado a lado) sobravam 36 px para o nome: ali continua uma */
+@media (min-width: 1000px) { @container card (min-width: 400px) { .nfce-ign-l:has(> li + li) { grid-template-columns: repeat(2, minmax(0, 1fr)); } } }
+.nfce-ign-l > li > .btn { flex: none; }
+.nfce-ign-l > li { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: var(--altura, 50px); padding: 0 6px 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.nfce-ign-t { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 0; }
 .nfce-ign-t > span { overflow-wrap: anywhere; }
+.nfce-ign-t small { margin-left: 4px; }
 .nfce-ign-vazio { margin: 14px 0 0; }
 .nfce-dest { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: var(--altura, 50px); padding: 0 12px; border-radius: var(--r); border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 600 13.5px/1 var(--font); cursor: pointer; white-space: nowrap; }
 /* 1.206.0 (a ideia A do dono): o Consumível e o Item lado a lado; o escolhido como a forma de pagamento escolhida */
@@ -2960,7 +3030,7 @@ body .cat-topo > img { width: 72px; height: 72px; object-fit: cover; border-radi
 body .cat-topo > b { font: 600 20px/1.2 var(--font-c); } /* o título de grupo (antes 21 px, fora da escala) */
 body .form.cat-form { margin: 0 0 14px; }
 body .inote.no-topo { margin: 0 0 14px; }
-body .check.sw-linha.cat-guardar { margin-top: 16px; }
+body .form.cat-opcoes { margin-top: 16px; }
 body #rn-code { max-width: 140px; }
 body .rph-add.rph-env { margin: 12px 0 0; }
 body .dlg-b.dlg-opcoes { padding: 8px 12px 16px; }

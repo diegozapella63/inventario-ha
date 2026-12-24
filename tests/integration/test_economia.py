@@ -18,6 +18,7 @@ CHAVE = "chave-do-economia-" + "x" * 24
 class EconomiaFalso(BaseHTTPRequestHandler):
     pedidos = []
     recusa = None  # (status, corpo)
+    nomes = None  # 1.215.0: quem está na lista de compras, pelo nome (None: o do estado, igual para todos)
     estado = {"na_lista": False, "vezes": 2, "ultima": "2026-10-28", "compras": ["2026-10-28", "2026-09-01", "ruim"], "reposicao": None}
 
     def log_message(self, *a):
@@ -44,6 +45,13 @@ class EconomiaFalso(BaseHTTPRequestHandler):
             else:
                 type(self).estado = dict(type(self).estado, reposicao={"cada": 6, "unidade": "mes", "texto": "a cada 6 meses", "proxima": "2027-05-02", "na_hora": False})
                 out = dict(type(self).estado, texto="Pus Creme de mãos na Reposição.")
+        if type(self).nomes is not None and st == 200:
+            nome, acao = (parse_qs(u.query).get("nome") or [(corpo_pedido or {}).get("nome")])[0], (corpo_pedido or {}).get("acao")
+            if acao == "lista":
+                type(self).nomes.add(nome)
+            elif acao == "tirar_lista":
+                type(self).nomes.discard(nome)
+            out["na_lista"] = nome in type(self).nomes
         dados = json.dumps(out).encode()
         self.send_response(st)
         self.send_header("Content-Type", "application/json")
@@ -139,6 +147,35 @@ class ComprasNoEconomia(unittest.TestCase):
         self.assertEqual(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Creme de mãos", "acao": "lista", "lista": "Farmácia"})
         self.app.ok("POST", "api/economia/compras", {"item": self.creme["id"], "acao": "repor", "lista": "Mercado"})
         self.assertNotIn("lista", EconomiaFalso.pedidos[-1]["corpo"], "a lista só vai no Pôr na lista")
+
+    def test_quem_ja_esta_na_lista_de_compras(self):
+        """1.215.0 (o dono: "o item deve sumir do agora se ele acaba daqui 5 dias, mas já está na lista de compras do economia"): o
+        Agora pergunta ao EconomIA só pelos que acabaram ou acabam em até 5 dias (o hoje dos testes é 04/11/2026), e o carrinho
+        muda a resposta na hora. Sem o EconomIA, ninguém some e nada dá erro."""
+        ids = {}
+        for nome, quando in (("Esponja", "2026-10-20"), ("Papel toalha", "2026-10-29"), ("Vela", "2026-11-03")):
+            it = self.app.ok("POST", "api/items", {"room": "consumiveis", "name": nome, "dur": 10, "durAt": quando + "T08:00:00", "_restore": True})["item"]
+            self.addCleanup(lambda i=it["id"]: self.app.delete(f"api/items/{i}"))
+            self.assertEqual(it["durAt"][:10], quando)
+            ids[nome] = it["id"]
+        EconomiaFalso.nomes = {"Papel toalha", "Vela"}
+        self.addCleanup(setattr, EconomiaFalso, "nomes", None)
+        self.assertEqual(self.app.ok("GET", "api/economia/na-lista"), {"na_lista": [ids["Papel toalha"]]})
+        perguntou = sorted(p["q"]["nome"][0] for p in EconomiaFalso.pedidos)
+        self.assertEqual(perguntou, ["Esponja", "Papel toalha"], "a Vela acaba em 9 dias: nem pergunta")
+        self.assertEqual({p["metodo"] for p in EconomiaFalso.pedidos}, {"GET"})
+        # de novo: responde do que lembra
+        EconomiaFalso.pedidos.clear()
+        self.app.ok("GET", "api/economia/na-lista")
+        self.assertEqual(EconomiaFalso.pedidos, [])
+        # o carrinho da linha põe e tira, e a resposta muda na hora
+        self.app.ok("POST", "api/economia/compras", {"item": ids["Esponja"], "acao": "lista"})
+        self.assertEqual(self.app.ok("GET", "api/economia/na-lista")["na_lista"], sorted([ids["Esponja"], ids["Papel toalha"]]))
+        self.app.ok("POST", "api/economia/compras", {"item": ids["Papel toalha"], "acao": "tirar_lista"})
+        self.assertEqual(self.app.ok("GET", "api/economia/na-lista")["na_lista"], [ids["Esponja"]])
+        # sem o arquivo do EconomIA: ninguém está na lista, sem erro
+        os.remove(self.arq)
+        self.assertEqual(self.app.ok("GET", "api/economia/na-lista"), {"na_lista": []})
 
     def test_o_economia_recusa_ou_some(self):
         EconomiaFalso.recusa = (400, {"erro": "Diga em qual lista pôr (lista): Mercado, Farmácia."})

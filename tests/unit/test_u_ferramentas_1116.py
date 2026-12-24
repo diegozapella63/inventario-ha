@@ -90,6 +90,7 @@ class Opcoes(Base):
         with mock.patch.object(S, "news_people", return_value=self.PESSOAS):
             o = json.loads(self.chamar("opcoes"))
             self.assertEqual((o["itens_da_casa"], o["zonas"], o["conferir_a_cada"], o["aviso_para"]), (True, S.zones_enabled(), 0, "todas as pessoas"))
+            self.assertEqual((o["novidades"], o["horario"], o["avisar_no_celular"]), (True, "10:00", False), "o que vale sem ninguém ter mudado, como na tela")
             with mock.patch.object(S, "aplicar_ajustes", wraps=S.aplicar_ajustes) as ap:
                 t = self.chamar("mudar_opcoes", {"zonas": True, "conferir_a_cada": 15, "horario": "07:30", "aviso_para": ["ana", "Beto"], "avisar_no_celular": True})
             self.assertEqual(t, "Opções mudadas: zonas ligado; avisar no celular ligado; conferir as novidades a cada 15 dias; às 07:30; o aviso vai para Ana Souza, Beto.")
@@ -97,6 +98,12 @@ class Opcoes(Base):
             o = json.loads(self.chamar("opcoes"))
             self.assertEqual((o["zonas"], o["conferir_a_cada"], o["horario"], o["aviso_para"]), (True, 15, "07:30", ["Ana Souza", "Beto"]))
             self.assertIn("conferir as novidades só quando pedir", self.chamar("mudar_opcoes", {"conferir_a_cada": 0}))
+            # 1.215.0: o Outro da tela: qualquer número de 1 a 365
+            self.assertIn("conferir as novidades a cada 10 dias", self.chamar("mudar_opcoes", {"conferir_a_cada": 10}))
+            self.assertIn("conferir as novidades todo dia", self.chamar("mudar_opcoes", {"conferir_a_cada": 1}))
+            self.assertEqual(json.loads(self.chamar("opcoes"))["conferir_a_cada"], 1)
+            for ruim in (366, -1, 2.5, "10", True):
+                self.erro("mudar_opcoes", {"conferir_a_cada": ruim}, "conferir_a_cada: de 1 a 365 dias (0: só quando pedir).")
             self.erro("mudar_opcoes", {}, "Nada a mudar")
             self.erro("mudar_opcoes", {"zonas": "sim"}, "true ou false")
             self.erro("mudar_opcoes", {"horario": "07:15"}, "de meia em meia hora")

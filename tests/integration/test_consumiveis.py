@@ -152,6 +152,30 @@ class Consumiveis(ServerCase):
         self.assertEqual(self.app.post(url, {"nome": leite, "gosto": ""}, headers=self.chave())[0], 409, "desligado: nada muda")
         self.app.ok("PUT", "api/settings", {"consumiveis": True})
 
+    def test_o_lapis_dos_gostos(self):
+        """1.215.0 (o dono: "faltou o botão editar para eu poider editar um produto amado ou odiado"): PUT /api/amados/<id> e
+        /api/odiados/<id>: o mesmo registro, com o nome certo no arquivo da integração. Marcas inventadas."""
+        self.app.ok("PUT", "api/settings", {"consumiveis": True})
+        self.app.post("api/rooms", {"kind": "consumiveis"})
+        a = self.app.ok("POST", "api/amados", {"tipo": "produto", "nome": "Leite Vaca Feliz", "by": "EconomIA"})["amado"]
+        self.addCleanup(lambda: self.app.delete(f"api/odiados/{a['id']}"))  # o servidor é da classe
+        out = self.app.ok("PUT", f"api/amados/{a['id']}", {"nome": "Leite Vaca Feliz 1 L", "porque": "cremoso"})
+        self.assertEqual(out["amado"], {**a, "nome": "Leite Vaca Feliz 1 L", "por": "cremoso"})
+        self.assertEqual(self.app.data()["amados"], [out["amado"]], "nada duplica")
+        lido = self.app.get("api/integracao/consumiveis", headers=self.chave())[2]
+        self.assertEqual(lido["amados"], [{"tipo": "produto", "nome": "Leite Vaca Feliz 1 L", "porque": "cremoso"}])
+        foi = self.app.ok("PUT", f"api/amados/{a['id']}", {"lista": "odiados"})["odiado"]
+        self.assertEqual(foi, out["amado"], "o id, o quando e o quem não mudam")
+        lido = self.app.get("api/integracao/consumiveis", headers=self.chave())[2]
+        self.assertEqual((lido["amados"], lido["odiados"][-1]["nome"]), ([], "Leite Vaca Feliz 1 L"))
+        st, _, erro = self.app.put(f"api/amados/{a['id']}", {"nome": "X"})
+        self.assertEqual((st, erro["error"]), (404, "Esta marca ou produto não está mais nos amados."))
+        outro = self.app.ok("POST", "api/odiados", {"tipo": "produto", "nome": "Areia Mimi"})["odiado"]
+        self.addCleanup(lambda: self.app.delete(f"api/odiados/{outro['id']}"))
+        st, _, erro = self.app.put(f"api/odiados/{outro['id']}", {"nome": "leite vaca feliz 1 l"})
+        self.assertEqual((st, erro["error"]), (409, "Leite Vaca Feliz 1 L já está nos odiados."), "com o nome do que já está lá")
+        self.assertEqual(self.app.put(f"api/odiados/{outro['id']}", {"nome": ""})[0], 400)
+
     def test_substituir_pela_mensagem_ou_pela_foto(self):
         """1.161.0: o Substituir lê o produto novo (a IA simulada), sem gravar nada, e o Substituir leva o que ela leu."""
         self.app.ok("PUT", "api/settings", {"consumiveis": True})

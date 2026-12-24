@@ -99,9 +99,12 @@ def _d_resumo(on) -> str:
 
 
 def _d_agora(on) -> str:
-    o_que = _e([x for x, k in (("os consumíveis que acabaram ou acabam nesta semana", "consumiveis"),
-                               ("as garantias que acabam nos próximos 30 dias", "garantia")) if on[k]])
-    return f"Em poucas linhas, o que precisa de atenção agora: {o_que}, os mais urgentes primeiro. Para os detalhes, use inventario_buscar_itens."
+    o_que = _e([x for x, tem in (("os consumíveis que acabaram ou acabam nesta semana (com na_lista, os que já estão na lista de compras do EconomIA)", on["consumiveis"]),
+                                 ("as garantias que acabam nos próximos 30 dias", on["garantia"]),
+                                 ("as notas fiscais lidas que ainda não foram lançadas (notas_por_lancar diz quantas são)", on["areas"] or on["consumiveis"]),
+                                 ("as novidades dos equipamentos e dos apps que ninguém leu ainda (novidades_para_ler diz quantas são)", on["ia"] and on["novidades"])) if tem])
+    return f"Em poucas linhas, o que precisa de atenção agora: {o_que}, os mais urgentes primeiro. Para os detalhes, use inventario_buscar_itens" \
+        + (" e inventario_novidades." if on["ia"] and on["novidades"] else ".")
 
 
 def _d_indicadores(on) -> str:
@@ -126,7 +129,7 @@ def _d_buscar(on) -> str:
             "Devolve quantos achou, a soma dos valores e os itens (id, código, nome, cômodo, " + ("zona, " if z else "") + "categoria, quantidade, valor"
             + ("; num consumível, no lugar da quantidade e do valor, quanto dura, até quando (dura_ate) e para que serve" if c else "") + "). Sem filtros, todos."
             + (" Com acaba_em_dias, só os consumíveis que acabam até daqui a N dias (os que já acabaram também), primeiro os que acabam antes; "
-               "com vencimento, só os de um grupo (esta semana, semana que vem, este mês…). Para achar pelo uso "
+               "com vencimento, só os de um grupo (esta semana, semana que vem, este mês…); com acaba_de e acaba_ate, os de um período qualquer. Para achar pelo uso "
                "(o que temos para massagem?), busque só o começo da palavra do uso (massag acha massagem e massageador): ele vale no "
                "nome e nos detalhes, onde fica o que é e para que serve." if c else ""))
 
@@ -213,12 +216,14 @@ FERRAMENTAS = [
                                            "description": "Só os itens com a Garantia até que acaba de hoje até daqui a N dias (60 é os próximos dois meses), a que acaba antes primeiro (1.113.0)."},
                       "acaba_em_dias": {"type": "integer", "minimum": 0, "maximum": 3650,
                                         "description": "Só os consumíveis que acabam até daqui a N dias, pelo Dura até (0: hoje; 7: esta semana). Os que já acabaram entram."},
+                      "acaba_de": {"type": "string", "description": "AAAA-MM-DD. Só os consumíveis que acabam deste dia em diante, pelo Dura até (com acaba_ate, um período qualquer; 1.215.0)."},
+                      "acaba_ate": {"type": "string", "description": "AAAA-MM-DD. Só os consumíveis que acabam até este dia, com ele (sozinho, os que já acabaram entram)."},
                       "vencimento": {"type": "string", "enum": [k for k, _ in VENCE],
                                      "description": "Só os consumíveis deste grupo do Agrupar por Vencimento da tela, pelo Dura até (a semana vai de "
                                                     "segunda a domingo): acabou, esta_semana (até domingo, com o de hoje), semana_que_vem, este_mes "
                                                     "(o resto do mês), mes_que_vem, depois ou sem_duracao. Cada consumível diz o dele em vencimento."},
                       "ordem": {"type": "string", "enum": ["codigo", "valor", "nome", "recentes", "acaba", "garantia"],
-                                "description": "codigo: na ordem dos cômodos (padrão); valor: do maior para o menor; recentes: os últimos cadastrados primeiro; acaba: os consumíveis que acabam antes primeiro (padrão com acaba_em_dias e com vencimento)."},
+                                "description": "codigo: na ordem dos cômodos (padrão); valor: do maior para o menor; recentes: os últimos cadastrados primeiro; acaba: os consumíveis que acabam antes primeiro (padrão com acaba_em_dias, acaba_de, acaba_ate e vencimento)."},
                       "limite": {"type": "integer", "minimum": 1, "maximum": MAX_LISTA, "description": f"Padrão: {PADRAO_LISTA}."}})},
     # 1.98.0 (o dono: "pode criar ferramenta… o que precisar para melhorarmos o processo"; a Ronda da casa do CorrerIA 1.33.0
     # pergunta pelas novidades): só lê o que o app já conferiu e guardou; não procura na internet nem chama a IA
@@ -502,11 +507,11 @@ FERRAMENTAS = [
     {"nome": "mudar_opcoes", "titulo": "Mudar opções", "grava": True,
      "descricao": "Muda opções de Mais › Configurações (só o que for mandado): itens_da_casa, bens, consumiveis (pelo menos um fica "
                   "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, apps_do_computador, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens), anexos (os arquivos dos itens e dos bens) e, das "
-                  "novidades, conferir_a_cada (0, 7, 15 ou 30 dias), avisar_no_celular, horario (HH:MM, de meia em meia hora) e aviso_para (as pessoas).",
+                  "novidades, conferir_a_cada (de 1 a 365 dias; 0 só quando pedir), avisar_no_celular, horario (HH:MM, de meia em meia hora) e aviso_para (as pessoas).",
      "entrada": _obj({k: {"type": "boolean"} for k in ("itens_da_casa", "bens", "consumiveis", "zonas", "consumiveis_por_comodo", "novidades",
                                                        "apps_do_celular", "apps_do_computador", "valor_de_hoje", "sensores", "avisar_no_celular",
                                                        "garantia", "anexos")} | {
-                     "conferir_a_cada": {"type": "integer", "enum": [0, 7, 15, 30]}, "horario": {"type": "string", "description": "HH:MM"},
+                     "conferir_a_cada": {"type": "integer", "minimum": 0, "maximum": 365}, "horario": {"type": "string", "description": "HH:MM"},
                      "aviso_para": {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa."}})},
     {"nome": "apps_novidades", "titulo": "Apps do celular nas novidades", "grava": True, "apaga": True,
      "descricao": "Os apps do celular que as Novidades acompanham (Apps detectados): listar, renomear (o nome na tela e nos avisos; vazio volta ao de antes) ou apagar da lista.",
@@ -533,6 +538,7 @@ FERRAMENTAS = [
 AGORA_MAX = 8
 AGORA_ACABA = 7
 AGORA_GARANTIA = 30
+AGORA_NOVAS = AGORA_NOTAS = 4  # 1.215.0: as linhas das novidades por ler e das notas por lançar, além das AGORA_MAX dos outros
 POR_NOME = {f["nome"]: f for f in FERRAMENTAS}
 
 # 1.179.5 (a revisão das configurações; o dono: «Sim, todos»): a lista segue as chaves daqui. PRECISA diz o que cada ferramenta
@@ -567,7 +573,7 @@ DESLIGADO = {
     "areas": "Os itens da casa estão desligados no InventarIA (Mais › Configurações › Opções › Usar itens da casa).",
     "bens": "Os bens estão desligados no InventarIA (Mais › Configurações › Opções › Usar bens).",
     "patrimonio": "Os itens da casa e os bens estão desligados no InventarIA (Mais › Configurações › Opções): as vendas são deles.",
-    "agora": "Os consumíveis e a garantia estão desligados no InventarIA (Mais › Configurações › Opções): não há o que mostrar agora.",
+    "agora": "Os itens da casa, os consumíveis, a garantia e as Novidades estão desligados no InventarIA (Mais › Configurações › Opções): não há o que mostrar agora.",
     "indicadores": "Os itens da casa, os consumíveis, a garantia, o Valor de hoje e a conferência de recall estão desligados no InventarIA (Mais › Configurações): não há indicadores.",
     "apps": "Os apps do celular estão desligados no InventarIA (Mais › Configurações › Opções › Novidades).",
     "pc": "Os apps do computador estão desligados no InventarIA (Mais › Configurações › Opções › Novidades).",
@@ -577,7 +583,7 @@ DESLIGADO = {
     "mercado": "Ligue o SerpApi (Preço de mercado) ou a IA no InventarIA (Mais › Configurações › Integrações) para pesquisar preços de mercado.",
 }
 # os campos de cada chave: desligada, saem das ferramentas que ficam (o mudar_opcoes fica inteiro: é ele que liga)
-PODA = (("consumiveis", {"duracao_dias", "usado_em", "arquivados", "gosto", "acaba_em_dias", "vencimento", "mais_dias", "consumiveis"}),
+PODA = (("consumiveis", {"duracao_dias", "usado_em", "arquivados", "gosto", "acaba_em_dias", "acaba_de", "acaba_ate", "vencimento", "mais_dias", "consumiveis"}),
         ("consumiveis_por_comodo", {"usado_em"}), ("garantia", {"garantia_ate", "garantia_em_dias", "garantia"}),
         ("bens", {"fipe"}), ("zonas", {"zona"}))
 PODA_EM = {("bens", "alterar_itens"): {"tipo"}}
@@ -590,7 +596,7 @@ def ligados(srv) -> dict:
     gar = srv.garantia_enabled() and (itens or bens)
     return {"ia": srv.ai_enabled(), "areas": itens, "bens": bens, "consumiveis": cons, "patrimonio": itens or bens,
             "novidades": srv.news_enabled(), "zonas": srv.zones_enabled() and itens, "garantia": gar,
-            "consumiveis_por_comodo": srv.cons_comodo_enabled(), "agora": cons or gar, "resolvia": srv.resolvia_on(),
+            "consumiveis_por_comodo": srv.cons_comodo_enabled(), "agora": itens or cons or gar or (srv.ai_enabled() and srv.news_enabled()), "resolvia": srv.resolvia_on(),
             "gerencia": srv.gerencia_recebe() is not None, "apps": srv.apps_enabled(), "pc": srv.pc_enabled(),
             "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled(), "recalls": srv.recall_ligado(),
             "mercado": srv.ai_enabled() or srv.serpapi_mercado_on(),
@@ -907,9 +913,13 @@ def _agora(srv) -> str:
     """1.117.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire
     uma centralzinha de infos"): o que vale agora, em linhas curtas, para o Agora do CorrerIA: {linhas: [{texto, detalhe?,
     tom?: atrasado|hoje}], total}. Os consumíveis que acabaram ou acabam em AGORA_ACABA dias (pelo Dura até) e as garantias
-    que acabam em AGORA_GARANTIA dias; o que já passou primeiro, depois o de hoje, depois o resto pela data."""
+    que acabam em AGORA_GARANTIA dias; o que já passou primeiro, depois o de hoje, depois o resto pela data. 1.215.0: o que já
+    está na lista de compras do EconomIA diz isso no detalhe e no na_lista; as notas fiscais por lançar (AGORA_NOTAS linhas) e as
+    novidades que ninguém leu (AGORA_NOVAS), sem tirar o lugar dos outros: os recalls na frente de tudo, as notas e as outras
+    novidades no fim; notas_por_lancar e novidades_para_ler dizem quantas são."""
     from datetime import date
     hoje = srv.news_today()
+    na_lista = srv.lista_sabida(srv.consumiveis_acabando(AGORA_ACABA))
     itens = []
     for it in srv.visible_data()[1]:
         nome = " ".join(str(it.get("name") or "").split())[:90] or "(sem nome)"
@@ -918,13 +928,24 @@ def _agora(srv) -> str:
             n = (date.fromisoformat(fim) - hoje).days if fim else None
             if n is not None and n <= AGORA_ACABA:
                 tom = "atrasado" if n < 0 else "hoje" if n == 0 else ""
-                itens.append((n, {"texto": nome, "detalhe": _dias_txt(n, "acabou", "acaba"), **({"tom": tom} if tom else {}), "tipo": "consumivel"}))
+                na = it["id"] in na_lista
+                itens.append((n, {"texto": nome, "detalhe": _dias_txt(n, "acabou", "acaba") + (" · na lista de compras" if na else ""),
+                                  **({"tom": tom} if tom else {}), "tipo": "consumivel", **({"na_lista": True} if na else {})}))
         else:
             n = srv.warranty_days(it)
             if n is not None and 0 <= n <= AGORA_GARANTIA:
                 itens.append((n, {"texto": nome, "detalhe": "garantia " + _dias_txt(n, "acabou", "acaba"), **({"tom": "hoje"} if n == 0 else {}), "tipo": "garantia"}))
     itens.sort(key=lambda x: x[0])
-    return _json({"linhas": [x[1] for x in itens[:AGORA_MAX]], "total": len(itens)})
+    notas = srv.notas_por_lancar()
+    papel = [{"texto": n["emitente"][:90], "detalhe": " · ".join(x for x in (
+        "falta lançar o gasto no GerencIA" if n.get("falta_gasto") else "nota por lançar", n["data"],
+        f"{n['qtd_itens']} {'item' if n['qtd_itens'] == 1 else 'itens'}", f"R$ {n['total']:.2f}".replace(".", ",")) if x), "tipo": "nota"} for n in notas[:AGORA_NOTAS]]
+    novas = srv.novas_por_ler()
+    ler = [{"texto": n["nome"][:90], "detalhe": n["titulo"][:90] if n.get("recall") else f"novidade: {n['titulo'][:80]}",
+            **({"tom": "atrasado"} if n.get("recall") else {}), "tipo": "recall" if n.get("recall") else "novidade"} for n in novas[:AGORA_NOVAS]]
+    return _json({"linhas": [x for x in ler if x["tipo"] == "recall"] + [x[1] for x in itens[:AGORA_MAX]] + papel + [x for x in ler if x["tipo"] == "novidade"],
+                  "total": len(itens) + len(notas) + len(novas), **({"notas_por_lancar": len(notas)} if notas else {}),
+                  **({"novidades_para_ler": len(novas)} if novas else {})})
 
 
 def _resumo(srv) -> str:
@@ -1102,6 +1123,14 @@ def _garantia(srv, v, cons=False) -> str:
         raise ErroFerramenta("garantia_ate: uma data, AAAA-MM-DD (" + e.msg + ")") from None
 
 
+def _dia(srv, v, campo: str) -> str:
+    """1.215.0: um dia (AAAA-MM-DD ou DD/MM/AAAA) de um período; "" sem ele."""
+    try:
+        return srv.clean_warranty(v)
+    except srv.ApiError:
+        raise ErroFerramenta(f"{campo}: uma data, AAAA-MM-DD.") from None
+
+
 def _buscar(srv, a) -> str:
     arq = a.get("arquivados")
     if arq not in (None, "", True, False):
@@ -1135,6 +1164,10 @@ def _buscar(srv, a) -> str:
     if acaba is not None and (isinstance(acaba, bool) or not isinstance(acaba, (int, float)) or acaba != int(acaba) or not 0 <= acaba <= 3650):
         raise ErroFerramenta("acaba_em_dias: de 0 a 3650 (7 é esta semana).")
     ate = (srv.news_today() + timedelta(days=int(acaba))).isoformat() if acaba is not None else None
+    # 1.215.0 (o dono: "filtros por data também precisam de um Outro"): um período qualquer do Dura até, como o Outro da tela
+    p_de, p_ate = (_dia(srv, a.get(k), k) for k in ("acaba_de", "acaba_ate"))
+    if p_de and p_ate and p_de > p_ate:
+        raise ErroFerramenta("acaba_de é depois de acaba_ate.")
     vence = a.get("vencimento")
     if vence not in (None, "") and vence not in dict(VENCE):
         raise ErroFerramenta("vencimento: " + ", ".join(k for k, _ in VENCE) + ".")
@@ -1151,7 +1184,7 @@ def _buscar(srv, a) -> str:
         raise ErroFerramenta("As zonas estão desligadas no InventarIA. Busque sem a zona.")
     palavras = [srv.fold(w) for w in str(a.get("texto") or "").split()][:12]
     usado = (_usado_em(srv, a["usado_em"]) or None) if a.get("usado_em") not in (None, "") else None
-    ordem = a.get("ordem") or ("acaba" if ate or vence else "garantia" if gar is not None else "codigo")
+    ordem = a.get("ordem") or ("acaba" if ate or vence or p_de or p_ate else "garantia" if gar is not None else "codigo")
     if ordem not in ("codigo", "valor", "nome", "recentes", "acaba", "garantia"):
         raise ErroFerramenta("ordem: codigo, valor, nome, recentes, acaba ou garantia.")
     lim = a.get("limite", PADRAO_LISTA)
@@ -1176,6 +1209,8 @@ def _buscar(srv, a) -> str:
         if a.get("a_venda") is True and not it.get("sale"):
             continue
         if ate and not (_eh_cons(srv, it) and srv.dur_until(it) and srv.dur_until(it) <= ate):
+            continue
+        if (p_de or p_ate) and not (_eh_cons(srv, it) and srv.dur_until(it) and (p_de or "") <= srv.dur_until(it) <= (p_ate or "9999")):
             continue
         if vence and not (_eh_cons(srv, it) and vence_grupo(srv.dur_until(it), srv.news_today()) == vence):
             continue
@@ -2237,9 +2272,10 @@ def _opcoes(srv, a) -> str:
     except Exception:  # noqa: BLE001  o Home Assistant fora do ar: sem os nomes
         pessoas = []
     nome = lambda pid: next((p["name"] for p in pessoas if p["id"] == pid), pid)  # noqa: E731
-    out = {k: (st.get(s) is True if s not in ("itens", "bens") else st.get(s) is not False) for k, s in OPCOES}
+    out = {k: st.get(s) is True for k, s in OPCOES}
     out.update({"itens_da_casa": srv.itens_enabled(), "bens": srv.bens_enabled(), "consumiveis": srv.consumiveis_enabled(), "zonas": srv.zones_enabled(),
-                "garantia": srv.garantia_enabled(), "conferir_a_cada": st.get("news_every") or 0, "horario": st.get("news_hora") or "09:00",
+                "garantia": srv.garantia_enabled(), "novidades": srv.news_enabled(), "avisar_no_celular": srv.news_aviso(),
+                "conferir_a_cada": srv.news_every(), "horario": srv.news_hora(),
                 "aviso_para": [nome(p) for p in st.get("news_para") or []] or "todas as pessoas", "usar_ia": srv.ai_enabled()})
     return json.dumps(out, ensure_ascii=False)
 
@@ -2253,8 +2289,11 @@ def _mudar_opcoes(srv, a) -> str:
             corpo[s] = a[k]
             mud.append(f"{k.replace('_', ' ')} {'ligado' if a[k] else 'desligado'}")
     if "conferir_a_cada" in a:
-        corpo["news_every"] = a["conferir_a_cada"]
-        mud.append(f"conferir as novidades {'a cada ' + str(a['conferir_a_cada']) + ' dias' if a['conferir_a_cada'] else 'só quando pedir'}")
+        cada = srv.inteiro_de(a["conferir_a_cada"], 0, srv.CADA_MAX)
+        if cada is None:
+            raise ErroFerramenta(f"conferir_a_cada: de 1 a {srv.CADA_MAX} dias (0: só quando pedir).")
+        corpo["news_every"] = cada
+        mud.append("conferir as novidades " + ("só quando pedir" if not cada else "todo dia" if cada == 1 else f"a cada {cada} dias"))
     if "horario" in a:
         h = str(a["horario"] or "").strip()
         if not re.fullmatch(r"([01]\d|2[0-3]):(00|30)", h):
@@ -2792,6 +2831,8 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
                     "apps_computador": _apps_computador, "fazer_backup": _fazer_backup}[nome](srv, a)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
+    if nome == "agora":  # 1.215.0: quem já está na lista de compras do EconomIA, perguntado fora da trava do Store
+        srv.lista_por_tras(srv.consumiveis_acabando(AGORA_ACABA), espera=2)
     if nome == "indicadores":  # 1.181.0: as contas do graficos.py (as da tela Gráficos); lê a taxa do GerencIA, fora da trava do Store
         return _json(srv.indicadores(a.get("graficos") is True))
     if nome == "marcar_vendido":  # 1.115.0: pode falar com o GerencIA, fora da trava do Store

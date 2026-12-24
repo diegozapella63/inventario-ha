@@ -419,8 +419,27 @@ def registrar(log, ctx, hoje) -> bool:
 # sempre) e os escondidos (graficos_ocultos), os mesmos no celular e no computador. Um cartão novo entra aqui e no app.js.
 GRAF_CARTOES = ("kpis", "acaba", "garantias", "valiosos", "deprec", "time", "valor", "cotas", "uso_ia")  # 1.190.0: o gostos saiu; 1.197.0: cotas das integrações nos Gráficos; 1.207.0: o Uso da IA
 # 1.193.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): os cartões
-# do Agora que mudam de ordem (o AGORA_CARTOES do app.js), guardados em agora_ordem e agora_ocultos, com as mesmas funções
-AGORA_CARTOES = ("comodos", "bens", "cons", "recentes")
+# do Agora que mudam de ordem (o AGORA_CARTOES do app.js), guardados em agora_ordem e agora_ocultos, com as mesmas funções.
+# 1.215.0 (o dono: «os consumiveis acabando devem ficarantes do card de comodo»; «vamos entender aquele numero que aparece no agora
+# em vermelho por: tudo que eu preciso tomar alguma ação»; «mostrar no agora as nfces pendentes de lançamento»): primeiro os três
+# que pedem ação, os Consumíveis acabando, as notas Pendentes de lançamento e as Novidades para ler
+AGORA_CARTOES = ("cons", "notas", "novas", "comodos", "bens", "recentes")
+
+
+def ordem_agora(salva) -> list:
+    """A ordem do Agora guardada. Uma de antes da 1.215.0 não tem o novas (a janela manda sempre a ordem inteira): nela os
+    Consumíveis passam para antes dos Cômodos, se estavam depois, e as notas Pendentes de lançamento e as Novidades para ler
+    entram logo depois deles. Com o novas, vale a ordem que a pessoa arrastou. Vazia (a de sempre), continua vazia."""
+    velha = cartoes_graficos(salva, AGORA_CARTOES)
+    if not velha or "novas" in velha:
+        return velha
+    ordem = ordem_graficos(velha, ("comodos", "bens", "cons", "recentes"))  # a de sempre de antes, para um cartão que ela não tinha
+    if ordem.index("cons") > ordem.index("comodos"):
+        ordem.remove("cons")
+        ordem.insert(ordem.index("comodos"), "cons")
+    i = ordem.index("cons") + 1
+    ordem[i:i] = ["notas", "novas"]
+    return ordem_para_guardar(ordem, AGORA_CARTOES)
 
 
 def cartoes_graficos(lista, todos=GRAF_CARTOES) -> list:

@@ -46,11 +46,11 @@ class Ajustes(unittest.TestCase):
         self.assertIn("itens", self.app.ok("GET", "api/news"), "ligadas de novo: voltam")
 
     def test_intervalo(self):
-        for v in (7, 15, 30, 0):
+        for v in (7, 15, 30, 10, 1, 365, 0):  # 1.215.0: também o Outro da tela, qualquer número de 1 a 365
             self.assertEqual(self.app.ok("PUT", "api/settings", {"news_every": v})["news_every"], v)
-        for v in (3, "7", True, None, 365):
+        for v in (366, -1, 2.5, "7", True, None):
             with self.subTest(v=v):
-                self.erro("PUT", "api/settings", {"news_every": v}, 400, "Escolha de quanto em quanto tempo conferir.")
+                self.erro("PUT", "api/settings", {"news_every": v}, 400, "Escolha de 1 a 365 dias.")
         self.assertEqual(self.app.data()["settings"]["news_every"], 0, "o pedido ruim não muda nada")
 
     def test_quem_avisar(self):

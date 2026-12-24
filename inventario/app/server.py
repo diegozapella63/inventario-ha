@@ -1528,6 +1528,11 @@ class Store:
     def amados(self) -> list:
         return clean_odiados(self.data.get("amados"))
 
+    @staticmethod
+    def _cabe_odiado(lista: list, chave: str):
+        if len(lista) >= MAX_ODIADOS:
+            raise ApiError(409, f"Já são {MAX_ODIADOS} marcas e produtos {chave}: tire algum antes.")
+
     def add_odiado(self, body: dict, user, chave="odiados") -> dict:
         """body {tipo: marca ou produto, nome, porque?; id, at e by no Desfazer}. O mesmo tipo e nome (sem acento nem
         maiúscula) não repete: o porquê novo, se veio, troca o de antes. Devolve o odiado. chave "amados": a lista dos amados."""
@@ -1539,8 +1544,7 @@ class Store:
             lista = clean_odiados(self.data.get(chave))
             o = next((x for x in lista if x["tipo"] == body["tipo"] and fold(x["nome"]) == fold(nome)), None)
             if o is None:
-                if len(lista) >= MAX_ODIADOS:
-                    raise ApiError(409, f"Já são {MAX_ODIADOS} marcas e produtos {'amados' if chave == 'amados' else 'odiados'}: tire algum antes.")
+                self._cabe_odiado(lista, chave)
                 oid = str(body.get("id") or "")
                 if not ID_ODIADO.fullmatch(oid) or any(x["id"] == oid for x in lista):
                     oid = f"{'am' if chave == 'amados' else 'od'}-{secrets.token_hex(4)}"
@@ -1559,6 +1563,44 @@ class Store:
             self.data[chave] = lista
             self.save()
             return dict(o)
+
+    def edit_odiado(self, oid: str, body: dict, chave="odiados") -> dict:
+        """1.215.0 (o dono: "faltou o botão editar para eu poider editar um produto amado ou odiado, colocar ao lado do exlcuir"):
+        o lápis de Mais › Gostos. body {lista: "amados" ou "odiados", tipo, nome, porque}; o que não veio fica. É o mesmo
+        registro: o id, o quando e o quem (o «pelo EconomIA») não mudam, e com a outra lista ele passa para ela. Um nome que já
+        está lá (o mesmo tipo, sem acento nem maiúscula) é recusado: nem dois iguais, nem o porquê do outro perdido."""
+        if not isinstance(body, dict):
+            raise ApiError(400, "Mande {nome, tipo, porque, lista}.")
+        para = body.get("lista") or chave
+        if para not in GOSTO_LISTA.values():
+            raise ApiError(400, 'lista vale "amados" ou "odiados".')
+        with self.lock:
+            lista = clean_odiados(self.data.get(chave))
+            o = next((x for x in lista if x["id"] == oid), None)
+            if o is None:
+                raise ApiError(404, f"Esta marca ou produto não está mais nos {chave}.")
+            tipo = body.get("tipo") or o["tipo"]
+            if tipo not in TIPOS_ODIADO:
+                raise ApiError(400, 'tipo vale "marca" ou "produto".')
+            nome = " ".join(text(body.get("nome"), MAX_NOME_ODIADO, "nome", required=True).split()) if "nome" in body else o["nome"]
+            por = " ".join(text(body.get("porque"), MAX_PORQUE, "por quê").split()) if "porque" in body else o.get("por", "")
+            la = [x for x in (lista if para == chave else clean_odiados(self.data.get(para))) if x is not o]
+            igual = next((x["nome"] for x in la if x["tipo"] == tipo and fold(x["nome"]) == fold(nome)), None)
+            if igual:
+                raise ApiError(409, f"{igual} já está nos {para}.")
+            novo = {k: v for k, v in o.items() if k != "por"} | {"tipo": tipo, "nome": nome} | ({"por": por} if por else {})
+            if para == chave:
+                self.data[chave] = [novo if x is o else x for x in lista]
+            else:
+                self._cabe_odiado(la, para)
+                if any(x["id"] == oid for x in la):
+                    novo["id"] = f"{para[:2]}-{secrets.token_hex(4)}"
+                self.data[para] = la + [novo]
+                self.data[chave] = [x for x in lista if x is not o]
+                if not self.data[chave]:
+                    self.data.pop(chave)
+            self.save()
+            return dict(novo)
 
     def remove_odiado(self, oid: str, chave="odiados") -> dict:
         with self.lock:
@@ -2561,6 +2603,16 @@ def r_odiado_del(h, oid, query):
     h.send_json(out)
 
 
+def r_odiado_edit(h, lista, oid, query):
+    """1.215.0: PUT /api/odiados/<id> e /api/amados/<id> {nome?, tipo?, porque?, lista?}: o lápis de Mais › Gostos (o Desfazer é o
+    mesmo pedido com o de antes). Devolve o registro na chave da lista em que ficou: odiado ou amado."""
+    body = h.read_body() or {}
+    with STORE.lock:
+        o = STORE.edit_odiado(oid, body, lista)
+        out = {(body.get("lista") or lista)[:-1]: o, "rev": STORE.data["rev"]}
+    h.send_json(out)
+
+
 def r_amado_add(h, query):
     """1.179.3: POST /api/amados {tipo, nome, porque?, id?, at?, by?}: o Desfazer do Tirar dos amados (a marca ou o produto
     amado no EconomIA). 1.186.0: também o Amar marca ou produto da tela, sem id, at nem by (o quando é agora e o quem, a pessoa
@@ -2922,7 +2974,7 @@ def motivos() -> dict:
     return out
 
 
-def economia_pedir(method: str, query: str = "", body: dict | None = None) -> dict:
+def economia_pedir(method: str, query: str = "", body: dict | None = None, prazo: float = 8) -> dict:
     info = economia_info()
     if not info:
         raise ApiError(409, ECONOMIA_NAO_COMPARTILHA)
@@ -2935,7 +2987,7 @@ def economia_pedir(method: str, query: str = "", body: dict | None = None) -> di
                                      data=json.dumps(body).encode() if body is not None else None,
                                      headers={"Authorization": "Bearer " + str(info["chave"]), "Content-Type": "application/json", "X-App": "InventarIA"})
         try:
-            with sem_proxy.open(req, timeout=8) as r:
+            with sem_proxy.open(req, timeout=prazo) as r:
                 out = json.loads(r.read(200_000))
             if isinstance(out, dict):
                 return out
@@ -2976,9 +3028,118 @@ def economia_consumivel(iid: str) -> dict:
     return it
 
 
+# 1.215.0 (o dono: «os consumiveis acabando devem ficarantes do card de comodo, pq dai no lado do agora pode mostrar em vermelho
+# o numero que importa: quantios acabaram e quantos acabam hoje ou nos próximos 5 dias.»; «e o item deve sumir do agora se ele
+# acaba daqui 5 dias, mas já está na lista de compras do economia, pq ndai já não é uma 'pendencia' do inventaria, entendeu?»):
+# quem, dos que acabaram ou acabam logo, já está na lista de compras de lá. A pergunta é a de sempre (as compras de um nome),
+# fora da trava do Store, com prazo curto, e a resposta vale LISTA_VALE segundos; o Pôr na lista e o Tirar da lista daqui mudam
+# na hora. Sem resposta (o EconomIA fora do ar ou sem compartilhar), ninguém está na lista: a tela mostra todos.
+LISTA_VALE = 180  # por quanto tempo vale a resposta de um nome, em segundos
+LISTA_PRAZO = 3  # o prazo de cada pergunta
+LISTA_PAUSA = 60  # sem resposta, quanto esperar para perguntar de novo
+_lista = {}  # id: (o nome perguntado, está na lista de compras, quando)
+_lista_calado = [None]  # quando o EconomIA deixou de responder; None: respondeu da última vez
+_LISTA_LOCK = threading.Lock()
+_LISTA_PEDINDO = threading.Lock()  # uma volta por vez: quem chega no meio espera e usa a resposta dela
+
+
+def consumiveis_acabando(dias: int, hoje=None) -> list:
+    """Os consumíveis em uso que já acabaram ou acabam em até `dias` dias (o Dura até): [{id, name, ate}], o que acabou há mais
+    tempo primeiro. Os sem duração e os arquivados não entram."""
+    if not consumiveis_enabled():
+        return []
+    ate = ((hoje or news_today()) + timedelta(days=dias)).isoformat()
+    with STORE.lock:
+        room = STORE.consumiveis_room()
+        com = [{"id": it["id"], "name": it.get("name") or "", "ate": f} for it in STORE.data.get("items") or []
+               if room and it.get("room") == room["id"] and not it.get("archived") for f in [dur_until(it)] if f and f <= ate]
+    return sorted(com, key=lambda x: (x["ate"], fold(x["name"])))
+
+
+def lista_lembrar(it: dict, na: bool, desde: float | None = None):
+    """Guarda o que o EconomIA disse de um consumível. desde: quando a pergunta saiu; o Pôr ou o Tirar feito depois dela vale mais."""
+    with _LISTA_LOCK:
+        v = _lista.get(it["id"])
+        if desde is None or not v or v[2] <= desde:
+            _lista[it["id"]] = (it["name"], na is True, time.monotonic())
+
+
+def lista_sabida(itens: list) -> set:
+    """Os ids dos que estavam na lista de compras na última resposta (sem perguntar). Vazio com o EconomIA sem compartilhar."""
+    if not itens or not economia_on():
+        return set()
+    with _LISTA_LOCK:
+        return {it["id"] for it in itens if _lista.get(it["id"], ("", False))[:2] == (it["name"], True)}
+
+
+def _lista_falta(itens: list) -> list:
+    """Os que ainda não têm uma resposta nova. Nenhum com o EconomIA sem compartilhar ou na pausa depois de não responder."""
+    if not itens or not economia_on() or (_lista_calado[0] is not None and time.monotonic() - _lista_calado[0] < LISTA_PAUSA):
+        return []
+    with _LISTA_LOCK:
+        return [it for it in itens if (v := _lista.get(it["id"])) is None or v[0] != it["name"] or time.monotonic() - v[2] > LISTA_VALE]
+
+
+def _lista_perguntar(it: dict):
+    """Pergunta por um nome e lembra a resposta. ApiError se o EconomIA não respondeu; um nome que ele não aceita está fora da lista."""
+    desde = time.monotonic()
+    try:
+        na = economia_pedir("GET", "?nome=" + urllib.parse.quote(it["name"]), prazo=LISTA_PRAZO).get("na_lista") is True
+    except ApiError as e:
+        if e.status != 400:
+            raise
+        na = False
+    lista_lembrar(it, na, desde)
+
+
+def lista_conferir(itens: list) -> set:
+    """Pergunta ao EconomIA pelos que faltam e devolve os ids dos que estão na lista de compras. O primeiro vai sozinho: sem
+    resposta, para ali, esquece as de antes (ninguém some da tela) e só pergunta de novo depois de LISTA_PAUSA segundos."""
+    with _LISTA_PEDINDO:
+        falta = _lista_falta(itens)
+        if falta:
+            try:
+                _lista_perguntar(falta[0])
+            except ApiError as e:
+                if _lista_calado[0] is None:
+                    log.info("consumíveis acabando: sem saber quem está na lista de compras (%s)", e.msg)
+                _lista_calado[0] = time.monotonic()
+                with _LISTA_LOCK:
+                    _lista.clear()
+                return set()
+            _lista_calado[0] = None
+
+            def outro(it):
+                try:
+                    _lista_perguntar(it)
+                except ApiError:
+                    with _LISTA_LOCK:
+                        _lista.pop(it["id"], None)  # sem resposta para este: fica na tela
+            with ThreadPoolExecutor(max_workers=4) as ex:
+                list(ex.map(outro, falta[1:]))
+    return lista_sabida(itens)
+
+
+def lista_por_tras(itens: list, espera: float = 0):
+    """A mesma volta em segundo plano, esperando até `espera` segundos por ela (a ferramenta agora, que o CorrerIA pede a cada
+    minuto)."""
+    if _lista_falta(itens):
+        t = threading.Thread(target=lista_conferir, args=(itens,), daemon=True)
+        t.start()
+        t.join(espera)
+
+
+def r_economia_na_lista(h, query):
+    """{na_lista: [ids]}: dos consumíveis que acabaram ou acabam em até AGORA_ACABA dias, os que já estão na lista de compras.
+    Sempre 200: sem o EconomIA, nenhum."""
+    h.send_json({"na_lista": sorted(lista_conferir(consumiveis_acabando(ferramentas.AGORA_ACABA)))})
+
+
 def r_economia_compras(h, query):
     it = economia_consumivel(str((query.get("item") or [""])[0]))
-    h.send_json({"compras": economia_compras(economia_pedir("GET", "?nome=" + urllib.parse.quote(it["name"])))})
+    c = economia_compras(economia_pedir("GET", "?nome=" + urllib.parse.quote(it["name"])))
+    lista_lembrar(it, c["na_lista"])
+    h.send_json({"compras": c})
 
 
 def r_economia_fazer(h, query):
@@ -2994,7 +3155,9 @@ def r_economia_fazer(h, query):
         if not clean_dur(it.get("dur")):
             raise ApiError(400, "Informe a Duração estimada do consumível para repor de tempos em tempos.")
         pedido["dias"] = clean_dur(it.get("dur"))
-    h.send_json({"compras": economia_compras(economia_pedir("POST", "", pedido))})
+    c = economia_compras(economia_pedir("POST", "", pedido))
+    lista_lembrar(it, c["na_lista"])
+    h.send_json({"compras": c})
 
 
 # -- Anotações no MemorIA (1.153.0; o dono: "E com opção de ativar no inventaria eu poder ver anotações associadas ao
@@ -3181,7 +3344,10 @@ def need_ai_on():
 
 
 # -- Novidades nas Configurações (Opções): ligar e desligar, conferir sozinho de tempos em tempos e avisar no celular
-NEWS_EVERY = (0, 7, 15, 30)  # dias; 0 = só quando a pessoa pede
+# 1.215.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a cada
+# quantos dias ela quer fazer"): a tela mostra 7, 15 e 30 dias e o Outro; vale todo número de 1 a CADA_MAX (0 = só quando a
+# pessoa pede)
+CADA_MAX = 365
 NOTIFY_RE = re.compile(r"mobile_app_[a-z0-9_]+")  # o serviço de um celular (notify.mobile_app_*)
 WHO_RE = re.compile(r"todos|person\.[a-z0-9_]+")  # quem recebe o aviso: todos ou uma pessoa do Home Assistant
 NEWS_TICK = max(1, int(os.environ.get("INV_NEWS_TICK") or 1800))  # de quanto em quanto tempo o app olha se está na hora (s)
@@ -3197,9 +3363,21 @@ def need_news_on():
         raise ApiError(409, "As novidades estão desligadas. Para usar, ligue em Mais › Configurações › Opções.")
 
 
+def inteiro_de(v, menor: int, maior: int) -> int | None:
+    """O número inteiro v (7 ou 7.0), se está de menor a maior; None no resto (também em verdadeiro e falso)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not (menor <= v <= maior) or v != int(v):
+        return None
+    return int(v)
+
+
 def news_every() -> int:
-    v = STORE.settings.get("news_every")
-    return v if v in NEWS_EVERY and not isinstance(v, bool) else 0
+    return inteiro_de(STORE.settings.get("news_every"), 0, CADA_MAX) or 0
+
+
+def folga_dias(cada: int) -> float:
+    """O que foi conferido há menos tempo que isto (em dias) espera a próxima vez: o intervalo menos um dia de folga (a
+    conferência de ontem terminou depois do horário); todo dia, meio dia, ou ela pularia um dia sim e outro não."""
+    return max(0.5, cada - 1)
 
 
 def news_notify_target() -> str:
@@ -5946,6 +6124,60 @@ def news_seen(body: dict) -> dict:
     return {"vistas": n}
 
 
+# 1.215.0 (o dono: «novidades buscadas automaticamente pendentes (da pesquisa por ia). inclusive tem que mostrar no agora também as
+# novidades pendentes de leitura lá das pesquisas por IA»): o que a marca Nova diz que ninguém abriu ainda. A conferência de
+# recalls não entra: ela guarda os recalls que ela mesma já viu (recalls_vistos, para não repetir o aviso no celular), e não os
+# que a pessoa leu; os recalls daqui são os que as Novidades acham.
+def novas_por_ler() -> list:
+    """Uma linha por equipamento (o mesmo em vários cômodos é um só, com o resultado mais novo, como na tela Pesquisas da IA) ou
+    app com novidade que ninguém leu: [{tipo: item | app, id, itens? (os do grupo), pc?, nome, onde, titulo, recall?}], os recalls
+    primeiro, depois a mais nova. O título é o da mais nova (de um recall, se houver). Vazia com a IA ou as Novidades desligadas."""
+    if not (ai_enabled() and news_enabled()):
+        return []
+    d, out = news_read(), []
+
+    def linha(v, **k):
+        news = v.get("news") if isinstance(v, dict) else None
+        novas = [n for n in (news.get("novidades") or [] if isinstance(news, dict) else []) if isinstance(n, dict) and n.get("nova")]
+        if not novas:
+            return
+        recall = [n for n in novas if n.get("tipo") == "recall"]
+        dia = lambda n: news_dia(n.get("data"), True) or (0, 0, 0)  # noqa: E731
+        n = max(recall or novas, key=dia)
+        titulo = " ".join(str(n.get("titulo") or "").split()) or "Novidade"
+        if recall and "recall" not in fold(titulo):
+            titulo = f"Recall: {titulo}"
+        out.append(((not recall, *(-x for x in dia(n)), fold(k["nome"])), {**k, "titulo": titulo, **({"recall": True} if recall else {})}))
+
+    rooms, pat = visible_data(consumiveis=False)
+    comodo, cats, grupos = {r["id"]: r.get("name") or "" for r in rooms}, news_cats(), {}
+    for it in pat:
+        if it.get("cat") in cats and isinstance(d["itens"].get(it["id"]), dict):
+            grupos.setdefault(news_group_key(it), []).append(it)
+    for its in grupos.values():
+        mais_novo = max(its, key=lambda i: str(d["itens"][i["id"]].get("at") or ""))
+        onde = list(dict.fromkeys(i.get("room") for i in its))
+        linha(d["itens"][mais_novo["id"]], tipo="item", id=mais_novo["id"], itens=[i["id"] for i in its],
+              nome=min((i["name"] for i in its), key=len), onde=comodo.get(onde[0], "") if len(onde) == 1 else f"{len(onde)} cômodos")
+    if apps_enabled():
+        apps = apps_read()["apps"]
+        for pkg, a in apps.items():
+            gente = [str(p) for p in a.get("pessoas") or []]
+            linha(d["apps"].get(pkg), tipo="app", id=pkg, nome=app_name(pkg, apps, d["apps_triagem"], d["apps_nomes"]),
+                  onde=" e ".join(x for x in (", ".join(gente[:-1]), *gente[-1:]) if x) or "App do celular")
+    if pc_enabled():
+        for pid, a in pc_read()["apps"].items():
+            linha(d["apps"].get(pid), tipo="app", id=pid, pc=True, nome=a["nome"], onde="App do computador")
+    return [x for _k, x in sorted(out, key=lambda x: x[0])]
+
+
+def app_news_of(pkg: str) -> dict:
+    """1.215.0: o que já foi conferido de um app ({at, news}), como o news_of de um item; vazio se nunca foi."""
+    need_pc_on() if pkg.startswith(APP_PC) else need_apps_on()
+    v = news_read()["apps"].get(pkg)
+    return {"at": v.get("at"), "news": v["news"]} if isinstance(v, dict) and isinstance(v.get("news"), dict) else {}
+
+
 def news_before(ids) -> dict | None:
     """A conferência guardada mais recente entre esses itens (o mesmo equipamento em vários cômodos)."""
     its = news_read()["itens"]
@@ -6752,7 +6984,7 @@ def news_overview() -> dict:
             "pendentes": sum(1 for i in STORE.data["items"] if i.get("cat") in cats and i["id"] not in tri),
             "itens": {k: {"at": v.get("at"), "news": v.get("news")} for k, v in d["itens"].items() if k in ids and isinstance(v, dict)},
             "ultima": d.get("ultima"), "job": job, "apps": apps_overview() if apps_enabled() else None,
-            "pc": pc_overview() if pc_enabled() else None}
+            "pc": pc_overview() if pc_enabled() else None, "novas": novas_por_ler()}
 
 
 def triage_prompt(items: list[dict]) -> str:
@@ -6827,7 +7059,7 @@ def _news_batch_run(jid: str):
                     d["triagem"][i["id"]] = {"sig": item_sig(i), "conferir": i["id"] in chosen}
                 write_json_atomic(NEWS_FILE, d)
         # sozinho, de tempos em tempos: confere de novo o que tem mais tempo que o intervalo (menos um dia de folga)
-        fresh = time.time() - (max(1, news_every() - 1) if job.get("auto") else NEWS_FRESH_DAYS) * 86400
+        fresh = time.time() - (folga_dias(news_every()) if job.get("auto") else NEWS_FRESH_DAYS) * 86400
         if job.get("todos"):  # 1.191.0 (o dono: "ou é todos, ou é os que faltam"): o Todos confere de novo também os de há pouco
             fresh = time.time() + 1
         # os que a IA escolheu e os que a pessoa conferiu (um deixado de fora conferido pela ficha passa a ser conferido também)
@@ -8948,10 +9180,14 @@ def r_data(h, query):
                              "graficos_ordem": graficos.cartoes_graficos(STORE.settings.get("graficos_ordem")),
                              "graficos_ocultos": graficos.cartoes_graficos(STORE.settings.get("graficos_ocultos")),
                              # 1.193.0: Agora › Ordem dos cartões
-                             "agora_ordem": graficos.cartoes_graficos(STORE.settings.get("agora_ordem"), graficos.AGORA_CARTOES),
+                             "agora_ordem": graficos.ordem_agora(STORE.settings.get("agora_ordem")),
                              "agora_ocultos": graficos.cartoes_graficos(STORE.settings.get("agora_ocultos"), graficos.AGORA_CARTOES)},
                 "notebook": nb_info(),  # 1.180.0: o Mandar ao Gemini Notebook dos anexos (o CorrerIA conectado) e como foi
                 "gerencia_recebe": gerencia_recebe() is not None, "motivos": motivos(),  # 1.179.5: o porquê do que depende de outro app
+                # 1.215.0: os que acabam e já estão na lista de compras, do que o EconomIA disse por último (a tela confere depois)
+                "na_lista": sorted(lista_sabida(consumiveis_acabando(ferramentas.AGORA_ACABA))),
+                # 1.215.0: as novidades que ninguém leu e as notas por lançar (os cartões e o número do Agora)
+                "novas": novas_por_ler(), "notas": notas_por_lancar(),
                 "gerencia": {"taxas": gerencia_taxas()} if gerencia_taxas() else None, "resolvia": resolvia_on(), "resolvia_tela": resolvia_tela(), "cronologia_tela": cronologia_tela(), "economia": economia_on(), "atalho": ingress_path(),
                 # 1.153.0: o MemorIA oferece as anotações (o cartão aparece) e o painel dele (o toque abre o bloco lá)
                 "memoria": memoria_info() is not None, "memoria_painel": memoria_painel(), "memoria_tela": memoria_tela(),
@@ -8963,8 +9199,11 @@ def r_data(h, query):
 
 
 def r_rev(h, query):
-    # correria_uso: a tela mostra quando o CorrerIA usou as ferramentas por último (uma leitura não muda a rev)
-    h.send_json({"rev": STORE.data.get("rev"), "correria_uso": correria_uso() if correria_enabled() else None})
+    # correria_uso: a tela mostra quando o CorrerIA usou as ferramentas por último (uma leitura não muda a rev). 1.215.0: novas, as
+    # novidades por ler (a conferência sozinha acha e outro aparelho lê), e notas, as por lançar (outro aparelho lê uma ou
+    # dispensa): também não mudam a rev
+    h.send_json({"rev": STORE.data.get("rev"), "correria_uso": correria_uso() if correria_enabled() else None,
+                 "novas": novas_por_ler(), "notas": notas_por_lancar()})
 
 
 def r_health(h, query):
@@ -9237,8 +9476,8 @@ def r_news_status(h, jid, query):
 
 def r_news_overview(h, query):
     need_news_on()
-    iid = (query.get("item") or [""])[0]
-    h.send_json(news_of(iid) if iid else news_overview())
+    iid, pkg = (query.get("item") or [""])[0], (query.get("pacote") or [""])[0]  # 1.215.0: pacote, as de um app só
+    h.send_json(news_of(iid) if iid else app_news_of(pkg) if pkg else news_overview())
 
 
 def r_news_clear(h, query):
@@ -9430,9 +9669,9 @@ def aplicar_ajustes(body) -> dict:
     if not any(tipos.values()):
         raise ApiError(409, "Pelo menos um fica ligado: itens da casa, bens ou consumíveis.")
     if "news_every" in body:
-        if isinstance(body["news_every"], bool) or body["news_every"] not in NEWS_EVERY:
-            raise ApiError(400, "Escolha de quanto em quanto tempo conferir.")
-        upd["news_every"] = int(body["news_every"])
+        upd["news_every"] = inteiro_de(body["news_every"], 0, CADA_MAX)
+        if upd["news_every"] is None:
+            raise ApiError(400, f"Escolha de 1 a {CADA_MAX} dias.")
     if "news_notify" in body:
         t = str(body.get("news_notify") or "")
         if t and not WHO_RE.fullmatch(t):
@@ -9459,9 +9698,9 @@ def aplicar_ajustes(body) -> dict:
         upd["busca"] = body["busca"]
     # 1.186.0: a conferência de recall com o componente da família (a cada quantos dias, o horário, o aviso e quem recebe)
     if "recall_every" in body:
-        if isinstance(body["recall_every"], bool) or body["recall_every"] not in RECALL_EVERY:
-            raise ApiError(400, "Escolha a cada quantos dias: 7, 15 ou 30.")
-        upd["recall_every"] = int(body["recall_every"])
+        upd["recall_every"] = inteiro_de(body["recall_every"], 0, CADA_MAX)
+        if upd["recall_every"] is None:
+            raise ApiError(400, f"Escolha de 1 a {CADA_MAX} dias.")
     if "recall_hora" in body:
         if not isinstance(body["recall_hora"], str) or not HORA_RE.fullmatch(body["recall_hora"]):
             raise ApiError(400, "Escolha o horário (como 09:30).")
@@ -9476,9 +9715,9 @@ def aplicar_ajustes(body) -> dict:
             raise ApiError(400, "Escolha quem recebe entre as pessoas da casa.")
         upd["recall_para"] = list(dict.fromkeys(v))
     if "recall_max" in body:
-        if isinstance(body["recall_max"], bool) or body["recall_max"] not in RECALL_MAX:
-            raise ApiError(400, "Escolha quantos itens por mês: 5, 10, 20 ou 50.")
-        upd["recall_max"] = int(body["recall_max"])
+        upd["recall_max"] = inteiro_de(body["recall_max"], 1, RECALL_MAX)
+        if upd["recall_max"] is None:
+            raise ApiError(400, f"Escolha de 1 a {RECALL_MAX} itens por mês.")
     # 1.187.0: Gráficos › Ordem dos cartões (a ordem e os escondidos, para todos da casa): só os cartões que existem; a ordem
     # de sempre fica vazia
     for key in ("graficos_ordem", "graficos_ocultos"):
@@ -9600,8 +9839,7 @@ def indicadores_talvez() -> None:
 GEMINI_KEY_VELHA = os.path.join(DATA_DIR, "gemini.key")  # só para apagar a de antes da 1.186.0
 BUSCA_ARQ = os.path.join(DATA_DIR, "busca.json")
 BUSCA_MODOS = ("correria", "desligado")
-RECALL_MAX = (5, 10, 20, 50)
-RECALL_EVERY = NEWS_EVERY  # 1.186.0: a cada quantos dias (0 = a conferência sozinha desligada), como as Novidades
+RECALL_MAX = 100  # itens por mês, no máximo (1.215.0: a tela mostra 5, 10, 20 e 50 e o Outro)
 RECALL_TICK = NEWS_TICK  # de quanto em quanto tempo o app olha se está na hora de conferir
 RECALL_AVISO_DIAS = 90  # o item que já recebeu o aviso de recall das Novidades (ou daqui) não recebe outro nesse tempo
 BUSCA_LOCK = threading.Lock()
@@ -9704,15 +9942,13 @@ def busca_ia_pedido(info: dict | None) -> tuple[str | None, str]:
 
 
 def recall_max() -> int:
-    v = STORE.settings.get("recall_max")
-    return v if v in RECALL_MAX and not isinstance(v, bool) else 10
+    return inteiro_de(STORE.settings.get("recall_max"), 1, RECALL_MAX) or 10
 
 
 # 1.186.0 (o dono: "troca o recalls todo mes pelo nosso outro padrão de conferir recalls … igual nossos padrões"): o
 # componente das Novidades, com os ajustes só dele: a cada quantos dias, o horário, o Avisar no celular e quem recebe
-def recall_every() -> int:
-    v = STORE.settings.get("recall_every")
-    return v if v in RECALL_EVERY and not isinstance(v, bool) else 0
+def recall_every() -> int:  # 0 = a conferência sozinha desligada, como as Novidades
+    return inteiro_de(STORE.settings.get("recall_every"), 0, CADA_MAX) or 0
 
 
 def recall_hora() -> str:
@@ -10090,7 +10326,7 @@ def recall_conferir(agora: datetime | None = None) -> int:
         _rooms, pat = visible_data(consumiveis=False)
         pat = json.loads(json.dumps([i for i in pat if i.get("brand") and i.get("model")]))
     certos, erro, novos = 0, False, []
-    for it in busca.a_conferir(pat, est, agora, recall_max() - feitos, max(1, recall_every() - 1)):
+    for it in busca.a_conferir(pat, est, agora, recall_max() - feitos, folga_dias(recall_every())):
         k = busca.chave_de(it.get("brand"), it.get("model"))
         with BUSCA_LOCK:
             est = busca_estado()
@@ -10885,17 +11121,23 @@ def _nfce_cache_ler(chave):
             return None
         out = json.loads(json.dumps(nota, ensure_ascii=False))
         nfce.aplicar_cache_ean(out.get("itens") or [], EAN_CACHE_FILE)
-        if isinstance(reg.get("lancado_gerencia"), dict):
-            out["lancado_gerencia"] = dict(reg["lancado_gerencia"])
-        return out
+        return {**out, **_nfce_marcas(reg)}
 
 
-def _nfce_cache_gravar(nota):
+def _nfce_marcas(reg) -> dict:
+    """O que a tela precisa saber de uma nota guardada: já lançada no GerencIA (quando e quanto) e, 1.215.0, os itens já
+    entraram aqui, mas o gasto não entrou lá (falta_gasto)."""
+    return {**({"lancado_gerencia": dict(reg["lancado_gerencia"])} if isinstance(reg.get("lancado_gerencia"), dict) else {}),
+            **({"falta_gasto": True} if reg.get("falta_gasto") else {})}
+
+
+def _nfce_cache_gravar(nota) -> dict:
+    """Guarda a nota lida e devolve as marcas de quando ela já tinha passado por aqui."""
     if not isinstance(nota, dict):
-        return None
+        return {}
     ch = re.sub(r"\D", "", str(nota.get("chave") or ""))
     if len(ch) != 44 or not nota.get("itens"):
-        return None
+        return {}
     copia = json.loads(json.dumps({**nota, "ean_achados": 0}, ensure_ascii=False))
     copia.pop("lancado_gerencia", None)
     eans_novo = sum(1 for i in copia.get("itens") or [] if isinstance(i, dict) and i.get("ean"))
@@ -10918,6 +11160,8 @@ def _nfce_cache_gravar(nota):
                 novo_reg["lancado_gerencia"] = lanc_ant
             if inv_ant:
                 novo_reg["lancado_inventario"] = inv_ant
+            if reg_ant.get("falta_gasto"):
+                novo_reg["falta_gasto"] = True
             dados[ch] = novo_reg
             if len(dados) > 100:
                 ord_k = sorted(dados.items(), key=lambda kv: int((kv[1] or {}).get("em") or 0), reverse=True)
@@ -10930,7 +11174,7 @@ def _nfce_cache_gravar(nota):
                 os.replace(tmp, NFCE_CACHE_FILE)
             except OSError:
                 pass
-        return lanc_ant
+        return _nfce_marcas(reg_ant)
 
 
 def _nfce_cache_atualizar(chave, campos):
@@ -11000,17 +11244,25 @@ def _nfce_cache_mesclar_itens(chave, indices, itens_novos):
 
 
 def _nfce_cache_marcar_gerencia(chave, resumo):
-    _nfce_cache_atualizar(chave, {"lancado_gerencia": {"em": int(time.time()), "resumo": str(resumo or "")[:160]}})
+    _nfce_cache_atualizar(chave, {"lancado_gerencia": {"em": int(time.time()), "resumo": str(resumo or "")[:160]}, "falta_gasto": False})
 
 
 def _nfce_cache_marcar_inventario(chave, n_cons, n_itens):
     _nfce_cache_atualizar(chave, {"lancado_inventario": {"em": int(time.time()), "consumiveis": int(n_cons), "itens": int(n_itens)}, "dispensada": False})
 
 
+_NFCE_PEND = [None, []]  # o arquivo lido por último e as pendentes dele: o /api/rev pergunta a cada 30 s
+
+
 def _nfce_pendentes():
-    """Devolve as notas salvas no backup interno que ainda não foram lançadas no InventarIA nem dispensadas."""
+    """As notas guardadas que ainda não foram lançadas no InventarIA nem dispensadas, da lida por último à mais antiga. 1.215.0:
+    também a que já entrou aqui, mas cujo gasto não entrou no GerencIA (falta_gasto)."""
     with _NFCE_CACHE_LOCK:
         try:
+            s = os.stat(NFCE_CACHE_FILE)
+            arq = (NFCE_CACHE_FILE, s.st_ino, s.st_mtime_ns, s.st_size)
+            if _NFCE_PEND[0] == arq:
+                return [dict(x) for x in _NFCE_PEND[1]]
             with open(NFCE_CACHE_FILE, encoding="utf-8") as f:
                 dados = json.load(f)
         except (OSError, ValueError):
@@ -11019,7 +11271,7 @@ def _nfce_pendentes():
             return []
         out = []
         for ch, reg in dados.items():
-            if not isinstance(reg, dict) or reg.get("lancado_inventario") or reg.get("dispensada"):
+            if not isinstance(reg, dict) or reg.get("dispensada") or (reg.get("lancado_inventario") and not reg.get("falta_gasto")):
                 continue
             nota = reg.get("nota")
             if not isinstance(nota, dict) or not isinstance(nota.get("itens"), list) or not nota["itens"]:
@@ -11033,17 +11285,27 @@ def _nfce_pendentes():
                 "modelo": str(nota.get("modelo") or ""),
                 "em": int(reg.get("em") or 0),
                 "lancado_gerencia": bool(reg.get("lancado_gerencia")),
+                **({"falta_gasto": True} if reg.get("falta_gasto") else {}),
             })
         out.sort(key=lambda x: x["em"], reverse=True)
-        return out[:30]
+        _NFCE_PEND[:] = [arq, out[:30]]
+        return [dict(x) for x in out[:30]]
+
+
+def notas_por_lancar() -> list:
+    """1.215.0 (o dono: «no agora também deve mostrar em vermelho e mostrar no agora as nfces pendentes de lançamento»): as da
+    janela da Nota fiscal, para o cartão e o número do Agora e a ferramenta agora. Com os itens da casa e os consumíveis
+    desligados não há Nota fiscal: nenhuma."""
+    return _nfce_pendentes() if itens_enabled() or consumiveis_enabled() else []
 
 
 def r_nfce_dispensar(h, query):
+    """Tira a nota das Pendentes de lançamento; 1.215.0: com dispensada false, põe de volta (o Desfazer)."""
     body = h.read_body() or {}
     ch = re.sub(r"\D", "", str(body.get("chave") or ""))
     if len(ch) != 44:
         raise ApiError(400, "Chave inválida.")
-    _nfce_cache_atualizar(ch, {"dispensada": True})
+    _nfce_cache_atualizar(ch, {"dispensada": body.get("dispensada") is not False})
     h.send_json({"ok": True, "pendentes": _nfce_pendentes()})
 
 
@@ -11086,11 +11348,10 @@ def r_nfce_ler(h, query):
         except ValueError as e:
             raise ApiError(400, str(e)) from None
     nota["ean_achados"] = nfce.aplicar_cache_ean(nota["itens"], EAN_CACHE_FILE)
-    lanc = _nfce_cache_gravar(nota)
+    marcas = _nfce_cache_gravar(nota)
     nfce.marcar_ignorados(nota["itens"], nfce.regras_ignorar(STORE.settings.get("nfce_ignorar")))  # 1.212.0: depois de guardar
-    if lanc:
-        nota["lancado_gerencia"] = lanc
-    h.send_json({"nota": nota})
+    nota.update(marcas)
+    h.send_json({"nota": nota, "pendentes": _nfce_pendentes()})
 
 
 def r_nfce_identificar(h, query):
@@ -11186,6 +11447,62 @@ def r_nfce_foto(h, query):
     h.send_bytes(200, body, WEB_KINDS[kind][1], {"Cache-Control": "private, max-age=86400"})
 
 
+def _nfce_lancar_gasto(ger, emitente, data_n, modelo, chave_n) -> dict:
+    """Lança no GerencIA, pelo CorrerIA, o gasto que a pessoa conferiu (ger). Devolve gerencia_ok com o resumo, ou gerencia_erro
+    com o motivo. 1.215.0: o que não entrou fica marcado na nota guardada (falta_gasto): ela continua nas Pendentes de
+    lançamento até o gasto entrar ou a pessoa dispensar."""
+    try:
+        desc_g = " ".join(str(ger.get("descricao") or emitente or "Compra").split())[:120]
+        val_tot = round(float(ger.get("valor") or 0), 2)
+        if val_tot <= 0:
+            raise ValueError("Informe um valor maior que zero para lançar no GerencIA.")
+        cartao_g = bool(ger.get("cartao"))
+        parc_g = max(1, min(120, int(ger.get("parcelas") or 1))) if cartao_g else 1
+        val_env = round(val_tot / parc_g, 2) if parc_g >= 2 else val_tot
+        data_iso = ""
+        m_dt = re.match(r"^(\d{2})/(\d{2})/(\d{4})", data_n)
+        if m_dt:
+            data_iso = f"{m_dt.group(3)}-{m_dt.group(2)}-{m_dt.group(1)}"
+        elif re.match(r"^\d{4}-\d{2}-\d{2}", data_n):
+            data_iso = data_n[:10]
+        obs_partes = ["NF-e" if modelo == "55" else "NFC-e"]
+        if len(chave_n) == 44:
+            obs_partes.append(f"Chave {chave_n}")
+        payload_g = {"descricao": desc_g, "valor": val_env, "cartao": cartao_g, "obs": " · ".join(obs_partes)}
+        if data_iso:
+            payload_g["data"] = data_iso
+        if str(ger.get("conta") or "").strip():
+            payload_g["conta"] = str(ger.get("conta")).strip()[:80]
+        if str(ger.get("categoria") or "").strip():
+            payload_g["categoria"] = str(ger.get("categoria")).strip()[:80]
+        if parc_g >= 2:
+            payload_g["parcelas"] = parc_g
+        r_g = correria_chrome_chamar("POST", "/api/central/gerencia/lancar", payload_g, timeout=15)
+        val_fmt = "R$ " + f"{val_tot:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        forma_txt = (f"Cartão de crédito ({parc_g}x)" if parc_g >= 2 else "Cartão de crédito") if cartao_g else "À vista"
+        resumo_g = f"{val_fmt} · {forma_txt}"
+        _nfce_cache_marcar_gerencia(chave_n, resumo_g)
+        return {"gerencia_ok": True, "gerencia_resumo": resumo_g, "gerencia_texto": str((r_g or {}).get("texto") or "")}
+    except (ApiError, ValueError, TypeError) as e:
+        _nfce_cache_atualizar(chave_n, {"falta_gasto": True})
+        return {"gerencia_ok": False, "gerencia_erro": str(getattr(e, "msg", None) or e)}
+
+
+def r_nfce_gasto(h, query):
+    """1.215.0: só o gasto de uma nota que já entrou aqui (na hora de salvar, o GerencIA não aceitou)."""
+    body = h.read_body() or {}
+    nota, ger = _nfce_cache_ler(body.get("chave")), body.get("gerencia")
+    if not nota:
+        raise ApiError(404, "Esta nota não está mais guardada. Leia de novo.")
+    if not nota.get("falta_gasto"):
+        raise ApiError(409, "O gasto desta nota já foi lançado.")
+    if not isinstance(ger, dict):
+        raise ApiError(400, "Informe o gasto da nota.")
+    r = _nfce_lancar_gasto(ger, str(nota.get("emitente") or ""), str(nota.get("data") or ""), str(nota.get("modelo") or ""),
+                           re.sub(r"\D", "", str(body.get("chave"))))
+    h.send_json({"ok": True, "pendentes": _nfce_pendentes(), **r})
+
+
 def r_nfce_salvar(h, query):
     """Cadastra os itens conferidos do cupom fiscal direto no InventarIA (Consumíveis e/ou Cômodo escolhido)."""
     body = h.read_body() or {}
@@ -11275,50 +11592,15 @@ def r_nfce_salvar(h, query):
     chave_n = re.sub(r"\D", "", str(body.get("chave") or ""))
     _nfce_cache_marcar_inventario(chave_n, n_cons, n_itens)
 
-    extra = {}
     ger = body.get("gerencia")
-    if isinstance(ger, dict) and ger.get("ativo"):
-        try:
-            desc_g = " ".join(str(ger.get("descricao") or emitente or "Compra").split())[:120]
-            val_tot = round(float(ger.get("valor") or 0), 2)
-            if val_tot <= 0:
-                raise ValueError("Informe um valor maior que zero para lançar no GerencIA.")
-            cartao_g = bool(ger.get("cartao"))
-            parc_g = max(1, min(120, int(ger.get("parcelas") or 1))) if cartao_g else 1
-            val_env = round(val_tot / parc_g, 2) if parc_g >= 2 else val_tot
-            data_iso = ""
-            m_dt = re.match(r"^(\d{2})/(\d{2})/(\d{4})", data_n)
-            if m_dt:
-                data_iso = f"{m_dt.group(3)}-{m_dt.group(2)}-{m_dt.group(1)}"
-            elif re.match(r"^\d{4}-\d{2}-\d{2}", data_n):
-                data_iso = data_n[:10]
-            obs_partes = ["NF-e" if str(body.get("modelo") or "") == "55" else "NFC-e"]
-            if len(chave_n) == 44:
-                obs_partes.append(f"Chave {chave_n}")
-            payload_g = {"descricao": desc_g, "valor": val_env, "cartao": cartao_g, "obs": " · ".join(obs_partes)}
-            if data_iso:
-                payload_g["data"] = data_iso
-            if str(ger.get("conta") or "").strip():
-                payload_g["conta"] = str(ger.get("conta")).strip()[:80]
-            if str(ger.get("categoria") or "").strip():
-                payload_g["categoria"] = str(ger.get("categoria")).strip()[:80]
-            if parc_g >= 2:
-                payload_g["parcelas"] = parc_g
-            r_g = correria_chrome_chamar("POST", "/api/central/gerencia/lancar", payload_g, timeout=15)
-            val_fmt = "R$ " + f"{val_tot:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-            forma_txt = (f"Cartão de crédito ({parc_g}x)" if parc_g >= 2 else "Cartão de crédito") if cartao_g else "À vista"
-            resumo_g = f"{val_fmt} · {forma_txt}"
-            _nfce_cache_marcar_gerencia(chave_n, resumo_g)
-            extra.update({"gerencia_ok": True, "gerencia_resumo": resumo_g, "gerencia_texto": str((r_g or {}).get("texto") or "")})
-        except (ApiError, ValueError, TypeError) as e:
-            extra.update({"gerencia_ok": False, "gerencia_erro": str(getattr(e, "msg", None) or e)})
-
+    extra = _nfce_lancar_gasto(ger, emitente, data_n, str(body.get("modelo") or ""), chave_n) if isinstance(ger, dict) and ger.get("ativo") else {}
     h.send_json({"ok": True, "consumiveis": n_cons, "itens": n_itens, "items": criados, "rooms": rooms, "rev": rev, "pendentes": _nfce_pendentes(), **extra}, 201)
 
 
 ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/data", r_data),
     ("GET", r"/api/economia/compras", r_economia_compras),
+    ("GET", r"/api/economia/na-lista", r_economia_na_lista),  # 1.215.0
     ("POST", r"/api/economia/compras", r_economia_fazer),
     ("GET", r"/api/memoria/anotacoes", r_memoria_anotacoes),
     ("GET", r"/api/resolvia/listas", r_resolvia_listas),
@@ -11346,6 +11628,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/nfce/ler", r_nfce_ler),
     ("POST", r"/api/nfce/identificar", r_nfce_identificar),
     ("POST", r"/api/nfce/salvar", r_nfce_salvar),
+    ("POST", r"/api/nfce/gasto", r_nfce_gasto),  # 1.215.0
     ("GET", r"/api/nfce/foto", r_nfce_foto),
     ("POST", r"/api/nfce/dispensar", r_nfce_dispensar),
     ("POST", r"/api/items/bulk", r_items_bulk),
@@ -11356,6 +11639,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("DELETE", r"/api/odiados/([A-Za-z0-9_-]+)", r_odiado_del),
     ("POST", r"/api/amados", r_amado_add),  # 1.179.3: os amados de fora do inventário (o Desfazer)
     ("DELETE", r"/api/amados/([A-Za-z0-9_-]+)", r_amado_del),
+    ("PUT", r"/api/(amados|odiados)/([A-Za-z0-9_-]+)", r_odiado_edit),  # 1.215.0: o lápis dos Gostos
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/substitute", r_item_substitute),
     ("POST", r"/api/sold/([A-Za-z0-9_-]+)/restore", r_sold_restore),
     ("POST", r"/api/sold/([A-Za-z0-9_-]+)/receber", r_sold_receber),

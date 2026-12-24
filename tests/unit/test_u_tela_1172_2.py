@@ -21,11 +21,13 @@ class Tela1172_2(unittest.TestCase):
     def setUpClass(cls):
         cls.js = ler("app.js")
         cls.css = ler("style.css")
-        i = cls.css.rindex("@media (min-width: 1000px) {\n  .pick-grid, .chips.colunas")
+        i = cls.css.rindex("@media (min-width: 1000px) {\n  .pick-grid { grid-template-columns")
         cls.pc = cls.css[i:cls.css.index("\n}\n", i)]
 
     def test_mais_colunas_no_computador(self):
-        self.assertIn(".pick-grid, .chips.colunas { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5em), 1fr)); }", self.pc)
+        self.assertIn(".pick-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5em), 1fr)); }", self.pc)
+        # 1.215.0: num quadro estreito (o A cada do Avisar no celular), as escolhas ficam em duas colunas, e não uma por linha
+        self.assertIn(".chips.colunas { grid-template-columns: repeat(auto-fit, minmax(min(50% - 4px, 12.5em), 1fr)); }", self.pc)
         self.assertIn(".chips.grid.durs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); }", self.pc)
         # no celular, as duas colunas de sempre
         self.assertIn(".pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }", self.css)

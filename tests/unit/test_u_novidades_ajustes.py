@@ -35,10 +35,16 @@ class Intervalo(UnitBase):
     def test_de_inicio_nao_confere_sozinho(self):
         self.assertEqual(server.news_every(), 0)
 
-    def test_so_os_intervalos_da_lista(self):
-        for v, want in ((7, 7), (15, 15), (30, 30), (3, 0), ("7", 0), (True, 0), (None, 0)):
+    def test_de_1_a_365_dias(self):
+        # 1.215.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a
+        # cada quantos dias ela quer fazer"): todo número inteiro de 1 a 365, e não só 7, 15 e 30
+        for v, want in ((7, 7), (15, 15), (30, 30), (3, 3), (1, 1), (365, 365), (10.0, 10), (366, 0), (-1, 0), (2.5, 0),
+                        (float("nan"), 0), (float("inf"), 0), ("7", 0), (True, 0), (None, 0)):
             self.store.settings["news_every"] = v
             self.assertEqual(server.news_every(), want, repr(v))
+
+    def test_a_folga_de_um_dia_e_todo_dia(self):
+        self.assertEqual([server.folga_dias(n) for n in (1, 2, 7, 30)], [0.5, 1, 6, 29], "com 1, a de ontem não faz pular a de hoje")
 
 
 class Destino(UnitBase):
@@ -316,6 +322,9 @@ class Sozinho(UnitBase):
         self.store.settings.update(news_every=15, news_hora="21:30")
         self.assertFalse(self.due(datetime(2026, 11, 19, 21, 29)), "a cada 15 dias, às 21h30: um minuto antes, espera")
         self.assertTrue(self.due(datetime(2026, 11, 19, 21, 30)), "no 15º dia, às 21h30: confere")
+        self.store.settings.update(news_every=1, news_hora="10:00")
+        self.assertFalse(self.due(datetime(2026, 11, 5, 9, 59)), "todo dia: antes do horário, espera")
+        self.assertTrue(self.due(datetime(2026, 11, 5, 10, 0)), "todo dia: no dia seguinte, no horário, confere")
 
     def test_horario_ruim_vale_o_padrao(self):
         for v in ("25:00", "9h", "", None, 930):

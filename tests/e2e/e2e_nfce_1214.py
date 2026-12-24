@@ -78,7 +78,7 @@ async def body(r, p):
         # abre: o Ignorar marcado e desmarcados; continua aberto depois de outro toque
         await dlg.locator(".nfce-ign-grupo > .lbl").click()
         await pg.wait_for_function("() => !document.querySelector('dialog[open] .nfce-ign-grupo').classList.contains('shut')", timeout=4000)
-        r.eq(await pg.evaluate("() => [...document.querySelectorAll('dialog[open] .nfce-ign-grupo .nfce-li')].map((l) => [l.dataset.nfceLi, l.classList.contains('off'), l.querySelector('.nfce-dest.on').dataset.d, !!l.querySelector('select.nfce-dur')])"),
+        r.eq(await pg.evaluate("() => [...document.querySelectorAll('dialog[open] .nfce-ign-grupo .nfce-li')].map((l) => [l.dataset.nfceLi, l.classList.contains('off'), l.querySelector('.nfce-dest.on').dataset.d, !!l.querySelector('.nfce-dur')])"),
              [["2", True, "ignorar", False], ["4", True, "ignorar", False]], f"[{size}] os dois, desmarcados, com o Ignorar marcado e sem o Quando repor")
         await r.shot(pg, f"nfce-1214-ignorados-{size}")
         if size == "pc":
@@ -89,8 +89,8 @@ async def body(r, p):
             await pg.set_viewport_size({"width": 1920, "height": 1080})
             await pg.wait_for_timeout(400)
             um = await pg.evaluate("""() => { const l = document.querySelector('dialog[open] [data-nfce-li="0"]'), c = (s) => { const b = l.querySelector(s).getBoundingClientRect(); return Math.round(b.top + b.height / 2); };
-              const xs = ['.nfce-nome', '.nfce-info', '.nfce-dest-seg', 'select.nfce-dur'].map((s) => l.querySelector(s).getBoundingClientRect());
-              return [new Set(['.nfce-nome', '.nfce-info', '.nfce-dest-seg', 'select.nfce-dur'].map(c)).size, xs.every((x, i) => i === 0 || x.left >= xs[i - 1].right - 1), Math.round(l.getBoundingClientRect().height)]; }""")
+              const xs = ['.nfce-nome', '.nfce-info', '.nfce-dest-seg', '.nfce-dur'].map((s) => l.querySelector(s).getBoundingClientRect());
+              return [new Set(['.nfce-nome', '.nfce-info', '.nfce-dest-seg', '.nfce-dur'].map(c)).size, xs.every((x, i) => i === 0 || x.left >= xs[i - 1].right - 1), Math.round(l.getBoundingClientRect().height)]; }""")
             r.eq(um[:2], [1, True], f"[largo] numa linha só, na ordem ({um})")
             r.check(um[2] <= 76, f"[largo] a linha com a altura de um campo ({um[2]} px)")
             await r.shot(pg, "nfce-1214-largo")
@@ -116,7 +116,7 @@ async def body(r, p):
     r.app.request("PUT", "api/settings", {"nfce_ignorar": [EAN, "alface"]})
     ctx, pg = await r.page(b, "pc", "dark")
     await r.por_dentro(pg, "#/mais/opcoes", "#p-nfce")
-    r.eq([t.strip() for t in await pg.locator("#p-nfce .nfce-ign-l li .nfce-ign-t").all_inner_texts()], [f"{EAN}\nEAN", "alface"], "[pc] o EAN com a marca")
+    r.eq([" ".join(t.split()) for t in await pg.locator("#p-nfce .nfce-ign-l li .nfce-ign-t").all_inner_texts()], [f"{EAN} EAN", "alface"], "[pc] o EAN com a marca")
     await ctx.close()
     r.app.request("PUT", "api/settings", {"nfce_ignorar": []})
     await b.close()

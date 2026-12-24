@@ -28,7 +28,7 @@ async def body(r, p):
     r.start(search=False)
     r.api("PUT", "api/settings", {"consumiveis": True})
     cons = r.api("POST", "api/rooms", {"kind": "consumiveis"})["room"]["id"]
-    r.api("POST", "api/items", {"room": cons, "name": "Pilhas da Ana", "cat": "c-limpeza", "dur": 7})
+    r.api("POST", "api/items", {"room": cons, "name": "Pilhas da Ana", "cat": "c-limpeza", "dur": 3})  # acaba nos próximos 5 dias (1.215.0)
 
     def servidor():
         s = r.data()["settings"]

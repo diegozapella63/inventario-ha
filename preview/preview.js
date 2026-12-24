@@ -204,6 +204,20 @@
       if ("porque" in body) { if (String(body.porque || "").trim()) o.por = String(body.porque).trim(); else delete o.por; }
       return { [um]: clone(o), rev: bump() };
     }
+    // 1.215.0: o lápis dos Gostos: o mesmo registro, com o nome, o tipo e o porquê novos, na mesma lista ou na outra
+    if ((m = path.match(/^api\/(odiados|amados)\/([^/]+)$/)) && method === "PUT") {
+      const k = m[1], para = body.lista || k, o = (d[k] || []).find((x) => x.id === decodeURIComponent(m[2]));
+      if (!o) fail(`Esta marca ou produto não está mais nos ${k}.`, 404);
+      const nome = "nome" in body ? String(body.nome || "").replace(/\s+/g, " ").trim() : o.nome, tipo = body.tipo || o.tipo;
+      if (!nome) fail("Preencha o campo nome.");
+      d[para] = d[para] || [];
+      const igual = d[para].find((x) => x !== o && x.tipo === tipo && foldName(x.nome) === foldName(nome));
+      if (igual) fail(`${igual.nome} já está nos ${para}.`, 409);
+      Object.assign(o, { tipo, nome });
+      if ("porque" in body) { if (String(body.porque || "").trim()) o.por = String(body.porque).trim(); else delete o.por; }
+      if (para !== k) { d[k] = d[k].filter((x) => x !== o); d[para].push(o); }
+      return { [para === "amados" ? "amado" : "odiado"]: clone(o), rev: bump() };
+    }
     if ((m = path.match(/^api\/(odiados|amados)\/([^/]+)$/)) && method === "DELETE") {
       const k = m[1], um = k === "amados" ? "amado" : "odiado";
       const o = (d[k] || []).find((x) => x.id === decodeURIComponent(m[2]));
@@ -552,6 +566,21 @@
       const t = ST.news.apps_triagem[pacote], novo = (ST.news.apps_nomes || {})[pacote];
       return { pacote, nome: novo || nome, ...(novo ? { renomeado: true } : {}), pessoas, ultimo: new Date().toISOString(), conferir: t ? t.conferir : null, manual: !!(t && t.manual), res: ST.news.apps[pacote] || null };
     }) });
+    // 1.215.0: o que ninguém leu, uma linha por equipamento ou app (como novas_por_ler do servidor)
+    const novasPorLer = () => {
+      const out = [], vistos = new Set();
+      const linha = (v, k) => {
+        const novas = ((v && v.news && v.news.novidades) || []).filter((n) => n.nova).sort((a, b) => String(b.data || "").localeCompare(String(a.data || "")));
+        if (novas.length) out.push({ ...k, titulo: novas[0].titulo });
+      };
+      for (const it of d.items) {
+        if (!ST.news.itens[it.id] || vistos.has(groupKey(it))) continue;
+        vistos.add(groupKey(it));
+        linha(ST.news.itens[it.id], { tipo: "item", id: it.id, itens: sameGroup(it).map((x) => x.id), nome: it.name, onde: (room(d, it.room) || {}).name || "" });
+      }
+      if (appsOn()) for (const a of appsList().lista) linha(a.res, { tipo: "app", id: a.pacote, nome: a.nome, onde: a.pessoas.join(", ") });
+      return out;
+    };
     const newsTick = (j) => { // a conferência anda com o relógio: um item a cada 0,7 s
       const n = Math.min(j.todo.length, Math.floor((Date.now() - j.at) / 700));
       for (const it of j.todo.slice(j.saved, n)) {
@@ -578,6 +607,7 @@
       aiOff();
       return ST.news.itens[decodeURIComponent(path.slice("api/news?item=".length))] || {};
     }
+    if (method === "GET" && path.startsWith("api/news?pacote=")) return ST.news.apps[decodeURIComponent(path.slice("api/news?pacote=".length))] || {}; // 1.215.0
     if (method === "GET" && path === "api/news") {
       aiOff();
       const cats = newsCats(), tri = ST.news.triagem;
@@ -587,7 +617,7 @@
       const grupos = Object.fromEntries(d.items.filter((i) => cats.includes(i.cat) || i.id in ST.news.itens).map((i) => [i.id, groupKey(i)]));
       return { cats, triagem: { ...tri }, grupos, pendentes: d.items.filter((i) => cats.includes(i.cat) && !(i.id in tri)).length,
         itens: { ...ST.news.itens }, ultima: ST.news.ultima, job: lj ? { id: lj[0], stage: "busy", msg: "Conferindo…", progress: null, summary: null } : null,
-        apps: appsOn() ? appsList() : null };
+        apps: appsOn() ? appsList() : null, novas: novasPorLer() };
     }
     if (method === "DELETE" && path.startsWith("api/news?item=")) { // 1.63.0: Apagar as de um equipamento (e dos outros cômodos com o mesmo)
       const it = d.items.find((i) => i.id === decodeURIComponent(path.slice("api/news?item=".length)));

@@ -802,6 +802,16 @@ class AcabaEmDias(Base):
             self.erro("buscar_itens", {"acaba_em_dias": ruim}, "acaba_em_dias")
         self.erro("buscar_itens", {"ordem": "x"}, "acaba")
         self.assertNotIn(d["id"], [i["id"] for i in self.json("buscar_itens", {"acaba_em_dias": 3650})["itens"]])
+        # 1.215.0 (o dono: "filtros por data também precisam de um Outro."): um período qualquer, com os dois dias, como na tela
+        nomes = lambda **k: [i["nome"] for i in self.json("buscar_itens", k)["itens"]]  # noqa: E731
+        self.assertEqual(nomes(acaba_de="2026-11-04", acaba_ate="2026-11-11"), ["Creme B", "Creme A"], "os que acabaram antes ficam fora")
+        self.assertEqual(nomes(acaba_de="04/11/2026", acaba_ate="04/11/2026"), ["Creme B"], "um dia só; a data também como na tela")
+        self.assertEqual(nomes(acaba_ate="2026-11-04"), ["Creme velho", "Creme B"])
+        self.assertEqual(nomes(acaba_de="2026-11-05", ordem="nome"), ["Creme A", "Creme C"], "sem o fim, daqui em diante")
+        self.erro("buscar_itens", {"acaba_de": "2026-11-12", "acaba_ate": "2026-11-11"}, "acaba_de é depois de acaba_ate.")
+        for campo in ("acaba_de", "acaba_ate"):
+            for ruim in ("ontem", "2026-02-31", 7):
+                self.erro("buscar_itens", {campo: ruim}, f"{campo}: uma data, AAAA-MM-DD.")
 
 
 class Agora117(Base):

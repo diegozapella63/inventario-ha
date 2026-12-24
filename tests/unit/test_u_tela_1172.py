@@ -31,8 +31,9 @@ class Tela1172(unittest.TestCase):
         self.assertIn('bt("item-edit", "edit", `Editar ${it.name}`, " ia-edit so-ic")', self.row)
         for fim in ("${subst}${compra}${lapis}</div>", '" ia-dmenu so-ic")}${lapis}</div>', "${acts}${lapis}</div>"):
             self.assertIn(fim, self.row)
-        # no Buscar (sem os botões da venda), só o lápis
-        self.assertIn('<div class="iacts">${lapis}</div>', self.row)
+        # no Buscar (sem os botões da venda), só o lápis; 1.215.0: no Consumíveis acabando do Agora, só o carrinho
+        self.assertIn('const poucos = (carrinho ? cart : "") + lapis;', self.row)
+        self.assertIn('<div class="iacts">${poucos}</div>', self.row)
         self.assertIn("itemRow(it, { toks, acoes: itens, editar: true })", self.js)
         # a seleção continua sem botões
         self.assertNotIn("editar", self.js[self.js.index("pick: pickable.includes(it)") - 80:self.js.index("pick: pickable.includes(it)") + 80])

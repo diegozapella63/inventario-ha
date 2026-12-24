@@ -243,9 +243,14 @@ class AEscolha(Base):
         self.assertEqual(S.busca_modo(), "desligado", "sem a IA, nada da IA")
 
     def test_as_opcoes(self):
-        for ruim in ({"busca": "outra"}, {"busca": "propria"}, {"recall_every": 3}, {"recall_every": True}, {"recall_hora": "9h"},
-                     {"recall_aviso": "sim"}, {"recall_para": ["todos"]}, {"recall_para": "person.ana"}, {"recall_max": 7}, {"recall_max": True}):
+        for ruim in ({"busca": "outra"}, {"busca": "propria"}, {"recall_every": 366}, {"recall_every": 2.5}, {"recall_every": True}, {"recall_hora": "9h"},
+                     {"recall_aviso": "sim"}, {"recall_para": ["todos"]}, {"recall_para": "person.ana"}, {"recall_max": 0}, {"recall_max": 101}, {"recall_max": True}):
             self.assertApiError(400, S.aplicar_ajustes, ruim)
+        # 1.215.0: o Outro: qualquer número da faixa, e o erro diz a faixa
+        self.assertApiError(400, S.aplicar_ajustes, {"recall_every": 400}, msg_part="Escolha de 1 a 365 dias.")
+        self.assertApiError(400, S.aplicar_ajustes, {"recall_max": 400}, msg_part="Escolha de 1 a 100 itens por mês.")
+        S.aplicar_ajustes({"recall_every": 3, "recall_max": 7})
+        self.assertEqual((S.recall_every(), S.recall_max(), S.busca_info()["recall_max"]), (3, 7, 7))
         S.aplicar_ajustes({"busca": "desligado", "recall_every": 15, "recall_hora": "08:30", "recall_aviso": True,
                            "recall_para": ["person.ana", "person.ana", "person.beto"], "recall_max": 20})
         self.assertEqual((S.busca_modo(), S.recall_every(), S.recall_hora(), S.recall_aviso(), S.recall_para(), S.recall_max(), S.recall_ligado()),

@@ -65,7 +65,8 @@ class OrdemDoAgora(UnitBase):
     cartões de baixo do Agora, em agora_ordem e agora_ocultos, com as mesmas contas; os dos Gráficos não mudam."""
 
     def test_os_cartoes_do_agora(self):
-        self.assertEqual(list(G.AGORA_CARTOES), ["comodos", "bens", "cons", "recentes"], "a ordem de hoje do Agora")
+        self.assertEqual(list(G.AGORA_CARTOES), ["cons", "notas", "novas", "comodos", "bens", "recentes"],
+                         "1.215.0: primeiro o que pede ação (o dono: «os consumiveis acabando devem ficarantes do card de comodo»)")
         self.assertEqual(G.graficos_a_mostrar({}, G.AGORA_CARTOES), list(G.AGORA_CARTOES))
 
     def test_a_ordem_e_os_escondidos_do_agora(self):
@@ -77,6 +78,24 @@ class OrdemDoAgora(UnitBase):
         for ruim in (None, "comodos", 5, ["comodos"] * 51):
             self.assertApiError(400, S.aplicar_ajustes, {"agora_ordem": ruim})
             self.assertApiError(400, S.aplicar_ajustes, {"agora_ocultos": ruim})
+
+
+class OrdemGuardadaAntes(unittest.TestCase):
+    """1.215.0: quem já tinha arrastado os cartões do Agora continua com a ordem dele, com os Consumíveis antes dos Cômodos e os
+    dois novos logo depois deles; a partir daí, vale o que a pessoa arrastar."""
+
+    def test_a_de_sempre_continua_vazia(self):
+        for salva in ([], None, "x", ["comodos", "bens", "cons", "recentes"]):
+            self.assertEqual(G.ordem_agora(salva), [], salva)
+
+    def test_os_consumiveis_vao_para_antes_dos_comodos(self):
+        self.assertEqual(G.ordem_agora(["recentes", "comodos", "bens", "cons"]), ["recentes", "cons", "notas", "novas", "comodos", "bens"])
+        self.assertEqual(G.ordem_agora(["bens", "cons", "recentes", "comodos"]), ["bens", "cons", "notas", "novas", "recentes", "comodos"], "já estavam antes: ficam onde ele pôs")
+        self.assertEqual(G.ordem_agora(["recentes"]), ["recentes", "cons", "notas", "novas", "comodos", "bens"], "um que faltava entra na ordem de antes")
+
+    def test_a_arrastada_depois_vale_como_esta(self):
+        nova = ["comodos", "novas", "notas", "cons", "bens", "recentes"]
+        self.assertEqual(G.ordem_agora(nova), nova)
 
 
 if __name__ == "__main__":

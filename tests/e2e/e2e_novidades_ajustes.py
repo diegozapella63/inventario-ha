@@ -1,7 +1,7 @@
 """Ajustes das novidades (Mais › Configurações › Opções), com o aviso no celular igual nos apps da família (1.43.0): Usar
-novidades, Conferir sozinho com o Horário (sem AM/PM) e A cada lado a lado, Avisar no celular, Quem recebe (um botão por pessoa
-da casa, do mesmo tamanho, nunca um aparelho) e Testar no meu celular (o de quem está na tela) na largura toda, embaixo; tudo
-só com Conferir sozinho ligado; desligadas, somem do menu Mais e da ficha; IA desligada,
+novidades, Conferir sozinho com o Horário (sem AM/PM) e, embaixo, o A cada em botões, com o Outro (1.215.0), Avisar no celular,
+Quem recebe (um botão por pessoa da casa, do mesmo tamanho, nunca um aparelho) e Testar no meu celular (o de quem está na tela) na
+largura toda, embaixo; tudo só com Conferir sozinho ligado; desligadas, somem do menu Mais e da ficha; IA desligada,
 o painel some; o link do aviso (/app/<app>/novidades) abre o app direto em Novidades, pela mensagem do painel do Home Assistant."""
 from e2e_lib import OVERFLOW, FakeHA, main
 
@@ -12,6 +12,13 @@ GEO = """(() => { const r = (e) => { const b = e.getBoundingClientRect(); return
   const li = document.querySelector('.aviso-quem');
   return { quando: [...document.querySelectorAll('.aviso-quando select')].map(r), quem: [...document.querySelectorAll('.quem-p')].map(r),
            testar: r(document.querySelector('[data-act=news-notify-test]')), largura: li.clientWidth - parseFloat(getComputedStyle(li).paddingLeft) - parseFloat(getComputedStyle(li).paddingRight) }; })()"""
+# 1.215.0: os botões de um campo (k: news-every, recall-every, recall-max): os nomes, quantas larguras e alturas, quanto falta
+# para as duas pontas do campo e o alto dele
+GRADE = """(k) => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+  const f = document.getElementById(k + '-l').closest('.field'), bt = [...f.querySelector('.chips').children], q = bt.map(r), c = r(f);
+  return { nomes: bt.map((b) => b.textContent.trim()), marcado: bt.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent.trim()),
+    larguras: new Set(q.map((b) => b[2] - b[0])).size, alturas: [...new Set(q.map((b) => b[3] - b[1]))],
+    pontas: [Math.min(...q.map((b) => b[0])) - c[0], c[2] - Math.max(...q.map((b) => b[2]))], alto: c[1] }; }"""
 # cada quadro de sub-opções: a chave logo acima dele, se está dentro, quanto recua e se tem borda
 SUB = """[...document.querySelectorAll('#p-news-opts .sub-box')].map(b => { const li = b.closest('li'), cima = li.previousElementSibling;
   const sw = cima && cima.querySelector('[data-input]'), r = b.getBoundingClientRect(), rc = cima.getBoundingClientRect();
@@ -50,11 +57,15 @@ async def body(r, p):
         if size == "cel":
             r.eq((await pg.evaluate("[...document.querySelectorAll('#news-hora option')].map(o => o.textContent)"))[:3], ["00:00", "00:30", "01:00"], "o horário de meia em meia hora, sem AM/PM")
             r.eq(await pg.input_value("#news-hora"), "10:00", "às 10:00, de início")
-            r.eq(await pg.evaluate("[...document.querySelectorAll('#news-every option')].map(o => o.textContent)"), ["7 dias", "15 dias", "30 dias"], "A cada: 7, 15 ou 30 dias")
             r.eq(await pg.evaluate(PESSOAS), [["Ana", True, ""], ["Beto", False, "sem celular"], ["Carla", False, ""]], "Quem recebe: um botão por pessoa da casa (nenhum aparelho), a Ana marcada")
         geo = await pg.evaluate(GEO)
-        r.check(geo["quando"] and geo["quando"][0][1] == geo["quando"][1][1] and abs(geo["quando"][0][2] - geo["quando"][1][2]) < 1 and all(h == 50 for _, _, _, h in geo["quando"]),
-                f"{size} {scheme}: Horário e A cada lado a lado, do mesmo tamanho ({geo['quando']})")
+        # 1.215.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a
+        # cada quantos dias ela quer fazer"): o Horário na largura toda e, embaixo, o A cada em botões, com o Outro no fim
+        cada = await pg.evaluate(GRADE, "news-every")
+        r.eq((cada["nomes"], cada["marcado"]), (["7 dias", "15 dias", "30 dias", "Outro"], ["7 dias"]), f"{size} {scheme}: A cada: 7, 15 ou 30 dias, ou outro")
+        r.check(len(geo["quando"]) == 1 and geo["quando"][0][3] == 50 and geo["quando"][0][1] + 50 < cada["alto"], f"{size} {scheme}: o Horário em cima, com 50 px ({geo['quando']}, {cada['alto']})")
+        r.check(cada["larguras"] == 1 and all(h >= 50 for h in cada["alturas"]) and all(abs(x) <= 1 for x in cada["pontas"]),
+                f"{size} {scheme}: os botões do A cada do mesmo tamanho, até o fim do campo ({cada})")
         ws = {round(w) for _, _, w, _ in geo["quem"]}
         r.check(len(ws) == 1 and len({y for _, y, _, _ in geo["quem"][:2]}) == 1, f"{size} {scheme}: os botões das pessoas do mesmo tamanho, lado a lado ({geo['quem']})")
         r.check(abs(geo["testar"][2] - geo["largura"]) < 1 and geo["testar"][1] > max(y for _, y, _, _ in geo["quem"]), f"{size} {scheme}: Testar no meu celular na largura toda, embaixo ({geo['testar']}, {geo['largura']})")
@@ -76,10 +87,33 @@ async def body(r, p):
     r.eq(r.data()["settings"]["news_every"], 7, "Conferir sozinho fica gravado (a cada 7 dias)")
     await pg.select_option("#news-hora", "21:30")
     await pg.locator(".toast", has_text="Conferir às 21:30").wait_for(timeout=5000)
-    await pg.select_option("#news-every", "15")
+    await pg.click("#news-every-15")
     await pg.locator(".toast", has_text="Conferir a cada 15 dias").wait_for(timeout=5000)
     st = r.data()["settings"]
     r.eq((st["news_hora"], st["news_every"]), ("21:30", 15), "o horário e a cada quantos dias ficam gravados")
+    # o Outro: abre o número no mesmo campo e só grava com ele; fora da faixa, diz qual é e nada muda
+    await pg.click("#news-every-outro")
+    r.eq([await pg.input_value("#news-every"), (await pg.evaluate(GRADE, "news-every"))["marcado"], r.data()["settings"]["news_every"]], ["15", ["Outro"], 15],
+         "o Outro abre com o número de agora, e nada muda ainda")
+    await pg.fill("#news-every", "400")
+    await pg.press("#news-every", "Enter")
+    r.eq([(await pg.text_content("#news-every-err")).strip(), await pg.locator("#news-every-err").is_visible(), r.data()["settings"]["news_every"]], ["De 1 a 365 dias.", True, 15],
+         "400 dias: a tela diz a faixa, e o de antes fica")
+    await pg.fill("#news-every", "10")
+    await pg.press("#news-every", "Enter")
+    await pg.locator(".toast", has_text="Conferir a cada 10 dias").wait_for(timeout=5000)
+    r.eq(r.data()["settings"]["news_every"], 10, "10 dias, gravado")
+    await r.shot(pg, "outro")
+    await pg.reload()
+    await pg.wait_for_selector("#news-every")
+    r.eq([await pg.input_value("#news-every"), (await pg.evaluate(GRADE, "news-every"))["marcado"]], ["10", ["Outro"]], "ao abrir de novo, o Outro marcado, com o 10")
+    await pg.fill("#news-every", "1")
+    await pg.press("#news-every", "Tab")
+    await pg.locator(".toast", has_text="Conferir todo dia").wait_for(timeout=5000)
+    r.eq((await pg.text_content("[data-cada-un]")).strip(), "dia", "ao sair do campo também grava; com 1, «dia»")
+    await pg.click("#news-every-15")
+    await pg.locator(".toast", has_text="Conferir a cada 15 dias").last.wait_for(timeout=5000)
+    r.eq([await pg.locator("#news-every").count(), r.data()["settings"]["news_every"]], [0, 15], "um dos prontos fecha o Outro")
     await pg.click('label.switch:has([data-input="news-aviso"])')
     await pg.locator(".toast", has_text="Aviso no celular ligado").wait_for(timeout=5000)
     await pg.wait_for_selector(".quem-p", timeout=8000)
@@ -108,7 +142,7 @@ async def body(r, p):
     await r.shot(pg, "escolhido", full_page=True)
     await pg.reload()
     await pg.wait_for_selector(".quem-p", timeout=8000)
-    r.eq([await pg.input_value("#news-hora"), await pg.input_value("#news-every")], ["21:30", "15"], "ao abrir de novo, o mesmo horário e intervalo")
+    r.eq([await pg.input_value("#news-hora"), (await pg.evaluate(GRADE, "news-every"))["marcado"]], ["21:30", ["15 dias"]], "ao abrir de novo, o mesmo horário e intervalo")
 
     # Conferir sozinho desligado: o horário e o aviso somem, e o que foi escolhido fica guardado
     await pg.click('label.switch:has([data-input="news-auto"])')

@@ -52,6 +52,8 @@ if (JANELA) {
     const n = durNum(it && it.dur), m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String((it && (it.durAt || it.createdAt)) || ""));
     return n && m ? new Date(+m[1], +m[2] - 1, +m[3] + n) : null;
   };
+  // 1.215.0: quantos dias faltam para o Dura até (0 hoje; negativo, já acabou); null sem duração
+  const durDias = (it, hoje = new Date()) => { const d = durData(it); return d ? Math.round((d - new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())) / 864e5) : null; };
   const durAte = (it) => {
     const d = durData(it), p = (x) => String(x).padStart(2, "0");
     return d ? `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}` : "";
@@ -79,7 +81,18 @@ if (JANELA) {
   // fica fora dos três
   // 1.178.0: e os Amados e os Odiados (o coração da linha e o Vocês gostaram? da ficha)
   const VENCE_FILTRO = [["", "Todos", "drop"], ["semana", "Vence esta semana", "clock"], ["mes", "Vence este mês", "calendar"], ["proximo", "Vence mês que vem", "calendar"],
-    ["amei", "Amados", "heart"], ["odiei", "Odiados", "thumbs-down"]];
+    ["amei", "Amados", "heart"], ["odiei", "Odiados", "thumbs-down"], ["periodo", "Outro período", "edit"]];
+  // 1.215.0 (o dono: "filtros por data também precisam de um Outro"): o Outro período, com o De e o Até (o aparelho lembra); de
+  // início, de hoje a 30 dias
+  function consPeriodo() {
+    const p = LS.get("cons-periodo", null) || {}, dia = (s, n) => (diaLocal(s) ? String(s) : diaMais(n));
+    return { de: dia(p.de, 0), ate: dia(p.ate, 30) };
+  }
+  // «01/12 a 15/12», «28/12 a 05/01/2027»: o ano só quando não é o de hoje (uma vez, se é o mesmo dos dois); de um dia só, o dia
+  function periodoTxt(de, ate) {
+    const ano = (s) => s.slice(0, 4), hoje = ano(diaMais(0)), dia = (s, comAno) => dataCurta(s).slice(0, comAno ? 10 : 5);
+    return de === ate ? dia(de, ano(de) !== hoje) : `${dia(de, ano(de) !== ano(ate) && ano(de) !== hoje)} a ${dia(ate, ano(ate) !== hoje)}`;
+  }
   // 1.178.0 (o dono: "Nos consumíveis poder indicar com amei em um consumível… e também poder registrar porque gostamos"):
   // o gosto de um consumível, {v: "amei" ou "odiei", por, at, by}
   const GOSTO_NOME = { amei: "Amei", odiei: "Odiei" };
@@ -102,6 +115,7 @@ if (JANELA) {
     if (GOSTO_NOME[f]) return (gostoDe(it) || {}).v === f;
     const d = durData(it);
     if (!d) return false;
+    if (f === "periodo") { const p = consPeriodo(); return d >= diaLocal(p.de) && d <= diaLocal(p.ate); } // também os que já acabaram
     const h = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
     if (d < h) return false;
     if (f === "semana") return d <= new Date(h.getFullYear(), h.getMonth(), h.getDate() + ((7 - h.getDay()) % 7));
@@ -112,9 +126,12 @@ if (JANELA) {
   const consFiltro = () => { const f = LS.get("cons-filtro", ""); return VENCE_FILTRO.some(([k]) => k === f) ? f : ""; };
   function consFiltrosHtml(f) {
     const shut = LS.get("cons-filtros-fechado", false) === true;
-    const nome = VENCE_FILTRO.find(([k]) => k === f)[1];
+    const p = consPeriodo();
+    const nome = f === "periodo" ? periodoTxt(p.de, p.ate) : VENCE_FILTRO.find(([k]) => k === f)[1];
+    const lado = (k, t) => `<button type="button" class="chip" id="cons-per-${k}" data-act="cons-per" data-v="${k}" aria-expanded="false">${icTxt("calendar", `${t} ${dataCurta(p[k])}`)}</button>`;
     return `<button type="button" class="filtros-h" id="cons-filtros-h" tabindex="-1" data-act="cons-filtros" aria-expanded="${!shut}">${ic("sliders", "sm")}<span>Filtros${shut ? `<span class="filtros-val"> · ${esc(nome)}</span>` : ""}</span>${ic("chev", "sm seta")}</button>
-      <div class="seg agrupar-seg cons-vence" role="group" aria-labelledby="cons-filtros-h" style="--n:2"${shut ? " hidden" : ""}>${VENCE_FILTRO.map(([k, v, i]) => `<button type="button" data-act="cons-filtro" data-v="${k}" aria-pressed="${f === k}">${ic(i, "sm")}<span>${v}</span></button>`).join("")}</div>`;
+      <div class="seg agrupar-seg cons-vence" role="group" aria-labelledby="cons-filtros-h" style="--n:2"${shut ? " hidden" : ""}>${VENCE_FILTRO.map(([k, v, i]) => `<button type="button" data-act="cons-filtro" data-v="${k}" aria-pressed="${f === k}">${ic(i, "sm")}<span>${v}</span></button>`).join("")}</div>
+      ${f === "periodo" ? `<div class="sub-box cons-periodo"${shut ? " hidden" : ""}><div class="chips colunas" role="group" aria-label="Período">${lado("de", "De")}${lado("ate", "Até")}</div><div data-slot="cons-cal"></div></div>` : ""}`;
   }
   function applyCats(list, clist) {
     CATS = Array.isArray(list) && list.length ? list.map((c) => [c.id, c.name]) : DEFAULT_CATS;
@@ -518,7 +535,7 @@ function recusar(campo, win = window) {
   };
 
   async function loadData() {
-    const d = await API.get("api/data");
+    const desde = Date.now(), d = await API.get("api/data");
     Object.assign(S, {
       rooms: d.rooms || [], items: d.items || [], rev: d.rev || 0, updatedAt: d.updatedAt, user: d.user || null,
       version: d.version || "", features: d.features || {}, settings: d.settings || {}, loaded: true, error: null, stale: false,
@@ -532,6 +549,9 @@ function recusar(campo, win = window) {
     });
     applyCats(d.cats, d.consCats || null);
     derive();
+    usaLista(d.na_lista, desde); // 1.215.0: quem já está na lista de compras, do que o EconomIA disse por último
+    usaPend("novas", d.novas, desde); // e as novidades que ninguém leu
+    usaPend("notas", d.notas, desde); // e as notas fiscais por lançar
     syncLook();
   }
 
@@ -578,11 +598,17 @@ function recusar(campo, win = window) {
   const ICONE_CAMPO = [[/^Fotos/, "image"], [/^Nome|^Tarefa|^Título/, "edit"], [/^Detalhes|^Observa/, "report"], [/^Tipo|^Categoria/, "grid"],
     [/^Cômodo|^Onde/, "rooms"], [/^Zona/, "pin"], [/^Quantidade/, "layers"], [/^Duração/, "clock"], [/^Valor|^Preço/, "wallet"], [/^Código/, "tag"], [/^Lista/, "checks"],
     [/^Prazo|^Data|^Quando|^Garantia/, "calendar"], [/^Hor/, "clock"], [/^Cor/, "palette"], [/^Mensagem|^Texto/, "chat"], [/^Link|^Endereço|^Página/, "external"],
-    [/^Quem|^Pessoa/, "user"], [/^Ícone/, "spark"]];
+    [/^Quem|^Pessoa/, "user"], [/^Ícone/, "spark"], [/^Opções/, "toggle"]];
   const iconeCampo = (t) => (ICONE_CAMPO.find(([re]) => re.test(t)) || [0, "edit"])[1];
+  // 1.215.0 (o dono: "os nomes principais de algo nunca podem ser retraidos, pois eles são o minimo básico, revisar em todos os
+  // APPS"): o nome do que se cria ou se edita fica fora das três regras de baixo, mesmo com escolhas ou um texto longo no campo
+  const nomePrincipal = (l, campo) => /^(nome|item|t[ií]tulo|tarefa|o que foi|descri[cç][aã]o)\b/i.test(l.textContent.trim()) || /-(name|nome)$/.test((campo && campo.id) || "");
+  // 1.215.0 (o dono, com o Pular feriados do CronologIA: "deve ser retraivel, colocar em um retraivel Opções no final da tela"): as
+  // chaves de uma janela que não são de um campo ficam no campo Opções, o último antes dos botões do pé; fechado, o nome das ligadas
+  const campoOpcoes = (...chaves) => { const l = chaves.filter(Boolean); return l.length ? `<div class="field dobravel" data-f="opcoes" data-vazio="Nenhuma"><span class="lbl">Opções</span>${l.join("")}</div>` : ""; };
   function iconesCampos(root) {
     for (const l of root.querySelectorAll(".field > label:not(.sr):not(.switch):not(.chip), .field > .lbl")) {
-      if (l.querySelector("svg") || !l.textContent.trim()) continue;
+      if (l.querySelector("svg, input") || !l.textContent.trim()) continue; // 1.215.0: uma chave dentro do campo não é o título dele
       l.insertAdjacentHTML("afterbegin", oti(iconeCampo(l.textContent.trim())));
     }
     // os campos de escolhas (as fotos, as listas, o prazo) fecham pelo título
@@ -592,12 +618,13 @@ function recusar(campo, win = window) {
       // 1.105.1 (o dono: "quantidade e valor deve ficar em um retrair só"): e o bloco da Quantidade e do Valor total
       // 1.150.3 (o dono, na janela da categoria: "e ter a opção de abrir tudo e de retrair"): e a Cor (as amostras)
       // 1.165.0 (o dono, no Substituir: "opção de retrair tudo aqui"): e o Trazer de mensagem ou foto (.imp-tiles)
-      if (l && f.querySelector(":scope > .phs, :scope > .chips, :scope > .pick-grid, :scope > .seg, :scope > .row3, :scope > .swatches, :scope > .imp-tiles, :scope > [data-slot='rphotos']")) f.classList.add("dobravel");
+      if (l && !nomePrincipal(l) && f.querySelector(":scope > .phs, :scope > .chips, :scope > .pick-grid, :scope > .seg, :scope > .row3, :scope > .swatches, :scope > .imp-tiles, :scope > [data-slot='rphotos']")) f.classList.add("dobravel");
     }
     // 1.83.0 (como nos outros apps): na janela do item, o texto longo e as caixas de seleção também fecham pelo título
     for (const f of root.querySelectorAll("form[data-ed-form] .form > .field, form[data-ed-form] .form > .row2 > .field")) {
       const l = f.querySelector(":scope > label:not(.sr)");
-      if (l && f.querySelector(":scope > textarea.textarea, :scope > select")) { l.classList.add("lbl"); f.classList.add("dobravel"); }
+      const campo = f.querySelector(":scope > textarea.textarea, :scope > select");
+      if (l && campo && !nomePrincipal(l, campo)) { l.classList.add("lbl"); f.classList.add("dobravel"); }
     }
     // 1.129.0 (o dono, no Pôr à venda: "Cadê as opções de retrair?"): em toda janela, cada campo de uma linha só (o texto, o
     // valor, a caixa de seleção) também fecha pelo título; o nome do que se cria (Nome, Item, Título, Tarefa) não fecha
@@ -606,7 +633,7 @@ function recusar(campo, win = window) {
       const l = f.querySelector(":scope > label:not(.sr):not(.switch):not(.chip)");
       const campo = f.querySelector(":scope > textarea, :scope > select, :scope > .money, :scope > input.input:not([type='search'])");
       if (!l || !campo || !l.textContent.trim()) continue;
-      if (/^(nome|item|t[ií]tulo|tarefa)\b/i.test(l.textContent.trim()) || /-(name|nome)$/.test(campo.id || "")) continue;
+      if (nomePrincipal(l, campo)) continue;
       l.classList.add("lbl"); f.classList.add("dobravel");
     }
 
@@ -665,7 +692,8 @@ function recusar(campo, win = window) {
       .map((c) => (c.tagName === "SELECT" ? (c.selectedOptions[0] || {}).textContent || "" : c.value || "").trim()).filter(Boolean).join(" ");
     for (const c of f.querySelectorAll("input[type='radio']:checked, input[type='checkbox']:checked")) {
       if (!meu(c) || !c.closest("label")) continue;
-      marcados.push(c.value === "outra" && outra() ? outra() : textoBotao(c.closest("label")));
+      const l = c.closest("label");
+      marcados.push(c.value === "outra" && outra() ? outra() : ($("b", l) || {}).textContent || textoBotao(l)); // 1.215.0: a chave com uma frase embaixo, só o nome
     }
     // 1.169.0: o campo pode dizer mais do que o escolhido (o Como ajustar da duração: «Total · até 11/12»), no data-val-mais
     if (marcados.length) return [[...new Set(marcados.filter(Boolean))].join(", "), f.dataset.valMais || ""].filter(Boolean).join(" · ");
@@ -775,6 +803,7 @@ function recusar(campo, win = window) {
     }
     entry.opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null; // antes de abrir: depois, o foco já está na janela
     entry.openerKey = openerKey(entry.opener);
+    entry.openerSec = entry.opener && entry.opener.closest("#view section[id]")?.id;
     dlg.showModal();
     showToasts(); // os avisos (com o Desfazer) vão para a janela nova, à mão
     return entry;
@@ -790,7 +819,8 @@ function recusar(campo, win = window) {
       if (stack.length) return;
       const a = document.activeElement;
       if (a && a !== document.body && a.isConnected) return;
-      const el = entry.opener && entry.opener.isConnected ? entry.opener : entry.openerKey ? $(entry.openerKey) : null;
+      const el = (entry.opener && entry.opener.isConnected ? entry.opener : entry.openerKey ? $(entry.openerKey) : null)
+        || (entry.openerSec && $(`#${CSS.escape(entry.openerSec)} li :is(button, a)`)); // 1.215.0: a linha saiu (foi lida): a primeira do cartão
       if (el) try { el.focus({ preventScroll: true }); } catch { /* ok */ }
     }, 0);
   }
@@ -1315,7 +1345,7 @@ function recusar(campo, win = window) {
     const focus = navigated ? null : captureFocus();
     const y = window.scrollY;
     let html;
-    if (navigated) { for (const k of Object.keys(BUSCA)) delete BUSCA[k]; } // a busca é da tela de onde se saiu
+    if (navigated) { for (const k of Object.keys(BUSCA)) delete BUSCA[k]; cadaOutro = ""; } // a busca (e o Outro sem número) é da tela de onde se saiu
     try {
       if (base.name !== SEL_TELA || (base.name === "room" && base.id !== SEL_ROOM)) SEL = null; // 1.125.0: a seleção é da tela onde começou (o Buscar ou os Consumíveis)
       switch (base.name) {
@@ -1343,6 +1373,8 @@ function recusar(campo, win = window) {
     rendered = key;
     renderSide();
     renderTop();
+    pintaConta(); // 1.215.0: o número ao lado do Agora
+    conferirLista();
     markTabs();
     foldPanels();
     foldSecs();
@@ -1427,7 +1459,7 @@ function recusar(campo, win = window) {
     return d && d.getFullYear() === hoje.getFullYear() && d.getMonth() === hoje.getMonth() ? "mes" : "";
   };
   const ateCurto = (it) => (durAte(it).slice(6) === String(new Date().getFullYear()) ? durAte(it).slice(0, 5) : durAte(it)); // sem o ano, neste ano
-  function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false, editar = acoes } = {}) {
+  function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false, editar = acoes, carrinho = false } = {}) {
     const ph = it.photos && it.photos[0];
     const room = D.roomById.get(it.room);
     let where;
@@ -1452,9 +1484,12 @@ function recusar(campo, win = window) {
     // 1.186.0 (o dono: "tirar a info de acabou em xxx aqui no amados e odiados e colocar o botão de deletar de amei aqui do
     // amados, igual odiados"): em Mais › Amados e odiados, sem o estado (acabou em, a duração) e com a lixeira das marcas,
     // que tira o Amei ou o Odiei (como na ficha), com o Desfazer; o toque no nome continua abrindo a ficha
+    // 1.215.0 (o dono: "faltou o botão editar para eu poider editar um produto amado ou odiado, colocar ao lado do exlcuir"): o
+    // lápis à esquerda da lixeira; o gosto de um consumível mora na ficha: abre nela, já no Vocês gostaram?
     if (mode === "gosto") {
       const lista = (gostoDe(it) || {}).v === "odiei" ? "odiados" : "amados";
       return `<li class="ia-li gosto-li"><a class="irow" href="#/i/${encodeURIComponent(it.id)}">${head}</a><div class="iacts">
+        <button type="button" class="btn icon" data-act="gosto-editar" data-id="${esc(it.id)}" aria-label="Editar ${esc(it.name)}" title="Editar">${ic("edit")}</button>
         <button type="button" class="btn icon od-tirar" data-act="gosto-tirar" data-id="${esc(it.id)}" tabindex="-1" aria-label="Tirar ${esc(it.name)} dos ${lista}" title="Tirar dos ${lista}">${ic("trash")}</button></div></li>`;
     }
     const iv = cons ? durIv(it) // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
@@ -1467,16 +1502,18 @@ function recusar(campo, win = window) {
     // 1.172.0 (o dono, com o print das Rotinas da CronologIA: "adicionar lá no canto direito um botão para abrir a edição";
     // "mesma coisa na aba itens, na aba buscar, na aba bens, e consumíveis"): o lápis no fim da linha abre o Editar do item
     const lapis = editar ? bt("item-edit", "edit", `Editar ${it.name}`, " ia-edit so-ic") : "";
-    if (!acoes) return lapis ? `<li class="ia-li"><a class="irow" href="${href}">${head}${iv}</a><div class="iacts">${lapis}</div></li>` : `<li><a class="irow" href="${href}">${head}${iv}</a></li>`;
+    // 1.169.0: o carrinho diz se está na lista (e o toque tira); 1.215.0: sozinho na linha, no cartão Consumíveis acabando
+    const naL = NA_LISTA.has(it.id), cart = !cons || !S.economia ? "" : bt("linha-compra", "cart", naL ? "Tirar da lista de compras" : "Pôr na lista de compras", ` ia-compra so-ic${naL ? " na-lista" : ""}`)
+      .replace("<button ", `<button aria-pressed="${naL}" `);
+    const poucos = (carrinho ? cart : "") + lapis;
+    if (!acoes) return poucos ? `<li class="ia-li"><a class="irow" href="${href}">${head}${iv}</a><div class="iacts">${poucos}</div></li>` : `<li><a class="irow" href="${href}">${head}${iv}</a></li>`;
     // os botões da linha, fora do link (o toque no nome continua abrindo a ficha): num consumível com duração, o Dura até e,
     // à direita dele, o − e o + de um dia, lado a lado (1.172.0, o dono: "deixa o - ao lado do + e o texto ao lado esquerdo do -");
     // num item da casa ou num bem, o Pôr à venda e, à venda, o Vendido, o Alterar venda e o Tirar da venda (no celular, os três
     // num menu: o ⋯ da linha); por último, o lápis
     if (cons) {
       const subst = bt("item-substituir", "swap", "Substituir", " ia-subst so-ic");
-      const naL = NA_LISTA.has(it.id); // 1.169.0: o carrinho diz se está na lista (e o toque tira)
-      const compra = (S.economia ? bt("linha-compra", "cart", naL ? "Tirar da lista de compras" : "Pôr na lista de compras", ` ia-compra so-ic${naL ? " na-lista" : ""}`)
-        .replace("<button ", `<button aria-pressed="${naL}" `) : "")
+      const compra = cart
         // 1.178.0: o coração, depois do carrinho: um toque marca o Amei, outro tira (com o Desfazer)
         + bt("linha-amei", "heart", g && g.v === "amei" ? "Tirar o Amei" : "Amei", ` ia-amei so-ic${g && g.v === "amei" ? " on" : ""}`).replace("<button ", `<button aria-pressed="${!!(g && g.v === "amei")}" `);
       if (!durNum(it.dur)) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}${lapis}</div></li>`;
@@ -1516,7 +1553,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   };
   // 1.59.1: a janela de uma caixa de seleção (selectsheet.js) abre com o ícone do que se escolhe, como as seções
   const SS_IC = { "search-tipo": "layers", "search-room": "rooms", "search-cat": "grid", "ai-entity": "camera", "ai-search": "search", "ai-chat": "chat",
-    "voice-stt": "mic", room: "rooms", cat: "grid", "news-hora": "clock", "news-every": "refresh", "recall-hora": "clock", "recall-every": "refresh", "recall-max": "calendar" };
+    "voice-stt": "mic", room: "rooms", cat: "grid", "news-hora": "clock", "recall-hora": "clock" };
   if (window.__selectSheet) window.__selectSheet.icon = (sel) => {
     const k = SS_IC[sel.dataset.input] || SS_IC[sel.dataset.rf] || SS_IC[sel.dataset.ctIn] || SS_IC[sel.name];
     return k ? ic(k) : null;
@@ -1600,7 +1637,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       </section>
       </div>
     </section>
-    ${cartoesAgora({ comodos: itensOn() ? `<section class="sec" id="home-comodos">
+    ${cartoesAgora({ cons: acabandoCard(), notas: notasCard(), novas: novasCard(), comodos: itensOn() ? `<section class="sec" id="home-comodos">
       <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
       <ul class="rows">${D.rooms.map((r) => roomRow(r, maxRoom)).join("")}</ul>
       ${D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn nova room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}
@@ -1609,14 +1646,152 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <div class="sec-h"><h2>${secIc("home")}Bens</h2><a class="aside" href="#/bens">Ver todos</a></div>
       <ul class="ilist">${D.bensItems.toSorted((a, b) => vl(b) - vl(a)).slice(0, 5).map((it) => itemRow(it, { mode: "bens" })).join("")}</ul>
     </section>` : "",
-    cons: D.consItems.length ? `<section class="sec" id="home-cons">
-      <div class="sec-h"><h2>${secIc("drop")}Consumíveis</h2><a class="aside" href="#/consumiveis">Ver todos</a></div>
-      <ul class="ilist">${D.consItems.toSorted((a, b) => parseDate(b.createdAt) - parseDate(a.createdAt)).slice(0, 5).map((it) => itemRow(it, { mode: "cons" })).join("")}</ul>
-    </section>` : "",
     recentes: recent.length ? `<section class="sec" id="home-recentes">
       <div class="sec-h"><h2>${secIc("clock")}Últimos cadastros</h2><a class="aside" href="#/buscar?ord=new">Ver todos</a></div>
       <ul class="ilist">${recent.map((it) => itemRow(it)).join("")}</ul>
     </section>` : "" })}`;
+  }
+  /* 1.215.0: o que pede ação no Agora, em três cartões antes dos Cômodos, e o número vermelho ao lado do nome (o dono: «no lado
+     do agora pode mostrar em vermelho o numero que importa: quantios acabaram e quantos acabam hoje ou nos próximos 5 dias.»;
+     «vamos entender aquele numero que aparece no agora em vermelho por: tudo que eu preciso tomar alguma ação.»). Cada linha
+     conta 1: o número é a soma das contagens dos títulos.
+     Consumíveis acabando: os que já acabaram e os que acabam em até ACABA_LOGO dias, do que acabou há mais tempo ao que acaba
+     depois (sem duração ou arquivado não entra). O que já está na lista de compras do EconomIA sai (o dono: «se ele acaba daqui 5
+     dias, mas já está na lista de compras do economia, pq ndai já não é uma 'pendencia' do inventaria»).
+     Pendentes de lançamento: as notas fiscais lidas e não lançadas, as da janela da Nota fiscal (o dono: «no agora também deve
+     mostrar em vermelho e mostrar no agora as nfces pendentes de lançamento»); o toque abre a revisão daquela, o X dispensa.
+     Novidades para ler: as que ninguém abriu ainda (o novas do servidor), uma linha por equipamento ou app, os recalls primeiro
+     (o dono: «tem que mostrar no agora também as novidades pendentes de leitura lá das pesquisas por IA»). */
+  const ACABA_LOGO = 5;
+  const acabamAte = (dias) => D.consItems.map((it) => [durDias(it), it]).filter(([n]) => n !== null && n <= dias)
+    .sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, "pt-BR")).map((x) => x[1]);
+  const acabando = () => acabamAte(ACABA_LOGO).filter((it) => !(S.economia && NA_LISTA.has(it.id)));
+  const novasLer = () => (newsOn() ? (S.novas || []).filter((n) => (n.tipo === "app" ? (n.pc ? pcOn() : appsOn()) : D.itemById.has(n.id))) : []);
+  const notasLancar = () => (itensOn() || consOn() ? S.notas || [] : []);
+  const AGORA_ACAO = { cons: acabando, notas: notasLancar, novas: novasLer }; // as linhas de cada cartão do que pede ação
+  function acaoCard(id, n, lista, ver = "") {
+    const [, icone, nome] = AGORA_CARTOES.find((x) => x[0] === id);
+    return n ? `<section class="sec" id="home-${id}">
+      <div class="sec-h"><h2>${secIc(icone)}<span>${nome}&nbsp;<span class="cnt">${int(n)}</span></span></h2>${ver}</div>
+      ${lista}
+    </section>` : "";
+  }
+  function acabandoCard() {
+    const its = acabando();
+    return acaoCard("cons", its.length, `<ul class="ilist">${its.map((it) => itemRow(it, { mode: "cons", carrinho: true })).join("")}</ul>`,
+      `<a class="aside" href="#/consumiveis">Ver todos</a>`);
+  }
+  const notaQtd = (p) => plural(p.qtd_itens, "item", "itens");
+  function notasCard() {
+    const ns = notasLancar();
+    return acaoCard("notas", ns.length, `<ul class="nlist">${ns.map((p) => `<li><button type="button" class="nrow" data-act="nota-ver" data-id="${esc(p.chave)}"><span class="nb"><b>${esc(p.emitente)}</b>
+        <span class="nm">${[p.data, notaQtd(p)].filter(Boolean).map(esc).join(" · ")}</span>${p.falta_gasto ? '<span class="nm nt ruim">Falta o gasto no GerencIA</span>' : ""}</span><span class="val">${esc(money(p.total))}</span></button>
+        <button type="button" class="btn ghost icon nfce-pend-x" data-act="nota-dispensar" data-id="${esc(p.chave)}" tabindex="-1" aria-label="Dispensar ${esc(p.emitente)}" title="Dispensar">${ic("close", "sm")}</button></li>`).join("")}</ul>`);
+  }
+  function novasCard() {
+    const ns = novasLer();
+    return acaoCard("novas", ns.length, `<ul class="nlist">${ns.map((n) => `<li><button type="button" class="nrow" data-act="nova-ver" data-id="${esc(n.id)}"><span class="nb"><b>${esc(n.nome)}</b>
+        <span class="nm">${esc(n.onde)}</span><span class="nm nt${n.recall ? " ruim" : ""}">${esc(n.titulo)}</span></span>${ic("chev", "sm")}</button></li>`).join("")}</ul>`,
+      `<a class="aside" href="#/pesquisas/novidades">Ver todas</a>`);
+  }
+  /* o número, na barra lateral e na aba do celular (o .side-badge e o .badge do ResolvIA), com a frase do CronologIA para quem
+     usa o leitor de tela. Um cartão escondido na Ordem dos cartões não conta, nem com o Agora no Vamos começar (sem cartões);
+     zero, sem número */
+  let contaDia = "";
+  function pintaConta() {
+    const oc = cartoesGraf(S.settings.agora_ocultos, AGORA_IDS);
+    const n = itensOn() && !D.rooms.length ? 0 : Object.keys(AGORA_ACAO).reduce((s, id) => s + (oc.includes(id) ? 0 : AGORA_ACAO[id]().length), 0);
+    const txt = `Agora: ${plural(n, "item precisa", "itens precisam")} de atenção`;
+    contaDia = new Date().toDateString();
+    for (const [sel, cls] of [['#side .nav a[href="#/"]', "side-badge"], ['#tabbar [data-tab="home"]', "badge"]]) {
+      const a = $(sel);
+      if (!a) continue;
+      a.querySelector(`.${cls}`)?.remove();
+      if (n) { a.setAttribute("aria-label", txt); a.insertAdjacentHTML("beforeend", `<span class="${cls}" title="${txt}">${n > 99 ? "99+" : n}</span>`); }
+      else a.removeAttribute("aria-label");
+    }
+  }
+  // os três cartões e o número mudam no lugar: a resposta do EconomIA chega depois da tela, e quem já escreve no Procurar não
+  // perde nada
+  function pintaAgora() {
+    pintaConta();
+    if (base.name !== "home" || !$("#view > .hero")) return;
+    const t = document.createElement("template");
+    t.innerHTML = viewHome(); // a tela como ela fica agora (e as linhas da Ordem dos cartões)
+    if ([".ordem-fim", ".ordem-vazio"].some((s) => !!t.content.querySelector(s) !== !!$(`#view > ${s}`))) { renderView(false); return; }
+    const naTela = (el) => $(el.id ? `#${el.id}` : "#view > .ordem-fim");
+    for (const id of Object.keys(AGORA_ACAO)) {
+      const novo = t.content.querySelector(`#home-${id}`), velho = $(`#home-${id}`);
+      if (novo && velho) {
+        const foco = $$("li", velho).findIndex((li) => li.contains(document.activeElement));
+        velho.querySelector(".cnt").replaceWith(novo.querySelector(".cnt"));
+        velho.querySelector("ul").replaceWith(novo.querySelector("ul"));
+        const lis = $$("li", velho);
+        if (foco >= 0) lis[Math.min(foco, lis.length - 1)].querySelector("button, a").focus({ preventScroll: true }); // o do teclado fica no cartão
+      } else if (velho) velho.remove();
+      else if (novo) {
+        let depois = novo.nextElementSibling;
+        while (!naTela(depois)) depois = depois.nextElementSibling;
+        naTela(depois).before(novo);
+        foldSecs();
+      }
+    }
+  }
+  /* Quem já está na lista de compras: o servidor pergunta ao EconomIA (e lembra por alguns minutos). A tela pede depois de
+     desenhar, quando os que acabam mudam e, aberta, a cada LISTA_VALE. Sem resposta, ninguém some e nada aparece na tela. */
+  const LISTA_VALE = 180000;
+  let listaDe = "", listaEm = 0, listaPedida = false;
+  function conferirLista() {
+    const de = S.economia && !JANELA ? acabamAte(ACABA_LOGO).map((it) => `${it.id} ${it.name}`).join("\n") : "";
+    if (!de || listaPedida || (de === listaDe && Date.now() - listaEm < LISTA_VALE)) return;
+    listaPedida = true; listaDe = de; listaEm = Date.now();
+    API.get("api/economia/na-lista").then((r) => { if (usaLista(r.na_lista, listaEm)) pintaAgora(); })
+      .catch(() => { /* fica como está; pergunta de novo depois */ }).finally(() => { listaPedida = false; });
+  }
+  // marca os que acabam com o que o servidor disse; um toque no carrinho depois da pergunta (desde) vale mais. true: algum mudou
+  function usaLista(ids, desde) {
+    const na = new Set(Array.isArray(ids) ? ids : []), quais = () => acabando().map((it) => it.id).join(), antes = quais();
+    for (const it of acabamAte(ACABA_LOGO)) if ((LISTA_EM.get(it.id) || 0) < desde && NA_LISTA.has(it.id) !== na.has(it.id)) marcaCompra(it.id, na.has(it.id), false);
+    return quais() !== antes;
+  }
+  // as novidades por ler (novas) e as notas por lançar (notas) que o servidor mandou; a resposta de um pedido de antes da última
+  // mudança daqui (desde) não traz de volta o que saiu. true: mudou
+  const PEND_EM = { novas: 0, notas: 0 };
+  function usaPend(k, lista, desde = Date.now()) {
+    if (!Array.isArray(lista) || desde < PEND_EM[k]) return false;
+    const mudou = JSON.stringify(lista) !== JSON.stringify(S[k] || []);
+    S[k] = lista;
+    return mudou;
+  }
+  // as notas mudaram: no Agora e, aberta, na janela da Nota fiscal (o notasJanela dela)
+  let notasJanela = null;
+  function poeNotas(lista, desde) {
+    if (!usaPend("notas", lista, desde)) return;
+    PEND_EM.notas = Date.now();
+    pintaAgora();
+    if (notasJanela) notasJanela();
+  }
+  // o X da linha, no Agora e na janela: a nota sai das Pendentes de lançamento; o Desfazer a põe de volta
+  async function dispensarNota(chave, volta = false) {
+    const n = (S.notas || []).find((x) => x.chave === chave);
+    try {
+      poeNotas((await API.post("api/nfce/dispensar", { chave, dispensada: !volta })).pendentes);
+      if (!volta) toast(n ? `Nota dispensada: ${n.emitente}` : "Nota dispensada", { action: "Desfazer", onAction: () => dispensarNota(chave, true) });
+    } catch (e) { fail(e); }
+  }
+  // alguém abriu as novidades daquele equipamento ou app (seenNews): a linha sai
+  function novaLida({ item, pacote }) {
+    const fica = (S.novas || []).filter((n) => (item ? !(n.itens || []).includes(item) : n.id !== pacote));
+    PEND_EM.novas = Date.now();
+    if (fica.length === (S.novas || []).length) return;
+    S.novas = fica;
+    pintaAgora();
+  }
+  // a linha abre a mesma janela da tela Pesquisas da IA, com o que está guardado no servidor
+  function abrirNova(id) {
+    const n = novasLer().find((x) => x.id === id);
+    if (n && n.tipo === "app") openAppNews({ pacote: n.id, nome: n.nome, pc: n.pc === true }, true);
+    else if (n) openNews(D.itemById.get(n.id), true);
   }
   // 1.193.0: os cartões do Agora na Ordem dos cartões, sem os escondidos, e no fim o botão dela (o mesmo dos Gráficos)
   function cartoesAgora(C) {
@@ -2332,7 +2507,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const meta = [o.by === "EconomIA" ? "pelo EconomIA" : "", o.por ? esc(o.por) : ""].filter(Boolean).join(" · ");
     return `<li class="od-li"><span class="od-ic" aria-hidden="true">${ic(icone)}</span>
       <span class="od-b"><b class="od-n">${esc(o.nome)}</b>${meta ? `<span class="od-m">${meta}</span>` : ""}</span>
-      <button type="button" class="btn icon od-tirar" data-act="odiado-tirar" data-lista="${lista}" data-id="${esc(o.id)}" tabindex="-1" aria-label="Tirar ${esc(o.nome)} dos ${lista}" title="Tirar dos ${lista}">${ic("trash")}</button></li>`;
+      <div class="iacts"><button type="button" class="btn icon" data-act="odiado-editar" data-lista="${lista}" data-id="${esc(o.id)}" aria-label="Editar ${esc(o.nome)}" title="Editar">${ic("edit")}</button>
+        <button type="button" class="btn icon od-tirar" data-act="odiado-tirar" data-lista="${lista}" data-id="${esc(o.id)}" tabindex="-1" aria-label="Tirar ${esc(o.nome)} dos ${lista}" title="Tirar dos ${lista}">${ic("trash")}</button></div></li>`;
   }
   // o Desfazer: o que saiu volta com o mesmo id, o porquê, o quando e o quem; o que mudou só o porquê volta ao de antes
   async function voltaOdiado(o, lista = "odiados") {
@@ -2351,6 +2527,16 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       toast(`${o.nome} saiu dos ${lista}`, { action: "Desfazer", onAction: () => voltaOdiado(o, lista) });
     } catch (e) { fail(e); }
   }
+  // 1.215.0: o lápis muda o mesmo registro (o id e o «pelo EconomIA» ficam), que com o outro gosto passa para a outra aba; o
+  // Desfazer é o mesmo caminho com o de antes. de: a lista em que ele está; corpo: {lista, tipo, nome, porque}
+  async function mudaOdiado(id, de, corpo) {
+    const r = await API.put(`api/${de}/${encodeURIComponent(id)}`, corpo), v = r.odiado || r.amado;
+    setRev(r.rev);
+    S[de] = (S[de] || []).filter((x) => x.id !== id);
+    S[corpo.lista] = (S[corpo.lista] || []).concat([v]);
+    if (base.name === "amados") LS.set("amados-ver", corpo.lista === "amados" ? "amei" : "odiei");
+    return v;
+  }
   // 1.186.0 (o dono: "lá em cima deve aparecer adicionar amados igual aparece no adicionar odiados"): a mesma janela para os
   // amados (lista "amados"): Amar marca ou produto, com o coração, pelo POST /api/amados; o EconomIA mostra no Escolher a marca
   // 1.203.0 (o dono, com o print da janela: "ao clicar em adicionar tem que ter antes do tipo a opção de selecionar se quer
@@ -2359,32 +2545,49 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     amados: { titulo: "Amar marca ou produto", ic: "heart", help: "O EconomIA mostra primeiro, com o coração, ao escolher a marca.", por: "Ex.: rende muito, cheiro bom" },
     odiados: { titulo: "Odiar marca ou produto", ic: "thumbs-down", help: "O EconomIA nunca sugere uma oferta com ela, e a IA também não.", por: "Ex.: cheiro forte demais, acaba rápido" },
   };
-  function openOdiar(lista = "odiados") {
+  // 1.215.0: ed, a marca ou o produto do lápis: a mesma janela já preenchida, com o Salvar
+  function openOdiar(lista = "odiados", ed = null) {
+    const de = lista, exemplo = () => (tipo === "marca" ? "Ex.: Rex" : "Ex.: Sabão Rex 1 kg");
     let amar = lista === "amados";
-    let tipo = "marca";
-    const titulo = OD_TXT[lista].titulo;
+    let tipo = ed ? ed.tipo : "marca";
+    const titulo = ed ? "Editar gosto" : OD_TXT[lista].titulo;
     const entry = openDialog({
       cls: "modal narrow", label: titulo,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(amar ? "heart" : "thumbs-down", titulo)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-od><div class="form">
-          <p class="help" data-od-help>${OD_TXT[lista].help}</p>
+          ${/* 1.215.0 (o dono: "deixar o nome por primeiro"): o Nome antes; o que a escolha faz, dentro do Gosto */ ""}
+          <div class="field" data-sem-dobra><label for="od-nome">Nome</label><input id="od-nome" class="input" name="nome" maxlength="80" autocomplete="off" aria-required="true" placeholder="${exemplo()}" value="${esc(ed ? ed.nome : "")}"></div>
           <div class="field" data-f="gosto"><span class="lbl" id="od-gosto-l">Gosto</span><div class="seg agrupar-seg od-gosto" role="group" aria-labelledby="od-gosto-l" style="--n:2">
-            <button type="button" data-od-gosto="amados" aria-pressed="${amar}">${ic("heart", "sm")}Amei</button><button type="button" data-od-gosto="odiados" aria-pressed="${!amar}">${ic("thumbs-down", "sm")}Odiei</button></div></div>
+            <button type="button" data-od-gosto="amados" aria-pressed="${amar}">${ic("heart", "sm")}Amei</button><button type="button" data-od-gosto="odiados" aria-pressed="${!amar}">${ic("thumbs-down", "sm")}Odiei</button></div>
+            <p class="help" data-od-help>${OD_TXT[lista].help}</p></div>
           <div class="field" data-f="tipo"><span class="lbl" id="od-tipo-l">Tipo</span><div class="seg agrupar-seg od-tipo" role="group" aria-labelledby="od-tipo-l" style="--n:2">
             ${Object.entries(TIPO_ODIADO).map(([k, [t, i]]) => `<button type="button" data-od-tipo="${k}" aria-pressed="${k === tipo}">${ic(i, "sm")}${t}</button>`).join("")}</div></div>
-          <div class="field" data-sem-dobra><label for="od-nome">Nome</label><input id="od-nome" class="input" name="nome" maxlength="80" autocomplete="off" aria-required="true" placeholder="Ex.: Rex"></div>
-          <div class="field" data-f="por"><label for="od-por">Por quê</label><textarea id="od-por" class="input grow" rows="2" name="por" maxlength="300" autocomplete="off" placeholder="${OD_TXT[lista].por}"></textarea></div>
+          <div class="field" data-f="por"><label for="od-por">Por quê</label><textarea id="od-por" class="input grow" rows="2" name="por" maxlength="300" autocomplete="off" placeholder="${OD_TXT[lista].por}">${esc((ed && ed.por) || "")}</textarea></div>
           <div class="formerr" data-err hidden></div>
         </div></form>
-        <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
+        ${ed ? `<div class="dlg-f so-salvar"><button class="btn primary" data-ok>${ic("check")}Salvar</button></div>`
+          : `<div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div>`}</div>`,
     });
     const form = $("[data-od]", entry.dlg), err = $("[data-err]", entry.dlg);
+    setTimeout(() => form.nome.focus(), 50); // 1.215.0: no computador, o cursor no Nome (no celular, o foco do app não vale)
+    const foi = (nome) => (amar ? `${nome}: amado` : `${nome}: odiado. O EconomIA não sugere mais.`);
+    const salvar = async (nome, porque) => {
+      if (lista === de && tipo === ed.tipo && nome === ed.nome && porque === (ed.por || "")) { requestClose(entry, { force: true }); return; }
+      const o = await mudaOdiado(ed.id, de, { lista, tipo, nome, porque });
+      finalizeThen(entry, () => {
+        refreshAll();
+        toast(lista !== de ? foi(o.nome) : tipo === "marca" ? "Marca salva" : "Produto salvo", { action: "Desfazer", onAction: async () => {
+          try { await mudaOdiado(o.id, lista, { lista: de, tipo: ed.tipo, nome: ed.nome, porque: ed.por || "" }); refreshAll(); } catch (e) { fail(e); }
+        } });
+      });
+    };
     // 1.179.0: o outro odeia e deixa a janela limpa, com o mesmo tipo (marca ou produto)
     const go = async (outro = false) => {
       const nome = form.nome.value.trim();
       if (!nome) { err.hidden = false; err.textContent = "Escreva o nome da marca ou do produto."; recusar(form.nome); return; }
       const antes = (S[lista] || []).find((x) => x.tipo === tipo && dobra(x.nome) === dobra(nome));
       try {
+        if (ed) { await salvar(nome, form.por.value.trim()); return; }
         const r = await API.post(`api/${lista}`, { tipo, nome, porque: form.por.value.trim() });
         const o = r.odiado || r.amado;
         setRev(r.rev); S[lista] = (S[lista] || []).filter((x) => x.id !== o.id).concat([o]);
@@ -2400,7 +2603,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           const aba = amar ? "amei" : "odiei";
           if (amadosVer() !== aba && base.name === "amados") LS.set("amados-ver", aba);
           refreshAll();
-          toast(amar ? `${o.nome}: amado` : `${o.nome}: odiado. O EconomIA não sugere mais.`, { action: "Desfazer", onAction: () => (antes ? voltaOdiado(antes, lista) : tirarOdiado(o.id, lista)) });
+          toast(foi(o.nome), { action: "Desfazer", onAction: () => (antes ? voltaOdiado(antes, lista) : tirarOdiado(o.id, lista)) });
         });
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
@@ -2413,8 +2616,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         lista = gb.dataset.odGosto; amar = lista === "amados";
         const t = OD_TXT[lista];
         $$("[data-od-gosto]", entry.dlg).forEach((x) => x.setAttribute("aria-pressed", String(x === gb)));
-        $(".dlg-h h2", entry.dlg).innerHTML = dlgT(t.ic, t.titulo);
-        entry.dlg.setAttribute("aria-label", t.titulo);
+        $(".dlg-h h2", entry.dlg).innerHTML = dlgT(t.ic, ed ? titulo : t.titulo);
+        entry.dlg.setAttribute("aria-label", ed ? titulo : t.titulo);
         $("[data-od-help]", entry.dlg).textContent = t.help;
         form.por.placeholder = t.por;
       }
@@ -2422,7 +2625,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (tb) {
         tipo = tb.dataset.odTipo;
         $$("[data-od-tipo]", entry.dlg).forEach((x) => x.setAttribute("aria-pressed", String(x === tb)));
-        form.nome.placeholder = tipo === "marca" ? "Ex.: Rex" : "Ex.: Sabão Rex 1 kg";
+        form.nome.placeholder = exemplo();
       }
       if (e.target.closest("[data-x]")) requestClose(entry);
       if (e.target.closest("[data-ok]")) go();
@@ -2467,6 +2670,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           ${/* 1.178.0: trocar um amado (ou um odiado) mostra o porquê antes */ gostoDe(it) ? `<p class="sb-gosto ${gostoDe(it).v}">${ic(gostoDe(it).v === "amei" ? "heart" : "thumbs-down", "sm")}<span><b>${gostoDe(it).v === "amei" ? "Vocês amam este" : "Vocês odeiam este"}</b>${gostoDe(it).por ? `: ${esc(gostoDe(it).por)}` : "."}</span></p>` : ""}
           ${arq.length ? `<div class="field"><span class="lbl" id="sb-qual-l">No lugar dele</span>
             <div class="chips grid sb-qual" role="radiogroup" aria-labelledby="sb-qual-l"><label class="chip"><input type="radio" name="sb-qual" value="" checked>${icTxt("plus", "Um novo")}</label>${arq.map((a) => `<label class="chip"><input type="radio" name="sb-qual" value="${esc(a.id)}">${(gostoDe(a) || {}).v === "amei" ? `${ic("heart", "sm amei-ic")}<span class="sr">Amado: </span><span>${esc(a.name)}</span>` : icTxt("archive", esc(a.name))}</label>`).join("")}</div></div>` : ""}
+          <div class="field" data-sb-novo><label for="sb-nome">Nome do novo</label><input id="sb-nome" class="input" name="nome" maxlength="200" autocomplete="off" aria-required="true"></div>
           ${aiOn() ? `<div class="field imp-field" data-sb-ler><span class="lbl">${oti("scan")}Trazer de mensagem ou foto</span>
             <div class="imp-tiles">
               <button type="button" class="imp-tile" data-sb-imp="texto">${ic("paste")}<span>Colar mensagem</span></button>
@@ -2474,7 +2678,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
               <button type="button" class="imp-tile${camOk ? "" : " no-cam"}" data-sb-imp="camera"${camOk ? "" : " disabled"}>${ic("scan")}<span>Digitalizar com\u00a0IA</span>${camOk ? "" : "<small>Precisa de endereço seguro</small>"}</button>
             </div>
             <p class="sb-lendo" data-sb-lendo hidden><span class="spin"></span>Lendo com IA…</p></div>` : ""}
-          <div class="field" data-sb-novo><label for="sb-nome">Nome do novo</label><input id="sb-nome" class="input" name="nome" maxlength="200" autocomplete="off" aria-required="true"></div>
           <div class="field" data-sb-fotos hidden><span class="lbl">Fotos do novo</span><div class="sb-fotos" data-slot="sb-fotos"></div></div>
           <div class="field"><span class="lbl" id="sb-dur-l">Duração estimada</span>
             <div class="chips grid durs sb-dur" data-sc-grade role="radiogroup" aria-labelledby="sb-dur-l"><label class="chip"><input type="radio" name="sb-dur" value="" checked>${icTxt("check", "A mesma")}</label>${DURS.map(([d, t]) => `<label class="chip"><input type="radio" name="sb-dur" value="${d}">${icTxt("calendar", t)}</label>`).join("")}<label class="chip sb-dur-outra-c"><input type="radio" name="sb-dur" value="outra">${icTxt("edit", "Outra")}</label></div>
@@ -2494,6 +2697,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       $('[data-slot="sb-fotos"]', entry.dlg).innerHTML = L.fotos.map((f, i) => `<div class="sb-foto"><img src="${f.url}" alt="Foto ${i + 1}" loading="lazy" decoding="async"><button type="button" class="btn ghost icon" data-sb-rm="${i}" tabindex="-1" aria-label="Tirar a foto ${i + 1}">${ic("close", "sm")}</button></div>`).join("");
     };
     const mostra = () => { const outro = !!alvo(); novo.hidden = outro; if (ler) ler.hidden = outro; pintaFotos(); };
+    setTimeout(() => { if (!novo.hidden) form.nome.focus(); }, 50); // 1.215.0
     const durOutraBox = $("[data-sb-dur-outra]", entry.dlg);
     const mostraDurOutra = (focar = false) => {
       const r = $('input[name="sb-dur"]:checked', entry.dlg);
@@ -2746,15 +2950,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const q = Math.trunc(+String(form.qtd.value || "").replace(/\D+/g, "")), u = +form.un.value || 1;
       if (q > 0) { setAtivo(q * u); pinta(false); }
     };
-    const prosseguirFinanceiro = () => {
-      const sel = st.itens.filter((i) => i.ok && i.nome.trim());
-      if (!sel.length) { st.erro = "Marque pelo menos um item para continuar."; pintar(); return; }
-      const temItem = sel.some((i) => i.destino === "item");
-      if (temItem && !st.room) { st.erro = "Escolha o cômodo para os itens da casa."; pintar(); return; }
-      st.erro = ""; st.info = ""; st.passo = "financeiro";
-      pintar();
-    };
-
     const salvar = async () => {
       if (saving) return;
       const it = D.itemById.get(id);
@@ -4014,7 +4209,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const GRAF_IDS = GRAF_CARTOES.map((x) => x[0]);
   // 1.193.0: os cartões do Agora que mudam de ordem (o alto, com o Procurar e o Resumo, fica em cima); AGORA_VISTOS: os que a
   // tela tem agora, escondidos também (as linhas da janela)
-  const AGORA_CARTOES = [["comodos", "rooms", "Cômodos"], ["bens", "home", "Bens"], ["cons", "drop", "Consumíveis"], ["recentes", "clock", "Últimos cadastros"]];
+  // 1.215.0: primeiro os três que pedem ação (AGORA_ACAO)
+  const AGORA_CARTOES = [["cons", "drop", "Consumíveis acabando"], ["notas", "receipt", "Pendentes de lançamento"], ["novas", "spark", "Novidades para ler"], ["comodos", "rooms", "Cômodos"], ["bens", "home", "Bens"], ["recentes", "clock", "Últimos cadastros"]];
   const AGORA_IDS = AGORA_CARTOES.map((x) => x[0]);
   let AGORA_VISTOS = [];
   const GRAF_PAR = "acaba garantias valiosos".split(" "); // os que ficam dois a dois, em mosaico; os outros, na largura toda
@@ -4539,8 +4735,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const pesqManuais = () => `${pesqManLista()}${manBuscarHtml("p-manual", "Buscar manuais", "O manual oficial de cada item, com as fontes.")}
     ${limparHtml("p-manual-clear", "Os manuais de todos os itens.", "man-clear", "Limpar manuais")}`;
   let newsOv = null, newsJob = null, newsTimer = null, newsNums = null;
+  // o que o servidor mandou das novidades; 1.215.0: com as que ninguém leu, do Agora
+  function poeNews(ov, desde) { newsOv = ov; if (ov && usaPend("novas", ov.novas, desde)) pintaAgora(); }
   async function loadNews() {
-    try { newsOv = await API.get("api/news"); }
+    const desde = Date.now();
+    try { poeNews(await API.get("api/news"), desde); }
     catch (e) { const sl = $('#view [data-slot="news-list"]'); if (sl) sl.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
     renderNews();
     if (newsOv.job && !newsJob) { newsJob = newsOv.job.id; pollNewsAll(); }
@@ -4555,6 +4754,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function seenNews(alvo, r) {
     if (!newsNew(r)) return;
     API.post("api/news/visto", alvo).catch(() => {});
+    novaLida(alvo); // 1.215.0: sai do Agora
     if (!newsOv) return;
     if (alvo.item) {
       const g = (newsOv.grupos || {})[alvo.item];
@@ -5295,7 +5495,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const ok = await confirmBox({ title: `Limpar as novidades${de}?`, body: so === "apps" ? "Os apps que você acompanha continuam." : "O inventário não muda.", ok: "Limpar", danger: true });
     if (!ok) return;
     try {
-      newsOv = await API.del(so ? `api/news?so=${so}` : "api/news");
+      poeNews(await API.del(so ? `api/news?so=${so}` : "api/news"));
       const corre = newsOv && newsOv.job;  // uma conferência que não mexe no que foi limpo continua
       if (!corre) { newsJob = null; clearTimeout(newsTimer); }
       renderNews();
@@ -5416,11 +5616,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? " selected" : ""}>${esc(label)}</option>`;
       h += `<li${every ? ' class="tem-sub"' : ""}><div class="ot"><b id="recall-h">${oti("alert")}Conferir recalls sozinho</b><span>A busca confere os itens com marca e modelo de tempos em tempos.</span></div>
         <div class="oa">${switchHtml("recall-on", !!every, "recall-h")}</div></li>
-      ${every ? `<li class="sub"><div class="sub-box recall-quando"><div class="aviso-quando">
+      ${every ? `<li class="sub"><div class="sub-box aviso-quando">
           <div class="field"><label for="recall-hora">${oti("clock")}Horário</label><select id="recall-hora" class="select" data-input="recall-hora">${horas.map((x) => opt(x, x, hora)).join("")}</select></div>
-          <div class="field"><label for="recall-every">${oti("refresh")}A cada</label><select id="recall-every" class="select" data-input="recall-every">${NEWS_EVERY.map(([k, v]) => opt(k, v, every)).join("")}</select></div></div>
-          <div class="field"><label for="recall-max">${oti("calendar")}Até</label><select id="recall-max" class="select" data-input="recall-max">${[5, 10, 20, 50].map((n) => opt(n, `${n} itens por mês`, b.recall_max)).join("")}</select>
-          <p class="help" data-slot="recall-mes">${b.recall_mes ? `${plural(b.recall_mes, "busca", "buscas")} este mês.` : "Nenhuma busca este mês."}</p></div></div></li>
+          ${cadaHtml("recall-every")}
+          ${cadaHtml("recall-max", `<p class="help" data-slot="recall-mes">${b.recall_mes ? `${plural(b.recall_mes, "busca", "buscas")} este mês.` : "Nenhuma busca este mês."}</p>`)}</div></li>
         <li${aviso ? ' class="tem-sub"' : ""}><div class="ot"><b id="recall-aviso-h">${oti("send")}Avisar no celular</b><span>Quando a busca acha um recall.</span></div>
           <div class="oa">${switchHtml("recall-aviso", aviso, "recall-aviso-h")}</div></li>
         ${aviso ? `<li class="sub"><div class="sub-box aviso-quem" data-slot="recall-quem">${quemRecebe("recall")}</div></li>` : ""}` : ""}`;
@@ -5675,7 +5874,37 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // o Horário (uma caixa do app, de meia em meia hora, sem o AM/PM do celular) e A cada, lado a lado; Avisar no celular;
   // Quem recebe (um botão por pessoa da casa, do mesmo tamanho, lado a lado; nunca um aparelho: os celulares de cada
   // pessoa são os ligados a ela no Home Assistant) e Testar no meu celular, na largura toda, embaixo.
-  const NEWS_EVERY = [[7, "7 dias"], [15, "15 dias"], [30, "30 dias"]];
+  // 1.215.0 (o dono: "todos esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a cada
+  // quantos dias ela quer fazer/ quantas horas, etc..."): um número com as opções prontas em botões (eram caixas de seleção) e o
+  // Outro, com o lápis, no fim: marcado, o número fica logo abaixo, no mesmo campo. O guardado que não é um dos prontos abre
+  // com o Outro marcado; fora da faixa, a frase embaixo diz qual é, e nada é gravado
+  const CADA = {
+    "news-every": { nome: "A cada", ic: "refresh", prontos: [7, 15, 30], botao: (n) => `${n} dias`, antes: "A cada", un: ["dia", "dias"], max: 365, faixa: "De 1 a 365 dias.",
+      agora: () => +S.settings.news_every || 0, pinta: () => renderView(false),
+      salvar: (n) => saveNews({ news_every: n }, n === 1 ? "Conferir todo dia" : `Conferir a cada ${n} dias`) },
+    "recall-every": { nome: "A cada", ic: "refresh", prontos: [7, 15, 30], botao: (n) => `${n} dias`, antes: "A cada", un: ["dia", "dias"], max: 365, faixa: "De 1 a 365 dias.",
+      agora: () => +(S.busca || {}).recall_every || 0, pinta: () => paintBusca(),
+      salvar: (n) => saveBusca(() => API.put("api/settings", { recall_every: n }), (x) => (x.recall_every === 1 ? "Conferir recalls todo dia" : `Conferir recalls a cada ${x.recall_every} dias`)) },
+    "recall-max": { nome: "Itens por mês", ic: "calendar", prontos: [5, 10, 20, 50], botao: (n) => `Até ${n}`, antes: "Até", un: ["item", "itens"], max: 100, faixa: "De 1 a 100 itens por mês.",
+      agora: () => +(S.busca || {}).recall_max || 0, pinta: () => paintBusca(),
+      salvar: (n) => saveBusca(() => API.put("api/settings", { recall_max: n }), (x) => `Até ${plural(x.recall_max, "item", "itens")} por mês`) },
+  };
+  let cadaOutro = ""; // o campo com o Outro aberto e ainda com um dos números prontos
+  function cadaHtml(k, depois = "") {
+    const c = CADA[k], n = c.agora(), outro = cadaOutro === k || !c.prontos.includes(n);
+    const bt = (v, i, t, on) => `<button type="button" class="chip" id="${k}-${v}" data-act="cada" data-k="${k}" data-v="${v}" aria-pressed="${on}">${icTxt(i, t)}</button>`;
+    return `<div class="field"><span class="lbl" id="${k}-l">${oti(c.ic)}${c.nome}</span>
+      <div class="chips colunas" data-sc-grade role="group" aria-labelledby="${k}-l">${c.prontos.map((v) => bt(v, c.ic, c.botao(v), !outro && v === n)).join("")}${bt("outro", "edit", "Outro", outro)}</div>
+      ${outro ? `<div class="vp-outro"><span aria-hidden="true">${c.antes}</span><input id="${k}" class="input" type="text" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="done" data-input="${k}" value="${n}" aria-label="${c.antes} quantos ${c.un[1]}" aria-describedby="${k}-err"><span aria-hidden="true" data-cada-un>${n === 1 ? c.un[0] : c.un[1]}</span></div>
+      <p class="err" id="${k}-err" role="alert" hidden>${c.faixa}</p>` : ""}${depois}</div>`;
+  }
+  // o Outro: só os números entram; ao sair do campo (ou no Enter), grava
+  function cadaMudou(t) {
+    const c = CADA[t.dataset.input], n = +t.value;
+    if (!(n >= 1 && n <= c.max)) { $(`#${t.id}-err`).hidden = false; recusar(t); return; }
+    cadaOutro = "";
+    if (n === c.agora()) c.pinta(); else c.salvar(n);
+  }
   const NEWS_HORAS = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, "0")}:${k % 2 ? "30" : "00"}`);
   let newsPeople = null;
   const joinE = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}` : l[0] || "");
@@ -5698,7 +5927,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <div class="oa">${switchHtml("news-auto", !!every, "news-auto-h")}</div></li>` : ""}
       ${on && every ? `<li class="sub"><div class="sub-box aviso-quando">
           <div class="field"><label for="news-hora">${oti("clock")}Horário</label><select id="news-hora" class="select" data-input="news-hora">${horas.map((x) => opt(x, x, hora)).join("")}</select></div>
-          <div class="field"><label for="news-every">${oti("refresh")}A cada</label><select id="news-every" class="select" data-input="news-every">${NEWS_EVERY.map(([k, v]) => opt(k, v, every)).join("")}</select></div></div></li>
+          ${cadaHtml("news-every")}</div></li>
         <li${aviso ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-aviso-h">${oti("send")}Avisar no celular</b><span>Quando a IA acha uma novidade.</span></div>
           <div class="oa">${switchHtml("news-aviso", aviso, "news-aviso-h")}</div></li>
         ${aviso ? `<li class="sub"><div class="sub-box aviso-quem" data-slot="news-quem">${quemRecebe()}</div></li>` : ""}` : ""}
@@ -5818,6 +6047,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <div class="dlg-f dois-pe"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
     });
     const form = $("[data-pn]", entry.dlg), err = $("[data-err]", entry.dlg);
+    setTimeout(() => form.nome.focus(), 50); // 1.215.0
     let indo = false;
     // 1.179.0: o outro adiciona e deixa a janela limpa (na janela do CorrerIA, o adicionado)
     const go = async (outro = false) => {
@@ -5830,7 +6060,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         if (cel && !r.adicionados) throw new Error(`${nome} já está nos apps do celular.`);
         const salvo = r.nome || nome;
         delete r.id; delete r.nome; delete r.adicionados;
-        newsOv = r;
+        poeNews(r);
         pcDetAberto = true;
         if (outro) {
           paintAppsDet(); renderNews();
@@ -5865,7 +6095,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const nome = form.nome.value.trim();
       if (nome === a.nome) { requestClose(entry, { force: true }); return; }
       try {
-        newsOv = await API.put("api/news/app/nome", { pacote: a.pacote, nome });
+        poeNews(await API.put("api/news/app/nome", { pacote: a.pacote, nome }));
         const novo = appDe(a.pacote);
         finalizeThen(entry, () => { paintAppsDet(); renderNews(); toast(`Renomeado: ${novo ? novo.nome : nome}`); });
       } catch (e) { err.hidden = false; err.textContent = e.message; }
@@ -5879,7 +6109,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const ok = await confirmBox({ title: `Apagar ${a.nome}?`, body: a.pc ? "Sai da lista, com as novidades achadas dele." : "Sai da lista. Volta se for usado de novo no celular.", ok: "Apagar", danger: true });
     if (!ok) return;
     try {
-      newsOv = await API.del(`api/news/app?pacote=${encodeURIComponent(a.pacote)}`);
+      poeNews(await API.del(`api/news/app?pacote=${encodeURIComponent(a.pacote)}`));
       paintAppsDet(); filtraAppsDet(); renderNews();
       toast(`${a.nome} apagado`);
     } catch (e) { fail(e); }
@@ -5946,7 +6176,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         const r = await API.post(`${rota}/adicionar`, { apps: esc_ });
         const n = r.adicionados || 0;
         delete r.adicionados;
-        newsOv = r;
+        poeNews(r);
         requestClose(entry, { force: true });
         toast(n === 1 ? "1 app adicionado" : `${n} apps adicionados`);
         if (pc) pcDetAberto = true; else appsDetAberto = true;
@@ -5981,7 +6211,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!a) return;
     t.disabled = true;
     try {
-      newsOv = await API.put("api/news/app", { pacote: a.pacote, acompanhar: t.checked });
+      poeNews(await API.put("api/news/app", { pacote: a.pacote, acompanhar: t.checked }));
       toast(`${a.nome}: ${t.checked ? "acompanhado" : "deixado de fora"}`);
     } catch (er) { fail(er); }
     paintAppsDet();
@@ -5994,7 +6224,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   async function loadAppsDet() {
     if (!algumApp()) return;
-    try { newsOv = await API.get("api/news"); } catch { if (!newsOv) newsOv = { apps: { lista: [], sensores: 0 }, pc: { lista: [] } }; }
+    try { poeNews(await API.get("api/news")); } catch { if (!newsOv) newsOv = { apps: { lista: [], sensores: 0 }, pc: { lista: [] } }; }
     paintAppsDet();
   }
   document.addEventListener("toggle", (e) => {
@@ -6017,6 +6247,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       Object.assign(S.settings, patch);
       if (out && Array.isArray(out.news_para)) S.settings.news_para = out.news_para;
       renderView(false);
+      if (patch.news_apps || patch.news_pc) checkRev(); // 1.215.0: as por ler dos apps que voltaram
       if (msg) toast(msg);
       return true;
     } catch (er) { fail(er); renderView(false); return false; }
@@ -6069,7 +6300,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <p class="lead">O que você nunca vai controlar, como alface ou pão, vem desmarcado ao ler a nota. Escreva um pedaço do nome, o NCM ou o código de barras do produto.</p>
       <div class="nfce-ign-add"><input id="nfce-ign-in" class="input" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Nome, NCM ou código de barras" aria-label="Nome, NCM ou código de barras para nunca controlar">
         <button type="button" class="btn" data-act="nfce-ign-add">${ic("plus", "sm")}Adicionar</button></div>
-      ${l.length ? `<ul class="nfce-ign-l" aria-label="Nunca controlar">${l.map((r, i) => `<li><span class="nfce-ign-t">${ic(ehNcm(r) || ehEan(r) ? "receipt" : "tag", "sm")}<span>${esc(r)}</span>${ehNcm(r) ? '<small class="muted">NCM</small>' : ehEan(r) ? '<small class="muted">EAN</small>' : ""}</span>
+      ${l.length ? `<ul class="nfce-ign-l" aria-label="Nunca controlar">${l.map((r, i) => `<li><span class="nfce-ign-t">${ic(ehNcm(r) || ehEan(r) ? "receipt" : "tag", "sm")}<span>${esc(r)}${ehNcm(r) ? ' <small class="muted">NCM</small>' : ehEan(r) ? ' <small class="muted">EAN</small>' : ""}</span></span>
         <button type="button" class="btn ghost icon" data-act="nfce-ign-x" data-v="${i}" aria-label="${esc(`Tirar ${r}`)}" title="Tirar">${ic("close", "sm")}</button></li>`).join("")}</ul>` : '<p class="muted nfce-ign-vazio">Nada na lista.</p>'}
     </section>`;
   }
@@ -6154,9 +6385,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       cls: "modal narrow", label: id ? "Categoria" : "Nova categoria",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", id ? "Categoria" : "Nova categoria")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-cn><div class="dobrar-linha dt-janela"><button type="button" class="dobrar-tudo" data-cabecas=".field.dobravel > [aria-expanded]" data-escopo="^.dlg-b" data-min="1" tabindex="-1" hidden></button></div><div class="form">
-          ${escolhe ? `<div class="field"><span class="lbl" id="cn-tipo-l">Tipo</span><div class="seg cn-tipo" role="group" aria-labelledby="cn-tipo-l">${tipoBtns()}</div></div>` : ""}
           <div class="field"><label for="cn-name">Nome</label><textarea id="cn-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="60" placeholder="${cons ? "Ex.: Piscina" : "Ex.: Ferramentas"}" autocomplete="off"${fixa ? " disabled" : ""}>${esc(old)}</textarea>
             ${fixa ? `<p class="help">As novidades e os recursos usam esta categoria: o nome não muda.</p>` : ""}</div>
+          ${escolhe ? `<div class="field"><span class="lbl" id="cn-tipo-l">Tipo</span><div class="seg cn-tipo" role="group" aria-labelledby="cn-tipo-l">${tipoBtns()}</div></div>` : ""}
           ${campoCor("cn-cor", cor0)}
           <div class="formerr" data-err hidden></div>
         </div></form>
@@ -7287,7 +7518,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!ok) return null;
     try {
       const r = await API.del(`api/news?item=${encodeURIComponent(it.id)}`);
-      if (newsOv) { try { newsOv = await API.get("api/news"); } catch { /* fica a lista de antes */ } renderNews(); }
+      if (newsOv) { try { poeNews(await API.get("api/news")); } catch { /* fica a lista de antes */ } renderNews(); }
       if (INEWS.id === it.id) { INEWS.st = r && r.news ? { r } : null; paintItemNews(); }
       toast("Novidades apagadas.");
       return r;
@@ -7339,7 +7570,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     };
     poll();
   }
-  function openNews(it) {
+  // 1.215.0: guardada, da linha do Agora: o que o servidor tem agora (a lista daqui pode ser de antes), sem chamar a IA
+  const novasGuardadas = (de) => API.get(`api/news?${de}`).then((r) => { if (!r.news) throw new Error("Estas novidades não estão mais guardadas."); return r; });
+  function openNews(it, guardada = false) {
     if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
     let job = null, timer = null, gen = 0;
     const entry = openDialog({
@@ -7395,13 +7628,17 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     });
     const my0 = gen;
     // o que já foi conferido fica guardado no servidor: abre na hora, sem chamar a IA
-    const saved = newsOv && newsOv.itens && newsOv.itens[it.id];
+    const saved = !guardada && newsOv && newsOv.itens && newsOv.itens[it.id];
     if (saved) render(saved);
-    else API.get("api/news").then((ov) => { newsOv = ov; const r = (ov.itens || {})[it.id]; if (my0 === gen) { if (r) render(r); else start(); } }).catch(() => { if (my0 === gen) start(); });
+    else if (guardada) {
+      show(`<p class="muted">Carregando…</p>`, false);
+      novasGuardadas(`item=${encodeURIComponent(it.id)}`).then((r) => { if (my0 === gen) render(r); }).catch((e) => { if (my0 === gen) error(e.message); });
+    }
+    else API.get("api/news").then((ov) => { poeNews(ov); const r = (ov.itens || {})[it.id]; if (my0 === gen) { if (r) render(r); else start(); } }).catch(() => { if (my0 === gen) start(); });
   }
   // a janela de um app do celular (1.56.0): as novidades guardadas (ou a busca, se ainda não foi conferido), Buscar de novo
   // e Deixar de fora; um deixado de fora mostra só o Acompanhar, que volta a conferir
-  function openAppNews(a0) {
+  function openAppNews(a0, guardada = false) {
     if (a0.pc ? !pcOn() : !appsOn()) return;
     let job = null, timer = null, gen = 0, a = a0;
     const entry = openDialog({
@@ -7461,7 +7698,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       } catch (e) { if (my === gen) error(e.message); }
     }
     async function choose(acompanhar) {
-      try { newsOv = await API.put("api/news/app", { pacote: a.pacote, acompanhar }); }
+      try { poeNews(await API.put("api/news/app", { pacote: a.pacote, acompanhar })); }
       catch (e) { fail(e); return; }
       renderNews();
       paintAppsDet();
@@ -7476,7 +7713,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (e.target.closest("[data-fora]")) choose(false);
       if (e.target.closest("[data-dentro]")) choose(true);
     });
+    const my0 = gen;
     if (a.res) render(a.res);
+    else if (guardada) { // 1.215.0: da linha do Agora
+      show(`<p class="muted">Carregando…</p>`, false);
+      novasGuardadas(`pacote=${encodeURIComponent(a.pacote)}`).then((r) => { if (my0 === gen) render(r); }).catch((e) => { if (my0 === gen) error(e.message); });
+    }
     else if (a.conferir === false) { slot.innerHTML = `<p class="muted">Deixado de fora das novidades.</p>`; dentro.hidden = false; }
     else start();
   }
@@ -7507,6 +7749,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
 
   // ------------------------------------------------------------------ detalhe do item
+  // 1.215.0: a ficha aberta já numa parte dela (o data-slot), com o foco no botão marcado de lá
+  let fichaEm = "";
+  function abrirFichaEm(it, slot) { fichaEm = slot; nav(`#/i/${encodeURIComponent(it.id)}`); }
   function showItemSheet(it) {
     const html = itemSheetHtml(it);
     if (sheet) {
@@ -7533,6 +7778,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (memoriaOn() && !isCons(it.room)) loadAnotacoes(it); // 1.172.2: também nos bens (o dono: "nos bens não aparece as anotações igual os itens")
     if (S.economia && isCons(it.room)) loadCompras(it);
     if (anxOn() && (S.notebook || {}).conectado && (it.anexos || []).some((a) => a.nb)) loadNotebook(it.id); // 1.180.0
+    const parte = fichaEm && $(`[data-slot="${fichaEm}"]`, sheet.dlg);
+    fichaEm = "";
+    if (parte) {
+      parte.scrollIntoView({ block: "center" });
+      ($('[aria-pressed="true"]', parte) || $("button", parte)).focus({ preventScroll: true });
+    }
   }
   // -- Tarefas no ResolvIA (com Usar equipamentos ligado lá): as abertas ligadas ao item e a Nova tarefa, que entra numa
   // lista do Home Assistant e fica ligada ao item (e ao cômodo) no ResolvIA. O servidor faz as duas coisas.
@@ -7643,8 +7894,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const COMPRAS = { id: null, st: null }; // st: {c} | {erro} | null (carregando)
   // 1.169.0 (o dono: "botao de adicionar na lista de compras top, mas dai não deixa tirar pelo mesmo botão"): o carrinho da
   // linha liga e desliga; a tela lembra os que estão na lista (o que o EconomIA disse por último) e pinta o botão de cada um
-  const NA_LISTA = new Set();
-  function marcaCompra(id, on) {
+  const NA_LISTA = new Set(), LISTA_EM = new Map(); // LISTA_EM: quando a tela soube de cada um por último
+  function marcaCompra(id, on, pinta = true) {
+    const mudou = NA_LISTA.has(id) !== on;
+    LISTA_EM.set(id, Date.now());
     if (on) NA_LISTA.add(id); else NA_LISTA.delete(id);
     const txt = on ? "Tirar da lista de compras" : "Pôr na lista de compras";
     for (const x of $$(`[data-act="linha-compra"][data-id="${CSS.escape(id)}"]`)) {
@@ -7655,6 +7908,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const t = x.querySelector(".ia-t");
       if (t) t.textContent = txt;
     }
+    if (mudou && pinta) pintaAgora(); // 1.215.0: sai do cartão e do número do Agora, ou volta
   }
   const diaBr = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
   // 1.189.2 (o dono, com o print da seção: «Revisar espaçamentos»): o Em qual lista? como um campo (o título a 7 px das
@@ -7716,6 +7970,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // 1.167.0 (o dono: "criar botão ali do lado para adicionar na lista de compra, ao lado do substituir"): atalho direto na linha do consumível
   async function linhaCompra(it, b) {
     if (!it || !S.economia || (b && b.disabled)) return;
+    // 1.215.0: o botão desligado perde o foco do teclado; a resposta o devolve antes de pintar (no Agora, a linha sai e o foco
+    // passa para a seguinte)
+    const noFoco = b && document.activeElement === b;
+    const solta = () => { if (b && b.disabled && document.contains(b)) { b.disabled = false; if (noFoco && document.activeElement === document.body) b.focus({ preventScroll: true }); } };
     if (b) b.disabled = true;
     // 1.211.0 (o dono, com o print do aviso por cima do «em qual lista?»: "Tirar fora essa notificação"): com a janela das
     // listas aberta, sem o aviso (a lista marcada já diz); com uma lista só, o aviso com o Desfazer, como antes
@@ -7723,6 +7981,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const r = await API.post("api/economia/compras", { item: it.id, acao: "lista", ...(lista ? { lista } : {}) });
       Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: r.compras } });
       paintCompras(it);
+      solta();
       marcaCompra(it.id, true);
       if (aviso) toast(r.compras.texto || "Na lista de compras do EconomIA.", {
         action: "Desfazer",
@@ -7746,6 +8005,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         const u = await API.post("api/economia/compras", { item: it.id, acao: "tirar_lista" });
         Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: u.compras } });
         paintCompras(it);
+        solta();
         marcaCompra(it.id, !!u.compras.na_lista);
         toast(`${it.name} saiu da lista de compras.`, { action: "Desfazer", onAction: () => linhaCompra(it, b && document.contains(b) ? b : null) });
         return;
@@ -7779,7 +8039,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         return;
       }
       await por("");
-    } catch (e) { fail(e); } finally { if (b && document.contains(b)) b.disabled = false; }
+    } catch (e) { fail(e); } finally { solta(); }
   }
   const PRAZOS = [["", "Sem prazo"], [0, "Hoje"], [1, "Amanhã"], [7, "Em 7 dias"], [30, "Em 30 dias"], ["outra", "Outra data"]];
   // 1.135.0: a Garantia até (o valor: os meses a partir de hoje)
@@ -8145,9 +8405,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           </div>`}
           <div class="field"><label for="id-details">${oti("report")}${cons ? "O que é e para que serve" : "Detalhes atualizados"}</label><textarea id="id-details" class="textarea" rows="5" name="details" maxlength="4000">${esc(r.details || it.details || "")}</textarea></div>
           <div class="field"><label for="id-cat">${oti("grid")}${bem ? "Tipo" : "Categoria"}</label><select id="id-cat" class="select" name="cat">${catOpts(r.cat || it.cat)}</select></div>
-          ${showVal ? `<label class="id-opt"><span><b>Atualizar valor estimado</b><small>Sugerido: ${money(r.value)}${+it.value > 0 ? ` · atual: ${money(it.value)}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" switch name="useVal"${useValDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
-          ${showDur ? `<label class="id-opt"><span><b>Atualizar duração estimada</b><small>Sugerida: ${esc(durText(r.dur))}${durNum(it.dur) ? ` · atual: ${esc(durText(it.dur))}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" switch name="useDur"${useDurDefault ? " checked" : ""}><span class="track"></span></span></label>` : ""}
+          ${campoOpcoes(showVal ? `<label class="id-opt"><span><b>Atualizar valor estimado</b><small>Sugerido: ${money(r.value)}${+it.value > 0 ? ` · atual: ${money(it.value)}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" switch name="useVal"${useValDefault ? " checked" : ""}><span class="track"></span></span></label>` : "",
+          showDur ? `<label class="id-opt"><span><b>Atualizar duração estimada</b><small>Sugerida: ${esc(durText(r.dur))}${durNum(it.dur) ? ` · atual: ${esc(durText(it.dur))}` : ""}</small></span><span class="switch"><input type="checkbox" role="switch" switch name="useDur"${useDurDefault ? " checked" : ""}><span class="track"></span></span></label>` : "")}
         </form>`;
+      iconesCampos(slot); dobrarCampos(dlg); // 1.215.0: os campos chegam depois de a janela abrir: fecham pelo título, menos o nome
       saveBtn.disabled = false;
     };
     async function run() {
@@ -8379,10 +8640,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         <div class="dlg-h"><h2>${dlgT(bem ? "gem" : cons ? "drop" : "package", `${title}`)}</h2><button type="button" class="btn ghost icon" data-ed="cancel" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b drop" data-ed-form novalidate autocomplete="off">
           <div class="form">
-            <div class="field"><span class="lbl">${aiOn() ? "Fotos e IA" : "Fotos"}</span><div class="phs" data-slot="photos"></div>
-              ${aiOn() && !F.id ? `<div class="aibox" data-slot="ai"></div>` : ""}</div>
+            ${/* 1.215.0 (o dono: "deixar o nome por primeiro"): o Nome e, logo depois, as Fotos e IA */ ""}
             <div class="field"><label for="f-name">Nome</label><textarea id="f-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="200" placeholder="${bem ? "Ex.: Apartamento na praia" : cons ? "Ex.: Pasta térmica" : "Ex.: Cafeteira Nespresso Inissia"}" enterkeyhint="next">${esc(F.name)}</textarea>
               <p id="err-f-name" class="err" data-err="name" hidden></p></div>
+            <div class="field"><span class="lbl">${aiOn() ? "Fotos e IA" : "Fotos"}</span><div class="phs" data-slot="photos"></div>
+              ${aiOn() && !F.id ? `<div class="aibox" data-slot="ai"></div>` : ""}</div>
             <div class="field"><label for="f-details">${cons ? "O que é e para que serve" : "Detalhes"}</label><textarea id="f-details" class="textarea" name="details" rows="3" maxlength="4000" placeholder="${bem ? "Endereço, modelo, ano e estado" : cons ? "Ex.: Pasta para o processador, ao trocar o cooler" : "Marca, modelo, cor, tamanho e estado"}">${esc(F.details)}</textarea></div>
             ${bem ? `<div class="field"><span class="lbl" id="f-tipo-l">Tipo</span><div class="seg tipo" role="group" aria-labelledby="f-tipo-l" data-slot="tipo">${tipoBtns()}</div></div>`
               : `${cons ? "" : zonesOn() ? `${roomField}${zoneField}` : roomField}
@@ -8498,7 +8760,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     }
     pintaGar();
     if (garF) $("[data-gar-outra]", garF).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && !garCal.aberto) garCal.abrir(); });
-    setTimeout(() => { if (!COARSE && !F.photos.length) form.name.focus(); }, 60);
+    setTimeout(() => { if (!COARSE) form.name.focus(); }, 60);
 
     form.addEventListener("input", (e) => {
       const t = e.target;
@@ -9329,7 +9591,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               ${r.details ? `<p class="fdet">${esc(r.details)}</p>` : ""}
               ${r.existing || r.confidence === "baixa" ? `<div class="fflag">${r.existing ? `<span class="pill warn">Parece já cadastrado: ${esc(r.existing)}</span>` : ""}${r.confidence === "baixa" ? `<span class="pill">IA pouco segura, confira</span>` : ""}</div>` : ""}
             </div></li>`).join("")}</ul>
-          ${!C.file || !house(all) || (D.roomById.get(all)?.photos || []).some((p) => p.file === C.file) ? "" : `<label class="check sw-linha cat-guardar"><span>Guardar esta foto nas fotos de ${esc(roomName(all))}</span><span class="switch"><input type="checkbox" role="switch" switch data-ct-in="keep"${C.keep ? " checked" : ""}><span class="track" aria-hidden="true"></span></span></label>`}`
+          ${!C.file || !house(all) || (D.roomById.get(all)?.photos || []).some((p) => p.file === C.file) ? "" : `<div class="form cat-opcoes">${campoOpcoes(`<label class="id-opt"><span><b>Guardar esta foto</b><small>Nas fotos de ${esc(roomName(all))}.</small></span><span class="switch"><input type="checkbox" role="switch" switch data-ct-in="keep"${C.keep ? " checked" : ""}><span class="track" aria-hidden="true"></span></span></label>`)}</div>`}`
           : `<p class="muted">${C.voice ? "Não achei itens no que você falou." : "Nenhum objeto encontrado. Tente uma foto mais próxima ou uma dica."}</p>`}`;
         // 1.195.0 (o dono: "tirar esse botão de dentro do catalogar itens com IA"): na revisão do Catalogar com itens, só Adicionar e abrir outro e Adicionar
         const volta = C.voice
@@ -9690,6 +9952,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     });
     const dlg = entry.dlg;
     const form = $("[data-re-form]", dlg);
+    setTimeout(() => form.name.focus(), 50); // 1.215.0
     const renderPhotos = () => {
       $('[data-slot="rphotos"]', dlg).innerHTML = `<ul class="opts">${R.photos.map((p, i) => `<li class="rph" data-ordem="${i}">
           <img src="${esc(src(p.file))}" alt="" loading="lazy" decoding="async">
@@ -10306,10 +10569,37 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
       case "cons-agrupar": LS.set("cons-agrupar", b.dataset.v); renderView(false); break;
       case "cons-filtro": LS.set("cons-filtro", b.dataset.v); renderView(false); break; // 1.155.0
+      case "cons-per": { // 1.215.0: o De ou o Até do Outro período: o mês abre embaixo; o dia escolhido filtra na hora
+        const slot = $('#view [data-slot="cons-cal"]'), qual = b.dataset.v, aberto = b.getAttribute("aria-expanded") === "true";
+        slot.innerHTML = aberto ? "" : "<div></div>";
+        $$('#view [data-act="cons-per"]').forEach((x) => x.setAttribute("aria-expanded", String(x === b && !aberto)));
+        if (aberto) break;
+        const cal = calendario(slot.firstElementChild, { aoEscolher: (dia) => {
+          const p = consPeriodo();
+          p[qual] = dia;
+          if (p.de > p.ate) p[qual === "de" ? "ate" : "de"] = dia; // o outro lado acompanha
+          LS.set("cons-periodo", p);
+          renderView(false);
+          $(`#cons-per-${qual}`)?.focus({ preventScroll: true });
+        } });
+        cal.valor = consPeriodo()[qual];
+        cal.abrir();
+        break;
+      }
+      case "cada": { // 1.215.0: o A cada das Novidades e dos recalls, e o Itens por mês
+        const k = b.dataset.k, livre = b.dataset.v === "outro";
+        cadaOutro = livre ? k : "";
+        if (!livre && +b.dataset.v !== CADA[k].agora()) { CADA[k].salvar(+b.dataset.v); break; }
+        CADA[k].pinta();
+        if (livre) $(`#${k}`)?.focus({ preventScroll: true });
+        break;
+      }
       case "amados-ver": setAmadosVer(b.dataset.v); break; // 1.178.0; 1.179.0: as abas
       case "odiar-nova": openOdiar(); break;
       case "amar-nova": openOdiar("amados"); break; // 1.186.0
       case "gosto-tirar": if (item && gostoDe(item)) mudarGosto(item, "", { aviso: `${item.name} saiu dos ${gostoDe(item).v === "amei" ? "amados" : "odiados"}` }); break; // 1.186.0
+      case "gosto-editar": if (item) abrirFichaEm(item, "item-gosto"); break; // 1.215.0: o lápis dos Gostos
+      case "odiado-editar": { const o = (S[b.dataset.lista] || []).find((x) => x.id === b.dataset.id); if (o) openOdiar(b.dataset.lista, o); break; }
       case "odiado-tirar": tirarOdiado(b.dataset.id, b.dataset.lista === "amados" ? "amados" : "odiados"); break; // 1.179.3: e os amados
       case "linha-amei": if (item) mudarGosto(item, (gostoDe(item) || {}).v === "amei" ? "" : "amei"); break; // 1.178.0
       case "item-gosto": if (item) mudarGosto(item, (gostoDe(item) || {}).v === b.dataset.v ? "" : b.dataset.v, { perguntar: true }); break;
@@ -10376,6 +10666,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         b.disabled = true;
         API.post("api/news/notify-test", { who: "eu" }).then(() => toast("Aviso enviado para o seu celular."), fail).finally(() => { b.disabled = !!newsTestWhy(); });
         break;
+      case "nova-ver": abrirNova(b.dataset.id); break; // 1.215.0: Novidades para ler, no Agora
+      case "nota-ver": openCupomFiscal({ pend: b.dataset.id }); break; // e as notas Pendentes de lançamento
+      case "nota-dispensar": dispensarNota(b.dataset.id); break;
       case "news-open": { const it = D.itemById.get(b.dataset.id); if (it) openNews(it); break; }
       case "rec-open": { const it = D.itemById.get(b.dataset.id); if (it) openRec(it); break; }
       case "par-open": { const it = D.itemById.get(b.dataset.id); if (it) openPar(it); break; }
@@ -10453,6 +10746,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (k === "search-q") { onSearchInput(t.value); const c = $('#view [data-act="search-clear"]'); if (c) c.hidden = !t.value; }
     else if (k === "room-filter") onRoomFilter(t.dataset.room, t.value);
     else if (k === "apps-busca") { appsDetBusca = t.value; filtraAppsDet(); }
+    else if (CADA[k]) { // 1.215.0: o número do Outro (dia ou dias)
+      if (/\D/.test(t.value)) t.value = t.value.replace(/\D+/g, "");
+      $("[data-cada-un]", t.parentElement).textContent = CADA[k].un[+t.value === 1 ? 0 : 1];
+      $(`#${k}-err`).hidden = true;
+    }
     else if (k === "home-q" && t.value.trim()) {
       focusSearch = true;
       nav(hashOf({ name: "search", q: { q: t.value } }));
@@ -10497,11 +10795,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       try { await API.put("api/settings", { ai_search: t.value }); S.settings.ai_search = t.value; aiCache.at = 0; const slot = $('#view [data-slot="ai-panel"]'); if (slot) renderAiPanel(slot, await aiStatus(true)); toast("IA para pesquisar na internet atualizada"); }
       catch (er) { fail(er); }
     }
-    else if (k === "news-every") saveNews({ news_every: +t.value }, `Conferir a cada ${+t.value} dias`);
+    else if (CADA[k]) cadaMudou(t); // 1.215.0: o número do Outro
     else if (k === "busca-on") saveBusca(() => API.put("api/settings", { busca: t.checked ? "correria" : "desligado" }), (x) => (x.modo === "correria" ? "Busca com fonte ligada" : "Busca com fonte desligada"));
     // 1.186.0: a conferência de recall, como o Conferir sozinho das Novidades (ligada, a cada 30 dias)
     else if (k === "recall-on") saveBusca(() => API.put("api/settings", { recall_every: t.checked ? 30 : 0 }), (x) => (x.recall_every ? `Conferir recalls sozinho: a cada ${x.recall_every} dias, às ${x.recall_hora}` : "Conferir recalls sozinho desligado"));
-    else if (k === "recall-every") saveBusca(() => API.put("api/settings", { recall_every: +t.value }), (x) => `Conferir recalls a cada ${x.recall_every} dias`);
     else if (k === "recall-hora") saveBusca(() => API.put("api/settings", { recall_hora: t.value }), (x) => `Conferir recalls às ${x.recall_hora}`);
     else if (k === "recall-aviso") {
       // ligou o aviso sem ninguém escolhido: começa com quem está usando o app (como o das Novidades)
@@ -10510,7 +10807,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (t.checked && !((S.busca && S.busca.recall_para) || []).length && me) patch.recall_para = [me.id];
       saveBusca(() => API.put("api/settings", patch), (x) => (x.recall_aviso ? "Aviso no celular ligado" : "Aviso no celular desligado"));
     }
-    else if (k === "recall-max") saveBusca(() => API.put("api/settings", { recall_max: +t.value }), (x) => `Até ${x.recall_max} itens por mês`);
     else if (k === "news-hora") saveNews({ news_hora: t.value }, `Conferir às ${t.value}`);
     else if (k === "app-considerar") considerarApp(t);
     else if (k === "news-pc") { if (await saveNews({ news_pc: t.checked }, t.checked ? "Apps do computador ligados" : "Apps do computador desligados") && t.checked) loadAppsDet(); }
@@ -10532,6 +10828,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         if (key === "ai" || key === "correria") S.busca = await API.get("api/busca").catch(() => S.busca); // 1.183.0: a busca com fonte depende das duas
         if (key === "bens" || key === "deprec" || key === "itens" || key === "consumiveis") derive(); // os bens (ou o valor de hoje) entram ou saem de tudo (patrimônio, busca, gráficos, relatório)
         renderView(false);
+        if (on && ["ai", "news", "itens", "bens"].includes(key)) checkRev(); // 1.215.0: as novidades por ler do que voltou
         toast(key === "ai" ? (on ? "IA ligada" : "IA desligada")
           : key === "ha_sensors" ? (on ? "Sensores criados no Home Assistant" : "Sensores desligados: saíram do Home Assistant")
           : key === "news" ? (on ? "Novidades ligadas" : "Novidades desligadas")
@@ -10557,6 +10854,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     e.preventDefault();
     if (t.form && t.form.requestSubmit) t.form.requestSubmit();
   });
+  // 1.215.0: o número do Outro vem marcado (escrever troca o de agora), e o Enter grava
+  document.addEventListener("focusin", (e) => { const t = e.target; if (t.dataset && CADA[t.dataset.input]) t.setSelectionRange(0, t.value.length); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset && CADA[e.target.dataset.input]) { e.preventDefault(); e.target.blur(); } });
   document.addEventListener("keydown", (e) => {
     const tabBtn = e.target.closest && e.target.closest('.more-tabs [role="tab"]');
     if (tabBtn && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
@@ -10665,8 +10965,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   // atualização quando outro aparelho mexer no inventário
   async function checkRev() {
     if (document.hidden || !S.loaded || PREVIEW) return;
+    if (contaDia && contaDia !== new Date().toDateString()) pintaAgora(); // 1.215.0: virou o dia com a tela aberta
+    conferirLista();
     try {
-      const r = await API.get("api/rev");
+      const desde = Date.now(), r = await API.get("api/rev");
+      if (r && usaPend("novas", r.novas, desde)) pintaAgora(); // 1.215.0: a conferência sozinha achou uma, ou outro aparelho leu
+      if (r) poeNotas(r.notas, desde); // outro aparelho leu, lançou ou dispensou uma nota
       if (r && "correria_uso" in r) { // o CorrerIA leu algo (uma leitura não muda a rev): a linha de Integrações diz quando
         S.correriaUso = r.correria_uso || null;
         const el = $('#view [data-slot="correria-uso"]');
@@ -10701,8 +11005,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const st = {
       passo: "inicio", url: String(opts.url || "").trim(), chave: "", modelo: "", ocupado: "", erro: "", info: "",
       chrome: { disponivel: false, ligado: false, pronto: false, tela: "" },
-      gerencia: { ligado: false, contas: [], categorias: [] },
-      pendentes: [],
+      gerencia: { ligado: false, contas: [], categorias: [] }, estadoOk: false,
+      soGasto: false, // 1.215.0: uma nota que já entrou aqui e cujo gasto não entrou no GerencIA: só o passo do gasto
       ger: { ativo: false, descricao: "", valor: "", conta: "", categoria: "", cartao: false, parcelas: 1 },
       iaOn: aiOn(), comodos: D.rooms.map((r) => ({ id: r.id, name: r.name })),
       nota: null, itens: [], room: opts.room || (D.rooms[0] ? D.rooms[0].id : ""),
@@ -10721,11 +11025,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     };
     const voltarInicio = () => {
       pararQr(); pararChrome();
-      st.passo = "inicio"; st.erro = ""; st.info = ""; st.ocupado = "";
+      st.passo = "inicio"; st.erro = ""; st.info = ""; st.ocupado = ""; st.soGasto = false;
       pintar();
     };
     const voltarPasso = () => {
-      if (st.passo === "financeiro") {
+      if (st.passo === "financeiro" && !st.soGasto) {
         st.passo = "revisar"; st.erro = ""; st.info = ""; st.ocupado = "";
         pintar();
         return;
@@ -10739,7 +11043,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       cls: "modal nfce-modal larga", label: "Nota fiscal (NF-e / NFC-e)",
       html: `<div class="dlg"><div class="dlg-h"><button type="button" class="btn ghost icon nfce-voltar-h" data-nfce="voltar-passo" aria-label="Voltar" title="Voltar" hidden>${ic("back")}</button><h2>${dlgT("receipt", "Nota fiscal (NF-e / NFC-e)")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b nfce-corpo"></div></div>`,
-      onClose: () => { pararQr(); pararChrome(); },
+      onClose: () => { pararQr(); pararChrome(); notasJanela = null; },
       over: () => st.passo !== "inicio",
       backOver: () => voltarPasso(),
     });
@@ -10766,7 +11070,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const rxCat = (n.modelo || st.modelo) === "55" ? /casa|moradia|compras|eletr|util/i : /supermercado|mercado|alimenta/i;
       const catPad = (cats.find((c) => rxCat.test(c.nome)) || cats[0] || {}).id || "";
       st.ger = {
-        ativo: !!(g.ligado && !n.lancado_gerencia && Number(n.total) > 0),
+        ativo: !!(g.ligado && (st.soGasto || (!n.lancado_gerencia && Number(n.total) > 0))),
         descricao: n.emitente || "Compra",
         valor: Number(n.total) > 0 ? Number(n.total).toFixed(2).replace(".", ",") : "",
         conta: contaPad,
@@ -10777,19 +11081,20 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     };
     const carregarEstado = async () => {
       try {
-        const d = await API.get("api/nfce/estado");
+        const desde = Date.now(), d = await API.get("api/nfce/estado");
         st.chrome = d.chrome || st.chrome;
         if (d.gerencia && typeof d.gerencia === "object") {
           st.gerencia = d.gerencia;
           if (st.nota) iniciarGerForm();
         }
-        if (Array.isArray(d.pendentes)) st.pendentes = d.pendentes;
+        poeNotas(d.pendentes, desde);
         st.iaOn = !!d.ia_on;
         if (Array.isArray(d.comodos) && d.comodos.length) {
           st.comodos = d.comodos;
           if (!st.room || !st.comodos.some((c) => c.id === st.room)) st.room = st.comodos[0].id;
         }
       } catch (_) {}
+      st.estadoOk = true;
       pintar();
     };
 
@@ -10826,19 +11131,20 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       pintar();
     };
 
-    const abrirNoChrome = async (raw) => {
+    // guardada: uma das Pendentes de lançamento, que já está no servidor
+    const abrirNoChrome = async (raw, guardada = false) => {
       const txt = String(raw != null ? raw : st.url || "").trim();
       st.url = txt; st.erro = ""; st.info = "";
       if (!txt) { st.erro = "Cole o link do QR Code ou a chave de 44 dígitos da nota."; pintar(); return; }
       pararQr();
-      st.ocupado = "Abrindo no Chrome virtual…"; pintar();
+      st.ocupado = guardada ? "Abrindo a nota…" : "Abrindo no Chrome virtual…"; pintar();
       try {
         const r = await API.post("api/nfce/abrir", { url: txt });
         st.ocupado = "";
         st.chave = r.chave || st.chave;
         st.modelo = r.modelo || st.modelo;
         if (r.em_cache && r.nota) {
-          aplicarNota(r.nota, "Nota carregada do backup salvo.");
+          aplicarNota(r.nota, guardada ? "" : "Nota carregada do backup salvo.");
           return;
         }
         st.chrome = { ...st.chrome, ...(r.chrome || {}), tela: r.tela || st.chrome.tela };
@@ -10901,8 +11207,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         ia_achado: !!it.ia_achado, cat: it.cat || "", ncm: it.ncm || "", foto: !!it.foto, dur: durDe(it.nome),
         destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (it.destino === "item" ? "item" : "consumivel"),
       }));
-      st.passo = "revisar"; st.erro = ""; st.ocupado = "";
-      st.info = infoExtra || (nota.ean_achados ? `${nota.ean_achados} ${nota.ean_achados === 1 ? "produto identificado" : "produtos identificados"} pelo código de barras.` : "");
+      st.soGasto = !!nota.falta_gasto;
+      st.passo = st.soGasto ? "financeiro" : "revisar"; st.erro = ""; st.ocupado = "";
+      st.info = st.soGasto ? "" : infoExtra || (nota.ean_achados ? `${nota.ean_achados} ${nota.ean_achados === 1 ? "produto identificado" : "produtos identificados"} pelo código de barras.` : "");
       iniciarGerForm();
       pintar();
     };
@@ -10913,6 +11220,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       try {
         const txt = await arq.text();
         const r = await API.post("api/nfce/ler", { conteudo: txt });
+        poeNotas(r.pendentes);
         aplicarNota(r.nota);
       } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui ler este arquivo."; pintar(); }
     };
@@ -10921,6 +11229,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       st.erro = ""; st.info = ""; st.ocupado = "Lendo a nota…"; pintar();
       try {
         const r = await API.post("api/nfce/ler", { url: st.url });
+        poeNotas(r.pendentes);
         aplicarNota(r.nota);
       } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui ler a nota aberta."; pintar(); }
     };
@@ -10963,20 +11272,65 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       pintar();
     };
 
+    // 1.215.0: o Quando repor de um item: o nome do botão, o Outro (também o de um consumível da casa que não é um dos prontos) e o
+    // número escrito vezes a unidade (fora de 1 dia a 10 anos, nada)
+    const durNome = (it) => (durNum(it.dur) ? `Em ${durText(it.dur)}` : "Quando repor");
+    const durRotulo = (it) => `Quando repor ${it.nome}${durNum(it.dur) ? `: em ${durText(it.dur)}` : ""}`;
+    const durLivre = (it) => !!it.durOutro || (!!durNum(it.dur) && !DURS.some(([k]) => k === durNum(it.dur)));
+    const durConta = (it) => { it.dur = durNum((+it.durN || 0) * (+it.durU || 30)); };
+    // um número fora da faixa não passa em silêncio: a linha abre no campo dele, com a faixa
+    const durErrada = () => {
+      const idx = st.itens.findIndex((i) => i.ok && i.nome.trim() && i.destino === "consumivel" && !i.ignorado && i.durOutro && String(i.durN || "") && !i.dur);
+      if (idx < 0) return false;
+      st.durAberto = idx; pintar();
+      const c = $(`[data-nfce-durn="${idx}"]`, corpo);
+      $(".err", c.closest(".sub-box")).hidden = false;
+      recusar(c);
+      return true;
+    };
+
     const prosseguirFinanceiro = () => {
       const sel = st.itens.filter((i) => i.ok && i.nome.trim());
       if (!sel.length) { st.erro = "Marque pelo menos um item para continuar."; pintar(); return; }
       const temItem = sel.some((i) => i.destino === "item");
       if (temItem && !st.room) { st.erro = "Escolha o cômodo para os itens da casa."; pintar(); return; }
-      st.erro = ""; st.info = ""; st.passo = "financeiro";
+      st.erro = "";
+      if (durErrada()) return;
+      st.info = ""; st.passo = "financeiro";
+      pintar();
+    };
+
+    const gastoCorpo = (valor) => ({
+      ativo: true,
+      descricao: String(st.ger.descricao || (st.nota && st.nota.emitente) || "Compra").trim(),
+      valor,
+      conta: st.ger.conta || "",
+      categoria: st.ger.categoria || "",
+      cartao: !!st.ger.cartao,
+      parcelas: st.ger.cartao ? Math.max(1, Number(st.ger.parcelas) || 1) : 1,
+    });
+    // 1.215.0: os itens já entraram e o gasto não: só ele, de novo
+    const lancarGasto = async () => {
+      const valor = parseValorGer(st.ger.valor);
+      if (valor <= 0) { st.erro = "Informe o valor da compra para lançar no GerencIA."; pintar(); return; }
+      st.erro = ""; st.ocupado = "Lançando no GerencIA…"; pintar();
+      try {
+        const r = await API.post("api/nfce/gasto", { chave: st.nota.chave || st.chave, gerencia: gastoCorpo(valor) });
+        poeNotas(r.pendentes);
+        if (r.gerencia_ok) { st.resultado = r; st.passo = "feito"; toast("Gasto lançado no GerencIA"); }
+        else st.erro = `O gasto não entrou no GerencIA: ${r.gerencia_erro}`;
+      } catch (e) { st.erro = e.message || "Não consegui lançar o gasto."; }
+      st.ocupado = "";
       pintar();
     };
 
     const salvar = async () => {
+      if (st.soGasto) { lancarGasto(); return; }
       const sel = st.itens.filter((i) => i.ok && i.nome.trim());
       if (!sel.length) { st.erro = "Marque pelo menos um item para adicionar."; pintar(); return; }
       const temItem = sel.some((i) => i.destino === "item");
       if (temItem && !st.room) { st.erro = "Escolha o cômodo para os itens da casa."; pintar(); return; }
+      if (durErrada()) return;
       const gerAtivo = !!(st.gerencia.ligado && st.ger.ativo);
       const valGer = gerAtivo ? parseValorGer(st.ger.valor) : 0;
       if (gerAtivo && valGer <= 0) { st.erro = "Informe o valor da compra para lançar no GerencIA (ou desligue o lançamento)."; pintar(); return; }
@@ -10995,20 +11349,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           room: st.room,
           itens: sel.map((i, k) => ({ nome: i.nome.trim(), qtd: i.qtd, un: i.un, valor: i.valor, destino: i.destino, ean: i.ean, cat: i.cat,
             ...(i.destino === "consumivel" && i.dur ? { dur: i.dur } : {}), ...(fotos[k] ? { foto: fotos[k] } : {}) })),
-          gerencia: gerAtivo ? {
-            ativo: true,
-            descricao: String(st.ger.descricao || (st.nota && st.nota.emitente) || "Compra").trim(),
-            valor: valGer,
-            conta: st.ger.conta || "",
-            categoria: st.ger.categoria || "",
-            cartao: !!st.ger.cartao,
-            parcelas: st.ger.cartao ? Math.max(1, Number(st.ger.parcelas) || 1) : 1,
-          } : null,
+          gerencia: gerAtivo ? gastoCorpo(valGer) : null,
         });
         setRev(r.rev);
         if (Array.isArray(r.rooms)) S.rooms = r.rooms;
         if (Array.isArray(r.items)) r.items.forEach((it) => { S.items.push(it); if (JANELA) janelaAdicionou(it.name, it.id); });
-        if (Array.isArray(r.pendentes)) st.pendentes = r.pendentes;
+        poeNotas(r.pendentes);
         derive(); refreshAll();
         st.ocupado = ""; st.resultado = r; st.passo = "feito";
         const msg = [];
@@ -11076,6 +11422,29 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (li) li.scrollIntoView({ block: "nearest" });
       toast(`Voltou a controlar: ${it.nome}`);
     }
+    // as Pendentes de lançamento, no começo; quando mudam, só elas são redesenhadas (o campo do link fica como está) e o grupo
+    // aberto continua aberto
+    const pendHtml = () => {
+      const ns = notasLancar();
+      return ns.length ? `<details class="aviso-det nfce-pend">
+            <summary>${ic("alert", "sm")}<span class="av-t">Pendentes de lançamento</span><span class="av-n">${plural(ns.length, "nota", "notas")}</span><svg class="av-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <ul class="nfce-pend-l">${ns.map((p) => `<li class="nfce-pend-i">
+              <button type="button" class="nfce-pend-go" data-nfce="abrir-pend" data-v="${esc(p.chave)}"${st.ocupado ? " disabled" : ""}>
+                <span class="nfce-pend-t"><b>${esc(p.emitente)}</b><small>${[p.data, notaQtd(p), p.falta_gasto && "falta o gasto no GerencIA"].filter(Boolean).map(esc).join(" · ")}</small></span>
+                <strong class="nfce-pend-v">${esc(money(p.total))}</strong>
+              </button>
+              <button type="button" class="btn ghost icon nfce-pend-x" data-nfce="disp-pend" data-v="${esc(p.chave)}" tabindex="-1" aria-label="Dispensar ${esc(p.emitente)}" title="Dispensar">${ic("close", "sm")}</button>
+            </li>`).join("")}</ul>
+          </details>` : "";
+    };
+    notasJanela = () => {
+      if (st.passo !== "inicio") return;
+      const velho = $(".nfce-pend", corpo), aberto = !!velho && velho.open;
+      if (velho) velho.remove();
+      corpo.insertAdjacentHTML("beforeend", pendHtml());
+      const novo = $(".nfce-pend", corpo);
+      if (novo) novo.open = aberto;
+    };
     function pintar() {
       const errH = st.erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>${esc(st.erro)}</span></div>` : "";
       const infoH = st.info ? `<div class="nfce-alert ok">${ic("check", "sm")}<span>${esc(st.info)}</span></div>` : "";
@@ -11147,16 +11516,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           </div>
           ${podeChrome ? "" : `<p class="nfce-help">Para abrir a nota direto aqui, ligue o <b>CorrerIA</b> em Configurações › Integrações e o <b>Chrome virtual</b> no CorrerIA.</p>`}
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
-          ${st.pendentes.length ? `<details class="aviso-det nfce-pend">
-            <summary>${ic("alert", "sm")}<span class="av-t">Pendentes de lançamento</span><span class="av-n">${st.pendentes.length} ${st.pendentes.length === 1 ? "nota" : "notas"}</span><svg class="av-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-            <ul class="nfce-pend-l">${st.pendentes.map((p) => `<li class="nfce-pend-i">
-              <button type="button" class="nfce-pend-go" data-nfce="abrir-pend" data-v="${esc(p.chave)}"${st.ocupado ? " disabled" : ""}>
-                <span class="nfce-pend-t"><b>${esc(p.emitente)}</b><small>${[p.data, `${p.qtd_itens} ${p.qtd_itens === 1 ? "item" : "itens"}`].filter(Boolean).map(esc).join(" · ")}</small></span>
-                <strong class="nfce-pend-v">${esc(money(p.total))}</strong>
-              </button>
-              <button type="button" class="btn ghost icon nfce-pend-x" data-nfce="disp-pend" data-v="${esc(p.chave)}" aria-label="Dispensar ${esc(p.emitente)}" title="Dispensar">${ic("close", "sm")}</button>
-            </li>`).join("")}</ul>
-          </details>` : ""}`;
+          ${pendHtml()}`;
         iconesCampos(corpo);
         if (st.qrAtivo && st.qrStream) {
           const vid = $("#nfce-qr-vid", entry.dlg);
@@ -11175,6 +11535,16 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const g0 = $(".nfce-ign-grupo", corpo);  // 1.214.0: o Ignorados como a pessoa deixou
         if (g0) st.ignAberto = !g0.classList.contains("shut");
         const nIgn = st.itens.filter((i) => i.ignorado).length;
+        // 1.215.0 (o dono: "todos esses casos deve ter uma opção 'Outros'"): o Quando repor era uma caixa de seleção; o botão, no
+        // mesmo lugar, abre as escolhas embaixo da linha (uma de cada vez), com o Outro no fim: o número e a unidade
+        const durOps = (it, idx) => {
+          const outro = durLivre(it), [n, un] = outro && it.durOutro ? [it.durN, it.durU] : durPartes(it.dur);
+          const bt = (a, v, on, icone, t) => `<button type="button" class="chip" data-nfce="${a}" data-v="${idx}" data-d="${v}" aria-pressed="${on}">${icTxt(icone, t)}</button>`;
+          return `<div class="nfce-dur-ops"><div class="chips colunas" role="group" aria-label="${esc(`Quando repor ${it.nome}`)}">${bt("dur-pronta", "", !outro && !it.dur, "close", "Sem duração")}${DURS.map(([d, t]) => bt("dur-pronta", d, !outro && Number(it.dur) === d, "calendar", t)).join("")}${bt("dur-pronta", "outro", outro, "edit", "Outro")}</div>
+            ${outro ? `<div class="sub-box dur-outra"><div class="vp-outro"><span aria-hidden="true">Em</span><input type="text" class="input" inputmode="numeric" maxlength="4" autocomplete="off" enterkeyhint="done" data-nfce-durn="${idx}" value="${esc(n)}" placeholder="Ex.: 45" aria-label="Em quanto tempo repor"></div>
+              <div class="chips colunas" role="group" aria-label="Unidade">${[[1, "dias"], [7, "semanas"], [30, "meses"], [365, "anos"]].map(([k, t]) => bt("dur-un", k, k === +un, "calendar", t)).join("")}</div>
+              <p class="err" role="alert" hidden>De 1 dia a 10 anos.</p></div>` : ""}</div>`;
+        };
         const linhaNf = (it, idx) => `<li class="nfce-li${it.ok ? "" : " off"}${consOn() && itensOn() ? " tres" : ""}" data-nfce-li="${idx}">
             <label class="nfce-ck"><input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? " checked" : ""} aria-label="Selecionar ${esc(it.nome)}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></label>
             <input type="text" class="input nfce-nome" data-nfce-nome="${idx}" value="${esc(it.nome)}" aria-label="Nome do item">
@@ -11187,7 +11557,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
                 return `<button type="button" class="nfce-dest${on ? " on" : ""}" data-nfce="${d === "ignorar" ? "ignorar" : "dest"}" data-v="${idx}" data-d="${d}" aria-pressed="${on}">${ic(i2, "sm")}${t}</button>`; }).join("")}</span>
             <div class="nfce-sub"><span class="nfce-info">${it.foto && it.ean ? `<img class="nfce-foto" src="api/nfce/foto?ean=${esc(it.ean)}" alt="" width="40" height="40" loading="lazy" decoding="async">` : ""}
             <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">EAN ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · EAN ${esc(it.ean)}` : ""}</small></span>
-            ${it.destino === "consumivel" && consOn() && !it.ignorado ? `<select class="select nfce-dur" data-nfce-dur="${idx}" aria-label="${esc(`Quando repor ${it.nome}`)}"><option value="">Quando repor</option>${DURS.map(([d, t]) => `<option value="${d}"${Number(it.dur) === d ? " selected" : ""}>Em ${esc(t)}</option>`).join("")}</select>` : ""}</div>
+            ${it.destino === "consumivel" && consOn() && !it.ignorado ? `<button type="button" class="btn nfce-dur" data-nfce="dur" data-v="${idx}" aria-expanded="${st.durAberto === idx}" aria-label="${esc(durRotulo(it))}">${ic("clock", "sm")}<span>${esc(durNome(it))}</span>${ic("chev", "sm seta")}</button>` : ""}</div>
+            ${st.durAberto === idx && it.destino === "consumivel" && consOn() && !it.ignorado ? durOps(it, idx) : ""}
           </li>`;
         const temPendente = st.itens.some((i) => !i.ean_achado && !i.ia_achado);
         const podeIdentificar = temPendente && (st.iaOn || st.itens.some((i) => i.ean && !i.ean_achado));
@@ -11265,17 +11636,20 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         // grade ao lado do Outro (o nome vem do aria-label: o Outro já diz o que é), com o «18x de R$ …» logo embaixo
         const parcCampo = parcOutro ? `<div class="nfce-parc-n"><input id="nfce-ger-parc-n" class="input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" aria-label="Quantas parcelas" value="${esc(String(Number(g.parcelas) || 1))}">
           <small class="muted" id="nfce-ger-parc-v" aria-live="polite">${esc(parcTxt(Number(g.parcelas) || 1))}</small></div>` : "";
-        const txtConfirmar = g.ativo ? "Adicionar e lançar no GerencIA" : "Adicionar só no InventarIA";
+        const txtConfirmar = st.soGasto ? "Lançar no GerencIA" : g.ativo ? "Adicionar e lançar no GerencIA" : "Adicionar só no InventarIA";
         corpo.innerHTML = `${errH}${infoH}
+          ${st.soGasto ? `<div class="nfce-alert">${ic("alert", "sm")}<span>Os itens desta nota já entraram no InventarIA. Falta o gasto no GerencIA.</span></div>` : ""}
           <div class="nfce-resumo">
-            <div><b>${esc(n.emitente)}</b><small>${[n.data, partesSel.join(" e ")].filter(Boolean).map(esc).join(" · ")}</small></div>
+            <div><b>${esc(n.emitente)}</b><small>${[n.data, st.soGasto ? plural(st.itens.length, "item", "itens") : partesSel.join(" e ")].filter(Boolean).map(esc).join(" · ")}</small></div>
             <strong class="nfce-tot">${esc(money(n.total))}</strong>
           </div>
           <div class="nfce-ger${g.ativo ? " on" : ""}">
             <label class="nfce-ger-h" for="nfce-ger-on">
               <span class="nfce-ger-t">${ic("wallet", "sm")}<b>Lançar gasto no GerencIA</b>${jaLanc ? `<span class="nfce-tag ean">Já lançado</span>` : pagNota ? `<span class="nfce-ger-sub">${esc(pagNota)}</span>` : ""}</span>
-              <span class="switch"><input type="checkbox" role="switch" switch id="nfce-ger-on"${g.ativo ? " checked" : ""}><span class="track" aria-hidden="true"></span></span>
+              <span class="switch"${st.soGasto ? " hidden" : ""}><input type="checkbox" role="switch" switch id="nfce-ger-on"${g.ativo ? " checked" : ""}><span class="track" aria-hidden="true"></span></span>
             </label>
+            ${st.soGasto && !g.ativo ? (st.estadoOk ? `<p class="nfce-help">O GerencIA não respondeu. Veja se ele e o CorrerIA estão ligados e abra a nota de novo.</p>`
+              : `<p class="nfce-busy"><span class="spin"></span>Buscando as contas do GerencIA…</p>`) : ""}
             ${jaLanc && !g.ativo ? `<p class="nfce-help">Esta nota já foi lançada no GerencIA (${esc(jaLanc)}). Ligue acima só se quiser lançar de novo.</p>` : ""}
             ${g.ativo ? `<div class="nfce-ger-body">
               <div class="nfce-ger-row">
@@ -11294,8 +11668,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           </div>
           ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
           <div class="nfce-pe">
-            <button type="button" class="btn" data-nfce="voltar-passo"${st.ocupado ? " disabled" : ""}>${ic("back", "sm")}Voltar aos itens</button>
-            <button type="button" class="btn primary" data-nfce="salvar"${st.ocupado ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || txtConfirmar)}</button>
+            ${st.soGasto ? `<button type="button" class="btn" data-nfce="disp-gasto"${st.ocupado ? " disabled" : ""}>${ic("close", "sm")}Dispensar</button>`
+              : `<button type="button" class="btn" data-nfce="voltar-passo"${st.ocupado ? " disabled" : ""}>${ic("back", "sm")}Voltar aos itens</button>`}
+            <button type="button" class="btn primary" data-nfce="salvar"${st.ocupado || (st.soGasto && !g.ativo) ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || txtConfirmar)}</button>
           </div>`;
         iconesCampos(corpo);
         dobrarCampos(entry.dlg);  // 1.204.0: a Conta, a Categoria e as Parcelas fecham pelo título
@@ -11307,9 +11682,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const nomeCom = (st.comodos.find((c) => c.id === st.room) || {}).name || "";
         if (r.consumiveis) partes.push(`${r.consumiveis} ${r.consumiveis === 1 ? "consumível" : "consumíveis"}`);
         if (r.itens) partes.push(`${r.itens} ${r.itens === 1 ? "item" : "itens"}${nomeCom ? ` em ${nomeCom}` : ""}`);
-        corpo.innerHTML = `<div class="nfce-alert ok">${ic("check", "sm")}<span>Adicionados no InventarIA: <b>${esc(partes.join(" e "))}</b>.</span></div>
+        corpo.innerHTML = `${partes.length ? `<div class="nfce-alert ok">${ic("check", "sm")}<span>Adicionados no InventarIA: <b>${esc(partes.join(" e "))}</b>.</span></div>` : ""}
           ${r.gerencia_ok ? `<div class="nfce-alert ok">${ic("wallet", "sm")}<span>Gasto lançado no GerencIA: <b>${esc(r.gerencia_resumo || "Lançado")}</b>.</span></div>` : ""}
-          ${r.gerencia_erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>Itens salvos no InventarIA, mas o gasto não foi lançado no GerencIA: ${esc(r.gerencia_erro)}</span></div>` : ""}
+          ${r.gerencia_erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>Itens salvos no InventarIA, mas o gasto não foi lançado no GerencIA: ${esc(r.gerencia_erro)}${
+            notasLancar().some((p) => p.falta_gasto && p.chave === st.nota.chave) ? " A nota continua em Pendentes de lançamento." : ""}</span></div>` : ""}
           <div class="nfce-pe">
             <button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outro cupom</button>
             <button type="button" class="btn primary" data-nfce="fechar">${ic("check", "sm")}Concluir</button>
@@ -11323,12 +11699,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const a = b.dataset.nfce;
       if (a === "fechar") { requestClose(entry, { force: true }); return; }
       if (a === "ir-chrome") { abrirNoChrome(($("#nfce-url", entry.dlg) || {}).value); return; }
-      if (a === "abrir-pend") { abrirNoChrome(b.dataset.v); return; }
-      if (a === "disp-pend") {
-        const ch = b.dataset.v || "";
-        if (ch) API.post("api/nfce/dispensar", { chave: ch }).then((r) => { if (Array.isArray(r.pendentes)) st.pendentes = r.pendentes; pintar(); }).catch(() => {});
-        return;
-      }
+      if (a === "abrir-pend") { abrirNoChrome(b.dataset.v, true); return; }
+      if (a === "disp-pend") { dispensarNota(b.dataset.v); return; }
+      if (a === "disp-gasto") { const ch = st.nota.chave || st.chave; finalizeThen(entry, () => dispensarNota(ch)); return; }
       if (a === "qr") { iniciarQr(); return; }
       if (a === "qr-parar") { pararQr(); pintar(); return; }
       if (a === "ler-chrome") { lerChrome(); return; }
@@ -11351,6 +11724,18 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         it.destino = b.dataset.d === "item" ? "item" : "consumivel";
         if (it.ignorado) { nfceControlar(idx); return; }  // 1.214.0: o botão que põe também tira
         pintarParado(`[data-nfce-li="${idx}"]`);
+        return;
+      }
+      if (a === "dur" || a === "dur-pronta" || a === "dur-un") {  // 1.215.0: o Quando repor
+        const idx = Number(b.dataset.v), it = st.itens[idx], d = b.dataset.d;
+        if (!it) return;
+        let foco = ".nfce-dur";
+        if (a === "dur") st.durAberto = st.durAberto === idx ? -1 : idx;
+        else if (a === "dur-un") { if (!it.durOutro) { it.durOutro = true; it.durN = durPartes(it.dur)[0]; } it.durU = Number(d); durConta(it); foco = `[data-nfce="dur-un"][data-d="${d}"]`; }
+        else if (d === "outro") { if (!it.durOutro) { [it.durN, it.durU] = durPartes(it.dur); it.durOutro = true; } foco = "[data-nfce-durn]"; }
+        else { it.dur = Number(d) || 0; it.durOutro = false; st.durAberto = -1; }
+        pintarParado(`[data-nfce-li="${idx}"]`);
+        $(`[data-nfce-li="${idx}"] ${foco}`, corpo)?.focus({ preventScroll: true });
         return;
       }
       if (a === "ignorar") { nfceIgnorarItem(Number(b.dataset.v)); return; }
@@ -11385,12 +11770,24 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         return;
       }
       if (e.target.dataset.nfceNome != null) { const it = st.itens[Number(e.target.dataset.nfceNome)]; if (it) it.nome = e.target.value; }
+      if (e.target.dataset.nfceDurn != null) {  // 1.215.0: o número do Outro, sem redesenhar (o cursor fica no campo)
+        const t = e.target, it = st.itens[Number(t.dataset.nfceDurn)], b = $(".nfce-dur", t.closest(".nfce-li"));
+        if (/\D/.test(t.value)) t.value = t.value.replace(/\D+/g, "");
+        if (!it) return;
+        if (!it.durOutro) { it.durOutro = true; it.durU = durPartes(it.dur)[1]; }
+        it.durN = t.value; durConta(it);
+        $("span", b).textContent = durNome(it); b.setAttribute("aria-label", durRotulo(it));
+        $(".err", t.closest(".sub-box")).hidden = true;
+      }
     });
     entry.dlg.addEventListener("change", (e) => {
       if (e.target.id === "nfce-arq") { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) lerArquivo(f); return; }
       if (e.target.id === "nfce-ger-on") { st.ger.ativo = e.target.checked; pintar(); return; }
       if (e.target.dataset.nfceChk != null) { const it = st.itens[Number(e.target.dataset.nfceChk)]; if (it) { it.ok = e.target.checked; pintar(); } }
-      if (e.target.dataset.nfceDur != null) { const it = st.itens[Number(e.target.dataset.nfceDur)]; if (it) it.dur = Number(e.target.value) || 0; }
+      if (e.target.dataset.nfceDurn != null) {  // 1.215.0: fora da faixa, diz qual é
+        const it = st.itens[Number(e.target.dataset.nfceDurn)];
+        if (it && e.target.value && !it.dur) { $(".err", e.target.closest(".sub-box")).hidden = false; e.target.setAttribute("aria-invalid", "true"); }
+      }
     });
     entry.dlg.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && e.target.id === "nfce-url") { e.preventDefault(); abrirNoChrome(e.target.value); }
@@ -11398,7 +11795,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
 
     pintar();
     carregarEstado();
-    if (st.url) abrirNoChrome(st.url);
+    if (opts.pend) abrirNoChrome(opts.pend, true);
+    else if (st.url) abrirNoChrome(st.url);
   }
 
   // 1.141.0: o Adicionar pelo CorrerIA (o contrato no AGENTS.md do CorrerIA). NOVOS_JANELA: cada tipo do correria.json
