@@ -1182,7 +1182,7 @@ function recusar(campo, win = window) {
     const q = dobra(SIDE_Q);
     let n = 0;
     for (const a of $$("#side .side-rooms a.side-room")) {
-      const ok = !q || (a.dataset.busca || "").includes(q);
+      const ok = !q || temTudo(a.dataset.busca || "", q);
       a.hidden = !ok;
       n += ok ? 1 : 0;
     }
@@ -2285,7 +2285,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const filtra = () => {
       const q = dobra(inp.value);
       let algum = false;
-      $$(".venda-esc > li", dlg).forEach((li) => { const v = !q || li.dataset.t.includes(q); li.hidden = !v; if (v) algum = true; });
+      $$(".venda-esc > li", dlg).forEach((li) => { const v = !q || temTudo(li.dataset.t, q); li.hidden = !v; if (v) algum = true; });
       nada.hidden = algum;
     };
     inp.addEventListener("input", filtra);
@@ -4516,6 +4516,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
      lista e filtra enquanto se escreve, sem acento nem maiúscula; o X limpa. BUSCA: o que está escrito em cada busca. */
   const BUSCA = {};
   const dobra = (t) => String(t == null ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  // 1.217.1: as palavras em qualquer ordem («chave casa» acha «Chave da casa»), como nos outros apps; txt e q já dobrados
+  const temTudo = (txt, q) => q.split(" ").every((p) => txt.includes(p));
   const temBusca = (k) => !!dobra(BUSCA[k]);
   /* 1.216.0 (a revisão final dos 8 apps; o PADROES.md, «Toda busca é igual»): um desenho só para a busca de toda tela e janela (a
      lupa dentro, só «Procurar» escrito e o X, com algo no campo) e uma frase só quando nada casa, com o Limpar embaixo. O X e o
@@ -4541,7 +4543,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         let algum = false;
         for (const sec of $$("#p-cats, #p-cats-cons")) {
           let n = 0;
-          for (const r of $$(".catrow", sec)) { const v = !q || dobra(r.textContent).includes(q); r.hidden = !v; n += v ? 1 : 0; }
+          for (const r of $$(".catrow", sec)) { const v = !q || temTudo(dobra(r.textContent), q); r.hidden = !v; n += v ? 1 : 0; }
           const nova = $(".nova-fim", sec);
           if (nova) nova.hidden = !!q;
           sec.hidden = !!q && !n;
@@ -4557,7 +4559,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       // 1.139.0: Mais › Cômodos, pelo nome e pelo código; procurando, a alça some (arrastar com a lista filtrada confunde)
       if (k === "comodos") {
         let algum = false;
-        for (const li of $$("#view .ilist.rooms > li")) { const v = !q || dobra(li.dataset.busca || "").includes(q); li.hidden = !v; if (v) algum = true; }
+        for (const li of $$("#view .ilist.rooms > li")) { const v = !q || temTudo(dobra(li.dataset.busca || ""), q); li.hidden = !v; if (v) algum = true; }
         const ul = $("#view .ilist.rooms");
         if (ul) ul.classList.toggle("buscando", !!q);
         const nada = $('#view [data-busca-nada="comodos"]');
@@ -4566,7 +4568,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       }
       if (k === "bens" || k === "cons" || k === "vendas" || k === "amados") {
         let algum = false;
-        for (const li of $$("#view .mscreen .ilist > li, #view .mscreen .vend-l > li")) { const v = !q || dobra(li.textContent).includes(q); li.hidden = !v; if (v) algum = true; }
+        for (const li of $$("#view .mscreen .ilist > li, #view .mscreen .vend-l > li")) { const v = !q || temTudo(dobra(li.textContent), q); li.hidden = !v; if (v) algum = true; }
         for (const z of $$("#view .mscreen .zone.dobra-z")) {
           const n = $$(".ilist > li:not([hidden])", z).length;
           z.hidden = !!q && !n;
@@ -4588,7 +4590,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         for (const sec of $$("#view #pp.pesq-tudo > section.panel")) {
           const lis = $$(".nlist > li[data-busca]", sec);
           let n = 0;
-          for (const li of lis) { const v = !q || dobra(li.dataset.busca || "").includes(q); li.hidden = !v; n += v ? 1 : 0; }
+          for (const li of lis) { const v = !q || temTudo(dobra(li.dataset.busca || ""), q); li.hidden = !v; n += v ? 1 : 0; }
           const out = $(".news-out", sec);
           if (out && q && $$(".nlist > li[data-busca]:not([hidden])", out).length) out.open = true;
           const carregando = !lis.length && /Carregando/.test(sec.textContent);
@@ -4602,7 +4604,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const alvos = k === "config" ? $$("#mp > section.panel, #mp > .more-panel > section.panel") : k === "mem" ? $$('#view [data-slot="memoria-ia"] .mem-lista > li') : [];
       let algum = false;
       for (const a of alvos) {
-        const v = !q || dobra(a.textContent).includes(q);
+        const v = !q || temTudo(dobra(a.textContent), q);
         a.hidden = !v;
         if (v) algum = true;
       }
@@ -6077,13 +6079,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // com os celulares que têm o sensor ligado e, de cada app, de quem, quando foi usado e se é acompanhado; sem app, o que fazer
   let appsDetAberto = false, appsInatAberto = false, appsDetBusca = "";
   // 1.67.0: Buscar app, pelo nome ou pelo pacote, sem acento; mostra só os que batem (e abre Inativos se um estiver lá)
-  const appBate = (a, q) => !q.trim() || norm(`${a.nome} ${a.pacote}`).includes(norm(q.trim()));
+  const appBate = (a, q) => !q.trim() || temTudo(norm(`${a.nome} ${a.pacote}`), norm(q.trim()));
   function filtraAppsDet() {
     const box = $('#view .apps-det');
     if (!box) return;
     const q = appsDetBusca;
     let n = 0;
-    for (const li of $$(".app-det", box)) { const ok = !q.trim() || norm(li.dataset.busca || "").includes(norm(q.trim())); li.hidden = !ok; n += ok ? 1 : 0; }
+    for (const li of $$(".app-det", box)) { const ok = !q.trim() || temTudo(norm(li.dataset.busca || ""), norm(q.trim())); li.hidden = !ok; n += ok ? 1 : 0; }
     const inat = $(".apps-inativos", box);
     if (inat) {
       const vis = $$(".app-det:not([hidden])", inat).length;
@@ -9193,7 +9195,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     return "Não consegui abrir o microfone. Tente de novo.";
   }
   async function loadVoice(fresh = false) {
-    try { S.voice = await API.get(`api/voice/status${fresh ? "?fresh=1" : ""}`); } catch (e) { S.voice = { ready: false, reason: e.message }; }
+    try { S.voice = await API.get(`api/voice/status${fresh ? "?fresh=1" : ""}`); } catch (e) { S.voice = { ready: false, fora: true, reason: e.message }; }
     renderTop();
     const slot = $('#view [data-slot="voice-panel"]'); // Integrações aberta antes da resposta: não fica em "Verificando…"
     if (slot) renderVoicePanel(slot);
@@ -9212,7 +9214,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           ${engines.map((e) => `<option value="${esc(e.id)}"${e.id === sel ? " selected" : ""}>${esc(e.name)}</option>`).join("")}
         </select></div></li>` : ""}
       <li class="oa-fim"><div class="oa"><button class="btn" data-act="voice-refresh">${ic("refresh")}Verificar de novo</button></div></li></ul>
-      ${v && !v.ready ? `<div class="steps-box"><b>Como configurar</b><ol class="steps">
+      ${v && !v.ready && !v.fora ? `<div class="steps-box"><b>Como configurar</b><ol class="steps">
         <li>Com o <a class="site" href="https://www.nabucasa.com/" target="_blank" rel="noopener noreferrer">Home Assistant Cloud</a>, a fala para texto já vem pronta.</li>
         <li>Sem ele, instale o app Whisper e aceite a integração que o Home Assistant oferecer. Ele é de graça e roda em casa.</li>
         <li>Volte aqui, toque em Verificar de novo e escolha o motor na lista.</li></ol></div>` : ""}`;

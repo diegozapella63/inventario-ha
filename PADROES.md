@@ -421,9 +421,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   aparelho. O que rola sem barra de propósito (as abas, a Tela cheia) continua sem ela.
 - **O texto de um botão nunca é cortado** (o dono, com o print do Lançamentos e do Recebimento: "os textos nunca devem
   cortar nos botões, em todos os apps, coloca no padrão"): com a letra maior do celular ou a tela estreita, o nome vai
-  primeiro para a linha de baixo, entre as palavras; se ainda não cabe, a letra da fileira diminui, até 80%; só então os
-  botões da fileira perdem o ícone, todos juntos, e a letra volta ao maior tamanho que cabe sem ele; por último, a palavra
-  quebra. Nunca «…» nem a letra comida pela borda.
+  primeiro para a linha de baixo, entre as palavras; se ainda não cabe, a letra da fileira diminui, até 80% e nunca a menos
+  de 12 px; só então os botões da fileira perdem o ícone, todos juntos, e a letra volta ao maior tamanho que cabe sem ele
+  (só aqui, para não partir uma palavra, ela passa dos 12 px); por último, a palavra quebra. Nunca «…» nem a letra comida pela borda.
   Encostar também é cortar: entre o nome e a borda ficam pelo menos 6 px de cada lado.
   **Todo botão com texto tem o ícone** (o dono: "Cadê os ícones no botão adicionar? Todo. Botões devem ter ícone"):
   nenhum CSS esconde o ícone de um botão por falta de lugar; só o `semcorte.js` tira, e só no fim. O `semcorte.js` (igual em todos) confere quando a tela muda e quando a largura muda.
@@ -516,7 +516,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   a lado; a marcada fica cheia na cor do app. Nunca a barra cinza com a escolhida em branco (essa é só das **Abas**). A grade estica até a borda do
   campo, sem vão no fim da linha (o dono: "deveriam ter as larguras padrões dos outros apps para ocupar a largura da
   tela"; "botões devem ocupar a largura inteira da tela."): a última escolha, quando sobra sozinha numa linha, ocupa a linha
-  toda. As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
+  toda (o `semcorte.js` faz isso em toda grade de escolhas, com qualquer número de colunas). As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
   participa… não fica com os botões na largura grande da tela?"); no computador, numa linha só quando cabem (veja
   **Numa linha quando cabem**).
 - **O Outro em toda escolha de tempo** (o dono, com O placar fecha e o Avisar de novo se não tomar do CronologIA: "todos
@@ -533,7 +533,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   em cima, e todos os botões de uma fileira têm a mesma letra, o mesmo ícone (17 a 18 px) e a mesma altura. Botão de
   escolha: 50 px, borda de 1,5 px, os cantos do app, 14 px peso 500, ícone de 17 px e 6 px entre o ícone e o texto. Quando
   não cabem, é o **O texto de um botão nunca é cortado** que resolve (quebra entre as palavras, a letra da fileira desce até
-  80%, a fileira toda perde os ícones e a letra volta ao que cabe), nunca um CSS que vira o botão em coluna.
+  80% ou 12 px, a fileira toda perde os ícones e a letra volta ao que cabe), nunca um CSS que vira o botão em coluna.
 - **Números sem as setas do navegador** (o dono, com as Parcelas da Nota fiscal do InventarIA: "campo de parcelas
   totalmente fora do padrão dos apps"): um campo de número (parcelas, dias, anos, pontos, pessoas) é o campo de texto do
   app com `inputmode="numeric"`, do mesmo tamanho dos outros (50 px, 16 px); o que não é número sai ao digitar, e o limite é
@@ -650,7 +650,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   mais cinza, isso vale para todos os apps"; "o padrão pode ser sempre procurar, não precisa ser procurar XXXXX"): todo
   campo de busca, de qualquer tela, da barra lateral e das janelas, tem o visual do **Procurar** das Configurações: o
   fundo cinza dos campos do app, a borda e os cantos deles, a lupa dentro à esquerda e o X no fim. Dentro do campo, só
-  «Procurar»; o nome para o leitor de tela (`aria-label`) pode dizer o quê («Procurar nos blocos»).
+  «Procurar»; o nome para o leitor de tela (`aria-label`) pode dizer o quê («Procurar nos blocos»). Ela acha as palavras em
+  qualquer ordem, sem acento nem maiúscula: «chave casa» acha «Chave da casa».
 - **Abrir tudo e Fechar tudo** (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO,
   no resolvia isso vale para dentro das listas, vale para o agora, o buscar"; nos Gráficos também; no CorrerIA, "quadros,
   rondas, gráficos, editar rondas, editar quadros"): na cor do app, sem caixa, com o ícone: **Fechar tudo** com algum
@@ -690,7 +691,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   backup"): **Salvar**, **Cancelar**, **Apagar**, **Desfazer**, **Fechar**; **Nova <coisa>** (o + no fim da lista);
   **Criar backup**, **Ver backups**, **Ver versões**, **Restaurar**, **Escolher arquivo**, **Baixar CSV**, **Baixar JSON**,
   **Baixar ZIP**, **Apagar tudo**; **Selecionar**, **Alterar**, **Todos**; **Descartar** (sair sem salvar); **Adicionar na memória** (o botão da Memória da
-  IA, com o +); **Adicionar mais** (mais arquivos na Conversa); **Adicionar e abrir outro**; **Abrir tudo** e **Fechar tudo**. Uma palavra nova que vale em mais de um app entra nesta lista.
+  IA, com o +); **Adicionar mais** (mais arquivos na Conversa); **Adicionar e abrir outro**; **Abrir tudo** e **Fechar tudo**; **Rotina** (o que se repete), **Começa** (o dia), **Repete** (Não,
+  Todo dia, Toda semana…) e **Observações** (o texto livre; num campo de uma linha só, **Observação**). Uma palavra nova que vale em mais de um app entra nesta lista.
 - **Vazio, espera e erro com as mesmas frases** (a revisão da primeira versão: cada app dizia de um jeito, e a IA respondia
   em inglês na tela):
   - Sem conexão: «Sem conexão com o Home Assistant. Tente de novo.» Onde a tela não carregou, a primeira frase e, embaixo, o
@@ -792,7 +794,8 @@ não tem o desenho) e o resto continua: a seta, o ≥, o acento; nunca um «?» 
   estreita (o celular, a Conversa na lateral do computador), só o ícone. Quem decide é a largura da barra (`@container`).
 - **Falar**: o microfone grava em PCM de 16 kHz (como o Assist) e a fala para texto do Home Assistant transcreve. O
   cartão: «Pronto para ouvir · Transcreve com …», a **Fala para texto** (com **Automático: nome**), **Verificar de novo**
-  e, sem fala para texto, **Como configurar**. A janela do Falar tem só o **Pronto** embaixo (o dono: "tirar o botão
+  e, sem fala para texto, **Como configurar** (só quando o Home Assistant respondeu que não tem; se ele não respondeu, por
+  exemplo reiniciando, o cartão diz «O Home Assistant não respondeu. Espere um pouco e tente de novo.», sem os passos). A janela do Falar tem só o **Pronto** embaixo (o dono: "tirar o botão
   cancelar dessa parte em todos os apps"): o X e o Voltar fecham. Ela é pequena (o dono: "a tela do falar pode ficar
   bem menor, para todos os apps"): no computador, até 440 px de largura, também quando é um passo da janela de
   adicionar (que é larga).

@@ -16,7 +16,7 @@ Carrega sozinha quando um arquivo desta área é aberto. O detalhe de cada uma e
    meio e os cartões que se repetem em duas colunas, em mosaico.
 3. O Voltar do celular fecha o que abriu por último (a janela, a Conversa, a seleção, a confirmação) antes de mudar de tela.
 4. Todo botão com texto tem o ícone. O texto nunca é cortado: primeiro quebra entre as palavras, depois a letra diminui
-   até 80%, só então a fileira perde os ícones. Nunca «…».
+   até 80% ou 12 px, só então a fileira perde os ícones. Nunca «…».
 5. Um botão cheio por cartão ou janela, o da ação principal: verde `#1a7f37`. Nova e Adicionar das telas: laranja
    `#c83c0a`. Apagar: contorno e texto vermelhos, com a lixeira. Os outros, com contorno.
 6. Botões lado a lado com o mesmo tamanho e alinhados. Escolhas em botões com a borda, a marcada cheia na cor do app;

@@ -186,8 +186,9 @@ log = logging.getLogger("inventario")
 
 class ApiError(Exception):
     """msg: a frase para a pessoa. tecnico (1.216.0): o texto do Home Assistant ou da IA como veio, em inglês e com
-    códigos, só para o Registro e o Uso da IA, nunca para a tela. demorou: passou do tempo de esperar a resposta."""
-    tecnico, demorou = "", False
+    códigos, só para o Registro e o Uso da IA, nunca para a tela. demorou: passou do tempo de esperar a resposta.
+    recusou: o Home Assistant respondeu que não (um pedido que ele não conhece), o que não é falta de resposta."""
+    tecnico, demorou, recusou = "", False, False
 
     def __init__(self, status: int, msg: str, **extra):
         super().__init__(msg)
@@ -5206,7 +5207,9 @@ def ha_ws(command: dict, timeout=10.0):
             msg = recv()
             if msg.get("id") == 1 and msg.get("type") == "result":
                 if not msg.get("success"):
-                    raise ApiError(502, ((msg.get("error") or {}).get("message")) or "O Home Assistant recusou o pedido.")
+                    e = ApiError(502, ((msg.get("error") or {}).get("message")) or "O Home Assistant recusou o pedido.")
+                    e.recusou = True
+                    raise e
                 return msg.get("result")
     finally:
         try:
@@ -5244,13 +5247,14 @@ def stt_language(engine: str, fallback: str) -> str:
 
 
 def voice_engine():
-    """{engine, language, name, assistant} da fala para texto a usar, ou None. Fica guardado por um minuto.
+    """{engine, language, name, assistant} da fala para texto a usar, ou None. Fica guardado por um minuto; sem a resposta do
+    Home Assistant (fora: ele está reiniciando), por 30 segundos.
     Sem escolha (o padrão), é a do assistente de voz preferido do Home Assistant; com escolha, a entidade stt escolhida."""
     now = time.time()
     if now - _voice_cache["at"] < 60:
         return _voice_cache["value"]
     sel = STORE.settings.get("voice_stt") or ""
-    pipe, engines = None, []
+    pipe, engines, mudo = None, [], False
     if AI_MOCK:
         pipe = {"engine": "stt.simulado", "language": "pt-BR", "assistant": "Assistente simulado"}
         engines = [{"id": "stt.outra", "name": "Outra fala (teste)"}, {"id": "stt.simulado", "name": "Fala simulada (teste)"}]
@@ -5263,10 +5267,12 @@ def voice_engine():
             if p:
                 pipe = {"engine": p["stt_engine"], "language": p.get("stt_language") or p.get("language") or "pt-BR", "assistant": p.get("name") or ""}
         except (ApiError, OSError, ValueError) as e:
+            mudo = not getattr(e, "recusou", False)
             log.info("assistentes de voz: %s", getattr(e, "msg", e))
         try:
             engines = stt_entities()
         except ApiError as e:
+            mudo = True  # um 502 do Supervisor não é um Home Assistant sem fala para texto
             log.info("fala para texto: %s", e.msg)
     names = {e["id"]: e["name"] for e in engines}
     missing = bool(sel and engines and sel not in names)
@@ -5279,7 +5285,8 @@ def voice_engine():
                  "name": names.get(pipe["engine"]) or STT_LEGACY.get(pipe["engine"]) or pipe["engine"]}
     elif engines:
         value = {"engine": engines[0]["id"], "language": stt_language(engines[0]["id"], "pt-BR"), "name": engines[0]["name"], "assistant": ""}
-    _voice_cache.update(at=now, value=value, engines=engines, missing=missing)
+    fora = mudo and not value
+    _voice_cache.update(at=now - 30 if fora else now, value=value, engines=engines, missing=missing, fora=fora)
     return value
 
 
@@ -5287,6 +5294,8 @@ def voice_status() -> dict:
     e = voice_engine()
     extra = {"engines": _voice_cache.get("engines") or [], "selected": STORE.settings.get("voice_stt") or "",
              "missing": bool(_voice_cache.get("missing"))}
+    if not e and _voice_cache.get("fora"):  # a tela não mostra o Como configurar, que não ajuda
+        return {"ready": False, "fora": True, "reason": HA_MUDO, **extra}
     if not e:
         return {"ready": False, "reason": VOICE_HOWTO, **extra}
     return {"ready": True, "engine": e["engine"], "language": e["language"], "name": e["name"], "assistant": e.get("assistant") or "", **extra}
@@ -5300,7 +5309,7 @@ def voice_text(pcm: bytes) -> dict:
         raise ApiError(413, "Fale até 2 minutos de cada vez.")
     e = voice_engine()
     if not e:
-        raise ApiError(409, VOICE_HOWTO)
+        raise ApiError(504, HA_MUDO) if _voice_cache.get("fora") else ApiError(409, VOICE_HOWTO)
     if AI_MOCK:
         time.sleep(0.6)
         return {"text": MOCK_SPEECH, "engine": e["engine"], "name": e["name"]}

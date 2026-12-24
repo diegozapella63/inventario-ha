@@ -88,7 +88,7 @@ async def body(r, p):
         T.appsDetBusca = 'App Exemplo 3'; monta(); res.push(document.querySelector('#view .apps-inativos').open, sl().includes('Com o sensor'));
         T.appsDetBusca = 'App Exemplo 1'; monta(); res.push(document.querySelector('#view .apps-inativos').hidden);
         T.appsDetBusca = 'zzz'; monta(); res.push(!document.querySelector('#view [data-apps-nada]').hidden);
-        T.appsDetBusca = 'App Exemplo 4'; T.filtraAppsDet(); res.push(document.querySelector('#view .apps-inativos').open);
+        T.appsDetBusca = '4 exemplo'; T.filtraAppsDet(); res.push(document.querySelector('#view .apps-inativos').open);
         T.appsDetBusca = 'zzz'; T.filtraAppsDet(); res.push(document.querySelector('#view .apps-inativos').hidden, !document.querySelector('#view [data-apps-nada]').hidden);
         T.appsDetBusca = ''; T.filtraAppsDet(); monta();
         res.push(sl().includes('pela IA'), sl().includes('novo'), sl().includes('a IA deixou de fora'));
@@ -97,7 +97,7 @@ async def body(r, p):
         T.appsDetAberto = false; T.appsInatAberto = false;
         document.querySelectorAll('#view [data-slot="apps-det"]').forEach((x) => x.remove()); T.filtraAppsDet();
         return res"""), [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True],
-         "appsDetHtml: procurando, sem apps, sem sensor, sem a IA, a busca nos inativos, nada, os estados e o abrir")
+         "appsDetHtml: procurando, sem apps, sem sensor, sem a IA, a busca nos inativos (1.217.1: em qualquer ordem), nada, os estados e o abrir")
     r.eq(await js("""const res = []; T.newsOv = { apps: { lista: APPS, sensores: 1 } }; monta();
         const a = APPS[0];
         T.openAppName(a); await dorme(80); await clica('[data-ok]', 400); res.push(!topo());

@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.217.1
+
+- **Falar**: quando o Home Assistant não responde, como ao reiniciar, o cartão diz isso e volta sozinho. Antes, dizia que a casa não tinha fala para texto e mostrava os passos para instalar.
+- **Procurar**: acha as palavras em qualquer ordem também em **Cômodos**, **Categorias**, **Pesquisas da IA**, **Apps detectados** e na barra do lado, como o **Buscar** já fazia. «visitas quarto» acha **Quarto de visitas**.
+- **Botões de escolha**: a última, quando sobra sozinha numa linha, ocupa a linha toda. No celular estreito, a letra dos botões com ícone não fica mais miúda.
+
 ## 1.217.0
 
 - **Dados**: **Importar**, **Versões anteriores**, **Ver backups** e **Começar do zero** aparecem só para quem administra o Home Assistant. Exportar e criar backup continuam para todos.

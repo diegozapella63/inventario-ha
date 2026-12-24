@@ -127,7 +127,8 @@ async def body(r, p):
         const sl = document.createElement('div');
         T.S.voice = { ready: true, engine: 'stt.exemplo', missing: true, engines: [{ id: 'stt.exemplo', name: 'Exemplo' }], selected: '' };
         T.aiCache = { at: Date.now() + 1e9, data: { ready: false } }; T.renderVoicePanel(sl); res.push(sl.textContent.includes('O escolhido não foi encontrado'), sl.textContent.includes('vírgulas'), sl.querySelector('option').textContent);
-        T.S.voice = { ready: false, reason: 'Sem fala Exemplo' }; T.renderVoicePanel(sl); res.push(sl.textContent.includes('Sem fala Exemplo'));
+        T.S.voice = { ready: false, reason: 'Sem fala Exemplo' }; T.renderVoicePanel(sl); res.push(sl.textContent.includes('Sem fala Exemplo') && !!sl.querySelector('.steps-box'));
+        T.S.voice = { ready: false, fora: true, reason: 'Sem resposta Exemplo' }; T.renderVoicePanel(sl); res.push(sl.textContent.includes('Sem resposta Exemplo') && !sl.querySelector('.steps-box'));
         T.S.voice = null; T.renderVoicePanel(sl); res.push(sl.textContent.includes('Verificando'));
         T.aiCache = { at: Date.now() + 1e9, data: { ready: true, entities: [] } };
         const S = (t) => T.splitSpoken(t).map((x) => x.name + (x.value ? '=' + x.value : '') + (x.details ? '[' + x.details + ']' : '')).join(' | ');
@@ -135,7 +136,7 @@ async def body(r, p):
         return res"""),
          ["O microfone está bloqueado par", "Não achei um microfone neste a", "Não achei um microfone neste a", "O microfone está sendo usado p",
           "Não consegui abrir o microfone", "Não consegui abrir o microfone", "Não consegui abrir o microfone", "NoApi", False, True, True,
-          "Automático: stt.exemplo", True, True, "", "Cafeteira=499 | Azul | Sofá 2.499,90 | Tapete=3000 | Duas luminárias", "Mesa | Sem valor nenhum"],
+          "Automático: stt.exemplo", True, True, True, "", "Cafeteira=499 | Azul | Sofá 2.499,90 | Tapete=3000 | Duas luminárias", "Mesa | Sem valor nenhum"],
          "os erros do microfone, o cartão do Falar e o separar o que foi falado")
 
 

@@ -77,7 +77,7 @@ async def body(r, p):
     r.check(await js("return !document.querySelector('#view [data-busca-de]')"), "renderNews: 1.154.0, sem a busca dentro da lista")
     r.eq(await js("""const pp = document.querySelector('#view #pp'); pp.classList.add('pesq-tudo');
         for (const s of pp.querySelectorAll('[data-slot]')) if (/Carregando/.test(s.textContent)) s.innerHTML = '';
-        T.BUSCA.pesq = NI.fNome; T.aplicarBuscas();
+        T.BUSCA.pesq = NI.fNome.split(' ').reverse().join(' '); T.aplicarBuscas();
         const out = document.querySelector('#view .news-out').open;
         T.BUSCA.pesq = 'zzzz nada'; T.aplicarBuscas();
         const nada = document.querySelector('#view [data-busca-nada="pesq"]'), lista = document.querySelector('#p-news-list');
@@ -86,7 +86,7 @@ async def body(r, p):
         r1.push(!par.closest('section').hidden, nada.hidden);
         T.BUSCA.pesq = ''; T.aplicarBuscas(); pp.classList.remove('pesq-tudo');
         return r1.concat([nada.hidden, lista.hidden])"""), [True, True, True, True, True, True, False],
-         "a busca do alto: um deixado de fora abre a lista, nada casa, a lista que carrega fica, vazia volta")
+         "a busca do alto (1.217.1: as palavras em qualquer ordem): um deixado de fora abre a lista, nada casa, a lista que carrega fica, vazia volta")
     r.eq(await js("""const res = [];
         T.newsOv = { ...NOV, cats: [], pendentes: true }; T.renderNews(); res.push(slot('news-list').includes('Toque em Os que faltam'));
         T.newsOv = { ...NOV, cats: [] }; T.renderNews(); res.push(slot('news-list').includes('Nenhum item'));

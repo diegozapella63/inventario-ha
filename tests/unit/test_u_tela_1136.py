@@ -27,7 +27,7 @@ class Tela1136(unittest.TestCase):
         self.assertIn('<p class="side-vazio" hidden>${BUSCA_NADA}</p>', self.js)
         # pelo nome, pelo código e pelos itens do cômodo, sem acento nem maiúscula (o dobra)
         self.assertIn('data-busca="${esc(dobra(`${r.name} ${r.code} ${D.items.filter((it) => it.room === r.id).map((it) => it.name).join(" ")}`))}"', self.js)
-        self.assertIn('const ok = !q || (a.dataset.busca || "").includes(q);', self.js)
+        self.assertIn('const ok = !q || temTudo(a.dataset.busca || "", q);', self.js)  # 1.217.1: em qualquer ordem
         # filtra sem desenhar a barra de novo (o foco fica no campo) e de novo depois de cada renderSide
         self.assertIn('if (e.target && e.target.id === "side-busca") { SIDE_Q = e.target.value; filtraSide(); }', self.js)
         self.assertRegex(self.js, r'a\.setAttribute\("data-caminho", a\.getAttribute\("href"\)\.slice\(1\)\)\);\s*filtraSide\(\);')

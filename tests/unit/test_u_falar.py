@@ -205,12 +205,13 @@ class WebSocketComOHomeAssistant(Base):
         ha.token = "outra-chave"
         e = self.assertApiError(502, S.ha_ws, LISTA)
         self.assertIn("não aceitou a conexão do app", e.msg)
+        self.assertFalse(e.recusou)
         self.assertFalse([r for r in ha.calls("WS") if r["path"] == "command"], "não manda o comando sem entrar")
 
     def test_falha_do_comando_traz_a_mensagem(self):
         ha = self.fake_ha()
         ha.ws_fail = True
-        self.assertApiError(502, S.ha_ws, LISTA, msg_part="falhou")
+        self.assertTrue(self.assertApiError(502, S.ha_ws, LISTA, msg_part="falhou").recusou, "ele respondeu que não")
 
     def test_comando_desconhecido_traz_a_mensagem_do_home_assistant(self):
         self.fake_ha()
@@ -495,6 +496,27 @@ class QualFalaUsar(Base):
         req.assert_not_called()
         st = S.voice_status()
         self.assertEqual((st["ready"], st["engines"], st["missing"]), (False, [], False))
+
+    def test_sem_resposta_nao_diz_que_falta_a_fala(self):
+        """O Home Assistant reiniciando (o Supervisor responde 502): a tela dizia que faltava um assistente de voz."""
+        self.fake_ha()
+        with mock.patch.object(S, "HA_WS", f"ws://127.0.0.1:{helpers.free_port()}/core/websocket"), \
+                mock.patch.object(S, "stt_entities", side_effect=S.ApiError(502, S.HA_RECUSOU)) as leu:
+            st = S.voice_status()
+            self.assertEqual((st["ready"], st["fora"], st["reason"], st["engines"]), (False, True, S.HA_MUDO, []))
+            self.assertApiError(504, S.voice_text, PCM, msg_part="O Home Assistant não respondeu.")
+            self.assertEqual(leu.call_count, 1, "não espera de novo a cada toque")
+        self.assertTrue(20 < S._voice_cache["at"] + 60 - time.time() <= 30, "guardado por 30 segundos")
+        S._voice_cache["at"] -= 30
+        st = S.voice_status()
+        self.assertTrue(st["ready"], "voltou: pronta sozinha")
+        self.assertNotIn("fora", st)
+
+    def test_sem_os_assistentes_no_home_assistant_diz_como_ligar(self):
+        ha = self.fake_ha()
+        ha.ws_fail = True  # ele respondeu que não conhece o pedido
+        ha.states = [s for s in ha.states if not s["entity_id"].startswith("stt.")]
+        self.assertEqual(S.voice_status(), {"ready": False, "reason": S.VOICE_HOWTO, "engines": [], "selected": "", "missing": False})
 
     def test_nada_configurado_tambem_fica_guardado(self):
         ha = self.fake_ha()

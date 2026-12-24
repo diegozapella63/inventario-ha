@@ -4,9 +4,10 @@
    ícone"): o ícone fica até o fim. Numa fileira de botões (os do mesmo pai) em que um nome não cabe:
      1. o nome vai para a linha de baixo, entre as palavras, com o ícone, na altura de antes;
      2. se ainda não cabe (uma palavra sozinha, ou mais linhas do que a altura), a letra da fileira diminui aos poucos,
-        até 80%;
+        até 80%, e nunca a menos de 12 px (a menor letra da família);
      3. se ainda não cabe, os botões da fileira perdem o ícone, todos juntos (ficam iguais), e a letra volta ao maior
         tamanho que cabe sem ele (a revisão da primeira versão: ficava em 11,2 px, num celular estreito, com lugar para 14);
+        só aqui, para não partir uma palavra, ela pode passar dos 12 px, até 80%;
      4. e, se nem assim, a palavra quebra: nunca o «…» nem a letra comida pela borda.
    O nome que cabe mas encosta na borda (menos de 6 px de um lado, ou menos do que o respiro do botão, se for menor)
    também pede ajuda (a revisão da primeira versão: «Ler código de barras», «Recebimento» e «Vegetariano» colados nas
@@ -28,6 +29,10 @@
    --sc-n), se nenhum nome corta ou encosta na borda nem um botão fica mais alto; senão, fica como estava. A conferida do
    começo tira e confere de novo.
 
+   A última sozinha (o dono: "botões devem ocupar a largura inteira da tela."): numa grade só de escolhas (não a dos botões
+   de ação, .btn), a que sobra sozinha na última linha ocupa a linha toda (.sc-so), com qualquer número de colunas. O CSS de um
+   app só sabe disso quando a grade tem um número certo delas.
+
    Uso: semCorte.observar(raiz, { botoes }) com a raiz do app (o document ou o shadowRoot); botoes são os seletores dos
    botões a conferir (de início, o SELETOR). semCorte.conferir(raiz) confere tudo na hora (os testes) e devolve quantas
    fileiras precisaram de ajuda. Um elemento com data-sc-fora (o botão ou o que está em volta) fica de fora. */
@@ -36,17 +41,23 @@
   if (typeof window === "undefined" || window.semCorte) return;
   var SELETOR = ".seg > button, .btn, .chip, .pick, .pk, .escolha";
   var MIN = 0.8, PASSO = 0.05;
+  var MENOR = 12; // a menor letra, enquanto há outro jeito (o ícone que sai)
   var CLASSES = ["sc-sem-ic", "sc-quebra", "sc-parte"];
   var LINHA_MEDIA = "(min-width: 1000px)", LINHA_MAX = 8;
   var FOLGA = 6; // o mínimo de cada lado entre o nome e a borda
   var MIN_ENCOSTA = 0.9; // a letra que o nome encostado (que não corta) pode perder
+  var ACAO = ".btn, .ghost, .ic-btn"; // os botões de ação: a grade deles é a de cada app
   var CSS = ".sc-linha { grid-template-columns: repeat(var(--sc-n), minmax(0, 1fr)) !important; }\n"
     + ".sc-duas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; height: auto !important; }\n"
     + ".sc-duas > * { grid-column: auto !important; min-height: var(--sc-h, 0) !important; }\n"
     + ".sc-duas > :last-child:nth-child(odd) { grid-column: 1 / -1 !important; }\n"
-    + ".sc-sem-ic > svg, .sc-sem-ic > .ic { display: none !important; }\n"
-    + ".sc-quebra { white-space: normal !important; height: auto !important; text-overflow: clip !important; line-height: 1.15 !important; }\n"
-    + ".sc-quebra * { white-space: normal !important; text-overflow: clip !important; }\n"
+    + ".sc-so { grid-column: 1 / -1 !important; }\n"
+    + ".sc-sem-ic > svg, .sc-sem-ic > .ic, .sc-sem-ic > span > svg { display: none !important; }\n"
+    // sem a transição: com ela (também a de 0,01 ms do «reduzir movimento»), a conferida media o tamanho de antes
+    + ".sc-quebra { white-space: normal !important; height: auto !important; text-overflow: clip !important; line-height: 1.15 !important; transition: none !important; }\n"
+    + ".sc-quebra * { white-space: normal !important; text-overflow: clip !important; transition: none !important; }\n"
+    // o nome que passa uma fração de pixel do lugar dele não perde a ponta da última letra (a foto redonda continua cortada)
+    + ".sc-quebra :not(svg, svg *, img):not(:has(img, svg)) { overflow: visible !important; }\n"
     + ".sc-parte, .sc-parte * { overflow-wrap: anywhere !important; word-break: break-word !important; }\n";
   var ests = new WeakMap(); // a raiz → { botoes, pedido, tudo, mo, folha, tag, largura } (também a conferida sem observar)
   var raizes = new WeakSet(); // as raízes observadas
@@ -257,16 +268,43 @@
     return true;
   }
 
-  // a fileira sobe de passo até nenhum botão cortar (ou até o último): a linha de baixo, a letra até 80%, sem o ícone (a
-  // letra recomeça do tamanho de sempre e desce só até caber) e a palavra que quebra. A que só encosta na borda para na
-  // letra de 90%
+  // ------------------------------------------------------------------ a última sozinha
+  // a grade só de escolhas à vista, com 2 ou mais numa linha: a que ficou sozinha na última linha vai até a borda. A classe
+  // fica enquanto os botões à vista são os mesmos (a largura que muda confere do começo)
+  var sos = new WeakMap(); // o pai → quantos botões à vista na última conferida
+  function sozinha(p, f) {
+    var vis = f.filter(function (b) { return b.getClientRects().length; }), ult = vis[vis.length - 1];
+    if (ult && sos.get(p) === vis.length && ult.classList.contains("sc-so")) return;
+    f.forEach(function (b) { if (b.classList.contains("sc-so")) b.classList.remove("sc-so"); });
+    if (vis.length < 3 || !p.classList || p.hasAttribute("data-sc-grade") || p.getAttribute("role") === "tablist") return;
+    if (p.classList.contains("sc-linha") || p.classList.contains("sc-duas") || f.some(function (b) { return b.matches(ACAO); })) return;
+    var d = getComputedStyle(p).display;
+    if (d !== "grid" && d !== "inline-grid") return;
+    if (Array.prototype.some.call(p.children, function (c) { return c.getClientRects().length && vis.indexOf(c) < 0; })) return;
+    var y = vis.map(function (b) { return Math.round(b.getBoundingClientRect().top); }), fim = y[y.length - 1];
+    if (Math.abs(y[1] - y[0]) > 1 || Math.abs(y[y.length - 2] - fim) <= 1) return;
+    ult.classList.add("sc-so");
+    sos.set(p, vis.length);
+  }
+
+  // o mínimo da letra da fileira com o ícone: 80%, e nunca a menos de MENOR px no botão de letra menor
+  function minimo(f) {
+    var px = Math.min.apply(null, f.map(function (b) { var e = estado.get(b); return (e && e.letra) || parseFloat(getComputedStyle(b).fontSize) || Infinity; }));
+    return Math.min(1, Math.max(MIN, MENOR / px));
+  }
+
+  // a fileira sobe de passo até nenhum botão cortar (ou até o último): a linha de baixo, a letra até 80% ou 12 px, sem o
+  // ícone (a letra recomeça do tamanho de sempre e desce só até caber) e a palavra que quebra. A que só encosta na borda para
+  // na letra de 90%
   function subir(f, n, k) {
+    var comIcone = minimo(f);
     aplicar(f, n, k);
-    while (n < 4 && (algum(f) || (k - PASSO >= MIN_ENCOSTA - 1e-9 && colado(f)))) {
+    while (n < 4 && (algum(f) || (k - PASSO >= Math.max(MIN_ENCOSTA, comIcone) - 1e-9 && colado(f)))) {
+      var chao = n < 3 ? comIcone : MIN;
       if (n === 1) {
         n = 2;
-        if (k === 1) k = 1 - PASSO;
-      } else if (k - PASSO >= MIN - 1e-9) k = Math.round((k - PASSO) * 100) / 100;
+        if (k === 1) k = Math.max(1 - PASSO, chao);
+      } else if (k > chao + 1e-9) k = Math.max(Math.round((k - PASSO) * 100) / 100, chao);
       else if (n === 2) {
         n = 3;
         k = 1;
@@ -314,6 +352,7 @@
     if (tudo) {
       Array.prototype.forEach.call(raiz.querySelectorAll(".sc-linha"), tirarLinha);
       Array.prototype.forEach.call(raiz.querySelectorAll(".sc-duas"), tirarDuas);
+      Array.prototype.forEach.call(raiz.querySelectorAll(".sc-so"), function (b) { b.classList.remove("sc-so"); });
     }
     var fileiras = new Map(); // os botões com o mesmo pai
     Array.prototype.forEach.call(raiz.querySelectorAll(est.botoes), function (b) {
@@ -333,6 +372,7 @@
       });
       if (!n && linha(p, f)) return;
       var emDuas = !n && duas(p, f);
+      sozinha(p, f);
       if (n) subir(f, n, k);
       else if (algum(f) || (!emDuas && colado(f))) subir(f, 1, 1);
       else {
