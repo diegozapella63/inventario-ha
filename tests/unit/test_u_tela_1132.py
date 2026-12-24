@@ -44,7 +44,7 @@ class Tela1132(unittest.TestCase):
         self.assertTrue(m, "no Buscar, o Filtros, os filtros, o Agrupar por e o Ordenar por no mesmo cartão")
         self.assertIn('agruparHtml("busca-agrupar", buscaOpcoes(q), buscaComo(q), "busca-agrupar", true)', self.js)
         self.assertRegex(self.js, r'\$\{solto \? "" : `<div class="alto-lista">`\}')
-        self.assertRegex(self.css, r"\.alto-lista \{[^}]*border: 1px solid var\(--line\)[^}]*border-radius: 18px")
+        self.assertRegex(self.css, r"\.alto-lista \{[^}]*border: 1px solid var\(--line\)[^}]*border-radius: var\(--r-card\)")
 
     def test_o_mais_sem_a_barra_lateral(self):
         self.assertIn('const NA_LATERAL = ["#/itens", "#/bens", "#/consumiveis", "#/graficos", "#/relatorio"]', self.js)  # 1.155.0: os Cômodos no Mais

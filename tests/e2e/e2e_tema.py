@@ -76,5 +76,22 @@ async def body(run, p):
         await ctx.close()
     await b.close()
 
+    # "Igualar nos 8": o cartão com 20 px de canto; o botão, a escolha e o campo com 12; a chave de ligar 50×30, com a bolinha
+    # branca de 24, ligada e desligada, no claro e no escuro
+    medir = """() => { const um = (s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length);
+      const r = (s) => [...new Set(um(s).map((e) => getComputedStyle(e).borderTopLeftRadius))];
+      return [r('#view .panel, #view .menu-list'), r('#view .btn:not(.icon)'), r('#view .pick-grid .pk, #view .seg button'), r('#view input.input, #view select.input'),
+        um('#view .switch .track').map((t) => { const b = getComputedStyle(t, '::after'); return [t.offsetWidth, t.offsetHeight, b.width, b.height, b.top, b.left, b.backgroundColor].join(' '); })]; }"""
+    b = await run.browser(p)
+    for tema in ("light", "dark"):
+        ctx, pg = await run.page(b, "cel", tema)
+        vistos = [set(), set(), set(), set(), set()]
+        for onde, marca in (("#/mais", ".menu-list"), ("#/config", ".more-tabs"), ("#/config/dados", ".more-tabs"), ("#/config/aparencia", ".more-tabs"), ("#/config/opcoes", ".more-tabs")):
+            await run.open(pg, onde, marca)
+            for i, v in enumerate(await pg.evaluate(medir)):
+                vistos[i].update(v)
+        run.eq([sorted(v) for v in vistos], [["20px"], ["12px"], ["12px"], ["12px"], ["50 30 24px 24px 3px 3px rgb(255, 255, 255)"]], f"{tema}: cartão, botão, escolha, campo e chave")
+        await ctx.close()
+
 
 main("e2e_tema", body)

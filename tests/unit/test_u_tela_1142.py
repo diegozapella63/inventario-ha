@@ -31,7 +31,7 @@ class Tela1142(unittest.TestCase):
 
     def test_grupo_e_um_cartao(self):
         z = self.regra(".zone")
-        for p in ("background: var(--surface)", "border: 1px solid var(--line)", "border-radius: 18px"):
+        for p in ("background: var(--surface)", "border: 1px solid var(--line)", "border-radius: var(--r-card)"):
             self.assertIn(p, z)
         # a regra nova vem depois da antiga (.zone { margin-top: 30px; }) e vale por cima dela
         self.assertGreater(self.css.index(".zone { margin-top: 14px"), self.css.index(".zone { margin-top: 30px"))

@@ -287,6 +287,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   conferir quem administra o Home Assistant. Espere um pouco e tente de novo.». Exportar e Criar backup são de todos.
 
 **Seções e ícones**
+- **Os mesmos cantos e a mesma chave nos 8 apps** (o dono: "Igualar nos 8"): o cartão tem 20 px de canto; o botão, a escolha
+  e o campo, 12 px; a chave de ligar tem 50×30, com a bolinha branca de 24 px, no claro e no escuro. Cada app tem as duas
+  medidas numa variável (`--r-card` e `--r-ctl`; no InventarIA, `--r-card` e `--r`; no ResolvIA, CronologIA e MemorIA,
+  `--rv-r-card` e `--rv-r-ctl`): nunca um número novo.
 - Cada seção principal é um cartão (fundo, borda, cantos arredondados), sem linha no fim. Entre as linhas de opções não
   há linha; nas listas de dados, a linha fina entre as entradas, sem a do fim. Os rótulos com o valor de uma ficha
   («Cômodo · Sala», «Origem · Cadastro manual», «Última compra · 28/10») também ficam sem a linha entre eles: a linha fina
@@ -533,7 +537,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **O ícone ao lado do texto** (o dono, com os botões de ícone em cima e letra menor ao lado dos outros: "é raio de fonte
   que uma hora tá de um tamanho, do nada no botão de baixo de outro"): em todo botão, o ícone fica ao lado do texto, nunca
   em cima, e todos os botões de uma fileira têm a mesma letra, o mesmo ícone (17 a 18 px) e a mesma altura. Botão de
-  escolha: 50 px, borda de 1,5 px, os cantos do app, 14 px peso 500, ícone de 17 px e 6 px entre o ícone e o texto. Quando
+  escolha: 50 px, borda de 1,5 px, cantos de 12 px, 14 px peso 500, ícone de 17 px e 6 px entre o ícone e o texto. Quando
   não cabem, é o **O texto de um botão nunca é cortado** que resolve (quebra entre as palavras, a letra da fileira desce até
   80% ou 12 px, a fileira toda perde os ícones e a letra volta ao que cabe), nunca um CSS que vira o botão em coluna.
 - **Números sem as setas do navegador** (o dono, com as Parcelas da Nota fiscal do InventarIA: "campo de parcelas

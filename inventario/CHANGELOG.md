@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.217.3
+
+- **Aparência**: os cantos dos quadros, dos botões e dos campos e a chave de ligar têm a mesma medida nos 8 apps.
+
 ## 1.217.2
 
 - **Nomes inteiros**: o cômodo, a loja e o equipamento de nome comprido aparecem inteiros no **Agora** e na barra do lado, em mais de uma linha.

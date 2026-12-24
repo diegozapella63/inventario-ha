@@ -89,7 +89,7 @@ async def body(r, p):
     r.check(not cortado, "320 px: a linha da contagem cabe")
     # o grupo é um cartão (o dono: "colocar borda que tá sem"): a borda fina e os cantos dos cartões
     z = await pg.evaluate("(() => { const s = getComputedStyle(document.querySelector('#zones .zone')); return [s.borderTopWidth, s.borderTopStyle, s.borderTopLeftRadius]; })()")
-    r.eq(z, ["1px", "solid", "18px"], "o grupo com a borda e os cantos de cartão")
+    r.eq(z, ["1px", "solid", "20px"], "o grupo com a borda e os cantos de cartão")
     # a borda no foco (o dono: "quando clico em procurar e ele foca no campo, ele perde a borda"): no clique, a cor do app
     await r.open(pg, "#/buscar", ".sbar")
     campo = '[data-input="search-q"]'

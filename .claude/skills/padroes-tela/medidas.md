@@ -17,12 +17,12 @@ papel. Antes de criar uma classe, procure a do papel aqui e no app (`grep -n` no
 | Linha fina, borda do cartão | `--line` | `--line` | `--line` | `--rv-line` |
 | Fundo do campo | `--bg` | `--surface` | `--bg` | `--rv-bg` |
 | Altura | `--altura` (50px) | `--altura` (50px) | `--altura` (50px) | `50px` |
-| Cantos dos controles | `--r-ctl` (12) | `--r` (8) no botão e no campo, 12 na `.seg`, 14 no `.pk` | 9 no botão e no campo, 12 na escolha | 12 na escolha, 14 no campo, 15 no botão |
-| Cantos do cartão | `--r-card` (20) | 18 (`.sec`) | 14 (`.panel`) | 22 (`.panel`) |
+| Cantos dos controles | `--r-ctl` (12) | `--r` (12) | `--r-ctl` (12) | `--rv-r-ctl` (12) |
+| Cantos do cartão | `--r-card` (20) | `--r-card` (20) | `--r-card` (20) | `--rv-r-card` (20) |
 | Letra / condensada | `--font` / `--font-d` | `--font` / `--font-c` | `--font-body` / `--font-display` | `--rv-body` / `--rv-display` |
 | Verde / laranja | `--acao` `#1a7f37` / `--nova` `#c83c0a` (iguais nos 8) | | | |
 
-Os cantos e o fundo do campo ainda variam de um grupo para o outro: num app, use sempre o token dele, nunca um número novo.
+O fundo do campo varia de um grupo para o outro: num app, use sempre o token dele, nunca um número novo.
 
 ## As classes de cada papel
 
@@ -37,7 +37,7 @@ Os cantos e o fundo do campo ainda variam de um grupo para o outro: num app, use
 | Agrupar por | `.agrupar-seg` | `.seg.agrupar-seg` | `.seg.agrupar-seg` | `.seg.agrupar-seg` |
 | Botão de ação | `.btn`, `.btn.out`, `.btn.pri`, `button.btn.nova` | `.btn`, `.btn.primary`, `button.btn.nova`, `.btn.danger` | `.btn` (verde), `.ghost.big`, `button.btn.nova` | `.btn.outline`, `.btn.primary`, `.btn.nova`, `.btn.danger` |
 | Campo | `.inp`, `select.inp` | `.input`, `.select`, `.textarea` | `.field` | `.field input`, `.field textarea`, `.select`, `.pickf` |
-| Chave | `.sw` (58×34) na `.linha-sw` | `.switch` (50×30), `.check.sw-linha` | `.switch` (46×28) | `.switch` (50×30) na `.row.switch-row` |
+| Chave | `.sw` (50×30) na `.linha-sw` | `.switch` (50×30), `.check.sw-linha` | `.switch` (50×30) | `.switch` (50×30) na `.row.switch-row` |
 | Opção (nome e frase) | `.linha-sw b` / `.linha-sw span` | `.opts .ot b` / `.opts .ot > span` | `.opts .ot b` / `.opts .ot span` | `.opts .ot b` / `.opts .ot span` |
 
 ## A referência de cada papel (o elemento que já está certo)

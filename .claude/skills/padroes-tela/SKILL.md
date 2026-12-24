@@ -31,14 +31,14 @@ Cor secundária, cinza, cor do app e borda forte: o token de cada app está em `
 | Opção das Configurações | o nome em 600 15px, cor do texto, ícone 18 px; a frase de baixo em 400 13.5px/1.4, cinza, 2 px abaixo, alinhada ao nome (26 px com ícone); a chave no fim da linha |
 | Dica embaixo de um campo (quando há) | 400 13px/1.45, cinza, ícone 17 px |
 | **Botão de escolha** | **50 px**; borda **1.5 px** na cor da borda forte; cantos 12; **500 14px/1.2** na cor secundária; ícone **17 px ao lado** do texto, 6 px de vão; grade de colunas iguais, 8 px entre eles, até a borda do campo. Marcado: fundo e borda na cor do app, texto `on-accent`, 600. Com cor própria (categoria, lista, banco, cômodo): o pontinho de 10 px no lugar do ícone e, marcado, o fundo com 18% da cor e a borda na cor |
-| Botão de ação (contorno) | 50 px; borda 1.5 px; 500 15px/1.2 na cor do texto; ícone 18 px ao lado, 8–9 px de vão; laterais 18 px. Celular: largura do cartão (dois dividem a linha). Computador: 280 px, à direita |
+| Botão de ação (contorno) | 50 px; borda 1.5 px; cantos 12; 500 15px/1.2 na cor do texto; ícone 18 px ao lado, 8–9 px de vão; laterais 18 px. Celular: largura do cartão (dois dividem a linha). Computador: 280 px, à direita |
 | Botão principal | o mesmo, cheio de verde `#1a7f37` (`--acao`), texto branco, 600; um só por cartão ou janela |
 | Nova / Adicionar da tela | o mesmo, cheio de laranja `#c83c0a` (`--nova`), texto branco, 600 |
 | Apagar | contorno: borda 1.5 px no vermelho a 55%, texto vermelho, a lixeira |
-| **Campo** (texto, número, busca, caixa de seleção fechada) | **50 px**; borda 1.5 px na cor da borda forte; cantos do app; 12px 14px por dentro; **400 16px/1.4** (menos de 16 o iPhone dá zoom); fundo `--bg` do app; seta da caixa à direita |
-| Sim ou não | a chave das Configurações do app (`.sw` 58×34 ou `.switch` 50×30), no fim da linha, o nome à esquerda |
+| **Campo** (texto, número, busca, caixa de seleção fechada) | **50 px**; borda 1.5 px na cor da borda forte; cantos 12; 12px 14px por dentro; **400 16px/1.4** (menos de 16 o iPhone dá zoom); fundo `--bg` do app; seta da caixa à direita |
+| Sim ou não | a chave das Configurações do app (`.sw` ou `.switch`): 50×30, a bolinha branca de 24 px, no fim da linha, o nome à esquerda |
 | Marcar itens de uma lista | o círculo de 26 px (borda 2 px) na ponta esquerda da linha |
-| Cartão | borda 1 px na cor das linhas; os cantos do app; 18 px dos lados; **o respiro de cima até o conteúdo é igual ao de baixo** (20 px nos de cabeçalho); 18 px até o cartão seguinte |
+| Cartão | borda 1 px na cor das linhas; cantos 20; 18 px dos lados; **o respiro de cima até o conteúdo é igual ao de baixo** (20 px nos de cabeçalho); 18 px até o cartão seguinte |
 | Cartão fechado | **78 px por dentro em todos os apps** (20 + o quadrado de 38 + 20), o título no meio, também com a linha de baixo do título; a regra fica no `.dobra.fechada` de cada app, nunca um respiro por cartão |
 | Dentro do cartão | 18 px entre um campo e outro e antes do botão de baixo; nenhuma linha entre as opções |
 | Ícones | 18 px nos títulos de campo, nas linhas que dobram e nas opções; 17–18 px dentro dos botões (todos iguais na fileira); 22 px soltos |
