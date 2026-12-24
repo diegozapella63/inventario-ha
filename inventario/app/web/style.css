@@ -1003,7 +1003,7 @@ button.zone-h .seta { color: var(--muted); flex: none; transition: transform .2s
 .pick-grid .pk:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* 1.102.1 (o dono: "Agrupar por ficou ridículo, cria nos mesmos padrões dos apps"): o título pequeno com o ícone e, embaixo,
    as escolhas lado a lado, do mesmo tamanho, num controle só (como o Agrupar por do ResolvIA e do OdisseIA) */
-.agrupar { display: grid; gap: 4px; margin: 0 0 18px; }
+.agrupar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0 0 18px; }
 /* 1.109.0 (PADROES.md, "O alto das listas"): o título do Agrupar por igual ao do Filtros, nos 8 apps: o ícone na cor do app,
    15 px, peso 500, na cor do texto; fechado, o escolhido ao lado, em cinza; a seta no fim */
 .agrupar-l { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }

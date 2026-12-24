@@ -16,7 +16,7 @@
 - **Selecionar**: o círculo fica à esquerda da foto, e a linha marcada ganha um fundo.
 - **Telas vazias**: cada uma diz o que cadastrar e traz o botão.
 - **Relatório**: no celular, cada item é um bloco, com o nome inteiro. No PDF, todo valor aparece inteiro, e o subtotal vai junto com o último item.
-- **Janelas**: os botões do fim têm o mesmo tamanho, com o ícone e o nome. **Mover** e **Identificar com IA** escolhem o cômodo e a categoria em botões.
+- **Janelas**: os botões do fim têm o mesmo tamanho, com o ícone e o nome. **Mover** e **Identificar com IA** escolhem o cômodo e a categoria em botões. No computador, quem toca num campo assim que a janela abre continua nele.
 - **Pesquisas da IA**: toda pesquisa tem **Buscar de novo**, **Apagar** e **Ver item**, com as fontes numa lista. Em **Apagar pesquisas**, cada botão diz o que apaga.
 - **Gráficos**: a Depreciação dos bens agora se chama **Valor dos bens daqui a um ano**.
 - **Exportar**: a linha **Tudo (ZIP)** avisa que as chaves das Integrações não vão junto.

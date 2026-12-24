@@ -171,8 +171,15 @@ async def body(r, p):
     # -- computador: as setas e o Enter (o Enter escolhe, não salva); o Esc fecha só a lista
     ctx, pg = await r.page(b, "pc", "light", accent="coral")
     await r.open(pg, "#/i/sal-003", "dialog.sheet h1")
+    # 1.216.0: o cursor vai para o Nome quando a janela abre; quem já entrou em outro campo fica nele (o que se digitava ia para o Nome)
+    r.eq(await pg.evaluate("""() => new Promise((ok) => { document.querySelector('dialog.sheet [data-act="item-edit"].primary').click();
+      const z = document.querySelector('#f-zone'); z.focus(); setTimeout(() => ok(document.activeElement.id), 250); })"""), "f-zone", "computador: quem já tocou na Zona continua nela")
+    await pg.keyboard.press("Escape")  # a lista de sugestões
+    await pg.keyboard.press("Escape")  # e a janela, sem nada mudado
+    await pg.wait_for_selector("#f-zone", state="detached")
     await pg.click('dialog.sheet [data-act="item-edit"].primary')
-    await pg.wait_for_selector("#f-zone")
+    await pg.wait_for_function("() => document.activeElement && document.activeElement.id === 'f-name'")
+    r.check(True, "computador: sem tocar em nada, o cursor vai para o Nome")
     await pg.fill("#f-zone", "")
     await pg.click("#f-zone")
     await pg.wait_for_timeout(200)

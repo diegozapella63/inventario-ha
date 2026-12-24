@@ -12,7 +12,7 @@
  * barrado aqui mesmo (mousedown e touchend).
  *
  * Um app pode dizer as cores: window.__selectSheet.theme = () => ({ dark, accent, bg, fg, muted }). Sem isso, elas vêm
- * das variáveis do app (--rv-accent/--a/--accent, --rv-surface/--surface/--card, --rv-text/--text/--fg/--ink,
+ * das variáveis do app (--rv-accent/--a/--accent e, na letra, --rv-accent-ink/--a-text/--accent-text, --rv-surface/--surface/--card, --rv-text/--text/--fg/--ink,
  * --rv-muted/--muted/--mut) e o tema, do fundo atrás da caixa.
  *
  * O título da janela tem um ícone, como as seções dos apps: o que o app disser em window.__selectSheet.icon = (select) =>
@@ -131,6 +131,8 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
     const t = (api.theme && api.theme()) || {};
     dark = t.dark ?? dark;
     const accent = t.accent || v(["--rv-accent", "--a", "--accent", "--cor"]) || "#64b5f6";
+    // the icon and the check of the chosen one, in the app's text color (the full one is hard to read on the light theme)
+    const ink = t.accent || v(["--rv-accent-ink", "--a-text", "--accent-text"]) || accent;
     // the colors of the app's own windows, when it names them so
     const bg = t.bg || v(["--rv-surface", "--surface", "--card"]);
     const fg = t.fg || v(["--rv-text", "--text", "--fg", "--ink"]);
@@ -140,7 +142,7 @@ html:not([data-foco="teclado"]) .ss-wrap :focus-visible{outline:none}
       "--ss-fg": fg || (dark ? "#e8edf3" : "#141a22"),
       "--ss-mut": mut || (dark ? "#9aa6b4" : "#5b6573"),
       "--ss-line2": dark ? "rgba(255,255,255,.18)" : "rgba(0,0,0,.14)",
-      "--ss-a": accent,
+      "--ss-a": ink,
       "--ss-soft": mix(accent, dark ? 0.22 : 0.16),
       "--ss-soft2": dark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.05)",
       "--ss-scrim": v(["--rv-scrim", "--scrim"]) || "rgba(0,0,0,.45)",

@@ -179,6 +179,14 @@ if (JANELA) {
   const ORDERS = [["rel", "Mais relevantes"], ["val", "Maior valor"], ["valasc", "Menor valor"], ["az", "Nome, de A a Z"], ["new", "Mais recentes"], ["code", "Código"]];
   const PREVIEW = !!window.INV_PREVIEW;
   const COARSE = window.matchMedia("(pointer: coarse)").matches;
+  /* 1.216.0: a janela abriu, e o cursor vai para o primeiro campo (marcar: com o que já está escrito selecionado). Numa máquina
+     lenta isso vem atrasado: quem já tocou em outro campo dela fica nele (antes, o que a pessoa digitava ia para o Nome) */
+  const cursorNo = (campo, marcar = false) => setTimeout(() => {
+    const a = document.activeElement;
+    if (a && a !== campo && a.matches("input, textarea, select") && a.closest("dialog") === campo.closest("dialog")) return;
+    campo.focus();
+    if (marcar) campo.select();
+  }, 50);
 /* 1.137.0 (o PADROES.md, «Campo obrigatório»; o dono: "o foco deve ir para o campo obrigatório quando rodado em desktop, no
    celular nunca ir para o campo automático, pois isso iria disparar o teclado do celular"): o campo que o Salvar recusou
    ganha a borda vermelha (aria-invalid, que sai assim que a pessoa escreve); no computador, o foco nele, já à vista; no
@@ -524,7 +532,8 @@ function recusar(campo, win = window) {
           ? "A sessão do Home Assistant expirou. Recarregue a página." : `Erro ${res.status} no servidor.`);
         throw Object.assign(new Error(msg), { status: res.status, data });
       }
-      if (data && data.tirei) toast(data.tirei, { ms: 7000 }); // 1.216.0: «Tirei o IMEI do nome.», venha de que tela vier
+      if (data === null) throw foraDoAr("app", res.status); // uma página no lugar dos dados: o app reiniciando
+      if (data.tirei) toast(data.tirei, { ms: 7000 }); // 1.216.0: «Tirei o IMEI do nome.», venha de que tela vier
       return data;
     },
     async raw(method, path, blob) {
@@ -2625,7 +2634,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           : `<div class="dlg-f"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div>`}</div>`,
     });
     const form = $("[data-od]", entry.dlg), err = $("[data-err]", entry.dlg);
-    setTimeout(() => form.nome.focus(), 50); // 1.215.0: no computador, o cursor no Nome (no celular, o foco do app não vale)
+    cursorNo(form.nome); // 1.215.0: no computador, o cursor no Nome (no celular, o foco do app não vale)
     const foi = (nome) => (amar ? `${nome}: amado` : `${nome}: odiado. O EconomIA não sugere mais.`);
     const salvar = async (nome, porque) => {
       if (lista === de && tipo === ed.tipo && nome === ed.nome && porque === (ed.por || "")) { requestClose(entry, { force: true }); return; }
@@ -2753,7 +2762,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       $('[data-slot="sb-fotos"]', entry.dlg).innerHTML = L.fotos.map((f, i) => `<div class="sb-foto"><img src="${f.url}" alt="Foto ${i + 1}" loading="lazy" decoding="async"><button type="button" class="btn ghost icon" data-sb-rm="${i}" tabindex="-1" aria-label="Tirar a foto ${i + 1}">${ic("close", "sm")}</button></div>`).join("");
     };
     const mostra = () => { const outro = !!alvo(); novo.hidden = outro; if (ler) ler.hidden = outro; pintaFotos(); };
-    setTimeout(() => { if (!novo.hidden) form.nome.focus(); }, 50); // 1.215.0
+    if (!novo.hidden) cursorNo(form.nome); // 1.215.0
     const durOutraBox = $("[data-sb-dur-outra]", entry.dlg);
     const mostraDurOutra = (focar = false) => {
       const r = $('input[name="sb-dur"]:checked', entry.dlg);
@@ -3210,7 +3219,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // (presa embaixo) e o toque caía fora da data
     form.valor.addEventListener("input", () => { err.hidden = true; });
     $("[data-outra]", dlg).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && !cal.aberto && cal.valor) cal.abrir(); });
-    setTimeout(() => form.valor.focus(), 50);
+    cursorNo(form.valor);
     let busy = false;
     const go = async () => {
       if (busy) return;
@@ -6126,7 +6135,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <div class="dlg-f"><button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button><button class="btn primary" data-ok>${ic("plus")}Adicionar</button></div></div>`,
     });
     const form = $("[data-pn]", entry.dlg), err = $("[data-err]", entry.dlg);
-    setTimeout(() => form.nome.focus(), 50); // 1.215.0
+    cursorNo(form.nome); // 1.215.0
     let indo = false;
     // 1.179.0: o outro adiciona e deixa a janela limpa (na janela do CorrerIA, o adicionado)
     const go = async (outro = false) => {
@@ -6169,7 +6178,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <div class="dlg-f"><button class="btn primary" data-ok>${ic("check")}Salvar</button></div></div>`,
     });
     const form = $("[data-an]", entry.dlg), err = $("[data-err]", entry.dlg);
-    setTimeout(() => { form.nome.focus(); form.nome.select(); }, 50);
+    cursorNo(form.nome, true);
     const go = async () => {
       const nome = form.nome.value.trim();
       if (nome === a.nome) { requestClose(entry, { force: true }); return; }
@@ -6468,7 +6477,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <div class="dlg-f">${id && !fixa && !outros ? `<button class="btn danger so-ic" data-del aria-label="Apagar" title="Apagar">${ic("trash")}</button>` : ""}${id ? "" : `<button type="button" class="btn outro" data-outro>${ic("plus")}Adicionar e abrir outro</button>`}<button class="btn primary" data-ok>${ic(id ? "check" : "plus")}${id ? "Salvar" : "Adicionar"}</button></div></div>`,
     });
     const form = $("[data-cn]", entry.dlg), err = $("[data-err]", entry.dlg);
-    if (!fixa) setTimeout(() => { form.name.focus(); if (!id) form.name.select(); }, 50);
+    if (!fixa) cursorNo(form.name, !id);
     // 1.179.0 (o dono: "Cadê os adicionar e abrir outra?"): na nova, o outro grava e deixa a janela limpa, com a próxima cor livre
     const go = async (outro = false) => {
       const name = fixa ? old : form.name.value.trim(), cor = (form.querySelector("input[name=cor]:checked") || {}).value || cor0;
@@ -8320,7 +8329,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     $("[data-tn-prazo] .chips", entry.dlg).addEventListener("change", (e) => { if (e.target.name === "prazo") { if (e.target.value === "outra") cal.abrir(); else cal.fechar(); } err.hidden = true; });
     $("[data-outra]", entry.dlg).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && !cal.aberto && cal.valor) cal.abrir(); });
     form.tarefa.addEventListener("input", () => { err.hidden = true; });
-    setTimeout(() => form.tarefa.focus(), 50);
+    cursorNo(form.tarefa);
     // o outro adiciona e deixa a janela aberta, limpa, com a mesma lista e o mesmo prazo
     const go = async (outro = false) => {
       const tarefa = form.tarefa.value.trim();
@@ -8851,7 +8860,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     }
     pintaGar();
     if (garF) $("[data-gar-outra]", garF).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && !garCal.aberto) garCal.abrir(); });
-    setTimeout(() => { if (!COARSE) form.name.focus(); }, 60);
+    if (!COARSE) cursorNo(form.name);
 
     form.addEventListener("input", (e) => {
       const t = e.target;
@@ -9994,7 +10003,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     form.name.addEventListener("input", () => { if (!touched) form.code.value = suggestCode(form.name.value); });
     form.code.addEventListener("input", () => { touched = true; });
     form.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input") && !e.isComposing) { e.preventDefault(); go(); } }); // Enter cria, em qualquer campo
-    setTimeout(() => form.name.focus(), 50);
+    cursorNo(form.name);
     // 1.179.0: o outro cria o cômodo e deixa a janela limpa para o próximo (sem entrada nova no histórico)
     const go = async (outro = false) => {
       const name = form.name.value.trim();
@@ -10048,7 +10057,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     });
     const dlg = entry.dlg;
     const form = $("[data-re-form]", dlg);
-    setTimeout(() => form.name.focus(), 50); // 1.215.0
+    cursorNo(form.name); // 1.215.0
     const renderPhotos = () => {
       $('[data-slot="rphotos"]', dlg).innerHTML = `<ul class="opts">${R.photos.map((p, i) => `<li class="rph" data-ordem="${i}">
           <img src="${esc(src(p.file))}" alt="" loading="lazy" decoding="async">

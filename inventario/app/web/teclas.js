@@ -29,7 +29,9 @@
      data-resultados, logo depois de um campo de busca (input type=search ou data-busca). No campo, a seta para baixo vai
      ao primeiro resultado; nos resultados, as setas sobem e descem (para cima no primeiro, volta ao campo), o Home e o
      End vão ao primeiro e ao último, e o Enter escolhe. O Tab pula os resultados: do campo ou de um resultado, vai para o
-     que vem depois da lista (com o Shift, de um resultado volta ao campo).
+     que vem depois da lista (com o Shift, de um resultado volta ao campo). Com os resultados em vários cartões (um por
+     grupo), o app marca cada um, e a seta passa de um para o outro. Numa linha com mais de um botão, as setas para os lados
+     vão aos outros (o círculo de resolver, o lápis); o que abre a linha é o primeiro, ou o que tiver data-abre.
    - Atalhos (o dono: "se eu apertar f2 ele abrir o adicionar, f4 ele clica no salvar"): o F2 toca no Adicionar do app (a
      opção adicionar: o seletor do botão, ou uma função), com nenhuma janela aberta; o F4 toca no botão verde da janela de
      cima (o Salvar, o Adicionar: a opção principal, conferida pela cor verde) e, sem janela, no botão verde do cartão onde
@@ -137,40 +139,60 @@
       },
       true,
     );
-    // a busca e a lista de resultados dela: a primeira lista marcada que vem depois do campo, na mesma janela (ou na tela)
+    // a busca e a lista de resultados dela, na mesma janela (ou na tela): a busca de uma lista é a última antes dela
     const ehBusca = (el) => !!el && !!el.matches && el.matches('input[type="search"], input[data-busca], [data-busca] input');
     const casaDe = (el) => (o.janelas && el.closest && el.closest(o.janelas)) || o.raiz();
-    const listaDe = (campo) => {
-      const casa = casaDe(campo);
-      if (!casa) return null;
-      return [...casa.querySelectorAll(o.resultados)].find((l) => campo.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING && itensDe(l).length) || null;
-    };
+    // (a da barra lateral só serve às listas da barra)
     const buscaDe = (lista) => {
       const casa = casaDe(lista);
-      const cs = casa ? [...casa.querySelectorAll('input[type="search"], input[data-busca], [data-busca] input')].filter((c) => visivel(c) && c.compareDocumentPosition(lista) & Node.DOCUMENT_POSITION_FOLLOWING) : [];
+      const lado = lista.closest(LATERAL);
+      const cs = casa ? [...casa.querySelectorAll('input[type="search"], input[data-busca], [data-busca] input')].filter((c) => visivel(c) && c.closest(LATERAL) === lado && c.compareDocumentPosition(lista) & Node.DOCUMENT_POSITION_FOLLOWING) : [];
       return cs.length ? cs[cs.length - 1] : null;
     };
     // as linhas da lista (li, [role=option], tr ou o que o app marca com data-resultado); o resto dela (o Selecionar, o
     // Agrupar por, os títulos dos grupos) fica como está
     const LINHA = "li, [role=listitem], [role=option], tr, [data-resultado]";
     const nasLinhas = (lista) => [...lista.querySelectorAll(FOCAVEIS)].filter((el) => !!el.closest(LINHA) && dentro(lista, el.closest(LINHA)) && !el.matches("input, select, textarea"));
-    // um resultado por linha (o primeiro botão ou link dela), na ordem da tela; o que já era tabindex=-1 (um título que
-    // fecha) fica de fora
+    // os botões e links das linhas que as setas alcançam; o que já era tabindex=-1 (um título que fecha) fica de fora
+    const alcanca = (lista) => nasLinhas(lista).filter((el) => !el.disabled && visivel(el) && (el.tabIndex >= 0 || el.hasAttribute("data-res")));
+    // um resultado por linha (o data-abre, ou o primeiro botão ou link dela), na ordem da tela
     const itensDe = (lista) => {
-      const linhas = new Set();
-      return nasLinhas(lista).filter((el) => {
-        if (el.disabled || !visivel(el) || (el.tabIndex < 0 && !el.hasAttribute("data-res"))) return false;
+      const linhas = new Map();
+      for (const el of alcanca(lista)) {
         const linha = el.closest(LINHA);
-        if (linhas.has(linha)) return false;
-        linhas.add(linha);
-        return true;
-      });
+        if (!linhas.has(linha) || (el.hasAttribute("data-abre") && !linhas.get(linha).hasAttribute("data-abre"))) linhas.set(linha, el);
+      }
+      return [...linhas.values()];
     };
-    // fora do Tab: os resultados ganham tabindex=-1 (as setas ainda os alcançam); também o Ver mais e o ‹ Voltar de uma janela
+    // os resultados de um campo: os das listas marcadas que têm nele a busca mais perto (um cartão por grupo), senão os da
+    // primeira lista depois dele
+    const resultadosDe = (campo) => {
+      const casa = casaDe(campo);
+      const listas = casa ? [...casa.querySelectorAll(o.resultados)].filter((l) => campo.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING) : [];
+      const L = [...new Set(listas.filter((l) => buscaDe(l) === campo).flatMap(itensDe))];
+      if (L.length) return L;
+      const outra = listas.find((l) => itensDe(l).length);
+      return outra ? itensDe(outra) : [];
+    };
+    // fora do Tab: os resultados ganham tabindex=-1 (as setas ainda os alcançam; o data-res guarda o de antes); também o
+    // Ver mais e o ‹ Voltar de uma janela. Sem a busca à vista (uma lista de um item só), a lista é uma lista comum
     const tirarDoTab = () => {
       const raiz = o.raiz();
       if (!raiz) return;
-      for (const l of raiz.querySelectorAll(o.resultados)) for (const el of nasLinhas(l)) if (el.tabIndex >= 0) { el.tabIndex = -1; el.setAttribute("data-res", ""); }
+      for (const l of raiz.querySelectorAll(o.resultados)) {
+        const busca = buscaDe(l);
+        for (const el of nasLinhas(l)) {
+          if (busca && el.tabIndex >= 0) {
+            el.setAttribute("data-res", el.getAttribute("tabindex") || "");
+            el.tabIndex = -1;
+          } else if (!busca && el.hasAttribute("data-res")) {
+            const antes = el.getAttribute("data-res");
+            if (antes) el.setAttribute("tabindex", antes);
+            else el.removeAttribute("tabindex");
+            el.removeAttribute("data-res");
+          }
+        }
+      }
       for (const el of raiz.querySelectorAll("button, a[href], [role=button]")) {
         if (el.tabIndex < 0) continue;
         if (VER_MAIS.test(el.textContent || "") || (o.janelas && el.matches(VOLTAR) && el.closest(o.janelas))) el.tabIndex = -1;
@@ -424,8 +446,7 @@
         if (!(e.key in SETAS) || !a || !a.closest) return;
         // a busca e os resultados: para baixo no campo, o primeiro; nos resultados, para cima e para baixo
         if (e.key === "ArrowDown" && ehBusca(a)) {
-          const lista = listaDe(a);
-          const L = lista ? itensDe(lista) : [];
+          const L = resultadosDe(a);
           if (!L.length) return;
           tirarDoTab();
           e.preventDefault();
@@ -435,8 +456,12 @@
           return;
         }
         if (naLista && (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Home" || e.key === "End")) {
-          const L = itensDe(naLista);
-          const i = L.findIndex((x) => x === a || x.contains(a));
+          const linha = a.closest(LINHA);
+          const daLinha = (x) => x.closest(LINHA) === linha;
+          const campo = buscaDe(naLista);
+          const todos = campo ? resultadosDe(campo) : [];
+          const L = todos.some(daLinha) ? todos : itensDe(naLista);
+          const i = L.findIndex(daLinha);
           if (i < 0) return;
           e.preventDefault();
           e.stopPropagation();
@@ -444,11 +469,21 @@
           else if (e.key === "End") L[L.length - 1].focus();
           else if (e.key === "ArrowDown") L[Math.min(L.length - 1, i + 1)].focus();
           else if (i > 0) L[i - 1].focus();
-          else { const campo = buscaDe(naLista); if (campo) campo.focus(); }
+          else if (campo) campo.focus();
           return;
         }
         if (a.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable]')) return;
         const g = grupo(a) || a.closest(o.grupos);
+        // para os lados, os outros botões da mesma linha (o Tab passa por fora da lista)
+        if (naLista && !g) {
+          const B = alcanca(naLista).filter((x) => x.closest(LINHA) === a.closest(LINHA));
+          const vai = B.includes(a) && B[B.indexOf(a) + SETAS[e.key]];
+          if (!vai) return;
+          e.preventDefault();
+          e.stopPropagation();
+          vai.focus();
+          return;
+        }
         if (!g || (caixa && !dentro(caixa, g))) return;
         const L = membros(g, a);
         const i = L.indexOf(a);
@@ -500,19 +535,35 @@
       if (t && t.setAttribute) t.setAttribute("data-offscreen", e.skipped ? "true" : "false");
     }, true);
 
-    // O termo procurado fica marcado na lista (sem mexer no texto). Espera 150 ms sem tecla e só refaz quando o termo
-    // muda. Nos apps em Lit (realce: false), quem marca é o app, depois de desenhar a lista.
+    // O termo procurado fica marcado na lista (sem mexer no texto). Espera 150 ms sem tecla. Enquanto há um termo, a tela que
+    // se desenha de novo (um dado que chega, a leitura de cada minuto) é marcada outra vez no mesmo quadro; o campo que
+    // esvazia (o X, o Limpar) ou some (a janela que fecha) tira a marca. Nos apps em Lit (realce: false), quem marca é o
+    // app, depois de desenhar a lista.
     let realceT = 0;
+    let realceQuadro = 0;
+    let realceCampo = null;
     let realceQ = "";
+    const realceObs = o.realce !== false && typeof MutationObserver === "function" && typeof requestAnimationFrame === "function"
+      ? new MutationObserver(() => { if (!realceT && !realceQuadro) realceQuadro = requestAnimationFrame(() => refazerRealce()); })
+      : null;
+    const refazerRealce = (soSeMudou) => {
+      realceT = realceQuadro = 0;
+      const raiz = o.raiz();
+      // a tela desenhada de novo traz outro campo no lugar do que a pessoa usou: o do mesmo id ou, sem ele, o da tela
+      if (realceCampo && !realceCampo.isConnected) realceCampo = (realceCampo.id && raiz && [...raiz.querySelectorAll(BUSCAS)].find((c) => c.id === realceCampo.id)) || campoBusca();
+      const q = realceCampo && visivel(realceCampo) ? realceCampo.value || "" : "";
+      if (soSeMudou && q === realceQ) return;
+      realceQ = q;
+      realcarBusca(raiz, q);
+      if (!realceObs) return;
+      realceObs.disconnect();
+      if (q.trim() && raiz) realceObs.observe(raiz, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+    };
     const atualizarBusca = (e) => {
       if (o.realce === false || !ehBusca(e.target)) return;
-      const q = e.target.value || "";
+      realceCampo = e.target;
       clearTimeout(realceT);
-      realceT = setTimeout(() => {
-        if (q === realceQ) return;
-        realceQ = q;
-        realcarBusca(o.raiz(), q);
-      }, 150);
+      realceT = setTimeout(() => refazerRealce(true), 150);
     };
     bindRoot("input", atualizarBusca, true);
     bindRoot("search", atualizarBusca, true);
@@ -536,6 +587,7 @@
       for (const off of offs) off();
       offs.length = 0;
       clearTimeout(realceT);
+      realceObs?.disconnect();
       stopRolagem?.();
     };
   };

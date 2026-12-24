@@ -11858,7 +11858,7 @@ def _nfce_lancar_gasto(ger, emitente, data_n, modelo, chave_n) -> dict:
         if str(ger.get("categoria") or "").strip():
             payload_g["categoria"] = str(ger.get("categoria")).strip()[:80]
         if parc_g >= 2:
-            # 1.216.0: o total vai junto, para o GerencIA dividir com a sobra na primeira parcela (R$ 100,00 em 3 vezes), quando
+            # 1.216.0: o total vai junto, para o GerencIA dividir com a sobra na última parcela (R$ 100,00 em 3 vezes), quando
             # o CorrerIA e ele souberem ler; até lá, vale o valor de cada uma
             payload_g["parcelas"], payload_g["valor_total"] = parc_g, val_tot
         # o CorrerIA espera o GerencIA por 15 s: um pouco mais aqui, para ouvir dele o que aconteceu

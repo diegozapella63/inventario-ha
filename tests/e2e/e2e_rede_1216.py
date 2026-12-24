@@ -127,6 +127,17 @@ async def body(r, p):
     await pg.wait_for_selector(".tag", timeout=15000)
     r.check(True, "o app voltou: o Agora abre sozinho")
 
+    # -- uma página no lugar dos dados (o Home Assistant responde 200 com a tela dele): a mesma frase, e não um erro do programa
+    async def pagina(rota):
+        await rota.fulfill(status=200, content_type="text/html", body="<h1>Home Assistant</h1>")
+    await pg.route("**/api/**", pagina)
+    await r.open(pg, "#/", "#view .empty")
+    m = (await pg.evaluate(AVISOS))[0]
+    r.eq([m["frase"], m["botao"]], [SEM_APP, "Tentar de novo"], "uma página no lugar dos dados: O InventarIA não respondeu")
+    await pg.unroute("**/api/**", pagina)
+    await pg.wait_for_selector(".tag", timeout=15000)
+    r.check(True, "e o Agora abre sozinho na volta")
+
     # -- o erro que não é de conexão: a mensagem dele, e só o toque tenta de novo
     n = []
 

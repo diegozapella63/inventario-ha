@@ -130,7 +130,8 @@ def _ler_para_gravar(arquivo):
     frases dele ficam (gravar a lista vazia mais a frase nova apagaria todas). O mesmo do lerParaGravar do memoria-ia.js."""
     lista, erro = _ler_arquivo(arquivo)
     if erro:
-        raise ErroMemoria(f"Não consegui ler a memória na pasta share ({erro}). Nada mudou.")
+        print(f"[memória da IA] não abri {arquivo}: {erro}", flush=True)   # o motivo é do Registro, e não da tela
+        raise ErroMemoria("Não consegui ler a memória na pasta share. Nada mudou. Veja o motivo no Registro do app.")
     _GUARDADO[arquivo] = (time.time(), lista)
     return [dict(x) for x in lista]
 
@@ -160,7 +161,8 @@ def _gravar(arquivo, lista):
     except OSError as e:
         with contextlib.suppress(OSError):
             os.remove(tmp)   # o temporário não fica para trás
-        raise ErroMemoria(f"Não consegui gravar a memória na pasta share ({e.strerror or e}).") from None
+        print(f"[memória da IA] não gravei {arquivo}: {e.strerror or e}", flush=True)
+        raise ErroMemoria("Não consegui gravar a memória na pasta share. Veja o motivo no Registro do app.") from None
     _GUARDADO[arquivo] = (time.time(), lista)
 
 

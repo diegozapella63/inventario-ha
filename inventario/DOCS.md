@@ -314,7 +314,7 @@ Em **Mais › Configurações › Opções › Nota fiscal**, o **Nunca controla
 
 Em **Mais > Configurações > Integrações**, o cartão **GerencIA** tem o **Valor de hoje** (vem desligado). Ele precisa do **GerencIA** (1.55.0 ou mais novo) compartilhando a depreciação; sem isso, no lugar da chave o cartão diz por quê: «O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps.» (ou, com o GerencIA compartilhando sem os bens, «O GerencIA não está compartilhando a depreciação: ligue Somar os bens no GerencIA.»). Ligado:
 
-- cada valor perde, por ano, a taxa da categoria dele que está no GerencIA (em **Mais › Invest › Valor dos bens por ano**, lá), composta, desde a data em que o valor mudou aqui. Uma taxa negativa valoriza (um imóvel, por exemplo); uma categoria que o GerencIA não tem perde 10%;
+- cada valor perde, por ano, a taxa da categoria dele que está no GerencIA (em **Mais › Índices e oportunidades › Valor dos bens por ano**, lá), composta, desde a data em que o valor mudou aqui. Uma taxa negativa valoriza (um imóvel, por exemplo); uma categoria que o GerencIA não tem perde 10%;
 - a Agora mostra **Patrimônio hoje**, e os cômodos, a busca, os gráficos e o relatório (também o PDF, que diz "valor de hoje") usam o valor de hoje;
 - a ficha do item mostra o valor de hoje e, embaixo, o valor que você informou, a data e a taxa ("R$ 1.800 em 02/10/2026, −20% ao ano").
 

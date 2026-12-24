@@ -37,20 +37,22 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
 
 1. `git pull --rebase` antes de começar: outras sessões também publicam.
 2. Servidor só com o que já vem: biblioteca padrão do Python ou módulos do Node (o Lit fica em `frontend/vendor`).
-3. Teste para toda mudança e todo erro corrigido (o teste que pegaria o erro). **A cobertura mínima é 95% em tudo** (o
+3. O que o dono pede numa tela vale para os 8 apps (o dono: "sempre vale para todos"): procure o mesmo caso nos outros sete
+   antes de terminar. Fica de fora só o app que não tem aquilo.
+4. Teste para toda mudança e todo erro corrigido (o teste que pegaria o erro). **A cobertura mínima é 95% em tudo** (o
    dono: "o minimo para tudo deve ser 95%"): das linhas, dos caminhos e das funções, no servidor e na tela, em cada app;
    o GitHub reprova abaixo disso. Onde a ferramenta do app só mede as linhas (os apps em Python), as linhas.
-4. Versão num lugar só, o `config.yaml` (no GerencIA, o `tools/versao.py` escreve os três lugares). Correção = patch
+5. Versão num lugar só, o `config.yaml` (no GerencIA, o `tools/versao.py` escreve os três lugares). Correção = patch
    (1.2.3 → 1.2.4); novidade = minor (1.2.x → 1.3.0). O `config.yaml` diz também o Home Assistant mais velho em que o app
    funciona inteiro (`homeassistant: "2025.8.0"`, o primeiro em que a IA lê foto e PDF), igual nos 8 e na Instalação do
    `README.md`: num mais velho, a loja não oferece o app.
-5. `CHANGELOG.md`: começa com `# Mudanças`; a seção nova no topo, em português, do ponto de vista de quem usa.
-6. `DOCS.md` quando muda o comportamento; `README.md` (e as capturas, pelo `tools/` do app, com uma casa inventada)
+6. `CHANGELOG.md`: começa com `# Mudanças`; a seção nova no topo, em português, do ponto de vista de quem usa.
+7. `DOCS.md` quando muda o comportamento; `README.md` (e as capturas, pelo `tools/` do app, com uma casa inventada)
    quando muda a lista do que o app tem; no fim do `HISTORICO.md`, um parágrafo da versão com o pedido do dono entre
    aspas e os nomes. Uma regra nova que vale só no app entra também no `AGENTS.md`, numa linha: ele diz o que vale hoje.
-7. Commit em `main`, em português ("ResolvIA 2.94.0: …"), `git pull --rebase` e push. O GitHub roda todos os testes.
-8. Arquivos iguais (abaixo): mudou um, copie para os outros do grupo e publique todos.
-9. **Navegadores e WebView do Home Assistant** (padrão web moderno): o piso da família é o **Baseline Widely Available**
+8. Commit em `main`, em português ("ResolvIA 2.94.0: …"), `git pull --rebase` e push. O GitHub roda todos os testes.
+9. Arquivos iguais (abaixo): mudou um, copie para os outros do grupo e publique todos.
+10. **Navegadores e WebView do Home Assistant** (padrão web moderno): o piso da família é o **Baseline Widely Available**
    (Chrome/WebView do Android, Safari/WKWebView do iOS e Firefox). Recursos **Newly Available** ou recentes (como
    `content-visibility`, `field-sizing`, `@starting-style`, `closedby`, `popover`, `overscroll-behavior` no backdrop)
    entram só como melhoria progressiva ou protegidos por `@supports` / `CSS.supports` / detecção de recurso, sem quebrar
@@ -71,7 +73,11 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   alto do Agora (no CorrerIA, onde a casa vê primeiro), no cartão **Os dados não abriram**: «O arquivo dos dados estragou.
   Voltei à versão de 22/12/2026, 22:10. O que mudou depois dela se perdeu.», com **Ver versões** e **Entendi**. Sem nenhuma
   versão que abra, nada é gravado por cima até alguém restaurar, importar ou começar do zero; o cartão diz isso, com o
-  **Ver backups**, e o Criar backup e o Exportar ficam desligados.
+  **Ver backups**, e o Criar backup, o Exportar e o PDF do Relatório ficam desligados.
+- **A mesma mudança vale uma vez só** (a revisão da primeira versão): a conexão pode cair depois de o app gravar e antes de a
+  resposta chegar, e a pessoa toca em Salvar de novo; dois aparelhos podem confirmar a mesma coisa. Nos dois casos o app
+  reconhece o que já foi feito e não repete. O que o outro aparelho mudou fica, e o que ele apagou não volta. Quando não dá
+  para juntar, a janela mostra os valores de agora e diz «Os dados mudaram em outro aparelho. Confira e tente de novo.»
 
 ## A tela
 
@@ -82,6 +88,14 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
 - Celular primeiro: 390 px de referência e nada passa da largura em 320 px. Com 1000 px ou mais (fora da Tela cheia), a
   barra lateral da família no lugar da de baixo e as janelas no meio. Tema claro e escuro. Confira também com 1000 px: a
   barra lateral já está lá, e sobra menos lugar para a tela do que num tablet.
+- **O número do Agora** (o dono: "vamos entender aquele numero que aparece no agora em vermelho por: tudo que eu preciso
+  tomar alguma ação."): o número em vermelho ao lado do Agora, na barra lateral e na de baixo, é quanto do Agora espera uma
+  ação da pessoa hoje: a soma do que os cartões mostram, uma linha = 1. Não conta o que já está encaminhado (o item que já
+  está na lista de compras), o que é para depois, o que é só informação, o cartão escondido na Ordem dos cartões nem o
+  recurso desligado. Sem nada a fazer, sem número; o que sai do cartão sai do número na mesma hora. O desenho é o
+  `.side-badge` do ResolvIA (20 px de altura, 22 de largura no mínimo, 13 px, peso 600, o vermelho do atrasado, «99+» no
+  máximo), e o nome lido é «Agora: 3 itens precisam de atenção». No CorrerIA, que não tem Agora, o mesmo número fica na
+  **Conversa** (as respostas que a pessoa não leu) e nos **Roteiros** (os atrasados).
 - **Tela grande** (1000 px ou mais; o dono, com o computador): cada seção continua um cartão; a barra lateral tem também
   as telas mais usadas do Mais (os Gráficos e o Relatório; no CorrerIA, as Rondas: a escolha da ronda); os cartões que se
   repetem numa tela (os do Agora e os gráficos) ficam em duas colunas, na ordem de sempre, em mosaico (o dono:
@@ -90,7 +104,8 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   fim o último de cada coluna estica até o mais comprido (o dono: "sempre respeitando quem é maior para deixar mais
   harmonioso"), com o conteúdo ancorado em cima: só a borda cresce (o dono, antes "para que entre as linhas os botões fiquem
   alinhados", depois: "não deve ficar ancorado embaixo, deve ficar anchorado em cima, só aumentando a borda mesmo"); um
-  fechado fica só com o título; um cartão sozinho (a busca que deixou um) usa a largura toda. As rondas e os cartões de cada aba das **Configurações** (o
+  fechado fica só com o título; um cartão sozinho (a busca que deixou um) usa a largura toda. As rondas, os **Gráficos** do
+  GerencIA (o dono: "cards desalinahdos, considerar igual dos outors apps") e os cartões de cada aba das **Configurações** (o
   dono: "amei a ideia de duas colunas nas config. faz em TODOS os apps na config.") ficam em linhas de dois, na ordem de
   sempre (o dono: "deixar os cards sempre alinhados igual fizemos no ronda lá e no agora onde os cards nunca ficam
   desalinhados entre si um do lado do outro, eles sempre 'encerram' junto seus cards"): os dois de uma linha começam e
@@ -192,7 +207,11 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   sentido"): `tabindex="-1"` neles (o Voltar e o Ver mais, o `teclas.js` põe sozinho); o mouse e o dedo continuam iguais, e o Esc fecha a janela; numa busca com a lista de resultados embaixo (o dono: "quando eu escrevo tipo balança e aperto para seta para
   baixo, deveria navegar entre os itens, o tab não pode navegar dentro deles e sim somente ir para a próxima"), a seta para
   baixo vai do campo ao primeiro resultado, as setas andam entre eles (para cima no primeiro, volta ao campo) e o Tab pula
-  a lista (o app marca a lista com `data-resultados`); depois de a tela ser desenhada de novo, o foco volta para o mesmo botão. Atalhos (o dono: "se eu apertar f2 ele
+  a lista. Com os resultados em vários cartões, a seta passa de um cartão para o outro. Numa linha com mais de um botão (o
+  círculo, o lápis, a chave), as setas para cima e para baixo param no que abre o item, e as do lado andam entre os botões da
+  linha. Numa tela sem o campo de busca, a lista é comum e o Tab passa por ela. O app marca cada cartão da lista com
+  `data-resultados`, cada linha com `data-resultado` (não precisa em `li`, `tr` e `role="option"`) e, na linha em que o
+  primeiro botão não é o que abre, esse botão com `data-abre`. Depois de a tela ser desenhada de novo, o foco volta para o mesmo botão. Atalhos (o dono: "se eu apertar f2 ele
   abrir o adicionar, f4 ele clica no salvar"): o **F2** é o Adicionar do meio (o + da barra); o **F4** toca no botão
   verde da janela aberta (o Salvar, o Adicionar) ou, sem janela, no do cartão onde está o foco. O **F1** põe o foco no
   **Procurar** da janela aberta ou, sem janela, no da tela (o dono: "F1 focar no campo 'PROCURAR' quando ele existir na
@@ -231,8 +250,8 @@ do app vira aba (o CorrerIA tem também WhatsApp e MCP).
   (`hatema.js`); os cinzas (linhas, campos) saem do cartão misturado com o texto (`color-mix`), nunca uma cor fixa. As
   cores saem sem transparência (o dono, com o print de uma janela que deixava ver a tela de trás: "Os menus de adicionar
   ficam muito feios no celular, pq?"): num tema «de vidro», o cartão é a cor dele pintada sobre o fundo.
-  Na tela, dois cartões: **Tema** («Cada aparelho guarda a sua escolha.»; Sistema, Claro e Escuro numa barra, o ícone ao
-  lado do nome, sem o ícone em 380 px ou menos) e **Cor do app** («Vale para todos os aparelhos.»; a chave **Cor do dia**,
+  Na tela, dois cartões: **Tema** («Cada aparelho guarda a sua escolha.»; Sistema, Claro e Escuro lado a lado, os três com
+  o ícone ao lado do nome) e **Cor do app** («Vale para todos os aparelhos.»; a chave **Cor do dia**,
   «Muda a cor do app todo dia.», e as 12 etiquetas com o nome embaixo, **4 por linha**, a escolhida com o contorno e o ✓).
 
 **A aba Dados** (o dono: "essa sessão inteira de dados é um padrão"; o modelo é o do ResolvIA): seis cartões, nesta
@@ -260,6 +279,12 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   leva isso junto, e restaurar cria de novo. O texto diz isso numa frase; o **Apagar tudo**, com o contorno e o texto em
   vermelho.
 - Restaurar, Importar e Apagar tudo pedem a confirmação antes; depois, o aviso curto («Versão restaurada»).
+- **Só quem administra** o Home Assistant importa, restaura e apaga tudo (a revisão da primeira versão; o dono: "sim para
+  todos"). Para os outros, a tela não mostra o Importar, as Versões anteriores, o Começar do zero nem o Ver backups
+  (`hass.user.is_admin`; sem saber quem é, aparecem), e o servidor confere antes de tudo (o `administra.py`, igual nos cinco
+  em Python, e o `lib/administra.js`, igual nos três em Node: a lista dos usuários do Home Assistant). A recusa: «Só quem
+  administra o Home Assistant importa dados.», «… restaura uma cópia.», «… apaga tudo.»; sem a resposta dele, «Não consegui
+  conferir quem administra o Home Assistant. Espere um pouco e tente de novo.». Exportar e Criar backup são de todos.
 
 **Seções e ícones**
 - Cada seção principal é um cartão (fundo, borda, cantos arredondados), sem linha no fim. Entre as linhas de opções não
@@ -290,6 +315,7 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   | O que é | O ícone |
   |---|---|
   | Relatório · Gráficos | a prancheta com linhas (`clipboard-list`) · as colunas com os dois eixos (`chart-column`) |
+  | Outro (o número ou o período que a pessoa escreve) | o lápis (`pencil`) |
   | Configurações · Sobre | as duas réguas com as bolinhas (`settings-2`) · o «i» no círculo (`info`) |
   | Filtros, Ordem dos cartões, Personalizar · Agrupar por | as três réguas (`sliders-horizontal`) · as camadas (`layers`) |
   | Selecionar, Todos · Mostrar itens | a lista com marcas (`list-checks`) · a lista (`list`) |
@@ -396,7 +422,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **O texto de um botão nunca é cortado** (o dono, com o print do Lançamentos e do Recebimento: "os textos nunca devem
   cortar nos botões, em todos os apps, coloca no padrão"): com a letra maior do celular ou a tela estreita, o nome vai
   primeiro para a linha de baixo, entre as palavras; se ainda não cabe, a letra da fileira diminui, até 80%; só então os
-  botões da fileira perdem o ícone, todos juntos; por último, a palavra quebra. Nunca «…» nem a letra comida pela borda.
+  botões da fileira perdem o ícone, todos juntos, e a letra volta ao maior tamanho que cabe sem ele; por último, a palavra
+  quebra. Nunca «…» nem a letra comida pela borda.
   Encostar também é cortar: entre o nome e a borda ficam pelo menos 6 px de cada lado.
   **Todo botão com texto tem o ícone** (o dono: "Cadê os ícones no botão adicionar? Todo. Botões devem ter ícone"):
   nenhum CSS esconde o ícone de um botão por falta de lugar; só o `semcorte.js` tira, e só no fim. O `semcorte.js` (igual em todos) confere quando a tela muda e quando a largura muda.
@@ -442,13 +469,21 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   **Nova <coisa>** fica na largura do cartão. Botões lado a lado com o mesmo tamanho e alinhados; nada torto nem cortado.
 - Nas janelas, cada campo fecha pelo título (o aparelho lembra); fechado, o escolhido ou escrito aparece ao lado do
   título («Onde · Casa», «Prazo · Sem prazo»), numa linha só, com «…» no fim; sem nada escolhido nem escrito, «Nenhum»
-  («Nenhuma», «Ninguém», «Sem categoria»). O nome do que se cria (Título, Item, Tarefa) não fecha. O que vem logo abaixo
+  («Nenhuma», «Ninguém», «Sem categoria»). O nome principal nunca fecha e é o primeiro campo da janela, antes das fotos (o
+  dono, com o O que foi do CronologIA: "os nomes principais de algo nunca podem ser retraidos, pois eles são o minimo
+  básico, revisar em todos os APPS"; com o Novo item do InventarIA: "deixar o nome por primeiro"): o Nome, o Título, o
+  Item, a Tarefa, o O que foi, a Descrição de um lançamento, também quando se edita. O que vem logo abaixo
   de um campo e é dele (um aviso, os botões dele, o que muda com a escolha) fica dentro dele e fecha junto (o dono, com
   a Duração estimada embaixo do Como ajustar: "deve ficar dentro do como ajustar", "e ser retraivel por ele"); fechado,
   o campo diz o escolhido e o que ele dá («Total · até 11/12»). O título de cada campo da janela é igual em todos os
   apps (o dono: "padronizar a fonte"): 14 px, peso 500, na cor secundária, em frase normal, com o ícone de 18 px na cor
   do app, a 7–8 px do que vem embaixo (veja **O título de um grupo dentro do cartão**); as escolhas em botões também em
   14 px, peso 500 (600 na marcada).
+- **As chaves de uma janela ficam em Opções** (o dono, com o Pular feriados solto entre os campos da rotina do CronologIA:
+  "pular feriado deve ser retraivel, colocar em um retraivel Opções no final da tela"): na janela que cria ou edita, as
+  chaves de sim ou não que não são de um campo ficam juntas no campo **Opções** (`toggle-right`), o último antes dos botões
+  do pé, que fecha pelo título como os outros; fechado, «·» e o nome das ligadas («Opções · Pular feriados») ou «Nenhuma». A
+  chave que muda um campo (o Dia todo, dentro do Quando) continua dentro dele.
 - **Campo obrigatório** (o dono: "campos obrigatórios deve ter talvez uma borda diferente, isso vale para todos os apps";
   "o foco deve ir para o campo obrigatório quando rodado em desktop, no celular nunca ir para o campo automático, pois isso
   iria disparar o teclado do celular"): o campo que o Salvar recusa vazio (o nome, o título, o item, a descrição, o valor)
@@ -480,15 +515,25 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   campos, o Tema, o Agrupar por, uma barra de duas ou três opções) é feita de botões com a borda, do mesmo tamanho, lado
   a lado; a marcada fica cheia na cor do app. Nunca a barra cinza com a escolhida em branco (essa é só das **Abas**). A grade estica até a borda do
   campo, sem vão no fim da linha (o dono: "deveriam ter as larguras padrões dos outros apps para ocupar a largura da
-  tela"). As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
+  tela"; "botões devem ocupar a largura inteira da tela."): a última escolha, quando sobra sozinha numa linha, ocupa a linha
+  toda. As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
   participa… não fica com os botões na largura grande da tela?"); no computador, numa linha só quando cabem (veja
   **Numa linha quando cabem**).
+- **O Outro em toda escolha de tempo** (o dono, com O placar fecha e o Avisar de novo se não tomar do CronologIA: "todos
+  esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a cada quantos dias ela quer
+  fazer/ quantas horas"; e com o período dos Gráficos: "filtros por data também precisam de um Outro"): toda escolha de
+  frequência, de prazo, de duração ou de período com as opções prontas termina no botão **Outro**, com o lápis. Marcado, ele
+  abre logo abaixo, no mesmo campo, o número e a unidade («A cada [10] dias», «[45] minutos depois»); quando mais de uma
+  unidade faz sentido (minutos e horas; dias, semanas e meses), elas são botões ao lado do número. No período, ele abre o
+  **De** e o **Até**. O campo fechado e os avisos dizem o escolhido («A cada 10 dias», «1 a 15 de dez»), nunca só «Outro».
+  O que foi guardado e não é uma das prontas abre com o Outro marcado. O servidor aceita o número livre, e fora da faixa a
+  tela diz qual é («De 1 a 365 dias.»). A caixa de seleção com poucas opções de tempo vira botões, com o Outro no fim.
 - **O ícone ao lado do texto** (o dono, com os botões de ícone em cima e letra menor ao lado dos outros: "é raio de fonte
   que uma hora tá de um tamanho, do nada no botão de baixo de outro"): em todo botão, o ícone fica ao lado do texto, nunca
   em cima, e todos os botões de uma fileira têm a mesma letra, o mesmo ícone (17 a 18 px) e a mesma altura. Botão de
   escolha: 50 px, borda de 1,5 px, os cantos do app, 14 px peso 500, ícone de 17 px e 6 px entre o ícone e o texto. Quando
   não cabem, é o **O texto de um botão nunca é cortado** que resolve (quebra entre as palavras, a letra da fileira desce até
-  80%, a fileira toda perde os ícones), nunca um CSS que vira o botão em coluna.
+  80%, a fileira toda perde os ícones e a letra volta ao que cabe), nunca um CSS que vira o botão em coluna.
 - **Números sem as setas do navegador** (o dono, com as Parcelas da Nota fiscal do InventarIA: "campo de parcelas
   totalmente fora do padrão dos apps"): um campo de número (parcelas, dias, anos, pontos, pessoas) é o campo de texto do
   app com `inputmode="numeric"`, do mesmo tamanho dos outros (50 px, 16 px); o que não é número sai ao digitar, e o limite é
@@ -526,7 +571,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   app, tem a sua cor, e ela aparece onde a categoria aparece: na escolha (o pontinho na cor), na etiqueta da linha, no
   grupo do Agrupar por e nos gráficos. A lista com o ícone na cor de cada uma; a janela com o Nome e a Cor, da paleta de
   12 (a mesma da Aparência); a nova vem com a cor menos usada; uma cor de antes, fora da paleta, aparece marcada na mais
-  próxima.
+  próxima. Toda escolha de cor (a categoria, a lista, o cômodo, a pessoa, a capa) é igual à da Aparência: as etiquetas com
+  o nome da cor embaixo, quatro por linha no celular e seis ou doze quando cabem, nunca bolinhas sem nome.
 - **Cômodos, pessoas e pets com cor** (o dono: "no cadastro de comodos também temos que ter o recurso de informar uma cor,
   igual as categorias, e essa cor deve refletir nos botões dos comodos em todos os apps"; "também termos cores para as
   pessoas e pets e os botões se entenderem nessas cores em todos os apps"): como a categoria, com a paleta de 12 (o id da
@@ -649,10 +695,17 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   em inglês na tela):
   - Sem conexão: «Sem conexão com o Home Assistant. Tente de novo.» Onde a tela não carregou, a primeira frase e, embaixo, o
     botão **Tentar de novo**, com contorno. Quando a conexão volta, a tela carrega sozinha.
+  - O app parado ou reiniciando: «O GerencIA não respondeu. Espere um pouco e tente de novo.», com o nome do app. A sessão que
+    acabou (401 ou 403): «A sessão do Home Assistant expirou. Recarregue a página.» Uma página no lugar dos dados (a de
+    entrar, a do Home Assistant fora do ar) é um desses dois casos, nunca «Unexpected token» nem «Erro 502».
+  - O que um cartão busca sozinho e não chegou: a frase e o **Tentar de novo** no lugar dele, nunca um vazio que não é verdade
+    («Nenhuma senha cadastrada.») nem um Carregando que não acaba. Ele não pede de novo a cada desenho da tela.
   - A busca que não acha: «Nada com esse nome. Tente outra palavra.» e, embaixo, o botão **Limpar**, com contorno.
-  - A IA: «A IA chegou ao limite de uso por agora. Tente de novo mais tarde.» ou «A IA não respondeu. Tente de novo.» O texto
-    técnico vai para o Registro, nunca para a tela.
-  - O Home Assistant demorou: «O Home Assistant não respondeu. Espere um pouco e tente de novo.»
+  - A IA: «A IA chegou ao limite de uso por agora. Tente de novo mais tarde.» ou «A IA não respondeu. Tente de novo.» Quando o
+    app sabe que o problema é do lado dela (os erros 500, 503 e 529): «A IA está fora do ar ou sobrecarregada agora. Tente de
+    novo daqui a pouco.» O texto técnico vai para o Registro, nunca para a tela.
+  - O Home Assistant demorou: «O Home Assistant não respondeu. Espere um pouco e tente de novo.» Respondeu que não (um erro
+    que não é o limite de uso): «O Home Assistant recusou o pedido. Tente de novo.»
   - O microfone: «Não consegui abrir o microfone. Tente de novo.»
 - O CorrerIA é descrito como os apps «no WhatsApp e em qualquer IA com MCP» (o dono: "serve para WhatsApp e qualquer
   agente com MCP, não só Claude e Gemini"): nada de citar uma IA pelo nome como se fosse a única.
@@ -695,6 +748,13 @@ não tem o desenho) e o resto continua: a seta, o ≥, o acento; nunca um «?» 
   cima, ao lado do **Baixar PDF**, num botão com contorno (o nome à esquerda, a chave à direita), do mesmo tamanho dele. O
   aparelho guarda a escolha, e o PDF sai igual à tela; desligado, ficam o cabeçalho, os números e os gráficos. Onde começa
   desligado, o `AGENTS.md` do app diz.
+- **O mesmo Período nos Gráficos e no Relatório** (o dono, com o CronologIA: "o filtro dos gráficos do cronologia está
+  diferente dos filtros do relatório do cronologia, onde lá mostra Ultima semana, ultimo mes, oq ue é bem mais bonito"): as
+  mesmas opções nas duas telas, por extenso, na mesma ordem e no mesmo desenho, os botões com o calendário: Esta semana,
+  Últimos 7 dias, Este mês, Mês passado, Últimos 30 dias, Últimos 3 meses, Este ano, Último ano, Tudo e, no fim, **Outro**. Cada
+  app usa as que servem para ele, com estes nomes, também no PDF.
+- **O Relatório não filtra por pessoa** (o dono: "tirar o de quem é do filtro de relatóprios"): ele é da casa toda, na tela e
+  no PDF. O **De quem é** fica nos Gráficos e nas listas.
 - **Trocar o filtro não pisca** (o dono: "na aba de gráficos dos apps, conforme eu vou mudando os filtros ele vai
   pipocando a tela, de um jeito bem feio"): nos Gráficos e no Relatório, ao trocar o período, o calendário ou outro
   filtro, o que está na tela fica à vista até os números novos chegarem, um pouco apagado se a espera passa de 150 ms
@@ -784,9 +844,9 @@ não tem o desenho) e o resto continua: a seta, o ≥, o acento; nunca um «?» 
 - **Pessoas, não aparelhos**: os avisos vão para as pessoas (`person.*`); os celulares de cada uma são os do app Home
   Assistant entre os rastreadores dela. Nada de escolher um celular nem mostrar nome de aparelho. O título começa pelo
   nome do app, uma vez só («ResolvIA · 📅 Vence hoje»), o ícone pequeno é o do app (`notification_icon`) e o canal e o
-  grupo ficam como estão. O componente: a chave, o Horário (de meia em meia hora) e o A cada lado a lado, o Quem recebe
-  (um botão por pessoa) e o **Testar no meu celular**, na largura toda (o dono: "botão testar no meu celular deixar na
-  largura completa"), num quadro recuado embaixo da chave.
+  grupo ficam como estão. O componente: a chave, o Horário (de meia em meia hora), o A cada embaixo dele (em botões, com o
+  Outro no fim), o Quem recebe (um botão por pessoa) e o **Testar no meu celular**, na largura toda (o dono: "botão testar no
+  meu celular deixar na largura completa"), num quadro recuado embaixo da chave.
 - **Sensores** do Home Assistant: opcionais (desligados de início), no fim de Integrações, com a lista do que o app cria.
 
 ## Arquivos iguais

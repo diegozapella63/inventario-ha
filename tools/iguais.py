@@ -58,6 +58,10 @@ GRUPOS = [
     ("a cor das pessoas e pets da CronologIA (o pessoas do integracao.json, no Python)", [
         "inventario-ha/inventario/app/pessoas_cor.py", "odisseia/odisseia/app/pessoas_cor.py", "gerencia-ha/gerencia/app/pessoas_cor.py",
         "economia-ha/economia/app/pessoas_cor.py", "correria-ha/correria/app/pessoas_cor.py"]),
+    ("só quem administra importa, restaura e apaga tudo (Node)", _lib("administra.js")),
+    ("só quem administra importa, restaura e apaga tudo (Python)", [
+        "gerencia-ha/gerencia/app/administra.py", "inventario-ha/inventario/app/administra.py", "economia-ha/economia/app/administra.py",
+        "correria-ha/correria/app/administra.py", "odisseia/odisseia/app/administra.py"]),
     ("a tela numa aba nova (o botão do meio do mouse)", [
         "gerencia-ha/gerencia/app/www/abanova.js", "inventario-ha/inventario/app/web/abanova.js",
         "economia-ha/economia/pagina/abanova.js", "correria-ha/correria/app/www/abanova.js", "odisseia/odisseia/app/www/abanova.js", *_src("abanova.js")]),

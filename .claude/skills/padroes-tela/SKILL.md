@@ -60,7 +60,7 @@ sai da escala.
    nas marcas do relatório e do Sobre.
 2. **Ícone em cima do texto** num botão de escolha, com a letra menor, ao lado de botões com o ícone ao lado. Sem lugar, quem
    resolve é o `semcorte.js`: o texto quebra entre as palavras, a letra da fileira desce até 80%, e só então a fileira toda
-   perde os ícones.
+   perde os ícones (e a letra volta ao maior tamanho que cabe).
 3. **Tamanho de letra avulso**: meio pixel (12.5, 14.5, 15.5, 11.5), `em`, `rem`, `clamp` num texto comum, um tamanho fora
    da escala ou o mesmo papel com dois tamanhos na mesma tela ("Observação parece que tá com fonte maior fora do padrão").
 4. **`style="…px"` na marcação** (margem, padding, gap, fonte): o vão vem da classe do papel ("Os espaçamentos não estão no
@@ -110,18 +110,18 @@ inteiro. Veja como este app já faz (`grep -n` no código e no `HISTORICO.md`). 
 
 | Assunto | Procure por |
 |---|---|
-| Barra de baixo, celular e computador, Tela cheia, duas colunas | `**Navegação**`, `**Tela grande**`, `**A largura toda**`, `**Janelas largas**` |
+| Barra de baixo, celular e computador, Tela cheia, duas colunas | `**Navegação**`, `**O número do Agora**`, `**Tela grande**`, `**A largura toda**`, `**Janelas largas**` |
 | O alto das telas (ícone, olá, Conversa, Falar) | `**O alto das telas**` |
 | Adicionar | `**O Adicionar sabe onde está**`, `**Adicionar e abrir outro**`, `**Nova coisa no fim da lista**` |
 | Mais, Sobre, Configurações, Integrações, Aparência | `**Mais**`, `**Sobre**`, `**Configurações**`, `**Integrações**`, `**Aparência**` |
 | Dados (exportar, backup, importar, versões, começar do zero) | `**A aba Dados**`, `## Dados e segredos` |
 | Voltar do celular, ir para o começo, aba nova | `O Voltar do celular fecha`, `**Ir para o começo**`, `**Aba nova pela barra lateral**` |
 | Teclado, Tab, setas, foco | `**Nada abre o teclado sozinho**`, `**Teclado no computador**`, `**O contorno do foco só com o teclado**` |
-| Cartões, ícones, linhas, espaçamentos, alertas | `**Seções e ícones**`, `**O mesmo ícone para a mesma coisa**`, `**Espaçamentos**`, `**Itens dentro de um campo**`, `**Faixa de alerta**` |
+| Cartões, ícones, linhas, espaçamentos, alertas | `**Seções e ícones**`, `**O mesmo ícone para a mesma coisa**`, `**Espaçamentos**`, `**Itens dentro de um campo**`, `**Faixa de alerta e alerta retrátil**` |
 | Abas | `**Abas**` |
 | Botões (cores, ícone, texto cortado, apagar) | `**Campos e botões**`, `**A cor só no que importa**`, `**Nova e Adicionar em laranja**`, `**O texto de um botão nunca é cortado**`, `**Apagar sempre em vermelho**`, `**O botão que põe também tira**`, `**Passar o mouse não pinta nada**`, `**Rolagem fina**` |
-| Campos e escolhas | `**Campo obrigatório**`, `**Escolhas em botões**`, `**Caixas de seleção no visual do app**`, `**Embaixo de uma chave**`, `**O texto de cima diz para que serve**`, `**Linha que abre e tem chave**` |
-| Janelas (salvar, descartar, fechar) | `**Mudanças sem salvar**`, `**Adicionar e abrir outro**` |
+| Campos e escolhas | `**Campo obrigatório**`, `**Escolhas em botões**`, `**O Outro em toda escolha de tempo**`, `**Caixas de seleção no visual do app**`, `**Embaixo de uma chave**`, `**O texto de cima diz para que serve**`, `**Linha que abre e tem chave**` |
+| Janelas (salvar, descartar, fechar, o nome, as chaves) | `**Mudanças sem salvar**`, `**Adicionar e abrir outro**`, `O nome principal nunca fecha`, `**As chaves de uma janela ficam em Opções**` |
 | Listas: filtros, Agrupar por, Selecionar, ordem | `**O alto das listas**`, `**Agrupar por**`, `**Selecionar**`, `**Mudar a ordem é arrastar e soltar**`, `**Inativos no fim, recolhidos**`, `**Categorias com cor**` |
 | Buscas | `**Busca rápida**`, `**O X no fim de toda busca**`, `**Toda busca igual**` |
 | Abrir tudo e Fechar tudo, setas | `**Abrir tudo e Fechar tudo**`, `**Setas**` |
@@ -129,7 +129,7 @@ inteiro. Veja como este app já faz (`grep -n` no código e no `HISTORICO.md`). 
 | Opções ligadas e desligadas | `**De início, o básico**`, `**Opção desligada some de tudo**` |
 | Fotos | `**Fotos**` |
 | Textos e nomes | `**Textos**`, `**Menos é mais**`, `**Os mesmos nomes em todos os apps**`, `**Vazio, espera e erro com as mesmas frases**`, `**Como escrever**` (e a skill `textos`) |
-| Relatórios, PDF, gráficos | `**Relatórios**`, `**O relatório é uma tela do app**`, `**Mostrar itens**`, `**Trocar o filtro não pisca**` |
+| Relatórios, PDF, gráficos | `**Relatórios**`, `**O relatório é uma tela do app**`, `**Mostrar itens**`, `**O mesmo Período nos Gráficos e no Relatório**`, `**O Relatório não filtra por pessoa**`, `**Trocar o filtro não pisca**` |
 
 IA, Conversa, Falar, CorrerIA e o que um app grava para outro: a skill `padroes-ia`. As regras curtas carregam sozinhas
 (`.claude/rules/padroes-tela.md`). Exemplos, testes e capturas com dados inventados (Ana, Beto). Ao terminar: a skill
