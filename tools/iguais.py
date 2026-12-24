@@ -109,6 +109,8 @@ GRUPOS = [
     ("a fala para texto do Home Assistant (Python, a do CorrerIA)", ["correria-ha/correria/app/fala.py", "odisseia/odisseia/app/fala.py"]),
     ("o Uso da IA (Python, o do CorrerIA)", ["correria-ha/correria/app/uso.py", "odisseia/odisseia/app/uso.py"]),
     ("o Falar e o WebSocket do Home Assistant (Python)", ["gerencia-ha/gerencia/app/voz.py", "economia-ha/economia/app/voz.py"]),
+    ("o pedido que chega duas vezes é feito uma só", ["gerencia-ha/gerencia/app/uma_vez.py", "correria-ha/correria/app/uma_vez.py", "odisseia/odisseia/app/uma_vez.py"]),
+    ("o teste do pedido que chega duas vezes", ["gerencia-ha/tests/test_uma_vez.py", "correria-ha/tests/test_uma_vez.py", "odisseia/tests/test_uma_vez.py"]),
     # o Claude e o Gemini do CorrerIA nas caixas das IAs, como o correria.js dos apps em Node (o CorrerIA não tem: é ele quem
     # serve a central)
     ("a central do CorrerIA: o Claude e o Gemini de lá nas caixas das IAs (Python)", [

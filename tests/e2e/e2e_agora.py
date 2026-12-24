@@ -120,6 +120,24 @@ async def body(r, p):
             await r.shot(pg, f"{size}-{scheme}", full_page=True)
             await ctx.close()
 
+    # -- 1.217.2 (o dono: «os nomes principais de algo nunca podem ser retraidos»): o cômodo de nome comprido inteiro, na linha
+    # do Agora e na barra do lado, também com a letra um pouco mais larga (a do iPhone)
+    sala = next(q for q in r.data()["rooms"] if q["id"] == tv["room"])
+    r.api("PUT", f"api/rooms/{sala['id']}", {"name": "Escritório e quarto de hóspedes do segundo andar"})
+    for size in ("c390", "estreito", "t1000"):
+        ctx, pg = await r.page(b, size, "dark")
+        await r.open(pg, "#/", "#home-cons")
+        await pg.wait_for_function("() => [...document.querySelectorAll('.rrow .rn')].some((e) => e.textContent.includes('Escritório e quarto'))")
+        for larga in (False, True):
+            if larga:
+                await pg.add_style_tag(content="* { letter-spacing: .3px !important }")
+            fora = await pg.evaluate("""() => [...document.querySelectorAll('.rrow .rn, .nrow b, .side-room .rn')].filter((e) => e.getClientRects().length && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2)).map((e) => e.textContent.trim())""")
+            r.eq(fora, [], f"[{size}] o nome inteiro em cada linha (letra larga: {larga})")
+        r.check(await pg.evaluate(OVERFLOW), f"[{size}] sem rolagem para o lado")
+        await r.shot(pg, f"nomes-{size}", full_page=True)
+        await ctx.close()
+    r.api("PUT", f"api/rooms/{sala['id']}", {"name": sala["name"]})
+
     # -- no celular: cada linha sai quando a pessoa faz o que ela pede, e o número cai junto
     ctx, pg = await r.page(b, "c390", "dark")
     await r.open(pg, "#/", "#home-cons")

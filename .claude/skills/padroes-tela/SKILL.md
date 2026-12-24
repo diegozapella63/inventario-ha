@@ -97,8 +97,9 @@ sai da escala.
    elemento novo contra a referência do mesmo papel (letra, peso, altura, padding, borda, cantos, vão, ícone) devolve `[]`.
 4. Os **vãos**, medidos no mesmo teste: título → botões 7–8 px; cartão em cima = embaixo (±2 px); campo → campo 18 px; entre
    cartões 18 px.
-5. Com 390 px e com 320 px: nada passa da largura e nenhum texto de botão corta nem encosta na borda (a **largura** de
-   `medidas.md`). Com 1000 px, o notebook com a barra lateral à vista: a grade numa linha só quando cabe, nenhuma fileira
+5. Com 390 px e com 320 px: nada passa da largura, nenhum texto de botão corta nem encosta na borda (a **largura** de
+   `medidas.md`) e o nome de cada linha sai inteiro, na linha de baixo quando não cabe (nunca «…»). Com 1000 px, o
+   notebook com a barra lateral à vista: a grade numa linha só quando cabe, nenhuma fileira
    espremida e os Filtros abertos sem empurrar a lista para fora da tela.
 6. No claro e no escuro. Ao lado da tela de referência, com os olhos: se parece diferente, está diferente.
 7. Regra nova que o dono pede para todos: entra no `PADROES.md`, é feita nos 8 apps e na tabela daqui.

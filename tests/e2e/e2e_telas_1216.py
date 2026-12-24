@@ -60,15 +60,16 @@ def nfe(chave, loja, itens):
 
 
 async def barra_lateral(r, b):
-    """Um cômodo de nome comprido não empurra os valores para fora da barra."""
+    """Um cômodo de nome comprido não empurra os valores para fora da barra e, desde a 1.217.2, aparece inteiro, em mais de uma linha."""
     for tam in ("t1000", "pc", "largo"):
         ctx, pg = await r.page(b, tam, "dark")
         await r.open(pg, "#/", "#side .side-room")
         m = await pg.evaluate("""() => { const s = document.querySelector('.side-rooms').getBoundingClientRect(), l = [...document.querySelectorAll('.side-room')];
           return { fora: l.filter((x) => x.getBoundingClientRect().right > s.right + 0.5).length, dir: [...new Set(l.map((x) => Math.round(s.right - x.lastElementChild.getBoundingClientRect().right)))],
-            longo: l.map((x) => [...x.querySelectorAll('*')].find((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow === 'ellipsis')).filter(Boolean).length }; }""")
+            cortado: l.filter((x) => { const n = x.querySelector('.rn'); return n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1; }).length,
+            longo: l.filter((x) => { const n = x.querySelector('.rn'); return n.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(n).lineHeight); }).length }; }""")
         r.eq([m["fora"], len(m["dir"])], [0, 1], f"[{tam}] nenhum cômodo passa da barra, e os valores ficam numa coluna só ({m})")
-        r.check(m["dir"][0] >= 0 and m["longo"] >= 1, f"[{tam}] o nome comprido termina em «…» ({m})")
+        r.check(m["dir"][0] >= 0 and m["longo"] >= 1 and m["cortado"] == 0, f"[{tam}] o nome comprido aparece inteiro, em mais de uma linha ({m})")
         await ctx.close()
 
 

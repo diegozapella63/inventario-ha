@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.217.2
+
+- **Nomes inteiros**: o cômodo, a loja e o equipamento de nome comprido aparecem inteiros no **Agora** e na barra do lado, em mais de uma linha.
+
 ## 1.217.1
 
 - **Falar**: quando o Home Assistant não responde, como ao reiniciar, o cartão diz isso e volta sozinho. Antes, dizia que a casa não tinha fala para texto e mostrava os passos para instalar.

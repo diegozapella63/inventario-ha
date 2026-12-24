@@ -472,7 +472,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   («Nenhuma», «Ninguém», «Sem categoria»). O nome principal nunca fecha e é o primeiro campo da janela, antes das fotos (o
   dono, com o O que foi do CronologIA: "os nomes principais de algo nunca podem ser retraidos, pois eles são o minimo
   básico, revisar em todos os APPS"; com o Novo item do InventarIA: "deixar o nome por primeiro"): o Nome, o Título, o
-  Item, a Tarefa, o O que foi, a Descrição de um lançamento, também quando se edita. O que vem logo abaixo
+  Item, a Tarefa, o O que foi, a Descrição de um lançamento, também quando se edita. Nas listas é igual: o nome de cada
+  linha, cartão ou grupo (o item, o cômodo, a pessoa, o banco, a tarefa) sai inteiro e passa para a linha de baixo; «…»
+  só no texto de apoio (a data, um trecho, o nome de um arquivo). O que vem logo abaixo
   de um campo e é dele (um aviso, os botões dele, o que muda com a escolha) fica dentro dele e fecha junto (o dono, com
   a Duração estimada embaixo do Como ajustar: "deve ficar dentro do como ajustar", "e ser retraivel por ele"); fechado,
   o campo diz o escolhido e o que ele dá («Total · até 11/12»). O título de cada campo da janela é igual em todos os
