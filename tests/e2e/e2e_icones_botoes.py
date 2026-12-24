@@ -35,6 +35,7 @@ LINHAS = """() => { const m = new Map();
   return [...m.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1].sort((a, b) => a[1] - b[1])); }"""
 ONDE = {"o Agrupar por": ".agrupar:not(.ordenar) .agrupar-seg > button", "os Filtros": ".sfilters .pk", "o Tema": ".seg.themes > button",
         "as chaves do Relatório": ".rep-tools > .btn", "o Consumível, o Item e o Ignorar": "dialog[open] .nfce-dest", "os da nota inteira": "dialog[open] .nfce-barra > .btn",
+        "os Filtros dos Consumíveis": ".cons-vence > button", "o Agrupar por dos Consumíveis": ".mscreen.cons .agrupar-seg:not(.cons-vence) > button",
         "a duração": "dialog[open] .chip", "o cômodo do item da nota": "dialog[open] .pick-grid .pk"}
 
 
@@ -95,6 +96,15 @@ async def body(r, p):
             await confere(pg, "os Filtros", t, True)
             r.check(await pg.evaluate(OVERFLOW), f"{t}: sem rolagem para o lado")
             await r.shot(pg, f"itens-{larg}-{tema}")
+            await r.open(pg, "#/consumiveis", '[data-act="linha-dur"]')
+            for larga in (False, True):
+                if larga:
+                    await pg.evaluate(LARGA)
+                    await pg.wait_for_timeout(200)
+                for onde in ("os Filtros dos Consumíveis", "o Agrupar por dos Consumíveis"):
+                    await confere(pg, onde, t + (", com a letra mais larga" if larga else ""), larg >= 360 and not larga)
+            r.check("Vencimento" in [x[0] for x in await pg.evaluate(BOTOES, ONDE["o Agrupar por dos Consumíveis"])], f"{t}: o Vencimento por extenso")
+            await r.shot(pg, f"consumiveis-{larg}-{tema}")
             await r.open(pg, "#/consumiveis", '[data-act="linha-dur"]')
             await pg.locator('[data-act="linha-dur"]').locator("visible=true").first.click()
             await pg.wait_for_selector("dialog[open] .chip")

@@ -23,7 +23,7 @@ Precisa do Home Assistant 2025.8 ou mais novo.
    ```
 2. Procure **InventarIA** na loja, toque em **Instalar** e depois em **Iniciar**.
 3. Ative **Mostrar na barra lateral**.
-4. Abra o InventarIA e importe o seu backup (`.zip`) ou crie o primeiro cômodo.
+4. Abra o InventarIA e crie o primeiro cômodo, ou importe o seu backup (`.zip`).
 
 A primeira instalação leva alguns minutos, porque o app é montado no próprio Home Assistant. Depois, as atualizações aparecem sozinhas, com o botão **Atualizar**.
 

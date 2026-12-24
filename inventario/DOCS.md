@@ -8,8 +8,10 @@ O app abre pela barra lateral (Ingress). Quem já está logado no Home Assistant
 
 Na primeira vez, o app abre vazio e oferece duas opções:
 
-- **Importar backup**: escolha o arquivo `.zip` de um backup do app (com itens, fotos e valores). Funciona pelo celular: o arquivo é enviado em partes, com barra de progresso. Deixe a tela aberta até terminar.
 - **Criar o primeiro cômodo**: comece pelo primeiro cômodo e vá cadastrando os itens.
+- **Importar backup**: escolha o arquivo `.zip` de um backup do app (com itens, fotos e valores). Funciona pelo celular: o arquivo é enviado em partes, com barra de progresso. Deixe a tela aberta até terminar.
+
+Com um cômodo e nenhum item, o Agora traz **Cadastre o primeiro item** no lugar do Resumo (1.216.0). Basta o nome: a foto e o valor podem ficar para depois.
 
 Depois disso, tudo o que você muda fica salvo no app. Atualizar ou reiniciar o app não apaga nada.
 
@@ -60,7 +62,7 @@ Depois disso, tudo o que você muda fica salvo no app. Atualizar ou reiniciar o 
 - No computador (tela de 1000 pixels ou mais), a barra de baixo vira uma **barra lateral**: Agora, Buscar, Itens, Bens, Consumíveis, Gráficos, Relatório e Mais, e embaixo os cômodos, com o valor de cada um, e **Novo cômodo**. O **Procurar** acima deles acha o cômodo pelo nome, pelo código ou por um item que está nele. O que já está na barra lateral (os Itens, os Bens, os Consumíveis, os Gráficos, o Relatório) sai do Mais e, aberto por ela, fica sem o **‹ Mais**. O **Adicionar** fica no alto da tela (no celular, é o **+** da barra), sempre com esse nome: em Cômodos ele cria um cômodo, em Categorias uma categoria, em Vendas põe um item à venda, em Gostos ama ou odeia uma marca ou um produto; nas outras telas, abre o menu Adicionar (com o Adicionar item, o Catalogar itens com IA e o Falar os itens). Passando o mouse, ele mostra o que cria.
 - Atalhos no computador: `/` abre a busca, `N` ou **F2** cria um item, `Ctrl+Enter` ou **F4** salva o formulário (o botão verde da janela aberta; sem janela, o do cartão onde você está). Passando o mouse no botão, ele mostra a tecla. O **F1** põe o cursor no **Procurar** da janela aberta ou da tela; o **F3** abre a Conversa e, com ela aberta, fecha; o **Ctrl+>** é o **Abrir tudo**, o **Ctrl+<** é o **Fechar tudo** e o **F6** faz o que o botão diz. No computador, o clique numa aba já põe o cursor no **Procurar** dela. O Tab passa pelos campos e botões, mas não pelo **Abrir tudo**, pelo **Fechar tudo**, pelo X das janelas (o **Esc** fecha), pela alça de arrastar nem pela lixeira de uma linha.
 - Campo obrigatório: o nome (de um item, de um cômodo, de uma categoria, de uma tarefa) e o valor de uma venda têm a borda na cor do app. Tocar em **Salvar** com ele vazio deixa a borda vermelha até você escrever; no computador, o cursor vai para ele; no celular, o teclado não abre sozinho.
-- Os **filtros** da busca (tipo, cômodo e categoria) e o **Ordenar por** são botões: um toque escolhe.
+- Os **filtros** da busca (tipo, cômodo e categoria) e o **Ordenar por** são botões: um toque escolhe. No celular, **Filtros**, **Agrupar por** e **Ordenar por** começam fechados, com o escolhido ao lado do nome (1.216.0); no computador, abertos. Depois do primeiro toque, vale o que o aparelho lembra.
 - As **caixas de seleção** (como o cômodo de um item) abrem uma janela de baixo para cima com as opções; a atual vem marcada. O Voltar do celular, o **X** ou tocar fora fecham sem mudar nada. No computador, a janela abre no meio da tela, e dá para escolher com as setas e Enter.
 
 - **No celular**: o teclado só abre quando você toca num campo. Gravando, o Voltar do celular só para de gravar; com o menu do clipe aberto na Conversa, ele fecha só o menu. Ouvindo, o **Falar** tem só o **Pronto** embaixo: o X fecha sem mandar nada.

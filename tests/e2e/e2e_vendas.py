@@ -85,7 +85,7 @@ async def body(r, p):
     await pg.click("dialog.modal [data-ok]")
     await pg.wait_for_selector('[data-slot="venda-l"]')
     r.eq(" ".join((await pg.text_content('[data-slot="venda-l"]')).split()), "À venda · pedindo R$ 1.500 · Com as capas", "a ficha diz o preço pedido e a observação")
-    r.eq(await pg.evaluate(BOTOES), ["Vendido", "Mudar", "Tirar da venda"], "à venda, os três botões")
+    r.eq(await pg.evaluate(BOTOES), ["Vendido", "Alterar venda", "Tirar da venda"], "à venda, os três botões (1.216.0: Alterar venda, como na lista)")
     it = next(i for i in r.data()["items"] if i["id"] == "sal-001")
     r.eq((it["sale"]["price"], it["sale"]["note"]), (1500, "Com as capas"), "gravado no item")
     await pg.locator("dialog.sheet .ivenda").scroll_into_view_if_needed()

@@ -136,7 +136,9 @@ class Run:
             b.close = b_close
         return b
 
-    async def page(self, b, size="cel", scheme="dark", accent="ouro", ua=None, perms=None, init=None, user="Davi", motion="reduce", user_id=None, sem_csp=False):
+    async def page(self, b, size="cel", scheme="dark", accent="ouro", ua=None, perms=None, init=None, user="Davi", motion="reduce", user_id=None, sem_csp=False, alto=True):
+        # alto (1.216.0): o Filtros, o Agrupar por e o Ordenar por das listas já abertos, como num aparelho em que a pessoa os abriu
+        # (no celular eles começam fechados); alto=False é o aparelho novo
         # sem_csp: a página sem a CSP do app (o bypass_csp do Playwright), só nos testes do por_dentro: o window.INV_T lê o
         # escopo do app.js com o eval, que o script-src da 1.168.13 recusa. Os outros visuais abrem com a CSP valendo.
         w, h, mobile = SIZES[size]
@@ -151,6 +153,8 @@ class Run:
             if self.app:
                 self.app.ok("PUT", "api/settings", {"accent": accent, "accent_daily": False})
             await ctx.add_init_script(f"try{{localStorage.setItem('inv:accent', JSON.stringify('{accent}'));localStorage.setItem('inv:accentDaily', 'false')}}catch(e){{}}")
+        if alto:
+            await ctx.add_init_script(ALTO_ABERTO)
         if init:
             await ctx.add_init_script(init)
         pg = await ctx.new_page()
@@ -322,8 +326,16 @@ INV_T = """window.INV_T = new Proxy({}, {
     try { return eval(k); } catch (e) { return undefined; } },
   set: (_, k, v) => { if (/^[A-Za-z_$][\\w$]*$/.test(k)) eval(k + ' = v'); return true; },
 }), true"""
+ALTO_ABERTO = """try { for (const k of ['cons-filtros', 'busca-filtros', 'cons-agrupar', 'busca-agrupar', 'busca-ordem', 'comodo-agrupar', 'bens-agrupar', 'vendas-agrupar'])
+  if (localStorage.getItem(`inv:${k}-fechado`) === null) localStorage.setItem(`inv:${k}-fechado`, 'false'); } catch (e) {}"""
 # nada mais largo que a tela: no celular, o Chrome encolhe a página inteira quando algo passa da largura (innerWidth cresce)
 OVERFLOW = "innerWidth <= screen.width + 1 && document.documentElement.scrollWidth <= innerWidth + 1"
+# 1.216.0: o texto no meio da etiqueta: [o texto, quanto a letra (da linha de baixo ao alto de um H) fica fora do meio da caixa]
+MEIO = """(sel) => { const c = document.createElement('canvas').getContext('2d'); return [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length && e.textContent.trim()).map((e) => {
+  const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.textContent.trim() ? 1 : 2 }), n = w.nextNode(), s = getComputedStyle(n.parentElement), g = document.createRange(); g.selectNodeContents(n);
+  c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; const m = c.measureText('H'), b = e.getBoundingClientRect(), x = g.getBoundingClientRect();
+  const base = x.top + (x.height - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent;
+  return [n.textContent.trim(), Math.round((base - m.actualBoundingBoxAscent / 2 - (b.top + b.height / 2)) * 10) / 10]; }); }"""
 TEXTS = "(sel) => [...document.querySelectorAll(sel)].map(e => e.textContent.trim().replace(/\\s+/g, ' '))"
 
 # a API trocada por dentro (depois do por_dentro): window.F(método, caminho, resposta) responde no lugar do servidor; o

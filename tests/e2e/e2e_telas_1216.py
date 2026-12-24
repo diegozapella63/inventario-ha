@@ -1,7 +1,9 @@
 """1.216.0 (a revisão final): as telas que cortavam nomes e valores. A barra do computador com um cômodo de nome comprido; as Vendas e
 as linhas à venda nas duas colunas; o Selecionar, com o círculo na coluna dele; a faixa de alerta e a lista do ResolvIA com a cor de
 ler; o Relatório em blocos no celular; os números do Resumo na letra que cabe; os Cômodos num cartão, com o nome em cima; o Quem
-recebe na medida do botão de escolha e a última escolha, sozinha na linha, até a borda. Tudo com dados inventados."""
+recebe na medida do botão de escolha e a última escolha, sozinha na linha, até a borda; o alto das listas, fechado no celular na
+primeira vez; os títulos dos grupos e as linhas sem um texto por cima do outro; os botões da venda com o ícone ao lado do nome; o R$
+preso ao número. Tudo com dados inventados."""
 import json
 import os
 
@@ -36,6 +38,25 @@ MEDIDA = """(sel) => { const c = getComputedStyle(document.querySelector(sel)); 
 # numa grade: quantas escolhas em cada linha e o vão que sobra à direita da última
 GRADE = """(sel) => { const g = document.querySelector(sel), f = [...g.children].filter((x) => x.getClientRects().length), tops = {}; for (const x of f) { const t = Math.round(x.getBoundingClientRect().top); tops[t] = (tops[t] || 0) + 1; }
   return { linhas: Object.keys(tops).sort((a, b) => a - b).map((t) => tops[t]), vao: Math.round(g.getBoundingClientRect().right - f[f.length - 1].getBoundingClientRect().right), larguras: [...new Set(f.map((x) => Math.round(x.getBoundingClientRect().width)))] }; }"""
+
+# o alto de uma lista: [o bloco, aberto, o escolhido ao lado do nome]
+ALTO = """() => [...document.querySelectorAll('.filtros-h, .agrupar-l')].filter((b) => b.getClientRects().length).map((b) => [b.id, b.getAttribute('aria-expanded') === 'true',
+  ((b.querySelector('.filtros-val, .agrupar-val') || {}).textContent || '').replace(/\\s+/g, ' ').trim()])"""
+# num título de grupo e numa linha: o texto que passa por cima de outro (medido pelas letras à vista, não pela caixa)
+ENCONTRA = """(raiz) => { const letras = (e) => { if (e.matches('svg')) return [e.getBoundingClientRect()]; const out = [];
+    const corta = (q, p) => { let r = q; for (; ; p = p.parentElement) { if (getComputedStyle(p).overflowX !== 'visible') { const k = p.getBoundingClientRect(); r = { left: Math.max(r.left, k.left), top: Math.max(r.top, k.top), right: Math.min(r.right, k.right), bottom: Math.min(r.bottom, k.bottom) }; } if (p === e) return r; } };
+    const anda = (n) => { for (const c of n.childNodes) { if (c.nodeType === 1 && c.localName !== 'svg') { anda(c); continue; } if (c.nodeType !== 1 && !c.textContent.trim()) continue;
+      const g = document.createRange(); g.selectNode(c); for (const q of c.nodeType === 1 ? [c.getBoundingClientRect()] : g.getClientRects()) { const r = corta(q, n); if (r.right - r.left > 0.5 && r.bottom - r.top > 0.5) out.push(r); } } };
+    anda(e); return out; };
+  const bate = (a, b) => a.some((x) => b.some((y) => x.left < y.right - 0.5 && y.left < x.right - 0.5 && x.top < y.bottom - 3 && y.top < x.bottom - 3)), out = [];
+  const confere = (l, sels) => { const ps = sels.map((s) => l.querySelector(s)).filter((e) => e && e.getClientRects().length).map((e) => [e.getAttribute('class') || e.localName, letras(e)]);
+    for (let i = 0; i < ps.length; i++) for (let k = i + 1; k < ps.length; k++) if (bate(ps[i][1], ps[k][1])) out.push(`${l.textContent.trim().replace(/\\s+/g, ' ').slice(0, 40)}: ${ps[i][0]} e ${ps[k][0]}`); };
+  document.querySelectorAll(raiz + ' .zone > .zone-h').forEach((h) => { if (h.getClientRects().length) confere(h, ['h3', '.zs', '.seta']); });
+  document.querySelectorAll(raiz + ' .ilist > li').forEach((l) => { if (l.getClientRects().length) confere(l, ['.nm', '.meta', '.iv', '.iacts']); });
+  return out; }"""
+# os botões da venda na linha: [o nome, o ícone, o ícone ao lado (antes do texto, no meio da altura dele)]
+VENDA = """(raiz) => [...document.querySelectorAll(raiz + ' .iacts .ia-lg')].filter((b) => b.getClientRects().length).map((b) => { const i = b.querySelector('svg').getBoundingClientRect(), t = b.querySelector('.ia-t').getBoundingClientRect();
+  return [b.textContent.trim(), b.querySelector('use').getAttribute('href'), i.right <= t.left + 0.5 && Math.abs(i.top + i.height / 2 - t.top - t.height / 2) < 3]; })"""
 
 
 def nfe(chave, loja, itens):
@@ -222,6 +243,58 @@ async def escolhas(r, b):
     await ctx.close()
 
 
+async def alto(r, b):
+    """O alto das listas num aparelho novo: no celular, fechado, com o escolhido ao lado do nome, e o primeiro item já na tela; no
+    computador, aberto. O toque fica guardado no aparelho."""
+    telas = (("#/itens", "#results .irow", 3), ("#/c/sala", "#zones .irow", 1), ("#/bens", ".mscreen .irow", 1), ("#/vendas", ".mscreen.vendas .irow", 1), ("#/consumiveis", ".mscreen.cons .irow", 2), ("#/buscar", "#results .irow", 3))
+    for tam in ("estreito", "c390", "t1000", "pc"):
+        cel = tam in CELS
+        ctx, pg = await r.page(b, tam, "dark", alto=False)
+        for tela, linha, blocos in telas:
+            await r.open(pg, tela, linha)
+            bs = await pg.evaluate(ALTO)
+            r.eq([len(bs), {x[1] for x in bs}], [blocos, {not cel}], f"[{tam}] {tela}: {'fechados' if cel else 'abertos'} na primeira vez ({[x[0] for x in bs]})")
+            r.check(all(x[2].startswith("· ") and len(x[2]) > 3 if cel else not x[2] for x in bs), f"[{tam}] {tela}: {'o escolhido ao lado do nome' if cel else 'sem o escolhido ao lado: ele está à vista'} ({[x[2] for x in bs]})")
+        if cel:
+            await r.open(pg, "#/itens", "#results .irow")
+            y = await pg.evaluate("document.querySelector('#results .irow').getBoundingClientRect().bottom")
+            r.check(y < await pg.evaluate("document.querySelector('.tabbar').getBoundingClientRect().top"), f"[{tam}] Itens: o primeiro item já aparece, sem rolar ({round(y)} px)")
+        await r.open(pg, "#/itens", "#results .irow")
+        await pg.click('[data-act="search-filtros"]')
+        r.eq(await pg.get_attribute('[data-act="search-filtros"]', "aria-expanded"), str(cel).lower(), f"[{tam}] o toque {'abre' if cel else 'fecha'} o Filtros")
+        await pg.click('[data-act="agrupar-dobra"][data-k="busca-agrupar"]')
+        await r.open(pg, "#/itens", "#results .irow")
+        r.eq([x[1] for x in await pg.evaluate(ALTO)], [cel, cel, not cel], f"[{tam}] o aparelho lembra os dois, e o Ordenar por fica como estava")
+        await ctx.close()
+
+
+async def grupos(r, b):
+    """Em cada lista, no celular: o nome do grupo e a contagem, e o nome, o código e o valor do item, um do lado do outro."""
+    for tam, tema in (("estreito", "dark"), ("c360", "light"), ("cel", "dark"), ("c390", "light"), ("pc", "dark")):
+        ctx, pg = await r.page(b, tam, tema)
+        for tela, raiz in (("#/itens", "#results"), ("#/c/sala", "#zones"), ("#/bens", ".mscreen"), ("#/vendas", ".mscreen.vendas"), ("#/", "#view")):
+            await r.open(pg, tela, f"{raiz} .ilist > li")
+            r.eq(await pg.evaluate(ENCONTRA, raiz), [], f"[{tam} {tema}] {tela}: nenhum texto por cima de outro")
+            ns = await pg.evaluate("(raiz) => [...document.querySelectorAll(raiz + ' .ilist > li .nm')].filter((n) => n.getClientRects().length).map((n) => Math.round(n.getBoundingClientRect().width))", raiz)
+            r.check(min(ns) >= 145, f"[{tam} {tema}] {tela}: o nome com lugar ({min(ns)} px no menor)")
+            r.check(await pg.evaluate(OVERFLOW), f"[{tam} {tema}] {tela}: nada passa da largura")
+        await r.shot(pg, f"linhas-{tam}")
+        await r.open(pg, "#/vendas", ".mscreen.vendas .irow")
+        vs = await pg.evaluate(VENDA, ".mscreen.vendas")
+        r.eq({x[1] for x in vs if x[0] == "Alterar venda"}, {"#i-tag"}, f"[{tam}] Alterar venda com a etiqueta (o lápis é o Editar)")
+        if tam in CELS + ("cel",):
+            r.check(vs and all(x[2] for x in vs), f"[{tam}] os botões da venda com o ícone ao lado do nome ({vs[:3]})")
+        if tam in ("c390", "pc"):  # em Itens, o cartão da lista chama Itens; no Buscar, Resultados
+            for tela, nome, ic in (("#/itens", "Itens", "#i-package"), ("#/buscar", "Resultados", "#i-search")):
+                await r.open(pg, tela, "#results .zone-h")
+                r.eq(await pg.evaluate("() => { const h = document.querySelector('#results .zone-h h3'); return [h.textContent.trim(), h.querySelector('use').getAttribute('href')]; }"), [nome, ic], f"[{tam}] {tela}: o cartão da lista")
+        # o R$ nunca fica sozinho no fim de uma linha
+        for tela, sel in (("#/", "#home-resumo"), ("#/graficos", "#g-kpis"), ("#/relatorio", ".rep-room")):
+            await r.open(pg, tela, sel)
+            r.eq(await pg.evaluate("(document.querySelector('#view').textContent.match(/R\\$ [\\d]+/g) || []).slice(0, 5)"), [], f"[{tam}] {tela}: o R$ preso ao número")
+        await ctx.close()
+
+
 async def body(r, p):
     arq = os.path.join(TMP, "resolvia-telas.json")
     with open(arq, "w", encoding="utf-8") as f:
@@ -242,6 +315,13 @@ async def body(r, p):
     await numeros(r, b)
     await comodos(r, b)
     await escolhas(r, b)
+    r.api("PUT", "api/settings", {"consumiveis": True})
+    r.api("POST", "api/rooms", {"kind": "consumiveis"})
+    for nome, dur in (("Pilhas AAA", 2), ("Sabão em pó de lavar roupa branca", 3)):
+        r.api("POST", "api/items", {"room": "consumiveis", "name": nome, "dur": dur})
+    r.api("PUT", f"api/items/{next(i['id'] for i in r.data()['items'] if i['name'] == 'Apartamento da família')}", {"sale": True})
+    await alto(r, b)
+    await grupos(r, b)
     await b.close()
 
 

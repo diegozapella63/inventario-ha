@@ -3,7 +3,7 @@ progresso e Parar, a lista com recall primeiro, as novidades novas (1.62.0: o qu
 app e antes das já vistas), abrir um item, os deixados de fora (no fim, recolhidos, com a contagem; abertos, ficam
 abertos enquanto a tela está aberta), item de outra categoria fora da lista,
 Limpar novidades com confirmação e a aba some com a IA desligada."""
-from e2e_lib import OVERFLOW, main
+from e2e_lib import MEIO, OVERFLOW, main
 
 ROWS = "[...document.querySelectorAll('#p-news-list > div > .nlist .nrow')].map(b => [b.querySelector('b').textContent, b.querySelector('.nm').textContent, [...b.querySelectorAll('.pill')].map(p => p.textContent)])"
 
@@ -48,6 +48,8 @@ async def body(r, p):
     lx_ids = [i["id"] for i in r.data()["items"] if "LX10" in i["name"]]
     r.check(all(r.api("GET", f"api/news?item={i}").get("news") for i in lx_ids), "e o resultado vale para os dois itens")
     r.check(all(x[2] == ["3"] for x in rows) and await pg.locator("#p-news-list > div > .nlist .nrow .pill.nova").count() == len(rows), f"quantas novas ao lado, na cor do app ({rows[0][2]})")
+    meio = await pg.evaluate(MEIO, "#p-news-list .nrow .pill")
+    r.check(meio and all(abs(d) <= 1.5 for _t, d in meio), f"1.216.0: o número no meio da etiqueta ({meio[:2]})")
     r.eq(await pg.evaluate("[...document.querySelectorAll('#p-news-list .nrow .nm')].filter(e => e.scrollWidth > e.clientWidth + 1 && !e.closest('.news-out')).map(e => e.textContent)"), [], "o quando inteiro, sem cortar")
     cor = await pg.evaluate("(() => { const d = document.createElement('i'); d.style.color = 'var(--a)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return [getComputedStyle(document.querySelector('.nrow .pill.nova')).borderTopColor, c]; })()")
     r.eq(cor[0], cor[1], "as novas na cor do app")

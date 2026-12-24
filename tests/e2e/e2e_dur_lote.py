@@ -50,7 +50,11 @@ async def body(r, p):
         r.check(await campo.count() == 1, f"{size}: o Alterar dos consumíveis tem a Duração estimada")
         r.eq(txt(await campo.locator(".lbl").text_content()), "Duração estimada", "o título do campo")
         r.eq(await pg.evaluate("[...document.querySelectorAll('dialog.modal input[name=\"bk-dur\"]')].map(i => i.closest('label').textContent.trim())"),
-             ["Manter", "−30", "−15", "−7", "+7", "+15", "+30"], "Manter e os atalhos, dos que diminuem aos que estendem")
+             ["Manter", "30 dias", "15 dias", "7 dias", "7 dias", "15 dias", "30 dias"], "Manter e os atalhos, dos que diminuem aos que estendem")
+        # 1.216.0: o sinal é o ícone, uma vez só (como na Duração, 1.211.0); para quem ouve a tela, por extenso
+        r.eq(await pg.evaluate("[...document.querySelectorAll('dialog.modal input[name=\"bk-dur\"]')].slice(1).map(i => [i.closest('label').querySelector('use').getAttribute('href'), i.getAttribute('aria-label')])"),
+             [["#i-minus", "30 dias a menos"], ["#i-minus", "15 dias a menos"], ["#i-minus", "7 dias a menos"], ["#i-plus", "7 dias a mais"], ["#i-plus", "15 dias a mais"], ["#i-plus", "30 dias a mais"]], "o sinal no ícone, e por extenso para quem ouve")
+        r.check("Soma ou tira dias da duração de cada um." in txt(await campo.locator(".help").text_content()), "a frase diz o que os dias fazem")
         r.check(await pg.is_checked('dialog.modal input[name="bk-dur"][value="__manter__"]'), "começa em Manter")
         r.check(await pg.is_disabled("dialog.modal [data-ok]"), "tudo em Manter: o Aplicar fica desligado")
         r.check("Um sem duração fica como está" in txt(await campo.locator(".help").text_content()), "a frase diz que o sem duração fica")

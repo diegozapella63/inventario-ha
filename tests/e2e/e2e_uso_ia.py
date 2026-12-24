@@ -50,7 +50,7 @@ def label(d):
 
 def usd(n):
     """Como a tela escreve um custo (o usdCurto do app.js)."""
-    return "menos de US$ 0,01" if 0 < n < 0.01 else "US$ " + f"{round(n * 100) / 100:.2f}".replace(".", ",")
+    return "menos de US$\xa00,01" if 0 < n < 0.01 else "US$\xa0" + f"{round(n * 100) / 100:.2f}".replace(".", ",")
 
 
 # 1.186.0: pedidos pelo CorrerIA com custo (hoje, menos de um centavo; ontem e há 4 dias, mais), por tipo
@@ -215,7 +215,7 @@ async def body(r, p):
     r.eq(p["ordem"], ["uso-tiles", "uso-chart", "uso-dias", "uso-cap", "uso-sec", "uso-tiles", "alto-lista uso-agrupar", "uso-custo", "uso-onde", "uso-ult"],
          "a ordem do CorrerIA: os números, as barras, os dias, a linha do dia, o custo (1.206.0: com o Agrupar por), as notas e os Últimos pedidos")
     r.eq(p["secs"], [["Custo pelo CorrerIA", "16px", "8px", "600", True]], "a parte com o título, o ícone e o vão (16 em cima, 8 embaixo)")
-    r.eq(p["quadros"], [["Hoje", "US$ 0", "menos de 1 centavo", "20px", "nowrap"], ["7 dias", usd(valores[1]), "", "20px", "nowrap"], ["Este mês", usd(valores[2]), "", "20px", "nowrap"]],
+    r.eq(p["quadros"], [["Hoje", "US$\xa00", "menos de 1 centavo", "20px", "nowrap"], ["7 dias", usd(valores[1]), "", "20px", "nowrap"], ["Este mês", usd(valores[2]), "", "20px", "nowrap"]],
          "os três quadros do custo, como os de cima (20 px, sem quebrar); abaixo de um centavo, US$ 0 e menos de 1 centavo")
     r.eq(p["linhas"], linhas, "a lista do mês por tipo: o nome, o custo e os tokens, do mais caro ao mais barato")
     r.eq(p["jeito"], ["grid", "8px", "8px", "1px", "14px", "nowrap", "right", True, True], "cada linha: o nome à esquerda, o valor à direita sem quebrar, os tokens na largura toda")

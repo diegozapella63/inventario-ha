@@ -73,7 +73,7 @@ async def body(r, p):
     for t in CAMPOS:
         await campo(t).click(); await pg.wait_for_timeout(120)
     vals = [await campo(t).get_attribute("data-val") for t in CAMPOS]
-    r.eq(vals, ["1 foto", "Escritório", "Decoração e arte", "2 · R$ 1.234,50"], "fechados, o escolhido ao lado do título (1.105.1: a Quantidade e o Valor total num bloco só)")
+    r.eq(vals, ["1 foto", "Escritório", "Decoração e arte", "2 · R$\xa01.234,50"], "fechados, o escolhido ao lado do título (1.105.1: a Quantidade e o Valor total num bloco só)")
     r.check(not await pg.locator("#f-qty").is_visible() and not await pg.locator("#f-value").is_visible(), "Valores fechado: a quantidade e o valor somem juntos")
     antes = await pg.evaluate("() => getComputedStyle(document.querySelector('dialog .field.shut > .lbl[data-val]'), '::before').content")
     r.check(antes.startswith('"· '), f"desenhado depois do título ({antes})")

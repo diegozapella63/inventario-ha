@@ -3,7 +3,16 @@ import json
 import os
 import zipfile
 
+import e2e_lib
 from e2e_lib import OVERFLOW, TMP, helpers, main
+
+e2e_lib.SIZES.update(c390=(390, 844, True))
+# os botões de um vazio: [o texto, a largura, a altura, a linha]
+BOTOES = "(raiz) => [...document.querySelectorAll(raiz + ' .acts > .btn')].map((b) => { const q = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(q.width), Math.round(q.height), Math.round(q.top)]; })"
+
+
+def txt(s):
+    return " ".join((s or "").replace("\xa0", " ").split())
 
 
 def backup_zip() -> str:
@@ -17,6 +26,53 @@ def backup_zip() -> str:
     return path
 
 
+async def vazios(r, b):
+    """1.216.0 (a revisão da primeira versão): com cômodos e sem itens, cada tela diz o que cadastrar, com o botão para isso, em vez de
+    números zerados, filtros e «Nenhum item com esses filtros»."""
+    r.start(seed=False, search=False)
+    ctx, pg = await r.page(b, "c390", "dark")
+    await r.open(pg, "#/itens", "#view .empty")
+    r.eq(await pg.evaluate(BOTOES, "#view .empty"), [["Criar o primeiro cômodo", 318, 50, (await pg.evaluate(BOTOES, "#view .empty"))[0][3]]], "sem cômodos, os Itens começam pelo cômodo, com o botão na largura toda")
+    r.api("POST", "api/rooms", {"name": "Sala"})
+    r.api("POST", "api/rooms", {"name": "Cozinha"})
+    await ctx.close()
+    for size, scheme in (("estreito", "dark"), ("c390", "light"), ("pc", "dark")):
+        ctx, pg = await r.page(b, size, scheme)
+        await r.open(pg, "#/", ".home-primeiro")
+        r.eq(txt(await pg.text_content(".home-primeiro h2")), "Cadastre o primeiro item", f"[{size}] Agora: o convite")
+        r.check("Basta o nome" in txt(await pg.text_content(".home-primeiro p")), f"[{size}] e o que é preciso para cadastrar")
+        r.eq(await pg.locator("#home-resumo").count(), 0, f"[{size}] sem o Resumo zerado")
+        bs = await pg.evaluate(BOTOES, ".home-primeiro")
+        r.check([x[0] for x in bs] == ["Adicionar item", "Catalogar itens com IA"] and len({x[1] for x in bs}) == 1 and {x[2] for x in bs} == {50}, f"[{size}] os dois botões do mesmo tamanho ({bs})")
+        for tela in ("#/itens", "#/buscar"):
+            await r.open(pg, tela, "#view .empty")
+            r.eq([txt(await pg.text_content("#view .empty h2")), await pg.locator(".sbar, .alto-lista, #results").count()], ["Nenhum item ainda", 0], f"[{size}] {tela}: o convite, sem a busca e os filtros")
+            bs = await pg.evaluate(BOTOES, "#view .empty")
+            r.check([x[0] for x in bs] == ["Adicionar item", "Catalogar itens com IA"] and len({x[1] for x in bs}) == 1, f"[{size}] {tela}: os botões do mesmo tamanho ({bs})")
+        await r.shot(pg, f"vazio-buscar-{size}")
+        await r.open(pg, "#/graficos", "#view .empty")
+        r.check("Cadastre itens com valor para ver os gráficos." in txt(await pg.text_content("#view .empty")) and await pg.locator("#view .empty svg").count() >= 1, f"[{size}] Gráficos: o desenho, a frase e o botão")
+        await r.open(pg, "#/c/sala", "#view .empty")
+        r.check("Basta o nome" in txt(await pg.text_content("#view .empty p")), f"[{size}] o cômodo vazio diz que o nome basta")
+        r.check(await pg.evaluate(OVERFLOW), f"[{size}] nada passa da largura")
+        await ctx.close()
+    # o nome basta: a foto e o valor ficam para depois. Com o primeiro item, o Resumo e a lista aparecem
+    ctx, pg = await r.page(b, "c390", "dark")
+    await r.open(pg, "#/", ".home-primeiro")
+    await pg.click('.home-primeiro [data-act="item-new"]')
+    await pg.wait_for_selector("#f-name")
+    await pg.fill("#f-name", "Sofá")
+    await pg.click('[data-ed="save"]')
+    await pg.wait_for_selector("dialog.modal", state="detached", timeout=8000)
+    r.eq([(i["name"], i.get("value") or 0) for i in r.data()["items"]], [("Sofá", 0)], "só com o nome, o item entra")
+    await r.open(pg, "#/", "#home-resumo")
+    r.eq([await pg.locator(".home-primeiro").count(), await pg.locator("#home-resumo dt", has_text="Mais valioso").count(), await pg.locator("#home-resumo dt", has_text="Maior cômodo").count()], [0, 0, 0],
+         "sem o convite, e sem «Mais valioso» nem «Maior cômodo» de um item sem valor")
+    await r.open(pg, "#/itens", "#results .irow")
+    await ctx.close()
+    r.app.stop()
+
+
 async def body(r, p):
     zpath = backup_zip()
     r.start(seed=False, search=False)
@@ -28,7 +84,10 @@ async def body(r, p):
         await r.open(pg, "#/", ".welcome")
         r.eq((await pg.text_content(".welcome h1")).strip(), "Vamos começar", f"[{size}] boas-vindas")
         acts = await pg.evaluate("[...document.querySelectorAll('.welcome .acts .btn')].map(b => b.textContent.trim())")
-        r.eq(acts, ["Importar backup", "Criar o primeiro cômodo"], f"[{size}] importar ou criar o primeiro cômodo")
+        r.eq(acts, ["Criar o primeiro cômodo", "Importar backup"], f"[{size}] criar o primeiro cômodo ou importar")
+        bs = await pg.evaluate(BOTOES, ".welcome")
+        r.check(len({x[1] for x in bs}) == 1, f"[{size}] os dois do mesmo tamanho ({bs})")
+        r.check(not await pg.locator(".welcome .bk-dica").is_visible(), f"[{size}] a frase do backup em partes não aparece a quem começa")
         r.check(await pg.evaluate(OVERFLOW), f"[{size}] sem rolagem para o lado")
         await r.shot(pg, f"inicio-{size}")
         await ctx.close()
@@ -74,6 +133,7 @@ async def body(r, p):
     await r.open(pg, "#/", ".welcome")
     async with pg.expect_file_chooser() as fc:
         await pg.click('.welcome [data-act="import-file"]')
+    r.check(await pg.locator(".welcome .bk-dica").is_visible(), "o toque no Importar mostra a frase do backup em partes")
     await (await fc.value).set_files(zpath)
     await pg.locator(".toast", has_text="Inventário importado: 38 itens em 6 cômodos, 9 fotos").wait_for(timeout=20000)
     r.eq(await pg.locator('[data-r="1"]').count(), 0, "inventário vazio: importa sem perguntar")
@@ -115,6 +175,8 @@ async def body(r, p):
         ficha = await pg.inner_text("dialog.sheet")
         r.check("10/01/2099" in ficha and "Nota da TV" in ficha, f"[{size}] a ficha mostra a garantia e o anexo")
         await ctx.close()
+    r.app.stop()
+    await vazios(r, b)
     await b.close()
 
 

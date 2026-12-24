@@ -22,7 +22,7 @@ async def body(r, p):
     lbl = "dialog.modal .field:has(#vp-preco) > .lbl"
     await pg.click(lbl)
     await pg.wait_for_selector("dialog.modal .field.shut:has(#vp-preco)")
-    r.eq(await pg.get_attribute(lbl, "data-val"), "R$ 412,37", "fechado, o campo diz o preço: Preço pedido · R$ 412,37")
+    r.eq(await pg.get_attribute(lbl, "data-val"), "R$\xa0412,37", "fechado, o campo diz o preço: Preço pedido · R$ 412,37")
     await pg.click(lbl)
     await pg.wait_for_selector("dialog.modal .field:not(.shut):has(#vp-preco)")
     await pg.click("dialog.modal .dlg-h [data-x]")

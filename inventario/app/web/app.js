@@ -125,7 +125,7 @@ if (JANELA) {
   }
   const consFiltro = () => { const f = LS.get("cons-filtro", ""); return VENCE_FILTRO.some(([k]) => k === f) ? f : ""; };
   function consFiltrosHtml(f) {
-    const shut = LS.get("cons-filtros-fechado", false) === true;
+    const shut = altoFechado("cons-filtros");
     const p = consPeriodo();
     const nome = f === "periodo" ? periodoTxt(p.de, p.ate) : VENCE_FILTRO.find(([k]) => k === f)[1];
     const lado = (k, t) => `<button type="button" class="chip" id="cons-per-${k}" data-act="cons-per" data-v="${k}" aria-expanded="false">${icTxt("calendar", `${t} ${dataCurta(p[k])}`)}</button>`;
@@ -218,7 +218,8 @@ function recusar(campo, win = window) {
   const nf2 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const nf1 = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
   const numTxt = (v) => { v = +v || 0; return Number.isInteger(v) ? nf0.format(v) : nf2.format(v); };
-  const money = (v) => "R$ " + numTxt(v);
+  const RS = "R$\u00a0"; // o espaço que não quebra; 1.216.0: também nos eixos, nas frases e no dólar (o «R$» sozinho no fim da linha)
+  const money = (v) => RS + numTxt(v);
   const moneyR = (v) => money(Math.round(+v || 0));
   const int = (n) => nf0.format(n || 0);
   const plural = (n, one, many) => `${int(n)} ${n === 1 ? one : many}`;
@@ -268,6 +269,12 @@ function recusar(campo, win = window) {
     get(k, d) { try { const v = localStorage.getItem("inv:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
     set(k, v) { try { localStorage.setItem("inv:" + k, JSON.stringify(v)); } catch { /* sem armazenamento */ } },
   };
+  /* 1.216.0 (o PADROES.md, «O alto das listas»; a revisão da primeira versão: no celular, a primeira linha dos Itens ficava uma
+     tela e meia abaixo): na primeira vez, o Filtros, o Agrupar por e o Ordenar por do alto de uma lista começam fechados no
+     celular (sem a barra do lado), com o escolhido ao lado do nome; no computador, abertos. Depois do primeiro toque, vale o que
+     o aparelho guardou. O Agrupar por do Uso da IA fica dentro do cartão dele, sem lista atrás: aberto */
+  const altoFechado = (key) => LS.get(`${key}-fechado`, null) ?? !matchMedia("(min-width: 1000px)").matches;
+  const dobraAlto = (key) => { const shut = !altoFechado(key); LS.set(`${key}-fechado`, shut); return shut; };
   // Cor do app (as cores ficam no style.css, em [data-accent]): a paleta da família, as mesmas 12 cores do CronologIA, com o
   // preenchimento de cada uma (a conta da mais próxima usa ele). Vale para a casa toda (gravada no servidor, em settings.accent
   // e settings.accent_daily); o aparelho guarda uma cópia só para pintar a tela antes de carregar (o index.html).
@@ -705,7 +712,7 @@ function recusar(campo, win = window) {
       .map((c) => (c.tagName === "SELECT" ? (c.value ? (c.selectedOptions[0] || {}).textContent || "" : "") : (c.value || "").split("\n")[0]).replace(/\s+/g, " ").trim())
       .filter(Boolean).join(" ");
     // o valor em reais diz que é em reais
-    return escrito && f.querySelector(".money") ? `R$ ${escrito}` : escrito;
+    return escrito && f.querySelector(".money") ? RS + escrito : escrito;
   }
   const CAMPO_FEM = /^(fotos?|categoria|observaç|zona|dica|nota|cor\b|duraç|marca|loja|data|garantia)/i;
   // 1.113.0: a Garantia até (os itens da casa e os bens): guardada AAAA-MM-DD, escrita DD/MM/AAAA
@@ -1526,7 +1533,7 @@ function recusar(campo, win = window) {
     }
     const acts = it.sale
       // 1.211.0 (o dono: "Deixar as opções embaixo, nada de três pontinhos"): sem o ⋯; no celular, os três embaixo do item
-      ? `${bt("venda-vendido", "check", "Vendido", " ia-lg")}${bt("venda-por", "edit", "Alterar venda", " ia-lg")}${bt("venda-tirar", "close", "Tirar da venda", " ia-lg")}`
+      ? `${bt("venda-vendido", "check", "Vendido", " ia-lg")}${bt("venda-por", "tag", "Alterar venda", " ia-lg")}${bt("venda-tirar", "close", "Tirar da venda", " ia-lg")}`
       : bt("venda-por", "tag", "Pôr à venda", " ia-venda");
     return `<li class="ia-li"><a class="irow" href="${href}">${head}${iv}</a><div class="iacts${it.sale ? " vacts" : ""}">${acts}${lapis}</div></li>`;
   }
@@ -1595,10 +1602,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         </div>
         <div class="welcome-text">
           <h1>Vamos começar</h1>
-          <p>Importe um backup ou crie o primeiro cômodo.</p>
-          <div class="acts"><button type="button" class="btn primary" data-act="import-file">${ic("upload")}Importar backup</button>
-            <button type="button" class="btn" data-act="room-new">${ic("plus")}Criar o primeiro cômodo</button></div>
-          <p class="muted bk-dica">${MULTI_PICK ? "Backup em partes: escolha todas de uma vez." : "Backup em partes: uma de cada vez, começando pela parte 1."}</p>
+          <p>Crie o primeiro cômodo. Se você já tem um backup, importe.</p>
+          <div class="acts"><button type="button" class="btn nova" data-act="room-new">${ic("plus")}Criar o primeiro cômodo</button>
+            <button type="button" class="btn" data-act="import-file">${ic("upload")}Importar backup</button></div>
+          ${"" /* 1.216.0: a frase das partes aparece com o toque no Importar (quem começa não tem um backup) */}<p class="muted bk-dica" hidden>${MULTI_PICK ? "Backup em partes: escolha todas de uma vez." : "Backup em partes: uma de cada vez, começando pela parte 1."}</p>
         </div>
       </section>`;
     }
@@ -1645,16 +1652,18 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       </form>
       <button type="button" class="dobrar-tudo" data-cabecas="section.sec[id] > .sec-h h2" data-escopo="#view" data-min="1" hidden></button>
       </div>
-      <section class="sec home-resumo" id="home-resumo">
+      ${n ? "" : (() => { const c = primeiroItem(); return `<section class="sec home-primeiro"><div class="sec-h"><h2>${secIc(c.icone)}Cadastre o primeiro ${c.nome}</h2></div>
+        <p class="muted">${c.frase}</p><div class="acts">${c.acts}</div></section>`; })()}
+      ${n ? `<section class="sec home-resumo" id="home-resumo">
       <div class="sec-h"><h2>${secIc("pie")}Resumo</h2></div>
       <dl class="facts">
-        ${top ? `<div><dt>${secIc("gem")}Mais valioso</dt><dd><a href="#/i/${encodeURIComponent(top.id)}">${esc(top.name)}</a></dd><dd class="fv">${money(vl(top))}</dd></div>` : ""}
-        ${bigRoom ? `<div><dt>${secIc("pie")}Maior cômodo</dt><dd><a href="#/c/${encodeURIComponent(bigRoom.id)}">${esc(bigRoom.name)}</a></dd><dd class="fv">${pctFmt(pct(maxRoom, D.houseTotal))}</dd></div>` : ""}
+        ${top && vl(top) > 0 ? `<div><dt>${secIc("gem")}Mais valioso</dt><dd><a href="#/i/${encodeURIComponent(top.id)}">${esc(top.name)}</a></dd><dd class="fv">${money(vl(top))}</dd></div>` : ""}
+        ${bigRoom && maxRoom > 0 ? `<div><dt>${secIc("pie")}Maior cômodo</dt><dd><a href="#/c/${encodeURIComponent(bigRoom.id)}">${esc(bigRoom.name)}</a></dd><dd class="fv">${pctFmt(pct(maxRoom, D.houseTotal))}</dd></div>` : ""}
         ${last ? `<div><dt>${secIc("clock")}Último cadastro</dt><dd><a href="#/i/${encodeURIComponent(last.id)}">${esc(last.name)}</a></dd><dd class="fv muted">${esc(ago(last.createdAt))}</dd></div>` : ""}
         <div><dt>${secIc("images")}Fotos</dt><dd>${plural(D.photoCount, "foto guardada", "fotos guardadas")}</dd><dd class="fv"></dd></div>
       </dl>
       ${tiles}
-      </section>
+      </section>` : ""}
       </div>
     </section>
     ${cartoesAgora({ cons: acabandoCard(), notas: notasCard(), novas: novasCard(), comodos: itensOn() ? `<section class="sec" id="home-comodos">
@@ -1824,6 +1833,26 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   const emptyMark = () => '<svg class="empty-mark" viewBox="0 0 74 50" aria-hidden="true"><path d="M18 2h52a2 2 0 0 1 2 2v42a2 2 0 0 1-2 2H18L2 33V17z" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="17" cy="25" r="5" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>';
 
+  /* 1.216.0 (a revisão da primeira versão: sem nada cadastrado, os Itens e o Buscar falavam em filtros, e o Agora mostrava
+     números zerados): o convite para o primeiro, o mesmo no Agora, nos Itens, no Buscar e nos Gráficos: o que cadastrar, e os
+     botões (os itens moram num cômodo: sem nenhum, ele vem antes) */
+  const catalogarBtn = (rid = "") => (aiOn() ? `<button type="button" class="btn" data-act="catalog"${rid ? ` data-room="${esc(rid)}"` : ""}>${ic("scan")}Catalogar itens com IA</button>` : "");
+  const novoBtn = (rot, rid = "") => `<button type="button" class="btn nova" data-act="item-new"${rid ? ` data-room="${esc(rid)}"` : ""}>${ic("plus")}Adicionar ${rot}</button>`;
+  const SO_NOME = "Basta o nome: a foto e o valor podem ficar para depois.";
+  function primeiroItem() {
+    if (itensOn() && !D.rooms.length) return { nome: "item", icone: "package", frase: "Os itens ficam dentro dos cômodos. Comece por um.",
+      acts: `<button type="button" class="btn nova" data-act="room-new">${ic("plus")}Criar o primeiro cômodo</button>` };
+    if (itensOn()) return { nome: "item", icone: "package", frase: `Sofá, geladeira, furadeira: o que fica dentro de casa. ${SO_NOME}`, acts: novoBtn("item") + catalogarBtn() };
+    if (bensOn()) return { nome: "bem", icone: "home", frase: BENS_FRASE, acts: novoBtn("bem", bensId()) };
+    return { nome: "consumível", icone: "drop", frase: CONS_FRASE, acts: novoBtn("consumível", consId()) };
+  }
+  const BENS_FRASE = "Casa, apartamento, terreno, carro, moto: o que tem valor e fica fora de casa.";
+  const CONS_FRASE = "Pasta térmica, creme de massagem, pilhas: o que se gasta e se compra de novo.";
+  function nadaAinda() {
+    const c = primeiroItem();
+    return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nenhum ${c.nome} ainda</h2><p>${c.frase}</p><div class="acts">${c.acts}</div></div></div>`;
+  }
+
   // -- cômodo
   function viewRoom(id) {
     const r = D.roomById.get(id);
@@ -1863,9 +1892,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function zonesHtml(id) {
     const all = D.byRoom.get(id) || [];
     if (!all.length) {
-      return `<div class="empty">${emptyMark()}<h2>Nenhum item aqui ainda</h2>
-        <div class="acts"><button class="btn nova" data-act="item-new" data-room="${esc(id)}">${ic("plus")}Adicionar item</button>
-        ${aiOn() ? `<button class="btn" data-act="catalog" data-room="${esc(id)}">${ic("scan")}Catalogar itens com IA</button>` : ""}</div></div>`;
+      return `<div class="empty">${emptyMark()}<h2>Nenhum item aqui ainda</h2><p>${SO_NOME}</p>
+        <div class="acts">${novoBtn("item", id)}${catalogarBtn(id)}</div></div>`;
     }
     const toks = tokens(roomFilter[id] || "");
     const list = toks.length ? all.filter((it) => matches(it, toks)) : all;
@@ -1909,7 +1937,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const add = `<button type="button" class="btn nova" data-act="item-new" data-room="${esc(rid)}">${ic("plus")}Adicionar bem</button>`;
     if (!D.bensItems.length) {
       return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nenhum bem ainda</h2>
-        <p>Casa, apartamento, terreno, carro, moto: o que tem valor e fica fora de casa.</p><div class="acts">${add}</div></div></div>`;
+        <p>${BENS_FRASE}</p><div class="acts">${add}</div></div></div>`;
     }
     // 1.151.0: o Agrupar por, com o Tipo (de início), a Garantia (com a garantia ligada) e o Nenhum por último
     const opcoes = [["tipo", "Tipo", "gem"], ...(garOn() ? [["garantia", "Garantia", "calendar"]] : []), ["", "Nenhum", "sort"]];
@@ -1949,7 +1977,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // o bloco vem dentro do cartão `.alto-lista`; no Buscar (`solto`), o cartão é um só para o Filtros e o Agrupar por
   function agruparHtml(key, opcoes, atual, act, solto = false) {
     if (opcoes.length < 2) return "";  // o PADROES.md: só com duas escolhas ou mais (com uma só, os grupos dela ficam)
-    const shut = LS.get(`${key}-fechado`, false) === true;
+    const shut = altoFechado(key);
     const nome = (opcoes.find(([k]) => k === atual) || opcoes.find(([k]) => k === "") || opcoes[0])[1];
     return `${solto ? "" : `<div class="alto-lista">`}<div class="agrupar${shut ? " fechado" : ""}">
       <button type="button" class="agrupar-l" id="${key}-l" tabindex="-1" data-act="agrupar-dobra" data-k="${key}" aria-expanded="${!shut}">${ic("layers", "sm")}<span>Agrupar por</span>${shut ? `<span class="agrupar-val">· ${esc(nome)}</span>` : ""}${ic("chev", "sm seta")}</button>
@@ -2165,7 +2193,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const s = it.sale, bt = (act, icone, txt, cls = "") => `<button type="button" class="btn${cls}" data-act="${act}" data-id="${esc(it.id)}">${ic(icone)}${txt}</button>`;
     return `<h3 class="inews-h">${ic("tag")}Venda</h3>
       ${s ? `<p class="venda-l" data-slot="venda-l"><b>À venda</b>${s.price ? ` · pedindo ${esc(money(s.price))}` : ""}${s.note ? ` · ${esc(s.note)}` : ""}</p>` : ""}
-      <div class="venda-b">${s ? bt("venda-vendido", "check", "Vendido", " primary") + bt("venda-por", "edit", "Mudar") + bt("venda-tirar", "close", "Tirar da venda")
+      <div class="venda-b">${s ? bt("venda-vendido", "check", "Vendido", " primary") + bt("venda-por", "tag", "Alterar venda") + bt("venda-tirar", "close", "Tirar da venda")
         : bt("venda-por", "tag", "Pôr à venda") + bt("venda-vendido", "check", "Vendido")}</div>`;
   }
   function viewVendas() {
@@ -2213,7 +2241,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const its = D.items.concat(D.bensItems || []).filter((it, i, a) => !it.sale && !isCons(it.room) && a.findIndex((x) => x.id === it.id) === i)
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     if (!its.length) { toast("Nenhum item para pôr à venda."); return; }
-    const onde = (it) => [(D.roomById.get(it.room) || {}).name || "", +it.value ? money(it.value) : ""].filter(Boolean).join(" · ");
+    const onde = (it) => [(D.roomById.get(it.room) || {}).name || "", vl(it) > 0 ? money(vl(it)) : ""].filter(Boolean).join(" · "); // 1.216.0: o valor de hoje, como nas outras telas
     const entry = openDialog({
       cls: "modal", label: "Pôr à venda",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", "Pôr à venda")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
@@ -3238,7 +3266,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function viewCons() {
     if (!D.consItems.length) {
       return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nenhum consumível ainda</h2>
-        <p>Pasta térmica, creme de massagem, pilhas: o que se gasta e se compra de novo.</p>
+        <p>${CONS_FRASE}</p>
         <div class="acts"><button type="button" class="btn nova" data-act="item-new" data-room="${esc(consId())}">${ic("plus")}Adicionar consumível</button></div></div>${arquivadosHtml()}</div>`;
     }
     // 1.91.0 (o dono: "agrupamento por cômodo e categoria e opção de retrair"): Agrupar por Categoria ou, com Consumíveis por
@@ -3343,8 +3371,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return ordem.map(([k, nome, icone]) => ({ k, nome, icone, cor: como === "cat" ? corCat(k) : como === "comodo" && k.startsWith("r:") ? corRoom(k.slice(2)) : "", its: by.get(k) })).filter((g) => g.its.length);
   }
   function viewSearch(q, itens = false) { // itens (1.155.0): a tela Itens, sem o filtro do tipo
+    if (itens ? !D.houseCount : !D.items.length && !(D.arqItems || []).length) return nadaAinda(); // 1.216.0: sem nada para achar, sem a busca e os filtros
     const ord = q.ord || (q.q ? "rel" : "val");
-    const filtrosShut = LS.get("busca-filtros-fechado", false) === true;
+    const filtrosShut = altoFechado("busca-filtros");
     const TIPOS = itens ? [] : tipos(), tipo = tipoDaBusca(q), F = filtrosDe(tipo);
     const n = (TIPOS.length ? 1 : 0) + (F.room ? 1 : 0) + (F.cats.length ? 1 : 0);  // 1.207.0: sem a Ordem (o Ordenar por)
     return `
@@ -3388,7 +3417,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const ORD_IC = { rel: "star", val: "down", valasc: "up", az: "sort", new: "clock", code: "tag" };
   const ordNome = (ord) => (ORDERS.find(([k]) => k === ord) || ORDERS[1])[1];
   function ordenarHtml(ord) {
-    const key = "busca-ordem", shut = LS.get(`${key}-fechado`, false) === true;
+    const key = "busca-ordem", shut = altoFechado(key);
     return `<div class="agrupar ordenar${shut ? " fechado" : ""}">
       <button type="button" class="agrupar-l" id="${key}-l" tabindex="-1" data-act="agrupar-dobra" data-k="${key}" aria-expanded="${!shut}">${ic("sort", "sm")}<span>Ordenar por</span>${shut ? `<span class="agrupar-val">· ${esc(ordNome(ord))}</span>` : ""}${ic("chev", "sm seta")}</button>
       <div class="seg agrupar-seg" role="group" aria-labelledby="${key}-l" style="--n:3"${shut ? " hidden" : ""}>${ORDERS.map(([k, v]) => `<button type="button" data-act="busca-ordem" data-v="${k}" aria-pressed="${ord === k}">${ic(ORD_IC[k], "sm")}<span>${v}</span></button>`).join("")}</div></div>`;
@@ -3510,7 +3539,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const lista = (row) => {
       const gs = buscaComo(q) ? gruposDaBusca(q, shown) : null, fechados = new Set(LS.get("busca-fechados", []));
       // 1.179.0: com o Agrupar por Nenhum, um grupo só, que fecha, com o Abrir tudo (sem o Agrupar por, a lista solta)
-      if (!gs) return buscaOpcoes(q).length > 1 ? grupoHtml("busca-fechados", "-", "Resultados", "search",
+      if (!gs) return buscaOpcoes(q).length > 1 ? grupoHtml("busca-fechados", "-", itens ? "Itens" : "Resultados", itens ? "package" : "search",
         shown.every((i) => isCons(i.room)) ? plural(shown.length, "consumível", "consumíveis") : `${plural(shown.length, "item", "itens")}<b>${moneyR(shown.reduce((t, i) => t + vl(i), 0))}</b>`, linhasHtml(shown, row, fechados.has("-")), "busca-g") : linhasHtml(shown, row);
       return gs.map((g) => grupoHtml("busca-fechados", g.k, g.nome, g.icone,
         g.its.every((i) => isCons(i.room)) ? plural(g.its.length, "consumível", "consumíveis") : `${plural(g.its.length, "item", "itens")}<b>${moneyR(g.its.reduce((t, i) => t + vl(i), 0))}</b>`,
@@ -3713,7 +3742,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const n = m ? +m[2] * (m[1] && m[1] !== "+" ? -1 : 1) : 0;
     return n && n >= -3650 && n <= 3650 ? n : null;
   };
-  const diasRotulo = (n) => `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
+  const diasRotulo = (n) => `${Math.abs(n)} dias`; // 1.216.0: o sinal é o ícone (o dono, na Duração, 1.211.0: "se o icone já tem o - e + não precisa ter no texto")
   function selEditCons(its) {
     const n = plural(its.length, "consumível", "consumíveis"), porComodo = consComodoOn();
     const semDur = its.filter((i) => !durNum(i.dur)).length;
@@ -3727,8 +3756,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           ${porComodo ? `<div class="field" data-f="usado"><span class="lbl" id="bk-l-usado">Cômodo onde é usado</span>
             <div class="chips colunas" role="radiogroup" aria-labelledby="bk-l-usado">${chip("bk-usado", KEEP, "Manter", true, "check")}${chip("bk-usado", "", "Nenhum", false, "close")}${D.rooms.map((r) => chipRoom(chip, "bk-usado", r)).join("")}</div></div>` : ""}
           ${semDur < its.length ? `<div class="field" data-f="dur"><span class="lbl" id="bk-l-dur">Duração estimada</span>
-            <p class="help">Dias a mais ou a menos na de cada um; o Dura até anda junto.${semDur ? ` ${semDur === 1 ? "Um sem duração fica como está." : `${int(semDur)} sem duração ficam como estão.`}` : ""}</p>
-            <div class="chips passos" role="radiogroup" aria-labelledby="bk-l-dur">${chip("bk-dur", KEEP, "Manter", true, "check")}${DIAS_LOTE.map((d) => chip("bk-dur", d, diasRotulo(d), false, d > 0 ? "plus" : "minus")).join("")}</div>
+            <p class="help">Soma ou tira dias da duração de cada um. A data em que acaba muda junto.${semDur ? ` ${semDur === 1 ? "Um sem duração fica como está." : `${int(semDur)} sem duração ficam como estão.`}` : ""}</p>
+            <div class="chips passos" role="radiogroup" aria-labelledby="bk-l-dur">${chip("bk-dur", KEEP, "Manter", true, "check")}${DIAS_LOTE.map((d) => chip("bk-dur", d, diasRotulo(d), false, d > 0 ? "plus" : "minus").replace("<input ", `<input aria-label="${diasRotulo(d)} a ${d > 0 ? "mais" : "menos"}" `)).join("")}</div>
             <div class="vp-outro"><input id="bk-dur-n" class="input" name="dur" inputmode="text" placeholder="Outro: -10 ou 10" autocomplete="off" aria-label="Outro número de dias"><span aria-hidden="true">dias</span></div></div>` : ""}
         </div></form>
         <div class="dlg-f so-salvar"><button class="btn primary" data-ok disabled>${ic("check")}Aplicar</button></div></div>`,
@@ -3896,7 +3925,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   function viewRooms() {
     if (!D.rooms.length) {
-      return `<div class="empty">${emptyMark()}<h2>Nenhum cômodo ainda</h2>
+      return `<div class="empty">${emptyMark()}<h2>Nenhum cômodo ainda</h2><p>Sala, cozinha, quarto: os itens ficam dentro deles.</p>
         <div class="acts"><button type="button" class="btn nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div></div>`;
     }
     const last = D.rooms.length - 1;
@@ -3987,10 +4016,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const MES_C = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   const moneyK = (v) => { // eixo e colunas: R$ 900, R$ 12 mil, R$ 1,2 mi
     v = Math.round(+v || 0);
-    if (v >= 1e6) return `R$ ${nf1.format(v / 1e6)} mi`;
-    if (v >= 1e4) return `R$ ${int(Math.round(v / 1000))} mil`;
-    if (v >= 1000) return `R$ ${nf1.format(v / 1000)} mil`;
-    return `R$ ${int(v)}`;
+    if (v >= 1e6) return `${RS}${nf1.format(v / 1e6)} mi`;
+    if (v >= 1e4) return `${RS}${int(Math.round(v / 1000))} mil`;
+    if (v >= 1000) return `${RS}${nf1.format(v / 1000)} mil`;
+    return RS + int(v);
   };
   const pctTxt = (v, t) => { const p = pct(v, t); return `${p >= 10 || p === 0 ? int(Math.round(p)) : nf1.format(p)}%`; };
   // os gráficos da casa (cômodos, categorias, mais valiosos) são só dos itens da casa; os bens (fora de casa) têm o deles.
@@ -4028,12 +4057,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const groups = BENS_GROUPS.map(([k, name]) => ({ k, name, v: bens.filter((i) => bensGroup(i) === k).reduce((s, i) => s + vl(i), 0) })).filter((g) => g.v > 0).sort((a, b) => b.v - a.v);
     return { total, rooms, cats, items, valued, top10, half, series, bens, groups, photos: house.filter((i) => (i.photos || []).length).length };
   }
-  // x.vt: o texto no lugar do valor (a data de uma garantia); x.extra: o que vai ao lado da linha (o Baixar do anexo); max: a escala
-  function hbars(rows, conta = false, max = Math.max(...rows.map((x) => x.v), 1)) { // barras de uma cor, da maior para a menor; cada linha leva a algum lugar (conta: quantos, não reais)
+  // x.vt: o texto no lugar do valor (a data de uma garantia); x.extra: o que vai ao lado da linha (o Baixar do anexo); max: a
+  // escala; itens (1.216.0): uma linha por item, com o nome comprido (na barra estreita, o nome em cima e o valor embaixo)
+  function hbars(rows, conta = false, max = Math.max(...rows.map((x) => x.v), 1), itens = false) { // barras de uma cor, da maior para a menor; cada linha leva a algum lugar (conta: quantos, não reais)
     const fmt = conta ? int : moneyR;
     // x.cor: a cor da categoria (o pontinho e a barra nela; o PADROES.md: "Categorias com cor")
-    return `<ul class="hbars">${rows.map((x) => `<li${x.extra ? ` class="hb-com"` : ""}><a class="hbar" href="${x.href}"${x.cor ? ` data-accent="${esc(x.cor)}"` : ""}>
-        <span class="hb-t">${x.cor ? `<span class="cat-dot" aria-hidden="true"></span>` : ""}${x.tag || ""}<b>${esc(x.name)}</b><span class="hb-s">${esc(x.sub)}</span></span>
+    return `<ul class="hbars${itens ? " itens" : ""}">${rows.map((x) => `<li${x.extra ? ` class="hb-com"` : ""}><a class="hbar" href="${x.href}"${x.cor ? ` data-accent="${esc(x.cor)}"` : ""}>
+        <span class="hb-t"><span class="hb-n">${x.cor ? `<span class="cat-dot" aria-hidden="true"></span>` : ""}${x.tag || ""}<b>${esc(x.name)}</b></span><span class="hb-s">${esc(x.sub)}</span></span>
         <span class="hb-v"><b>${x.vt != null ? esc(x.vt) : fmt(x.v)}</b><span>${esc(x.share)}</span></span>
         <span class="hb-bar" aria-hidden="true"><i style="width:${Math.max(0.6, (x.v / max) * 100).toFixed(2)}%"></i></span></a>${x.extra || ""}</li>`).join("")}</ul>`;
   }
@@ -4083,8 +4113,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const linhas = caros.filter(([it]) => !(it.photos || []).length).map(([it, v]) => ({ it, v })), p = linhas[0];
     const soma = linhas.reduce((s, x) => s + Math.round(x.v * 100) / 100, 0);
     const [frase, sinal] = linhas.length === 1 ? [`${p.it.name || ""}, de ${moneyR(p.v)}, está sem foto.`, "ruim"]
-      : linhas.length ? [`${plural(linhas.length, "item", "itens")} de R$ 1 mil ou mais estão sem foto, ${moneyR(soma)} ao todo; o mais caro, ${p.it.name || ""}.`, "ruim"]
-        : [caros.length === 1 ? "O item de R$ 1 mil ou mais tem foto." : `Os ${plural(caros.length, "item", "itens")} de R$ 1 mil ou mais têm foto.`, "bom"];
+      : linhas.length ? [`${plural(linhas.length, "item", "itens")} de ${RS}1 mil ou mais estão sem foto, ${moneyR(soma)} ao todo; o mais caro, ${p.it.name || ""}.`, "ruim"]
+        : [caros.length === 1 ? `O item de ${RS}1 mil ou mais tem foto.` : `Os ${plural(caros.length, "item", "itens")} de ${RS}1 mil ou mais têm foto.`, "bom"];
     return { linhas, total: caros.length, frase, sinal };
   }
   // Depreciação dos bens (com o Valor de hoje): o valor dos bens de 11 meses atrás a daqui a 12 (o 12º ponto é hoje); um bem
@@ -4119,12 +4149,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (g) out.push({ id: "garantias", icon: "receipt", title: "Garantias vencendo", d: g,
       body: g.linhas.length ? hbars(g.linhas.slice(0, 10).map(({ it, n, anexo }) => ({ href: `#/i/${encodeURIComponent(it.id)}`, name: it.name, sub: anexo ? anexo.nome : "",
         v: n, vt: dm(diaLocal(it.warranty)), share: n === 0 ? "hoje" : plural(n, "dia", "dias"),
-        extra: anexo ? `<a class="btn sm hb-anx" data-act="anexo-baixar" href="${esc(anxUrl(it.id, anexo))}" download="${esc(anexo.nome)}" aria-label="${esc(`Baixar ${anexo.nome}`)}">${ic("download", "sm")}Baixar</a>` : "" })), true, GAR_JANELA)
+        extra: anexo ? `<a class="btn sm hb-anx" data-act="anexo-baixar" href="${esc(anxUrl(it.id, anexo))}" download="${esc(anexo.nome)}" aria-label="${esc(`Baixar ${anexo.nome}`)}">${ic("download", "sm")}Baixar</a>` : "" })), true, GAR_JANELA, true)
         + (g.linhas.length > 10 ? cap(`E mais ${plural(g.linhas.length - 10, "garantia", "garantias")}.`) : "") : "" });
     const v = valiososData();
     if (v) out.push({ id: "valiosos", icon: "image", title: "Valiosos sem foto", d: v,
       body: v.linhas.length ? hbars(v.linhas.slice(0, 10).map(({ it, v: val }) => ({ href: `#/i/${encodeURIComponent(it.id)}`, name: it.name,
-        sub: D.roomById.get(it.room)?.name || "", v: val, share: "" })))
+        sub: D.roomById.get(it.room)?.name || "", v: val, share: "" })), false, undefined, true)
         + (v.linhas.length > 10 ? cap(`E mais ${plural(v.linhas.length - 10, "item", "itens")}.`) : "") : "" });
     const dp = deprecData();
     if (dp) out.push({ id: "deprec", icon: "clock", title: "Depreciação dos bens", d: dp,
@@ -4152,9 +4182,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       c.cats.length ? parte("cats", "grid", "Categorias", (c.cats.length > 1 ? lead(`${esc(c.cats[0].name)} vale ${pctTxt(c.cats[0].v, T)} do total.`) : "")
         + hbars(c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, cor: corCat(x.k), name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))) : "",
       top.length ? parte("top", "gem", "Itens mais valiosos", (c.items.length >= 10 ? lead(`Os 10 itens mais caros somam ${pctTxt(c.top10, T)} ${of}.`) : "")
-        + hbars(top.map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: D.roomById.get(i.room)?.name || "", v: vl(i), share: pctTxt(vl(i), T) })))) : "",
+        + hbars(top.map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: D.roomById.get(i.room)?.name || "", v: vl(i), share: pctTxt(vl(i), T) })), false, undefined, true)) : "",
       nb ? parte("bens", "home", "Bens", lead(c.groups.length > 1 ? `${esc(c.groups[0].name)} são ${pctTxt(c.groups[0].v, D.bensTotal)} dos bens.` : `${plural(nb, "bem", "bens")} fora de casa, ${moneyR(D.bensTotal)}.`)
-        + hbars(c.bens.slice(0, 10).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: { imoveis: "Imóvel", veiculos: "Veículo" }[i.cat] || CAT[i.cat] || "Outro", v: vl(i), share: pctTxt(vl(i), D.bensTotal) })))) : "",
+        + hbars(c.bens.slice(0, 10).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: { imoveis: "Imóvel", veiculos: "Veículo" }[i.cat] || CAT[i.cat] || "Outro", v: vl(i), share: pctTxt(vl(i), D.bensTotal) })), false, undefined, true)) : "",
     ].join("");
   }
   function viewCharts() {
@@ -4166,7 +4196,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const dobrar = `<div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.charts" hidden></button></div>`;
     if (!D.pat.length) {
       delete C.deprec; // sem patrimônio, só os gráficos que levam a uma ação (como antes)
-      if (!Object.keys(C).length) return `<div class="empty"><h2>Nada para mostrar ainda</h2><p>Cadastre itens para ver os gráficos.</p><div class="acts"><button class="btn nova" data-act="item-new">${ic("plus")}Adicionar item</button></div></div>`;
+      if (!Object.keys(C).length) return `<div class="empty">${emptyMark()}<h2>Nada para mostrar ainda</h2><p>Cadastre itens com valor para ver os gráficos.</p><div class="acts">${primeiroItem().acts}</div></div>`;
       return `<div class="mscreen charts">${dobrar}${cartoesGraficos(C, nomes)}</div>`;
     }
     const c = chartData(), T = c.total, nb = c.bens.length;
@@ -4219,7 +4249,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // os pedidos ao CorrerIA neste mês (as entidades dele, também pelo nome, como as do Manual e recall)
     const central = (e) => !!IA_CENTRAL[e] || Object.values(IA_CENTRAL).includes(e);
     const pedidos = Object.entries(m.entities || {}).reduce((s, [e, n]) => s + (central(e) ? +n || 0 : 0), 0);
-    const tile = (k, v, s) => `<div class="uso-tile din"><span class="k">${k}</span><span class="v">${esc(v).replace("US$ ", () => "US$&nbsp;")}</span><span class="s">${s.replace(/US\$ /g, () => "US$&nbsp;")}</span></div>`;
+    const tile = (k, v, s) => `<div class="uso-tile din"><span class="k">${k}</span><span class="v">${esc(v)}</span><span class="s">${s}</span></div>`;
     const soma = (val) => Object.entries(tipos.reduce((g, [k, t]) => { const n = `InventarIA: ${USAGE_KIND[k] || k}`; g[n] = (g[n] || 0) + val(t); return g; }, {}))
       .filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const barra = (n, max) => `<span class="iag-bar" aria-hidden="true"><i style="width:${max > 0 ? Math.max(n > 0 ? 3 : 0, Math.round((n / max) * 100)) : 0}%"></i></span>`;
@@ -5764,7 +5794,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // tipo em linhas, como o custoUso do CorrerIA e do OdisseIA; sem custo, nada. 1.205.0 (o dono: "A lista é deste mês. O
   // CorrerIA estima o custo… pode tirar isso de todos os apps"; "tem que aparecer Inventaria: XXX"): sem a nota embaixo, e
   // cada linha com o nome do app, como no CorrerIA
-  const usdCurto = (n) => (n > 0 && n < 0.01 ? "menos de US$ 0,01" : `US$ ${(Math.round(n * 100) / 100).toFixed(2).replace(".", ",")}`);
+  const usdCurto = (n) => (n > 0 && n < 0.01 ? "menos de US$\u00a00,01" : `US$\u00a0${(Math.round(n * 100) / 100).toFixed(2).replace(".", ",")}`);
   // 1.206.0 (o dono, com o print do Custo pelo CorrerIA: "as opções de agrupar que ficaram excelentes no correria também precisam estar aqui, porque aqui também temos uso de IA específicos no inventaria, claro que aqui onde for por App não precisa"): as linhas do mês, uma por tipo e IA (os pedidos de antes, sem a IA, ficam como «IA não anotada»), e o
   // Agrupar por do CorrerIA sem o App (já é o próprio app): Tipo e IA, Tipo ou IA
   const USO_IA_NOME = { claude: 'Claude', gemini: 'Gemini' };
@@ -5791,7 +5821,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function custoUso(u) {
     const v = [u.today, u.week, u.month].map((t) => +(t && t.custo_usd) || 0);
     if (!v.some((n) => n > 0)) return "";
-    const quadro = (k, n) => `<div class="uso-tile din"><span class="k">${k}</span>${n > 0 && n < 0.01 ? '<span class="v">US$ 0</span><span class="s">menos de 1 centavo</span>' : `<span class="v">${usdCurto(n)}</span>`}</div>`;
+    const quadro = (k, n) => `<div class="uso-tile din"><span class="k">${k}</span>${n > 0 && n < 0.01 ? '<span class="v">US$&nbsp;0</span><span class="s">menos de 1 centavo</span>' : `<span class="v">${usdCurto(n)}</span>`}</div>`;
     const tipos = Object.entries((u.month && u.month.custo_tipos) || {});
     const por = USO_AGRUPAR.some(([k]) => k === LS.get("inv-uso-por", "linha")) ? LS.get("inv-uso-por", "linha") : "linha";
     const shut = LS.get("inv-uso-por-fechado", false) === true, nomePor = USO_AGRUPAR.find(([k]) => k === por)[1];
@@ -6796,7 +6826,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   let aiCache = { at: 0, data: null };
   // 1.184.0: o Claude e o Gemini do CorrerIA (central_ia.py): o mesmo nome em todos os apps
   const IA_CENTRAL = { "correria.claude": "Claude pelo CorrerIA", "correria.gemini": "Gemini pelo CorrerIA" };
-  const usd = (v) => `US$ ${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;
+  const usd = (v) => `US$\u00a0${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;
   async function aiStatus(force = false) {
     if (!force && aiCache.data && Date.now() - aiCache.at < 60000) return aiCache.data;
     try { aiCache = { at: Date.now(), data: await API.get("api/ai/status") }; } catch (e) { aiCache = { at: Date.now(), data: { ready: false, reason: "error", message: e.message, entities: [] } }; }
@@ -6967,7 +6997,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           video.srcObject = st; video.play().catch(() => {});
           const caps = track && track.getCapabilities ? track.getCapabilities() : {};
           $('[data-cam="torch"]', dlg).hidden = !caps.torch;
-          hint.textContent = ""; shoot.disabled = false;
+          // 1.216.0: o Fotografar só liga com a primeira imagem na tela: antes dela, o toque se perdia
+          const liga = () => { hint.textContent = ""; shoot.disabled = false; };
+          if (video.videoWidth) liga(); else video.addEventListener("loadedmetadata", liga, { once: true });
         }).catch((err) => {
           if (!document.contains(dlg)) return;
           const n = (err && err.name) || "";
@@ -10648,8 +10680,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-reativar": if (item) arquivarItem(item, false); break;
       case "sheet-close": if (sheet) requestClose(sheet); break;
       case "search-filtros": { // 1.80.0: Buscar › Filtros fecha e abre num toque no título (o aparelho lembra), como nos outros apps
-        const shut = !LS.get("busca-filtros-fechado", false);
-        LS.set("busca-filtros-fechado", shut);
+        const shut = dobraAlto("busca-filtros");
         b.setAttribute("aria-expanded", String(!shut));
         const f = $("#view .sfilters"); if (f) f.hidden = shut;
         // 1.110.0: fechado, o que está escolhido ao lado do nome
@@ -10695,8 +10726,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-gosto": if (item) mudarGosto(item, (gostoDe(item) || {}).v === b.dataset.v ? "" : b.dataset.v, { perguntar: true }); break;
       case "gosto-por": if (item) abrirPorque(item); break;
       case "cons-filtros": { // 1.155.0: os Filtros dos Consumíveis fecham pelo título (o aparelho lembra), com o escolhido ao lado
-        const shut = !LS.get("cons-filtros-fechado", false);
-        LS.set("cons-filtros-fechado", shut);
+        dobraAlto("cons-filtros");
         renderView(false);
         break;
       }
@@ -10710,7 +10740,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         if (!fechar) maisLinhas(); // 1.216.0: as linhas do grupo que estava fechado
         break;
       }
-      case "agrupar-dobra": LS.set(`${b.dataset.k}-fechado`, !(LS.get(`${b.dataset.k}-fechado`, false) === true)); renderView(false); break;
+      case "agrupar-dobra": dobraAlto(b.dataset.k); renderView(false); break;
       case "busca-agrupar": LS.set("busca-agrupar", b.dataset.v); renderView(false); break;
       case "busca-ordem": updateSearch({ ord: b.dataset.v }); break; // 1.207.0: o Ordenar por
       case "comodo-agrupar": LS.set("comodo-agrupar", b.dataset.v); renderView(false); break;
@@ -10784,7 +10814,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "app-del": { const a = appDe(b.dataset.id); if (a) removeApp(a); break; }
       case "app-rename": { const a = appDe(b.dataset.id); if (a) openAppName(a); break; }
       case "app-open": { const a = appDe(b.dataset.id); if (a) openAppNews(a); break; }
-      case "import-file": { const inp = $("#pick-import"); inp.multiple = MULTI_PICK; inp.click(); break; }
+      case "import-file": { $$("#view .bk-dica").forEach((x) => { x.hidden = false; }); const inp = $("#pick-import"); inp.multiple = MULTI_PICK; inp.click(); break; }
       case "ai-refresh": { const slot = $('#view [data-slot="ai-panel"]'); if (slot) { slot.innerHTML = `<p class="muted">Verificando…</p>`; renderAiPanel(slot, await aiStatus(true)); paintVoiceLead(); } break; }
       case "theme": setTheme(b.dataset.theme); break;
       case "more-tab": setMoreTab(b.dataset.tab); break;

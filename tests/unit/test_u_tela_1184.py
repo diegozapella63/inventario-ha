@@ -49,7 +49,7 @@ class Tela1184(unittest.TestCase):
         self.assertIn("Claude e Gemini pelo CorrerIA: o consumo e o custo ficam no Uso da IA do CorrerIA; o limite de cada app, em Chaves para os apps.", f)
         self.assertIn("const doCorreria = (id) => !!IA_CENTRAL[id] || Object.values(IA_CENTRAL).includes(id);", f, "1.188.0: também a busca com fonte")
         self.assertIn("const ids = todos.filter((id) => !doCorreria(id))", f, "o Claude pelo CorrerIA não leva ao Claude Console")
-        self.assertIn('const usd = (v) => `US$ ${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;', self.js)
+        self.assertIn('const usd = (v) => `US$\\u00a0${(v >= 0.01 ? v.toFixed(2) : v.toFixed(4)).replace(".", ",")}`;', self.js)
 
 
 if __name__ == "__main__":

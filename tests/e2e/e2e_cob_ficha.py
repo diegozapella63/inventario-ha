@@ -74,12 +74,12 @@ async def body(r, p):
         md.getUserMedia = async () => { await dorme(150); throw Object.assign(new Error('x'), { name: 'NotAllowedError' }); };
         p = T.takePhotos(); await dorme(20); cam('close').click(); await p; await dorme(200);
         let pare = 0; md.getUserMedia = async (c) => { await dorme(300); const s = await gum.call(md, c); s.getTracks().forEach((t) => { const st = t.stop.bind(t); t.stop = () => { pare++; st(); }; }); return s; };
-        p = T.takePhotos(); await dorme(20); cam('close').click(); await p; await dorme(600); res.push(pare > 0);
+        p = T.takePhotos(); await dorme(20); cam('close').click(); await p; await ate(() => pare > 0); res.push(pare > 0);
         md.getUserMedia = gum;
-        let n = 0; const tira = async () => { for (let k = 0; k < 60 && cam('shoot').disabled; k++) await dorme(50); cam('shoot').click(); n++;
-          for (let k = 0; k < 60 && cam('done').textContent !== 'Pronto (' + n + ')'; k++) await dorme(50); };
-        p = T.takePhotos({ max: 4, title: 'Fotos Exemplo' }); for (let k = 0; k < 60 && cam('shoot').disabled; k++) await dorme(50);
-        topo().querySelector('video').click(); cam('torch').click(); await dorme(100); res.push(cam('torch').hidden);
+        let n = 0; const tira = async () => { await ate(() => !cam('shoot').disabled); cam('shoot').click(); n++;
+          await ate(() => cam('done').textContent === 'Pronto (' + n + ')'); };
+        p = T.takePhotos({ max: 4, title: 'Fotos Exemplo' }); await ate(() => !cam('shoot').disabled);
+        topo().querySelector('video').click(); cam('torch').click(); await ate(() => cam('torch').hidden); res.push(cam('torch').hidden);
         Object.defineProperty(navigator, 'vibrate', { value: () => { throw new Error('x'); }, configurable: true });
         await tira(); Object.defineProperty(navigator, 'vibrate', { value: undefined, configurable: true });
         await tira(); await tira(); await tira(); delete navigator.vibrate;

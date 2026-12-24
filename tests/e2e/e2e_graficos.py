@@ -147,7 +147,7 @@ async def body(r, p):
         r.api("DELETE", f"api/items/{i['id']}")
     ctx, pg = await r.page(b, "cel", "light")
     await r.open(pg, "#/graficos", "#view .empty")
-    r.check("Cadastre itens para ver os gráficos." in await pg.text_content("#view .empty"), "sem itens: diz o que fazer")
+    r.check("Cadastre itens com valor para ver os gráficos." in await pg.text_content("#view .empty"), "sem itens: diz o que fazer")
     await ctx.close()
     await b.close()
 

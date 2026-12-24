@@ -21,6 +21,11 @@ PDF = b"%PDF-1.4\n% nota fiscal inventada\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF
 TAXAS = {"veiculos": 10, "eletronicos": 20, "moveis": 10}
 IDS = ["g-acaba", "g-garantias", "g-valiosos"]
 
+# as barras à vista: o nome, se ele foi cortado, o segundo texto (inteiro, cortado ou fora da vista), o valor por cima do nome
+BARRAS = """() => [...document.querySelectorAll('.hbar')].filter((a) => a.getClientRects().length).map((a) => { const r = (e) => e.getBoundingClientRect(), t = r(a.querySelector('.hb-t')), n = a.querySelector('.hb-n b'), s = a.querySelector('.hb-s'), v = r(a.querySelector('.hb-v b')), q = r(s);
+  return { nome: n.textContent, itens: !!a.closest('.itens'), cortado: n.scrollWidth > n.clientWidth + 1, largura: Math.round(t.width), segundo: !s.textContent || q.top >= t.bottom - 1 ? '' : q.right <= t.right + 0.5 && s.scrollWidth <= s.clientWidth + 1 ? 'inteiro' : 'cortado',
+    junto: v.left < r(n).right && v.top < r(n).bottom - 3 && v.bottom > r(n).top + 3 }; })"""
+
 
 def txt(s):
     return " ".join((s or "").replace("\xa0", " ").split())
@@ -104,6 +109,20 @@ async def body(r, p):
         baixar = g.locator('[data-act="anexo-baixar"]')
         r.check((await baixar.get_attribute("href")).endswith(f"/anexos/{anexo['file']}"), f"{tag} o Baixar do anexo")
         r.eq(await pg.locator("#g-gostos").count(), 0, f"{tag} 1.190.0: sem o Amados × odiados")
+        # 1.216.0: o nome do item inteiro, na largura toda no celular, e o segundo texto só quando cabe inteiro
+        await pg.click("#g-valor > h2")
+        for larg in ((320, 360, 390) if w == 390 else (1000, 1280)):
+            await pg.set_viewport_size({"width": larg, "height": 844})
+            await pg.wait_for_timeout(250)
+            bs = await pg.evaluate(BARRAS)
+            r.eq([x["nome"] for x in bs if x["segundo"] == "cortado" or x["junto"]], [], f"{tag} {larg} px: nenhum segundo texto cortado e nenhum valor por cima do nome")
+            r.check(any(x["segundo"] == "inteiro" for x in bs), f"{tag} {larg} px: o segundo texto aparece onde cabe")
+            if w == 390:
+                r.eq([x["nome"] for x in bs if x["itens"] and x["cortado"] and len(x["nome"]) < 30], [], f"{tag} {larg} px: os nomes dos itens inteiros")
+                r.check(all(x["largura"] >= larg - 100 for x in bs if x["itens"]), f"{tag} {larg} px: na largura toda do cartão")
+        await pg.set_viewport_size({"width": w, "height": 844 if w == 390 else 900})
+        await pg.click("#g-valor > h2")
+        await pg.wait_for_timeout(250)
         # 1.185.0: os valiosos, o mais caro primeiro; a linha abre o item. 1.190.0: só a foto conta, também com os Anexos
         r.eq(txt(await pg.text_content("#g-valiosos > h2")), "Valiosos sem foto", f"{tag} o título com os Anexos")
         linhas = await pg.evaluate("[...document.querySelectorAll('#g-valiosos .hbar')].map(a => [a.querySelector('.hb-t b').textContent, a.querySelector('.hb-v span').textContent, a.getAttribute('href')])")
@@ -114,6 +133,13 @@ async def body(r, p):
         r.check(await pg.evaluate(OVERFLOW), f"{tag} nada passa da largura")
         await pg.locator("#g-deprec").screenshot(path=r.shot_path(f"deprec-{w}"))  # antes da página toda (que redesenha a área)
         await r.shot(pg, f"graficos-{w}", full_page=True)
+        if w == 390:  # 1.216.0: ao escolher o que vai à venda, o valor de hoje, o mesmo da lista
+            await r.open(pg, "#/bens", ".mscreen .irow")
+            hoje_vale = txt(await pg.text_content(".mscreen .irow .val"))
+            await r.open(pg, "#/vendas", ".mscreen")
+            await pg.click('.mscreen [data-act="venda-escolher"]')
+            linha = txt(await pg.locator("dialog.modal .venda-esc > li", has_text="Carro do Beto").text_content())
+            r.check(hoje_vale.startswith("R$ ") and hoje_vale != "R$ 41.000" and linha.endswith(hoje_vale), f"{tag} Pôr à venda: o valor de hoje ({linha}; na lista, {hoje_vale})")
         # o Relatório: os mesmos, com as mesmas frases
         await r.open(pg, "#/relatorio", "#rg-deprec .area svg")
         for gid, iid in par.items():
