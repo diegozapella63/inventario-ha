@@ -18,4 +18,5 @@ app e o que falha só no Windows: a skill `fechar-versao`.
 4. `CHANGELOG.md`: a seção nova no topo, do ponto de vista de quem usa (leia só o topo). `DOCS.md` se muda o comportamento.
 5. `HISTORICO.md`: um parágrafo no fim, `X.Y.Z (o dono: "o pedido"): o que mudou e os nomes`. Regra nova só do app:
    uma linha no `AGENTS.md`; para todos: no `PADROES.md`, nos 8.
-6. Arquivos iguais: copie para os outros e rode `python3 tools/iguais.py`. Commit em português e push sem force.
+6. Arquivos iguais: copie para os outros e rode `python3 tools/iguais.py`. Commit em português e push no ramo `pronto`, sem force
+   (`git push origin HEAD:pronto`): o `main` anda sozinho quando a imagem do app está guardada.

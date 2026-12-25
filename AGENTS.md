@@ -72,7 +72,7 @@ Tudo roda no GitHub a cada push (workflow **Testes**; as capturas ficam no artef
 5. `inventario/CHANGELOG.md`: nova seção no topo, em português, do ponto de vista de quem usa.
 6. `inventario/DOCS.md` quando muda o comportamento ou aparece algo novo; `README.md` quando muda a lista do que o app tem.
 7. Antes de publicar, olhe o diff procurando dados pessoais (veja **Dados do dono**).
-8. Commit em `main` com mensagem em português ("InventarIA 1.19.0: ..."), `git pull --rebase` e push. Confira na aba Actions que os testes passaram.
+8. Commit em `main` com mensagem em português ("InventarIA 1.19.0: ..."), `git pull --rebase` e push no ramo `pronto` (`git push origin HEAD:pronto`): o `main` anda sozinho quando a imagem do app está guardada (`PADROES.md`, **Toda mudança**). Confira na aba Actions que os testes passaram.
 
 O `config.yaml` tem o `url` do repositório. O `panel_admin` fica no padrão do Home Assistant (o painel só para administradores): o inventário tem os valores da casa, backups, importar (que troca tudo) e Começar do zero; abrir para todos é decisão do dono.
 

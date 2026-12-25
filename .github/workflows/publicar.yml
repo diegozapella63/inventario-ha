@@ -1,0 +1,147 @@
+# Monta a imagem do app para os dois processadores (amd64 e aarch64), confere que ela liga e responde, e guarda no registro
+# do GitHub (ghcr.io). Com o `image:` no config.yaml, o Home Assistant baixa a imagem pronta em vez de montar o app em casa.
+#
+# Para publicar uma versão: push no ramo `pronto`. O `main`, que é o que o Home Assistant lê, só anda depois de a imagem
+# estar guardada e baixar sem senha: a versão nunca aparece antes de dar para instalar. No fim, o `pronto` sai, dando certo
+# ou não: o próximo push o cria de novo. Um push direto no `main` também monta a imagem, só que a versão aparece uns
+# minutos antes dela.
+#
+# Igual nos 8 apps (tools/iguais.py): a pasta, a versão e a porta saem do config.yaml.
+name: Publicar
+
+on:
+  push:
+    branches: [pronto, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  app:
+    name: O app e a versão
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pasta: ${{ steps.app.outputs.pasta }}
+      versao: ${{ steps.app.outputs.versao }}
+      imagem: ${{ steps.app.outputs.imagem }}
+      falta: ${{ steps.app.outputs.falta }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: app
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          pasta=$(dirname "$(ls -- */config.yaml | head -n 1)")
+          versao=$(sed -n 's/^version: *"\{0,1\}\([0-9][0-9.]*\)"\{0,1\}.*$/\1/p' "$pasta/config.yaml")
+          dono=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          imagem="ghcr.io/$dono/$pasta"
+          test -n "$pasta" && test -n "$versao"
+          # uma versão já guardada não é montada de novo: a mesma versão nunca muda de conteúdo
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin >/dev/null 2>&1
+          falta=sim; docker manifest inspect "$imagem:$versao" >/dev/null 2>&1 && falta=nao
+          { echo "pasta=$pasta"; echo "versao=$versao"; echo "imagem=$imagem"; echo "falta=$falta"; } | tee -a "$GITHUB_OUTPUT"
+
+  imagem:
+    name: Imagem ${{ matrix.arq }}
+    needs: app
+    if: needs.app.outputs.falta == 'sim'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arq: amd64, maquina: ubuntu-latest}
+          - {arq: aarch64, maquina: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 30
+    env:
+      PASTA: ${{ needs.app.outputs.pasta }}
+      VERSAO: ${{ needs.app.outputs.versao }}
+      IMAGEM: ${{ needs.app.outputs.imagem }}
+      ARQ: ${{ matrix.arq }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Montar
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          # o Dockerfile do processador, quando o app tem um só para ele (o CorrerIA, com o Chrome virtual)
+          arquivo="$PASTA/Dockerfile"; if [ -f "$arquivo.$ARQ" ]; then arquivo="$arquivo.$ARQ"; fi
+          # o que não mudou desde a última imagem (:ultima-…) sai dela: a casa baixa só o pedaço novo
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --pull --provenance=false --cache-from "$IMAGEM:ultima-$ARQ" --cache-to type=inline \
+            -f "$arquivo" -t "$IMAGEM:$VERSAO-$ARQ" -t "$IMAGEM:ultima-$ARQ" \
+            --label io.hass.version="$VERSAO" --label io.hass.type=app --label io.hass.arch="$ARQ" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" "$PASTA"
+          docker image ls "$IMAGEM"
+      - name: Ligar e conferir que responde
+        run: sudo bash .github/ligar.sh "$PASTA" "$IMAGEM:$VERSAO-$ARQ"
+      - name: Guardar no registro
+        run: |
+          for marca in "$VERSAO" ultima; do
+            # o registro às vezes perde um pedaço no caminho («unknown blob»): o que já foi não vai de novo
+            for vez in 1 2 3 4; do
+              if docker push "$IMAGEM:$marca-$ARQ"; then break; fi
+              if [ "$vez" = 4 ]; then exit 1; fi
+              sleep $((vez * 10))
+            done
+          done
+
+  publicar:
+    name: Uma imagem só, e a versão no main
+    needs: [app, imagem]
+    if: ${{ !cancelled() && needs.app.result == 'success' && (needs.imagem.result == 'success' || needs.imagem.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PASTA: ${{ needs.app.outputs.pasta }}
+      VERSAO: ${{ needs.app.outputs.versao }}
+      IMAGEM: ${{ needs.app.outputs.imagem }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Juntar os dois processadores numa imagem
+        if: needs.app.outputs.falta == 'sim'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGEM:$VERSAO" "$IMAGEM:$VERSAO-amd64" "$IMAGEM:$VERSAO-aarch64"
+      - name: Conferir que baixa sem senha, como o Home Assistant faz
+        run: |
+          nome=${IMAGEM#ghcr.io/}
+          senha=$(curl -s "https://ghcr.io/token?scope=repository:$nome:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+          resposta=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $senha" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+            "https://ghcr.io/v2/$nome/manifests/$VERSAO")
+          echo "resposta sem senha: $resposta"
+          if [ "$resposta" = 200 ]; then exit 0; fi
+          aviso="O pacote $PASTA ainda não é público. Na página dele no GitHub: Package settings, Change visibility, Public."
+          if grep -q '^image:' "$PASTA/config.yaml"; then echo "::error title=A versão não saiu::$aviso Depois, rode esta ação de novo."; exit 1; fi
+          echo "::warning title=Imagem guardada, mas privada::$aviso"
+      - name: Andar com o main
+        if: github.ref_name == 'pronto'
+        run: |
+          git push origin "HEAD:refs/heads/main" || {
+            echo "::error title=O main não andou::Alguém publicou antes: git pull --rebase e push no pronto de novo."; exit 1; }
+
+  fechar:
+    name: Fechar o ramo pronto
+    needs: [app, imagem, publicar]
+    if: ${{ always() && github.ref_name == 'pronto' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # só se ninguém pôs outro commit nele enquanto esta ação rodava
+          la=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/pronto" --jq .object.sha || true)
+          if [ "$la" = "$GITHUB_SHA" ]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/pronto"; else echo "o pronto já anda com ${la:-nada}"; fi

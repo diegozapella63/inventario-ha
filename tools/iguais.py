@@ -35,6 +35,8 @@ GRUPOS = [
         "rules/padroes-tela.md", "rules/padroes-ia.md", "rules/fechar-versao.md", "agents/investigador.md",
         "hooks/ler-por-partes.mjs", "settings.json")],
     ("a conferência dos padrões de tela (tools/estilo.py)", [f"{r}/tools/estilo.py" for r in REPOS]),
+    ("a ação que monta e guarda a imagem do app (.github/workflows/publicar.yml)", [f"{r}/.github/workflows/publicar.yml" for r in REPOS]),
+    ("a conferência de que a imagem do app liga (.github/ligar.sh)", [f"{r}/.github/ligar.sh" for r in REPOS]),
     ("as caixas de seleção no visual do app", [
         "gerencia-ha/gerencia/app/www/selectsheet.js", "inventario-ha/inventario/app/web/selectsheet.js",
         "economia-ha/economia/pagina/selectsheet.js", "correria-ha/correria/app/www/selectsheet.js", "odisseia/odisseia/app/www/selectsheet.js", *_src("selectsheet.js")]),

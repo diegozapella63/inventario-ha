@@ -31,7 +31,9 @@ O checklist completo do app está no `AGENTS.md` dele; o da família, em `## Tod
    arquivos`. Regra nova que vale só no app: uma linha também no `AGENTS.md`. Regra para todos: no `PADROES.md`, nos 8.
 7. Arquivos iguais (a lista no `tools/iguais.py`): mudou um, copie para os outros e rode `python3 tools/iguais.py`.
    Mudou a tela: `python3 tools/estilo.py` (os padrões de tela; o GitHub reprova um caso novo, e a base só desce).
-8. Commit em `main`, em português ("ResolvIA 2.94.0: …"), e push sem force. O GitHub roda todos os testes.
+8. Commit em `main`, em português ("ResolvIA 2.94.0: …"), e push no ramo `pronto`, sem force: `git push origin HEAD:pronto`.
+   O GitHub roda todos os testes, monta a imagem do app, confere que ela liga e só então leva o `main` até o commit (uns 5
+   minutos). Confira com `git fetch` e `git status -sb` (sem «ahead»); se o `main` não andou, a ação **Publicar** diz por quê.
 9. Ao dono, curto: o que mudou, a versão, se está publicado e o caminho **Configurações › Aplicativos › Loja de
    aplicativos › ⋮ › Verificar atualizações › <app> › Atualizar**.
 

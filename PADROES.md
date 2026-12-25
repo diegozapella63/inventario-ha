@@ -50,7 +50,13 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
 7. `DOCS.md` quando muda o comportamento; `README.md` (e as capturas, pelo `tools/` do app, com uma casa inventada)
    quando muda a lista do que o app tem; no fim do `HISTORICO.md`, um parágrafo da versão com o pedido do dono entre
    aspas e os nomes. Uma regra nova que vale só no app entra também no `AGENTS.md`, numa linha: ele diz o que vale hoje.
-8. Commit em `main`, em português ("ResolvIA 2.94.0: …"), `git pull --rebase` e push. O GitHub roda todos os testes.
+8. Commit em `main`, em português ("ResolvIA 2.94.0: …"), `git pull --rebase` e push no ramo **pronto**:
+   `git push origin HEAD:pronto`. O GitHub roda todos os testes e a ação **Publicar** (`.github/workflows/publicar.yml`): monta
+   a imagem do app para os dois processadores, liga cada uma como o Home Assistant liga (`.github/ligar.sh`), guarda no
+   registro do GitHub (o `image:` do `config.yaml`) e só então leva o `main` até o commit. O Home Assistant lê o `main`: a
+   versão nunca aparece antes de dar para instalar. Leva uns 5 minutos; depois, `git fetch` e veja se o `main` andou. Se não
+   andou, a ação diz por quê: conserte e mande de novo. Uma versão já guardada não é montada outra vez: mudou o app, suba a
+   versão.
 9. Arquivos iguais (abaixo): mudou um, copie para os outros do grupo e publique todos.
 10. **Navegadores e WebView do Home Assistant** (padrão web moderno): o piso da família é o **Baseline Widely Available**
    (Chrome/WebView do Android, Safari/WKWebView do iOS e Firefox). Recursos **Newly Available** ou recentes (como

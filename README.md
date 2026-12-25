@@ -25,7 +25,7 @@ Precisa do Home Assistant 2025.8 ou mais novo.
 3. Ative **Mostrar na barra lateral**.
 4. Abra o InventarIA e crie o primeiro cômodo, ou importe o seu backup (`.zip`).
 
-A primeira instalação leva alguns minutos, porque o app é montado no próprio Home Assistant. Depois, as atualizações aparecem sozinhas, com o botão **Atualizar**.
+O Home Assistant baixa o app já montado. As atualizações aparecem sozinhas, com o botão **Atualizar**.
 
 ## O que tem
 

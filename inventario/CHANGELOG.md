@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.220.0
+
+- **Instalar e atualizar**: o app chega montado, e o seu Home Assistant só baixa. Atualizar fica mais rápido, e a
+  versão nova só aparece quando já dá para instalar.
+
 ## 1.219.0
 
 - **Vamos começar**: o cartão da casa nova, no Agora, ficou igual nos 8 apps, com o **Criar o primeiro cômodo** em destaque.
