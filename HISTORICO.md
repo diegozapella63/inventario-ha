@@ -618,3 +618,5 @@ look.js do ResolvIA (`.seg.themes button`, no `style.css`).
 
 1.222.2 (a régua do GitHub, no Linux, em 320 px, de novo no botão Sistema): 5 px dos lados do `.seg.themes button`, não 2: o `encosta` do
 `semcorte.js` aceita o respiro do próprio botão quando é menor que a folga dele; medido em cada largura de 234 a 261 px do cartão.
+
+1.222.3 (a régua das telas no GitHub): em 320 px, o «Sistema» da Aparência ficava a 2 px da borda no Linux do GitHub, com a letra um pouco mais larga que a do Windows. Até 340 px, os três botões do tema perdem o ícone (`.seg.themes button .ic`), o último recurso do PADROES.md quando o nome não cabe.
