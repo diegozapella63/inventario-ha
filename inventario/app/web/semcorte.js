@@ -58,7 +58,8 @@
     + ".sc-quebra * { white-space: normal !important; text-overflow: clip !important; transition: none !important; }\n"
     // o nome que passa uma fração de pixel do lugar dele não perde a ponta da última letra (a foto redonda continua cortada)
     + ".sc-quebra :not(svg, svg *, img):not(:has(img, svg)) { overflow: visible !important; }\n"
-    + ".sc-parte, .sc-parte * { overflow-wrap: anywhere !important; word-break: break-word !important; }\n";
+    + ".sc-parte, .sc-parte * { overflow-wrap: anywhere !important; word-break: break-word !important; }\n"
+    + ".sc-mede::before { display: none !important; }\n";
   var ests = new WeakMap(); // a raiz → { botoes, pedido, tudo, mo, folha, tag, largura } (também a conferida sem observar)
   var raizes = new WeakSet(); // as raízes observadas
   var estado = new WeakMap(); // o botão → { n: o passo (1 a 4), k: a letra, letra: a de antes, antes: o estilo de antes, alto: a altura de antes }
@@ -77,11 +78,23 @@
     return r.getBoundingClientRect().width > e.getBoundingClientRect().width - lados + 0.05;
   }
 
+  // o que passa da borda do botão. A área do toque (o ::before solto em volta de um botão pequeno) também passa, e não é
+  // texto: com ela, mede de novo sem ela
+  function sobra(b) {
+    function passa() { return b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 2; }
+    if (!passa()) return false;
+    if (getComputedStyle(b, "::before").position !== "absolute") return true;
+    b.classList.add("sc-mede");
+    var r = passa();
+    b.classList.remove("sc-mede");
+    return r;
+  }
+
   // o nome passa da borda do botão (ou de uma parte dele que corta, como o «…»)? Na linha de baixo, também quando o nome
   // pede mais linhas do que cabem na altura de antes (o botão cresceria)
   function corta(b) {
     if (!b.getClientRects().length) return false; // escondido
-    if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 2 || reticencias(b)) return true;
+    if (sobra(b) || reticencias(b)) return true;
     var e = estado.get(b);
     if (e && e.alto && b.classList.contains("sc-quebra") && b.offsetHeight > e.alto + 1) return true;
     var dentro = b.querySelectorAll("*");

@@ -51,7 +51,8 @@ CHECK = """() => {
   for (const b of scope.querySelectorAll('.btn, button')) {
     if (!b.offsetParent || b.closest('.tabbar, .strip, .wgrid, .more-tabs, .seg')) continue;
     const cs = getComputedStyle(b);
-    if (cs.overflow === 'visible' && b.scrollWidth > b.clientWidth + 2 && b.clientWidth > 0) bad.push('texto do botão cortado: ' + b.textContent.trim().slice(0, 30));
+    b.classList.add('sc-mede'); const larga = b.scrollWidth > b.clientWidth + 2; b.classList.remove('sc-mede'); // 1.222.0: sem a área do toque (o ::before solto), que passa do botão pequeno
+    if (cs.overflow === 'visible' && larga && b.clientWidth > 0) bad.push('texto do botão cortado: ' + b.textContent.trim().slice(0, 30));
     const br = b.getBoundingClientRect();
     if (br.width && (br.right > innerWidth + 1 || br.left < -1)) bad.push('botão fora da tela: ' + b.textContent.trim().slice(0, 30));
   }

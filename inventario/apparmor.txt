@@ -1,0 +1,50 @@
+# A proteção do InventarIA no Home Assistant (AppArmor): as pastas, os programas e a rede que o app pode usar. O resto é barrado.
+# O Home Assistant carrega este arquivo sozinho, ao instalar e ao atualizar, e troca o nome do perfil pelo do app.
+# Antes de cada versão, a ação Publicar liga o app com este perfil (.github/ligar.sh) e reprova se ele barrar alguma coisa.
+# Pasta, programa ou conexão nova no código entra aqui também.
+#include <tunables/global>
+
+profile inventario flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  # a rede, sem pacotes crus
+  network inet stream,
+  network inet dgram,
+  network inet6 stream,
+  network inet6 dgram,
+  network netlink raw,
+  unix,
+
+  signal,
+  capability chown,
+  capability dac_override,
+  capability dac_read_search,
+  capability fowner,
+  capability fsetid,
+
+  # só o Python roda: nenhum outro programa, nem um terminal
+  /{,usr/}sbin/docker-init rix,
+  /usr/local/bin/python3* rix,
+
+  # a imagem do app, só para ler
+  / r,
+  /{app,bin,etc,lib,lib64,opt,run,sbin,usr,var}/{,**} r,
+  /{lib,usr/lib,usr/local/lib}/** mr,
+  @{PROC}/{,**} r,
+  /sys/{,**} r,
+  /dev/{null,zero,full,tty} rw,
+  /dev/{random,urandom} r,
+  /dev/pts/{,**} rw,
+
+  # os dados do app e, nas pastas da casa, só o que é dele, a memória da IA e o aviso que cada app deixa para os outros
+  /data/{,**} rwkl,
+  /tmp/{,**} rwk,
+  /share/ r,
+  /share/inventario/{,**} rwkl,
+  /share/familia/{,**} rwk,
+  /share/*/integracao.json r,
+  /share/correria/{central,chrome}.json r,
+  /share/correria/notebook/estado.json r,
+  /media/ r,
+  /media/inventario/{,**} rwk,
+}

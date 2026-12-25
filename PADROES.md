@@ -42,6 +42,10 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
 4. Teste para toda mudança e todo erro corrigido (o teste que pegaria o erro). **A cobertura mínima é 95% em tudo** (o
    dono: "o minimo para tudo deve ser 95%"): das linhas, dos caminhos e das funções, no servidor e na tela, em cada app;
    o GitHub reprova abaixo disso. Onde a ferramenta do app só mede as linhas (os apps em Python), as linhas.
+   **A régua das telas** (`tests/regua.py`, igual nos 8; o teste de cada app diz as `TELAS`): abre cada tela com nomes de 60
+   letras, em 320, 390 e 1280 px, nos dois temas, e reprova texto cortado, letra com menos de 4,5 de contraste, botão
+   coberto ou com menos de 40 px para o dedo, número fora da barra, «R$» longe do número e erro sem botão. Tela nova entra
+   nas `TELAS`; o que não dá para consertar entra em `aceitos`, com o motivo.
 5. Versão num lugar só, o `config.yaml` (no GerencIA, o `tools/versao.py` escreve os três lugares). Correção = patch
    (1.2.3 → 1.2.4); novidade = minor (1.2.x → 1.3.0). O `config.yaml` diz também o Home Assistant mais velho em que o app
    funciona inteiro (`homeassistant: "2025.8.0"`, o primeiro em que a IA lê foto e PDF), igual nos 8 e na Instalação do
@@ -74,6 +78,10 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   automáticas, também antes de importar, restaurar ou começar do zero) › Onde ficam os dados › Começar do zero. Restaurar,
   importar e começar do zero pedem confirmação. Como fica na tela: **A aba Dados**, abaixo.
 - O que um app guarda para outros (a Memória da IA, o `integracao.json`) fica fora do Exportar e do Começar do zero.
+- **A proteção do app** (`apparmor.txt`, ao lado do `config.yaml`): o Home Assistant só deixa o app abrir as pastas e rodar
+  os programas que estão nesse arquivo. Pasta nova, programa novo ou conexão de outro tipo entra nele na mesma versão. Um
+  arquivo errado impede o app de abrir: a ação **Publicar** liga a imagem com ele (`.github/ligar.sh`) e reprova o que ele
+  barrar.
 - **O arquivo dos dados estragado** (a revisão da primeira versão): um arquivo que existe e não abre nunca é trocado por um
   vazio. O app guarda uma cópia dele ao lado, com outro nome, volta sozinho à versão anterior mais nova que abre e avisa no
   alto do Agora (no CorrerIA, onde a casa vê primeiro), no cartão **Os dados não abriram**: «O arquivo dos dados estragou.

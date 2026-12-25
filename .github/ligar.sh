@@ -17,6 +17,7 @@ if [ -f "$pasta/apparmor.txt" ]; then
   test "$(grep -c '^profile ' "$pasta/apparmor.txt")" = 1
   sed "s/^profile [^ ]*/profile $nome/; s/\*_[a-z_]*\b/*$nome/" "$pasta/apparmor.txt" > "$dados/perfil"
   apparmor_parser -r "$dados/perfil"
+  sysctl -qw kernel.printk_ratelimit=0  # sem isto, o registro junta as mensagens e uma barrada pode não aparecer
   opcoes+=(--security-opt "apparmor=$nome")
   echo "com o perfil de $pasta/apparmor.txt"
 fi

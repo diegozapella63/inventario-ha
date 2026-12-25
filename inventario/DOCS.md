@@ -459,3 +459,7 @@ Em **Mais › Configurações › Integrações**, além da IA, dá para ligar d
 ## Adicionar pelo CorrerIA
 
 Com a opção **CorrerIA** ligada (Mais › Configurações › Integrações), o **Adicionar** do CorrerIA mostra o que dá para criar aqui: **Item**, **Catalogar itens com IA** (com a IA ligada), **Bem**, **Consumível**, **Cômodo**, **Categoria**, **Item à venda** e **Gostos** (só os que estão ligados; os Gostos, com os consumíveis). O **Item à venda** é o **Pôr à venda** de Mais › Vendas: escolha o item e depois o preço. Os **Gostos** abrem a janela de Mais › Gostos, onde você escolhe **Amei** ou **Odiei** antes do tipo. A janela que abre é a do próprio InventarIA, a mesma do +, por cima do CorrerIA. Para o CorrerIA saber o endereço dela, abra o InventarIA uma vez depois de atualizar; antes disso, ele leva você ao InventarIA com a janela aberta.
+
+## Segurança
+
+O Home Assistant só deixa o InventarIA abrir as pastas dele (`/data`, `share/inventario` e `media/inventario`), a Memória da IA (`share/familia`) e os avisos que os outros apps deixam em `share`. Nenhum outro programa roda dentro do app.

@@ -75,7 +75,7 @@
     --tag-edge: var(--a-edge-d);
     --tag-ring: var(--a-ring-d);
     --tag-soft: var(--a-soft-d);
-    --tag-text: var(--a);
+    --tag-text: var(--a-claro, var(--a));
     --warn-edge: #b38f00;
     --warn-soft: #3b3417;
     --sw-edge: transparent;
@@ -111,7 +111,7 @@
   --tag-edge: var(--a-edge-d);
   --tag-ring: var(--a-ring-d);
   --tag-soft: var(--a-soft-d);
-  --tag-text: var(--a);
+  --tag-text: var(--a-claro, var(--a));
   --warn-edge: #b38f00;
   --warn-soft: #3b3417;
   --sw-edge: transparent;
@@ -139,9 +139,10 @@
    cada uma, as mesmas do CronologIA. Cada cor traz o preenchimento, a borda, o anel do ilhós e o fundo suave; os nomes com -d
    são do modo escuro. O texto sobre a cor é sempre escuro (--tag-ink). As amostras do seletor usam as mesmas regras. */
 :root, [data-accent="ouro"] { --a: #f2c14e; --a-text: #8a6100; --a-hover: #f4ca69; --a-edge: #d0a643; --a-edge-d: #ae8b38; --a-ring: #f8dd9e; --a-ring-d: #f7db98; --a-soft: #fdf4df; --a-soft-d: #433e2e; }
+:root[data-accent="vermelho"] { --a-claro: #ff7268; } /* a letra no tema escuro: mais clara, se lê também sobre o fundo clarinho da cor */
 [data-accent="vermelho"] { --a: #ff5a4f; --a-text: #c42a1f; --a-hover: #ff7369; --a-edge: #db4d44; --a-edge-d: #b84139; --a-ring: #ffa49e; --a-ring-d: #ff9f99; --a-soft: #ffe1df; --a-soft-d: #452c2e; }
-[data-accent="coral"] { --a: #ff8a65; --a-text: #c2410c; --a-hover: #ff9c7c; --a-edge: #db7757; --a-edge-d: #b86349; --a-ring: #ffbfaa; --a-ring-d: #ffbba6; --a-soft: #ffeae3; --a-soft-d: #453532; }
-[data-accent="laranja"] { --a: #ffa23e; --a-text: #b45309; --a-hover: #ffb05b; --a-edge: #db8b35; --a-edge-d: #b8752d; --a-ring: #ffcc95; --a-ring-d: #ffc98f; --a-soft: #ffeedc; --a-soft-d: #45392b; }
+[data-accent="coral"] { --a: #ff8a65; --a-text: #b23909; --a-hover: #ff9c7c; --a-edge: #db7757; --a-edge-d: #b86349; --a-ring: #ffbfaa; --a-ring-d: #ffbba6; --a-soft: #ffeae3; --a-soft-d: #453532; }
+[data-accent="laranja"] { --a: #ffa23e; --a-text: #a34a07; --a-hover: #ffb05b; --a-edge: #db8b35; --a-edge-d: #b8752d; --a-ring: #ffcc95; --a-ring-d: #ffc98f; --a-soft: #ffeedc; --a-soft-d: #45392b; }
 [data-accent="verde"] { --a: #8bd45f; --a-text: #3f7a17; --a-hover: #9cda77; --a-edge: #78b652; --a-edge-d: #649944; --a-ring: #bfe7a7; --a-ring-d: #bce6a2; --a-soft: #eaf7e2; --a-soft-d: #314131; }
 [data-accent="menta"] { --a: #4ed3a6; --a-text: #0e7a57; --a-hover: #69dab3; --a-edge: #43b58f; --a-edge-d: #389878; --a-ring: #9ee7ce; --a-ring-d: #98e5cb; --a-soft: #dff7ef; --a-soft-d: #27413d; }
 [data-accent="turquesa"] { --a: #3ccbda; --a-text: #0b7285; --a-hover: #59d3e0; --a-edge: #34afbb; --a-edge-d: #2b929d; --a-ring: #94e2eb; --a-ring-d: #8ee1ea; --a-soft: #dcf6f8; --a-soft-d: #244045; }
@@ -3172,3 +3173,13 @@ body p.muted.env-dica { margin: 6px 0 0; font-size: 14px; }
 .skel.sk-foto { height: 200px; max-width: 520px; }
 .sk-linhas { display: grid; gap: 12px; }
 .sk-linhas > .skel { height: 22px; }
+
+/* 40 px para o dedo (o tests/regua.py confere): a área do toque cresce em volta do que é pequeno, sem mudar o desenho */
+@media (max-width: 999.98px), (pointer: coarse) {
+  :where(.brand-word, .sec-h > .aside, .ia-b, .btn.icon, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary) { position: relative; }
+  :where(.brand-word, .sec-h > .aside, .ia-b, .btn.icon, .uso-ult > summary, .uso-onde > summary, .ronda-ult > summary)::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%); }
+  :where(.sec-h > h2[role="button"], .panel > h2[role="button"]) { position: relative; z-index: 0; } /* têm botões dentro: a área fica atrás deles */
+  :where(.sec-h > h2[role="button"], .panel > h2[role="button"])::before { content: ""; position: absolute; inset: -1px 0; z-index: -1; }
+  .field.dobravel > .lbl { padding-block: 10px; margin-block: -10px; }
+  .mh-row > .eyebrow { padding-block: 9px; margin-block: -9px; } /* a linha do nome do app esconde o que passa dela: o respiro deixa a área do toque inteira */
+}
