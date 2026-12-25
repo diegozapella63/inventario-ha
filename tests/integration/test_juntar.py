@@ -20,7 +20,8 @@ class Juntar(ServerCase):
         b = self.novo(app, room="cozinha", name="Luminária", value=50, qty="2", details="Preta", photos=[f2])["id"]
         antes = app.data()["items"]
         p = app.ok("GET", f"api/items/juntar?ids={a},{b}")
-        self.assertEqual(p, {"fica": b, "opcoes": {a: {"vem": "1 foto e os detalhes", "qtd": "3", "valor": 150, "fora": ""}, b: {"vem": "1 foto", "qtd": "3", "valor": 150, "fora": ""}}})
+        self.assertEqual(p, {"fica": b, "opcoes": {a: {"vem": "1 foto e os detalhes", "qtd": "3", "valor": 150, "fora": "", "mesmo": {"qtd": "1", "valor": 100}},
+                                                   b: {"vem": "1 foto", "qtd": "3", "valor": 150, "fora": "", "mesmo": {"qtd": "2", "valor": 50}}}})
         rev = app.ok("GET", "api/rev")["rev"]
         r = app.ok("POST", "api/items/juntar", {"fica": a, "ids": [a, b]})
         self.assertEqual((r["item"]["id"], r["sairam"], r["item"]["photos"], r["item"]["joined"]), (a, [b], [f1, f2], [{"id": b, "name": "Luminária"}]))
@@ -30,6 +31,19 @@ class Juntar(ServerCase):
         d = app.ok("POST", "api/items/juntar/desfazer", {"codigo": r["codigo"]})
         self.assertEqual({i["id"] for i in d["items"]}, {a, b})
         self.assertEqual((app.data()["items"], app.ok("GET", "api/apagados")["apagados"]), (antes, []))
+
+    def test_o_mesmo_item(self):
+        """1.225.0: É o mesmo item: a quantidade e o valor do que fica; só o mesmo escrito como sim muda a conta."""
+        app = self.fresh()
+        a = self.novo(app, room="sala", name="Luminária de mesa", value=100)["id"]
+        b = self.novo(app, room="cozinha", name="Luminária", value=50, qty="2")["id"]
+        antes = app.data()["items"]
+        for corpo, qtd, valor in (({"mesmo": True}, "2", 50), ({}, "3", 150), ({"mesmo": False}, "3", 150), ({"mesmo": "x"}, "3", 150)):
+            with self.subTest(corpo=corpo):
+                r = app.ok("POST", "api/items/juntar", {"fica": b, "ids": [a, b], **corpo})
+                self.assertEqual((r["item"]["qty"], r["item"]["value"], self.item(app, a)), (qtd, valor, None))
+                app.ok("POST", "api/items/juntar/desfazer", {"codigo": r["codigo"]})
+                self.assertEqual(app.data()["items"], antes)
 
     def test_o_que_nao_da(self):
         app = self.fresh()

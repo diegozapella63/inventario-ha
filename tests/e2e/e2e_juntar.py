@@ -1,5 +1,5 @@
 """1.224.0 (IN-R45): o Juntar do Selecionar. O botão só com 2 a 6 do mesmo tipo marcados, nas cinco telas; a janela com «Qual fica?»
-(o mais completo já marcado) e o que vem dos outros; juntar, o Desfazer, os Apagados e o Trazer de volta; e o que ficou responde
+(o mais completo já marcado), a Quantidade (1.225.0: Somar ou É o mesmo item) e o que vem dos outros; juntar, o Desfazer, os Apagados e o Trazer de volta; e o que ficou responde
 pelos outros: na busca, no endereço de antes, na ficha e na Nota fiscal. 390, 320, 1000 e 1280 px, claro e escuro. Casa inventada."""
 import asyncio
 import base64
@@ -17,13 +17,20 @@ BARRA = """() => { const bs = [...document.querySelectorAll('.selbar .btn')].map
   return bs.map(([b, r]) => ({ linha: Math.round((r.top - y0) / 58), larg: Math.round(r.width), alto: Math.round(r.height), cortado: b.scrollWidth > b.clientWidth + 1 })); }"""
 JANELA = """() => { const d = document.querySelector('dialog[open]'); if (!d) return null;
   return { titulo: d.querySelector('h2').textContent.trim(), nomes: [...d.querySelectorAll('.jt .pk b')].map((e) => e.textContent), linhas: [...d.querySelectorAll('.jt .jt-t > span')].map((e) => e.textContent),
+    qtd: [...d.querySelectorAll('.jq .pk.on')].map((b) => b.textContent.trim() + (b.getAttribute('aria-checked') === 'true' ? '' : ' (sem dizer)')), campos: [...d.querySelectorAll('.field > .lbl')].map((e) => e.textContent.trim()),
     marcados: [...d.querySelectorAll('.jt .pk')].filter((b) => b.classList.contains('on') && b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.jt),
     vem: Object.fromEntries([...d.querySelectorAll('.jt-r li')].map((l) => [l.children[0].textContent, l.children[1].textContent.replace(/\\u00a0/g, ' ')])), dica: d.querySelector('.jt-r .help').textContent.trim() }; }"""
 # dentro da janela, nada cortado nem para fora
 FORA = """() => { const d = document.querySelector('dialog[open] .dlg'), L = d.getBoundingClientRect(), out = [];
-  for (const e of d.querySelectorAll('.jt .pk, .jt-t > *, .jt-r li > *, .help, .dlg-f .btn')) { const r = e.getBoundingClientRect(), p = e.closest('.pk, li, .dlg').getBoundingClientRect();
+  for (const e of d.querySelectorAll('.pick-grid .pk, .jt-t > *, .jt-r li > *, .help, .dlg-f .btn')) { const r = e.getBoundingClientRect(), p = e.closest('.pk, li, .dlg').getBoundingClientRect();
     if (r.left < L.left || r.right > L.right + 0.5 || r.right > p.right + 0.5) out.push(e.textContent.trim().slice(0, 30)); if (e.scrollWidth > e.clientWidth + 1 && e.matches('.pk, .btn')) out.push(['cortado', e.textContent.trim().slice(0, 30)]); }
   for (const b of d.querySelectorAll('.jt .pk')) if (b.getBoundingClientRect().height < 50) out.push('baixo'); return out; }"""
+# a Quantidade: metade cada um, com 50 px, na mesma linha, cada nome numa linha só, a letra e o ícone de sempre; a janela estreita
+METADE = """() => { const g = document.querySelector('dialog[open] .pick-grid.jq'), G = g.getBoundingClientRect(), R = document.createRange();
+  const bs = [...g.children].map((b) => { const r = b.getBoundingClientRect(), s = getComputedStyle(b); R.selectNodeContents([...b.childNodes].find((n) => n.nodeType === 3));
+    return { topo: Math.round(r.top - G.top), larg: Math.round(r.width * 2) / 2, alto: Math.round(r.height), linhas: R.getClientRects().length, letra: s.fontSize, texto: Math.round(R.getBoundingClientRect().width * 10) / 10, icone: b.querySelector('svg').getBoundingClientRect().width,
+      dentro: [...R.getClientRects()].every((q) => q.left >= r.left + 6 && q.right <= r.right - 6), parte: /sc-/.test(b.className) }; });
+  return { bs, metade: Math.abs(bs[0].larg - (G.width - 8) / 2) <= 1 && bs[0].larg === bs[1].larg, janela: Math.round(document.querySelector('dialog[open]').getBoundingClientRect().width) }; }"""
 
 
 async def body(r, p):
@@ -88,11 +95,42 @@ async def body(r, p):
     r.eq((j["titulo"], j["marcados"], len(j["nomes"])), ("Juntar 3 itens", [b2], 3), "os três em botões, um marcado")
     r.eq(j["linhas"], ["SAL-013 · Sala de estar · 1 foto", "SAL-014 · Sala de estar · 2 fotos", "COZ-008 · Cozinha"], "o código, o cômodo e as fotos de cada um")
     r.eq(j["vem"], {"Vem dos outros": "1 foto e os detalhes", "Quantidade": "3", "Valor total": "R$ 330"}, "o que vem dos outros")
+    r.eq((j["campos"], j["qtd"]), (["Qual fica?", "Quantidade"], ["Somar"]), "a Quantidade entre o Qual fica e o quadro, com Somar marcado")
     r.eq(j["dica"], "Os outros vão para Configurações › Dados › Apagados, por 30 dias.", "para onde vão os outros")
     await r.shot(pg, "janela")
     await pg.click(f'[data-jt="{a}"]')
     j = await pg.evaluate(JANELA)
     r.eq((j["marcados"], j["vem"]["Vem dos outros"]), ([a], "2 fotos, a observação e a garantia"), "outro escolhido: outra conta")
+
+    # -- 1.225.0, a Quantidade: É o mesmo item fica com a do que fica; sem valor, com o do primeiro que tem
+    conta = lambda j: (j["marcados"], j["qtd"], j["vem"]["Quantidade"], j["vem"].get("Valor total"))  # noqa: E731
+    r.eq(conta(j), ([a], ["Somar"], "3", "R$ 330"), "Somar: a soma, com qualquer um deles")
+    await pg.click('[data-jq="mesmo"]')
+    r.eq(conta(await pg.evaluate(JANELA)), ([a], ["É o mesmo item"], "1", "R$ 180"), "É o mesmo item: os do que fica, na hora")
+    await r.shot(pg, "mesmo")
+    await pg.click(f'[data-jt="{b2}"]')
+    r.eq(conta(await pg.evaluate(JANELA)), ([b2], ["É o mesmo item"], "1", "R$ 150"), "outro escolhido: os dele")
+    await pg.click(f'[data-jt="{c}"]')
+    r.eq(conta(await pg.evaluate(JANELA)), ([c], ["É o mesmo item"], "1", "R$ 180"), "sem valor: o do primeiro que tem")
+    await pg.click('dialog[open] .field[data-f="jq"] > .lbl')
+    r.eq(await pg.get_attribute('dialog[open] .field[data-f="jq"] > .lbl', "data-val"), "É o mesmo item", "o campo fechado diz a escolha")
+    await pg.click('dialog[open] .field[data-f="jq"] > .lbl')
+    antes = r.data()["items"]
+    await pg.click("dialog[open] [data-ok]")
+    t = await aviso("Juntados em Luminária")
+    it = d()[c]
+    r.eq((it["qty"], it["value"], len(it["photos"])), ("1", 180, 3), "gravado como a janela mostrou")
+    await t.locator("button").click()
+    await pg.wait_for_function("() => document.querySelectorAll('#results .irow').length === 4")
+    r.eq(r.data()["items"], antes, "Desfazer: cada um com a quantidade e o valor de antes")
+    await marca(a, b2, c)
+    await pg.click('[data-act="sel-juntar"]')
+    await pg.wait_for_selector(".jt .pk.on")
+    r.eq((await pg.evaluate(JANELA))["qtd"], ["Somar"], "a janela sempre começa em Somar")
+    await pg.click('[data-jq="mesmo"]')
+    await pg.click('[data-jq="soma"]')
+    await pg.click(f'[data-jt="{a}"]')
+    r.eq(conta(await pg.evaluate(JANELA)), ([a], ["Somar"], "3", "R$ 330"), "de volta a Somar")
     await pg.click('dialog[open] .field[data-f="jt"] > .lbl')
     r.eq(await pg.get_attribute('dialog[open] .field[data-f="jt"] > .lbl', "data-val"), "Luminária de mesa", "o campo fechado diz o nome do que fica")
     await pg.click('dialog[open] .field[data-f="jt"] > .lbl')
@@ -143,6 +181,7 @@ async def body(r, p):
     j = await pg.evaluate(JANELA)
     r.eq((j["titulo"], j["marcados"], j["linhas"], j["vem"], j["dica"]),
          ("Juntar 2 consumíveis", [s1], ["CON-001 · 1 mês", "CON-002"], {}, "O outro vai para Configurações › Dados › Apagados, por 30 dias."), "nada a trazer: sem o quadro")
+    r.eq((j["campos"], j["qtd"]), (["Qual fica?"], []), "nos consumíveis não há a Quantidade")
     await pg.click("dialog[open] [data-ok]")
     await aviso("Juntados em Sabonete líquido de lavanda")
     r.eq(d()[s1]["joined"], [{"id": s2, "name": "Sabonete liq 250ml", "ean": [EAN]}], "o código de barras do outro vai junto")
@@ -154,7 +193,7 @@ async def body(r, p):
     await pg.click('[data-act="sel-juntar"]')
     await pg.wait_for_selector(".jt .pk.on")
     j = await pg.evaluate(JANELA)
-    r.eq((j["titulo"], j["linhas"]), ("Juntar 2 bens", ["BEN-001", "BEN-002"]), "a janela dos bens, sem o cômodo")
+    r.eq((j["titulo"], j["linhas"], j["campos"]), ("Juntar 2 bens", ["BEN-001", "BEN-002"], ["Qual fica?", "Quantidade"]), "a janela dos bens, sem o cômodo")
     await pg.click("dialog[open] [data-ok]")
     t = await aviso("Juntados em Terreno do sítio")
     await pg.route("**/api/items/juntar/desfazer", lambda rt: rt.fulfill(status=409, json={"error": "Um deles mudou depois. Os outros estão em Configurações › Dados › Apagados."}))
@@ -227,7 +266,7 @@ async def body(r, p):
     await ctx.close()
 
     # -- nas outras larguras, claro e escuro: nada cortado, e a barra numa linha no computador
-    for tam, tema, linhas in (("estreito", "dark", [0, 0, 1]), ("t1000", "light", [0, 0, 0]), ("pc", "dark", [0, 0, 0])):
+    for tam, tema, linhas in (("estreito", "dark", [0, 0, 1]), ("c390", "light", [0, 0, 1]), ("t1000", "light", [0, 0, 0]), ("pc", "dark", [0, 0, 0])):
         ctx, pg = await r.page(b, tam, tema, accent="coral")
         await seleciona("#/buscar?q=lumin", "#results .irow", a, b2)
         m = await pg.evaluate(BARRA)
@@ -236,12 +275,15 @@ async def body(r, p):
         await pg.wait_for_selector(".jt .pk.on")
         await pg.wait_for_timeout(350)
         r.eq(await pg.evaluate(FORA), [], f"[{tam}] nada cortado nem para fora da janela")
+        q = await pg.evaluate(METADE)
+        r.eq((q["metade"], [(x["topo"], x["alto"], x["linhas"], x["letra"], x["icone"], x["dentro"], x["parte"]) for x in q["bs"]], q["janela"]),
+             (True, [(0, 50, 1, "14px", 17, True, False)] * 2, {"estreito": 320, "c390": 390}.get(tam, 460)), f"[{tam}] a Quantidade: metade cada um, 50 px, cada nome numa linha, e a janela estreita ({q})")
         r.check(await pg.evaluate(OVERFLOW), f"[{tam}] sem rolagem para o lado")
         r.check(await pg.evaluate("""(() => { const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
           const luz = (c) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return (d[0] + d[1] + d[2]) / 3; };
           const l = document.querySelector('.jt-r .vp-lista'), li = l.querySelector('li + li'); return !li || Math.abs(luz(getComputedStyle(li).borderTopColor) - luz(getComputedStyle(l).backgroundColor)) >= 12; })()"""),
                 f"{tam}: a divisória do quadro aparece ({tema})")
-        cor = await pg.evaluate(CONTRASTE, [".jt .pk.on .jt-t > b", ".jt .pk.on .jt-t > span", ".jt .pk:not(.on) .jt-t > span", ".jt-r .vp-n", ".jt-r .help"])
+        cor = await pg.evaluate(CONTRASTE, [".jt .pk.on .jt-t > b", ".jt .pk.on .jt-t > span", ".jt .pk:not(.on) .jt-t > span", ".jq .pk.on", ".jq .pk:not(.on)", ".jt-r .vp-n", ".jt-r .help"])
         r.check(all(x and x >= 4.5 for x in cor), f"[{tam} {tema}] dá para ler ({cor})")
         await r.shot(pg, f"janela-{tam}-{tema}")
         await ctx.close()

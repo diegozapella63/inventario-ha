@@ -311,7 +311,7 @@
       return { items: clone(plan.map(([it]) => it)), rev: bump() };
     }
     // 1.224.0: o Juntar do Selecionar (as contas do juntar.py, encurtadas)
-    const junta = (fica, ids) => {
+    const junta = (fica, ids, soma = true) => {
       const its = [...new Set(ids || [])].map((id) => d.items.find((i) => i.id === id));
       if (its.length < 2 || its.length > 6) fail("Escolha de 2 a 6 itens para juntar.");
       if (its.includes(undefined)) fail("Um dos itens não existe mais. Atualize a página.", 404);
@@ -322,28 +322,31 @@
         const o = !novo[k] && outros.find((x) => x[k]);
         if (o) { novo[k] = clone(o[k]); campos.push(nome); if (k === "lentTo") novo.lentAt = o.lentAt; }
       }
-      const soma = (k, max, ch) => {
+      const traz = (k, max, ch) => {
         const tem = new Set((it[k] || []).map(ch)), mais = outros.flatMap((o) => o[k] || []).filter((x) => !tem.has(ch(x)) && tem.add(ch(x)));
         const cabe = mais.slice(0, Math.max(0, max - (it[k] || []).length));
         if (cabe.length) novo[k] = [...(it[k] || []), ...clone(cabe)];
         return cabe.length;
       };
-      const f = soma("photos", 12, (x) => x), a = cons ? 0 : soma("anexos", 6, (x) => x.file);
-      if (!cons) {
+      const f = traz("photos", 12, (x) => x), a = cons ? 0 : traz("anexos", 6, (x) => x.file);
+      const dono = [it, ...outros].find((i) => +i.value);
+      if (!cons && dono && dono !== it) novo.valueAt = dono.valueAt || dono.createdAt;
+      if (!cons && !soma && dono) novo.value = dono.value; // 1.225.0: É o mesmo item
+      else if (!cons && soma) {
         const q = its.map((i) => String(i.qty || "1").replace(/^~\s*/, ""));
         novo.qty = q.every((x) => /^\d+$/.test(x)) ? String(q.reduce((t, x) => t + +x, 0)) : [it, ...outros].map((i) => i.qty || "1").join(" + ").slice(0, 30);
         novo.value = Math.round(its.reduce((t, i) => t + (+i.value || 0), 0) * 100) / 100;
       }
       novo.joined = [...(it.joined || []), ...outros.flatMap((o) => [{ id: o.id, name: o.name }, ...(o.joined || [])])];
       const vem = [f && `${f} foto${f > 1 ? "s" : ""}`, a && `${a} anexo${a > 1 ? "s" : ""}`, ...campos, cons && "as compras"].filter(Boolean);
-      return { it, outros, novo, vem: vem.length > 1 ? `${vem.slice(0, -1).join(", ")} e ${vem[vem.length - 1]}` : vem.join(""), qtd: cons ? null : novo.qty, valor: cons ? null : novo.value };
+      return { it, outros, novo, vem: vem.length > 1 ? `${vem.slice(0, -1).join(", ")} e ${vem[vem.length - 1]}` : vem.join(""), qtd: cons ? null : novo.qty || "1", valor: cons ? null : novo.value || 0 };
     };
     if (method === "GET" && (m = path.match(/^api\/items\/juntar[?]ids=(.*)$/))) {
       const ids = m[1].split(",").map(decodeURIComponent);
-      return { fica: junta("", ids).it.id, opcoes: Object.fromEntries(ids.map((id) => { const r = junta(id, ids); return [id, { vem: r.vem, qtd: r.qtd, valor: r.valor, fora: "" }]; })) };
+      return { fica: junta("", ids).it.id, opcoes: Object.fromEntries(ids.map((id) => { const r = junta(id, ids), m = junta(id, ids, false); return [id, { vem: r.vem, qtd: r.qtd, valor: r.valor, fora: "", mesmo: m.qtd ? { qtd: m.qtd, valor: m.valor } : null }]; })) };
     }
     if (method === "POST" && path === "api/items/juntar") {
-      const antes = clone(d.items), fora = clone(ST.apagados), r = junta(body.fica, body.ids);
+      const antes = clone(d.items), fora = clone(ST.apagados), r = junta(body.fica, body.ids, body.mesmo !== true);
       Object.keys(r.it).forEach((k) => delete r.it[k]);
       Object.assign(r.it, r.novo, { updatedAt: now() });
       d.items = d.items.filter((i) => !r.outros.includes(i));

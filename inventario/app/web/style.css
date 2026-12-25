@@ -1134,6 +1134,10 @@ button.irow { width: 100%; font: inherit; text-align: left; background: none; bo
 .jt-t > b { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink); }
 .jt-t > span { font-size: 13px; font-weight: 400; color: var(--muted); }
 .pk.on .jt-t > * { color: inherit; }
+/* 1.225.0: a Quantidade (Somar, É o mesmo item): metade cada um, em toda tela; num celular estreito, com menos respiro, o nome cabe
+   numa linha */
+.pick-grid.jq { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 359px) { .pick-grid.jq .pk { padding-inline: 4px; } }
 .jt-r .vp-lista .vp-n { flex: none; }
 .jt-r .vp-lista .vp-v { flex: 0 1 auto; min-width: 0; text-align: right; }
 .jt-r .help { margin: 8px 0 0; }

@@ -1999,22 +1999,24 @@ class Store:
         return itens, tipos == {"consumiveis"}
 
     def join_preview(self, ids) -> dict:
-        """Antes de juntar: {fica: o mais completo, opcoes: {id: {veio (juntar.junta), cons}}}, com cada um no lugar do que fica."""
+        """Antes de juntar: {fica: o mais completo, cons, opcoes: {id: (o veio do juntar.junta somando, o de quem é o mesmo item)}},
+        com cada um no lugar do que fica."""
         with self.lock:
             itens, cons = self._juntaveis(ids)
             return {"fica": juntar.mais_completo(itens)["id"], "cons": cons,
-                    "opcoes": {f["id"]: juntar.junta(f, [i for i in itens if i is not f], cons)[1] for f in itens}}
+                    "opcoes": {f["id"]: tuple(juntar.junta(f, [i for i in itens if i is not f], cons, soma)[1] for soma in (True, False)) for f in itens}}
 
-    def join_items(self, fica, ids, user) -> dict:
-        """Um fica com o que os outros tinham; os outros vão para os Apagados (junto). Sem fica, o mais completo. Tudo ou nada,
-        gravado uma vez. Devolve {item, saem, cons, veio, antes: o que o unjoin precisa}."""
+    def join_items(self, fica, ids, user, soma=True) -> dict:
+        """Um fica com o que os outros tinham; os outros vão para os Apagados (junto). Sem fica, o mais completo; sem soma, a
+        quantidade e o valor são os dele. Tudo ou nada, gravado uma vez. Devolve {item, saem, cons, veio, antes: o que o unjoin
+        precisa}."""
         with self.lock:
             itens, cons = self._juntaveis(ids)
             it = next((i for i in itens if i["id"] == fica), None) if fica else juntar.mais_completo(itens)
             if not it:
                 raise ApiError(400, "O que fica precisa ser um dos escolhidos.")
             saem = [i for i in itens if i is not it]
-            novo, veio = juntar.junta(it, saem, cons)
+            novo, veio = juntar.junta(it, saem, cons, soma)
             novo["updatedAt"] = now_iso()
             if user:
                 novo["updatedBy"] = user
@@ -11617,10 +11619,12 @@ def juntar_frase(veio: dict, cons: bool) -> str:
 
 
 def juntar_antes(ids) -> dict:
-    """A janela do Juntar: {fica, opcoes: {id: {vem, qtd, valor, fora}}}: o que viria dos outros se ele ficasse."""
+    """A janela do Juntar: {fica, opcoes: {id: {vem, qtd, valor, fora, mesmo: {qtd, valor}}}}: o que viria dos outros se ele
+    ficasse; a quantidade e o valor somados e, no mesmo, os de É o mesmo item (num consumível, nenhum)."""
     p = STORE.join_preview(ids)
-    return {"fica": p["fica"], "opcoes": {iid: {"vem": juntar_frase(v, p["cons"]), "qtd": v["qtd"], "valor": v["valor"], "fora": juntar.nao_cabe(v)}
-                                          for iid, v in p["opcoes"].items()}}
+    return {"fica": p["fica"], "opcoes": {iid: {"vem": juntar_frase(v, p["cons"]), "qtd": v["qtd"], "valor": v["valor"], "fora": juntar.nao_cabe(v),
+                                                "mesmo": None if p["cons"] else {k: m[k] for k in ("qtd", "valor")}}
+                                          for iid, (v, m) in p["opcoes"].items()}}
 
 
 def _junta_guardados(antes: dict, novo: dict) -> list:
@@ -11713,9 +11717,9 @@ def _ligar_tarefas(ligacoes: list) -> bool:
     return True
 
 
-def juntar_itens(fica, ids, user=None) -> dict:
+def juntar_itens(fica, ids, user=None, soma=True) -> dict:
     """O Juntar da tela e do CorrerIA: {item, saem: [os itens], vem: a frase, codigo: o do Desfazer}."""
-    out = STORE.join_items(fica, ids, user)
+    out = STORE.join_items(fica, ids, user, soma)
     novo, antes = out["item"], out["antes"]
     saem = {i["id"] for i in out["saem"]}
     tarefas = _tarefas_de(saem)
@@ -11756,7 +11760,7 @@ def r_juntar_antes(h, query):
 
 def r_juntar(h, query):
     body = h.read_body()
-    out = juntar_itens(str(body.get("fica") or ""), body.get("ids"), h.user())
+    out = juntar_itens(str(body.get("fica") or ""), body.get("ids"), h.user(), body.get("mesmo") is not True)  # mesmo: É o mesmo item
     h.send_json({"item": out["item"], "sairam": [i["id"] for i in out["saem"]], "codigo": out["codigo"], "rev": STORE.data["rev"]})
 
 

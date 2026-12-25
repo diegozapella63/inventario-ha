@@ -89,6 +89,32 @@ class AsContas(UnitBase):
         novo, _v = J.junta(item("a"), [item("b", value=80, createdAt="2025-05-05T10:00:00-03:00")])
         self.assertEqual((novo["value"], novo["valueAt"]), (80, "2025-05-05T10:00:00-03:00"), "sem valor nenhum: o valor do outro, com a data dele")
 
+    def test_o_mesmo_item_fica_com_os_dele(self):
+        """1.225.0, É o mesmo item: cadastrado mais de uma vez, continua sendo um; a quantidade e o valor não somam."""
+        a, b = item("a", qty="1", value=100, valueAt="2026-01-01"), item("b", qty="2", value=80, valueAt="2026-05-05", photos=["2.jpg"], details="Preta")
+        novo, veio = J.junta(a, [b], soma=False)
+        self.assertEqual((novo["qty"], novo["value"], novo["valueAt"], veio["qtd"], veio["valor"]), ("1", 100, "2026-01-01", "1", 100))
+        self.assertEqual((novo["photos"], novo["details"], veio["campos"], veio["fotos"]), (["2.jpg"], "Preta", ["os detalhes"], 1), "o resto vem do mesmo jeito")
+        novo, veio = J.junta(b, [a], soma=False)
+        self.assertEqual((novo["qty"], novo["value"], novo["valueAt"], veio["qtd"], veio["valor"]), ("2", 80, "2026-05-05", "2", 80), "trocou o que fica")
+
+    def test_o_mesmo_item_sem_valor_no_que_fica(self):
+        a = item("a", qty="1 jogo")
+        b, c = item("b", value=80, valueAt="2026-05-05", qty="2"), item("c", value=90, valueAt="2026-06-06")
+        novo, veio = J.junta(a, [b, c], soma=False)
+        self.assertEqual((novo["qty"], novo["value"], novo["valueAt"]), ("1 jogo", 80, "2026-05-05"), "o do primeiro que tem, com o dia dele; a quantidade escrita fica")
+        self.assertEqual((veio["qtd"], veio["valor"]), ("1 jogo", 80))
+        novo, _v = J.junta(a, [item("d"), item("e", value=70, createdAt="2025-05-05T10:00:00-03:00")], soma=False)
+        self.assertEqual((novo["value"], novo["valueAt"]), (70, "2025-05-05T10:00:00-03:00"), "sem o dia do valor, o do cadastro")
+        novo, veio = J.junta({"id": "a", "room": "sala", "name": "a"}, [item("b", qty="3")], soma=False)
+        self.assertFalse(novo.keys() & {"qty", "value", "valueAt"}, "nenhum tem valor: nada muda")
+        self.assertEqual((veio["qtd"], veio["valor"]), ("1", 0))
+        self.assertEqual((J.junta(a, [b])[1]["qtd"], J.junta(a, [b])[1]["valor"]), ("1 jogo + 2", 80), "somando, o texto vai junto")
+
+    def test_num_consumivel_a_escolha_nao_muda_nada(self):
+        a, b = item("a", dur=30), item("b", dur=60, details="Neutro")
+        self.assertEqual(J.junta(a, [b], cons=True), J.junta(a, [b], cons=True, soma=False))
+
     def test_num_consumivel(self):
         amei = {"v": "amei", "at": "2026-09-01", "by": "Ana"}
         a = item("a", dur=30, createdAt="2026-08-01T10:00:00-03:00", usedIn=["banheiro"])
@@ -203,6 +229,16 @@ class NoStore(Base):
         self.assertNotIn(novo["seq"], [i["seq"] for i in antes if i["room"] == "sala"], "o código de ninguém se repete")
         self.assertTrue(marcas is None or isinstance(marcas, dict))
 
+    def test_o_mesmo_item_e_o_desfazer(self):
+        """1.225.0: a mesma luminária cadastrada três vezes continua sendo uma; o Desfazer devolve cada uma."""
+        antes = copy.deepcopy(self.store.data["items"])
+        r = S.juntar_itens(self.c["id"], self.ids, "Ana", soma=False)
+        it = self.item(self.c["id"])
+        self.assertEqual((it["qty"], it["value"], it["valueAt"]), ("2", 100, self.a.get("valueAt") or self.a["createdAt"]), "a quantidade dela; o valor da primeira que tem")
+        self.assertEqual((r["veio"]["qtd"], r["veio"]["valor"], it["details"], len(it["joined"])), ("2", 100, "Preta", 2))
+        S.juntar_desfazer(r["codigo"])
+        self.assertEqual(self.store.data["items"], antes)
+
     def test_o_desfazer_depois_de_mudar_o_que_ficou(self):
         r = S.juntar_itens(self.a["id"], self.ids[:2])
         self.store.data["items"][-2]["updatedAt"] = "2026-11-04T23:00:00-03:00"
@@ -266,9 +302,19 @@ class NoStore(Base):
         self.b["photos"] = [self.foto("foto-b.jpg")]
         p = S.juntar_antes(self.ids)
         self.assertEqual(p["fica"], self.b["id"])
-        self.assertEqual(p["opcoes"][self.a["id"]], {"vem": "1 foto e a observação", "qtd": "4", "valor": 180, "fora": ""})
+        self.assertEqual(p["opcoes"][self.a["id"]], {"vem": "1 foto e a observação", "qtd": "4", "valor": 180, "fora": "", "mesmo": {"qtd": "1", "valor": 100}})
         self.assertEqual(p["opcoes"][self.b["id"]]["vem"], "os detalhes")
-        self.assertEqual(S.juntar_itens(self.a["id"], self.ids)["vem"], p["opcoes"][self.a["id"]]["vem"])
+        self.assertEqual([p["opcoes"][i["id"]]["mesmo"] for i in (self.b, self.c)], [{"qtd": "1", "valor": 80}, {"qtd": "2", "valor": 100}], "sem valor, o do primeiro")
+        for soma in (True, False):  # o que a janela mostrou é o que fica gravado
+            for i in self.ids:
+                r, o = S.juntar_itens(i, self.ids, None, soma), p["opcoes"][i]
+                conta = o if soma else o["mesmo"]
+                self.assertEqual((r["vem"], r["item"]["qty"], r["item"]["value"]), (o["vem"], conta["qtd"], conta["valor"]), (i, soma))
+                S.juntar_desfazer(r["codigo"])
+
+    def test_nos_consumiveis_a_janela_nao_fala_da_quantidade(self):
+        x, y = self.consumiveis("Sabão neutro", "Detergente de coco")
+        self.assertEqual({(o["qtd"], o["valor"], o["mesmo"]) for o in S.juntar_antes([x["id"], y["id"]])["opcoes"].values()}, {(None, None, None)})
 
     def test_o_que_esta_desligado_nao_se_fala(self):
         self.store.settings.update(zones=False, garantia=True, anexos=True)
@@ -465,8 +511,18 @@ class NoCorrerIA(Base):
         self.assertIn("Sabão neutro", self.usar("comprei", id=y["id"]))
         self.assertEqual(F._cons_por(S, "Detergente de coco")["id"], x["id"])
 
+    def test_somar_ou_o_mesmo_item(self):
+        """1.225.0: a IA diz se são unidades diferentes ou a mesma coisa cadastrada mais de uma vez."""
+        r = self.usar("juntar_itens", ids=[self.a["id"], self.b["id"]], fica=self.a["id"], quantidade="mesmo_item")
+        self.assertIn("Juntado em Luminária de mesa (", r)
+        ver = json.loads(self.usar("ver_item", id=self.a["id"]))
+        self.assertEqual((ver.get("quantidade", "1"), ver["valor"]), ("1", 100))
+        self.usar("juntar_itens", ids=[self.a["id"], self.c["id"]], fica=self.a["id"], quantidade="somar")
+        self.assertEqual(json.loads(self.usar("ver_item", id=self.a["id"]))["quantidade"], "3")
+
     def test_o_que_nao_da(self):
         for args, frase in (({"ids": "x"}, "numa lista"), ({"ids": [self.a["id"]]}, "de 2 a 6"), ({"ids": [self.a["id"], "nao-ha"]}, "não encontrado"),
+                            ({"ids": [self.a["id"], self.b["id"]], "quantidade": "metade"}, "somar ou mesmo_item"),
                             ({"ids": [self.a["id"], self.b["id"]], "fica": self.c["id"]}, "um dos escolhidos")):
             with self.subTest(args=args), self.assertRaises(F.ErroFerramenta) as e:
                 self.usar("juntar_itens", **args)

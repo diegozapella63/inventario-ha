@@ -114,7 +114,7 @@ class JanelasLargas1172(unittest.TestCase):
     def test_a_janela_com_campos_fica_larga(self):
         f = self.js[self.js.index("function janelaLarga(dlg)"):self.js.index("function openDialog(")]
         self.assertIn('dlg.classList.contains("modal")', f)
-        self.assertIn("(chat|rv-quadro|sair)", f, "a Conversa, o quadro do ResolvIA e a pergunta de sair ficam como estão")
+        self.assertIn("(chat|rv-quadro|sair|curta)", f, "a Conversa, o quadro do ResolvIA, a pergunta de sair e as escolhas curtas (o Juntar) ficam como estão")
         self.assertIn('dlg.querySelectorAll(".field").length >= 2', f, "uma escolha curta, de um campo só, também")
         abre = self.js[self.js.index("function openDialog("):self.js.index("function openDialog(") + 1500]
         self.assertLess(abre.index("dobrarCampos(dlg);"), abre.index('dlg.classList.toggle("larga", /\\blarga\\b/.test(cls) || janelaLarga(dlg));'))

@@ -787,7 +787,7 @@ function recusar(campo, win = window) {
   }
   /** 1.172.0: uma janela «modal» com dois campos ou mais (fora a Conversa, o quadro do ResolvIA e a pergunta de sair). */
   function janelaLarga(dlg) {
-    return dlg.classList.contains("modal") && !/\b(chat|rv-quadro|sair)\b/.test(dlg.className) && dlg.querySelectorAll(".field").length >= 2;
+    return dlg.classList.contains("modal") && !/\b(chat|rv-quadro|sair|curta)\b/.test(dlg.className) && dlg.querySelectorAll(".field").length >= 2;
   }
 
   function openDialog({ cls = "modal", html, routed = false, guard = null, onClose = null, label = "", over = null, backOver = null }) {
@@ -3821,7 +3821,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
 
   // 1.224.0 (IN-R45): Juntar N itens, os cadastrados mais de uma vez: a pessoa diz qual fica (o mais completo já vem marcado) e a
-  // janela mostra o que vem dos outros. O servidor junta tudo (juntar.py) e guarda o que o Desfazer precisa; os outros vão para os Apagados
+  // janela mostra o que vem dos outros. O servidor junta tudo (juntar.py) e guarda o que o Desfazer precisa; os outros vão para os Apagados.
+  // 1.225.0: a Quantidade: Somar (duas cadeiras iguais) ou É o mesmo item (cadastrado duas vezes: a quantidade e o valor do que fica)
   async function openJuntar(its, bt) {
     const cons = isCons(its[0].room), dois = its.length === 2;
     const titulo = `Juntar ${plural(its.length, ...(cons ? ["consumível", "consumíveis"] : isBens(its[0].room) ? ["bem", "bens"] : ["item", "itens"]))}`;
@@ -3832,27 +3833,32 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     catch (e) { fail(e); return; }
     finally { bt.disabled = false; bt.innerHTML = era; }
     if (!SEL || its.some((i) => !SEL.has(i.id))) return; // saiu do Selecionar enquanto a conta vinha
-    let fica = p.fica;
+    let fica = p.fica, soma = true;
     const nf = (i) => (i.photos || []).length;
     const resumo = (i) => [tagOf(i), isArea(i.room) ? "" : (D.roomById.get(i.room) || {}).name, cons ? durText(i.dur) : "", nf(i) ? plural(nf(i), "foto", "fotos") : ""].filter(Boolean).join(" · ");
     const entry = openDialog({
-      cls: "modal narrow", label: titulo,
+      cls: "modal narrow curta", label: titulo,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("merge", titulo)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><div class="form">
           <div class="field" data-f="jt"><span class="lbl" id="jt-l">${oti("check")}Qual fica?</span>
             <div class="pick-grid jt" role="radiogroup" aria-labelledby="jt-l">${its.map((i) => `<button type="button" class="pk" role="radio" data-jt="${esc(i.id)}">
               ${nf(i) ? `<img class="thumb" src="${esc(src(i.photos[0]))}" alt="" decoding="async" width="48" height="48">` : `<span class="thumb">${ic("tag")}</span>`}
               <span class="jt-t"><b>${esc(i.name)}</b><span>${esc(resumo(i))}</span></span></button>`).join("")}</div></div>
+          ${cons ? "" : `<div class="field" data-f="jq"><span class="lbl" id="jq-l">${oti("layers")}Quantidade</span>
+            <div class="pick-grid jq" role="radiogroup" aria-labelledby="jq-l"><button type="button" class="pk" role="radio" data-jq="soma">${ic("plus", "sm")}Somar</button>
+              <button type="button" class="pk" role="radio" data-jq="mesmo">${ic("tag", "sm")}É o mesmo item</button></div></div>`}
           <div class="jt-r" data-slot="jt" aria-live="polite"></div>
         </div></div>
         <div class="dlg-f"><button type="button" class="btn primary" data-ok>${ic("merge")}Juntar</button></div></div>`,
     });
     const dlg = entry.dlg, ok = $("[data-ok]", dlg);
     const pinta = () => {
-      $$("[data-jt]", dlg).forEach((b) => { const on = b.dataset.jt === fica; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
+      const marca = (b, on) => { b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); };
+      $$("[data-jt]", dlg).forEach((b) => marca(b, b.dataset.jt === fica));
+      $$("[data-jq]", dlg).forEach((b) => marca(b, (b.dataset.jq === "soma") === soma));
       $('[data-f="jt"]', dlg).dataset.valFixo = its.find((i) => i.id === fica).name;
-      const o = p.opcoes[fica], linha = (t, v) => (v ? `<li><span class="vp-n">${t}</span><span class="vp-v">${esc(v)}</span></li>` : "");
-      const linhas = linha(dois ? "Vem do outro" : "Vem dos outros", o.vem) + linha("Quantidade", o.qtd) + linha("Valor total", o.valor ? money(o.valor) : "");
+      const o = p.opcoes[fica], conta = soma ? o : o.mesmo, linha = (t, v) => (v ? `<li><span class="vp-n">${t}</span><span class="vp-v">${esc(v)}</span></li>` : "");
+      const linhas = linha(dois ? "Vem do outro" : "Vem dos outros", o.vem) + linha("Quantidade", conta.qtd) + linha("Valor total", conta.valor ? money(conta.valor) : "");
       $('[data-slot="jt"]', dlg).innerHTML = `${linhas ? `<ul class="vp-lista">${linhas}</ul>` : ""}
         <p class="help">${o.fora ? `${esc(o.fora)} ` : ""}${dois ? "O outro vai" : "Os outros vão"} para Configurações › Dados › Apagados, por 30 dias.</p>`;
     };
@@ -3861,7 +3867,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (ok.disabled) return;
       ok.disabled = true; ok.innerHTML = `<span class="spin"></span>Juntando`;
       try {
-        const r = await API.post("api/items/juntar", { fica, ids: its.map((i) => i.id) });
+        const r = await API.post("api/items/juntar", { fica, ids: its.map((i) => i.id), mesmo: !soma });
         if (SEL) SEL = new Set(); // feita a mudança, os itens ficam desmarcados (como no Alterar)
         await loadData();
         finalizeThen(entry, () => {
@@ -3873,8 +3879,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       } catch (e) { fail(e); ok.disabled = false; ok.innerHTML = `${ic("merge")}Juntar`; }
     };
     dlg.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-jt]");
+      const b = e.target.closest("[data-jt]"), q = e.target.closest("[data-jq]");
       if (b) { fica = b.dataset.jt; pinta(); }
+      else if (q) { soma = q.dataset.jq === "soma"; pinta(); }
       else if (e.target.closest("[data-x]")) requestClose(entry);
       else if (e.target.closest("[data-ok]")) go();
     });

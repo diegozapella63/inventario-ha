@@ -382,10 +382,14 @@ FERRAMENTAS = [
                      ["ids"])},
     # 1.224.0 (IN-R45): o Juntar do Selecionar
     {"nome": "juntar_itens", "titulo": "Juntar itens iguais", "grava": True,
-     "descricao": "Junta num só de 2 a 6 itens que são a mesma coisa (cadastrada mais de uma vez), todos da casa, todos bens ou todos "
-                  "consumíveis. O que fica recebe dos outros as fotos, os anexos e os campos que estavam vazios; a quantidade e o valor somam. Os "
-                  "outros vão para os apagados por 30 dias. Sem fica, o mais completo.",
-     "entrada": _obj({"ids": {"type": "array", "minItems": 2, "maxItems": 6, "items": _ID}, "fica": _ID}, ["ids"])},
+     "descricao": "Junta num só de 2 a 6 itens iguais, todos da casa, todos bens ou todos consumíveis. O que fica recebe dos outros as "
+                  "fotos, os anexos e os campos que estavam vazios; a quantidade e o valor, como diz quantidade. Os outros vão para os apagados "
+                  "por 30 dias. Sem fica, o mais completo.",
+     "entrada": _obj({"ids": {"type": "array", "minItems": 2, "maxItems": 6, "items": _ID}, "fica": _ID,
+                      "quantidade": {"type": "string", "enum": ["somar", "mesmo_item"],
+                                     "description": "somar (o padrão): são unidades diferentes, como duas cadeiras iguais; a quantidade e o valor somam. "
+                                                    "mesmo_item: a mesma coisa cadastrada mais de uma vez; ficam a quantidade e o valor do que fica. Em "
+                                                    "dúvida, pergunte à pessoa. Em consumíveis não muda nada."}}, ["ids"])},
     {"nome": "conferir_novidades", "titulo": "Conferir novidades agora", "grava": True,
      "descricao": "Confere agora, na internet, com a IA do InventarIA, as novidades dos equipamentos (atualização, modelo novo, recall, fim "
                   "de suporte): sem id, de todos os que a IA acompanha (o Conferir novidades da tela); com id, de um item. o_que apps "
@@ -1635,8 +1639,11 @@ def _juntar(srv, a, quem) -> str:
     ids = a.get("ids")
     if not isinstance(ids, list):
         raise ErroFerramenta("Mande os ids numa lista, de 2 a 6.")
+    como = str(a.get("quantidade") or "somar").strip().lower()
+    if como not in ("somar", "mesmo_item"):
+        raise ErroFerramenta("quantidade: somar ou mesmo_item.")
     ids = [_achar_item(srv, x, arquivados=True)["id"] for x in ids]
-    r = srv.juntar_itens(_achar_item(srv, a["fica"], arquivados=True)["id"] if a.get("fica") not in (None, "") else "", ids, quem)
+    r = srv.juntar_itens(_achar_item(srv, a["fica"], arquivados=True)["id"] if a.get("fica") not in (None, "") else "", ids, quem, como == "somar")
     n = len(r["saem"])
     return " ".join(x for x in (f"Juntado em {_frase(srv, r['item'])}.", f"D{'os outros' if n > 1 else 'o outro'}: {r['vem']}." if r["vem"] else "",
                                 srv.juntar.nao_cabe(r["veio"]), *(_devolve(i["id"]) for i in r["saem"][:1] if n == 1),

@@ -1,6 +1,6 @@
 """1.224.0 (IN-R45): as contas do Juntar do Selecionar: de 2 a 6 itens do mesmo tipo (da casa, bens ou consumíveis), um fica
-com o que os outros tinham: as fotos, os anexos, o que nele estava vazio, a quantidade (soma, com o valor, que é o total) e,
-num consumível, o gosto e a compra mais nova. A janela mostra antes o mesmo que o servidor grava. Aqui nada é lido nem gravado:
+com o que os outros tinham: as fotos, os anexos, o que nele estava vazio, a quantidade com o valor (somam; ou, no mesmo item
+cadastrado mais de uma vez, ficam os dele) e, num consumível, o gosto e a compra mais nova. A janela mostra antes o mesmo que o servidor grava. Aqui nada é lido nem gravado:
 o Store.join_items (server.py) guarda, manda os outros para os Apagados e muda quem apontava para eles.
 
 O que fica lembra quem entrou nele em joined: [{id, name, ean?}]. Por ele, a busca, a Nota fiscal e o Comprei hoje acham o item
@@ -54,8 +54,10 @@ def soma_qtd(textos: list) -> str:
     return junto if len(junto) <= QTD_MAX else ts[0]
 
 
-def junta(fica: dict, outros: list, cons: bool = False) -> tuple[dict, dict]:
-    """(o item que fica, já com tudo; o que veio dos outros: {fotos, fotos_fora, anexos, anexos_fora, campos, qtd, valor})."""
+def junta(fica: dict, outros: list, cons: bool = False, soma: bool = True) -> tuple[dict, dict]:
+    """(o item que fica, já com tudo; o que veio dos outros: {fotos, fotos_fora, anexos, anexos_fora, campos, qtd, valor}).
+    A quantidade e o valor (o total) somam; sem soma (É o mesmo item, na janela), são os do que fica e, se ele não tem valor, vem
+    o do primeiro que tem."""
     novo, campos = copy.deepcopy(fica), []
 
     def traz(nome, *ks, de=outros):
@@ -87,11 +89,16 @@ def junta(fica: dict, outros: list, cons: bool = False) -> tuple[dict, dict]:
         traz("a garantia", "warranty")
         traz("o À venda", "sale")
         traz("o emprestado", "lentTo", "lentAt")
-        veio["qtd"] = novo["qty"] = soma_qtd([x.get("qty") for x in [fica, *outros]])
-        veio["valor"] = novo["value"] = round(sum(float(x.get("value") or 0) for x in [fica, *outros]), 2)
-        dono = None if fica.get("value") else next((o for o in outros if o.get("value")), None)
-        if dono and (dono.get("valueAt") or dono.get("createdAt")):
+        todos = [fica, *outros]
+        dono = next((x for x in todos if x.get("value")), None)  # de quem é o valor e o dia dele
+        if soma:
+            novo["qty"] = soma_qtd([x.get("qty") for x in todos])
+            novo["value"] = round(sum(float(x.get("value") or 0) for x in todos), 2)
+        elif dono:
+            novo["value"] = dono["value"]
+        if dono and dono is not fica and (dono.get("valueAt") or dono.get("createdAt")):
             novo["valueAt"] = dono.get("valueAt") or dono["createdAt"]
+        veio["qtd"], veio["valor"] = str(novo.get("qty") or "1"), novo.get("value") or 0
         veio["anexos"], veio["anexos_fora"] = _arquivos(novo, outros, "anexos", ANEXOS, lambda a: a.get("file"))
     veio["fotos"], veio["fotos_fora"] = _arquivos(novo, outros, "photos", FOTOS, lambda f: f)
     src = {f: u for x in [*reversed(outros), fica] for f, u in (x.get("photoSrc") or {}).items() if f in (novo.get("photos") or [])}
