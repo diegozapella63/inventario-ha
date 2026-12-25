@@ -3,6 +3,7 @@ progresso e Parar, a lista com recall primeiro, as novidades novas (1.62.0: o qu
 app e antes das já vistas), abrir um item, os deixados de fora (no fim, recolhidos, com a contagem; abertos, ficam
 abertos enquanto a tela está aberta), item de outra categoria fora da lista,
 Limpar novidades com confirmação e a aba some com a IA desligada."""
+import json
 from e2e_lib import MEIO, OVERFLOW, main
 
 ROWS = "[...document.querySelectorAll('#p-news-list > div > .nlist .nrow')].map(b => [b.querySelector('b').textContent, b.querySelector('.nm').textContent, [...b.querySelectorAll('.pill')].map(p => p.textContent)])"
@@ -227,6 +228,20 @@ async def body(r, p):
     linha = next(x for x in rows if x[0] == outro)
     r.check(" · Nada novo · hoje" in linha[1] and linha[2] == [] and rows[-1][0] == outro, f"na lista: Nada novo, sem o número, no fim ({linha}, {rows[-1][0]})")
     r.eq(r.api("GET", f"api/news?item={next(i['id'] for i in r.data()['items'] if i['name'] == outro)}")["news"]["apagadas"], 3, "e o servidor guarda quantas foram apagadas")
+    # 1.217.6 (o dono, no OdisseIA: "tem que mostrar as novidades de jogos pendentes de leitura"; vale para todos): na ficha, a
+    # novidade conta como lida quando a lista aparece na tela, não ao abrir a ficha com ela lá embaixo
+    pid, tam = next(i["id"] for i in r.data()["items"] if i["name"] == rows[0][0]), pg.viewport_size
+    await pg.set_viewport_size({"width": tam["width"], "height": 420})
+    vistos.clear()
+    await r.open(pg, f"#/i/{pid}", "dialog.sheet .inews .news li")
+    await pg.wait_for_timeout(500)
+    r.check(await pg.evaluate("document.querySelector('dialog.sheet .inews .news li').getBoundingClientRect().top > innerHeight") and not vistos,
+            f"a ficha aberta com as novidades lá embaixo não dá elas como lidas ({vistos})")
+    await pg.locator("dialog.sheet .inews .news li").first.scroll_into_view_if_needed()
+    await pg.wait_for_timeout(500)
+    r.eq([json.loads(v) for v in vistos], [{"item": pid}], "rolou até elas: lidas")
+    r.eq(await pg.locator("dialog.sheet .inews .pill.nova").count(), 3, "e a ficha aberta ainda mostra o Nova desta vez")
+    await pg.set_viewport_size(tam)
     # e pela ficha do item: Buscar de novo e Apagar lado a lado
     await r.open(pg, f"#/i/{tv}", "dialog.sheet h1")
     await pg.wait_for_selector('dialog.sheet [data-act="item-news-del"]', timeout=6000)

@@ -23,16 +23,17 @@ class RelatorioNaLargura(unittest.TestCase):
         cls.rep = cls.js[cls.js.index("function viewReport()"):cls.js.index("// -- cômodos")]
 
     def test_num_cartao_sem_o_limite(self):
-        regra = self.css[self.css.index(".rep-tools { display: grid;"):]
-        regra = regra[:regra.index("}")]
-        self.assertIn("background: var(--surface)", regra)
-        self.assertIn("border: 1px solid var(--line)", regra)
-        self.assertIn("padding: 14px", regra)
-        self.assertNotIn("max-width", regra)
+        # 1.217.6: o cartão é o do Filtros (o .alto-lista das listas), com as chaves; embaixo, fora dele, o Baixar PDF
+        regra = lambda s: self.css[self.css.index("\n" + s + " {"):].split("}")[0]  # noqa: E731
+        self.assertIn("background: var(--surface); border: 1px solid var(--line)", regra(".alto-lista"))
+        for s in (".rep-tools", ".rep-fil", ".alto-lista"):
+            self.assertNotIn("max-width", regra(s), s)
+        self.assertIn("grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr))", regra(".rep-fil"))
+        self.assertLess(self.rep.index('<div class="rep-tools no-print">'), self.rep.index('<div class="alto-lista"><button type="button" class="filtros-h" id="rep-filtros-h"'))
+        self.assertLess(self.rep.index('swBtn("rep-fotos"'), self.rep.index('</div></div>\n      <a class="btn primary rep-pdf"'))
         # 1.215.0: até 1199 px, duas em cada linha; no celular, uma embaixo da outra (a chave com 50 × 30, com o ícone)
-        meio = self.css[self.css.index("@media (max-width: 1199px) {\n  .rep-tools") + 30:]
-        self.assertNotIn("max-width", meio[:meio.index("}")])
-        self.assertIn("@media (max-width: 480px) { .rep-tools { grid-template-columns: minmax(0, 1fr); } }", self.css)
+        self.assertIn("@media (max-width: 1199px) {\n  .rep-fil { grid-template-columns: repeat(2, minmax(0, 1fr)); }", self.css)
+        self.assertIn("@media (max-width: 480px) { .rep-fil { grid-template-columns: minmax(0, 1fr); } }", self.css)
         self.assertNotIn(".rep-sw .switch {", self.css, "a chave do Relatório é a das Configurações")
 
     def test_mostrar_fotos_so_de_leitura(self):

@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.217.6
+
+- **Agora**: abrir a ficha de um equipamento não tira mais ele das **Novidades para ler**. A novidade conta como lida quando aparece na tela.
+- **Relatório**: o **Mostrar itens**, o **Mostrar consumíveis** e o **Mostrar fotos** ficam no **Filtros**, que fecha pelo título. O **Baixar PDF** fica fora, sempre à vista.
+- **Sobre**: o **Fechar tudo** fica no alto, como nas outras telas.
+- **Gráficos**: agora só mostram. Saíram o toque nas linhas, o **Baixar** das garantias e o **Ver mês a mês**.
+- **Câmera**: quando ela não abre, o aviso é curto e traz o **Escolher foto**.
+
 ## 1.217.5
 
 - **Nota fiscal**, no celular: os botões de cada item ficam sempre com o mesmo tamanho de letra.

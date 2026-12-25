@@ -1,10 +1,12 @@
 """Mais > Gráficos: os números do alto, o patrimônio mês a mês (quando há mais de um mês) e, no fim, «Onde está o valor»
 (1.182.0: fechado de início, o aparelho lembra quando abre; sem as faixas de valor): os cômodos e as categorias que mais
-valem (da maior para a menor, com o valor escrito) e os itens mais valiosos, cada linha levando à sua tela, sem passar da
-largura no celular estreito e lado a lado no computador."""
+valem (da maior para a menor, com o valor escrito) e os itens mais valiosos, sem nada para clicar dentro (1.217.6), sem passar
+da largura no celular estreito e lado a lado no computador."""
 from e2e_lib import OVERFLOW, main
 
-ROWS = "(sel) => [...document.querySelectorAll(sel + ' .hbar')].map(a => [a.querySelector('.hb-t b').textContent, a.querySelector('.hb-v b').textContent.replace(/\\u00a0/g, ' '), a.querySelector('.hb-v span').textContent, a.getAttribute('href')])"
+ROWS = "(sel) => [...document.querySelectorAll(sel + ' .hbar')].map(a => [a.querySelector('.hb-t b').textContent, a.querySelector('.hb-v b').textContent.replace(/\\u00a0/g, ' '), a.querySelector('.hb-v span').textContent])"
+# 1.217.6 (o dono: "gráfico é gráfico"): fora o título, que fecha o cartão, nada para clicar
+SOLTOS = "[...document.querySelectorAll('.charts section.panel')].flatMap((s) => [...s.querySelectorAll('a, button, summary, input, [data-act], [role=button]')].filter((e) => !e.closest('h2, h3')).map((e) => s.id + ': ' + e.outerHTML.slice(0, 80)))"
 
 
 def brl(v):
@@ -82,21 +84,7 @@ async def body(r, p):
     r.check(await pg.evaluate(OVERFLOW), "sem rolagem para o lado")
     await r.shot(pg, "cel-escuro", full_page=True)
 
-    # cada linha leva à sua tela
-    await pg.click(f'#g-rooms .hbar[href="#/c/{ranked[0][0]}"]')
-    await pg.wait_for_selector(".rhead")
-    r.check(pg.url.endswith(f"#/c/{ranked[0][0]}"), "tocar num cômodo abre o cômodo")
-    await pg.go_back()
-    await pg.wait_for_selector(".kpis")
-    r.check(await pg.locator("#g-cats").is_visible(), "de volta, Onde está o valor continua aberto (o aparelho lembra)")
-    await pg.locator("#g-cats .hbar").first.click()
-    await pg.wait_for_selector(".sbar")
-    r.check("#/buscar?cat=" in pg.url and "ord=val" in pg.url, f"tocar numa categoria busca os itens dela, dos mais caros ({pg.url.split('#')[1]})")
-    await pg.go_back()
-    await pg.wait_for_selector(".kpis")
-    await pg.locator("#g-top .hbar").first.click()
-    await pg.wait_for_selector("dialog.sheet h1")
-    r.eq((await pg.text_content("dialog.sheet h1")).strip(), top[0]["name"], "tocar num item abre a ficha")
+    r.eq(await pg.evaluate(SOLTOS), [], "nada para clicar dentro dos gráficos")
     await ctx.close()
 
     # um item cadastrado agora: dois meses, aparece o patrimônio mês a mês
@@ -106,8 +94,6 @@ async def body(r, p):
     await pg.wait_for_selector("#g-time .area svg .ln")
     r.check(True, "com mais de um mês, o patrimônio mês a mês aparece")
     r.check(brl(total + 2400) in (await pg.text_content("#g-time .lead")).replace("\xa0", " "), "e diz o total de hoje")
-    rows = await pg.locator("#g-time tbody tr").count()
-    r.check(rows >= 2, f"a tabela mês a mês ({rows} meses)")
     await pg.locator("#g-time").scroll_into_view_if_needed()
     box = await pg.locator("#g-time .area svg").bounding_box()
     await pg.touchscreen.tap(box["x"] + box["width"] - 10, box["y"] + box["height"] / 2)  # no celular, tocar mostra o valor

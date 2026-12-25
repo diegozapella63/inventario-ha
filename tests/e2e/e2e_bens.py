@@ -271,9 +271,9 @@ async def body(r, p):
     r.check("do que há em casa" in txt(await pg.text_content("#g-rooms .lead")), "a parte de cada cômodo é do que há em casa")
     r.check("Veículos" not in txt(await pg.text_content("#g-cats")) and "Barco" not in txt(await pg.text_content("#g-top")), "categorias e mais valiosos só da casa")
     r.eq(txt(await pg.text_content("#g-bens h3")), "Bens", "o gráfico exclusivo dos bens")
-    hrefs = await pg.evaluate("[...document.querySelectorAll('#g-bens a')].map(a => a.getAttribute('href'))")
-    r.eq(hrefs, [f"#/i/{apto['id']}"] + [f"#/i/{i['id']}" for i in sorted([x for x in r.data()["items"] if x["room"] == ben and x["id"] != apto["id"]], key=lambda x: -x["value"])],
-         "cada bem, do maior para o menor, abre a ficha")
+    nomes = await pg.evaluate("[...document.querySelectorAll('#g-bens .hb-n b')].map(b => b.textContent.trim())")
+    r.eq(nomes, [apto["name"]] + [i["name"] for i in sorted([x for x in r.data()["items"] if x["room"] == ben and x["id"] != apto["id"]], key=lambda x: -x["value"])],
+         "cada bem, do maior para o menor")
     r.check(txt(await pg.text_content("#g-bens .lead")).startswith("Veículos são"), f"o tipo que mais vale ({txt(await pg.text_content('#g-bens .lead'))})")
     r.check("R$ 513.000 em bens" in txt(await pg.text_content(".kpis")), "o patrimônio do alto diz quanto está em bens")
     await r.shot(pg, "graficos", full_page=True)

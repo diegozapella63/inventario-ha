@@ -82,7 +82,8 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
 ## A tela
 
 **Navegação**
-- Barra de baixo: **Agora** primeiro (onde o app abre, ícone do relógio; nunca Início), **Buscar** em 2º quando houver,
+- Barra de baixo: **Agora** primeiro (onde o app abre, ícone do relógio; nunca Início), **Buscar** em 2º quando houver (no
+  OdisseIA, **Mídias**; o dono: "BUscar renomear para Midias"),
   **Adicionar** no meio, só o ícone (o nome no `aria-label`; no EconomIA, a ação principal dele), **Mais** por último
   (três pontos). O CorrerIA não tem barra: abre na Conversa e os três pontos levam ao Mais.
 - Celular primeiro: 390 px de referência e nada passa da largura em 320 px. Com 1000 px ou mais (fora da Tela cheia), a
@@ -167,7 +168,9 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   apps"): os Gráficos, o Relatório ou as Rondas saem do Mais e ficam só na barra; no celular, o Mais tem tudo.
 - **Sobre**, o mesmo em todos (o `about.js`): o cartão da CorrerIA Code (o raio no quadrado inclinado, Correr**IA** Code,
   DESENVOLVIMENTO DE SOFTWARES e «Feito na correria, rodado pela IA.»), **Por que CorrerIA?**, **Os apps** (os 8, cada um
-  com o ícone, o nome, o que é e o link; o deste com «Este app · vX») e o GitHub, com as letras do mesmo tamanho.
+  com o ícone, o nome, o que é e o link; o deste com «Este app · vX») e o GitHub, com as letras do mesmo tamanho. Os dois
+  cartões, o **Por que CorrerIA?** e o **Os apps**, fecham pelo título, com a seta, e o **Abrir tudo** fica no alto, como
+  nas outras telas (o dono: "cade o botão de retrair igual os outros 'sobres'?").
 - O Voltar do celular fecha o que abriu por último (a janela, a Conversa, o menu do clipe, a seleção, uma confirmação,
   o outro horário espiado) e nunca sai do app sem querer: cada coisa aberta ocupa uma entrada no histórico. Gravando
   (o Falar, o microfone da Conversa), o Voltar só para de gravar (o dono: "se eu clico em voltar enquanto está
@@ -604,6 +607,8 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   dono: "colocar os filtros e o agrupar por dentro de algum card para ficar com as bordas padrões dos apps"; "essa regra
   vale por padrão"): o fundo, a borda e os cantos dos cartões do app, com o respiro de dentro deles; um cartão só para
   os dois (ou para o que houver), e o que eles mostram abertos (os botões dos filtros e as escolhas) fica dentro dele.
+  O **Ver como** (Capas ou Lista), onde houver, vem embaixo do **Agrupar por**, na linha dele, também no computador (o
+  dono: "agrupar e ver como em linhas separadas").
   Cada um é uma linha que fecha e abre num toque, com o ícone pequeno (18 px) na cor do app, o nome em 15 px, peso 500,
   na cor do texto e, no fim, a seta. Fechado, «· o escolhido» ao lado do nome, em cinza, numa linha só: o que não cabe
   termina em «…». Aberto, o conteúdo logo abaixo, e 8 px até a linha seguinte. Na primeira vez, os dois fechados no celular e
@@ -751,9 +756,13 @@ não tem o desenho) e o resto continua: a seta, o ≥, o acento; nunca um «?» 
 - **O relatório não fecha** (o dono, com o print do Relatório do CorrerIA: "Tirar opção de retrair, relatório não
   deve ter essa opção"): os cartões do relatório ficam sempre abertos, sem a seta e sem o **Abrir tudo**; o toque no
   título não fecha. Vale contra o **Toda seção fecha e abre** das outras telas.
+- **Só os filtros do relatório fecham** (o dono: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar
+  pdf deve estar fora do retrair"; "igual o gerencia"): tudo o que se escolhe (o período, o tipo, a lista, o **Mostrar
+  itens**) fica num cartão com a linha **Filtros**, a do alto das listas: fecha pelo título, com o escolhido ao lado, e o
+  aparelho lembra. O **Baixar PDF** fica fora, embaixo do cartão: 280 px à direita no computador, a largura toda no celular.
 - **Mostrar itens** (o dono: "no relatório do resolvia criar opção para mostrar itens, desmarcado por padrão, igual outros
-  padrões dos apps"; o modelo é o do InventarIA): onde o relatório lista cada item, a chave **Mostrar itens** fica em
-  cima, ao lado do **Baixar PDF**, num botão com contorno (o nome à esquerda, a chave à direita), do mesmo tamanho dele. O
+  padrões dos apps"; o modelo é o do InventarIA): onde o relatório lista cada item, a chave **Mostrar itens** fica no
+  **Filtros**, num botão com contorno (o nome à esquerda, a chave à direita). O
   aparelho guarda a escolha, e o PDF sai igual à tela; desligado, ficam o cabeçalho, os números e os gráficos. Onde começa
   desligado, o `AGENTS.md` do app diz.
 - **O mesmo Período nos Gráficos e no Relatório** (o dono, com o CronologIA: "o filtro dos gráficos do cronologia está
@@ -763,6 +772,10 @@ não tem o desenho) e o resto continua: a seta, o ≥, o acento; nunca um «?» 
   app usa as que servem para ele, com estes nomes, também no PDF.
 - **O Relatório não filtra por pessoa** (o dono: "tirar o de quem é do filtro de relatóprios"): ele é da casa toda, na tela e
   no PDF. O **De quem é** fica nos Gráficos e nas listas.
+- **Gráfico só mostra** (o dono, com os Gráficos do OdisseIA: "nada de dentro dos gráficos opção de clicar, gráfico é
+  gráfico, igual os outrros apps"): dentro de um cartão dos Gráficos não há botão, link nem linha que abre outra tela; o
+  que não cabe na lista fica só escrito («e mais 4», «+3 listas»). Clicam o título (fecha o cartão), o **Filtros**, o
+  **Fechar tudo** e a **Ordem dos cartões**. Num gráfico de linha, o toque pode mostrar o valor do ponto.
 - **Trocar o filtro não pisca** (o dono: "na aba de gráficos dos apps, conforme eu vou mudando os filtros ele vai
   pipocando a tela, de um jeito bem feio"): nos Gráficos e no Relatório, ao trocar o período, o calendário ou outro
   filtro, o que está na tela fica à vista até os números novos chegarem, um pouco apagado se a espera passa de 150 ms

@@ -263,14 +263,11 @@ async def body(r, p):
     shown = await pg.input_value('[data-input="search-room"]')
     r.check(shown == "" and await rows(pg) == 38, f"cômodo que não existe no endereço: mostra todos, como diz a seleção ({await rows(pg)})")
     await r.shot(pg, "comodo-inexistente")
-    # categoria pelos Gráficos
-    await r.open(pg, "#/graficos", ".kpis")
-    await pg.click("#g-valor > h2")  # 1.182.0: as categorias em «Onde está o valor», fechado de início
-    await pg.click('#g-cats .hbar[href*="cat=eletronicos"]')
-    await pg.wait_for_selector(".ssum")
+    # a categoria e a ordem no endereço
+    await r.open(pg, "#/buscar?cat=eletronicos&ord=val", ".ssum")
     await pg.wait_for_timeout(250)
     r.check(await pg.input_value('[data-input="search-cat"]') == "eletronicos" and await pg.evaluate(ORD) == "val",
-            "uma categoria nos Gráficos abre a busca dela, por valor")
+            "a categoria no endereço abre a busca dela, por valor")
 
     # -- muitos itens: tudo de uma vez (1.109.0, o dono: "ódio mortal pelo mostrar mais 120… buscar tudo por padrão")
     for start in (0, 60, 120):

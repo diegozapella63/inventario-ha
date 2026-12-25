@@ -264,8 +264,7 @@ async def body(r, p):
     # gráfico é um cartão que fecha
     r.eq(await pg.locator("#g-cons").count(), 0, "sem o Categorias dos consumíveis")
     r.eq(txt(await pg.text_content("#g-acaba h2")), "O que acaba e quando", "o gráfico do que acaba")
-    hrefs = await pg.evaluate("[...document.querySelectorAll('#g-acaba .hbar')].map(a => a.getAttribute('href'))")
-    r.check(hrefs and all(h == "#/consumiveis" for h in hrefs) and "R$" not in txt(await pg.text_content("#g-acaba")), f"cada grupo leva aos consumíveis, sem valor ({hrefs})")
+    r.check(await pg.locator("#g-acaba .hbar").count() > 0 and "R$" not in txt(await pg.text_content("#g-acaba")), "os grupos dos consumíveis, sem valor")
     r.eq(txt(await pg.text_content("#g-cats h3")), "Categorias", "as da casa, em Onde está o valor (1.182.0)")
     secs = await pg.evaluate("[...document.querySelectorAll('.charts section.panel')].map(s => [s.id, s.classList.contains('dobra'), getComputedStyle(s).borderTopWidth !== '0px'])")
     r.check(len(secs) >= 4 and all(s[1] and s[2] for s in secs), f"todo gráfico é um cartão que fecha pelo cabeçalho ({secs})")

@@ -88,6 +88,12 @@ async def body(r, p):
         r.eq(await pg.evaluate(f"({SQUISH})(document.querySelector('.about-why p').textContent)"), WHY, f"{tag} o porquê, com o texto do CronologIA")
 
         # os apps: cada um com o seu GitHub, o nome com o IA em destaque e uma linha
+        # 1.217.6: os cartões fecham pelo título, e o Fechar tudo fica no alto
+        r.eq((await pg.locator(".about .dobrar-tudo").inner_text()).strip(), "Fechar tudo", f"{tag} o Fechar tudo no alto")
+        await pg.locator(".about-why > h2").click()
+        r.eq(await pg.locator(".about-why p").is_visible(), False, f"{tag} um toque no título fecha o cartão")
+        await pg.locator(".about-why > h2").click()
+        r.eq(await pg.locator(".about-why p").is_visible(), True, f"{tag} e outro abre")
         rows = pg.locator(".about-apps .ab-row")
         r.eq(await rows.count(), 8, f"{tag} os oito apps")
         r.eq([await rows.nth(i).get_attribute("href") for i in range(await rows.count())], [f"{GH}/{repo}" for _, repo, _ in APPS], f"{tag} na ordem, cada um para o seu GitHub")

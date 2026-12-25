@@ -3880,7 +3880,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // os gráficos da tela Gráficos: os que levam a uma ação (1.181.0) e, no fim, «Onde está o valor» (1.182.0; aberto: o
     // relatório é para ler e imprimir, e o PDF sai igual)
     const graf = (id, icon, title, body) => `<section class="rep-g" id="rg-${id}"><h2>${secIc(icon)}${title}</h2>${body}</section>`;
-    const charts = graficosNovos(false).map((g) => graf(g.id, g.icon, g.title, leadSinal(g) + g.body));
+    const charts = graficosNovos().map((g) => graf(g.id, g.icon, g.title, leadSinal(g) + g.body));
     const partes = D.pat.length ? ondeValor(chartData(), "rg", false) : "";
     // 1.171.1 (o dono: "não faz o mostrar fotos ficar oculto no inventaria, faz ele só ficar somente leitura"): sem os itens e
     // sem os consumíveis, o Mostrar fotos fica à vista, com a escolha guardada, só de leitura (`leitura`: o porquê no title)
@@ -3893,11 +3893,17 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const tdNome = (it) => `<td class="c">${esc(tagOf(it))}</td><td class="n">${esc(it.name)}${it.details ? `<span class="d">${esc(snippet(it.details, 140))}</span>` : ""}${fotoDe(it) && (it.photoSrc || {})[fotoDe(it)] ? `<span class="d">Foto ilustrativa, de ${esc(siteOf(it.photoSrc[fotoDe(it)]))}</span>` : ""}</td>`;
     const cf = D.pat.some(fotoDe), cols = (zona) => `<colgroup>${cf ? '<col class="t">' : ""}<col class="c"><col>${zona ? '<col class="z">' : ""}<col class="q"><col class="v"></colgroup>`;
     const semFotos = withItems || withCons ? "" : nc ? "Ligue o Mostrar itens ou o Mostrar consumíveis para escolher." : "Ligue o Mostrar itens para escolher.";
+    // 1.217.6 (o dono, com o print do Relatório: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do retrair"; "igual o gerencia"):
+    // o que se mostra fica no Filtros, que fecha pelo título, e só o Baixar PDF fora
+    const repShut = altoFechado("rep-filtros"), repVal = [withItems && "itens", withCons && "consumíveis", withPhotos && "fotos"].filter(Boolean).join(", ");
     return `
-    <div class="rep-tools no-print" style="--n:${nTools}">
+    <div class="rep-tools no-print">
+      <div class="alto-lista"><button type="button" class="filtros-h" id="rep-filtros-h" tabindex="-1" data-act="rep-filtros" aria-expanded="${!repShut}">${ic("sliders", "sm")}<span>Filtros${repShut ? `<span class="filtros-val"> · ${repVal ? `Com ${repVal}` : "Só os números e os gráficos"}</span>` : ""}</span>${ic("chev", "sm seta")}</button>
+      <div class="rep-fil" style="--n:${nTools - 1}"${repShut ? " hidden" : ""}>
       ${swBtn("rep-itens", "rep-items", "list", "Mostrar itens", withItems)}
       ${nc ? swBtn("rep-cons", "rep-cons", "drop", "Mostrar consumíveis", withCons) : ""}
       ${swBtn("rep-fotos", "rep-photos", "image", "Mostrar fotos", withItems || withCons ? withPhotos : LS.get("reportPhotos", true), semFotos)}
+      </div></div>
       <a class="btn primary rep-pdf" data-act="rep-pdf" href="${esc(reportPdfHref(withPhotos, withItems, withCons))}" download="inventario-${day}.pdf">${ic("download")}Baixar PDF</a>
     </div>
     <article class="report">
@@ -4014,6 +4020,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const outLink = (href, body, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${body}</a>`;
   function viewAbout() {
     return `<div class="mscreen about">
+    <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.about" data-min="1" hidden></button></div>
     <div class="about-hero">
       <span class="ab-mark" aria-hidden="true">${ic("flash")}</span>
       <h2 class="ab-name">Correr<span>IA</span> Code</h2>
@@ -4082,15 +4089,15 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const groups = BENS_GROUPS.map(([k, name]) => ({ k, name, v: bens.filter((i) => bensGroup(i) === k).reduce((s, i) => s + vl(i), 0) })).filter((g) => g.v > 0).sort((a, b) => b.v - a.v);
     return { total, rooms, cats, items, valued, top10, half, series, bens, groups, photos: house.filter((i) => (i.photos || []).length).length };
   }
-  // x.vt: o texto no lugar do valor (a data de uma garantia); x.extra: o que vai ao lado da linha (o Baixar do anexo); max: a
-  // escala; itens (1.216.0): uma linha por item, com o nome comprido (na barra estreita, o nome em cima e o valor embaixo)
-  function hbars(rows, conta = false, max = Math.max(...rows.map((x) => x.v), 1), itens = false) { // barras de uma cor, da maior para a menor; cada linha leva a algum lugar (conta: quantos, não reais)
+  // 1.217.6 (o dono: "gráfico é gráfico"): nenhuma linha abre outra tela. x.vt: o texto no lugar do valor (a data de uma garantia);
+  // max: a escala; itens (1.216.0): uma linha por item, com o nome comprido (na barra estreita, o nome em cima e o valor embaixo)
+  function hbars(rows, conta = false, max = Math.max(...rows.map((x) => x.v), 1), itens = false) { // barras de uma cor, da maior para a menor (conta: quantos, não reais)
     const fmt = conta ? int : moneyR;
     // x.cor: a cor da categoria (o pontinho e a barra nela; o PADROES.md: "Categorias com cor")
-    return `<ul class="hbars${itens ? " itens" : ""}">${rows.map((x) => `<li${x.extra ? ` class="hb-com"` : ""}><a class="hbar" href="${x.href}"${x.cor ? ` data-accent="${esc(x.cor)}"` : ""}>
+    return `<ul class="hbars${itens ? " itens" : ""}">${rows.map((x) => `<li><div class="hbar"${x.cor ? ` data-accent="${esc(x.cor)}"` : ""}>
         <span class="hb-t"><span class="hb-n">${x.cor ? `<span class="cat-dot" aria-hidden="true"></span>` : ""}${x.tag || ""}<b>${esc(x.name)}</b></span><span class="hb-s">${esc(x.sub)}</span></span>
         <span class="hb-v"><b>${x.vt != null ? esc(x.vt) : fmt(x.v)}</b><span>${esc(x.share)}</span></span>
-        <span class="hb-bar" aria-hidden="true"><i style="width:${Math.max(0.6, (x.v / max) * 100).toFixed(2)}%"></i></span></a>${x.extra || ""}</li>`).join("")}</ul>`;
+        <span class="hb-bar" aria-hidden="true"><i style="width:${Math.max(0.6, (x.v / max) * 100).toFixed(2)}%"></i></span></div></li>`).join("")}</ul>`;
   }
   // 1.181.0 (o dono: «gráficos que realmente importam, que tragam coisas boas ou ruins»; «Gostei de todas as sugestões, faça
   // todas»): os gráficos que levam a uma ação, cada um com a frase que diz se a notícia é boa ou ruim (na cor do sinal). As
@@ -4163,30 +4170,26 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // os gráficos novos, na ordem: o que acaba, as garantias, os valiosos sem foto (1.185.0) e a depreciação (o Amados ×
   // odiados saiu na 1.190.0: «popde tirar fora esse nos gráfricos e relatório»). A tela Gráficos e o
-  // Relatório usam os mesmos (tabela: o Ver mês a mês da depreciação, só nos Gráficos)
-  function graficosNovos(tabela = true) {
+  // Relatório usam os mesmos
+  function graficosNovos() {
     const out = [], cap = (t) => `<p class="muted bands-cap">${t}</p>`;
     const a = acabaData();
     if (a) out.push({ id: "acaba", icon: "hourglass", title: "O que acaba e quando", d: a,
-      body: hbars(a.grupos.filter((g) => g.n).map((g) => ({ href: "#/consumiveis", name: g.nome, sub: g.itens.slice(0, 2).map((it) => it.name).join(", ") + (g.n > 2 ? "…" : ""), v: g.n, share: pctTxt(g.n, a.total) })), true)
+      body: hbars(a.grupos.filter((g) => g.n).map((g) => ({ name: g.nome, sub: g.itens.slice(0, 2).map((it) => it.name).join(", ") + (g.n > 2 ? "…" : ""), v: g.n, share: pctTxt(g.n, a.total) })), true)
         + (a.sem ? cap(`${plural(a.sem, "consumível está", "consumíveis estão")} sem duração.`) : "") });
     const g = garantiasData();
     if (g) out.push({ id: "garantias", icon: "receipt", title: "Garantias vencendo", d: g,
-      body: g.linhas.length ? hbars(g.linhas.slice(0, 10).map(({ it, n, anexo }) => ({ href: `#/i/${encodeURIComponent(it.id)}`, name: it.name, sub: anexo ? anexo.nome : "",
-        v: n, vt: dm(diaLocal(it.warranty)), share: n === 0 ? "hoje" : plural(n, "dia", "dias"),
-        extra: anexo ? `<a class="btn sm hb-anx" data-act="anexo-baixar" href="${esc(anxUrl(it.id, anexo))}" download="${esc(anexo.nome)}" aria-label="${esc(`Baixar ${anexo.nome}`)}">${ic("download", "sm")}Baixar</a>` : "" })), true, GAR_JANELA, true)
+      body: g.linhas.length ? hbars(g.linhas.slice(0, 10).map(({ it, n, anexo }) => ({ name: it.name, sub: anexo ? anexo.nome : "",
+        v: n, vt: dm(diaLocal(it.warranty)), share: n === 0 ? "hoje" : plural(n, "dia", "dias") })), true, GAR_JANELA, true)
         + (g.linhas.length > 10 ? cap(`E mais ${plural(g.linhas.length - 10, "garantia", "garantias")}.`) : "") : "" });
     const v = valiososData();
     if (v) out.push({ id: "valiosos", icon: "image", title: "Valiosos sem foto", d: v,
-      body: v.linhas.length ? hbars(v.linhas.slice(0, 10).map(({ it, v: val }) => ({ href: `#/i/${encodeURIComponent(it.id)}`, name: it.name,
+      body: v.linhas.length ? hbars(v.linhas.slice(0, 10).map(({ it, v: val }) => ({ name: it.name,
         sub: D.roomById.get(it.room)?.name || "", v: val, share: "" })), false, undefined, true)
         + (v.linhas.length > 10 ? cap(`E mais ${plural(v.linhas.length - 10, "item", "itens")}.`) : "") : "" });
     const dp = deprecData();
     if (dp) out.push({ id: "deprec", icon: "clock", title: "Valor dos bens daqui a um ano", d: dp,
-      body: `<div class="area" data-slot="area" data-serie="deprec" role="img" aria-label="${esc(`Valor dos bens mês a mês, de ${dp.serie[0].label} a ${dp.serie[23].label}, com a previsão a partir de ${dp.serie[12].label}: de ${moneyR(dp.serie[0].v)} a ${moneyR(dp.serie[23].v)}`)}"></div>
-      ${tabela ? `<details class="area-tab"><summary>${ic("chev", "sm")}${oti("calendar")}Ver mês a mês</summary>
-        <table><thead><tr><th>Mês</th><th>Valor dos bens</th></tr></thead><tbody>
-        ${dp.serie.map((x) => `<tr><td>${esc(x.label)}${x.prev ? " (previsão)" : ""}</td><td>${moneyR(x.v)}</td></tr>`).join("")}</tbody></table></details>` : ""}` });
+      body: `<div class="area" data-slot="area" data-serie="deprec" role="img" aria-label="${esc(`Valor dos bens mês a mês, de ${dp.serie[0].label} a ${dp.serie[23].label}, com a previsão a partir de ${dp.serie[12].label}: de ${moneyR(dp.serie[0].v)} a ${moneyR(dp.serie[23].v)}`)}"></div>` });
     return out;
   }
   const leadSinal = (g) => `<p class="lead ${g.d.sinal}">${esc(g.d.frase)}</p>`;
@@ -4203,13 +4206,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const top = c.valued.slice(0, 10);
     return [
       c.rooms.length ? parte("rooms", "rooms", "Cômodos", (c.rooms.length > 1 ? lead(c.half === 1 ? `${esc(c.rooms[0].r.name)} tem ${pctTxt(c.rooms[0].v, T)} ${of}.` : `${int(c.half)} cômodos somam metade ${of}.`) : "")
-        + hbars(c.rooms.map((x) => ({ href: `#/c/${encodeURIComponent(x.r.id)}`, tag: `<span class="mt soft">${esc(x.r.code)}</span>`, cor: corRoom(x.r.id), name: x.r.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))) : "",
+        + hbars(c.rooms.map((x) => ({ tag: `<span class="mt soft">${esc(x.r.code)}</span>`, cor: corRoom(x.r.id), name: x.r.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))) : "",
       c.cats.length ? parte("cats", "grid", "Categorias", (c.cats.length > 1 ? lead(`${esc(c.cats[0].name)} vale ${pctTxt(c.cats[0].v, T)} do total.`) : "")
-        + hbars(c.cats.map((x) => ({ href: `#/buscar?cat=${encodeURIComponent(x.k)}&ord=val`, cor: corCat(x.k), name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))) : "",
+        + hbars(c.cats.map((x) => ({ cor: corCat(x.k), name: x.name, sub: plural(x.n, "item", "itens"), v: x.v, share: pctTxt(x.v, T) })))) : "",
       top.length ? parte("top", "gem", "Itens mais valiosos", (c.items.length >= 10 ? lead(`Os 10 itens mais caros somam ${pctTxt(c.top10, T)} ${of}.`) : "")
-        + hbars(top.map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: D.roomById.get(i.room)?.name || "", v: vl(i), share: pctTxt(vl(i), T) })), false, undefined, true)) : "",
+        + hbars(top.map((i) => ({ name: i.name, sub: D.roomById.get(i.room)?.name || "", v: vl(i), share: pctTxt(vl(i), T) })), false, undefined, true)) : "",
       nb ? parte("bens", "home", "Bens", lead(c.groups.length > 1 ? `${esc(c.groups[0].name)} são ${pctTxt(c.groups[0].v, D.bensTotal)} dos bens.` : `${plural(nb, "bem", "bens")} fora de casa, ${moneyR(D.bensTotal)}.`)
-        + hbars(c.bens.slice(0, 10).map((i) => ({ href: `#/i/${encodeURIComponent(i.id)}`, name: i.name, sub: { imoveis: "Imóvel", veiculos: "Veículo" }[i.cat] || CAT[i.cat] || "Outro", v: vl(i), share: pctTxt(vl(i), D.bensTotal) })), false, undefined, true)) : "",
+        + hbars(c.bens.slice(0, 10).map((i) => ({ name: i.name, sub: { imoveis: "Imóvel", veiculos: "Veículo" }[i.cat] || CAT[i.cat] || "Outro", v: vl(i), share: pctTxt(vl(i), D.bensTotal) })), false, undefined, true)) : "",
     ].join("");
   }
   function viewCharts() {
@@ -4241,9 +4244,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <h2>${secIc("history")}Patrimônio mês a mês</h2>
       ${lead(`Pela data de cadastro: ${moneyR(c.series[c.series.length - 1].v)} em ${esc(c.series[c.series.length - 1].label)}.`)}
       <div class="area" data-slot="area" role="img" aria-label="${esc(`Patrimônio cadastrado mês a mês, de ${c.series[0].label} a ${c.series[c.series.length - 1].label}: de ${moneyR(c.series[0].v)} a ${moneyR(c.series[c.series.length - 1].v)}`)}"></div>
-      <details class="area-tab"><summary>${ic("chev", "sm")}${oti("calendar")}Ver mês a mês</summary>
-        <table><thead><tr><th>Mês</th><th>Cadastrado</th><th>Total</th></tr></thead><tbody>
-        ${c.series.map((x) => `<tr><td>${esc(x.label)}</td><td>${moneyR(x.add)}</td><td>${moneyR(x.v)}</td></tr>`).join("")}</tbody></table></details>
     </section>`;
     }
     C.valor = `<section class="panel valor" id="g-valor" data-recolhida>
@@ -7005,7 +7005,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       };
       const md = navigator.mediaDevices;
       if (!md || !md.getUserMedia) {
-        fail(window.isSecureContext === false ? "A câmera só abre aqui com o Home Assistant num endereço seguro (https), como o do Home Assistant Cloud. Dá para tirar a foto pelo celular e escolher." : "Este aparelho não deixa o app usar a câmera.");
+        fail(window.isSecureContext === false ? "A câmera não abre aqui. Escolha uma foto." : "Este aparelho não deixa o app usar a câmera.");
       } else {
         md.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } } }).then((st) => {
           if (!document.contains(dlg)) { st.getTracks().forEach((t) => t.stop()); return; }
@@ -7626,13 +7626,25 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       return r;
     } catch (e) { fail(e); return null; }
   }
+  // 1.217.6 (o dono, no OdisseIA: "tem que mostrar as novidades de jogos pendentes de leitura"; vale para todos os apps): na
+  // ficha, a novidade conta como lida quando a lista aparece na tela. Antes, abrir a ficha já contava, também com ela lá
+  // embaixo, e a linha saía do Agora sem ninguém ver
+  let inewsOlho = null;
   function paintItemNews() {
+    if (inewsOlho) inewsOlho.disconnect();
     const slot = sheet && sheet.itemId === INEWS.id && $('[data-slot="item-news"]', sheet.dlg);
     const it = INEWS.id && D.itemById.get(INEWS.id);
-    if (slot && it) {
-      slot.innerHTML = itemNewsHtml(it);
-      if (INEWS.st && INEWS.st.r && newsNew(INEWS.st.r)) { seenNews({ item: it.id }, INEWS.st.r); INEWS.st = { ...INEWS.st, r: semNova(INEWS.st.r), visto: true }; }
-    }
+    if (!slot || !it) return;
+    slot.innerHTML = itemNewsHtml(it);
+    const r = INEWS.st && INEWS.st.r, li = newsNew(r) && $(".news > li", slot);
+    if (!li) return;
+    const olho = inewsOlho = new IntersectionObserver((xs) => {
+      if (!xs.some((x) => x.intersectionRatio >= .5)) return;
+      olho.disconnect();
+      seenNews({ item: it.id }, r);
+      if (INEWS.st && INEWS.st.r === r) INEWS.st = { ...INEWS.st, r: semNova(r), visto: true };
+    }, { threshold: .5 });
+    olho.observe(li);
   }
   function stopItemNews() { INEWS.gen++; clearTimeout(INEWS.timer); }
   function loadItemNews(it) {
@@ -10756,6 +10768,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "linha-amei": if (item) mudarGosto(item, (gostoDe(item) || {}).v === "amei" ? "" : "amei"); break; // 1.178.0
       case "item-gosto": if (item) mudarGosto(item, (gostoDe(item) || {}).v === b.dataset.v ? "" : b.dataset.v, { perguntar: true }); break;
       case "gosto-por": if (item) abrirPorque(item); break;
+      case "rep-filtros": { dobraAlto("rep-filtros"); renderView(false); break; } // 1.217.6: o Filtros do Relatório
       case "cons-filtros": { // 1.155.0: os Filtros dos Consumíveis fecham pelo título (o aparelho lembra), com o escolhido ao lado
         dobraAlto("cons-filtros");
         renderView(false);

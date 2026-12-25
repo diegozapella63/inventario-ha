@@ -66,7 +66,7 @@ async def body(r, p):
     href = await pdfa.get_attribute("href")
     r.check(href.startswith("api/relatorio.pdf?fotos=1&cor=%23") and "tinta=%23" in href, f"Baixar PDF: com fotos, na cor do app ({href})")
     bb = [await pg.locator(sel).bounding_box() for sel in (".rep-fotos", '[data-act="rep-pdf"]')]
-    r.check(abs(bb[0]["width"] - bb[1]["width"]) < 1.5 and abs(bb[0]["height"] - bb[1]["height"]) < 1.5 and abs(bb[0]["y"] - bb[1]["y"]) < 1.5, f"Mostrar fotos e Baixar PDF lado a lado, do mesmo tamanho ({bb})")
+    r.check(abs(bb[0]["height"] - bb[1]["height"]) < 1.5 and bb[1]["y"] > bb[0]["y"] + bb[0]["height"] + 18, f"o Mostrar fotos no Filtros, e o Baixar PDF embaixo do cartão ({bb})")
     async with pg.expect_download(timeout=30000) as dl:  # um download: o arquivo é feito no servidor e pode passar dos 8 s
         await pdfa.click()
     d1 = await dl.value

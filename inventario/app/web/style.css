@@ -1763,8 +1763,7 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--p
 .dur-outra .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .dur-outra .field { margin: 0; }
 .hbars { container: barras / inline-size; list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-.hbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 7px; padding: 12px 4px 13px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
-.hbar:focus-visible { background: var(--surface-2); }
+.hbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 7px; padding: 12px 4px 13px; border-bottom: 1px solid var(--line); }
 /* 1.216.0 (a revisão da primeira versão: o segundo texto aparecia como «5…» e «3 it…»): ele só aparece quando cabe inteiro ao
    lado do nome; sem lugar, desce para a segunda linha, que fica fora da vista */
 .hb-t { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; align-content: flex-start; gap: 24px 8px; height: 24px; line-height: 24px; overflow: hidden; }
@@ -1778,9 +1777,7 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--p
 .hb-v span:empty { display: none; } /* 1.216.0: sem a parte do total (os Valiosos sem foto), o valor vai até a borda */
 .hb-bar { grid-column: 1 / -1; height: 8px; }
 .hb-bar i { display: block; height: 100%; min-width: 3px; background: var(--tag); border-radius: 0 4px 4px 0; }
-html[data-foco="teclado"] .hbar:focus-visible .hb-bar i { background: var(--tag-hover); }
 .hbar[data-accent] .hb-bar i { background: var(--a); }
-html[data-foco="teclado"] .hbar[data-accent]:focus-visible .hb-bar i { background: var(--a-hover); }
 .hb-n > .cat-dot { align-self: center; }
 .bands-cap { margin: 10px 0 0; font-size: 13px; }
 /* 1.182.0: «Onde está o valor» (os cômodos, as categorias, os mais valiosos e os bens), no fim dos Gráficos (fechado de início)
@@ -1807,14 +1804,6 @@ html[data-foco="teclado"] .hbar[data-accent]:focus-visible .hb-bar i { backgroun
 .ctip[hidden] { display: none; }
 .ctip b { font: 600 16px/1.1 var(--font-c); }
 .ctip span { color: var(--muted); }
-.area-tab { margin-top: 12px; }
-.area-tab summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--ink-2); font-weight: 600; cursor: pointer; list-style: none; }
-.area-tab summary::-webkit-details-marker { display: none; }
-.area-tab[open] summary > .ic { transform: rotate(90deg); }
-.area-tab table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
-.area-tab th { text-align: right; color: var(--muted); font-weight: 500; font-size: 13px; padding: 6px 4px; border-bottom: 1px solid var(--line); }
-.area-tab td { text-align: right; padding: 7px 4px; border-bottom: 1px solid var(--line); }
-.area-tab th:first-child, .area-tab td:first-child { text-align: left; }
 
 /* Mais: o menu (Novidades, Relatório, Configurações) */
 /* 1.116.1 (o PADROES.md, o Mais): um cartão, com a linha fina entre as linhas e nenhuma no fim */
@@ -1946,17 +1935,22 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 /* 1.171.1 (o dono, com os prints do Relatório do ResolvIA e do CorrerIA: "veja o relatório do correria os campos se expandem
    na largura… faz igual do correria que ficou top"): as chaves e o Baixar PDF num cartão, na largura toda dele, sem o
    limite de 280 px de cada um */
-.rep-tools { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+/* 1.217.6: o cartão do Filtros e, embaixo, o Baixar PDF: a largura toda no celular, 280 px à direita no computador */
+.rep-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin: 14px 0 0; }
+.rep-tools > .alto-lista { margin: 0; }
+.rep-fil { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 10px; padding: 4px 0 11px; }
+.rep-fil[hidden] { display: none; }
+@media (min-width: 1000px) { .rep-tools > .btn { justify-self: end; width: 280px; } }
 /* 1.171.1 (o dono: "não faz o mostrar fotos ficar oculto no inventaria, faz ele só ficar somente leitura"): sem os itens
    e sem os consumíveis, o Mostrar fotos fica, com a escolha guardada, mas não muda */
 .rep-sw.so-leitura { opacity: .55; cursor: default; }
 /* 1.215.0: a chave com os 50 × 30 de todo lugar, o ícone e a letra de sempre: no celular, uma embaixo da outra; até
    1199 px, duas em cada linha */
 @media (max-width: 1199px) {
-  .rep-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .rep-tools > .btn:nth-child(3):last-child { grid-column: 1 / -1; }
+  .rep-fil { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rep-fil > .btn:nth-child(3):last-child { grid-column: 1 / -1; }
 }
-@media (max-width: 480px) { .rep-tools { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .rep-fil { grid-template-columns: minmax(0, 1fr); } }
 .rep-tools .btn { justify-content: center; min-width: 0; }
 .rep-tools .rep-sw { justify-content: flex-start; gap: 8px; padding: 0 12px 0 14px; cursor: pointer; }
 .rep-sw-l { flex: 1 1 auto; min-width: 0; text-align: left; }
@@ -2479,7 +2473,7 @@ dialog button:focus-visible, dialog [role="radio"]:focus-visible { outline: 2px 
    os cantos do próprio elemento; nas linhas de uma lista, por dentro. Com o mouse e o dedo, e no foco que o app põe de
    volta depois de desenhar a tela (o restoreFocus), nada: o campo de texto fica só com a borda dele. */
 .irow:focus-visible, .rrow:focus-visible, .menu-row:focus-visible, .catrow:focus-visible, .ab-row:focus-visible, .zone-h:focus-visible,
-.nav a:focus-visible, .side-room:focus-visible, .viewer .vlist a:focus-visible, .hbar:focus-visible { outline-offset: -2px; }
+.nav a:focus-visible, .side-room:focus-visible, .viewer .vlist a:focus-visible { outline-offset: -2px; }
 html:not([data-foco="teclado"]) :focus-visible,
 html:not([data-foco="teclado"]) .switch input:focus-visible + .track,
 html:not([data-foco="teclado"]) .chip:has(input:focus-visible),
@@ -2925,21 +2919,12 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .panel > p.lead.ruim, .rep-g > p.lead.ruim { color: var(--danger); font-weight: 600; }
 .panel > p.lead.bom, .rep-g > p.lead.bom { color: var(--ok); font-weight: 600; }
 .rep-g > p.lead { margin: 0 0 10px; color: var(--muted); }
-/* as garantias: o Baixar do anexo ao lado da linha */
-.hbars li.hb-com { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; border-bottom: 1px solid var(--line); }
-.hbars li.hb-com > .hbar { border-bottom: 0; }
-.hb-anx { white-space: nowrap; }
 /* 1.216.0: numa barra estreita (o celular), a linha de um item tem o nome em cima, na largura toda («Geladeira M…» ficava com
-   menos da metade do lugar), e embaixo o valor ou a data, com o Baixar no canto */
+   menos da metade do lugar), e embaixo o valor ou a data */
 @container barras (max-width: 480px) {
   .hbars.itens .hbar { grid-template-columns: minmax(0, 1fr); row-gap: 5px; }
   .hbars.itens .hb-v { justify-content: flex-start; }
   .hbars.itens .hb-v span { min-width: 0; text-align: left; }
-  .hbars.itens li.hb-com { grid-template-columns: minmax(0, 1fr); }
-  .hbars.itens li.hb-com > .hbar, .hbars.itens li.hb-com > .hb-anx { grid-area: 1 / 1; }
-  .hbars.itens li.hb-com > .hbar { row-gap: 8px; }
-  .hbars.itens li.hb-com > .hb-anx { place-self: end; margin-bottom: 7px; }
-  .hbars.itens:has(> .hb-com) .hb-bar { margin-right: 108px; } /* em todas as linhas: a medida das barras é uma só */
 }
 /* a depreciação: depois de hoje, a linha tracejada (a previsão) */
 .area .ln.prev { stroke-dasharray: 5 4; opacity: 0.8; }

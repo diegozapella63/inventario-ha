@@ -54,18 +54,30 @@ async def body(r, p):
     ctx, pg = await r.page(b, "pc", "light")
     await r.open(pg, "#/relatorio", ".report")
 
-    # -- Mostrar itens: ligado de início, ao lado do Mostrar fotos e do Baixar PDF, do mesmo tamanho
+    # -- Mostrar itens: ligado de início, ao lado do Mostrar fotos, no Filtros; o Baixar PDF fora dele
     r.check(await pg.is_checked('[data-input="rep-items"]'), "Mostrar itens ligado de início")
-    r.eq(" ".join((await pg.inner_text(".rep-tools")).split()), "Mostrar itens Mostrar fotos Baixar PDF", "no alto: Mostrar itens, Mostrar fotos e Baixar PDF")
+    r.eq(" ".join((await pg.inner_text(".rep-tools")).split()), "Filtros Mostrar itens Mostrar fotos Baixar PDF", "no alto: o Filtros com o Mostrar itens e o Mostrar fotos, e o Baixar PDF")
     # 1.171.1 (o dono: "veja o relatório do correria os campos se expandem na largura… faz igual do correria"): num cartão,
     # do mesmo tamanho, na largura toda dele
     bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
-    card = await pg.locator(".rep-tools").bounding_box()
-    r.check(all(abs(x["width"] - bb[0]["width"]) <= 1.5 and abs(x["height"] - bb[0]["height"]) <= 1 and abs(x["y"] - bb[0]["y"]) <= 1 for x in bb)
-            and abs(bb[0]["x"] - card["x"] - 15) <= 1.5 and abs(card["x"] + card["width"] - (bb[2]["x"] + bb[2]["width"]) - 15) <= 1.5 and bb[0]["width"] > 250,
-            f"computador: os três lado a lado, na largura toda do cartão ({[(round(x['x']), round(x['width'])) for x in bb]}, {card})")
-    fundo = await pg.evaluate("getComputedStyle(document.querySelector('.rep-tools')).borderTopWidth")
+    card = await pg.locator(".rep-tools > .alto-lista").bounding_box()
+    r.check(all(abs(x["width"] - bb[0]["width"]) <= 1.5 and abs(x["height"] - 50) <= 1 and abs(x["y"] - bb[0]["y"]) <= 1 for x in bb[:2])
+            and abs(bb[0]["x"] - card["x"] - 15) <= 1.5 and abs(card["x"] + card["width"] - (bb[1]["x"] + bb[1]["width"]) - 15) <= 1.5 and bb[0]["width"] > 250,
+            f"computador: os dois lado a lado, na largura toda do cartão ({[(round(x['x']), round(x['width'])) for x in bb]}, {card})")
+    # 1.217.6 (o dono: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do retrair")
+    r.check(abs(bb[2]["width"] - 280) <= 1.5 and abs(bb[2]["height"] - 50) <= 1 and abs(card["x"] + card["width"] - (bb[2]["x"] + bb[2]["width"])) <= 1.5
+            and abs(bb[2]["y"] - card["y"] - card["height"] - 18) <= 1.5, f"o Baixar PDF embaixo do cartão, à direita, com 280 px ({bb[2]}, {card})")
+    fundo = await pg.evaluate("getComputedStyle(document.querySelector('.rep-tools > .alto-lista')).borderTopWidth")
     r.eq(fundo, "1px", "as escolhas num cartão, com a borda")
+    await pg.click("#rep-filtros-h")
+    r.eq([await pg.get_attribute("#rep-filtros-h", "aria-expanded"), " ".join((await pg.inner_text("#rep-filtros-h")).split()), await pg.is_visible(".rep-itens"), await pg.is_visible('[data-act="rep-pdf"]')],
+         ["false", "Filtros · Com itens, fotos", False, True], "o Filtros fechado diz o que mostra, e o Baixar PDF fica à vista")
+    await r.shot(pg, "relatorio-filtros-fechado")
+    await pg.reload()
+    await pg.wait_for_selector(".report")
+    r.check(not await pg.is_visible(".rep-itens"), "o aparelho lembra o Filtros fechado")
+    await pg.click("#rep-filtros-h")
+    r.check(await pg.is_visible(".rep-itens"), "e o toque abre de novo")
     r.eq(await pg.locator(".rep-room").count(), 7, "as tabelas dos 6 cômodos e a dos bens")
 
     # -- o mosaico de «Onde está o valor»: cada parte na coluna mais curta
@@ -89,7 +101,7 @@ async def body(r, p):
     r.eq(await pg.locator(".rtotal > .kpi").count(), 4, "os números ficam")
     r.eq(await pg.evaluate("document.querySelector('.report').lastElementChild.className"), "marca", "a marca da CorrerIA Code no fim")
     bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
-    r.check(all(abs(x["width"] - bb[0]["width"]) <= 1.5 and abs(x["y"] - bb[0]["y"]) <= 1 for x in bb), "os três lado a lado, do mesmo tamanho")
+    r.check(all(abs(x["width"] - bb[0]["width"]) <= 1.5 and abs(x["y"] - bb[0]["y"]) <= 1 for x in bb[:2]), "os dois lado a lado, do mesmo tamanho")
     href = await pg.get_attribute('[data-act="rep-pdf"]', "href")
     r.check("itens=0" in href and "fotos=0" in href, f"o Baixar PDF leva a escolha ({href})")
     async with pg.expect_download(timeout=30000) as dl:
@@ -143,9 +155,12 @@ async def body(r, p):
         await r.open(pg, "#/relatorio", ".report")
         cs = await pg.evaluate(CARTOES, "#rg-valor .valor-parte")
         r.check(len(cs) == 4 and len({c["x"] for c in cs}) == 1 and [c["top"] for c in cs] == sorted(c["top"] for c in cs), f"{tam}: os gráficos numa coluna, na ordem")
-        bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
-        r.check(bb[0]["y"] < bb[1]["y"] < bb[2]["y"] and len({(round(x["x"]), round(x["width"]), round(x["height"])) for x in bb}) == 1,
-                f"{tam}: as chaves e o Baixar PDF um embaixo do outro, do mesmo tamanho ({[(round(x['x']), round(x['width']), round(x['height'])) for x in bb]})")
+        r.eq([await pg.get_attribute("#rep-filtros-h", "aria-expanded"), await pg.is_visible(".rep-itens")], ["false", False], f"{tam}: no celular, o Filtros começa fechado")
+        await r.shot(pg, f"relatorio-{tam}-fechado")
+        await pg.click("#rep-filtros-h")
+        bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]', ".rep-tools > .alto-lista")]
+        r.check(bb[0]["y"] < bb[1]["y"] < bb[2]["y"] and len({(round(x["x"]), round(x["width"]), round(x["height"])) for x in bb[:2]}) == 1 and round(bb[2]["height"]) == 50 and abs(bb[2]["width"] - bb[3]["width"]) <= 1,
+                f"{tam}: as chaves e o Baixar PDF um embaixo do outro, até a borda ({[(round(x['x']), round(x['width']), round(x['height'])) for x in bb]})")
         chaves = await pg.evaluate("() => [...document.querySelectorAll('.rep-sw')].map(b => { const s = b.querySelector('.switch').getBoundingClientRect(); return [s.width, s.height, b.querySelector('.ic').getBoundingClientRect().width > 0]; })")
         r.eq(chaves, [[50, 30, True]] * 2, f"{tam}: a chave com 50 × 30 e o ícone à vista")
         cortado = await pg.evaluate("() => [...document.querySelectorAll('.rep-tools .btn > span')].filter(s => s.scrollWidth > s.clientWidth + 1).map(s => s.textContent)")

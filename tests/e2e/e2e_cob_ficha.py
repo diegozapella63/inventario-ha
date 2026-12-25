@@ -86,7 +86,7 @@ async def body(r, p):
         res.push(topo().querySelector('[data-cam-shots]').textContent, cam('done').textContent, topo().querySelector('[data-cam-hint]').textContent, cam('shoot').disabled);
         cam('done').click(); res.push((await p).length);
         md.getUserMedia = gum; return res"""),
-         ["Este aparelho não de", "pick", "A câmera só abre aqu", 0, "Sem permissão para a", "A câmera está sendo ", "Não consegui abrir a",
+         ["Este aparelho não de", "pick", "A câmera não abre aq", 0, "Sem permissão para a", "A câmera está sendo ", "Não consegui abrir a",
           True, True, "+1", "Pronto (4)", "Limite de fotos deste item.", True, 4],
          "a câmera: sem câmera, http, sem permissão, ocupada, fechada no meio, a lanterna e o limite")
 
@@ -191,7 +191,9 @@ async def body(r, p):
         F('GET', '^api/recursos\\\\?item=', async () => { await dorme(250); return { recursos: [{ nome: 'Velho' }] }; });
         F('GET', '^api/news\\\\?item=', async () => { await dorme(250); return { news: nov.news }; });
         F('POST', '^api/recursos$', { __erro: 'Sem recursos' });
-        await ficha('ele'); res.push(fs('item-news').includes('Versão Exemplo'), Fviu('POST api/news/visto'));
+        await ficha('ele'); res.push(fs('item-news').includes('Versão Exemplo'));
+        // 1.217.6: conta como lida quando aparece na tela
+        [...document.querySelectorAll('[data-slot="item-news"]')].pop().scrollIntoView({ block: 'center' }); await dorme(300); res.push(Fviu('POST api/news/visto'));
         T.searchItemRec(it('ele')); await dorme(50); res.push(fs('item-rec'));
         F('POST', '^api/news$', { __erro: 'Sem novidades' }); T.searchItemNews(it('ele')); await dorme(400); res.push(fs('item-rec'), fs('item-news'));
         T.IREC.id = null; T.INEWS.id = null; F('GET', '^api/recursos\\\\?item=', { __erro: 'x' }); F('GET', '^api/news\\\\?item=', { __erro: 'x' });

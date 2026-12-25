@@ -106,8 +106,6 @@ async def body(r, p):
         r.eq(await g.count(), 1, f"{tag} só a dos próximos 90 dias")
         r.eq(txt(await g.locator(".hb-s").text_content()), "Nota do sofá.pdf", f"{tag} o nome do anexo")
         r.eq(txt(await g.locator(".hb-v span").text_content()), "20 dias", f"{tag} quantos dias faltam")
-        baixar = g.locator('[data-act="anexo-baixar"]')
-        r.check((await baixar.get_attribute("href")).endswith(f"/anexos/{anexo['file']}"), f"{tag} o Baixar do anexo")
         r.eq(await pg.locator("#g-gostos").count(), 0, f"{tag} 1.190.0: sem o Amados × odiados")
         # 1.216.0: o nome do item inteiro, na largura toda no celular, e o segundo texto só quando cabe inteiro
         await pg.click("#g-valor > h2")
@@ -125,11 +123,9 @@ async def body(r, p):
         await pg.wait_for_timeout(250)
         # 1.185.0: os valiosos, o mais caro primeiro; a linha abre o item. 1.190.0: só a foto conta, também com os Anexos
         r.eq(txt(await pg.text_content("#g-valiosos > h2")), "Valiosos sem foto", f"{tag} o título com os Anexos")
-        linhas = await pg.evaluate("[...document.querySelectorAll('#g-valiosos .hbar')].map(a => [a.querySelector('.hb-t b').textContent, a.querySelector('.hb-v span').textContent, a.getAttribute('href')])")
-        r.eq([(n[:40], f) for n, f, _h in linhas], [(x["rotulo"], "") for x in val["serie"]][:10], f"{tag} as linhas do graficos.py, sem o que falta (o título diz)")
-        r.check(all(h.startswith("#/i/") for _n, _f, h in linhas), f"{tag} cada linha abre o item")
+        linhas = await pg.evaluate("[...document.querySelectorAll('#g-valiosos .hbar')].map(a => [a.querySelector('.hb-t b').textContent, a.querySelector('.hb-v span').textContent])")
+        r.eq([(n[:40], f) for n, f in linhas], [(x["rotulo"], "") for x in val["serie"]][:10], f"{tag} as linhas do graficos.py, sem o que falta (o título diz)")
         r.eq(await pg.locator("#g-deprec .area path.ln.prev").count(), 1, f"{tag} a previsão tracejada")
-        r.eq(await pg.locator("#g-deprec details.area-tab tbody tr").count(), 24, f"{tag} o mês a mês")
         r.check(await pg.evaluate(OVERFLOW), f"{tag} nada passa da largura")
         await pg.locator("#g-deprec").screenshot(path=r.shot_path(f"deprec-{w}"))  # antes da página toda (que redesenha a área)
         await r.shot(pg, f"graficos-{w}", full_page=True)
@@ -169,7 +165,7 @@ async def body(r, p):
         if some:
             r.eq(await pg.locator(f"#{some}").count(), 0, f"{list(chave_off)[0]} desligado: sem o {some}")
         else:
-            r.eq(await pg.locator('#g-garantias [data-act="anexo-baixar"]').count(), 0, "anexos desligados: sem o Baixar")
+            r.eq(txt(await pg.locator("#g-garantias .hb-s").first.text_content()), "", "anexos desligados: sem o nome do anexo")
             r.eq(txt(await pg.text_content("#g-valiosos > h2")), "Valiosos sem foto", "anexos desligados: só a foto conta")
     await ctx.close()
     await b.close()

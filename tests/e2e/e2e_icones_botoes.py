@@ -34,7 +34,7 @@ LINHAS = """() => { const m = new Map();
   for (const b of document.querySelector('dialog[open] .nfce-li').querySelectorAll('.nfce-dest')) { const r = b.getBoundingClientRect(), y = Math.round(r.top); m.set(y, [...(m.get(y) || []), [b.innerText.trim(), Math.round(r.left), Math.round(r.right)]]); }
   return [...m.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1].sort((a, b) => a[1] - b[1])); }"""
 ONDE = {"o Agrupar por": ".agrupar:not(.ordenar) .agrupar-seg > button", "os Filtros": ".sfilters .pk", "o Tema": ".seg.themes > button",
-        "as chaves do Relatório": ".rep-tools > .btn", "o Consumível, o Item e o Ignorar": "dialog[open] .nfce-dest", "os da nota inteira": "dialog[open] .nfce-barra > .btn",
+        "as chaves do Relatório": ".rep-fil > .btn", "o Consumível, o Item e o Ignorar": "dialog[open] .nfce-dest", "os da nota inteira": "dialog[open] .nfce-barra > .btn",
         "os Filtros dos Consumíveis": ".cons-vence > button", "o Agrupar por dos Consumíveis": ".mscreen.cons .agrupar-seg:not(.cons-vence) > button",
         "a duração": "dialog[open] .chip", "o cômodo do item da nota": "dialog[open] .pick-grid .pk"}
 
@@ -80,6 +80,12 @@ async def body(r, p):
             t = f"{larg} {tema}"
             ctx, pg = await r.page(b, size, tema)
             await r.open(pg, "#/relatorio", ".rep-tools")
+            # 1.217.6: no celular, o Filtros do Relatório começa fechado; o Baixar PDF, fora dele, na largura toda
+            r.eq([await pg.get_attribute("#rep-filtros-h", "aria-expanded"), await pg.is_visible(".rep-itens"), await pg.is_visible(".rep-pdf")], ["false", False, True], f"{t}: o Filtros começa fechado")
+            await r.shot(pg, f"relatorio-{larg}-{tema}-fechado")
+            await pg.click("#rep-filtros-h")
+            cx = await pg.evaluate("() => ['.rep-tools > .alto-lista', '.rep-tools > .btn'].map((s) => { const q = document.querySelector(s).getBoundingClientRect(); return [Math.round(q.left), Math.round(q.width)]; })")
+            r.eq(cx[0], cx[1], f"{t}: o Baixar PDF na largura do cartão")
             await confere(pg, "as chaves do Relatório", t, True)
             await r.shot(pg, f"relatorio-{larg}-{tema}")
             await r.open(pg, "#/config/aparencia", ".seg.themes")
@@ -136,14 +142,14 @@ async def body(r, p):
     await r.shot(pg, "nota-comodo-1000")
     await ctx.close()
 
-    # computador: duas em cada linha (o nome «Mostrar consumíveis» não cabe em quatro) e, na tela larga, uma linha só
-    for size, larg, linhas in (("pc", 1280, 2), ("largo", 1920, 1)):
+    # computador: as três numa linha só (1.217.6: o Baixar PDF saiu de perto delas)
+    for size, larg, linhas in (("pc", 1280, 1), ("largo", 1920, 1)):
         ctx, pg = await r.page(b, size, "dark")
         await r.open(pg, "#/relatorio", ".rep-tools")
         await pg.wait_for_timeout(200)
-        bb = await pg.evaluate("() => [...document.querySelectorAll('.rep-tools > .btn')].map((x) => { const q = x.getBoundingClientRect(); return [Math.round(q.top), Math.round(q.width), Math.round(q.height)]; })")
-        r.check(len(bb) == 4 and len({x[0] for x in bb}) == linhas and max(x[1] for x in bb) - min(x[1] for x in bb) <= 1 and {x[2] for x in bb} == {50},
-                f"{larg}: as três chaves e o Baixar PDF do mesmo tamanho, em {linhas} linha(s) ({bb})")
+        bb = await pg.evaluate("() => [...document.querySelectorAll('.rep-fil > .btn')].map((x) => { const q = x.getBoundingClientRect(); return [Math.round(q.top), Math.round(q.width), Math.round(q.height)]; })")
+        r.check(len(bb) == 3 and len({x[0] for x in bb}) == linhas and max(x[1] for x in bb) - min(x[1] for x in bb) <= 1 and {x[2] for x in bb} == {50},
+                f"{larg}: as três chaves da mesma altura, em {linhas} linha(s) ({bb})")
         await confere(pg, "as chaves do Relatório", f"{larg}", True)
         r.eq(await pg.evaluate("() => { const s = document.querySelector('.rep-sw .switch').getBoundingClientRect(); return [s.width, s.height]; }"), [50, 30], f"{larg}: a chave com 50 × 30")
         await r.shot(pg, f"relatorio-{larg}")
