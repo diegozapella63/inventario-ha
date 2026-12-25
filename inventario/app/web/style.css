@@ -2263,6 +2263,7 @@ textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh;
    deles ao Tipo do bem; e o botão marcado ocupa a altura da barra, como nos outros */
 .seg.tipo button { min-height: var(--altura); }
 .seg.themes button .ic { width: 18px; height: 18px; flex: none; }
+@media (max-width: 340px) { .seg.themes button { gap: 4px; padding: 0 2px; } }  /* 1.222.1: em 320 px, o ícone mais junto do nome: «Sistema» encostava na borda */
 .found .input, .found .select { height: 38px; }
 
 /* Encontrar apps com IA (1.59.0): o botão em Apps detectados, os prints escolhidos e a lista para marcar */

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.222.1
+
+- Nos celulares mais estreitos, o nome dos botões do **Tema** não encosta mais na borda.
+
 ## 1.222.0
 
 - **Proteção**: o Home Assistant só deixa o app abrir as pastas dele, e nenhum outro programa roda dentro dele.
