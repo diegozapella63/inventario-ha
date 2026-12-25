@@ -1189,6 +1189,20 @@ function recusar(campo, win = window) {
     const v = $("#side .side-vazio");
     if (v) v.hidden = !q || n > 0;
   }
+  /* 1.218.0 (o dono: "os menus dos 8 apps com opção de retrair o menu da direita quando aberto em tela grande"): o botão ao lado do
+     nome recolhe a barra para só os ícones das telas, e a tela ganha a largura; o aparelho lembra. O lado-curto do body só vale
+     com a barra à vista (style.css) */
+  let CURTO = LS.get("ladoCurto", false) === true;
+  const vestirLado = () => document.body.classList.toggle("lado-curto", CURTO);
+  const dicaLado = (nome) => (CURTO ? ` title="${nome}"` : "");
+  const dobraLado = () => { const n = CURTO ? "Abrir o menu" : "Recolher o menu"; return `<button type="button" class="side-dobra" data-act="lado-dobrar" tabindex="-1" aria-label="${n}" title="${n}">${ic(CURTO ? "panel-left-open" : "panel-left-close")}</button>`; };
+  function dobrarLado() {
+    CURTO = !CURTO;
+    LS.set("ladoCurto", CURTO);
+    vestirLado(); renderSide(); pintaConta();
+    window.dispatchEvent(new Event("resize")); // o mosaico, as abas e os gráficos na largura nova
+  }
+  vestirLado();
   function renderSide() {
     const el = $("#side");
     const cur = base;
@@ -1196,14 +1210,14 @@ function recusar(campo, win = window) {
     // 1.128.0 (o dono: "Só pressionar Scroll do meio no menu lateral deveria abrir uma nova página"): cada link leva o
     // data-caminho do abanova.js (a rota sem o #), que abre a tela no painel do Home Assistant numa aba nova
     el.innerHTML = `
-      <a class="brand" href="#/" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${BRAND}<span class="brand-name">Inventar<span>IA</span></span></a>
+      <div class="side-alto"><a class="brand" href="#/" tabindex="-1" aria-label="Ir para o Agora" title="Agora">${BRAND}${CURTO ? "" : `<span class="brand-name">Inventar<span>IA</span></span>`}</a>${dobraLado()}</div>
       <nav class="nav" aria-label="Seções">
-        <a href="#/"${cr("home")}>${ic("clock")}Agora</a>
-        <a href="#/buscar"${cr("search")}>${ic("search")}Buscar<kbd>/</kbd></a>
-        ${Object.keys(TIPO).filter((k) => ({ itens: itensOn(), bens: bensOn(), cons: consOn() })[k]).map((k) => `<a href="${TIPO[k][0]}"${cr(k)}>${ic(TIPO[k][1])}${TIPO[k][2]}</a>`).join("")}
-        <a href="#/graficos"${cr("charts")}>${ic("bars")}Gráficos</a>
-        <a href="#/relatorio"${cr("report")}>${ic("relatorio")}Relatório</a>
-        <a href="#/mais"${inMore(cur.name) && cur.name !== "report" && cur.name !== "charts" && !(cur.name in TIPO) ? ' aria-current="page"' : ""}>${ic("menu")}Mais</a>
+        <a href="#/"${cr("home")}${dicaLado("Agora")}>${ic("clock")}<span>Agora</span></a>
+        <a href="#/buscar"${cr("search")}${dicaLado("Buscar")}>${ic("search")}<span>Buscar</span><kbd>/</kbd></a>
+        ${Object.keys(TIPO).filter((k) => ({ itens: itensOn(), bens: bensOn(), cons: consOn() })[k]).map((k) => `<a href="${TIPO[k][0]}"${cr(k)}${dicaLado(TIPO[k][2])}>${ic(TIPO[k][1])}<span>${TIPO[k][2]}</span></a>`).join("")}
+        <a href="#/graficos"${cr("charts")}${dicaLado("Gráficos")}>${ic("bars")}<span>Gráficos</span></a>
+        <a href="#/relatorio"${cr("report")}${dicaLado("Relatório")}>${ic("relatorio")}<span>Relatório</span></a>
+        <a href="#/mais"${inMore(cur.name) && cur.name !== "report" && cur.name !== "charts" && !(cur.name in TIPO) ? ' aria-current="page"' : ""}${dicaLado("Mais")}>${ic("menu")}<span>Mais</span></a>
       </nav>
       ${itensOn() ? `<div class="side-h"><h2>Cômodos</h2><span>${int(D.rooms.length)}</span></div>` : ""}
       ${itensOn() ? `<label class="side-busca">${ic("search", "sm")}<input type="search" id="side-busca" placeholder="Procurar" aria-label="Procurar cômodo" autocomplete="off" enterkeyhint="search" value="${esc(SIDE_Q)}"></label>` : ""}
@@ -10635,6 +10649,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-new": openEditor({ room: b.dataset.room || (base.name === "room" ? base.id : base.name === "bens" ? bensId() : base.name === "cons" ? consId() : null) }); break;
       case "catalog": openCatalog({ room: b.dataset.room || (base.name === "room" ? base.id : null) }); break;
       case "room-new": openRoomNew(); break;
+      case "lado-dobrar": dobrarLado(); break;
       case "cat-new": openCatName(null, b.dataset.kind || ""); break;
       case "cat-open": case "cat-edit": openCatName(b.dataset.cat); break;
       case "cat-del": deleteCat(b.dataset.cat); break;

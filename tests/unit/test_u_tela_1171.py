@@ -14,10 +14,10 @@ class GraficosNaLateral(unittest.TestCase):
 
     def test_graficos_antes_do_relatorio(self):
         side = self.js[self.js.index("function renderSide"):]
-        g = side.index('<a href="#/graficos"${cr("charts")}>${ic("bars")}Gráficos</a>')
-        rel = side.index('<a href="#/relatorio"${cr("report")}>${ic("relatorio")}Relatório</a>')
+        g = side.index('<a href="#/graficos"${cr("charts")}${dicaLado("Gráficos")}>${ic("bars")}<span>Gráficos</span></a>')
+        rel = side.index('<a href="#/relatorio"${cr("report")}${dicaLado("Relatório")}>${ic("relatorio")}<span>Relatório</span></a>')
         self.assertLess(g, rel)
-        self.assertNotIn("<a", side[g + 10:rel].split("Gráficos</a>", 1)[1])
+        self.assertNotIn("<a", side[g + 10:rel].split("Gráficos</span></a>", 1)[1])
 
     def test_fora_do_mais_e_sem_o_mais(self):
         self.assertRegex(self.js, re.escape('"#/graficos", "#/relatorio"]'))

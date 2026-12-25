@@ -218,6 +218,25 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .nav a:hover, .side-room:hover { background: var(--surface-2); } /* o PADROES.md: na barra lateral, só o fundo claro */
 .nav a[aria-current="page"], .side-room[aria-current="page"] { background: var(--surface); color: var(--ink); box-shadow: inset 3px 0 0 var(--tag); }
 .nav kbd { margin-left: auto; }
+/* 1.218.0 (o dono: "os menus dos 8 apps com opção de retrair o menu da direita quando aberto em tela grande"): o nome do app e o
+   botão que recolhe a barra do lado. Recolhida (.lado-curto, só no computador), ficam os ícones, com o nome da tela na dica, e o
+   número no canto do ícone; as listas, o Procurar e a versão voltam com a barra aberta */
+.side-alto { display: flex; align-items: center; gap: 4px; padding-bottom: 8px; }
+.side-alto > .brand { flex: 1; min-width: 0; padding: 4px 10px; }
+.side-dobra { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--r); color: var(--muted); }
+.side-dobra .ic { width: 20px; height: 20px; }
+@media (min-width: 1000px) {
+  body.lado-curto { --side-w: 72px; }
+  .lado-curto .side { padding-left: 14px; padding-right: 13px; }
+  .lado-curto .side > :not(.side-alto, .nav) { display: none; }
+  .lado-curto .side-alto { flex-direction: column; }
+  .lado-curto .side-alto > .brand { flex: none; width: auto; padding: 4px 0; }
+  .lado-curto .side .brand .app-ic { display: block; margin: 0; }
+  .lado-curto .side .nav a { position: relative; justify-content: center; padding: 8px 0; }
+  .lado-curto .side .nav a > span:not(.side-badge) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .lado-curto .side .nav a > .side-badge { position: absolute; top: 0; left: calc(50% + 2px); margin: 0; box-shadow: 0 0 0 2px var(--paper); }
+  .lado-curto .side .nav kbd { display: none; }
+}
 /* 1.215.0 (o dono: «no lado do agora pode mostrar em vermelho o numero que importa»; «tudo que eu preciso tomar alguma ação»): o
    número do que pede ação, na barra lateral e na aba do celular, com as medidas do .side-badge e do .badge do ResolvIA */
 .side-badge, .tabbar .badge {

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.218.0
+
+- **Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra.
+
 ## 1.217.6
 
 - **Agora**: abrir a ficha de um equipamento não tira mais ele das **Novidades para ler**. A novidade conta como lida quando aparece na tela.

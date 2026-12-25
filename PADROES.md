@@ -114,6 +114,11 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   e a lista dela vai em duas colunas (o dono: "se a unica coisa disponivel é os remédios de hoje, coloca em 2 colunas
   dai"). Os itens de uma lista em duas colunas têm a linha fina em pé entre as colunas (o dono: "Faltou uma linha
   divisora entre as colunas").
+- **Recolher a barra do lado** (o dono: "os menus dos 8 apps com opção de retrair o menu da direita quando aberto em tela
+  grande"): o botão `.side-dobra` (40 px, `panel-left-close` e `panel-left-open`), ao lado do nome do app, recolhe a barra
+  para 72 px, e a tela ganha a largura. Ficam o ícone do app e os das telas, cada um com o nome na dica (`title`), e o
+  número vermelho no canto do ícone; as listas, o Procurar e a versão voltam com a barra aberta (no CorrerIA, fica também
+  o Nova conversa). O aparelho lembra. O botão fica fora do Tab, como as setas.
 - **A largura toda** (o dono, com o notebook: "quero que a tela inteira se adeque a tela do notebook, igual o correria
   faz"; "os outros ficam presos e sobram os lados"): no computador, as telas usam a largura da janela, sem um limite
   no meio que deixa sobrar os lados; o que cresce são as colunas (os cartões em mosaico, as listas em duas colunas). A

@@ -4,6 +4,8 @@ O InventarIA é o inventário da casa dentro do Home Assistant: cômodos, itens 
 
 O app abre pela barra lateral (Ingress). Quem já está logado no Home Assistant usa direto, sem outra senha.
 
+**Menu do lado**: no computador, o botão ao lado do nome do app recolhe o menu, e a tela ganha a largura. Ficam os ícones, com o número vermelho no canto; passe o mouse para ver o nome da tela. O mesmo botão abre de novo, e o aparelho lembra.
+
 ## Primeiro uso
 
 Na primeira vez, o app abre vazio e oferece duas opções:
