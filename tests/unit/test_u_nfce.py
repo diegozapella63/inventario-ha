@@ -72,7 +72,7 @@ class TestNfceEan(unittest.TestCase):
             <td class="fixo-prod-serv-vb"><span>4,580</span></td>
           </tr></table>
           <table class="toggable box"><tr><td>
-            <table class="box"><tr><td><label>Código do Produto</label><span>1731610</span></td></tr></table><br>
+            <table class="box"><tr><td><label>Código do Produto</label><span>1731610</span></td><td><label>Código NCM</label><span>19053100</span></td></tr></table><br>
             <table class="box"><tr>
               <td><label>Código EAN Comercial</label><span>07891000100103</span></td>
               <td><label>Valor unitário de comercialização</label><span>4,5800000000</span></td>
@@ -85,7 +85,7 @@ class TestNfceEan(unittest.TestCase):
             <td class="fixo-prod-serv-vb"><span>8,400</span></td>
           </tr></table>
           <table class="toggable box"><tr><td>
-            <table class="box"><tr><td><label>Código do Produto</label><span>53384</span></td></tr></table><br>
+            <table class="box"><tr><td><label>Código do Produto</label><span>53384</span></td><td><label>Código\xa0NCM</label><span>0709.93.00</span></td></tr></table><br>
             <table class="box"><tr>
               <td><label>Código EAN Comercial</label><span>SEM GTIN</span></td>
               <td><label>Valor unitário de comercialização</label><span>7,0000000000</span></td>
@@ -118,6 +118,10 @@ class TestNfceEan(unittest.TestCase):
         self.assertEqual((bisc["ean"], bisc["destino"], bisc["preco_unit"]), ("7891000100103", "consumivel", 4.58))
         self.assertEqual((abob["ean"], abob["destino"], abob["qtd"], abob["un"]), ("", "consumivel", 1.2, "KG"))
         self.assertEqual((jarra["ean"], jarra["destino"]), ("", "item"))
+        # 1.223.0: a página completa traz o NCM de cada produto (sem ele, o item fica sem), e o Nunca controlar o usa
+        self.assertEqual([i.get("ncm") for i in nota["itens"]], ["19053100", "07099300", None])
+        self.assertEqual(nfce.marcar_ignorados(nota["itens"], ["07099300"]), 1)
+        self.assertEqual([i.get("ignorado") for i in nota["itens"]], [None, "07099300", None])
 
     def test_nfe_modelo_55_chave_e_html_portal_nacional(self):
         chave_nfe = "42261212345678000190550010000456781000456789"
@@ -141,6 +145,7 @@ class TestNfceEan(unittest.TestCase):
           </tr></table>
           <table class="toggable box"><tr>
             <td><label>Código do Produto</label><span>MON-27</span></td>
+            <td><label>Código NCM</label><span>85285220</span></td>
             <td><label>Código EAN Comercial</label><span>7891000100103</span></td>
             <td><label>Valor unitário de comercialização</label><span>1.499,90</span></td>
           </tr></table>
@@ -163,6 +168,7 @@ class TestNfceEan(unittest.TestCase):
         self.assertEqual(nota["itens"][0]["destino"], "item")
         self.assertEqual(nota["itens"][0]["ean"], "7891000100103")
         self.assertEqual(nota["itens"][1]["destino"], "consumivel")
+        self.assertEqual([i.get("ncm") for i in nota["itens"]], ["85285220", None])  # 1.223.0
 
     def test_enriquecer_por_ean_com_cache(self):
         chamadas = []

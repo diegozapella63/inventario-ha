@@ -50,7 +50,7 @@ def linhas(n, nome="Coisa"):
 def com_graficos(graficos, valor=()):
     """O relatório da casa de teste com estes gráficos (e, 1.182.0, estas partes do Onde está o valor)."""
     d = relatorio.dados(CASA["rooms"], CASA["items"], CATS, agora=AGORA)
-    d["graficos"], d["valor"] = graficos, list(valor)
+    d["graficos"], d["valor"] = [{"id": "acaba", **g} for g in graficos], list(valor)
     return d
 
 
@@ -182,6 +182,82 @@ class MosaicoNoPdf(unittest.TestCase):
         for k, pg in enumerate(ps):
             for m in re.finditer(r"BT /F2 9\.50 Tf [\d. ]+ rg [\d.]+ ([\d.]+) Td \((C\xf4modo \d+)\) Tj", pg):
                 self.assertLess(ALTO - float(m.group(1)), FIM, f"{m.group(2)} acima do pé da página {k + 1}")
+
+
+class OrdemDosCartoes(unittest.TestCase):
+    """1.223.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): o PDF na ordem da casa e sem os escondidos."""
+    MARCAS = {"kpis": "(Na casa) Tj", "acaba": "(O que acaba e quando) Tj", "garantias": "(Garantias vencendo) Tj",
+              "valiosos": "(Valiosos sem foto) Tj", "deprec": "(Valor dos bens daqui a um ano) Tj", "valor": "(Onde est\xe1 o valor) Tj",
+              "comodos": "(SAL-001) Tj", "bens": "(BEN-001) Tj", "cons": "(CON-001) Tj"}
+    TITULOS = {"acaba": "O que acaba e quando", "garantias": "Garantias vencendo", "valiosos": "Valiosos sem foto", "deprec": "Valor dos bens daqui a um ano"}
+
+    def casa(self, cartoes=None, **mais):
+        rooms = CASA["rooms"] + [{"id": "bens", "name": "Bens", "code": "BEN", "kind": "bens", "order": 90}]
+        items = CASA["items"] + [{"id": "b1", "room": "bens", "seq": 1, "name": "Terreno na serra", "cat": "imoveis", "value": 90000, "qty": "1"}]
+        cons = [{"id": "c1", "room": "cons", "seq": 1, "name": "Café em grãos", "cat": "c-alimentos", "dur": 30}]
+        novos = [{"id": k, "titulo": t, "linhas": linhas(2, t[:5]), "total": 2000} for k, t in self.TITULOS.items()]
+        return relatorio.dados(rooms, items, CATS, agora=AGORA, fotos=False, novos=novos, consumiveis=cons,
+                               cons_room={"id": "cons", "name": "Consumíveis", "code": "CON", "kind": "cons"}, cons_cats={"c-alimentos": "Alimentos"},
+                               cartoes=cartoes, **mais)
+
+    def ordem(self, d):
+        """Os cartões que saíram no PDF, na ordem em que aparecem."""
+        t = textos(relatorio.gerar_pdf(d, ler_foto=thumb))
+        return [k for _, k in sorted((t.index(s), k) for k, s in self.MARCAS.items() if s in t)]
+
+    def test_sem_nada_guardado_a_ordem_de_sempre(self):
+        self.assertEqual(set(self.MARCAS), set(relatorio.CARTOES))
+        self.assertEqual(self.ordem(self.casa()), list(relatorio.CARTOES))
+
+    def test_a_ordem_da_casa(self):
+        for nova in (list(reversed(relatorio.CARTOES)), ["comodos", "acaba", "kpis", "garantias", "cons", "valor", "valiosos", "deprec", "bens"]):
+            self.assertEqual(self.ordem(self.casa(nova)), nova)
+
+    def test_os_escondidos_nao_saem(self):
+        for fora in relatorio.CARTOES:
+            fica = [k for k in relatorio.CARTOES if k != fora]
+            self.assertEqual(self.ordem(self.casa(fica)), fica, fora)
+
+    def test_tudo_escondido_diz_como_mostrar(self):
+        t = textos(relatorio.gerar_pdf(self.casa([]), ler_foto=thumb))
+        self.assertIn("(Todos os cart\xf5es est\xe3o escondidos. Mostre algum em Ordem dos cart\xf5es.) Tj", t)
+        self.assertIn("(Relat\xf3rio) Tj", t, "o cabeçalho fica")
+        self.assertIn("(DESENVOLVIMENTO DE SOFTWARES) Tj", t, "e a marca do pé")
+        self.assertFalse([k for k, s in self.MARCAS.items() if s in t])
+
+    def test_so_a_vista_o_que_o_filtros_tirou_diz_como_mostrar(self):
+        """Só os Itens por cômodo à vista, com o Mostrar itens desligado: a folha não sai sem nada."""
+        frase = "(Todos os cart\xf5es est\xe3o escondidos."
+        self.assertIn(frase, textos(relatorio.gerar_pdf(self.casa(["comodos", "bens"], itens=False), ler_foto=thumb)))
+        self.assertNotIn(frase, textos(relatorio.gerar_pdf(self.casa(["comodos", "bens"]), ler_foto=thumb)))
+        self.assertNotIn(frase, textos(relatorio.gerar_pdf(self.casa(["comodos", "acaba"], itens=False), ler_foto=thumb)))
+
+    def test_os_graficos_seguidos_ficam_lado_a_lado(self):
+        t = titulos(relatorio.gerar_pdf(self.casa(["acaba", "garantias", "kpis", "valiosos", "deprec"]), ler_foto=thumb))
+        x = {k: round(t[v][1]) for k, v in self.TITULOS.items()}
+        self.assertEqual((x["acaba"], x["garantias"], x["valiosos"], x["deprec"]), (ESQ, round(DIR), ESQ, round(DIR)), "dois a dois, dos dois lados dos números")
+        y = {k: t[v][2] for k, v in self.TITULOS.items()}
+        self.assertEqual((y["acaba"], y["valiosos"]), (y["garantias"], y["deprec"]))
+        self.assertGreater(y["valiosos"] - y["acaba"], relatorio.altura({"linhas": linhas(2)}) + 74, "entre os dois pares, os números")
+
+    def test_um_cartao_sem_nada_nao_separa_os_graficos(self):
+        """Os bens entre dois gráficos, numa casa sem bens: os dois continuam lado a lado, como na tela."""
+        d = com_graficos([{"id": "acaba", "titulo": "Um", "linhas": linhas(2), "total": 2000}, {"id": "garantias", "titulo": "Dois", "linhas": linhas(2), "total": 2000}])
+        d["cartoes"] = ["acaba", "bens", "valor", "cons", "garantias"]
+        t = titulos(relatorio.gerar_pdf(d, ler_foto=thumb))
+        self.assertEqual((round(t["Um"][1]), round(t["Dois"][1]), t["Um"][2]), (ESQ, round(DIR), t["Dois"][2]))
+
+    def test_os_numeros_no_fim_da_pagina_vao_para_a_seguinte(self):
+        d = com_graficos([{"id": "acaba", "titulo": "Alto", "linhas": linhas(23, "Linha"), "total": 23000}])
+        d["cartoes"] = ["acaba", "kpis"]
+        pg = paginas(relatorio.gerar_pdf(d, ler_foto=thumb))
+        self.assertEqual([k for k, p in enumerate(pg) if "(Patrim\xf4nio) Tj" in p], [1], "inteiros, sem passar do pé da página")
+
+    def test_a_casa_vazia_com_a_ordem_mudada(self):
+        for cartoes in (["comodos", "kpis"], []):
+            t = textos(relatorio.gerar_pdf(relatorio.dados([], [], CATS, agora=AGORA, cartoes=cartoes)))
+            self.assertIn("(Nenhum item cadastrado.) Tj", t)
+            self.assertNotIn("est\xe3o escondidos", t)
 
 
 if __name__ == "__main__":

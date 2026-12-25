@@ -57,6 +57,7 @@ import graficos
 import busca
 import central_ia
 import nfce
+import novidades
 import pessoas_cor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
@@ -79,6 +80,7 @@ def _versao() -> str:
 
 
 VERSION = _versao()
+NOVIDADES_VERSAO = novidades.ler()  # 1.223.0: o CHANGELOG.md desta versão e das de antes (Sobre › Novidades da versão)
 DEV = os.environ.get("INV_DEV") == "1"
 DATA_DIR = os.environ.get("INV_DATA", "/data")
 SEED_DIR = os.environ.get("INV_SEED", "/app/seed")
@@ -2326,8 +2328,11 @@ def backups_list():
     out = []
     for n in names:
         p = os.path.join(SHARE_DIR, n)
-        out.append({"name": n, "size": os.path.getsize(p),
-                    "date": datetime.fromtimestamp(os.path.getmtime(p)).astimezone().isoformat(timespec="seconds")})
+        try:
+            out.append({"name": n, "size": os.path.getsize(p),
+                        "date": datetime.fromtimestamp(os.path.getmtime(p)).astimezone().isoformat(timespec="seconds")})
+        except OSError:  # 1.223.0: um velho saiu agora mesmo (o podar_backups)
+            continue
     return sorted(out, key=lambda b: b["date"], reverse=True)
 
 
@@ -2338,35 +2343,122 @@ def exigir_dados():
         raise ApiError(409, NAO_ABRIU)
 
 
+BACKUPS_MAX = 10  # 1.223.0: ficam os últimos (o PADROES.md); os mais velhos saem (cada um leva as fotos: a pasta share enchia)
+BACKUP_DO_APP = re.compile(r"inventario-\d{4}-\d{2}-\d{2}-\d{4}(?:-\d+)?\.zip")  # o nome que o Criar backup dá
+BACKUP_CADA = 7 * 86400
+BACKUP_TICK = 3600  # o Criar backup sozinho olha de hora em hora (s)
+BACKUP_ESPERA = max(1, int(os.environ.get("INV_BACKUP_ESPERA") or 60))  # e a primeira vez, 1 minuto depois de abrir
+BACKUP_LIVRE = 2_000_000_000  # o sozinho nunca enche o disco: com menos que isto livre (2 GB) na pasta share, ele espera
+BACKUP_LOCK = threading.RLock()  # um por vez: dois no mesmo minuto escreviam no mesmo arquivo
+
+
+def backups_do_app() -> list:
+    """Os que o Criar backup fez. Não contam a cópia de antes de importar ou de restaurar nem um .zip que a pessoa pôs na pasta."""
+    return [b for b in backups_list() if BACKUP_DO_APP.fullmatch(b["name"])]
+
+
+def podar_backups(novo: str):
+    """Ficam os BACKUPS_MAX últimos do Criar backup, contando o novo (que fica mesmo com o relógio trocado)."""
+    for b in [b for b in backups_do_app() if b["name"] != novo][BACKUPS_MAX - 1:]:
+        try:
+            os.unlink(os.path.join(SHARE_DIR, b["name"]))
+        except OSError as e:  # sai no próximo
+            log.warning("Backup: não apaguei o %s: %s", b["name"], e)
+
+
 def create_backup(prefix="inventario") -> dict:
     exigir_dados()
     if not share_available():
         raise ApiError(500, SEM_SHARE)
-    os.makedirs(SHARE_DIR, exist_ok=True)
-    name = f"{prefix}-{stamp()}.zip"
-    n = 2
-    while os.path.exists(os.path.join(SHARE_DIR, name)):
-        name = f"{prefix}-{stamp()}-{n}.zip"
-        n += 1
-    tmp = os.path.join(SHARE_DIR, f".{name}.tmp")
-    try:
-        with open(tmp, "wb") as f:
-            write_zip(f)
-        os.replace(tmp, os.path.join(SHARE_DIR, name))
-    except BaseException as e:
+    with BACKUP_LOCK:
+        os.makedirs(SHARE_DIR, exist_ok=True)
+        name = f"{prefix}-{stamp()}.zip"
+        n = 2
+        while os.path.exists(os.path.join(SHARE_DIR, name)):
+            name = f"{prefix}-{stamp()}-{n}.zip"
+            n += 1
+        tmp = os.path.join(SHARE_DIR, f".{name}.tmp")
         try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        if isinstance(e, OSError):  # 1.186.0: a pasta share cheia ou fora (antes, o erro do sistema): o texto da família
-            log.warning("Backup: não gravou na pasta share: %s", e)
-            raise ApiError(500, SEM_SHARE) from None
-        raise
-    return next(b for b in backups_list() if b["name"] == name)
+            with open(tmp, "wb") as f:
+                write_zip(f)
+            os.replace(tmp, os.path.join(SHARE_DIR, name))
+        except BaseException as e:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            if isinstance(e, OSError):  # 1.186.0: a pasta share cheia ou fora (antes, o erro do sistema): o texto da família
+                log.warning("Backup: não gravou na pasta share: %s", e)
+                raise ApiError(500, SEM_SHARE) from None
+            raise
+        if prefix == "inventario":
+            podar_backups(name)
+        return next(b for b in backups_list() if b["name"] == name)
 
 
 def share_available() -> bool:
     return os.path.isdir(os.path.dirname(SHARE_DIR.rstrip("/"))) and (not os.path.lexists(SHARE_DIR) or os.path.isdir(SHARE_DIR))
+
+
+# ---- 1.223.0, Criar backup sozinho (Configurações › Dados; o do ResolvIA): um por semana, o mesmo arquivo do Criar backup
+def backup_auto() -> bool:
+    """Ligado de início: só o desligado fica gravado."""
+    return STORE.settings.get("backup_auto") is not False
+
+
+def pasta_share() -> str:
+    """Onde o próximo backup vai: a share/inventario ou, antes do primeiro, a share."""
+    return SHARE_DIR if os.path.isdir(SHARE_DIR) else os.path.dirname(SHARE_DIR.rstrip("/"))
+
+
+def espaco_livre() -> int:
+    """Quantos bytes livres há na pasta share (os testes trocam esta função)."""
+    return shutil.disk_usage(pasta_share()).free
+
+
+def sem_espaco() -> bool:
+    """Menos de 2 GB livres: o backup sozinho espera (cada um leva as fotos). Sem como perguntar, vale como tem espaço."""
+    try:
+        return espaco_livre() < BACKUP_LIVRE
+    except OSError:
+        return False
+
+
+def backup_falta(agora: float | None = None) -> bool:
+    """A pasta share deixa gravar e não há nenhum backup dos últimos 7 dias."""
+    if not share_available() or not os.access(pasta_share(), os.W_OK):
+        return False
+    agora = time.time() if agora is None else agora
+    return not any(agora - datetime.fromisoformat(b["date"]).timestamp() < BACKUP_CADA for b in backups_do_app())
+
+
+def backup_sozinho(agora: float | None = None):
+    """O backup da semana, se falta. Com os dados sem abrir, a casa vazia ou o disco quase cheio, nada. Devolve o backup, ou None."""
+    with BACKUP_LOCK:  # um que alguém está criando agora já vale
+        if not backup_auto() or STORE.ruim or not STORE.has_data() or not backup_falta(agora):
+            return None
+        if sem_espaco():
+            log.warning("Backup sozinho: não criei, há menos de 2 GB livres na pasta share")
+            return None
+        novo = create_backup()
+    log.info("Backup sozinho: %s", novo["name"])
+    return novo
+
+
+def backup_olhar():
+    try:
+        backup_sozinho()
+    except ApiError as e:
+        log.warning("Backup sozinho: %s", e.msg)
+    except Exception:  # noqa: BLE001
+        log.exception("Backup sozinho")
+
+
+def backup_loop():
+    time.sleep(BACKUP_ESPERA)
+    while True:
+        backup_olhar()
+        time.sleep(BACKUP_TICK)
 
 
 def safety_backup(prefix):
@@ -9558,7 +9650,11 @@ def r_data(h, query):
                              "graficos_ocultos": graficos.cartoes_graficos(STORE.settings.get("graficos_ocultos")),
                              # 1.193.0: Agora › Ordem dos cartões
                              "agora_ordem": graficos.ordem_agora(STORE.settings.get("agora_ordem")),
-                             "agora_ocultos": graficos.cartoes_graficos(STORE.settings.get("agora_ocultos"), graficos.AGORA_CARTOES)},
+                             "agora_ocultos": graficos.cartoes_graficos(STORE.settings.get("agora_ocultos"), graficos.AGORA_CARTOES),
+                             # 1.223.0: Relatório › Ordem dos cartões (o PDF segue a mesma)
+                             "relatorio_ordem": graficos.cartoes_graficos(STORE.settings.get("relatorio_ordem"), graficos.REL_CARTOES),
+                             "relatorio_ocultos": graficos.cartoes_graficos(STORE.settings.get("relatorio_ocultos"), graficos.REL_CARTOES),
+                             "backup_auto": backup_auto()},
                 "notebook": nb_info(),  # 1.180.0: o Mandar ao Gemini Notebook dos anexos (o CorrerIA conectado) e como foi
                 "gerencia_recebe": gerencia_recebe() is not None, "motivos": motivos(),  # 1.179.5: o porquê do que depende de outro app
                 # 1.215.0: os que acabam e já estão na lista de compras, do que o EconomIA disse por último (a tela confere depois)
@@ -10052,7 +10148,8 @@ def aplicar_ajustes(body) -> dict:
             if e and not re.fullmatch(rx, e):
                 raise ApiError(400, msg)
             upd[key] = e
-    for key in ("ai", "zones", "ha_sensors", "news", "news_apps", "news_pc", "bens", "itens", "consumiveis", "cons_comodo", "correria", "deprec", "garantia", "memoria", "anexos"):
+    for key in ("ai", "zones", "ha_sensors", "news", "news_apps", "news_pc", "bens", "itens", "consumiveis", "cons_comodo", "correria", "deprec", "garantia", "memoria", "anexos",
+                "backup_auto"):
         if key in body:
             if not isinstance(body[key], bool):
                 raise ApiError(400, "Use verdadeiro ou falso nesta opção.")
@@ -10111,19 +10208,14 @@ def aplicar_ajustes(body) -> dict:
         upd["recall_max"] = inteiro_de(body["recall_max"], 1, RECALL_MAX)
         if upd["recall_max"] is None:
             raise ApiError(400, f"Escolha de 1 a {RECALL_MAX} itens por mês.")
-    # 1.187.0: Gráficos › Ordem dos cartões (a ordem e os escondidos, para todos da casa): só os cartões que existem; a ordem
-    # de sempre fica vazia
-    for key in ("graficos_ordem", "graficos_ocultos"):
-        if key in body:
-            if not isinstance(body[key], list) or len(body[key]) > 50:
-                raise ApiError(400, "Pedido inválido.")
-            upd[key] = graficos.ordem_para_guardar(body[key]) if key == "graficos_ordem" else graficos.cartoes_graficos(body[key])
-    for key in ("agora_ordem", "agora_ocultos"):  # 1.193.0: Agora › Ordem dos cartões, do mesmo jeito
-        if key in body:
-            if not isinstance(body[key], list) or len(body[key]) > 50:
-                raise ApiError(400, "Pedido inválido.")
-            todos = graficos.AGORA_CARTOES
-            upd[key] = graficos.ordem_para_guardar(body[key], todos) if key == "agora_ordem" else graficos.cartoes_graficos(body[key], todos)
+    # 1.187.0: Ordem dos cartões (a ordem e os escondidos, para todos da casa) dos Gráficos, do Agora (1.193.0) e do Relatório
+    # (1.223.0): só os cartões que existem; a ordem de sempre fica vazia
+    for tela, todos in graficos.ORDENS.items():
+        for key, conta in ((f"{tela}_ordem", graficos.ordem_para_guardar), (f"{tela}_ocultos", graficos.cartoes_graficos)):
+            if key in body:
+                if not isinstance(body[key], list) or len(body[key]) > 50:
+                    raise ApiError(400, "Pedido inválido.")
+                upd[key] = conta(body[key], todos)
     if "nfce_ignorar" in body:  # 1.212.0: Nota fiscal › Nunca controlar (o NCM ou um pedaço do nome)
         if not isinstance(body["nfce_ignorar"], list) or len(body["nfce_ignorar"]) > 100:
             raise ApiError(400, "Pedido inválido.")
@@ -10138,7 +10230,11 @@ def aplicar_ajustes(body) -> dict:
         upd["accent_daily"] = body["accent_daily"]
     with STORE.lock:
         STORE.settings.update(upd)
+        if upd.get("backup_auto"):
+            STORE.settings.pop("backup_auto")
         STORE.save_settings()
+    if upd.get("backup_auto"):  # ligou: se falta o desta semana, sai agora
+        threading.Thread(target=backup_olhar, daemon=True).start()
     if "voice_stt" in upd:
         _voice_cache["at"] = 0.0
     # grava ou apaga share/inventario/correria.json na hora (1.139.0: os novos; 1.176.0: o App do computador; 1.179.5: o recursos)
@@ -10816,7 +10912,8 @@ def recall_loop():
 def r_relatorio_pdf(h, query):
     """Mais > Relatório > Baixar PDF: o relatório do inventário como arquivo (o app do Home Assistant no Android não imprime
     a página). fotos=0 sem as fotos (o Mostrar fotos da tela); itens=0 sem as tabelas de cada cômodo (o Mostrar itens);
-    consumiveis=1 inclui os consumíveis (contagem e tabela; 1.181.0: os gráficos que levam a uma ação vêm sempre, no começo); cor e tinta: a cor do app e a do texto em destaque."""
+    consumiveis=1 inclui os consumíveis (contagem e tabela); cor e tinta: a cor do app e a do texto em destaque. 1.223.0: os
+    cartões na Ordem dos cartões do Relatório, sem os escondidos."""
     exigir_dados()
     um = lambda k, padrao="": (query.get(k) or [padrao])[0]  # noqa: E731
     fotos, itens = um("fotos", "1") != "0", um("itens", "1") != "0"
@@ -10841,7 +10938,7 @@ def r_relatorio_pdf(h, query):
             it["value"] = round(item_hoje(it, taxas), 2)
     d = relatorio.dados(rooms, items, cats, zonas=zones_enabled(), fotos=fotos, hoje=hoje, cores=cores, itens=itens,
                         consumiveis=cons_items if cons_items else None, cons_room=cons_room, cons_cats=cons_cats, mostrar_cons=mostrar_cons,
-                        novos=novos)
+                        novos=novos, cartoes=graficos.graficos_a_mostrar(STORE.settings, graficos.REL_CARTOES, "relatorio"))
 
     def ler(nome):
         if not nome or not SAFE_FILE.fullmatch(nome):
@@ -10886,8 +10983,13 @@ def r_export(h, kind, query):
         os.unlink(tmp)
 
 
+def r_novidades(h, query):
+    """1.223.0, Sobre › Novidades da versão: a que está rodando e as cinco de antes."""
+    h.send_json({"versoes": NOVIDADES_VERSAO})
+
+
 def r_backups(h, query):
-    h.send_json({"backups": backups_list(), "dir": "share/inventario", "available": share_available()})
+    h.send_json({"backups": backups_list(), "dir": "share/inventario", "available": share_available(), **({"sem_espaco": True} if sem_espaco() else {})})
 
 
 def r_backup_create(h, query):
@@ -12063,6 +12165,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/rev", r_rev),
     ("POST", r"/api/dados/entendi", r_dados_entendi),  # 1.216.0: o aviso «Os dados não abriram»
     ("GET", r"/api/health", r_health),
+    ("GET", r"/api/novidades", r_novidades),
     ("GET", r"/api/integracao/comodos", r_integracao_comodos),
     ("GET", r"/api/integracao/itens", r_integracao_itens),
     ("GET", r"/api/integracao/consumiveis", r_integracao_consumiveis),
@@ -12222,6 +12325,7 @@ def main():
     threading.Thread(target=news_auto_loop, daemon=True).start()
     threading.Thread(target=conexao_loop, daemon=True).start()
     threading.Thread(target=recall_loop, daemon=True).start()  # 1.183.0; 1.186.0: a cada N dias, no horário
+    threading.Thread(target=backup_loop, daemon=True).start()  # 1.223.0: Criar backup sozinho
     srv = Servidor(("0.0.0.0", PORT), Handler)
     log.info("InventarIA %s ouvindo na porta %d%s", VERSION, PORT, " (modo dev)" if DEV else "")
     try:

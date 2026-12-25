@@ -3,7 +3,8 @@
 backups_list (ordem, só .zip do app, tamanho e data), create_backup (nome, conteúdo, share indisponível),
 share_available, safety_backup (a cópia antes de importar ou restaurar), restore_backup (nomes ruins, inexistente,
 backup corrompido) e restaurar uma versão anterior pela função da rota (r_history_restore). A lista das versões
-(history_list) e as cópias automáticas estão em test_u_store.py.
+(history_list) e as cópias automáticas estão em test_u_store.py. 1.223.0: ficam os 10 últimos do Criar backup, e o Criar backup
+sozinho, um por semana.
 """
 import io
 import json
@@ -11,6 +12,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import time
 import unittest
 import zipfile
@@ -338,6 +340,209 @@ class Versoes(UnitBase):
         else:
             self.fail("uma versão corrompida não pode ser restaurada")
         self.assertEqual(len(self.store.data["items"]), 38)
+
+
+class FicamOsDezUltimos(UnitBase):
+    """1.223.0 (o PADROES.md, «Backup»: "Ficam os 10 últimos"): só os que o Criar backup fez, contando o novo."""
+
+    def velhos(self, n, fim=None):
+        """n backups do app, um por dia, do mais velho ao mais novo (o último em fim)."""
+        fim = int(time.time()) - 3600 if fim is None else fim
+        out = [f"inventario-2026-01-{k + 1:02d}-0900.zip" for k in range(n)]
+        for k, nome in enumerate(out):
+            na_share(nome, b"x", fim - 86400 * (n - 1 - k))
+        return out
+
+    def test_do_decimo_primeiro_em_diante_sai_o_mais_velho(self):
+        velhos = self.velhos(9)
+        nove = S.create_backup()["name"]
+        self.assertEqual(zips_na_share(), sorted(velhos + [nove]), "com 10, nenhum sai")
+        dez = S.create_backup()["name"]
+        self.assertEqual(zips_na_share(), sorted(velhos[1:] + [nove, dez]), "o mais velho sai, e continuam 10")
+
+    def test_o_que_enchia_a_pasta_antes_sai_de_uma_vez(self):
+        velhos = self.velhos(25)
+        novo = S.create_backup()["name"]
+        self.assertEqual(zips_na_share(), sorted(velhos[-9:] + [novo]))
+
+    def test_as_copias_de_antes_e_os_que_a_pessoa_pos_ficam(self):
+        velhos, t = self.velhos(12), time.time() - 900 * 86400
+        ficam = ["antes-de-importar-2025-01-01-0900.zip", "antes-de-restaurar-2025-01-01-0900-2.zip", "minha-casa.zip",
+                 "inventario-2025-01-01-0900 (1).zip", "inventario-antigo.zip"]
+        for n in ficam:
+            na_share(n, b"x", t)
+        novo = S.create_backup()["name"]
+        self.assertEqual(zips_na_share(), sorted(ficam + velhos[-9:] + [novo]))
+
+    def test_a_copia_de_antes_de_importar_nao_apaga_nenhum(self):
+        velhos = self.velhos(12)
+        safety = S.safety_backup("antes-de-importar")["name"]
+        self.assertEqual(zips_na_share(), sorted(velhos + [safety]))
+
+    def test_o_novo_fica_mesmo_com_os_outros_no_futuro(self):
+        velhos = self.velhos(12, int(time.time()) + 400 * 86400)  # o relógio estava adiantado quando os fez
+        novo = S.create_backup()["name"]
+        self.assertEqual(zips_na_share(), sorted(velhos[-9:] + [novo]))
+
+    def test_um_velho_que_nao_sai_nao_estraga_o_novo(self):
+        velhos = self.velhos(10)
+        with mock.patch.object(S.os, "unlink", side_effect=PermissionError("em uso")), self.assertLogs("inventario", "WARNING") as reg:
+            novo = S.create_backup()
+        self.assertIn(novo["name"], zips_na_share())
+        self.assertIn(velhos[0], reg.output[0], "o registro diz qual ficou")
+        S.create_backup()
+        self.assertNotIn(velhos[0], zips_na_share(), "sai no próximo")
+
+    def test_um_que_sai_no_meio_da_lista_nao_e_erro(self):
+        self.velhos(2)
+        with mock.patch.object(S.os.path, "getsize", side_effect=[FileNotFoundError("saiu"), 1]):
+            self.assertEqual(len(S.backups_list()), 1)
+
+
+class CriarBackupSozinho(UnitBase):
+    """1.223.0, Criar backup sozinho: ligado de início, um por semana, o mesmo arquivo do Criar backup."""
+    T0 = 1_780_000_000  # uma hora qualquer, fixa: os testes não dependem do relógio
+    SEMANA = 7 * 86400
+
+    def setUp(self):
+        super().setUp()
+        self.o_disco = mock.patch.object(S, "espaco_livre", return_value=50 * 10**9)  # nem do disco deste computador
+        self.livre = self.o_disco.start()
+        self.addCleanup(self.o_disco.stop)
+
+    def test_ligado_de_inicio_e_so_o_desligado_fica_gravado(self):
+        self.assertTrue(S.backup_auto())
+        self.assertNotIn("backup_auto", self.store.settings, "uma casa nova não grava nada")
+        S.aplicar_ajustes({"backup_auto": False})
+        st = S.Store()
+        st.load()
+        self.assertIs(st.settings["backup_auto"], False, "o desligado continua depois de reiniciar o app")
+        self.assertFalse(S.backup_auto())
+        with mock.patch.object(S, "backup_olhar"):
+            S.aplicar_ajustes({"backup_auto": True})
+        self.assertNotIn("backup_auto", self.store.settings, "ligado de novo, como uma casa nova")
+        self.assertApiError(400, S.aplicar_ajustes, {"backup_auto": "sim"})
+
+    def test_ligar_ja_olha_se_falta_o_da_semana(self):
+        olhou = threading.Event()
+        with mock.patch.object(S, "backup_olhar", side_effect=olhou.set):
+            S.aplicar_ajustes({"backup_auto": False})
+            self.assertFalse(olhou.is_set(), "desligar não olha")
+            S.aplicar_ajustes({"backup_auto": True})
+            self.assertTrue(olhou.wait(10), "sem esperar a próxima hora")
+
+    def test_falta_quando_o_ultimo_tem_sete_dias(self):
+        self.assertTrue(S.backup_falta(self.T0), "nenhum backup")
+        na_share("inventario-2026-05-28-2026.zip", b"x", self.T0)
+        self.assertFalse(S.backup_falta(self.T0 + self.SEMANA - 1))
+        self.assertTrue(S.backup_falta(self.T0 + self.SEMANA))
+
+    def test_a_copia_de_antes_e_o_zip_de_fora_nao_contam_como_o_da_semana(self):
+        for n in ("antes-de-importar-2026-05-28-2026.zip", "minha-casa.zip"):
+            na_share(n, b"x", self.T0)
+        self.assertTrue(S.backup_falta(self.T0 + 60))
+
+    def test_cria_o_da_semana_uma_vez(self):
+        novo = S.backup_sozinho()
+        self.assertRegex(novo["name"], r"^inventario-\d{4}-\d{2}-\d{2}-\d{4}\.zip$", "o mesmo arquivo do Criar backup")
+        self.assertIsNone(S.backup_sozinho())
+        self.assertEqual(zips_na_share(), [novo["name"]])
+        self.assertIsNotNone(S.backup_sozinho(time.time() + self.SEMANA + 60), "na outra semana, mais um")
+
+    def test_o_criado_na_mao_vale_como_o_da_semana(self):
+        S.create_backup()
+        self.assertIsNone(S.backup_sozinho())
+
+    def test_desligado_estragado_vazio_ou_sem_a_pasta_nao_cria(self):
+        for porque, troca in (("desligado", mock.patch.dict(self.store.settings, {"backup_auto": False})),
+                              ("os dados não abriram", mock.patch.object(self.store, "ruim", True)),
+                              ("a casa vazia", mock.patch.object(self.store, "has_data", return_value=False)),
+                              ("sem a pasta share", mock.patch.object(S, "SHARE_DIR", os.path.join(S.SHARE_DIR, "nao-existe", "inventario"))),
+                              ("a pasta share não deixa gravar", mock.patch.object(S.os, "access", return_value=False))):
+            with self.subTest(porque), troca:
+                self.assertIsNone(S.backup_sozinho())
+        self.assertEqual(zips_na_share(), [])
+        shutil.rmtree(S.SHARE_DIR)
+        self.assertIsNotNone(S.backup_sozinho(), "a share/inventario é criada no primeiro")
+
+    def test_com_menos_de_2_gb_livres_espera_e_o_botao_continua(self):
+        self.livre.return_value = 2 * 10**9 - 1
+        self.assertTrue(S.sem_espaco())
+        with self.assertLogs("inventario", "WARNING") as reg:
+            self.assertIsNone(S.backup_sozinho())
+        self.assertIn("há menos de 2 GB livres", reg.output[0])
+        self.assertEqual(zips_na_share(), [])
+        feito = S.create_backup()
+        self.assertEqual(zips_na_share(), [feito["name"]], "o Criar backup do botão continua valendo")
+        self.livre.return_value = 2 * 10**9
+        self.assertFalse(S.sem_espaco())
+        self.assertIsNotNone(S.backup_sozinho(time.time() + self.SEMANA + 60), "com espaço de novo, cria")
+
+    def test_a_lista_dos_backups_diz_que_falta_espaco(self):
+        def lista():
+            h = Resposta(command="GET")
+            S.r_backups(h, {})
+            return h.json()
+        self.assertNotIn("sem_espaco", lista())
+        self.livre.return_value = 2 * 10**9 - 1
+        self.assertIs(lista()["sem_espaco"], True)
+        self.assertIs(lista()["available"], True, "a pasta continua valendo: o Criar backup não desliga")
+
+    def test_sem_falta_o_disco_cheio_nao_enche_o_registro(self):
+        self.livre.return_value = 0
+        S.create_backup()
+        with self.assertNoLogs("inventario", "WARNING"):
+            self.assertIsNone(S.backup_sozinho(), "o da semana já foi criado")
+
+    def test_o_espaco_livre_e_o_da_pasta_share(self):
+        self.livre.side_effect = OSError("não sei dizer")
+        self.assertFalse(S.sem_espaco(), "sem como perguntar, vale como tem espaço")
+        self.assertIsNotNone(S.backup_sozinho())
+        self.o_disco.stop()
+        with mock.patch.object(S.shutil, "disk_usage", return_value=mock.Mock(free=123)) as disco:
+            self.assertEqual(S.espaco_livre(), 123)
+            disco.assert_called_once_with(S.SHARE_DIR)
+            shutil.rmtree(S.SHARE_DIR)
+            S.espaco_livre()
+            self.assertEqual(disco.call_args.args, (os.path.dirname(S.SHARE_DIR),), "antes do primeiro backup, a share")
+
+    def test_dois_ao_mesmo_tempo_viram_um(self):
+        dentro, segue, escrever, feitos = threading.Event(), threading.Event(), S.write_zip, []
+
+        def devagar(f):
+            dentro.set()
+            segue.wait(10)
+            return escrever(f)
+        with mock.patch.object(S, "write_zip", side_effect=devagar):
+            ts = [threading.Thread(target=lambda: feitos.append(S.backup_sozinho())) for _ in range(2)]
+            ts[0].start()
+            self.assertTrue(dentro.wait(10))
+            ts[1].start()
+            segue.set()
+            for t in ts:
+                t.join(20)
+        self.assertEqual(len([x for x in feitos if x]), 1)
+        self.assertEqual(len(zips_na_share()), 1)
+
+    def test_um_erro_fica_no_registro_e_nao_para_o_laco(self):
+        for erro, nivel, diz in ((S.ApiError(500, S.SEM_SHARE), "WARNING", S.SEM_SHARE), (ValueError("ops"), "ERROR", "Backup sozinho")):
+            with mock.patch.object(S, "backup_sozinho", side_effect=erro), self.assertLogs("inventario", nivel) as reg:
+                S.backup_olhar()
+            self.assertIn(diz, reg.output[0])
+
+    def test_o_laco_olha_um_minuto_depois_de_abrir_e_de_hora_em_hora(self):
+        class Fim(Exception):
+            pass
+        sonos = []
+
+        def dormir(s):
+            sonos.append(s)
+            if len(sonos) == 3:
+                raise Fim
+        with mock.patch.object(S.time, "sleep", side_effect=dormir), mock.patch.object(S, "backup_olhar") as olhar, self.assertRaises(Fim):
+            S.backup_loop()
+        self.assertEqual((sonos, olhar.call_count), ([S.BACKUP_ESPERA, 3600, 3600], 2))
+        self.assertEqual(S.BACKUP_ESPERA, 60)
 
 
 if __name__ == "__main__":

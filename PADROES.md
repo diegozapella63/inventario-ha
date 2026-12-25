@@ -187,9 +187,14 @@ O Home Assistant instala direto da branch `main`: o que está lá é o que a cas
   apps"): os Gráficos, o Relatório ou as Rondas saem do Mais e ficam só na barra; no celular, o Mais tem tudo.
 - **Sobre**, o mesmo em todos (o `about.js`): o cartão da CorrerIA Code (o raio no quadrado inclinado, Correr**IA** Code,
   DESENVOLVIMENTO DE SOFTWARES e «Feito na correria, rodado pela IA.»), **Por que CorrerIA?**, **Os apps** (os 8, cada um
-  com o ícone, o nome, o que é e o link; o deste com «Este app · vX») e o GitHub, com as letras do mesmo tamanho. Os dois
-  cartões, o **Por que CorrerIA?** e o **Os apps**, fecham pelo título, com a seta, e o **Abrir tudo** fica no alto, como
-  nas outras telas (o dono: "cade o botão de retrair igual os outros 'sobres'?").
+  com o ícone, o nome, o que é e o link; o deste com «Este app · vX») e o GitHub, com as letras do mesmo tamanho. Os três
+  cartões, o **Novidades da versão**, o **Por que CorrerIA?** e o **Os apps**, fecham pelo título, com a seta, e o **Abrir
+  tudo** fica no alto, como nas outras telas (o dono: "cade o botão de retrair igual os outros 'sobres'?").
+- **Novidades da versão** (o dono, com as notas da versão dentro do app: "importante… isso vale para todos os apps?"): no
+  **Sobre**, logo abaixo do cartão da CorrerIA Code, o cartão com o megafone (`megaphone`) mostra o que o `CHANGELOG.md` diz
+  da versão que está rodando, com «Versão X» em cima. As cinco de antes ficam no fim do cartão, em **Versões anteriores**, uma
+  linha que dobra, fechada. O texto vem do `CHANGELOG.md` que vai na imagem (o `lib/novidades.js`, igual nos três em Node, e o
+  `novidades.py`, igual nos cinco em Python), nunca de uma cópia escrita na tela. Sem o arquivo, o cartão não aparece.
 - O Voltar do celular fecha o que abriu por último (a janela, a Conversa, o menu do clipe, a seleção, uma confirmação,
   o outro horário espiado) e nunca sai do app sem querer: cada coisa aberta ocupa uma entrada no histórico. Gravando
   (o Falar, o microfone da Conversa), o Voltar só para de gravar (o dono: "se eu clico em voltar enquanto está
@@ -276,7 +281,7 @@ do app vira aba (o CorrerIA tem também WhatsApp e MCP).
   o ícone ao lado do nome) e **Cor do app** («Vale para todos os aparelhos.»; a chave **Cor do dia**,
   «Muda a cor do app todo dia.», e as 12 etiquetas com o nome embaixo, **4 por linha**, a escolhida com o contorno e o ✓).
 
-**A aba Dados** (o dono: "essa sessão inteira de dados é um padrão"; o modelo é o do ResolvIA): seis cartões, nesta
+**A aba Dados** (o dono: "essa sessão inteira de dados é um padrão"; o modelo é o do ResolvIA): os cartões, nesta
 ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do título.
 - **Exportar** (`download`): uma linha por formato, com o ícone pequeno, o nome («Planilha (CSV)», «Dados completos
   (JSON)», «Tudo (ZIP)»), uma frase e o botão «Baixar CSV», «Baixar JSON» ou «Baixar ZIP», com contorno. Na linha Tudo, a
@@ -286,7 +291,14 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   <App>.»; lado a lado, o **Criar backup**, cheio na cor do app, e o **Ver backups**, com contorno (o dono: "o restaurar
   backup deve estar dentro de um botão de backups, igual o ver versões"), que abre a janela **Backups**: uma linha por
   backup (os últimos 10), a data «às» hora em negrito («28/11/2026 às 15:37»), embaixo o tamanho e o nome do arquivo, e
-  o **Restaurar** com contorno; sem nenhum, «Ainda não há backups».
+  o **Restaurar** com contorno; sem nenhum, «Ainda não há backups». Embaixo dos botões, a chave **Criar backup sozinho**
+  (`calendar-clock`), com «Um por semana. Ficam os 10 últimos.», ligada de início: o app olha ao abrir e de hora em hora, e
+  cria um quando não há nenhum dos últimos 7 dias. É o mesmo arquivo do **Criar backup**. Ele nunca enche o disco: com
+  menos de 2 GB livres na pasta share, espera, e embaixo dos botões aparece «O backup sozinho está parado: há menos de
+  2 GB livres no Home Assistant. Libere espaço.» (o `sem_espaco` da lista dos backups). O botão continua valendo.
+- **Apagados** (`rotate-ccw`), nos apps que guardam o que a pessoa apaga: «Os itens apagados ficam aqui por 30 dias.», com o
+  nome das coisas do app; o **Ver apagados**, com contorno, abre a janela com uma linha por item (o nome, de onde saiu e o
+  dia) e o **Trazer de volta**, que põe cada um no lugar, com as fotos, os anexos e o que era dele.
 - **Importar** (`upload`): o que o arquivo traz e o que acontece; o **Escolher arquivo**, com contorno.
 - **Versões anteriores** (`archive-restore`): «Uma cópia… a cada 10 minutos de uso e antes de importar, restaurar ou
   começar do zero. Ficam as 3 automáticas e as 3 de antes mais recentes.»: as automáticas nunca tiram a cópia de antes de
@@ -526,6 +538,11 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   com ele vazio: o aviso de sempre e a borda vermelha, o vermelho do Apagar (`aria-invalid="true"`, que sai assim que a
   pessoa escreve); no computador (`(hover: hover) and (pointer: fine)`), o foco vai para ele, já à vista; no celular,
   nunca o foco (abriria o teclado): só a borda vermelha e, se ele está fora da tela, a rolagem até ele.
+- **O Salvar sempre à vista** (o dono, com o do MemorIA: "Levar aos 7"): o pé da janela, com o **Salvar**, o **Adicionar** e
+  a lixeira, fica preso no fim dela, com o fundo da janela, e o que rola passa por trás. O vão até o último campo continua
+  18 px, e a linha em cima do pé só aparece enquanto há mais para baixo. O pé é o último da janela: nada embaixo dele, e o
+  aviso de baixo nunca cobre os botões. Com a tela mais baixa que 420 px (o teclado aberto), ele rola com o resto. O
+  `tests/pe.py`, igual nos 8, abre cada janela em 390, 320 e 1280 px e mede isso.
 - **Mudanças sem salvar** (o dono: "se eu altero algo e clico em fechar ou voltar, deve perguntar se quero mesmo descartar
   sem salvar ou salvar as alterações"): numa janela com **Salvar**, mudou algo e tocou no X, fora da janela ou no Voltar: a pergunta «Salvar as mudanças?», com **Descartar** (vermelho) e **Salvar**. Tocar fora da pergunta continua
   editando; o Voltar de novo, com a pergunta aberta, fecha a janela sem salvar (o dono: "O voltar deve fechar a tela");
@@ -534,16 +551,19 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **Mudar a ordem é arrastar e soltar** (o dono: "essa opção de subir e descer é muito ruim, nossos apps tem o padrão de
   arrastar e soltar para que eu possa rapidamente trocar as ordens, substituir em todos os apps"): toda lista que a pessoa
   ordena (os itens de uma lista, os cards do Agora, os cômodos, as fotos, as etapas de uma ronda, os quadros e o que vai
-  neles) tem a alça (`grip-vertical`) na linha; segurar a alça e arrastar leva a linha, os outros abrem espaço, e soltar
-  grava a ordem nova. Vale no dedo e no mouse (pelo ponteiro). Nunca botões de subir, descer ou levar para o alto. O
-  modelo é o dos itens de uma lista do ResolvIA (o `_dragStart`).
+  neles) tem a alça (`grip-vertical`) na linha; segurar a alça e arrastar leva a linha, os outros abrem espaço (o da altura
+  da linha levada), e soltar grava a ordem nova. Perto da borda, a tela ou a janela rola sozinha (o fim da janela é em cima dos
+  botões presos), para a última linha chegar ao alto num gesto só. O que não aparece agora (sem dado, outro filtro) guarda o
+  lugar. Vale no dedo e no mouse (pelo ponteiro). Nunca botões de subir, descer ou levar para o alto. O modelo é o dos itens de
+  uma lista do ResolvIA (o `_dragStart`) e, numa janela, o `_cardDragStart`.
 - **Ordem dos cartões** (o dono: "em todos os apps na parte de gráficos ter a opção de ordem dos cards"; "Tem que ficar na
   aba no botão lá debaixo"; "No resolvia também opção de inativar um card"; "E em todos os apps onde fizemos a ordem dos
-  cards também deve ter o botão voltar ao original, o mesmo do resolvia"): o Agora e os Gráficos têm o botão **Ordem dos
-  cartões** no fim da aba, nunca nas Configurações. Ele abre a janela com uma linha por cartão: o ícone, o nome, a alça
+  cards também deve ter o botão voltar ao original, o mesmo do resolvia"; "RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS
+  OS APPS"): o Agora, os Gráficos e o Relatório têm o botão **Ordem dos cartões** no fim da aba, nunca nas Configurações. No
+  Relatório ele muda os cartões de baixo do cabeçalho, e o PDF sai na mesma ordem e sem os escondidos. Ele abre a janela com uma linha por cartão: o ícone, o nome, a alça
   para arrastar e a chave **Mostrar**. Desligado, o cartão sai da aba e fica na janela, apagado. No fim da janela, sempre à
-  vista, **Voltar à ordem de sempre**: volta só a ordem e, na ordem de sempre, fica apagado. O Relatório e o PDF seguem a
-  ordem de sempre. O modelo é o do ResolvIA (o `_renderOrderSheet`).
+  vista, **Voltar à ordem de sempre**: volta só a ordem e, na ordem de sempre, fica apagado. Cada tela guarda a ordem dela,
+  para todos da casa. O modelo é o do ResolvIA (o `_renderOrderSheet`).
 - Escolhas curtas (categoria, cômodo, quem, onde, a cor) são botões direto na tela, não uma caixa de seleção.
 - **Escolhas em botões** (o dono, com o print do O placar fecha: "colocar os botões no modelo padrão, isso tem que estar no
   nosso padroes.md, esse jeito sem borda não fica bom"; à pergunta, "Em todo lugar"): toda escolha em botões (as dos
@@ -554,6 +574,9 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   toda (o `semcorte.js` faz isso em toda grade de escolhas, com qualquer número de colunas). As pessoas (Quem participa, Quem faz, Quem recebe) ficam duas por linha, na largura do campo (o dono: "o quem
   participa… não fica com os botões na largura grande da tela?"); no computador, numa linha só quando cabem (veja
   **Numa linha quando cabem**).
+- **Num filtro, tudo à vista** (o dono, com a caixa «Todas as listas marcadas»: "nao deveria ser assim a lsita, deveria
+  aparecer todas na tela, conforme padrão"): cada opção de um filtro é um botão na tela, com a cor ou o ícone dela, e o
+  **Todas** na frente. Nunca uma caixa fechada para abrir e procurar.
 - **O Outro em toda escolha de tempo** (o dono, com O placar fecha e o Avisar de novo se não tomar do CronologIA: "todos
   esses casos deve ter uma opção 'Outros' para que a pessoa tenha a libverdade total de indicar a cada quantos dias ela quer
   fazer/ quantas horas"; e com o período dos Gráficos: "filtros por data também precisam de um Outro"): toda escolha de

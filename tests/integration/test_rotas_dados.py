@@ -85,6 +85,22 @@ class DadosDaCasa(DadosCase):
         self.assertEqual(self.rev(), r0)
 
 
+class NovidadesDaVersao(DadosCase):
+    def test_a_que_esta_rodando_e_as_cinco_de_antes(self):
+        """1.223.0, Sobre › Novidades da versão: do CHANGELOG.md."""
+        d = self.app.ok("GET", "api/novidades")
+        self.assertEqual(list(d), ["versoes"])
+        self.assertEqual((len(d["versoes"]), d["versoes"][0]["versao"]), (6, self.app.ok("GET", "api/health")["version"]))
+        for v in d["versoes"]:
+            self.assertEqual(sorted(v), ["itens", "versao"])
+            self.assertTrue(v["itens"] and all(isinstance(x, str) and x.strip() for x in v["itens"]), v["versao"])
+
+    def test_a_imagem_leva_o_changelog(self):
+        """Na imagem, ao lado do server.py (sem ele, o cartão não aparece)."""
+        with open(os.path.join(ROOT, "Dockerfile"), encoding="utf-8") as f:
+            self.assertIn("COPY CHANGELOG.md /app/CHANGELOG.md", f.read())
+
+
 class Reiniciar(unittest.TestCase):
     """O app reinicia (atualização, Home Assistant reiniciando): tudo continua de onde parou."""
 
@@ -428,6 +444,38 @@ class Backups(DadosCase):
             with self.subTest(name=name):
                 self.erro("POST", "api/backups/restore", {"name": name}, 400, "Nome de backup inválido.")
         self.erro("POST", "api/backups/restore", {"name": "nao-existe.zip"}, 404, "Backup não encontrado na pasta share/inventario.")
+
+
+class CriarBackupSozinho(DadosCase):
+    """1.223.0: um por semana, sem ninguém pedir. Nos outros testes, o servidor só olha depois de um dia (INV_BACKUP_ESPERA)."""
+
+    def esperar(self, app):
+        fim = time.time() + 30
+        while time.time() < fim:
+            bs = app.ok("GET", "api/backups")["backups"]
+            if bs:
+                return [b["name"] for b in bs]
+            time.sleep(0.1)
+        self.fail("o backup não apareceu")
+
+    def test_ao_abrir_o_app_sai_o_da_semana(self):
+        app = self.fresh(env={"INV_BACKUP_ESPERA": "1"})
+        nomes = self.esperar(app)
+        self.assertEqual(len(nomes), 1)
+        self.assertRegex(nomes[0], r"^inventario-\d{4}-\d{2}-\d{2}-\d{4}\.zip$")
+        with zipfile.ZipFile(app.path("share", nomes[0])) as z:
+            self.assertEqual(len(json.loads(z.read("inventario.json"))["items"]), 38, "o mesmo do Criar backup")
+
+    def test_desligado_nao_sai_e_ligado_sai_na_hora(self):
+        app = self.fresh(env={"INV_BACKUP_ESPERA": "1"}, seed=False)  # a casa vazia não tem o que guardar
+        app.ok("PUT", "api/settings", {"backup_auto": False})
+        self.assertIs(app.data()["settings"]["backup_auto"], False)
+        app.ok("POST", "api/rooms", {"name": "Sala"})
+        time.sleep(1.5)
+        self.assertEqual(app.ok("GET", "api/backups")["backups"], [])
+        app.ok("PUT", "api/settings", {"backup_auto": True})
+        self.assertIs(app.data()["settings"]["backup_auto"], True)
+        self.assertEqual(len(self.esperar(app)), 1)
 
 
 class Importar(DadosCase):

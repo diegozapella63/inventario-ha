@@ -113,6 +113,16 @@ class Opcoes(Base):
         with mock.patch.object(S, "news_people", side_effect=OSError("fora do ar")):
             self.assertIn('"aviso_para"', self.chamar("opcoes"))
 
+    def test_o_backup_sozinho(self):
+        """1.223.0: a chave da aba Dados também pelo CorrerIA."""
+        self.assertIs(json.loads(self.chamar("opcoes"))["backup_sozinho"], True, "ligado de início")
+        self.assertIn("backup sozinho desligado", self.chamar("mudar_opcoes", {"backup_sozinho": False}))
+        self.assertIs(json.loads(self.chamar("opcoes"))["backup_sozinho"], False)
+        self.assertFalse(S.backup_auto())
+        with mock.patch.object(S, "backup_olhar"):
+            self.assertIn("backup sozinho ligado", self.chamar("mudar_opcoes", {"backup_sozinho": True}))
+        self.assertTrue(S.backup_auto())
+
     def test_backup(self):
         with mock.patch.object(S, "create_backup", return_value={"name": "inventario-2026.zip"}):
             self.assertEqual(self.chamar("fazer_backup"), "Backup salvo em share/inventario/inventario-2026.zip.")

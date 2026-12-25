@@ -1,9 +1,11 @@
 """Backups na pasta share (Mais › Configurações › Dados): Criar backup e Ver backups lado a lado (1.118.0); a lista na janela
 Backups (vários, do mais novo ao mais antigo, até 10, com data e tamanho, sem outros arquivos da pasta), restaurar um antigo (pergunta antes, guarda uma cópia do atual), criar um novo; e a pasta
-share indisponível (botão desligado, importar continua)."""
+share indisponível (botão desligado, importar continua). 1.223.0: o Criar backup deixa os 10 últimos feitos pelo app; a chave
+Criar backup sozinho e a frase de quando há menos de 2 GB livres."""
 import copy
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -156,6 +158,48 @@ async def body(r, p):
         names = z.namelist()
         inside = json.loads(z.read("inventario.json"))
     r.check(len(inside["items"]) == len(old["items"]) and {"inventario.csv", "LEIA-ME.txt"} <= set(names), "com o inventário de agora, a planilha e o LEIA-ME")
+    # 1.223.0: ficam os 10 últimos feitos pelo app (eram 13); o posto à mão e a cópia de antes de restaurar continuam
+    pasta = os.listdir(share)
+    dele = sorted(n for n in pasta if re.fullmatch(r"inventario-\d{4}-\d{2}-\d{2}-\d{4}(-\d+)?\.zip", n))
+    r.eq(dele, sorted([created] + [n for n, _ in made if n != LONG][:9]), "ficam os 10 últimos que o app criou")
+    r.check(LONG in pasta and any(n.startswith("antes-de-restaurar-") for n in pasta), "o .zip posto à mão e a cópia de antes de restaurar ficam")
+    await ctx.close()
+
+    # -- 1.223.0, Criar backup sozinho: a chave ligada de início, embaixo dos botões; vale para a casa toda
+    ctx, pg = await r.page(b, "cel", "light", accent="azul")
+    await pg.set_viewport_size({"width": 390, "height": 844})
+    sem = {"sem_espaco": False}
+
+    async def disco(route):
+        veio = await route.fetch()
+        await route.fulfill(json={**await veio.json(), **({"sem_espaco": True} if sem["sem_espaco"] else {})})
+    await pg.route("**/api/backups", disco)
+
+    async def frase():
+        await pg.wait_for_selector('#p-backup [data-act="backup-create"]')
+        await pg.wait_for_timeout(200)
+        return [" ".join(t.split()) for t in await pg.locator("#p-backup .help").all_text_contents()]
+    await r.open(pg, "#/config/dados", ".more-tabs")
+    linha = "document.querySelector('#p-backup .opts li')"
+    r.eq(await frase(), [], "com espaço, nada a dizer")
+    r.eq(await pg.evaluate(f"(l => [l.querySelector('b').textContent.trim(), l.querySelector('.ot > span').textContent.trim(), l.querySelector('input').checked, l.querySelector('input').getAttribute('role')])({linha})"),
+         ["Criar backup sozinho", "Um por semana. Ficam os 10 últimos.", True, "switch"], "a chave Criar backup sozinho, ligada de início, com a frase")
+    r.check(await pg.evaluate(f"(() => {{ const b = document.querySelector('#p-backup .sec-acao').getBoundingClientRect(), l = {linha}.getBoundingClientRect(), d = document.querySelector('#p-backup .opts li b').getBoundingClientRect().top - b.bottom; return d >= 16 && d <= 40 && Math.abs(b.width - l.width) < 2; }})()"),
+            "embaixo dos botões, com o espaço de sempre e na mesma largura")
+    sem["sem_espaco"] = True
+    await r.open(pg, "#/config", ".more-tabs")
+    await r.open(pg, "#/config/dados", ".more-tabs")
+    SEM_ESPACO = "O backup sozinho está parado: há menos de 2 GB livres no Home Assistant. Libere espaço."
+    r.eq(await frase(), [SEM_ESPACO], "com menos de 2 GB livres, a frase embaixo dos botões")
+    r.check(await pg.is_enabled('[data-act="backup-create"]'), "e o Criar backup continua valendo")
+    r.check(await pg.evaluate(OVERFLOW), "nada passa da largura")
+    await r.shot(pg, "sem-espaco")
+    await pg.uncheck('[data-input="bk-auto"]')
+    await pg.wait_for_function("() => !document.querySelector('#p-backup .help')", timeout=8000)
+    r.eq((await frase(), r.data()["settings"]["backup_auto"]), ([], False), "com a chave desligada, nada a dizer; e o servidor guarda")
+    await pg.check('[data-input="bk-auto"]')
+    await pg.wait_for_selector("#p-backup .help", timeout=8000)
+    r.eq((await frase(), r.data()["settings"]["backup_auto"]), ([SEM_ESPACO], True), "ligada de novo, a frase volta")
     await ctx.close()
 
     # -- celular estreito: o nome comprido quebra sem passar da tela

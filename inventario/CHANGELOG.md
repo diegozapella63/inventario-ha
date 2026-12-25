@@ -1,5 +1,21 @@
 # Mudanças
 
+## 1.223.0
+
+- **Consumíveis acabando**: no Agora, cada linha tem os botões da tela **Consumíveis**: a duração, o **Comprei hoje**, o **Substituir**, o carrinho, o coração e o lápis.
+- **Comprei hoje**: um toque na linha, no Agora ou em **Consumíveis**, e a duração conta de hoje. O **Desfazer** volta como estava.
+- **Falta**: no **Filtros** da tela **Itens**, os botões **Sem foto**, **Sem valor** e **Sem nota** mostram o que falta preencher. Pelo CorrerIA também.
+- **Ignorar o NCM inteiro**: na nota, toque em **Ignorar** e escolha só este produto ou todos do mesmo NCM, nesta nota e nas próximas.
+- **Ordem dos cartões no Relatório**: no fim do Relatório, mude a ordem dos cartões e esconda os que você não usa. O PDF sai igual à tela.
+- **Novidades da versão**: em **Mais › Sobre**, o que mudou nesta versão e nas cinco de antes.
+- **Criar backup sozinho**: vem ligado. Toda semana, um backup na pasta share. Com menos de 2 GB livres, ele espera. Para desligar, vá em **Mais › Configurações › Dados**.
+- **Backups na pasta share**: ficam os 10 últimos que o app criou. Antes, ficavam todos. As cópias de antes de restaurar e os arquivos que você pôs na pasta continuam.
+- **Salvar sempre à vista**: na **Nota fiscal** e na **Ordem dos cartões**, os botões também ficam presos no fim da janela e não somem ao rolar.
+- **Avisos**: com uma janela aberta, o aviso aparece no alto e não cobre os botões.
+- **Nomes compridos**: nas listas, o nome do item aparece inteiro.
+- **Mudar a ordem**: ao arrastar até a borda, a lista para no fim e não some mais.
+- **Celulares estreitos**: na **Duração**, o botão **+** não passa mais da borda.
+
 ## 1.222.3
 
 - **Aparência**: num celular bem estreito, os botões do **Tema** têm folga dos dois lados do nome.

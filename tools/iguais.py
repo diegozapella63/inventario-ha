@@ -37,6 +37,7 @@ GRUPOS = [
     ("a conferência dos padrões de tela (tools/estilo.py)", [f"{r}/tools/estilo.py" for r in REPOS]),
     ("a ação que monta e guarda a imagem do app (.github/workflows/publicar.yml)", [f"{r}/.github/workflows/publicar.yml" for r in REPOS]),
     ("a régua das telas (tests/regua.py)", [f"{r}/tests/regua.py" for r in REPOS]),
+    ("o teste do pé das janelas, o Salvar sempre à vista (tests/pe.py)", [f"{r}/tests/pe.py" for r in REPOS]),
     ("a conferência de que a imagem do app liga (.github/ligar.sh)", [f"{r}/.github/ligar.sh" for r in REPOS]),
     ("as caixas de seleção no visual do app", [
         "gerencia-ha/gerencia/app/www/selectsheet.js", "inventario-ha/inventario/app/web/selectsheet.js",
@@ -95,6 +96,11 @@ GRUPOS = [
     ("o «Vamos começar» da casa nova (a tela, Lit)", _src("comeco.js")),
     ("o arquivo dos dados que não abre e a gravação que falha (o servidor, Node)", _lib("dados-aviso.js")),
     ("perguntar de novo a outro app que não respondeu (Node)", _lib("de-novo.js")),
+    ("as novidades da versão no Sobre (Node)", _lib("novidades.js")),
+    ("o teste das novidades da versão (Node)", [f"{r}/tests/novidades.test.mjs" for r in LIT]),
+    ("as novidades da versão no Sobre (Python)", [
+        "gerencia-ha/gerencia/app/novidades.py", "inventario-ha/inventario/app/novidades.py", "economia-ha/economia/app/novidades.py",
+        "correria-ha/correria/app/novidades.py", "odisseia/odisseia/app/novidades.py"]),
     *[(f"o teste do arquivo dos dados que não abre ({t})", [f"{r}/tests/{t}.test.mjs" for r in LIT]) for t in ("dados-aviso", "dados-servidor")],
     ("a pergunta de salvar as mudanças ao fechar uma janela (Lit)", _src("guarda.js")),
     ("a Memória da IA, de todos os apps (Python)", ["correria-ha/correria/app/memoria_ia.py", "inventario-ha/inventario/app/memoria_ia.py",

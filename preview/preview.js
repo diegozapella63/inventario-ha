@@ -144,7 +144,8 @@
       const st = ST.settings;
       comodosComCor(d.rooms);
       return { ...clone(d), rev: ST.rev, version: "%%V%%", user: null, features: { ai: true, share: false },
-        settings: { ai_entity: st.ai_entity, ai_search: st.ai_search, ai_chat: st.ai_chat || "", voice_stt: st.voice_stt, ai: st.ai !== false, zones: st.zones === true, ha_sensors: st.ha_sensors === true, news: st.news !== false, news_every: st.news_every || 0, news_notify: st.news_notify || "", bens: st.bens !== false, itens: st.itens !== false, consumiveis: st.consumiveis === true, cons_comodo: st.cons_comodo === true, correria: st.correria === true, accent: st.accent ?? null, accent_daily: st.accent_daily ?? null, news_hora: st.news_hora || "10:00", news_aviso: st.news_aviso === true, news_para: st.news_para || [], news_apps: st.news_apps === true, anexos: st.anexos === true, graficos_ordem: st.graficos_ordem || [], graficos_ocultos: st.graficos_ocultos || [] }, correria_uso: null,
+        settings: { ai_entity: st.ai_entity, ai_search: st.ai_search, ai_chat: st.ai_chat || "", voice_stt: st.voice_stt, ai: st.ai !== false, zones: st.zones === true, ha_sensors: st.ha_sensors === true, news: st.news !== false, news_every: st.news_every || 0, news_notify: st.news_notify || "", bens: st.bens !== false, itens: st.itens !== false, consumiveis: st.consumiveis === true, cons_comodo: st.cons_comodo === true, correria: st.correria === true, accent: st.accent ?? null, accent_daily: st.accent_daily ?? null, news_hora: st.news_hora || "10:00", news_aviso: st.news_aviso === true, news_para: st.news_para || [], news_apps: st.news_apps === true, anexos: st.anexos === true, graficos_ordem: st.graficos_ordem || [], graficos_ocultos: st.graficos_ocultos || [],
+          ...Object.fromEntries(["agora_ordem", "agora_ocultos", "relatorio_ordem", "relatorio_ocultos"].map((k) => [k, st[k] || []])), backup_auto: st.backup_auto !== false }, correria_uso: null,
         notebook: { conectado: false, envios: {} }, // 1.180.0: sem o CorrerIA na prévia, o Mandar ao Gemini Notebook não aparece
         // 1.179.5: sem o GerencIA e o EconomIA na prévia, o porquê no lugar do que depende deles (como no servidor)
         motivos: { valor_hoje: "O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps.", receber: "O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps.",
@@ -152,6 +153,7 @@
           memoria: "O MemorIA não está compartilhando: ligue em MemorIA › Integrações › InventarIA › Equipamentos do InventarIA." } };
     }
     if (method === "GET" && path === "api/rev") return { rev: ST.rev, correria_uso: null };
+    if (method === "GET" && path === "api/novidades") return { versoes: "%%NOVIDADES%%" }; // 1.223.0: a lista, posta pelo build_preview.py
     if (method === "POST" && path === "api/items") {
       const restore = !!body._restore;
       const it = build(d, body, restore);
@@ -283,6 +285,9 @@
         }
         if ("cat" in ch) it.cat = ch.cat;
         if ("zone" in ch) it.zone = String(ch.zone || "").trim();
+        // o − e o + da linha (durMais) e o Desfazer deles e do Comprei hoje (dur e durAt), só num consumível
+        if (isCons(d, it.room) && ch.durMais && dur(it.dur)) it.dur = Math.min(3650, Math.max(1, dur(it.dur) + ch.durMais));
+        else if (isCons(d, it.room) && "dur" in ch) { if ("durAt" in ch) it.durAt = ch.durAt || ""; else if (dur(ch.dur) !== dur(it.dur)) it.durAt = t; it.dur = dur(ch.dur); }
         if ("usedIn" in ch) { if (usados(d, ch.usedIn).length) it.usedIn = usados(d, ch.usedIn); else delete it.usedIn; }
         if ("sale" in ch && !isCons(d, it.room)) { const s = vendaDe(ch.sale, it.sale); if (s) it.sale = s; else delete it.sale; }
         // 1.174.0: o Arquivar do Selecionar dos Consumíveis (false volta a usar)
@@ -307,6 +312,7 @@
         else if ("fipe" in body) { delete it.fipe; delete it.fipeYear; Object.assign(it, fipeDe(body.fipe) || {}); }
         if ("name" in body) { const n = String(body.name || "").trim(); if (!n) fail("Preencha o campo nome."); it.name = n; }
         if (isCons(d, it.room)) { it.cat = consCat(d, "cat" in body ? body.cat : it.cat); if ("dur" in body) { if (dur(body.dur) !== dur(it.dur)) it.durAt = now(); it.dur = dur(body.dur); }
+          if (body._comprado === true && dur(it.dur)) it.durAt = now(); // o Comprei hoje
           if ("usedIn" in body) { if (usados(d, body.usedIn).length) it.usedIn = usados(d, body.usedIn); else delete it.usedIn; } }
         else {
           it.cat = CATS.has("cat" in body ? body.cat : it.cat) ? ("cat" in body ? body.cat : it.cat) : "outros";

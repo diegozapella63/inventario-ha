@@ -1,7 +1,7 @@
 """1.187.0: Gráficos › Ordem dos cartões (o dono: «falei para você fazer a ordem dos cards igual do resolvia que fica direto na
 aba lá embaixo num botão ordem dos cards»; «No resolvia também opção de inativar um card»): a ordem e os escondidos ficam nos
 ajustes do servidor (graficos_ordem, graficos_ocultos), os mesmos no celular e no computador; a conta é a do graficos.py (o
-app.js espelha, conferido no e2e_ordem_cartoes)."""
+app.js espelha, conferido no e2e_ordem_cartoes). 1.223.0: também no Relatório, da tela e do PDF."""
 import unittest
 
 from _boot import UnitBase, server as S
@@ -78,6 +78,29 @@ class OrdemDoAgora(UnitBase):
         for ruim in (None, "comodos", 5, ["comodos"] * 51):
             self.assertApiError(400, S.aplicar_ajustes, {"agora_ordem": ruim})
             self.assertApiError(400, S.aplicar_ajustes, {"agora_ocultos": ruim})
+
+
+class OrdemDoRelatorio(UnitBase):
+    """1.223.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): relatorio_ordem e relatorio_ocultos, com as
+    mesmas contas; os números, cada gráfico, onde está o valor e cada lista."""
+
+    def test_os_cartoes_do_relatorio(self):
+        self.assertEqual(list(G.REL_CARTOES), ["kpis", "acaba", "garantias", "valiosos", "deprec", "valor", "comodos", "bens", "cons"])
+        self.assertEqual(G.graficos_a_mostrar({}, G.REL_CARTOES, "relatorio"), list(G.REL_CARTOES))
+        self.assertEqual(G.ORDENS, {"graficos": G.GRAF_CARTOES, "agora": G.AGORA_CARTOES, "relatorio": G.REL_CARTOES})
+
+    def test_a_ordem_e_os_escondidos_do_relatorio(self):
+        out = S.aplicar_ajustes({"relatorio_ordem": ["comodos", "x", "comodos", "kpis"], "relatorio_ocultos": ["bens", "time"]})
+        self.assertEqual((out["relatorio_ordem"], out["relatorio_ocultos"]), (["comodos", "kpis"], ["bens"]), "só os do Relatório, sem repetir")
+        self.assertEqual(G.graficos_a_mostrar(S.STORE.settings, G.REL_CARTOES, "relatorio"),
+                         ["comodos", "kpis", "acaba", "garantias", "valiosos", "deprec", "valor", "cons"])
+        self.assertFalse({"graficos_ordem", "graficos_ocultos", "agora_ordem", "agora_ocultos"} & set(S.STORE.settings), "as outras telas não mudam")
+        S.aplicar_ajustes({"graficos_ordem": ["valor"], "graficos_ocultos": ["kpis"]})
+        self.assertEqual(G.graficos_a_mostrar(S.STORE.settings, G.REL_CARTOES, "relatorio")[:2], ["comodos", "kpis"], "nem os Gráficos mexem no Relatório")
+        self.assertEqual(S.aplicar_ajustes({"relatorio_ordem": list(G.REL_CARTOES)})["relatorio_ordem"], [], "a ordem de sempre fica vazia")
+        for ruim in (None, "comodos", 5, ["comodos"] * 51):
+            self.assertApiError(400, S.aplicar_ajustes, {"relatorio_ordem": ruim})
+            self.assertApiError(400, S.aplicar_ajustes, {"relatorio_ocultos": ruim})
 
 
 class OrdemGuardadaAntes(unittest.TestCase):

@@ -603,6 +603,8 @@ function recusar(campo, win = window) {
     return close;
   }
   const fail = (e) => toast(e?.message || String(e), { error: true, ms: 7000 });
+  // 1.223.0: quem rola numa janela: o miolo ou, na tela baixa (o teclado aberto), a janela inteira, com o pé junto (o style.css)
+  const rolaDaJanela = (dlg) => { const d = $(".dlg", dlg); return d && /auto|scroll/.test(getComputedStyle(d).overflowY) ? d : $(".dlg-b", dlg); };
   function showToasts() {
     // Janelas abertas ficam numa camada acima da página; os avisos vão para dentro da janela de cima
     // para aparecer (e o botão "Desfazer" funcionar) mesmo com o editor aberto.
@@ -1438,13 +1440,23 @@ function recusar(campo, win = window) {
   let navCount = 0;
   const focusFree = () => { const a = document.activeElement; return !a || a === document.body || !!a.closest("#side, #tabbar"); };
   function refreshAll() { if (S.loaded) renderView(false); if (sheet) { const it = D.itemById.get(parseHash().id); if (it) showItemSheet(it); } }
+  // o foco do teclado, que a tela redesenhada perderia: o campo (com o cursor) e, 1.223.0, o botão de uma linha (o − e o + de um
+  // consumível redesenham a cada toque). Num cartão do Agora, a linha que saiu passa o foco à seguinte
   function captureFocus() {
     const a = document.activeElement;
-    if (!a || !a.dataset || !a.dataset.input || !$("#view").contains(a)) return null;
-    return { key: a.dataset.input, start: a.selectionStart, end: a.selectionEnd };
+    if (!a || !a.dataset || !$("#view").contains(a)) return null;
+    if (a.dataset.input) return { key: a.dataset.input, start: a.selectionStart, end: a.selectionEnd };
+    const li = a.closest(".ilist > li, .nlist > li"), sec = li && li.closest("section.sec[id]");
+    return li ? { act: a.dataset.act || "", id: a.dataset.id || "", sec: sec ? sec.id : "", n: [...li.parentElement.children].indexOf(li) } : null;
   }
   function restoreFocus(f) {
     if (!f) return;
+    if ("act" in f) {
+      const mesmo = f.act && f.id ? $(`#view [data-act="${f.act}"][data-id="${CSS.escape(f.id)}"]`) : null, lis = f.sec ? $$(`#${f.sec} li`) : [];
+      const li = lis[Math.min(f.n, lis.length - 1)], b = mesmo || (li && ((f.act && li.querySelector(`[data-act="${f.act}"]`)) || li.querySelector("button, a")));
+      if (b) b.focus({ preventScroll: true });
+      return;
+    }
     const el = $(`#view [data-input="${f.key}"]`);
     if (!el) return;
     el.focus({ preventScroll: true });
@@ -1471,6 +1483,7 @@ function recusar(campo, win = window) {
       box?.focus({ preventScroll: true });
     }
     if (base.name === "data") loadDataPanels();
+    if (base.name === "about") loadNovidadesVersao();
     if (base.name === "charts") { loadExtApis(); loadUsoGraf(); }  // 1.207.0: e o Uso da IA
     if (base.name === "news") loadPesq();
     if (base.name === "charts" || base.name === "report") drawArea();
@@ -1502,7 +1515,7 @@ function recusar(campo, win = window) {
     return d && d.getFullYear() === hoje.getFullYear() && d.getMonth() === hoje.getMonth() ? "mes" : "";
   };
   const ateCurto = (it) => (durAte(it).slice(6) === String(new Date().getFullYear()) ? durAte(it).slice(0, 5) : durAte(it)); // sem o ano, neste ano
-  function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false, editar = acoes, carrinho = false } = {}) {
+  function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false, editar = acoes } = {}) {
     const ph = it.photos && it.photos[0];
     const room = D.roomById.get(it.room);
     let where;
@@ -1545,11 +1558,10 @@ function recusar(campo, win = window) {
     // 1.172.0 (o dono, com o print das Rotinas do CronologIA: "adicionar lá no canto direito um botão para abrir a edição";
     // "mesma coisa na aba itens, na aba buscar, na aba bens, e consumíveis"): o lápis no fim da linha abre o Editar do item
     const lapis = editar ? bt("item-edit", "edit", `Editar ${it.name}`, " ia-edit so-ic") : "";
-    // 1.169.0: o carrinho diz se está na lista (e o toque tira); 1.215.0: sozinho na linha, no cartão Consumíveis acabando
+    // 1.169.0: o carrinho diz se está na lista (e o toque tira)
     const naL = NA_LISTA.has(it.id), cart = !cons || !S.economia ? "" : bt("linha-compra", "cart", naL ? "Tirar da lista de compras" : "Pôr na lista de compras", ` ia-compra so-ic${naL ? " na-lista" : ""}`)
       .replace("<button ", `<button aria-pressed="${naL}" `);
-    const poucos = (carrinho ? cart : "") + lapis;
-    if (!acoes) return poucos ? `<li class="ia-li"><a class="irow" href="${href}">${head}${iv}</a><div class="iacts">${poucos}</div></li>` : `<li><a class="irow" href="${href}">${head}${iv}</a></li>`;
+    if (!acoes) return lapis ? `<li class="ia-li"><a class="irow" href="${href}">${head}${iv}</a><div class="iacts">${lapis}</div></li>` : `<li><a class="irow" href="${href}">${head}${iv}</a></li>`;
     // os botões da linha, fora do link (o toque no nome continua abrindo a ficha): num consumível com duração, o Dura até e,
     // à direita dele, o − e o + de um dia, lado a lado (1.172.0, o dono: "deixa o - ao lado do + e o texto ao lado esquerdo do -");
     // num item da casa ou num bem, o Pôr à venda e, à venda, o Vendido, o Alterar venda e o Tirar da venda (no celular, os três
@@ -1564,7 +1576,8 @@ function recusar(campo, win = window) {
       // 1.174.2 (o dono: "o acabou em dd/mm deve ficar na mesma linha do nome em cima. e o '2 semnas' logo abaixo, mas deve
       // ficar na mesma linha do nome e do código"): o .iv-btn sai dos botões e fica ao lado do link, na grade da linha
       // (.dur-li): a data na linha do nome e o quanto dura na linha do código
-      return `<li class="ia-li dur-li"><a class="irow" href="${href}">${head}</a>${ivBtn}<div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}${lapis}</div></li>`;
+      // 1.223.0, IN-R02: o Comprei hoje, a duração contada de hoje outra vez, sem abrir a ficha
+      return `<li class="ia-li dur-li"><a class="irow" href="${href}">${head}</a>${ivBtn}<div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${bt("linha-comprei", "comprei", "Comprei hoje", " ia-comprei so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}${lapis}</div></li>`;
     }
     const acts = it.sale
       // 1.211.0 (o dono: "Deixar as opções embaixo, nada de três pontinhos"): sem o ⋯; no celular, os três embaixo do item
@@ -1734,13 +1747,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
      conta 1: o número é a soma das contagens dos títulos.
      Consumíveis acabando: os que já acabaram e os que acabam em até ACABA_LOGO dias, do que acabou há mais tempo ao que acaba
      depois (sem duração ou arquivado não entra). O que já está na lista de compras do EconomIA sai (o dono: «se ele acaba daqui 5
-     dias, mas já está na lista de compras do economia, pq ndai já não é uma 'pendencia' do inventaria»).
+     dias, mas já está na lista de compras do economia, pq ndai já não é uma 'pendencia' do inventaria»). 1.223.0, IN-R02: a
+     linha é a da tela Consumíveis, com os mesmos botões; enquanto a pessoa toca no − ou no +, ela fica onde estava.
      Pendentes de lançamento: as notas fiscais lidas e não lançadas, as da janela da Nota fiscal (o dono: «no agora também deve
      mostrar em vermelho e mostrar no agora as nfces pendentes de lançamento»); o toque abre a revisão daquela, o X dispensa.
      Novidades para ler: as que ninguém abriu ainda (o novas do servidor), uma linha por equipamento ou app, os recalls primeiro
      (o dono: «tem que mostrar no agora também as novidades pendentes de leitura lá das pesquisas por IA»). */
   const ACABA_LOGO = 5;
-  const acabamAte = (dias) => D.consItems.map((it) => [durDias(it), it]).filter(([n]) => n !== null && n <= dias)
+  const acabamAte = (dias) => D.consItems.map((it) => [durDias((durToques.get(it.id) || {}).antes || it), it]).filter(([n]) => n !== null && n <= dias)
     .sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, "pt-BR")).map((x) => x[1]);
   const acabando = () => acabamAte(ACABA_LOGO).filter((it) => !(S.economia && NA_LISTA.has(it.id)));
   const novasLer = () => (newsOn() ? (S.novas || []).filter((n) => (n.tipo === "app" ? (n.pc ? pcOn() : appsOn()) : D.itemById.has(n.id))) : []);
@@ -1755,7 +1769,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   function acabandoCard() {
     const its = acabando();
-    return acaoCard("cons", its.length, `<ul class="ilist">${its.map((it) => itemRow(it, { mode: "cons", carrinho: true })).join("")}</ul>`,
+    return acaoCard("cons", its.length, `<ul class="ilist">${its.map((it) => itemRow(it, { mode: "cons", acoes: true })).join("")}</ul>`,
       `<a class="aside" href="#/consumiveis">Ver todos</a>`);
   }
   const notaQtd = (p) => plural(p.qtd_itens, "item", "itens");
@@ -1800,11 +1814,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     for (const id of Object.keys(AGORA_ACAO)) {
       const novo = t.content.querySelector(`#home-${id}`), velho = $(`#home-${id}`);
       if (novo && velho) {
-        const foco = $$("li", velho).findIndex((li) => li.contains(document.activeElement));
+        const foco = captureFocus();
         velho.querySelector(".cnt").replaceWith(novo.querySelector(".cnt"));
         velho.querySelector("ul").replaceWith(novo.querySelector("ul"));
-        const lis = $$("li", velho);
-        if (foco >= 0) lis[Math.min(foco, lis.length - 1)].querySelector("button, a").focus({ preventScroll: true }); // o do teclado fica no cartão
+        if (foco && foco.sec === velho.id) restoreFocus(foco); // o do teclado fica no cartão
       } else if (velho) velho.remove();
       else if (novo) {
         let depois = novo.nextElementSibling;
@@ -1875,7 +1888,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const st = S.settings || {};
     AGORA_VISTOS = AGORA_CARTOES.filter(([id]) => C[id]);
     AGORA_VISTOS = ordemGraficos(st.agora_ordem, AGORA_IDS).map((id) => AGORA_VISTOS.find((x) => x[0] === id)).filter(Boolean);
-    const h = graficosAMostrar({ graficos_ordem: st.agora_ordem, graficos_ocultos: st.agora_ocultos }, AGORA_IDS).map((id) => C[id] || "").join("");
+    const h = graficosAMostrar(st, AGORA_IDS, "agora").map((id) => C[id] || "").join("");
     return (h || (AGORA_VISTOS.length ? `<p class="muted ordem-vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p>` : ""))
       + (AGORA_VISTOS.length ? `<button type="button" class="ordem-fim" data-act="agora-ordem">${ic("sliders-horizontal")}Ordem dos cartões</button>` : "");
   }
@@ -3104,19 +3117,36 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     clearTimeout(t.timer);
     durToques.set(it.id, t);
     refreshAll();
-    t.timer = setTimeout(async () => {
+    t.grava = async () => {
+      clearTimeout(t.timer);
       durToques.delete(it.id);
-      if (!t.soma) return;
+      if (!t.soma) { refreshAll(); return; }
       try {
         const res = await API.post("api/items/bulk", { items: [{ id: it.id, durMais: t.soma }] });
         setRev(res.rev); res.items.forEach(upsertItem); derive(); refreshAll();
         const x = res.items[0];
-        toast(`${x.name}: ${durText(x.dur)}, até ${ateCurto(x)}`, { action: "Desfazer", onAction: async () => {
-          try { const back = await API.post("api/items/bulk", { items: [t.antes] }); setRev(back.rev); back.items.forEach(upsertItem); derive(); refreshAll(); }
-          catch (er) { fail(er); }
-        } });
+        toast(`${x.name}: ${durText(x.dur)}, até ${ateCurto(x)}`, { action: "Desfazer", onAction: () => voltaDur(t.antes) });
       } catch (e) { fail(e); try { await loadData(); refreshAll(); } catch { /* fora do ar: o aviso já diz */ } } // a linha volta ao que está gravado
-    }, 900);
+    };
+    t.timer = setTimeout(t.grava, 900);
+  }
+  async function voltaDur(antes) {
+    try { const back = await API.post("api/items/bulk", { items: [antes] }); setRev(back.rev); back.items.forEach(upsertItem); derive(); refreshAll(); }
+    catch (e) { fail(e); }
+  }
+  // 1.223.0, IN-R02: o Comprei hoje da linha: a mesma duração, contada de hoje (o comprei do CorrerIA faz igual), com o Desfazer
+  const COMPREI = new Set(); // as que estão gravando: dois toques seguidos valem um (o botão desligado perderia o foco do teclado)
+  async function compreiHoje(it) {
+    if (COMPREI.has(it.id)) return;
+    COMPREI.add(it.id);
+    try {
+      const toque = durToques.get(it.id);
+      if (toque) await toque.grava(); // os dias que a pessoa acabou de pôr no − e no + valem antes
+      const x = D.itemById.get(it.id) || it, antes = { id: x.id, dur: durNum(x.dur), durAt: x.durAt || "" };
+      const res = await API.put(`api/items/${encodeURIComponent(x.id)}`, { _comprado: true });
+      setRev(res.rev); upsertItem(res.item); derive(); refreshAll();
+      toast(`Compra registrada: ${res.item.name}, até ${ateCurto(res.item)}`, { action: "Desfazer", onAction: () => voltaDur(antes) });
+    } catch (e) { fail(e); } finally { COMPREI.delete(it.id); }
   }
   // 1.140.0: Vendas › Selecionar › Alterar N itens: o Percentual sobre o valor (os PCTS e o Outro, como no Pôr à venda),
   // começando em Manter; o preço pedido de cada um sai do valor dele (o vl: o de hoje com o Valor de hoje ligado). Sem a
@@ -3383,7 +3413,24 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function filtrosDe(tipo) {
     const room = tipoCons(tipo) ? consComodoOn() : !tipoArea(tipo) && itensOn();
     const cats = tipo === "casa" ? catsCasa(...D.items.filter((i) => !isArea(i.room)).map((i) => i.cat)) : tipoCons(tipo) ? CCATS : [];
-    return { room, cats };
+    return { room, cats, falta: base.name === "itens" };
+  }
+  /* 1.223.0, IN-R03, o que falta preencher: o Falta dos Filtros da tela Itens. Pode marcar mais de um, e aparece quem tem
+     qualquer uma das faltas marcadas (o endereço guarda: falta=foto,nota). O app não guarda o que é cada anexo: a nota se
+     conhece pelo nome do arquivo, e um nome que não diz nada vale como nota (a mesma conta do tem_nota do ferramentas.py) */
+  const FALTA = [["foto", "Sem foto", "image"], ["valor", "Sem valor", "wallet"], ["nota", "Sem nota", "receipt"]];
+  const D_NOTA = "\\b(?:nota fiscal|cupom fiscal|nfc?-?e)\\b"; // nos detalhes: o que a leitura de uma nota escreve (e o que escrevia antes)
+  const COM_NOTA = new RegExp(D_NOTA), SEM_NOTA = new RegExp(`sem (?:a |o )?${D_NOTA}`, "g");
+  const E_NOTA = /\b(nota[a-z]*|nf[ce]{0,2}\d*|danfe\d*|cupo[mn]s?|recibos?|faturas?|comprovantes?|invoice)\b/;
+  const E_OUTRO = /\b(garantia|manual|manuais|certificado|seguro|apolice|etiqueta|contrato|escritura|laudo|guia)\b/;
+  const temNota = (it) => COM_NOTA.test(norm(it.details).replace(SEM_NOTA, ""))
+    || (it.anexos || []).filter(Boolean).map((x) => norm(x.nome).replace(/[^a-z0-9]+/g, " ")).some((n) => E_NOTA.test(n) || !E_OUTRO.test(n));
+  const FALTA_NO = { foto: (it) => !(it.photos || []).length, valor: (it) => !(+it.value > 0), nota: (it) => !temNota(it) };
+  const faltasDe = (q) => { const v = String(q.falta || "").split(","); return FALTA.filter(([k]) => v.includes(k)); };
+  function faltaGrupo(q) { // de marcar mais de um: sem a caixa do sfGrupo, que guarda uma escolha só
+    const on = faltasDe(q).map(([k]) => k);
+    return `<div class="field sf-grupo"><span class="lbl sf-t" id="sf-falta-l">${oti("alert")}Falta</span>
+      <div class="pick-grid sf-pick" role="group" aria-labelledby="sf-falta-l">${FALTA.map(([k, v, icone]) => `<button type="button" class="pk${on.includes(k) ? " on" : ""}" data-act="search-falta" data-v="${k}" aria-pressed="${on.includes(k)}">${ic(icone, "sm")}<span>${v}</span></button>`).join("")}</div></div>`;
   }
   const noComodo = (it, rid) => it.room === rid || (isCons(it.room) && usadoEm(it).some((r) => r.id === rid));
   // 1.108.0: Buscar › Agrupar por (o padrão dos Consumíveis, fora dos Filtros): Nenhum, Cômodo (os itens da casa pelo cômodo,
@@ -3419,7 +3466,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const ord = q.ord || (q.q ? "rel" : "val");
     const filtrosShut = altoFechado("busca-filtros");
     const TIPOS = itens ? [] : tipos(), tipo = tipoDaBusca(q), F = filtrosDe(tipo);
-    const n = (TIPOS.length ? 1 : 0) + (F.room ? 1 : 0) + (F.cats.length ? 1 : 0);  // 1.207.0: sem a Ordem (o Ordenar por)
+    const n = (TIPOS.length ? 1 : 0) + (F.room ? 1 : 0) + (F.cats.length ? 1 : 0) + (F.falta ? 1 : 0);  // 1.207.0: sem a Ordem (o Ordenar por)
     return `
     <section class="sbar">
       <div class="busca-linha">
@@ -3432,6 +3479,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ${TIPOS.length ? sfGrupo("search-tipo", "Tipo", TIPOS, tipo) : ""}
         ${F.room ? sfGrupo("search-room", "Cômodo", [["", "Todos os cômodos"], ...D.rooms.map((r) => [r.id, r.name])], q.room || "", "", "room") : ""}
         ${F.cats.length ? sfGrupo("search-cat", "Categoria", [["", "Todas as categorias"], ...F.cats], q.cat || "", "", true) : ""}
+        ${F.falta ? faltaGrupo(q) : ""}
       </div>` : ""}
       ${buscaAgrupar(q)}
       ${ordenarHtml(ord)}
@@ -3486,13 +3534,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     sfMarcar(grupo, b.dataset.sf);
     sel.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  /** 1.110.0 (PADROES.md): o Filtros fechado diz o que está escolhido (o tipo, o cômodo e a categoria; a ordem não). */
+  /** 1.110.0 (PADROES.md): o Filtros fechado diz o que está escolhido (o tipo, o cômodo, a categoria e o que falta; a ordem não). */
   function filtrosVal(q, TIPOS, tipo, F) {
     const v = [];
     // o tipo sempre (também o «Todos os tipos» do começo); o cômodo e a categoria quando escolhidos
     if (TIPOS.length) v.push((TIPOS.find(([k]) => k === tipo) || TIPOS[0])[1]);
     if (F.room && q.room) v.push((D.rooms.find((r) => r.id === q.room) || {}).name || "");
     if (F.cats.length && q.cat) v.push((F.cats.find(([k]) => k === q.cat) || [, ""])[1]);
+    if (F.falta) v.push(...faltasDe(q).map(([, nome]) => nome));
     const t = v.filter(Boolean);
     return `<span class="filtros-val"> · ${esc(t.length ? t.join(", ") : "Todos os itens")}</span>`;
   }
@@ -3509,6 +3558,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       list = tipoCons(tipo) ? list.filter((i) => (CCAT[i.cat] ? i.cat : "c-outros") === q.cat)
         : list.filter((i) => !isArea(i.room) && (CAT[i.cat] ? i.cat : "outros") === q.cat);
     }
+    const faltas = F.falta ? faltasDe(q) : [];
+    if (faltas.length) list = list.filter((i) => faltas.some(([k]) => FALTA_NO[k](i)));
     if (toks.length) list = list.filter((i) => matches(i, toks));
     const ord = q.ord || (toks.length ? "rel" : "val");
     const score = (it) => {
@@ -3560,7 +3611,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const { list, toks } = searchItems(q);
     const sum = list.reduce((s, i) => s + vl(i), 0);
     if (!list.length) {
-      const semFiltros = q.room || q.cat || (q.tipo && !itens) ? `<button type="button" class="btn" data-act="search-reset">${ic("sliders")}Limpar filtros</button>` : "";
+      const semFiltros = q.room || q.cat || (itens ? faltasDe(q).length : q.tipo) ? `<button type="button" class="btn" data-act="search-reset">${ic("sliders")}Limpar filtros</button>` : "";
       return q.q ? buscaNada("search-q", "", semFiltros) : `<div class="empty">${emptyMark()}<h2>Nenhum item com esses filtros</h2>${semFiltros ? `<div class="acts">${semFiltros}</div>` : ""}</div>`;
     }
     const shown = list; // 1.109.0 (o dono: "ódio mortal pelo mostrar mais 120… buscar tudo por padrão"): tudo, sem botão
@@ -3865,7 +3916,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // -- relatório: o padrão dos relatórios dos apps (o do ResolvIA e do GerencIA): o cabeçalho (a faixa na cor do app, o
   // ícone, o app, o título, a contagem e quando), os números, os gráficos da tela Gráficos, um cômodo depois do outro e, no
   // fim, a marca da CorrerIA Code (como no Mais > Sobre). Baixar PDF: o servidor faz o mesmo relatório como arquivo (o
-  // app do Home Assistant no Android não imprime a página).
+  // app do Home Assistant no Android não imprime a página). 1.223.0: os cartões na Ordem dos cartões, na tela e no PDF.
   const RAIO = "M13 2L3 14L12 14L11 22L21 10L12 10Z";
   const MARCA = `<footer class="marca"><span class="raio" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${RAIO}"/></svg></span><span><b class="nome">Correr<i>IA</i> Code</b><small>desenvolvimento de softwares</small></span></footer>`;
   function reportPdfHref(withPhotos, withItems = true, withCons = false) {
@@ -3894,7 +3945,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // os gráficos da tela Gráficos: os que levam a uma ação (1.181.0) e, no fim, «Onde está o valor» (1.182.0; aberto: o
     // relatório é para ler e imprimir, e o PDF sai igual)
     const graf = (id, icon, title, body) => `<section class="rep-g" id="rg-${id}"><h2>${secIc(icon)}${title}</h2>${body}</section>`;
-    const charts = graficosNovos().map((g) => graf(g.id, g.icon, g.title, leadSinal(g) + g.body));
+    const charts = Object.fromEntries(graficosNovos().map((g) => [g.id, graf(g.id, g.icon, g.title, leadSinal(g) + g.body)]));
     const partes = D.pat.length ? ondeValor(chartData(), "rg", false) : "";
     // 1.171.1 (o dono: "não faz o mostrar fotos ficar oculto no inventaria, faz ele só ficar somente leitura"): sem os itens e
     // sem os consumíveis, o Mostrar fotos fica à vista, com a escolha guardada, só de leitura (`leitura`: o porquê no title)
@@ -3910,6 +3961,52 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // 1.217.6 (o dono, com o print do Relatório: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do retrair"; "igual o gerencia"):
     // o que se mostra fica no Filtros, que fecha pelo título, e só o Baixar PDF fora
     const repShut = altoFechado("rep-filtros"), repVal = [withItems && "itens", withCons && "consumíveis", withPhotos && "fotos"].filter(Boolean).join(", ");
+    // cada cartão da Ordem dos cartões; um sem nada para mostrar não entra
+    const lista = (r) => {
+      const its = D.byRoom.get(r.id) || [];
+      if (!withItems || !its.length) return "";
+      const bens = r === D.bens, zc = zonesOn() && !bens;
+      return `<section class="rep-room${bens ? " rep-bens" : ""}"><h2><span class="mt">${esc(r.code)}</span>${esc(r.name)}</h2>
+          <p class="rs">${bens ? `${plural(its.length, "bem", "bens")} fora de casa` : plural(its.length, "item", "itens")}, ${money(D.roomTotals.get(r.id) || 0)}</p>
+          <table class="rtable rcols">${cols(zc)}<thead><tr>${cf ? thFoto : ""}<th>Código</th><th>Item</th>${zc ? "<th>Zona</th>" : ""}<th class="r">Qtd.</th><th class="r">Valor</th></tr></thead><tbody>
+          ${its.map((it) => `<tr>${cf ? tdFoto(it) : ""}${tdNome(it)}${zc ? `<td class="z">${esc(it.zone || "")}</td>` : ""}
+            <td class="r q${qtyClean(it.qty) === "1" ? " um" : ""}">${esc(qtyClean(it.qty))}</td><td class="r v">${money(vl(it))}</td></tr>`).join("")}
+          </tbody><tfoot><tr>${cf ? '<td class="t"></td>' : ""}<td colspan="${zc ? 4 : 3}">${bens ? "Total dos bens" : "Subtotal"}</td><td class="r">${money(D.roomTotals.get(r.id) || 0)}</td></tr></tfoot></table></section>`;
+    };
+    const listaCons = () => {
+      const cr = D.cons || { code: "CON", name: "Consumíveis" };
+      const its = D.consItems, cf = its.some(fotoDe);
+      return `<section class="rep-room rep-cons-sec"><h2><span class="mt">${esc(cr.code)}</span>${esc(cr.name)}</h2>
+          <p class="rs">${plural(its.length, "consumível", "consumíveis")}</p>
+          <table class="rtable"><thead><tr>${cf ? thFoto : ""}<th>Código</th><th>Consumível</th><th>Categoria</th><th class="r">Duração</th></tr></thead><tbody>
+          ${its.map((it) => `<tr>${cf ? tdFoto(it) : ""}${tdNome(it)}
+            <td class="z">${esc(CCAT[it.cat] || "Outros")}</td><td class="r v">${durNum(it.dur) ? `${esc(durText(it.dur))}${durAte(it) ? `<span class="d">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span>` : ""}` : "–"}</td></tr>`).join("")}
+          </tbody><tfoot><tr>${cf ? '<td class="t"></td>' : ""}<td colspan="3">Total dos consumíveis</td><td class="r">${plural(its.length, "consumível", "consumíveis")}</td></tr></tfoot></table></section>`;
+    };
+    const C = {
+      kpis: `<div class="kpis rtotal" style="${kpiN(moneyR(D.houseTotal), nb ? moneyR(D.bensTotal) : "")}">
+        ${kpiCard("wallet", nb ? "Na casa" : "Patrimônio", moneyR(D.houseTotal))}
+        ${kpiCard("package", "Itens", int(D.houseCount))}
+        ${kpiCard("rooms", "Cômodos", int(D.rooms.length))}
+        ${nb ? kpiCard("home", "Bens", moneyR(D.bensTotal)) : ""}
+        ${nc ? kpiCard("drop", "Consumíveis", int(D.consItems.length)) : ""}
+      </div>`,
+      ...charts,
+      valor: partes ? `<section class="rep-g rep-valor" id="rg-valor"><h2>${secIc("wallet")}Onde está o valor</h2><div class="valor-partes">${partes}</div></section>` : "",
+      comodos: D.rooms.map(lista).join(""), bens: nb ? lista(D.bens) : "", cons: withCons ? listaCons() : "",
+    };
+    const st = S.settings || {};
+    REL_VISTOS = ordemGraficos(st.relatorio_ordem, REL_IDS).filter((id) => C[id]).map((id) => REL_CARTOES.find((x) => x[0] === id));
+    // 1.191.0 (o dono: "no inventaria os cards tão sem bordas, igual os outros exemplos que te mandei"): os gráficos em cartões
+    // com borda, como no ResolvIA, os de uma linha com a altura do maior; sem o mosaico, que deixava cada um com a sua altura.
+    // Os seguidos na ordem ficam no mesmo quadro
+    let corpo = "", quadro = "";
+    const fecha = () => { if (quadro) corpo += `<div class="rep-graf">${quadro}</div>`; quadro = ""; };
+    for (const id of graficosAMostrar(st, REL_IDS, "relatorio").filter((x) => C[x])) {
+      if (charts[id]) quadro += C[id];
+      else { fecha(); corpo += C[id]; }
+    }
+    fecha();
     return `
     <div class="rep-tools no-print">
       <div class="alto-lista"><button type="button" class="filtros-h" id="rep-filtros-h" tabindex="-1" data-act="rep-filtros" aria-expanded="${!repShut}">${ic("sliders", "sm")}<span>Filtros${repShut ? `<span class="filtros-val"> · ${repVal ? `Com ${repVal}` : "Só os números e os gráficos"}</span>` : ""}</span>${ic("chev", "sm seta")}</button>
@@ -3923,40 +4020,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <article class="report">
       <header class="rcab">${APP_ICON}<div><div class="rapp"><span class="wm">Inventar<b>IA</b></span> · inventário da casa</div>
         <h2 class="rtit">Relatório</h2><p class="rmeta">${plural(D.houseCount, "item", "itens")} em ${plural(D.rooms.length, "cômodo", "cômodos")}${nc ? ` · ${plural(D.consItems.length, "consumível", "consumíveis")}` : ""}${deprecOn() ? " · valor de hoje" : ""} · ${when}</p></div></header>
-      <div class="kpis rtotal" style="${kpiN(moneyR(D.houseTotal), nb ? moneyR(D.bensTotal) : "")}">
-        ${kpiCard("wallet", nb ? "Na casa" : "Patrimônio", moneyR(D.houseTotal))}
-        ${kpiCard("package", "Itens", int(D.houseCount))}
-        ${kpiCard("rooms", "Cômodos", int(D.rooms.length))}
-        ${nb ? kpiCard("home", "Bens", moneyR(D.bensTotal)) : ""}
-        ${nc ? kpiCard("drop", "Consumíveis", int(D.consItems.length)) : ""}
-      </div>
-      ${/* 1.191.0 (o dono: "no inventaria os cards tão sem bordas, igual os outros exemplos que te mandei"): cartões com borda,
-           como no ResolvIA, os de uma linha com a altura do maior; sem o mosaico, que deixava cada um com a sua altura */ ""}
-      ${charts.length ? `<div class="rep-graf">${charts.join("")}</div>` : ""}
-      ${partes ? `<section class="rep-g rep-valor" id="rg-valor"><h2>${secIc("wallet")}Onde está o valor</h2><div class="valor-partes">${partes}</div></section>` : ""}
-      ${[...D.rooms, ...(nb ? [D.bens] : [])].filter((r) => withItems && (D.byRoom.get(r.id) || []).length).map((r) => {
-        const its = D.byRoom.get(r.id) || [];
-        const bens = r === D.bens, zc = zonesOn() && !bens;
-        return `<section class="rep-room${bens ? " rep-bens" : ""}"><h2><span class="mt">${esc(r.code)}</span>${esc(r.name)}</h2>
-          <p class="rs">${bens ? `${plural(its.length, "bem", "bens")} fora de casa` : plural(its.length, "item", "itens")}, ${money(D.roomTotals.get(r.id) || 0)}</p>
-          <table class="rtable rcols">${cols(zc)}<thead><tr>${cf ? thFoto : ""}<th>Código</th><th>Item</th>${zc ? "<th>Zona</th>" : ""}<th class="r">Qtd.</th><th class="r">Valor</th></tr></thead><tbody>
-          ${its.map((it) => `<tr>${cf ? tdFoto(it) : ""}${tdNome(it)}${zc ? `<td class="z">${esc(it.zone || "")}</td>` : ""}
-            <td class="r q${qtyClean(it.qty) === "1" ? " um" : ""}">${esc(qtyClean(it.qty))}</td><td class="r v">${money(vl(it))}</td></tr>`).join("")}
-          </tbody><tfoot><tr>${cf ? '<td class="t"></td>' : ""}<td colspan="${zc ? 4 : 3}">${bens ? "Total dos bens" : "Subtotal"}</td><td class="r">${money(D.roomTotals.get(r.id) || 0)}</td></tr></tfoot></table></section>`;
-      }).join("")}
-      ${withCons ? (() => {
-        const cr = D.cons || { code: "CON", name: "Consumíveis" };
-        const its = D.consItems, cf = its.some(fotoDe);
-        return `<section class="rep-room rep-cons-sec"><h2><span class="mt">${esc(cr.code)}</span>${esc(cr.name)}</h2>
-          <p class="rs">${plural(its.length, "consumível", "consumíveis")}</p>
-          <table class="rtable"><thead><tr>${cf ? thFoto : ""}<th>Código</th><th>Consumível</th><th>Categoria</th><th class="r">Duração</th></tr></thead><tbody>
-          ${its.map((it) => `<tr>${cf ? tdFoto(it) : ""}${tdNome(it)}
-            <td class="z">${esc(CCAT[it.cat] || "Outros")}</td><td class="r v">${durNum(it.dur) ? `${esc(durText(it.dur))}${durAte(it) ? `<span class="d">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span>` : ""}` : "–"}</td></tr>`).join("")}
-          </tbody><tfoot><tr>${cf ? '<td class="t"></td>' : ""}<td colspan="3">Total dos consumíveis</td><td class="r">${plural(its.length, "consumível", "consumíveis")}</td></tr></tfoot></table></section>`;
-      })() : ""}
+      ${corpo || (D.pat.length || nc ? `<p class="muted ordem-vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p>` : "")}
       ${D.pat.length || nc ? "" : `<p class="muted">Nenhum item cadastrado.</p>`}
       ${MARCA}
-    </article>`;
+    </article>
+    <button type="button" class="ordem-fim no-print" data-act="rel-ordem">${ic("sliders-horizontal")}Ordem dos cartões</button>`;
   }
 
   // -- cômodos (aba própria): lista para abrir cada cômodo. 1.139.0 (o dono, com o print de Mais › Cômodos: "campo de busca aqui";
@@ -4032,6 +4100,27 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   ];
   const wordmark = (n) => `<span class="ab-wm">${esc(n.slice(0, -2))}<span>${esc(n.slice(-2))}</span></span>`; // o "IA" na cor do app, sem quebrar o nome
   const outLink = (href, body, cls) => `<a class="${cls}" href="${href}" target="_blank" rel="noopener">${body}</a>`;
+  /* 1.223.0, Novidades da versão (o novidadesCard do CronologIA): o que o CHANGELOG.md diz da versão que está rodando e, numa linha
+     que dobra, das de antes. O servidor manda uma vez, ao abrir o Sobre; sem versões, sem cartão. */
+  let novVersoes = null, novPedido = false, novAntes = false;
+  // «**Nome**: o que mudou», com o nome em negrito; um ** sem par sai como veio
+  const rico = (t) => { const p = esc(t).split("**"); return p.length % 2 ? p.map((x, i) => (i % 2 ? `<b>${x}</b>` : x)).join("") : esc(t); };
+  function novidadesCard(versoes) {
+    const [esta, ...antes] = versoes || [];
+    const versao = (v) => `<h3 class="nov-v">Versão ${esc(v.versao)}</h3><ul class="nov-l">${v.itens.map((t) => `<li>${rico(t)}</li>`).join("")}</ul>`;
+    return !esta ? "" : `<section class="panel about-nov">
+      <h2>${secIc("megaphone")}Novidades da versão</h2>
+      ${versao(esta)}${antes.length ? `
+      <div class="nov-antes agrupar${novAntes ? "" : " fechado"}"><button type="button" class="agrupar-l" tabindex="-1" data-act="nov-antes" aria-expanded="${novAntes}">${ic("archive-restore", "sm")}<span>Versões anteriores</span>${ic("chev", "sm seta")}</button>
+        <div class="nov-velhas">${antes.map(versao).join("")}</div></div>` : ""}
+    </section>`;
+  }
+  function loadNovidadesVersao() {
+    if (novVersoes || novPedido) return;
+    novPedido = true;
+    API.get("api/novidades").then((r) => { novVersoes = r.versoes || []; if (base.name === "about") renderView(false); })
+      .catch(() => { /* fora do ar: sem o cartão, e pede de novo ao abrir */ }).finally(() => { novPedido = false; });
+  }
   function viewAbout() {
     return `<div class="mscreen about">
     <div class="dobrar-linha"><button type="button" class="dobrar-tudo" data-cabecas="section.panel > h2" data-escopo=".mscreen.about" data-min="1" hidden></button></div>
@@ -4041,6 +4130,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <p class="ab-what">desenvolvimento de softwares</p>
       <p class="ab-tag">Feito na correria, rodado pela IA.</p>
     </div>
+    ${novidadesCard(novVersoes)}
     <section class="panel about-why">
       <h2>${secIc("hourglass")}Por que CorrerIA?</h2>
       <p>Porque eu sou um programador sem tempo: vivo na correria. Então eu uso a IA para rodar tudo isso aqui. Ela escreve, testa e publica; eu dou as ideias e reclamo dos botões tortos.</p>
@@ -4331,6 +4421,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const AGORA_CARTOES = [["cons", "drop", "Consumíveis acabando"], ["notas", "receipt", "Pendentes de lançamento"], ["novas", "spark", "Novidades para ler"], ["comodos", "rooms", "Cômodos"], ["bens", "home", "Bens"], ["recentes", "clock", "Últimos cadastros"]];
   const AGORA_IDS = AGORA_CARTOES.map((x) => x[0]);
   let AGORA_VISTOS = [];
+  // 1.223.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): os do Relatório: os números, cada gráfico, o
+  // Onde está o valor e cada lista (o CARTOES do relatorio.py: o PDF segue a mesma ordem)
+  const REL_CARTOES = [["kpis", "gauge", "Resumo"], ["acaba", "hourglass", "O que acaba e quando"], ["garantias", "receipt", "Garantias vencendo"],
+    ["valiosos", "image", "Valiosos sem foto"], ["deprec", "clock", "Valor dos bens daqui a um ano"], ["valor", "wallet", "Onde está o valor"],
+    ["comodos", "rooms", "Itens por cômodo"], ["bens", "home", "Bens"], ["cons", "drop", "Consumíveis"]];
+  const REL_IDS = REL_CARTOES.map((x) => x[0]);
+  let REL_VISTOS = [];
   const GRAF_PAR = "acaba garantias valiosos".split(" "); // os que ficam dois a dois, em mosaico; os outros, na largura toda
   // os ids guardados que existem, sem repetir (um desconhecido sai)
   const cartoesGraf = (lista, todos = GRAF_IDS) => (Array.isArray(lista) ? lista.filter((id, i, a) => todos.includes(id) && a.indexOf(id) === i) : []);
@@ -4339,10 +4436,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const fica = cartoesGraf(salva, todos);
     return fica.concat(todos.filter((id) => !fica.includes(id)));
   }
-  // na ordem da casa, sem os escondidos (um novo entra ligado)
-  function graficosAMostrar(st, todos = GRAF_IDS) {
-    const oc = new Set(cartoesGraf(st && st.graficos_ocultos, todos));
-    return ordemGraficos(st && st.graficos_ordem, todos).filter((id) => !oc.has(id));
+  // na ordem da casa, sem os escondidos (um novo entra ligado); tela: graficos, agora ou relatorio
+  function graficosAMostrar(st, todos = GRAF_IDS, tela = "graficos") {
+    const oc = new Set(cartoesGraf(st && st[`${tela}_ocultos`], todos));
+    return ordemGraficos(st && st[`${tela}_ordem`], todos).filter((id) => !oc.has(id));
   }
   // o cartão solto no lugar de outro, na ordem inteira (os que a tela não tem agora ficam no lugar deles)
   function moverGrafico(ordem, id, para) {
@@ -4374,21 +4471,23 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       + `<button type="button" class="ordem-fim" data-act="graf-ordem">${ic("sliders-horizontal")}Ordem dos cartões</button>`;
   }
   /* A janela: a frase do ResolvIA, uma linha por cartão (o ícone, o nome, a alça e a chave Mostrar; o desligado fica apagado)
-     e, sempre no fim, o Voltar à ordem de sempre (na ordem de sempre, desativado), que volta só a ordem. Arrastar é o alca e o
-     arrastar dos cômodos (o evento arrastou, do grupo graf). */
+     e, no pé, sempre à vista (1.223.0), o Voltar à ordem de sempre (na ordem de sempre, desativado), que volta só a ordem.
+     Arrastar é o alca e o arrastar dos cômodos (o evento arrastou, do grupo graf). */
   let ordemPinta = null;
   // 1.193.0 (o dono: «no agora do inventaria e gerencia, colocar ordem dos cards, igual tem no cronologia, resolvia»): a mesma
-  // janela serve ao Agora (q = "agora"), com os cartões e os ajustes dele (agora_ordem, agora_ocultos)
+  // janela serve ao Agora (q = "agora"), com os cartões e os ajustes dele (agora_ordem, agora_ocultos); 1.223.0: e ao Relatório
   const ordCfg = (q) => (q === "agora"
     ? { ids: AGORA_IDS, vistos: AGORA_VISTOS, ordem: "agora_ordem", ocultos: "agora_ocultos", nota: "A ordem do Agora e quais cartões aparecem, para todos da casa." }
+    : q === "relatorio"
+    ? { ids: REL_IDS, vistos: REL_VISTOS, ordem: "relatorio_ordem", ocultos: "relatorio_ocultos", nota: "A ordem do Relatório e do PDF e quais cartões aparecem, para todos da casa." }
     : { ids: GRAF_IDS, vistos: GRAF_VISTOS, ordem: "graficos_ordem", ocultos: "graficos_ocultos", nota: "A ordem dos Gráficos e quais cartões aparecem, para todos da casa." });
   function abrirOrdemGraficos(q = "graficos") {
     const cfg = ordCfg(q);
     const entry = openDialog({
       cls: "modal narrow ordem-graf", label: "Ordem dos cartões", onClose: () => { ordemPinta = null; },
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("grip", "Ordem dos cartões")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b"><p class="muted ord-nota">${cfg.nota}</p><ol class="ord-lista" data-slot="ord"></ol>
-        <button type="button" class="btn ord-voltar" data-ord-voltar>${ic("rotate-ccw")}Voltar à ordem de sempre</button></div></div>`,
+        <div class="dlg-b"><p class="muted ord-nota">${cfg.nota}</p><ol class="ord-lista" data-slot="ord"></ol></div>
+        <div class="dlg-f"><button type="button" class="btn ord-voltar" data-ord-voltar>${ic("rotate-ccw")}Voltar à ordem de sempre</button></div></div>`,
     });
     const dlg = entry.dlg, lista = $('[data-slot="ord"]', dlg), voltar = $("[data-ord-voltar]", dlg);
     ordemPinta = (foco) => {
@@ -5940,6 +6039,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // 1.186.0 (os textos da família, o dono: «sim, pode seguir»): os mesmos do servidor (SEM_SHARE, NAO_E_BACKUP)
   const NO_API = "O app não consegue falar com o Home Assistant. Reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.";
   const SEM_SHARE = "O app não consegue gravar na pasta do Home Assistant onde ficam os backups. Confira se há espaço livre e reinicie o InventarIA em Configurações › Aplicativos do Home Assistant.";
+  const SEM_ESPACO = "O backup sozinho está parado: há menos de 2 GB livres no Home Assistant. Libere espaço."; // 1.223.0
   const NAO_E_BACKUP = "Este arquivo não é um backup do InventarIA. Escolha o arquivo de um Exportar ou de um backup.";
   function moreData() {
     const dono = administra(); // 1.217.0: o Importar, as Versões anteriores e o Começar do zero
@@ -5948,6 +6048,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <h2>${secIc("archive")}Backup na pasta share</h2>
       <p class="lead">Cópia completa, com fotos, em <span class="codepath">share/inventario</span>. Os backups do Home Assistant também incluem o InventarIA.</p>
       <div data-slot="backups"><p class="muted">Carregando backups…</p></div>
+      <ul class="opts"><li><div class="ot"><b id="bk-auto-h">${oti("calendar-clock")}Criar backup sozinho</b><span>Um por semana. Ficam os 10 últimos.</span></div><div class="oa">${switchHtml("bk-auto", S.settings.backup_auto !== false, "bk-auto-h")}</div></li></ul>
     </section>${dono ? `
     <section class="panel" id="p-import">
       <h2>${secIc("upload")}Importar</h2>
@@ -6406,6 +6507,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // controlar… ou pelo NCM ou pelo nome… (talvez nas configurações?)"): a lista do Nunca controlar; ao ler a nota, o que casa
   // vem desmarcado (o servidor confere: nfce.ignorado)
   const ehNcm = (r) => /^\d{2,8}$/.test(r), ehEan = (r) => /^\d{12,14}$/.test(r);  // 1.214.0: e o EAN
+  // 1.223.0: os 8 números do NCM aparecem com os pontos, como na nota (0705.19.00); guardado, só os números
+  const ncmTxt = (r) => String(r).replace(/^(\d{4})(\d\d)(\d\d)$/, "$1.$2.$3");
   function nfceIgnorarPanel() {
     const l = S.settings.nfce_ignorar || [];
     return `<section class="panel" id="p-nfce">
@@ -6413,8 +6516,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <p class="lead">O que você nunca vai controlar, como alface ou pão, vem desmarcado ao ler a nota. Escreva um pedaço do nome, o NCM ou o código de barras do produto.</p>
       <div class="nfce-ign-add"><input id="nfce-ign-in" class="input" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Nome, NCM ou código de barras" aria-label="Nome, NCM ou código de barras para nunca controlar">
         <button type="button" class="btn" data-act="nfce-ign-add">${ic("plus", "sm")}Adicionar</button></div>
-      ${l.length ? `<ul class="nfce-ign-l" aria-label="Nunca controlar">${l.map((r, i) => `<li><span class="nfce-ign-t">${ic(ehNcm(r) || ehEan(r) ? "receipt" : "tag", "sm")}<span>${esc(r)}${ehNcm(r) ? ' <small class="muted">NCM</small>' : ehEan(r) ? ' <small class="muted">código de barras</small>' : ""}</span></span>
-        <button type="button" class="btn ghost icon" data-act="nfce-ign-x" data-v="${i}" aria-label="${esc(`Tirar ${r}`)}" title="Tirar">${ic("close", "sm")}</button></li>`).join("")}</ul>` : '<p class="muted nfce-ign-vazio">Nada na lista.</p>'}
+      ${l.length ? `<ul class="nfce-ign-l" aria-label="Nunca controlar">${l.map((r, i) => `<li><span class="nfce-ign-t">${ic(ehNcm(r) || ehEan(r) ? "receipt" : "tag", "sm")}<span>${esc(ncmTxt(r))}${ehNcm(r) ? ' <small class="muted">NCM</small>' : ehEan(r) ? ' <small class="muted">código de barras</small>' : ""}</span></span>
+        <button type="button" class="btn ghost icon" data-act="nfce-ign-x" data-v="${i}" aria-label="${esc(`Tirar ${ncmTxt(r)}`)}" title="Tirar">${ic("close", "sm")}</button></li>`).join("")}</ul>` : '<p class="muted nfce-ign-vazio">Nada na lista.</p>'}
     </section>`;
   }
   async function nfceIgnorar(lista, msg) {
@@ -6430,9 +6533,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function nfceIgnorarAdd() {
     const i = $("#nfce-ign-in"), t = String((i && i.value) || "").replace(/\s+/g, " ").trim();
     if (!t) { if (i) i.focus(); return; }
-    const l = S.settings.nfce_ignorar || [];
-    if (l.some((r) => norm(r) === norm(t.replace(/[\s.]/g, "")) || norm(r) === norm(t))) { toast("Já está na lista."); return; }
-    nfceIgnorar([...l, t], `Adicionado: ${t}`);
+    const l = S.settings.nfce_ignorar || [], so = t.replace(/[\s.]/g, "");
+    if (l.some((r) => norm(r) === norm(so) || norm(r) === norm(t))) { toast("Já está na lista."); return; }
+    nfceIgnorar([...l, t], `Adicionado: ${/^\d+$/.test(so) ? ncmTxt(so) : t}`);
   }
   // Atalho no celular (igual em todos os apps da família): o caminho do app no Home Assistant, para um ícone na tela inicial
   // que abre o app direto (Atalho fixado do app do Home Assistant no Android). Fora do Home Assistant, não aparece.
@@ -6621,7 +6724,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         const dono = administra();
         bslot.innerHTML = `<div class="sec-acao${dono ? " dois" : ""}"><button class="btn primary" data-act="backup-create"${b.available === false || S.naoAbriu ? " disabled" : ""}>${ic("archive")}Criar backup</button>${dono ? `
           <button class="btn" data-act="backups">${ic("archive-restore")}Ver backups</button>` : ""}</div>
-          ${b.available === false ? `<p class="help">${esc(SEM_SHARE)}</p>` : ""}`;
+          ${b.available === false ? `<p class="help">${esc(SEM_SHARE)}</p>` : b.sem_espaco && S.settings.backup_auto !== false ? `<p class="help">${esc(SEM_ESPACO)}</p>` : ""}`;
       }
     } catch (e) { bslot.innerHTML = naoVeio(e); }
     if (aslot) { const st = await aiStatus(true); if (document.contains(aslot)) { renderAiPanel(aslot, st); paintVoiceLead(); } }
@@ -7881,11 +7984,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const html = itemSheetHtml(it);
     if (sheet) {
       // 1.178.0: o mesmo item desenhado de novo (o Amei, o Arquivar) fica onde estava, e não volta para o alto
-      const corpo = sheet.itemId === it.id && sheet.dlg.querySelector(".dlg-b"), y = corpo ? corpo.scrollTop : 0;
+      const corpo = sheet.itemId === it.id && rolaDaJanela(sheet.dlg), y = corpo ? corpo.scrollTop : 0;
       const box = sheet.dlg.querySelector("#toasts");
       sheet.dlg.innerHTML = html;
       if (box) sheet.dlg.append(box);
-      if (y) { const c = sheet.dlg.querySelector(".dlg-b"); if (c) c.scrollTop = y; }
+      if (y) { const c = rolaDaJanela(sheet.dlg); if (c) c.scrollTop = y; }
       sheet.dlg.setAttribute("aria-label", it.name); sheet.itemId = it.id; sheet.closing = false;
     } else {
       sheet = openDialog({ cls: "sheet", html, routed: true, label: it.name });
@@ -9044,7 +9147,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         if (again) {
           Object.assign(F, { name: "", details: "", qty: "1", value: "", flag: "", warranty: "", fipe: "", brand: "", model: "", photos: [], photoSrc: {}, source: "manual", hint: "", dirty: false });
           fill(); renderPhotos();
-          const corpo = $(".dlg-b", dlg); if (corpo) corpo.scrollTop = 0;
+          const corpo = rolaDaJanela(dlg); if (corpo) corpo.scrollTop = 0;
           form.name.focus();
           janelaAdicionou(res.item.name, res.item.id);
           toast("Adicionado. Pode adicionar o próximo.");
@@ -9325,6 +9428,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (r) f.push(r.name);
       const c = F.cats.find(([k]) => k === q.cat);
       if (c) f.push(c[1]);
+      if (F.falta) f.push(...faltasDe(q).map((x) => x[1]));
       if (f.filter(Boolean).length) sc.filtros = f.filter(Boolean).join(" · ");
     }
     else if (base.name === "data") sc.tab = moreTab(base.tab);
@@ -10220,26 +10324,27 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (de < 0 || linhas.length < 2) return;
     ev.preventDefault();
     const sc = rolante(linha), doc = sc === (document.scrollingElement || document.documentElement), sc0 = sc.scrollTop;
-    const rects = linhas.map((r) => r.getBoundingClientRect()), meios = rects.map((r) => r.top + r.height / 2 + sc0);
+    const rects = linhas.map((r) => r.getBoundingClientRect()), meios = rects.map((r) => r.top + r.height / 2 + sc0), cima = Math.min(...rects.map((r) => r.top)) - rects[de].top, baixo = Math.max(...rects.map((r) => r.bottom)) - rects[de].bottom;
+    const passo = de + 1 < rects.length ? rects[de + 1].top - rects[de].top : rects[de].bottom - rects[de - 1].bottom; // o lugar da linha levada, que os outros abrem
     const st = { y: ev.clientY, ly: ev.clientY, alvo: de, raf: 0 };
     try { grip.setPointerCapture(ev.pointerId); } catch { /* sem captura */ }
     linha.classList.add("arrastando");
     linhas.forEach((r, i) => i !== de && r.classList.add("abrindo"));
     const pos = () => {
       const d = st.ly - st.y + (sc.scrollTop - sc0);
-      linha.style.transform = `translateY(${d}px)`;
+      linha.style.transform = `translateY(${Math.max(cima, Math.min(baixo, d))}px)`; // 1.223.0: não passa das pontas da lista: na borda, a janela crescia com ela e rolava sem parar
       let t = 0;
       for (let i = 0; i < linhas.length; i++) if (i !== de && meios[i] < meios[de] + d) t += 1;
       st.alvo = t;
       linhas.forEach((r, i) => {
         if (i === de) return;
         const vai = de < t && i > de && i <= t ? -1 : t < de && i >= t && i < de ? 1 : 0;
-        r.style.transform = vai ? `translateY(${rects[i + vai].top - rects[i].top}px)` : "";
+        r.style.transform = vai ? `translateY(${vai * passo}px)` : "";
       });
     };
-    const rolar = () => { // perto da borda de cima ou de baixo, a tela (ou a janela) rola sozinha
-      const box = doc ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect(), borda = 70;
-      const dy = st.ly < box.top + borda ? -Math.ceil((box.top + borda - st.ly) / 6) : st.ly > box.bottom - borda ? Math.ceil((st.ly - (box.bottom - borda)) / 6) : 0;
+    const rolar = () => { // perto da borda de cima ou de baixo, a tela (ou a janela) rola sozinha; 1.223.0: só para o lado em que a linha foi (pegar a que já está na borda não rola nada)
+      const box = doc ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect(), alto = box.top + 70, fundo = box.bottom - 70;
+      const dy = st.ly < Math.min(st.y, alto) ? -Math.ceil((alto - st.ly) / 6) : st.ly > Math.max(st.y, fundo) ? Math.ceil((st.ly - fundo) / 6) : 0;
       if (dy) { sc.scrollTop += dy; pos(); }
       st.raf = requestAnimationFrame(rolar);
     };
@@ -10645,8 +10750,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "add-menu": openAddMenu(); break;
       case "graf-ordem": abrirOrdemGraficos(); break; // 1.187.0: Gráficos › Ordem dos cartões
       case "nfce-ign-add": nfceIgnorarAdd(); break; // 1.212.0: Nota fiscal › Nunca controlar
-      case "nfce-ign-x": { const l = (S.settings.nfce_ignorar || []).slice(), r = l.splice(Number(b.dataset.v), 1)[0]; if (r != null) nfceIgnorar(l, `Tirado: ${r}`); break; }
+      case "nfce-ign-x": { const l = (S.settings.nfce_ignorar || []).slice(), r = l.splice(Number(b.dataset.v), 1)[0]; if (r != null) nfceIgnorar(l, `Tirado: ${ncmTxt(r)}`); break; }
       case "agora-ordem": abrirOrdemGraficos("agora"); break; // 1.193.0: Agora › Ordem dos cartões
+      case "rel-ordem": abrirOrdemGraficos("relatorio"); break; // 1.223.0: Relatório › Ordem dos cartões
       case "mem-add": memoriaAcao({ acao: "nova", texto: ($("#mem-texto") || {}).value || "" }, "A IA vai lembrar"); break;
       case "mem-del": memoriaAcao({ acao: "apagar", id: b.dataset.mid }, "Apagado da memória"); break;
       case "item-new": openEditor({ room: b.dataset.room || (base.name === "room" ? base.id : base.name === "bens" ? bensId() : base.name === "cons" ? consId() : null) }); break;
@@ -10737,6 +10843,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-move": if (item) moveItem(item); break;
       case "item-substituir": if (item) openSubstituir(item); break; // 1.157.0
       case "linha-compra": if (item) linhaCompra(item, b); break; // 1.167.0
+      case "linha-comprei": if (item) compreiHoje(item); break; // 1.223.0
       case "item-arquivar": if (item) arquivarItem(item, true); break;
       case "item-reativar": if (item) arquivarItem(item, false); break;
       case "sheet-close": if (sheet) requestClose(sheet); break;
@@ -10803,9 +10910,16 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         break;
       }
       case "agrupar-dobra": dobraAlto(b.dataset.k); renderView(false); break;
+      case "nov-antes": novAntes = !novAntes; b.parentElement.classList.toggle("fechado", !novAntes); b.setAttribute("aria-expanded", String(novAntes)); break;
       case "busca-agrupar": LS.set("busca-agrupar", b.dataset.v); renderView(false); break;
       case "busca-ordem": updateSearch({ ord: b.dataset.v }); break; // 1.207.0: o Ordenar por
       case "comodo-agrupar": LS.set("comodo-agrupar", b.dataset.v); renderView(false); break;
+      case "search-falta": { // 1.223.0, IN-R03: marca e desmarca uma falta (o updateSearch só redesenha os resultados)
+        const on = !b.classList.contains("on"), ks = faltasDe(base.q).map(([k]) => k).filter((k) => k !== b.dataset.v);
+        b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+        updateSearch({ falta: [...ks, ...(on ? [b.dataset.v] : [])].join(",") });
+        break;
+      }
       case "search-reset": base.q = { q: base.q.q || "", ...(base.name === "itens" ? { tipo: "casa" } : {}) }; renderView(false); try { history.replaceState(history.state, "", hashOf(base)); } catch { /* ok */ } break;
       case "sel-start": selStart(); break;
       case "sel-end": selEnd(); break;
@@ -11011,8 +11125,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (t.checked && !newsPara().length && me) patch.news_para = [me.id];
       saveNews(patch, t.checked ? "Aviso no celular ligado" : "Aviso no celular desligado");
     }
-    else if (k === "ai-on" || k === "zones-on" || k === "sensors-on" || k === "news-on" || k === "bens-on" || k === "itens-on" || k === "cons-on" || k === "consc-on" || k === "correria-on" || k === "deprec-on" || k === "gar-on" || k === "memoria-on" || k === "anx-on") {
-      const key = { "ai-on": "ai", "zones-on": "zones", "news-on": "news", "bens-on": "bens", "itens-on": "itens", "cons-on": "consumiveis", "consc-on": "cons_comodo", "correria-on": "correria", "deprec-on": "deprec", "gar-on": "garantia", "memoria-on": "memoria", "anx-on": "anexos" }[k] || "ha_sensors", on = t.checked;
+    else if (k === "ai-on" || k === "zones-on" || k === "sensors-on" || k === "news-on" || k === "bens-on" || k === "itens-on" || k === "cons-on" || k === "consc-on" || k === "correria-on" || k === "deprec-on" || k === "gar-on" || k === "memoria-on" || k === "anx-on" || k === "bk-auto") {
+      const key = { "ai-on": "ai", "zones-on": "zones", "news-on": "news", "bens-on": "bens", "itens-on": "itens", "cons-on": "consumiveis", "consc-on": "cons_comodo", "correria-on": "correria", "deprec-on": "deprec", "gar-on": "garantia", "memoria-on": "memoria", "anx-on": "anexos", "bk-auto": "backup_auto" }[k] || "ha_sensors", on = t.checked;
       t.disabled = true;
       try {
         await API.put("api/settings", { [key]: on });
@@ -11035,6 +11149,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           : key === "garantia" ? (on ? "Garantia ligada" : "Garantia desligada")
           : key === "memoria" ? (on ? "Anotações na ficha ligadas" : "Anotações na ficha desligadas")
           : key === "anexos" ? (on ? "Anexos ligados" : "Anexos desligados")
+          : key === "backup_auto" ? (on ? "Backup sozinho ligado" : "Backup sozinho desligado")
           : on ? "Zonas ligadas" : "Zonas desligadas");
       } catch (er) { t.checked = !on; fail(er); }
       finally { t.disabled = false; }
@@ -11254,12 +11369,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       // que o openDialog conta, e a janela fica com a mesma largura em todos os passos
       cls: "modal nfce-modal larga", label: "Nota fiscal",
       html: `<div class="dlg"><div class="dlg-h"><button type="button" class="btn ghost icon nfce-voltar-h" data-nfce="voltar-passo" aria-label="Voltar" title="Voltar" hidden>${ic("back")}</button><h2>${dlgT("receipt", "Nota fiscal")}</h2><button type="button" class="btn ghost icon" data-nfce="fechar" tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
-        <div class="dlg-b nfce-corpo"></div></div>`,
+        <div class="dlg-b nfce-corpo"></div><div class="dlg-f nfce-pe"></div></div>`,
       onClose: () => { pararQr(); pararChrome(); notasJanela = null; },
       over: () => st.passo !== "inicio",
       backOver: () => voltarPasso(),
     });
     const corpo = $(".nfce-corpo", entry.dlg);
+    const pe = $(".nfce-pe", entry.dlg); // 1.223.0: os botões da revisão, do gasto e do fim, sempre à vista no fim da janela
     const btVoltarH = $(".nfce-voltar-h", entry.dlg);
 
     const parseValorGer = (txt) => {
@@ -11434,14 +11550,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     };
     // o nome mudou: a linha diz na hora se a casa já tem, sem redesenhar (o cursor fica no campo)
     const conferirTem = (idx) => {
-      const li = $(`[data-nfce-li="${idx}"]`, corpo), it = st.itens[idx], c = $(".nfce-tem", li), pe = $('.nfce-pe [data-nfce="salvar"] span', corpo);
+      const li = $(`[data-nfce-li="${idx}"]`, corpo), it = st.itens[idx], c = $(".nfce-tem", li), add = $('[data-nfce="salvar"] span', pe);
       if (c) {
         const tem = temDe(it), dur = $(".nfce-dur", li);
         c.hidden = !tem; $("span", c).textContent = temTxt(it, tem);
         dur.hidden = !!durNum((renovaDe(it) || {}).dur);
         if (dur.hidden && st.durAberto === idx) { st.durAberto = -1; const o = $(".nfce-dur-ops", li); if (o) o.remove(); }
       }
-      if (pe) pe.textContent = textoAdicionar();
+      if (add) add.textContent = textoAdicionar();
     };
     const aplicarNota = (nota, infoExtra = "") => {
       st.nota = nota;
@@ -11459,6 +11575,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         destino: !consOn() ? "item" : !itensOn() ? "consumivel" : (it.destino === "item" && !naCasa(it) ? "item" : "consumivel"),
       }));
       st.soGasto = !!nota.falta_gasto;
+      st.durAberto = st.ignOps = -1;  // as escolhas abertas eram de uma linha da outra nota
       st.passo = st.soGasto ? "financeiro" : "revisar"; st.erro = ""; st.ocupado = "";
       st.info = st.soGasto || ja ? "" : infoExtra || (nota.ean_achados ? `${nota.ean_achados} ${nota.ean_achados === 1 ? "produto identificado" : "produtos identificados"} pelo código de barras.` : "");
       iniciarGerForm();
@@ -11533,7 +11650,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const durErrada = () => {
       const idx = st.itens.findIndex((i) => i.ok && i.nome.trim() && i.destino === "consumivel" && !i.ignorado && i.durOutro && String(i.durN || "") && !i.dur);
       if (idx < 0) return false;
-      st.durAberto = idx; pintar();
+      st.durAberto = idx; st.ignOps = -1; pintar();
       const c = $(`[data-nfce-durn="${idx}"]`, corpo);
       $(".err", c.closest(".sub-box")).hidden = false;
       recusar(c);
@@ -11647,36 +11764,45 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
       return "";
     }
+    // 1.223.0 (o dono: "dai posso querer direto da tela NFCe tirar a NCM inteira (ignorar)"): com o NCM (8 números; só zeros ou só
+    // noves é a loja que não tem), o Ignorar pergunta: só este produto ou todo o NCM. O ignorado por um NCM diz qual, na linha dele
+    const ncmDe = (it) => { const n = String(it.ncm || "").replace(/\D/g, ""); return /^\d{8}$/.test(n) && !/^(0+|9+)$/.test(n) ? n : ""; };
+    const regraNcm = (it) => (it.ignorado ? regraNf(it, (S.settings.nfce_ignorar || []).filter(ehNcm)) || (ehNcm(it.ignorado) ? it.ignorado : "") : "");
+    const doNcm = (r) => st.itens.filter((i) => regraNf(i, [r])).length;
+    const ncmQtd = (r, n) => `NCM ${ncmTxt(r)} · ${plural(n, "item", "itens")}`;
     async function gravarIgnorar(lista) {
       const out = await API.put("api/settings", { nfce_ignorar: lista });
       S.settings.nfce_ignorar = (out && out.nfce_ignorar) || lista;
       const regras = S.settings.nfce_ignorar;
       st.itens.forEach((i) => { const r = regraNf(i, regras); if (r && !i.ignorado) i.ok = false; else if (!r && i.ignorado) i.ok = true; i.ignorado = r; });
     }
-    async function nfceIgnorarItem(idx) {
+    async function nfceIgnorarItem(idx, ncm = "") {
       const it = st.itens[idx];
       if (!it || it.ignorado) return;
-      const ean = String(it.ean || "").replace(/\D/g, ""), regra = /^\d{12,14}$/.test(ean) ? ean : it.nome.replace(/\s+/g, " ").trim().slice(0, 60);
+      const ean = String(it.ean || "").replace(/\D/g, ""), regra = ncm || (/^\d{12,14}$/.test(ean) ? ean : it.nome.replace(/\s+/g, " ").trim().slice(0, 60));
       if (!regra) return;
       const l = S.settings.nfce_ignorar || [];
-      // a linha de baixo fica onde estava (a ignorada vai para o fim, fechada)
-      const viz = st.itens.map((x, i) => i).filter((i) => i !== idx && !st.itens[i].ignorado), prox = viz.find((i) => i > idx) ?? viz.reverse().find((i) => i < idx);
+      // a linha de baixo fica onde estava (a ignorada vai para o fim, fechada; com ela, as outras que a regra pega)
+      const viz = st.itens.map((x, i) => i).filter((i) => i !== idx && !st.itens[i].ignorado && !regraNf(st.itens[i], [regra])), prox = viz.find((i) => i > idx) ?? viz.reverse().find((i) => i < idx);
       try {
         await gravarIgnorar(l.some((r) => norm(r) === norm(regra)) ? l : [...l, regra]);
         if (!it.ignorado) { it.ignorado = regra; it.ok = false; }
       } catch (er) { toast(er.message || "Não consegui gravar."); return; }
+      st.ignOps = -1;
       if (prox != null) pintarParado(`[data-nfce-li="${prox}"]`); else pintar();
-      toast(`Nunca controlar: ${it.nome}`);
+      toast(`Nunca controlar: ${ncm ? ncmQtd(ncm, doNcm(ncm)) : it.nome}`);
     }
     async function nfceControlar(idx) {
       const it = st.itens[idx], r = it && it.ignorado;
       if (!r) return;
-      try { await gravarIgnorar((S.settings.nfce_ignorar || []).filter((x) => x !== r)); } catch (er) { toast(er.message || "Não consegui gravar."); return; }
+      const ncm = regraNcm(it), antes = st.itens.filter((i) => i.ignorado);
+      // 1.223.0: saem todas as regras que pegam o item (a do produto e a do NCM): com uma sobrando, ele voltava ignorado
+      try { await gravarIgnorar((S.settings.nfce_ignorar || []).filter((x) => x !== r && !regraNf(it, [x]))); } catch (er) { toast(er.message || "Não consegui gravar."); return; }
       it.ignorado = ""; it.ok = true;
       pintar();
       const li = $(`[data-nfce-li="${idx}"]`, corpo);
       if (li) li.scrollIntoView({ block: "nearest" });
-      toast(`Voltou a controlar: ${it.nome}`);
+      toast(`Voltou a controlar: ${ncm ? ncmQtd(ncm, antes.filter((i) => !i.ignorado).length) : it.nome}`);
     }
     // as Pendentes de lançamento, no começo; quando mudam, só elas são redesenhadas (o campo do link fica como está) e o grupo
     // aberto continua aberto
@@ -11707,6 +11833,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const podeChrome = !!(st.chrome.disponivel && st.chrome.ligado && st.chrome.tela);
       entry.dlg.classList.toggle("wide", st.passo === "chrome" || st.passo === "revisar");
       if (btVoltarH) btVoltarH.hidden = st.passo === "inicio";
+      pe.innerHTML = "";
       ovSync();
 
       if (st.passo === "chrome") {
@@ -11798,21 +11925,27 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               <div class="chips colunas" role="group" aria-label="Unidade">${[[1, "dias"], [7, "semanas"], [30, "meses"], [365, "anos"]].map(([k, t]) => bt("dur-un", k, k === +un, "calendar", t)).join("")}</div>
               <p class="err" role="alert" hidden>De 1 dia a 10 anos.</p></div>` : ""}</div>`;
         };
+        // 1.223.0: as duas escolhas do Ignorar de um item com o NCM, embaixo dos três botões
+        const ignOps = (it, idx, ncm) => { const n = doNcm(ncm);
+          return `<div class="nfce-dur-ops nfce-ign-ops"><div class="pick-grid" role="group" aria-label="${esc(`Ignorar ${it.nome}`)}"><button type="button" class="pk" data-nfce="ign-so" data-v="${idx}">${ic("tag", "sm")}<span>Só&nbsp;este&nbsp;produto</span></button><button type="button" class="pk" data-nfce="ign-ncm" data-v="${idx}">${ic("receipt", "sm")}<span>Todo&nbsp;o&nbsp;NCM ${ncmTxt(ncm)}</span></button></div>
+            <p class="help">NCM é o código do tipo de produto. Nesta nota, ${n > 1 ? `${n} itens têm esse` : "só este item tem esse"}.</p></div>`; };
         const linhaNf = (it, idx) => {
           const repor = it.destino === "consumivel" && consOn() && !it.ignorado, tem = temDe(it), ren = renovaDe(it), semRepor = !!durNum((ren || {}).dur);
+          const ncm = it.ignorado ? "" : ncmDe(it), pego = regraNcm(it);
           return `<li class="nfce-li${it.ok ? "" : " off"}${consOn() && itensOn() ? " tres" : ""}" data-nfce-li="${idx}">
             <label class="nfce-ck"><input type="checkbox" class="nfce-chk" data-nfce-chk="${idx}"${it.ok ? " checked" : ""} aria-label="Selecionar ${esc(it.nome)}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></label>
             <textarea class="input grow nfce-nome" rows="1" maxlength="200" enterkeyhint="done" data-nfce-nome="${idx}" aria-label="Nome do item">${esc(it.nome)}</textarea>
             ${/* 1.217.4 (o dono, com o print da nota: a imagem e os detalhes "deve ficar acima dos botões ali"): logo embaixo do nome */ ""}
             <span class="nfce-info">${it.foto && it.ean ? `<img class="nfce-foto" src="api/nfce/foto?ean=${esc(it.ean)}" alt="" width="40" height="40" loading="lazy" decoding="async">` : ""}
-            <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">Código de barras ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · Código ${esc(it.ean)}` : ""}${it.entrou ? ` · <span class="nfce-tag fora">Já entrou</span>` : ""}</small></span>
+            <small class="nfce-meta">${esc(String(it.qtd).replace(".", ","))} ${esc(it.un)}${it.valor ? ` · ${esc(money(it.valor))}` : ""}${it.ean_achado ? ` · <span class="nfce-tag ean">Código de barras ✓</span>` : it.ia_achado ? ` · <span class="nfce-tag ia">IA ✓</span>` : it.ean ? ` · Código ${esc(it.ean)}` : ""}${it.entrou ? ` · <span class="nfce-tag fora">Já entrou</span>` : ""}${pego ? ` · <span class="nfce-tag fora">NCM ${esc(ncmTxt(pego))}</span>` : ""}</small></span>
             ${/* 1.206.0 (o dono: "não ficou claro que se clicar em consumível ele muda para item"; escolheu a ideia A): as duas
               opções lado a lado, a do item marcada */ ""}
             ${/* 1.214.0 (o dono: "ter opção de adicionar aqui para ignorar na adição dos consumiveis, que dai ele vai lá para as
               configurações o EAN ou item"): o Ignorar ao lado, do mesmo tamanho; marcado, o item está no Nunca controlar */ ""}
             <span class="pick-grid nfce-dest-seg" role="group" aria-label="${esc(`Destino de ${it.nome}`)}">${[...(consOn() ? [["consumivel", "drop", "Consumível"]] : []), ...(itensOn() ? [["item", "package", "Item"]] : []), ["ignorar", "ban", "Ignorar"]]
               .map(([d, i2, t]) => { const on = it.ignorado ? d === "ignorar" : d !== "ignorar" && (it.destino === "item" ? "item" : "consumivel") === d;
-                return `<button type="button" class="pk nfce-dest${on ? " on" : ""}" data-nfce="${d === "ignorar" ? "ignorar" : "dest"}" data-v="${idx}" data-d="${d}" aria-pressed="${on}">${ic(i2, "sm")}<span>${t}</span></button>`; }).join("")}</span>
+                return `<button type="button" class="pk nfce-dest${on ? " on" : ""}" data-nfce="${d === "ignorar" ? "ignorar" : "dest"}" data-v="${idx}" data-d="${d}" aria-pressed="${on}"${d === "ignorar" && ncm ? ` aria-expanded="${st.ignOps === idx}"` : ""}>${ic(i2, "sm")}<span>${t}</span></button>`; }).join("")}</span>
+            ${ncm && st.ignOps === idx ? ignOps(it, idx, ncm) : ""}
             ${/* o Quando repor é um botão de escolha como os três de cima ("devem ficar no mesmo padrão"), na largura toda deles */
             repor ? `<div class="pick-grid nfce-sub"><label class="check sw-linha nfce-tem"${tem ? "" : " hidden"}><span>${esc(temTxt(it, tem))}</span><span class="switch"><input type="checkbox" role="switch" switch data-nfce-renovar="${idx}"${it.renovar !== false ? " checked" : ""}><span class="track" aria-hidden="true"></span></span></label>
             <button type="button" class="pk nfce-dur" data-nfce="dur" data-v="${idx}" aria-expanded="${st.durAberto === idx}" aria-label="${esc(durRotulo(it))}"${semRepor ? " hidden" : ""}>${ic("clock", "sm")}<span>${esc(durNome(it))}</span>${ic("chev", "sm seta")}</button></div>` : ""}
@@ -11846,13 +11979,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           ${/* 1.214.0 (o dono: "esses aqui ignorados deixar por ultimo ocultos dentro de alguma coisa retraivel chamada
             'Ignorados'"): os do Nunca controlar no fim, num grupo fechado de início; fechado, quantos */
           nIgn ? `<div class="field dobravel nfce-ign-grupo${st.ignAberto ? "" : " shut"}" data-lembra="nao" data-val-fixo="${nIgn} ${nIgn === 1 ? "item" : "itens"}"><span class="lbl">${oti("ban")}Ignorados</span>
-            <ul class="nfce-lista">${st.itens.map((it, idx) => (it.ignorado ? linhaNf(it, idx) : "")).join("")}</ul></div>` : ""}</div>
-          <div class="nfce-pe">
-            <button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outra nota</button>
+            <ul class="nfce-lista">${st.itens.map((it, idx) => (it.ignorado ? linhaNf(it, idx) : "")).join("")}</ul></div>` : ""}</div>`;
+        pe.innerHTML = `<button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outra nota</button>
             ${st.gerencia.ligado
               ? `<button type="button" class="btn primary" data-nfce="ir-fin"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("chev", "sm")}Prosseguir</button>`
-              : `<button type="button" class="btn primary" data-nfce="salvar"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("check", "sm")}<span>${esc(st.ocupado || textoAdicionar())}</span></button>`}
-          </div>`;
+              : `<button type="button" class="btn primary" data-nfce="salvar"${!sel.length || st.ocupado ? " disabled" : ""}>${ic("check", "sm")}<span>${esc(st.ocupado || textoAdicionar())}</span></button>`}`;
         iconesCampos(corpo);
         dobrarCampos(entry.dlg);
         // 1.212.0: a foto que não baixou some (nada de imagem quebrada); sem ela, o Adicionar também não leva
@@ -11926,12 +12057,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               ${g.cartao ? grade("nfce-ger-parc", "Parcelas", parcCampo ? [...parcBts, parcCampo] : parcBts, "") : ""}
             </div>` : ""}
           </div>
-          ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}
-          <div class="nfce-pe">
-            ${st.soGasto ? `<button type="button" class="btn" data-nfce="disp-gasto"${st.ocupado ? " disabled" : ""}>${ic("close", "sm")}Dispensar</button>`
+          ${st.ocupado ? `<p class="nfce-busy"><span class="spin"></span>${esc(st.ocupado)}</p>` : ""}`;
+        pe.innerHTML = `${st.soGasto ? `<button type="button" class="btn" data-nfce="disp-gasto"${st.ocupado ? " disabled" : ""}>${ic("close", "sm")}Dispensar</button>`
               : `<button type="button" class="btn" data-nfce="voltar-passo"${st.ocupado ? " disabled" : ""}>${ic("back", "sm")}Voltar aos itens</button>`}
-            <button type="button" class="btn primary" data-nfce="salvar"${st.ocupado || (st.soGasto && !g.ativo) ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || txtConfirmar)}</button>
-          </div>`;
+            <button type="button" class="btn primary" data-nfce="salvar"${st.ocupado || (st.soGasto && !g.ativo) ? " disabled" : ""}>${ic("check", "sm")}${esc(st.ocupado || txtConfirmar)}</button>`;
         iconesCampos(corpo);
         dobrarCampos(entry.dlg);  // 1.204.0: a Conta, a Categoria e as Parcelas fecham pelo título
         return;
@@ -11946,11 +12075,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         corpo.innerHTML = `${partes.length || ren ? `<div class="nfce-alert ok">${ic("check", "sm")}<span>${partes.length ? `Adicionados no InventarIA: <b>${esc(partes.join(" e "))}</b>.` : ""}${ren ? ` Renovados: <b>${ren}</b>.` : ""}</span></div>` : ""}
           ${r.gerencia_ok ? `<div class="nfce-alert ok">${ic("wallet", "sm")}<span>Gasto lançado no GerencIA: <b>${esc(r.gerencia_resumo || "Lançado")}</b>.</span></div>` : ""}
           ${r.gerencia_erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>${r.gerencia_duvida ? "Os itens entraram." : "Os itens entraram, mas o gasto não."} ${esc(r.gerencia_erro)}${
-            notasLancar().some((p) => p.falta_gasto && p.chave === st.nota.chave) ? " A nota continua em Pendentes de lançamento." : ""}</span></div>` : ""}
-          <div class="nfce-pe">
-            <button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outra nota</button>
-            <button type="button" class="btn primary" data-nfce="fechar">${ic("check", "sm")}Concluir</button>
-          </div>`;
+            notasLancar().some((p) => p.falta_gasto && p.chave === st.nota.chave) ? " A nota continua em Pendentes de lançamento." : ""}</span></div>` : ""}`;
+        pe.innerHTML = `<button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outra nota</button>
+            <button type="button" class="btn primary" data-nfce="fechar">${ic("check", "sm")}Concluir</button>`;
       }
     }
 
@@ -11983,6 +12110,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const idx = Number(b.dataset.v), it = st.itens[idx];
         if (!it) return;
         it.destino = b.dataset.d === "item" ? "item" : "consumivel";
+        if (st.ignOps === idx) st.ignOps = -1;
         if (it.ignorado) { nfceControlar(idx); return; }  // 1.214.0: o botão que põe também tira
         pintarParado(`[data-nfce-li="${idx}"]`);
         return;
@@ -11991,7 +12119,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         const idx = Number(b.dataset.v), it = st.itens[idx], d = b.dataset.d;
         if (!it) return;
         let foco = ".nfce-dur";
-        if (a === "dur") st.durAberto = st.durAberto === idx ? -1 : idx;
+        if (a === "dur") { st.durAberto = st.durAberto === idx ? -1 : idx; st.ignOps = -1; }
         else if (a === "dur-un") { if (!it.durOutro) { it.durOutro = true; it.durN = durPartes(it.dur)[0]; } it.durU = Number(d); durConta(it); foco = `[data-nfce="dur-un"][data-d="${d}"]`; }
         else if (d === "outro") { if (!it.durOutro) { [it.durN, it.durU] = durPartes(it.dur); it.durOutro = true; } foco = "[data-nfce-durn]"; }
         else { it.dur = Number(d) || 0; it.durOutro = false; st.durAberto = -1; }
@@ -11999,7 +12127,17 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         $(`[data-nfce-li="${idx}"] ${foco}`, corpo)?.focus({ preventScroll: true });
         return;
       }
-      if (a === "ignorar") { nfceIgnorarItem(Number(b.dataset.v)); return; }
+      if (a === "ignorar") {  // 1.223.0: com o NCM, abre as duas escolhas (uma linha aberta de cada vez); sem ele, um toque só
+        const idx = Number(b.dataset.v), it = st.itens[idx];
+        if (!it || it.ignorado) return;
+        if (!ncmDe(it)) { nfceIgnorarItem(idx); return; }
+        st.ignOps = st.ignOps === idx ? -1 : idx;
+        st.durAberto = -1;
+        pintarParado(`[data-nfce-li="${idx}"]`);
+        $(`[data-nfce-li="${idx}"] .nfce-dest[data-d="ignorar"]`, corpo)?.focus({ preventScroll: true });
+        return;
+      }
+      if (a === "ign-so" || a === "ign-ncm") { const idx = Number(b.dataset.v); nfceIgnorarItem(idx, a === "ign-ncm" ? ncmDe(st.itens[idx]) : ""); return; }
       if (a === "ger-conta") { st.ger.conta = b.dataset.v; pintar(); return; }
       if (a === "ger-cat") { st.ger.categoria = b.dataset.v; pintar(); return; }
       if (a === "ger-parc") {

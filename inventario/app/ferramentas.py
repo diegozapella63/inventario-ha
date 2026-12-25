@@ -58,6 +58,27 @@ VENCE = (("acabou", "Já acabou"), ("esta_semana", "Esta semana"), ("semana_que_
          ("mes_que_vem", "Mês que vem"), ("depois", "Depois"), ("sem_duracao", "Sem duração"))
 
 
+# 1.223.0, IN-R03, o que falta preencher: o Falta dos Filtros da tela Itens (o FALTA e o temNota do app.js, com a mesma conta).
+# O app não guarda o que é cada anexo: a nota se conhece pelo nome do arquivo, e um nome que não diz nada vale como nota
+FALTA = ("foto", "valor", "nota")
+D_NOTA = r"\b(?:nota fiscal|cupom fiscal|nfc?-?e)\b"  # nos detalhes: o que a leitura de uma nota escreve (e o que escrevia antes)
+E_NOTA = re.compile(r"\b(nota[a-z]*|nf[ce]{0,2}\d*|danfe\d*|cupo[mn]s?|recibos?|faturas?|comprovantes?|invoice)\b")
+E_OUTRO = re.compile(r"\b(garantia|manual|manuais|certificado|seguro|apolice|etiqueta|contrato|escritura|laudo|guia)\b")
+
+
+def tem_nota(srv, it) -> bool:
+    """O item tem a nota fiscal: veio da leitura de uma (os detalhes dizem) ou tem o anexo dela."""
+    if re.search(D_NOTA, re.sub("sem (?:a |o )?" + D_NOTA, "", srv.fold(it.get("details") or ""))):
+        return True
+    nomes = [re.sub(r"[^a-z0-9]+", " ", srv.fold(x.get("nome") or "")) for x in it.get("anexos") or [] if isinstance(x, dict)]
+    return any(E_NOTA.search(n) or not E_OUTRO.search(n) for n in nomes)
+
+
+def falta_no(srv, it) -> set:
+    """O que falta preencher num item da casa."""
+    return {k for k, tem in (("foto", it.get("photos")), ("valor", _bruto(srv, it, None) > 0), ("nota", tem_nota(srv, it))) if not tem}
+
+
 def vence_grupo(fim, hoje) -> str:
     """O grupo do Vencimento de um consumível que dura até fim (AAAA-MM-DD; vazio: sem duração), contado de hoje: o que já
     passou, esta semana (até o domingo, com o de hoje), a semana que vem, o resto do mês, o mês que vem e depois."""
@@ -207,6 +228,9 @@ FERRAMENTAS = [
                       "usado_em": {"type": "string", "description": "Só os consumíveis usados neste cômodo (o id ou o nome; com Consumíveis por cômodo ligado)."},
                       "valor_min": {"type": "number", "minimum": 0}, "valor_max": {"type": "number", "minimum": 0},
                       "sem_foto": {"type": "boolean", "description": "true: só os itens que ainda não têm foto (1.99.0)."},
+                      "falta": {"type": "array", "items": {"type": "string", "enum": list(FALTA)}, "minItems": 1,
+                                "description": "O que falta preencher (o Falta dos Filtros da tela Itens): só os itens da casa sem foto, sem valor "
+                                               "ou sem nota (nem nota fiscal lida nem anexo dela). Com mais de um, os que têm qualquer uma das faltas."},
                       "a_venda": {"type": "boolean", "description": "true: só os itens marcados como À venda (1.115.0)."},
                       "arquivados": {"type": "boolean", "description": "true: só os consumíveis arquivados (os que foram substituídos ou que a pessoa deixou de usar; 1.157.0)."},
                       "gosto": {"type": "string", "enum": ["amei", "odiei"],
@@ -305,7 +329,7 @@ FERRAMENTAS = [
     {"nome": "opcoes", "titulo": "Opções do app", "grava": False,
      "descricao": "As opções de agora do InventarIA (Mais › Configurações): os tipos (itens da casa, bens, consumíveis), as zonas, os "
                   "consumíveis por cômodo, as novidades (e de quanto em quanto tempo, o aviso e quem recebe), os apps do celular, o "
-                  "Valor de hoje e os sensores. Mude com inventario_mudar_opcoes.",
+                  "Valor de hoje, os sensores e o backup sozinho. Mude com inventario_mudar_opcoes.",
      "entrada": _obj({})},
     {"nome": "buscar_recursos", "titulo": "Buscar os recursos com IA", "grava": True,
      "descricao": "Busca na internet, com a IA do InventarIA, os recursos dos eletrônicos: sem ids, os que ainda não têm (o Os que "
@@ -506,11 +530,11 @@ FERRAMENTAS = [
      "entrada": _obj({"comodo": {"type": "string"}, "posicao": {"type": "integer", "minimum": 1}}, ["comodo", "posicao"])},
     {"nome": "mudar_opcoes", "titulo": "Mudar opções", "grava": True,
      "descricao": "Muda opções de Mais › Configurações (só o que for mandado): itens_da_casa, bens, consumiveis (pelo menos um fica "
-                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, apps_do_computador, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens), anexos (os arquivos dos itens e dos bens) e, das "
+                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, apps_do_computador, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens), anexos (os arquivos dos itens e dos bens), backup_sozinho (um por semana na pasta share; ficam os 10 últimos) e, das "
                   "novidades, conferir_a_cada (de 1 a 365 dias; 0 só quando pedir), avisar_no_celular, horario (HH:MM, de meia em meia hora) e aviso_para (as pessoas).",
      "entrada": _obj({k: {"type": "boolean"} for k in ("itens_da_casa", "bens", "consumiveis", "zonas", "consumiveis_por_comodo", "novidades",
                                                        "apps_do_celular", "apps_do_computador", "valor_de_hoje", "sensores", "avisar_no_celular",
-                                                       "garantia", "anexos")} | {
+                                                       "garantia", "anexos", "backup_sozinho")} | {
                      "conferir_a_cada": {"type": "integer", "minimum": 0, "maximum": 365}, "horario": {"type": "string", "description": "HH:MM"},
                      "aviso_para": {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa."}})},
     {"nome": "apps_novidades", "titulo": "Apps do celular nas novidades", "grava": True, "apaga": True,
@@ -585,7 +609,7 @@ DESLIGADO = {
 # os campos de cada chave: desligada, saem das ferramentas que ficam (o mudar_opcoes fica inteiro: é ele que liga)
 PODA = (("consumiveis", {"duracao_dias", "usado_em", "arquivados", "gosto", "acaba_em_dias", "acaba_de", "acaba_ate", "vencimento", "mais_dias", "consumiveis"}),
         ("consumiveis_por_comodo", {"usado_em"}), ("garantia", {"garantia_ate", "garantia_em_dias", "garantia"}),
-        ("bens", {"fipe"}), ("zonas", {"zona"}))
+        ("bens", {"fipe"}), ("zonas", {"zona"}), ("areas", {"falta"}))
 PODA_EM = {("bens", "alterar_itens"): {"tipo"}}
 ORDEM_DE = {"acaba": "consumiveis", "garantia": "garantia"}  # as ordens do buscar_itens que dependem de uma chave
 
@@ -1160,6 +1184,13 @@ def _buscar(srv, a) -> str:
     sem_foto = a.get("sem_foto")
     if sem_foto not in (None, "", True, False):
         raise ErroFerramenta("sem_foto é true ou false.")
+    falta = a.get("falta") if a.get("falta") not in (None, "", []) else None
+    if falta is not None:
+        falta = {falta} if isinstance(falta, str) else set(falta) if isinstance(falta, list) and all(isinstance(x, str) for x in falta) else {""}
+        if falta - set(FALTA):
+            raise ErroFerramenta("falta: foto, valor, nota (uma ou mais).")
+        if not srv.itens_enabled():
+            raise ErroFerramenta(DESLIGADO["areas"])
     acaba = a.get("acaba_em_dias")
     if acaba is not None and (isinstance(acaba, bool) or not isinstance(acaba, (int, float)) or acaba != int(acaba) or not 0 <= acaba <= 3650):
         raise ErroFerramenta("acaba_em_dias: de 0 a 3650 (7 é esta semana).")
@@ -1205,6 +1236,8 @@ def _buscar(srv, a) -> str:
         if (vmin is not None and v < vmin) or (vmax is not None and v > vmax):
             continue
         if sem_foto and (it.get("photos") or []):
+            continue
+        if falta and ((srv.STORE.room(it.get("room")) or {}).get("kind") or not falta & falta_no(srv, it)):
             continue
         if a.get("a_venda") is True and not it.get("sale"):
             continue
@@ -2264,7 +2297,7 @@ def _ordenar_comodos(srv, a, quem) -> str:
 OPCOES = (("itens_da_casa", "itens"), ("bens", "bens"), ("consumiveis", "consumiveis"), ("zonas", "zones"),
           ("consumiveis_por_comodo", "cons_comodo"), ("novidades", "news"), ("apps_do_celular", "news_apps"), ("apps_do_computador", "news_pc"),
           ("valor_de_hoje", "deprec"), ("sensores", "ha_sensors"), ("avisar_no_celular", "news_aviso"), ("garantia", "garantia"),
-          ("anexos", "anexos"))
+          ("anexos", "anexos"), ("backup_sozinho", "backup_auto"))
 
 
 def _opcoes(srv, a) -> str:
@@ -2276,7 +2309,7 @@ def _opcoes(srv, a) -> str:
     nome = lambda pid: next((p["name"] for p in pessoas if p["id"] == pid), pid)  # noqa: E731
     out = {k: st.get(s) is True for k, s in OPCOES}
     out.update({"itens_da_casa": srv.itens_enabled(), "bens": srv.bens_enabled(), "consumiveis": srv.consumiveis_enabled(), "zonas": srv.zones_enabled(),
-                "garantia": srv.garantia_enabled(), "novidades": srv.news_enabled(), "avisar_no_celular": srv.news_aviso(),
+                "garantia": srv.garantia_enabled(), "novidades": srv.news_enabled(), "avisar_no_celular": srv.news_aviso(), "backup_sozinho": srv.backup_auto(),
                 "conferir_a_cada": srv.news_every(), "horario": srv.news_hora(),
                 "aviso_para": [nome(p) for p in st.get("news_para") or []] or "todas as pessoas", "usar_ia": srv.ai_enabled()})
     return json.dumps(out, ensure_ascii=False)

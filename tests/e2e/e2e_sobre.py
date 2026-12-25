@@ -1,10 +1,15 @@
 """Mais > Sobre, a última linha do menu (a mesma página do CronologIA 1.51.0): CorrerIA Code (desenvolvimento de softwares),
 por que esse nome, os oito apps da família, cada um com uma linha e o link para o GitHub (o InventarIA marcado com a
-versão), e Meu GitHub. Voltar do celular e o "‹ Mais" voltam ao menu. De 320 px ao computador, claro e escuro."""
+versão), e Meu GitHub. Voltar do celular e o "‹ Mais" voltam ao menu. De 320 px ao computador, claro e escuro.
+1.223.0: embaixo da CorrerIA Code, as Novidades da versão (a que está rodando e, fechadas, as cinco de antes)."""
 import os
 import re
+import sys
 
-from e2e_lib import OVERFLOW, SIZES, main
+from e2e_lib import OVERFLOW, SIZES, helpers, main
+
+sys.path.insert(0, helpers.APP)
+import novidades  # noqa: E402
 
 SIZES.setdefault("cel390", (390, 844, True))  # só neste teste: o celular de 390 px
 
@@ -29,6 +34,8 @@ INSIDE = """() => { const page = document.querySelector('.about').getBoundingCli
   return [...document.querySelectorAll('.about-hero, .about .panel, .about .ab-row, .about .ab-github, .about .ab-here, .about .ab-row .mb > span')]
     .filter(x => { const b = x.getBoundingClientRect(); return b.left < page.left - 1 || b.right > page.right + 1; }).map(x => x.className); }"""
 SQUISH = "(s) => s.replace(/\\s+/g, ' ').trim()"
+with open(os.path.join(ROOT, "inventario", "CHANGELOG.md"), encoding="utf-8") as f:
+    VERSOES = novidades.separar(f.read())  # o que o servidor manda (api/novidades)
 
 
 async def body(r, p):
@@ -82,6 +89,25 @@ async def body(r, p):
         tagline = await pg.evaluate("() => { const x = document.querySelector('.ab-tag'); return [x.textContent, getComputedStyle(x).fontStyle]; }")
         r.eq(tagline, ["Feito na correria, rodado pela IA.", "italic"], f"{tag} Feito na correria, rodado pela IA., em itálico")
         r.eq(await pg.locator(".about-hero .ab-mark use").get_attribute("href"), "#i-flash", f"{tag} com o raio")
+
+        # 1.223.0: as novidades da versão que está rodando; as cinco de antes numa linha fechada
+        nov = await pg.evaluate(f"""(c => {{ const q = {SQUISH}; return [c.previousElementSibling.className, q(c.querySelector('h2').textContent), c.querySelector('h2 use').getAttribute('href'),
+          c.nextElementSibling.classList.contains('about-why'), [...c.querySelectorAll('.nov-v')].map(h => h.textContent), [...c.querySelectorAll('.nov-l')].map(l => l.children.length)]; }})(document.querySelector('.about-nov'))""")
+        r.eq(nov, ["about-hero", "Novidades da versão", "#i-megaphone", True, [f"Versão {v['versao']}" for v in VERSOES], [len(v["itens"]) for v in VERSOES]],
+             f"{tag} as Novidades da versão embaixo do cartão da CorrerIA Code, com o que mudou em cada uma")
+        r.eq((VERSOES[0]["versao"], len(VERSOES)), (VERSION, 6), f"{tag} a de cima é a que está rodando, e mais cinco")
+        r.check("**" not in await pg.inner_text(".about-nov") and await pg.locator(".about-nov > .nov-l b").count() > 0, f"{tag} o nome de cada novidade em destaque, sem asteriscos")
+        antes = pg.locator(".about-nov [data-act='nov-antes']")
+        r.eq([(await antes.inner_text()).strip(), await antes.get_attribute("aria-expanded"), await pg.locator(".nov-velhas").is_visible()], ["Versões anteriores", "false", False], f"{tag} as Versões anteriores fechadas")
+        await antes.click()
+        r.eq([await antes.get_attribute("aria-expanded"), await pg.locator(".nov-velhas .nov-v").last.is_visible()], ["true", True], f"{tag} um toque mostra")
+        r.check(await pg.evaluate(OVERFLOW) and not await pg.evaluate(INSIDE), f"{tag} abertas, nada passa da borda")
+        await r.shot(pg, f"novidades-{scheme}-{SIZES[size][0]}", full_page=True)
+        await antes.click()
+        r.eq(await pg.locator(".nov-velhas").is_visible(), False, f"{tag} e outro esconde")
+        await pg.locator(".about-nov > h2").click()
+        r.eq([await pg.locator(".about-nov > .nov-l").is_visible(), (await pg.locator(".about .dobrar-tudo").inner_text()).strip()], [False, "Fechar tudo"], f"{tag} o cartão fecha pelo título, como os outros")
+        await pg.locator(".about-nov > h2").click()
 
         # por que CorrerIA
         r.eq((await pg.text_content(".about-why h2")).strip(), "Por que CorrerIA?", f"{tag} Por que CorrerIA?")
@@ -153,6 +179,20 @@ async def body(r, p):
             await pg.wait_for_selector(".about")
             r.check(pg.url.endswith("#/sobre"), f"{tag} #/mais/sobre abre o Sobre (e vira #/sobre)")
         await ctx.close()
+
+    # sem resposta do servidor, o Sobre fica sem o cartão e pede de novo ao abrir
+    ctx, pg = await r.page(b, "cel", "light")
+    await pg.route("**/api/novidades", lambda rt: rt.abort())
+    await r.open(pg, "#/sobre", ".about")
+    await pg.wait_for_timeout(300)
+    r.eq([await pg.locator(".about-nov").count(), await pg.locator(".about-apps .ab-row").count()], [0, 8], "sem as novidades, o resto do Sobre continua")
+    await pg.unroute("**/api/novidades")
+    await pg.evaluate("location.hash = '#/mais'")
+    await pg.wait_for_selector(".menu-list")
+    await pg.evaluate("location.hash = '#/sobre'")
+    await pg.wait_for_selector(".about-nov", timeout=8000)
+    r.check(True, "ao abrir de novo, o cartão vem")
+    await ctx.close()
 
     # IA desligada: o Sobre continua (não depende da IA), sem o Novidades no menu
     r.api("PUT", "api/settings", {"ai": False})

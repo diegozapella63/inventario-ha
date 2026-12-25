@@ -57,6 +57,8 @@ class Dados(ServerCase):
                                          "graficos_ordem": [], "graficos_ocultos": [],
                                          # 1.193.0: a do Agora também
                                          "agora_ordem": [], "agora_ocultos": [],
+                                         # 1.223.0: a do Relatório também, e o Criar backup sozinho, ligado de início
+                                         "relatorio_ordem": [], "relatorio_ocultos": [], "backup_auto": True,
                                          # 1.212.0: a Nota fiscal › Nunca controlar, vazia de início
                                          "nfce_ignorar": []})
         self.assertIsNone(d["correria_uso"], "CorrerIA desligado: sem o último uso")

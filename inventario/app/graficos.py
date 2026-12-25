@@ -29,7 +29,7 @@ from __future__ import annotations
 import calendar
 from datetime import date, timedelta
 
-from relatorio import brl, parte, plural
+from relatorio import CARTOES as REL_CARTOES, brl, parte, plural
 
 GAR_JANELA = 90  # as garantias que acabam nos próximos 90 dias
 GAR_LOGO = 30  # 1.182.0: as que acabam nos próximos 30 dias (o garantias_30_dias)
@@ -238,25 +238,26 @@ def consumo(cons, hoje, comprado=comprado_em):
 # ---------------------------------------------------------------- o PDF: os mesmos gráficos, no formato do relatorio.py
 
 def para_pdf(ctx) -> list:
-    """Os gráficos novos no formato do relatorio.gerar_pdf (a frase embaixo do título; o sinal na cor dela)."""
+    """Os gráficos novos no formato do relatorio.gerar_pdf (a frase embaixo do título; o sinal na cor dela); 1.223.0: com o id
+    do cartão, para a Ordem dos cartões."""
     out = []
     a = ctx.get("acaba")
     if a:
-        out.append({"titulo": "O que acaba e quando", "frase": a["frase"], "sinal": a["sinal"], "conta": True, "total": a["total"],
+        out.append({"id": "acaba", "titulo": "O que acaba e quando", "frase": a["frase"], "sinal": a["sinal"], "conta": True, "total": a["total"],
                     "linhas": [{"nome": g["nome"], "sub": ", ".join(g["itens"][:2]) + ("…" if g["n"] > 2 else ""), "v": g["n"]}
                                for g in a["grupos"] if g["n"]]})
     g = ctx.get("garantias")
     if g:
-        out.append({"titulo": "Garantias vencendo", "frase": g["frase"], "sinal": g["sinal"], "total": GAR_JANELA, "mx": GAR_JANELA,
+        out.append({"id": "garantias", "titulo": "Garantias vencendo", "frase": g["frase"], "sinal": g["sinal"], "total": GAR_JANELA, "mx": GAR_JANELA,
                     "linhas": [{"nome": x["nome"], "sub": "com anexo" if "anexo" in x else "", "v": x["dias"], "txt": dm(_dia(x["ate"])),
                                 "pv": "hoje" if x["dias"] == 0 else plural(x["dias"], "dia", "dias")} for x in g["linhas"][:10]]})
     v = ctx.get("valiosos")
     if v:
-        out.append({"titulo": "Valiosos sem foto", "frase": v["frase"], "sinal": v["sinal"], "total": v["soma"],
+        out.append({"id": "valiosos", "titulo": "Valiosos sem foto", "frase": v["frase"], "sinal": v["sinal"], "total": v["soma"],
                     "linhas": [{"nome": x["nome"], "sub": x["sala"], "v": x["v"], "pv": ""} for x in v["linhas"][:10]]})
     d = ctx.get("deprec")
     if d:
-        out.append({"titulo": "Valor dos bens daqui a um ano", "frase": d["frase"], "sinal": d["sinal"], "serie": d["serie"]})
+        out.append({"id": "deprec", "titulo": "Valor dos bens daqui a um ano", "frase": d["frase"], "sinal": d["sinal"], "serie": d["serie"]})
     return out
 
 
@@ -424,6 +425,9 @@ GRAF_CARTOES = ("kpis", "acaba", "garantias", "valiosos", "deprec", "time", "val
 # em vermelho por: tudo que eu preciso tomar alguma ação»; «mostrar no agora as nfces pendentes de lançamento»): primeiro os três
 # que pedem ação, os Consumíveis acabando, as notas Pendentes de lançamento e as Novidades para ler
 AGORA_CARTOES = ("cons", "notas", "novas", "comodos", "bens", "recentes")
+# 1.223.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): os do Relatório (o REL_CARTOES do app.js e do
+# relatorio.py), em relatorio_ordem e relatorio_ocultos: a tela e o PDF. ORDENS: cada tela com a Ordem dos cartões
+ORDENS = {"graficos": GRAF_CARTOES, "agora": AGORA_CARTOES, "relatorio": REL_CARTOES}
 
 
 def ordem_agora(salva) -> list:
@@ -453,11 +457,12 @@ def ordem_graficos(salva, todos=GRAF_CARTOES) -> list:
     return fica + [x for x in todos if x not in fica]
 
 
-def graficos_a_mostrar(ajustes, todos=GRAF_CARTOES) -> list:
-    """Os cartões da tela Gráficos na ordem da casa, sem os escondidos (um novo entra ligado; o graficosAMostrar do app.js)."""
+def graficos_a_mostrar(ajustes, todos=GRAF_CARTOES, tela="graficos") -> list:
+    """Os cartões da tela (Gráficos ou Relatório) na ordem da casa, sem os escondidos (um novo entra ligado; o graficosAMostrar
+    do app.js)."""
     aj = ajustes if isinstance(ajustes, dict) else {}
-    ocultos = set(cartoes_graficos(aj.get("graficos_ocultos"), todos))
-    return [x for x in ordem_graficos(aj.get("graficos_ordem"), todos) if x not in ocultos]
+    ocultos = set(cartoes_graficos(aj.get(f"{tela}_ocultos"), todos))
+    return [x for x in ordem_graficos(aj.get(f"{tela}_ordem"), todos) if x not in ocultos]
 
 
 def ordem_para_guardar(lista, todos=GRAF_CARTOES) -> list:

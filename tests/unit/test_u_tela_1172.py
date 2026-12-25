@@ -31,9 +31,9 @@ class Tela1172(unittest.TestCase):
         self.assertIn('bt("item-edit", "edit", `Editar ${it.name}`, " ia-edit so-ic")', self.row)
         for fim in ("${subst}${compra}${lapis}</div>", '" ia-dmenu so-ic")}${lapis}</div>', "${acts}${lapis}</div>"):
             self.assertIn(fim, self.row)
-        # no Buscar (sem os botões da venda), só o lápis; 1.215.0: no Consumíveis acabando do Agora, só o carrinho
-        self.assertIn('const poucos = (carrinho ? cart : "") + lapis;', self.row)
-        self.assertIn('<div class="iacts">${poucos}</div>', self.row)
+        # no Buscar (sem os botões da venda), só o lápis; 1.223.0: no Consumíveis acabando do Agora, a linha dos Consumíveis inteira
+        self.assertIn('<div class="iacts">${lapis}</div></li>', self.row)
+        self.assertIn('return acaoCard("cons", its.length, `<ul class="ilist">${its.map((it) => itemRow(it, { mode: "cons", acoes: true })).join("")}</ul>`', self.js)
         self.assertIn("itemRow(it, { toks, acoes: itens, editar: true })", self.js)
         # a seleção continua sem botões
         self.assertNotIn("editar", self.js[self.js.index("pick: marca.has(it)") - 80:self.js.index("pick: marca.has(it)") + 80])
@@ -42,7 +42,8 @@ class Tela1172(unittest.TestCase):
     def test_duas_colunas_a_partir_de_1200px(self):
         bloco = self.css[self.css.index("/* 1.172.0 (o dono, com o print dos Itens"):]
         # 1.216.0: as Vendas, com quatro botões em toda linha, ficam em uma coluna
-        sel = ":where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *)"
+        # 1.223.0: o cartão Consumíveis acabando do Agora também
+        sel = ":where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons) > .ilist:not(.rooms, .vendas *)"
         self.assertLess(bloco.index("@media (min-width: 1200px) {"), bloco.index(sel))
         self.assertIn(sel + " {\n    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0;", bloco.replace("\r\n", "\n"))
         # a linha em pé entre as colunas e o vão de cada lado
@@ -51,6 +52,7 @@ class Tela1172(unittest.TestCase):
         self.assertIn(sel + " > li:only-child { grid-column: 1 / -1; padding-right: 0; box-shadow: none; }", bloco)  # 1.216.0: sozinho, a largura toda
         # a última linha do cartão sem a linha de baixo; fora do cartão, o último sozinho com a linha até o fim
         self.assertIn(".zone > .ilist:not(.rooms, .vendas *) > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }", bloco)
+        self.assertIn("#home-cons > .ilist > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }", bloco)
         self.assertRegex(bloco, re.escape("li:nth-child(odd):last-child:not(:first-child)::after {") + r"\s*content: \"\"; position: absolute; left: 100%;")
         # um grupo fechado continua fechado (o :where não passa por cima do display: none)
         self.assertIn(".dobra-z.fechada > .ilist { display: none; }", self.css)

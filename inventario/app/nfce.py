@@ -584,7 +584,7 @@ class _ParserNfePortalHtml(HTMLParser):
         if t == "table" and self._em_prod:
             if "toggle" in cls:
                 self._modo_tab, self._tab_prof = "toggle", len(self._pilha)
-                self._atual = {"nome": "", "qtd": "", "un": "", "valor": "", "codigo": "", "ean": "", "unit": ""}
+                self._atual = {"nome": "", "qtd": "", "un": "", "valor": "", "codigo": "", "ean": "", "unit": "", "ncm": ""}
             elif "toggable" in cls and self.itens:
                 self._modo_tab, self._tab_prof = "toggable", len(self._pilha)
                 self._atual = self.itens[-1]
@@ -626,6 +626,8 @@ class _ParserNfePortalHtml(HTMLParser):
                         self._atual["ean"] = val
                     elif "código do produto" in lbl_l or "codigo do produto" in lbl_l:
                         self._atual["codigo"] = val
+                    elif "código ncm" in lbl_l or "codigo ncm" in lbl_l or lbl_l == "ncm":  # 1.223.0: para o Nunca controlar
+                        self._atual["ncm"] = val
                     elif "valor unitário de comercialização" in lbl_l or "valor unitario de comercializacao" in lbl_l:
                         self._atual["unit"] = val
                 else:
@@ -726,6 +728,7 @@ def parse_html(html, url=""):
                     preco_unit=_num_br(r.get("unit")) or 0.0,
                     preco_total=_num_br(r.get("valor")) or 0.0,
                     modelo=modelo,
+                    ncm=r.get("ncm") or "",
                 )
                 if item:
                     itens.append(item)

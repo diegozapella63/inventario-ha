@@ -15,8 +15,8 @@ PE = """() => { const d = [...document.querySelectorAll('dialog[open]')].at(-1),
     dir: Math.round(q.right - parseFloat(s.paddingRight) - Math.max(...bs.map((b) => r(b).right))),
     semIcone: bs.filter((b) => !b.querySelector('svg') || !b.querySelector('svg').getClientRects().length).length,
     cortados: bs.filter((b) => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1).map((b) => b.textContent.trim()) }; }"""
-# a janela que ainda sobe é medida menor do que é
-PARADA = "() => Promise.allSettled([...document.querySelectorAll('dialog[open]')].flatMap((d) => d.getAnimations({ subtree: true })).map((a) => a.finished))"
+# a janela que ainda sobe é medida menor do que é (1.223.0: sem a linha do pé, que anda com a rolagem e nunca acaba)
+PARADA = "() => Promise.allSettled([...document.querySelectorAll('dialog[open]')].flatMap((d) => d.getAnimations({ subtree: true })).filter((a) => a.animationName !== 'pe-linha').map((a) => a.finished))"
 ABAS = """() => { const b = document.querySelector('.more-tabs'), q = b.getBoundingClientRect(), ts = [...b.querySelectorAll('[role=tab]')], s = b.querySelector('[aria-selected="true"]').getBoundingClientRect();
   return { icones: ts.filter((t) => t.querySelector('.ic').getClientRects().length).length, letra: [...new Set(ts.map((t) => getComputedStyle(t).fontSize))].join(), rola: b.scrollWidth > b.clientWidth + 1,
     cortadas: ts.filter((t) => t.scrollWidth > t.clientWidth + 1).length, aVista: s.left >= q.left - 1 && s.right <= q.right + 1, n: ts.length }; }"""

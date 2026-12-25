@@ -20,6 +20,11 @@ TOP = 10  # os mais valiosos, como na tela Gráficos
 RAIO = [(13, 2), (3, 14), (12, 14), (11, 22), (21, 10), (12, 10)]
 
 
+# 1.223.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): os cartões do Relatório, na ordem de sempre (o
+# REL_CARTOES do app.js): os números, os gráficos, onde está o valor, os itens por cômodo, os bens e os consumíveis
+CARTOES = ("kpis", "acaba", "garantias", "valiosos", "deprec", "valor", "comodos", "bens", "cons")
+
+
 def _num(v):
     try:
         return float(v or 0)
@@ -87,12 +92,12 @@ def _dur_txt(d):
 
 
 def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, cores=None, itens=True, consumiveis=None, cons_room=None, cons_cats=None, mostrar_cons=True,
-          novos=None):
+          novos=None, cartoes=None):
     """Os números do relatório. rooms e items: os que contam (sem os bens com Usar bens desligado); cats: {id: nome};
     hoje: os valores já são os de hoje, com a depreciação do GerencIA (a contagem diz); itens=False: o Mostrar itens da
     tela desligado, sem as tabelas de cada cômodo (ficam o cabeçalho, os números e os gráficos); consumiveis: lista de
     consumíveis ativos quando Mostrar consumíveis está ligado; novos: os gráficos que levam a uma ação (1.181.0, o
-    graficos.para_pdf), no começo.
+    graficos.para_pdf); cartoes: os CARTOES que aparecem, na ordem da casa (1.223.0; sem ela, todos, na de sempre).
     Devolve o cabeçalho, os números, os gráficos (os novos), o valor (1.182.0: Onde está o valor, os cômodos, as categorias,
     os mais valiosos e os bens, depois dos gráficos) e as seções (os cômodos na ordem da casa; os bens e consumíveis por último)."""
     agora = agora or datetime.now()
@@ -172,7 +177,7 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
             {"titulo": "Itens mais valiosos", "linhas": g_top, "total": casa_total} if g_top else None,
             {"titulo": "Bens", "linhas": g_bens, "total": bens_total} if g_bens else None,
         ] if g],
-        "secoes": out_secoes,
+        "secoes": out_secoes, "cartoes": list(CARTOES if cartoes is None else cartoes),
     }
 
 
@@ -322,21 +327,23 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
     doc.texto(tx, y[0] + 72, f"{d['contagem']} · {d['quando']}", 10, False, MUT)
     y[0] += h + 14
 
-    # os números
-    n = len(d["numeros"])
-    gap = 10
-    tw = (W - gap * (n - 1)) / n
     claro = _tom(A, 0.16)
-    # 1.216.0: o valor aparece inteiro («R$ 1.529.680»), como na tela: quando um não cabe, a letra dos números diminui, igual em todos
-    letra = max(8, min([17] + [17 * (tw - 24) / max(1, pdf.largura(val, 17, True)) for _, val in d["numeros"]]))
-    for k, (rot, val) in enumerate(d["numeros"]):
-        x = M + k * (tw + gap)
-        # como na tela: o ícone num quadrado na cor do app e o nome em cima, o número embaixo
-        doc.retangulo(x, y[0], tw, 60, borda=LIN, raio=8)
-        doc.icone_quadro(x + 10, y[0] + 9, 17, icone_de(rot, IC_NUMERO), T, claro)
-        doc.texto(x + 33, y[0] + 21, pdf.cortar(rot, tw - 43, 9), 9, False, MUT)
-        doc.texto(x + 12, y[0] + 47, pdf.cortar(val, tw - 23, letra, True), letra, True, FG)
-    y[0] += 74
+
+    def numeros():
+        n = len(d["numeros"])
+        gap = 10
+        tw = (W - gap * (n - 1)) / n
+        cabe(60)
+        # 1.216.0: o valor aparece inteiro («R$ 1.529.680»), como na tela: quando um não cabe, a letra dos números diminui, igual em todos
+        letra = max(8, min([17] + [17 * (tw - 24) / max(1, pdf.largura(val, 17, True)) for _, val in d["numeros"]]))
+        for k, (rot, val) in enumerate(d["numeros"]):
+            x = M + k * (tw + gap)
+            # como na tela: o ícone num quadrado na cor do app e o nome em cima, o número embaixo
+            doc.retangulo(x, y[0], tw, 60, borda=LIN, raio=8)
+            doc.icone_quadro(x + 10, y[0] + 9, 17, icone_de(rot, IC_NUMERO), T, claro)
+            doc.texto(x + 33, y[0] + 21, pdf.cortar(rot, tw - 43, 9), 9, False, MUT)
+            doc.texto(x + 12, y[0] + 47, pdf.cortar(val, tw - 23, letra, True), letra, True, FG)
+        y[0] += 74
 
     # os gráficos em duas colunas, cada um num cartão (como na tela Gráficos), no mosaico: cada um na coluna mais curta
     def grafico(g, x, top, w, h):
@@ -400,20 +407,21 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
             fundo = max(fundo, top + h + 12)
         if gs:
             y[0] = fundo + 6
-    em_mosaico(d["graficos"])
+
     # 1.182.0: Onde está o valor, como no fim da tela Gráficos (lá fechado de início; aqui aberto): o título na largura toda e
     # os cômodos, as categorias, os mais valiosos e os bens no mosaico, embaixo (o título nunca fica sozinho no pé da página)
-    if d.get("valor"):
+    def onde_valor():
         cabe(34 + altura(partes(d["valor"][0], FIM - INICIO)[0]))
         doc.icone_quadro(M, y[0] + 2, 20, ICONES["wallet"], T, claro)
         doc.texto(M + 28, y[0] + 17, "Onde está o valor", 15, True, FG)
         y[0] += 34
         em_mosaico(d["valor"])
 
-    # os cômodos, um depois do outro
+    # um cômodo (ou os bens, ou os consumíveis)
     FOTO = 30
     TOTAL = 26
-    for s in d["secoes"]:
+
+    def secao(s):
         def cabeca(cont=False):
             cw_ = pdf.largura(s["codigo"], 9, True) + 10
             doc.retangulo(M, y[0] + 2, cw_, 15, borda=LIN, fundo=CARD, raio=3)
@@ -471,8 +479,30 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
         doc.texto(M, y[0] + 16, "Total dos consumíveis" if s.get("cons") else ("Total dos bens" if s["bens"] else "Subtotal"), 10, True, FG)
         doc.texto(M + W, y[0] + 16, s["resumo"] if s.get("cons") else brl(s["total"]), 10.5, True, FG, "direita")
         y[0] += 36
+
+    # 1.223.0: na ordem da casa. Os gráficos seguidos ficam juntos no mosaico (um cartão sem nada para mostrar não os separa)
+    juntos, saiu = [], False
+    for c in d["cartoes"]:
+        meus = [g for g in d["graficos"] if g["id"] == c]
+        secoes = [s for s in d["secoes"] if c == ("cons" if s.get("cons") else "bens" if s["bens"] else "comodos")]
+        sozinho = bool(c == "kpis" or c == "valor" and d.get("valor") or secoes)
+        saiu = saiu or sozinho or bool(meus)
+        juntos += meus
+        if not sozinho:
+            continue
+        em_mosaico(juntos)
+        juntos = []
+        if c == "kpis":
+            numeros()
+        elif c == "valor":
+            onde_valor()
+        for s in secoes:
+            secao(s)
+    em_mosaico(juntos)
     if d.get("vazio", not d["secoes"]):  # a casa sem nenhum item (sem o Mostrar itens, as seções não vêm e a frase não aparece)
         doc.texto(M, y[0] + 12, "Nenhum item cadastrado.", 11, False, MUT)
+    elif not saiu:
+        doc.texto(M, y[0] + 12, "Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.", 11, False, MUT)
 
     # no pé de cada página: a marca da CorrerIA Code (como no Mais > Sobre) e, com mais de uma, o número da página
     n = len(doc.paginas)

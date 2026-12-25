@@ -6,6 +6,7 @@ Uso: tools/build_preview.py <pasta-de-saida> [pasta-da-casa]
 A casa padrão é a de teste (tests/fixtures/casa, inventada). Para ver a sua, passe uma pasta com
 inventario.json, photos/ e thumbs/ (um backup .zip descompactado), e não publique o resultado.
 """
+import json
 import os
 import re
 import shutil
@@ -86,6 +87,9 @@ page = f"""<meta charset="utf-8">
 </script>
 """
 page = page.replace("%%V%%", version)
+sys.path.insert(0, f"{ROOT}/inventario/app")
+import novidades  # noqa: E402  (Sobre › Novidades da versão, do CHANGELOG.md, como o servidor)
+page = page.replace('"%%NOVIDADES%%"', json.dumps(novidades.ler(), ensure_ascii=False).replace("</", "<\\/"))
 os.makedirs(OUT, exist_ok=True)
 with open(f"{OUT}/index.html", "w", encoding="utf-8") as f:
     f.write(page)

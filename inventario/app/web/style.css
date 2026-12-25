@@ -870,7 +870,7 @@ button.rrow { width: 100%; border: 0; border-bottom: 1px solid var(--line); back
 }
 .thumb .ic { width: 22px; height: 22px; }
 .irow .ib { min-width: 0; display: grid; gap: 4px; }
-.irow .nm { font-weight: 500; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; }
+.irow .nm { display: block; font-weight: 500; line-height: 1.3; overflow-wrap: break-word; } /* 1.223.0: o nome inteiro (o PADROES.md), sem o «…» na segunda linha */
 .irow .meta { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 14px; line-height: 1.2; }
 .irow .meta .z { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .irow .iv { text-align: right; display: grid; gap: 4px; justify-items: end; }
@@ -1191,13 +1191,31 @@ dialog[open]::backdrop { opacity: 1; }
    e o botão de salvar ocupando a largura?") e o Falar de novo. Sem Cancelar onde o X e o Voltar já fecham (1.150.5) */
 .dlg-f {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; align-items: center; flex: none;
-  padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface);
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: var(--surface); box-shadow: inset 0 1px 0 transparent;
 }
 .dlg-f:empty { display: none; }
+/* 1.223.0 (o PADROES.md, «O Salvar sempre à vista»; o dono: "Levar aos 7"): o pé fica no fim da janela e só o miolo rola. Do
+   último campo aos botões, 18 px (6 do miolo e 12 do pé); a linha em cima do pé, só enquanto há mais para baixo (onde o
+   navegador sabe contar a rolagem do miolo) */
+.dlg-b:has(~ .dlg-f:not(:empty)) { padding-bottom: 6px; }
+.dlg-b > [data-slot]:last-child > :is(.par, .wbusy):last-child { margin-bottom: 0; padding-bottom: 0; } /* o último de uma pesquisa da IA, sem sobra embaixo */
+@supports ((timeline-scope: --a) and (animation-timeline: --a)) {
+  .dlg { timeline-scope: --dlg-rola; }
+  .dlg > .dlg-b { scroll-timeline: --dlg-rola block; }
+  .dlg > .dlg-f { animation: pe-linha linear both; animation-timeline: --dlg-rola; }
+  @keyframes pe-linha { 0%, 97% { box-shadow: inset 0 1px 0 var(--line); } 100% { box-shadow: inset 0 1px 0 transparent; } }
+}
+/* numa tela baixa (o teclado aberto, o celular deitado), o pé rola com o resto e deixa o lugar para o que se escreve; o título
+   fica */
+@media (max-height: 420px) {
+  .dlg:has(> .dlg-f:not(:empty)) { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .dlg:has(> .dlg-f:not(:empty)) > .dlg-b { overflow: visible; }
+  .dlg:has(> .dlg-f:not(:empty)) > .dlg-h { position: sticky; top: 0; z-index: 5; background: var(--surface); }
+}
 .dlg-f > .btn { min-width: 0; justify-content: center; }
 .dlg-f:has(> .so-ic) { grid-template-columns: 58px; }
 .dlg-f > .btn.so-ic { padding: 0; }
-@media (max-width: 480px) { .dlg-f { padding-inline: 16px; } .dlg-f > .btn { padding-inline: 8px; } }
+@media (max-width: 480px) { .dlg-f > .btn { padding-inline: 8px; } } /* 1.223.0: na largura dos campos (20 px dos lados), sem a linha que separava */
 /* as pesquisas da IA, com o Apagar: no celular, o Buscar de novo e o Apagar lado a lado, e o terceiro embaixo, na largura toda */
 @media (max-width: 599.98px) {
   .dlg-f.news-f:has(> [data-apagar]:not([hidden])) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1863,6 +1881,16 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--p
 @media (max-width: 360px) { .ab-what { font-size: 12px; letter-spacing: 0.08em; } }
 .ab-tag { margin: 14px 0 0; color: var(--ink); font-size: 16px; font-style: italic; }
 .about-why p { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.55; max-width: 64ch; }
+/* 1.223.0, Novidades da versão (o cartão do CronologIA): a versão, os itens com o marcador na cor do app e, no fim, a linha que
+   dobra com as versões de antes */
+.nov-v { margin: 0 0 8px; color: var(--muted); font: 500 14px/1.3 var(--font); }
+.nov-l { display: grid; gap: 8px; margin: 0; padding: 0 0 0 20px; font-size: 15px; line-height: 1.55; }
+.nov-l li { overflow-wrap: anywhere; }
+.nov-l li::marker { color: var(--tag-text); }
+.about-nov > .nov-antes { margin: 12px 0 0; }
+.nov-velhas { padding-top: 8px; }
+.nov-antes.fechado > .nov-velhas { display: none; }
+.nov-velhas > .nov-l + .nov-v { margin-top: 18px; }
 .about-apps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .ab-row { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px 4px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
 .ab-row .mb { flex: 1; min-width: 0; display: grid; gap: 2px; }
@@ -1940,6 +1968,8 @@ summary .ot-ic { margin-right: 2px; } /* os recolhidos também: a seta e o ícon
 .toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2000; display: grid; gap: 8px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
 @media (max-width: 999px) { .toasts { bottom: calc(76px + env(safe-area-inset-bottom)); } }
 dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; }
+/* 1.223.0: numa janela com botões embaixo, o aviso vai para o alto da tela: ele nunca cobre o Salvar */
+dialog:has(> .dlg > .dlg-f:not(:empty)) .toasts { top: calc(16px + env(safe-area-inset-top)); bottom: auto; }
 .toast {
   pointer-events: auto; display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 10px 10px 10px 16px;
   background: var(--toast-bg); color: var(--toast-ink); border-radius: 10px; box-shadow: var(--shadow); font-size: 15px;
@@ -2554,9 +2584,7 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 /* 1.191.0 (o dono: "o acabou em estava na linha de cima sozinho na direita antes, quero assim de novo"): em toda largura,
    a data sozinha à direita na linha do nome, o quanto dura na do código e os botões embaixo, na linha 5 da grade, à direita */
 .ilist > li.ia-li.dur-li > .iacts { grid-column: 1 / -1; grid-row: 5; margin: 0; padding: 0 2px 10px; justify-content: flex-end; flex-wrap: wrap; gap: 2px 6px; }
-.ilist > li.ia-li.dur-li > .iacts .ia-subst { margin-left: 8px; }
-.ilist > li.ia-li.dur-li > .iacts.sem-dur .ia-subst { margin-left: 0; }
-.ia-b.ia-subst { margin-left: 2px; }
+.iacts.durs > .ia-comprei { margin-left: 8px; } /* 1.223.0: o − e o + à parte, e o Comprei hoje começa os outros */
 .ia-b.ia-compra.na-lista { background: var(--tag-soft); border-color: var(--tag); }
 /* 1.168.1 (o dono, com print do celular: "os botões deveriam ficar na segunda linha e na primeira somente o texto quando aberto no celular"):
    em tela pequena, a linha do consumível quebra em 2: em cima a foto, o nome inteiro e a etiqueta; embaixo a data, o −, o +, o substituir e o carrinho */
@@ -2570,17 +2598,16 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
   /* 1.172.2 (o dono: "esses botoes no consumivel devem ficar a direita"): o −, o + e os outros botões à direita; 1.174.2: a
      data e o quanto dura na linha do nome e na do código (o .dur-li), os botões embaixo, na linha 5 da grade */
   .ilist > li.ia-li.dur-li > .iacts { grid-column: 1 / -1; grid-row: 5; margin: 0; }
-  .ilist > li.ia-li:has(.iacts.durs) .iacts.durs .ia-subst { margin-left: 8px; }
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs.sem-dur { justify-content: flex-end; }
-  .ilist > li.ia-li:has(.iacts.durs) .iacts.durs.sem-dur .ia-subst { margin-left: 0; }
+}
+@media (min-width: 381px) and (max-width: 400px) { /* 1.223.0: com o carrinho são sete botões, numa linha só */
+  .ilist > li.ia-li:has(.iacts.durs > .ia-comprei ~ .ia-compra) .iacts.durs { gap: 2px 5px; }
 }
 @media (max-width: 380px) {
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs { gap: 4px; }
   .ilist > li.ia-li:has(.iacts.durs) .iacts.durs .ia-b { width: 34px; min-width: 34px; height: 34px; }
-  /* 1.172.1: com o carrinho do EconomIA são seis controles, que não cabem em 320 px (a linha passava da largura): o lápis
-     sai (a ficha, no toque na linha, tem o Editar) e os botões ficam com 32 px */
-  .ilist > li.ia-li > .iacts.durs:has(> .ia-compra) { gap: 3px; }
-  .ilist > li.ia-li > .iacts.durs:has(> .ia-compra) > .ia-b { width: 32px; min-width: 32px; height: 32px; }
+  /* 1.172.1: com o carrinho do EconomIA, os botões não cabem todos numa linha em 320 px: o lápis sai (a ficha, no toque na
+     linha, tem o Editar) */
   .ilist > li.ia-li > .iacts.durs:has(> .ia-compra) > .ia-edit { display: none; }
 }
 /* a janela da duração de um consumível: padronizada com .form / .field / .dobravel / .chips da família */
@@ -2594,6 +2621,12 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 .iacts.durs.grande .iv { min-width: 120px; }
 .iacts.durs.grande .iv .val { font-size: 26px; }
 .iacts.durs.grande .iv .qty { font-size: 14px; }
+/* 1.223.0: na tela mais estreita (320 px), o + da Duração passava da borda e o Escolher fotos do Editar cômodo encostava nela */
+@media (max-width: 350px) {
+  .iacts.durs.grande { gap: 8px; }
+  .iacts.durs.grande .iv .val { font-size: 23px; }
+  .form .row2.re-linha > .re-fotos { grid-column: 1 / -1; }
+}
 .chips.grid.dur-saltos { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .chips.grid.dur-saltos .chip { padding: 0 4px; font-size: 14px; }
 .chips.grid.durs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -2622,10 +2655,6 @@ html:not([data-foco="teclado"]) .chat-ed-row:has(.chat-ed-txt:focus-visible) { o
 @media (max-width: 359px) { .iacts.vacts .ia-b.ia-lg { gap: 4px; padding: 0 3px; } }
 .ia-b.ia-venda .ia-t { display: none; }
 .ia-b.ia-venda { width: 40px; padding: 0; }
-@media (max-width: 480px) { /* 1.215.0: a linha com o carrinho sozinho (Consumíveis acabando): a data embaixo do nome, que fica com a largura toda */
-  .ia-li:has(> .iacts > .ia-compra:first-child) > .irow { grid-template-columns: auto minmax(0, 1fr); }
-  .ia-li:has(> .iacts > .ia-compra:first-child) > .irow > .iv { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; justify-self: start; gap: 4px 8px; margin-top: 6px; }
-}
 @media (max-width: 360px) {
   .ia-li .irow { grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 10px; padding-left: 4px; }
   .ia-li .thumb { width: 40px; height: 40px; }
@@ -2834,29 +2863,31 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
    (e da lista sem grupos) em duas colunas, como no ResolvIA: a linha fina em pé entre as colunas, a de baixo na largura da
    coluna e, na última linha do cartão, nenhuma. Cada linha mede a própria largura (`linha`): estreita, os botões da venda
    ficam no ⋯ e o consumível vai a duas linhas, como no celular; o que ainda não cabe ao lado do nome desce para baixo dele.
-   1.216.0: um item sozinho no grupo usa a largura toda; as Vendas, com quatro botões em toda linha, ficam em uma coluna */
+   1.216.0: um item sozinho no grupo usa a largura toda; as Vendas, com quatro botões em toda linha, ficam em uma coluna.
+   1.223.0: também o Consumíveis acabando do Agora, que tem as linhas da tela Consumíveis */
 @media (min-width: 1200px) {
-  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) {
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons) > .ilist:not(.rooms, .vendas *) {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0;
   }
-  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li {
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons) > .ilist:not(.rooms, .vendas *) > li {
     position: relative; min-width: 0; border-bottom: 1px solid var(--line); container: linha / inline-size;
   }
-  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li > .irow { border-bottom: 0; }
-  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:nth-child(odd) { padding-left: 0; padding-right: 14px; box-shadow: inset -1px 0 0 var(--line); }
-  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:nth-child(even) { padding-left: 14px; padding-right: 0; }
-  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:only-child { grid-column: 1 / -1; padding-right: 0; box-shadow: none; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons) > .ilist:not(.rooms, .vendas *) > li > .irow { border-bottom: 0; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons) > .ilist:not(.rooms, .vendas *) > li:nth-child(odd) { padding-left: 0; padding-right: 14px; box-shadow: inset -1px 0 0 var(--line); }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons) > .ilist:not(.rooms, .vendas *) > li:nth-child(even) { padding-left: 14px; padding-right: 0; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons) > .ilist:not(.rooms, .vendas *) > li:only-child { grid-column: 1 / -1; padding-right: 0; box-shadow: none; }
   /* no cartão, a última linha sem a linha de baixo (a da direita, com o número par de itens) */
   .zone > .ilist:not(.rooms, .vendas *) > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+  #home-cons > .ilist > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
   /* fora do cartão, o último sozinho na linha leva a linha de baixo até o fim da outra coluna */
   :where(#results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:last-child { content-visibility: visible; }
   :where(#results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:nth-child(odd):last-child:not(:first-child)::after {
     content: ""; position: absolute; left: 100%; bottom: -1px; width: 100%; border-bottom: 1px solid var(--line); pointer-events: none;
   }
-  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li.ia-li { flex-wrap: wrap; }
-  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li.ia-li > .irow { flex: 1 1 240px; }
-  :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li.ia-li:has(> .vacts) > .irow { flex-basis: 350px; } /* o nome com 160 px ou mais; sem lugar, os botões embaixo */
-  #view :where(.zone:not(.fechada), #results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li.ia-li > .iacts { min-width: 0; flex-wrap: wrap; row-gap: 6px; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons) > .ilist:not(.rooms, .vendas *) > li.ia-li { flex-wrap: wrap; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons) > .ilist:not(.rooms, .vendas *) > li.ia-li > .irow { flex: 1 1 240px; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons) > .ilist:not(.rooms, .vendas *) > li.ia-li:has(> .vacts) > .irow { flex-basis: 350px; } /* o nome com 160 px ou mais; sem lugar, os botões embaixo */
+  #view :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons) > .ilist:not(.rooms, .vendas *) > li.ia-li > .iacts { min-width: 0; flex-wrap: wrap; row-gap: 6px; }
 }
 @container linha (max-width: 420px) { /* 1.211.0: na linha estreita, os três embaixo do item, como no celular */
   .ilist > li.ia-li > .iacts.vacts { flex: 1 0 100%; margin: 0 0 10px; }
@@ -2867,9 +2898,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 @container linha (max-width: 540px) {
   li.ia-li:has(> .iacts.durs) > .irow { flex: 1 0 100%; min-height: 0; padding-bottom: 6px; }
   li.ia-li > .iacts.durs { flex: 1 0 100%; margin: 0; padding: 0 2px 10px; justify-content: flex-end; flex-wrap: wrap; gap: 2px 6px; }
-  li.ia-li > .iacts.durs .ia-subst { margin-left: 8px; }
   li.ia-li > .iacts.durs.sem-dur { justify-content: flex-end; }
-  li.ia-li > .iacts.durs.sem-dur .ia-subst { margin-left: 0; }
   .ilist > li.ia-li.dur-li > .iacts { grid-column: 1 / -1; grid-row: 5; margin: 0; } /* 1.174.2: os botões embaixo, na linha 5 da grade */
 }
 /* 1.172.0: o lápis da linha; no celular estreito, só onde a linha tem a segunda linha dos botões (a ficha tem o Editar) */
@@ -2958,18 +2987,18 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .area .ln.prev { stroke-dasharray: 5 4; opacity: 0.8; }
 /* 1.187.0 (o dono: «Tem que ficar na aba no botão lá debaixo»): Gráficos › Ordem dos cartões. A linha do fim da tela, como a
    do Agora do ResolvIA (o .now-order); a janela com o ícone, o nome, a alça e a chave de cada cartão (o desligado, com o nome
-   apagado) e, sempre no fim, o Voltar à ordem de sempre, de contorno e na largura toda */
+   apagado) e, no pé, sempre à vista (1.223.0), o Voltar à ordem de sempre, de contorno e na largura toda */
 .ordem-fim { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: var(--altura, 50px); margin: 6px 0 0; padding: 10px 4px 14px;
   border: 0; background: none; color: var(--muted); font: 600 14px/1.2 var(--font); cursor: pointer; }
 .ordem-fim .ic { width: 18px; height: 18px; }
 .ordem-vazio { margin: 24px 6px 0; text-align: center; }
+.report > .rcab + .rep-room { padding-top: 0; border-top: 0; } /* 1.223.0: os cômodos em primeiro, sem a linha logo embaixo do cabeçalho */
 .ord-nota { margin: 0 0 6px; }
 .ord-lista { list-style: none; margin: 0; padding: 0; }
 .ord-linha { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .ord-linha:first-child { border-top: 0; }
 .ord-nome { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .ord-linha.off .ord-nome { color: var(--muted); }
-.ord-voltar { width: 100%; margin-top: 14px; }
 /* um gráfico que ficou sozinho entre dois da largura toda (pela Ordem dos cartões) usa a largura toda, como o .mos-um das
    Configurações */
 .mscreen .chart-pair > .panel:only-child { grid-column: 1 / -1; }
@@ -3072,6 +3101,16 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-li > .nfce-dur-ops { grid-column: 1 / -1; grid-row: auto; display: grid; gap: 10px; min-width: 0; }
 .nfce-dur-ops > .dur-outra { margin-top: 0; display: grid; gap: 10px; align-items: center; }
 .nfce-dur-ops .vp-outro { margin-top: 0; }
+/* 1.223.0: as duas escolhas do Ignorar (só este produto ou todo o NCM), embaixo dele, que fica com a borda na cor do app: lado a
+   lado; no celular, o número vai na linha de baixo, com o ícone ao lado do texto; num celular estreito, uma embaixo da outra */
+.nfce-dest[aria-expanded="true"] { border-color: var(--tag-edge); }
+.nfce-ign-ops > .pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nfce-ign-ops > .help { margin: 0; }
+@container (max-width: 480px) { .nfce-ign-ops .pk > span { width: min-content; } }
+@container (max-width: 330px) {
+  .nfce-ign-ops > .pick-grid { grid-template-columns: minmax(0, 1fr); }
+  .nfce-ign-ops .pk > span { width: auto; }
+}
 @container (min-width: 560px) {
   .nfce-dur-ops .chips.colunas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .nfce-dur-ops > .dur-outra { grid-template-columns: 180px minmax(0, 1fr); }
@@ -3118,10 +3157,9 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-ger-body { display: grid; gap: 10px; }
 .nfce-ger-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .nfce-ger-forma { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.nfce-pe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
-.nfce-pe > .btn { width: 100%; min-width: 0; justify-content: center; }
 @media (max-width: 560px) {
-  .nfce-bts, .nfce-chave-row, .nfce-acoes-topo, .nfce-ger-row, .nfce-ger-forma, .nfce-pe { grid-template-columns: 1fr; }
+  .nfce-bts, .nfce-chave-row, .nfce-acoes-topo, .nfce-ger-row, .nfce-ger-forma { grid-template-columns: 1fr; }
+  .dlg-f.nfce-pe { grid-auto-flow: row; } /* o que cada um faz cabe numa linha só */
   .nfce-li { grid-template-columns: 26px minmax(0, 1fr); }
   .nfce-li { row-gap: 8px; padding-inline: 10px; }
   /* 1.217.4 (o dono: "Eles devem começar com espaçamento a esquerda maior, igual o Repor estava"): tudo começa onde começa o nome */
