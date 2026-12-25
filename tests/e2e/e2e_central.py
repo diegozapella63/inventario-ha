@@ -66,7 +66,8 @@ async def body(r, p):
         with open(central, "w", encoding="utf-8") as f:
             json.dump({"versao": 1, "url": url, "ip_url": None, "gerar": {"rota": "/api/central/gerar", **({"pesquisar": True} if pesquisar else {})},
                        "ia": [{"id": "correria.claude", "nome": "Claude (pelo CorrerIA)", "modelo": "modelo-claude"},
-                              {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "modelo-gemini"}]}, f)
+                              {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "modelo-gemini"}],
+                       "transcrever": {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "rota": "/api/central/transcrever"}}, f)
     gravar()
     r.start(search=False, env={"INV_CENTRAL": central})
     b = await r.browser(p)
@@ -91,6 +92,18 @@ async def body(r, p):
     r.check("Usando Claude pelo CorrerIA." in txt(await pg.text_content("#p-ai .sub-box")), "o cartão diz qual")
     await pg.locator('[data-input="ai-chat"]').scroll_into_view_if_needed()
     await r.shot(pg, "central-caixas")
+    # -- 1.221.0: o Gemini do CorrerIA na Fala para texto; escolhido, a tela diz para onde o áudio vai
+    await pg.wait_for_selector('[data-input="voice-stt"] option[value="correria.gemini"]', state="attached", timeout=10000)
+    r.eq((await opcoes(pg, "voice-stt"))[-1], "Gemini pelo CorrerIA", "Falar: o Gemini no fim da lista")
+    r.eq(await pg.locator('[data-slot="voice-panel"] .help').count(), 0, "sem a nota do áudio")
+    await pg.select_option('[data-input="voice-stt"]', "correria.gemini")
+    await pg.locator(".toast", has_text="Falar agora transcreve com Gemini pelo CorrerIA").wait_for(timeout=5000)
+    r.eq(txt(await pg.text_content('[data-slot="voice-panel"] .help')), "O áudio vai para o Google. No nível grátis, o Google usa o áudio para melhorar os produtos dele.", "a nota: para onde o áudio vai")
+    r.check(await pg.evaluate(OVERFLOW), "Falar pelo Gemini: nada passa da largura")
+    await pg.locator('[data-input="voice-stt"]').scroll_into_view_if_needed()
+    await r.shot(pg, "central-falar")
+    await pg.select_option('[data-input="voice-stt"]', "")
+    await pg.wait_for_function("() => !document.querySelector('[data-slot=\"voice-panel\"] .help')")
     # -- a Conversa vai pelo CorrerIA
     await r.open(pg, "#/", ".tag, .welcome, .rooms, .kpis")
     await pg.click(".chat-top")

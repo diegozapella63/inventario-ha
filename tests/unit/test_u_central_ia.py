@@ -29,6 +29,15 @@ def central(arq, url, ip_url=None, ia=("correria.claude", "correria.gemini"), ro
     return arq
 
 
+def com_fala(arq, **mais):
+    """O central.json do CorrerIA 1.164.0 com a chave do Gemini: ele também passa a fala para texto."""
+    with open(arq, encoding="utf-8") as f:
+        c = json.load(f)
+    c["transcrever"] = {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-transcribe-1", "rota": "/api/central/transcrever", **mais}
+    with open(arq, "w", encoding="utf-8") as f:
+        json.dump(c, f)
+
+
 class Lento(CorreriaFalso):
     """Responde depois de um tempo (o tempo esgotado do lado de cá)."""
 
@@ -60,6 +69,37 @@ class Modulo(unittest.TestCase):
         with self.assertRaises(C.Erro) as e:
             self.gerar(**kw)
         return e.exception.codigo, str(e.exception)
+
+    def test_falar_pelo_gemini(self):
+        """CorrerIA 1.164.0: o Gemini de lá na Fala para texto: o nome dele, o áudio em base64, o texto e cada erro."""
+        pcm = b"\0\1" * 8000
+        self.assertEqual((C.fala(None), C.fala(self.arq)), ("", ""), "a opção CorrerIA desligada; sem o arquivo")
+        central(self.arq, self.cr.url)
+        self.assertEqual(C.fala(self.arq), "", "o CorrerIA antigo, ou sem a chave do Gemini")
+        for arq in (None, self.arq):
+            with self.assertRaises(C.Erro) as e:
+                C.transcrever(arq, "k", "app-x", pcm)
+            self.assertEqual((e.exception.codigo, str(e.exception)), ("gone", C.saiu("correria.gemini")))
+        com_fala(self.arq, rota="/x?y=1")
+        self.assertEqual(C.fala(self.arq), "", "uma rota estranha não vale")
+        com_fala(self.arq, nome=" ")
+        self.assertEqual(C.fala(self.arq), "Gemini pelo CorrerIA", "o nome de reserva")
+        com_fala(self.arq)
+        self.assertEqual(C.fala(self.arq), "Gemini (pelo CorrerIA)")
+        self.cr.responder = lambda corpo: (200, {"texto": " Comprar leite. ", "modelo": "gemini-transcribe-1", "uso": USO}, {})
+        self.assertEqual(C.transcrever(self.arq, "chave-de-teste-1234", "app-x", pcm), {"texto": "Comprar leite.", "modelo": "gemini-transcribe-1", "uso": USO})
+        rota, cab, corpo = self.cr.pedidos[-1]
+        cab = {k.lower(): v for k, v in cab.items()}
+        self.assertEqual((rota, cab["authorization"], cab["x-app"], list(corpo)), ("/api/central/transcrever", "Bearer chave-de-teste-1234", "app-x", ["audio"]))
+        self.assertEqual(base64.b64decode(corpo["audio"]), pcm)
+        for resposta, codigo, texto in (((503, {}, {}), "central_fora", "O Gemini pelo CorrerIA não respondeu. Tente de novo."),
+                                        ((200, {"outro": 1}, {}), "formato", "O Gemini pelo CorrerIA não respondeu no formato esperado. Tente de novo."),
+                                        ((429, {"espera": 120}, {}), "cota", "O limite do dia no CorrerIA acabou. Tente de novo em 2 min."),
+                                        ((401, {}, {}), "central_negou", C.NEGOU)):
+            self.cr.responder = lambda corpo, r=resposta: r
+            with self.assertRaises(C.Erro) as e:
+                C.transcrever(self.arq, "k", "app-x", pcm)
+            self.assertEqual((e.exception.codigo, str(e.exception)), (codigo, texto))
 
     def test_o_arquivo_fica_ao_lado_da_pasta_do_app(self):
         self.assertEqual(C.arquivo("/share/inventario"), os.path.join("/share", "correria", "central.json"))

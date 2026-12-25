@@ -214,6 +214,9 @@ async def janelas(r, b):
         topo = pg.locator('.top-actions .btn.nova, .top-actions [data-act="add-menu"], .top-actions [data-act="item-new"]').locator("visible=true")
         await (topo.first if await topo.count() else pg.locator(".tabbar .plus")).click()
     editar = toca('dialog.sheet [data-act="item-edit"].primary')
+    async def identificar(pg):  # os campos chegam com a resposta da IA
+        await toca('dialog.sheet [data-act="item-identificar"]')(pg)
+        await pg.wait_for_selector("[data-id-form] .field", timeout=15000)
     LISTA = [  # a janela, a tela, os toques, o primeiro campo, o segundo (quando importa) e se o cursor vai para o nome no computador
         ("item novo", "#/c/escritorio", adicionar, "Nome", "Fotos", True), ("item", "#/i/sal-007", editar, "Nome", "Fotos", True),
         ("bem novo", "#/bens", mais, "Nome", "Fotos", True), ("bem", f"#/i/{carro['id']}", editar, "Nome", "Fotos", True),
@@ -223,7 +226,7 @@ async def janelas(r, b):
         ("gosto novo", "#/amados", mais, "Nome", "Gosto", True), ("gosto", "#/amados", toca("#am-amei", f'[data-act="odiado-editar"][data-id="{marca}"]'), "Nome", "Gosto", True),
         ("substituir", f"#/i/{det['id']}", toca('dialog.sheet [data-act="item-substituir"]'), "Nome do novo", "", True),
         ("app novo", "#/pesquisas/novidades", toca('[data-act="pc-novo"]'), "Nome", "", True), ("app", "#/config/opcoes", toca('.pc-det [data-act="app-rename"]'), "Nome", "", True),
-        ("identificar", "#/i/sal-002", toca('dialog.sheet [data-act="item-identificar"]'), None, "", False), ("catalogar", "#/c/quarto", catalogar, None, "", False),
+        ("identificar", "#/i/sal-002", identificar, None, "", False), ("catalogar", "#/c/quarto", catalogar, None, "", False),
     ]
     for size, scheme in (("c390", "dark"), ("estreito", "light"), ("t1000", "light"), ("pc", "dark")):
         celular = SIZES[size][2]

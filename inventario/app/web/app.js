@@ -5790,7 +5790,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     parecer: "Avaliar item com IA", mercado: "Preço de mercado do item", fala: "Falar os itens", novidades: "Novidades dos equipamentos",
     novidades_app: "Novidades dos apps", triagem: "Escolher equipamentos", triagem_apps: "Escolher apps", chat: "Conversa por chat",
     recursos: "Recursos dos equipamentos", apps: "Encontrar apps", manual: "Manual e recall", anexo: "Anexos de itens", anexo_bem: "Anexos de bens",
-    consumivel: "Ler foto do consumível", cupom: "Leitura de NFC-e/NF-e" };
+    consumivel: "Ler foto do consumível", cupom: "Leitura de NFC-e/NF-e", voz: "Passar a fala para texto" };
   const USAGE_RES = { ok: "", cota: "recusado pelo limite", formato: "fora do formato", sem_busca: "sem busca na web", erro: "erro" };
   const WEEKDAY = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -9226,6 +9226,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const slot = $('#view [data-slot="voice-panel"]'); // Integrações aberta antes da resposta: não fica em "Verificando…"
     if (slot) renderVoicePanel(slot);
   }
+  // 1.221.0 (o dono, com a lista de ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): o Gemini do CorrerIA na Fala para
+  // texto; a tela diz para onde o áudio vai
+  const FALA_GOOGLE = "O áudio vai para o Google. No nível grátis, o Google usa o áudio para melhorar os produtos dele.";
   function renderVoicePanel(slot) {
     const v = S.voice, engines = (v && v.engines) || [], sel = (v && v.selected) || "";
     // 1.80.0: os mesmos textos dos outros apps da família: quem transcreve, a Fala para texto (com Automático, que diz
@@ -9238,7 +9241,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       ${engines.length ? /* 1.186.0 (o dono: "campo fala para texto deve estar na largura inteira"): o nome em cima, a caixa embaixo */ `<li class="campo-li"><div class="field"><label for="voice-stt" id="voice-stt-l">${oti("mic")}Fala para texto</label><select id="voice-stt" class="select" data-input="voice-stt">
           <option value="">Automático${!sel && v.ready && innerWidth >= 384 ? `: ${esc(v.name || v.engine)}` : "" /* num celular estreito o nome não cabe na caixa: a linha de cima já diz quem transcreve */}</option>
           ${engines.map((e) => `<option value="${esc(e.id)}"${e.id === sel ? " selected" : ""}>${esc(e.name)}</option>`).join("")}
-        </select></div></li>` : ""}
+        </select>${sel === "correria.gemini" && !v.missing ? `<p class="help">${FALA_GOOGLE}</p>` : ""}</div></li>` : ""}
       <li class="oa-fim"><div class="oa"><button class="btn" data-act="voice-refresh">${ic("refresh")}Verificar de novo</button></div></li></ul>
       ${v && !v.ready && !v.fora ? `<div class="steps-box"><b>Como configurar</b><ol class="steps">
         <li>Com o <a class="site" href="https://www.nabucasa.com/" target="_blank" rel="noopener noreferrer">Home Assistant Cloud</a>, a fala para texto já vem pronta.</li>
@@ -11016,6 +11019,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         S.settings[key] = on;
         aiCache.at = 0;
         if (key === "ai" || key === "correria") S.busca = await API.get("api/busca").catch(() => S.busca); // 1.183.0: a busca com fonte depende das duas
+        if (key === "correria") loadVoice(true); // 1.221.0: o Gemini do CorrerIA vem e vai na Fala para texto
         if (key === "bens" || key === "deprec" || key === "itens" || key === "consumiveis") derive(); // os bens (ou o valor de hoje) entram ou saem de tudo (patrimônio, busca, gráficos, relatório)
         renderView(false);
         if (on && ["ai", "news", "itens", "bens"].includes(key)) checkRev(); // 1.215.0: as novidades por ler do que voltou

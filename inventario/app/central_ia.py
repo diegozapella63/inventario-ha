@@ -13,10 +13,16 @@ IA de pesquisar na internet (o Claude com a busca na web, o Gemini com a Busca d
 central devolve 400); sem o pesquisar no central.json, é a escolhida que saiu (Erro gone). Qual pedido é uma pesquisa e
 quais caixas mostram o quê ficam no app.
 
+CorrerIA 1.164.0 (o dono, com a lista de ideias: «Os 8 juntos / Pode fazer essa sessão inteira»): Falar pelo Gemini. Com o
+central.json dizendo "transcrever": {"rota", "nome"} (a chave do Gemini está lá), o fala() é o nome dele para a lista da Fala
+para texto e o transcrever() passa o áudio para texto.
+
   opcoes(arq)                                    as entradas das caixas de seleção: [{id, nome, imagens, central, modelo,
                                                  pesquisar?}]
   gerar(arq, ia, chave, app, pedido, arquivos, pesquisar=False)
                                                  o pedido do ai_task.generate_data -> {data, ia, modelo, uso}
+  fala(arq)                                      o nome do Gemini na Fala para texto ("" sem ele)
+  transcrever(arq, chave, app, pcm)              o áudio (PCM de 16 kHz, 16 bits, mono) -> {texto, modelo, uso}
 """
 import base64
 import json
@@ -29,14 +35,15 @@ import urllib.request
 
 # os ids das caixas de seleção e os nomes no Uso da IA (iguais nos 8 apps)
 IAS = {"correria.claude": "Claude pelo CorrerIA", "correria.gemini": "Gemini pelo CorrerIA"}
+GEMINI = "correria.gemini"
 # o que vai num pedido: até 5 arquivos, 20 MB ao todo, fotos e PDFs
 MAX_ANEXOS = 5
 MAX_BYTES = 20 * 1024 * 1024
 TIPOS = ("image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf")
 TEMPO = 120  # segundos: a IA pode levar um tempo para ler um PDF
 LIMITE = "Pelo CorrerIA vão até 5 arquivos de cada vez (fotos e PDFs), 20 MB ao todo."
-FORA = "A IA pelo CorrerIA não respondeu. Tente de novo."
-FORMATO = "A IA pelo CorrerIA não respondeu no formato esperado. Tente de novo."
+_FORA, _FORMATO = "{} pelo CorrerIA não respondeu. Tente de novo.", "{} pelo CorrerIA não respondeu no formato esperado. Tente de novo."
+FORA, FORMATO = _FORA.format("A IA"), _FORMATO.format("A IA")
 NEGOU = "O CorrerIA não deixou: confira Chaves para os apps no CorrerIA."
 _SEM_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # a central fica dentro do Home Assistant
 
@@ -85,10 +92,19 @@ def _url(u):
     return u.rstrip("/") if isinstance(u, str) and re.fullmatch(r"https?://\S+", u, re.I) else ""
 
 
+def _rota(x):
+    r = x.get("rota") if isinstance(x, dict) else None
+    return r if isinstance(r, str) and re.fullmatch(r"/[A-Za-z0-9/_-]*", r) else ""
+
+
+def _nome(x, ident):
+    return " ".join(x["nome"].split())[:60] if isinstance(x.get("nome"), str) and x["nome"].strip() else IAS[ident]
+
+
 def ler(arq):
-    """O central.json conferido: {url, ip_url, rota, ia: [{id, nome, modelo}], pesquisar?: True} (ia vazia sem gerar ou
-    sem endereço; pesquisar, GerencIA 1.173.0: o gerar aceita o pesquisar), ou None (sem o arquivo: o CorrerIA sem chave
-    nenhuma, ou não instalado)."""
+    """O central.json conferido: {url, ip_url, rota, ia: [{id, nome, modelo}], pesquisar?: True, fala?: {rota, nome}} (ia
+    vazia sem gerar ou sem endereço; pesquisar, GerencIA 1.173.0: o gerar aceita o pesquisar; fala: o Gemini do CorrerIA
+    passa a fala para texto), ou None (sem o arquivo: o CorrerIA sem chave nenhuma, ou não instalado)."""
     try:
         with open(arq, encoding="utf-8") as f:
             c = json.load(f)
@@ -98,14 +114,14 @@ def ler(arq):
         return None
     url, ip_url = _url(c.get("url")), _url(c.get("ip_url"))
     g = c.get("gerar") if isinstance(c.get("gerar"), dict) else {}
-    rota = g["rota"] if isinstance(g.get("rota"), str) and re.fullmatch(r"/[A-Za-z0-9/_-]*", g["rota"]) else ""
+    rota, t = _rota(g), c.get("transcrever")
     ia = []
     for x in c.get("ia") if isinstance(c.get("ia"), list) and rota and (url or ip_url) else []:
         if not isinstance(x, dict) or not eh_central(x.get("id")) or any(y["id"] == x["id"] for y in ia):
             continue
-        nome = " ".join(x["nome"].split())[:60] if isinstance(x.get("nome"), str) and x["nome"].strip() else IAS[x["id"]]
-        ia.append({"id": x["id"], "nome": nome, "modelo": x["modelo"][:80] if isinstance(x.get("modelo"), str) else ""})
-    return {"url": url, "ip_url": ip_url, "rota": rota, "ia": ia, **({"pesquisar": True} if g.get("pesquisar") is True else {})}
+        ia.append({"id": x["id"], "nome": _nome(x, x["id"]), "modelo": x["modelo"][:80] if isinstance(x.get("modelo"), str) else ""})
+    return {"url": url, "ip_url": ip_url, "rota": rota, "ia": ia, **({"pesquisar": True} if g.get("pesquisar") is True else {}),
+            **({"fala": {"rota": _rota(t), "nome": _nome(t, GEMINI)}} if _rota(t) and (url or ip_url) else {})}
 
 
 def opcoes(arq):
@@ -166,12 +182,10 @@ def _tempo_esgotado(e):
 
 
 def gerar(arq, ia, chave, app, pedido, arquivos=(), timeout=TEMPO, log=None, pesquisar=False):
-    """Um pedido à central: POST <url><gerar.rota> (o ip_url só quando o url não atende; num tempo esgotado, não: o
-    CorrerIA pode já estar gerando) -> {data, ia, modelo, uso: {entrada, saida, custo_usd}}. pedido: o mesmo do
+    """Um pedido à central -> {data, ia, modelo, uso: {entrada, saida, custo_usd}}. pedido: o mesmo do
     ai_task.generate_data ({task_name, instructions, structure?}); arquivos: os de anexos(). arq None: a opção CorrerIA
     desligada no app. pesquisar (GerencIA 1.173.0): a IA de pesquisar na internet, sem os arquivos; só com o pesquisar no
-    central.json. Nunca outra IA no lugar da escolhida: o que falha é um Erro, com o texto para a pessoa. O log diz o
-    status e o erro do CorrerIA, nunca a chave."""
+    central.json. Nunca outra IA no lugar da escolhida: o que falha é um Erro, com o texto para a pessoa."""
     c = ler(arq) if arq else None
     if not c or not any(x["id"] == ia for x in c["ia"]) or (pesquisar and not c.get("pesquisar")):
         raise Erro("gone", saiu(ia))
@@ -183,12 +197,41 @@ def gerar(arq, ia, chave, app, pedido, arquivos=(), timeout=TEMPO, log=None, pes
     lista = [] if pesquisar else anexos(arquivos)
     if lista:
         corpo["anexos"] = lista
+    out = _pedir(c, c["rota"], corpo, chave, app, timeout, log)
+    if "data" not in out:
+        raise Erro("formato", FORMATO)
+    return {"data": out["data"], "ia": out["ia"] if isinstance(out.get("ia"), str) else ia,
+            "modelo": out["modelo"] if isinstance(out.get("modelo"), str) else "", "uso": _uso(out.get("uso"))}
+
+
+def fala(arq):
+    """O nome do Gemini do CorrerIA para a lista da Fala para texto, ou "" sem ele. Quem chama confere antes a opção
+    CorrerIA do app (desligada: arq None)."""
+    c = ler(arq) if arq else None
+    return c["fala"]["nome"] if c and c.get("fala") else ""
+
+
+def transcrever(arq, chave, app, pcm, timeout=TEMPO, log=None):
+    """Falar pelo Gemini do CorrerIA: o áudio (PCM cru de 16 kHz, 16 bits, mono) em texto -> {texto, modelo, uso}, com o
+    texto "" quando ele não entendeu nada. Os erros são os do gerar()."""
+    c = ler(arq) if arq else None
+    if not c or not c.get("fala"):
+        raise Erro("gone", saiu(GEMINI))
+    out = _pedir(c, c["fala"]["rota"], {"audio": base64.b64encode(bytes(pcm)).decode("ascii")}, chave, app, timeout, log, "O Gemini")
+    if not isinstance(out.get("texto"), str):
+        raise Erro("formato", _FORMATO.format("O Gemini"))
+    return {"texto": out["texto"].strip(), "modelo": out["modelo"] if isinstance(out.get("modelo"), str) else "", "uso": _uso(out.get("uso"))}
+
+
+def _pedir(c, rota, corpo, chave, app, timeout, log, quem="A IA"):
+    """POST <url><rota> (o ip_url só quando o url não atende; num tempo esgotado, não: o CorrerIA pode já estar gerando) ->
+    o que veio com o 200, um dicionário. O log diz o status e o erro do CorrerIA, nunca a chave."""
     dados = json.dumps(corpo, ensure_ascii=False).encode("utf-8")
     cab = {"Authorization": "Bearer " + str(chave or ""), "X-App": str(app), "Content-Type": "application/json"}
     status, resp, depois, falha = None, b"", None, None
     for base in dict.fromkeys(b for b in (c["url"], c["ip_url"]) if b):
         try:
-            with _SEM_PROXY.open(urllib.request.Request(base + c["rota"], data=dados, method="POST", headers=cab), timeout=timeout) as r:
+            with _SEM_PROXY.open(urllib.request.Request(base + rota, data=dados, method="POST", headers=cab), timeout=timeout) as r:
                 status, resp = r.status, r.read()
             break
         except urllib.error.HTTPError as e:
@@ -201,17 +244,14 @@ def gerar(arq, ia, chave, app, pedido, arquivos=(), timeout=TEMPO, log=None, pes
     if status is None:
         if log:
             log(f"CorrerIA: a central não respondeu ({falha})")
-        raise Erro("central_fora", FORA)
+        raise Erro("central_fora", _FORA.format(quem))
     try:
         out = json.loads(resp.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         out = None
     out = out if isinstance(out, dict) else {}
     if status == 200:
-        if "data" not in out:
-            raise Erro("formato", FORMATO)
-        return {"data": out["data"], "ia": out["ia"] if isinstance(out.get("ia"), str) else ia,
-                "modelo": out["modelo"] if isinstance(out.get("modelo"), str) else "", "uso": _uso(out.get("uso"))}
+        return out
     erro = re.sub(r"[.!]+$", "", " ".join(out["erro"].split()))[:200] if isinstance(out.get("erro"), str) else ""
     if log:
         log(f"CorrerIA: a central respondeu {status}" + (f" ({erro})" if erro else ""))
@@ -222,4 +262,4 @@ def gerar(arq, ia, chave, app, pedido, arquivos=(), timeout=TEMPO, log=None, pes
         raise Erro("central_negou", NEGOU)
     if status == 400:
         raise Erro("central_recusou", f"O CorrerIA recusou o pedido{': ' + erro if erro else ''}.")
-    raise Erro("central_fora", FORA)
+    raise Erro("central_fora", _FORA.format(quem))

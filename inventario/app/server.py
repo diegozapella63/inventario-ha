@@ -3783,7 +3783,7 @@ NOME_DO_USO = {"foto": "Digitalizar com IA", "identificar": "Identificar item pe
                "triagem": "Escolher equipamentos", "triagem_apps": "Escolher apps", "chat": "Conversa por chat",
                "recursos": "Recursos dos equipamentos", "apps": "Encontrar apps", "manual": "Manual e recall",
                "anexo": "Anexos de itens", "anexo_bem": "Anexos de bens", "consumivel": "Ler foto do consumível",
-               "cupom": "Leitura de NFC-e/NF-e"}
+               "cupom": "Leitura de NFC-e/NF-e", "voz": "Passar a fala para texto"}
 
 
 class AiCall:
@@ -5246,7 +5246,20 @@ def stt_language(engine: str, fallback: str) -> str:
     return next((x for x in langs if x.lower().startswith("pt")), fallback)
 
 
+def voice_gemini():
+    """1.221.0 (o dono, com a lista de ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): o Gemini do CorrerIA na
+    Fala para texto, ou None (a opção CorrerIA desligada aqui, ou o CorrerIA sem a chave do Gemini)."""
+    if not (correria_enabled() and central_ia.fala(CENTRAL_ARQ)):
+        return None
+    return {"engine": central_ia.GEMINI, "language": "pt-BR", "name": central_ia.IAS[central_ia.GEMINI], "assistant": ""}
+
+
 def voice_engine():
+    """A fala para texto a usar: o Gemini do CorrerIA, se ele foi o escolhido e dá para usar; senão, a do Home Assistant."""
+    return (voice_gemini() if STORE.settings.get("voice_stt") == central_ia.GEMINI else None) or voice_engine_ha()
+
+
+def voice_engine_ha():
     """{engine, language, name, assistant} da fala para texto a usar, ou None. Fica guardado por um minuto; sem a resposta do
     Home Assistant (fora: ele está reiniciando), por 30 segundos.
     Sem escolha (o padrão), é a do assistente de voz preferido do Home Assistant; com escolha, a entidade stt escolhida."""
@@ -5291,9 +5304,10 @@ def voice_engine():
 
 
 def voice_status() -> dict:
-    e = voice_engine()
-    extra = {"engines": _voice_cache.get("engines") or [], "selected": STORE.settings.get("voice_stt") or "",
-             "missing": bool(_voice_cache.get("missing"))}
+    voice_engine_ha()  # os motores do Home Assistant, para a lista, também com o Gemini escolhido
+    e, g, sel = voice_engine(), voice_gemini(), STORE.settings.get("voice_stt") or ""
+    extra = {"engines": (_voice_cache.get("engines") or []) + ([{"id": g["engine"], "name": g["name"]}] if g else []), "selected": sel,
+             "missing": not g if sel == central_ia.GEMINI else bool(_voice_cache.get("missing"))}
     if not e and _voice_cache.get("fora"):  # a tela não mostra o Como configurar, que não ajuda
         return {"ready": False, "fora": True, "reason": HA_MUDO, **extra}
     if not e:
@@ -5301,8 +5315,23 @@ def voice_status() -> dict:
     return {"ready": True, "engine": e["engine"], "language": e["language"], "name": e["name"], "assistant": e.get("assistant") or "", **extra}
 
 
+def voice_gemini_text(pcm: bytes) -> str:
+    """O que foi dito, pelo Gemini do CorrerIA, com os tokens e o custo no Uso da IA."""
+    with AiCall("voz", central_ia.GEMINI, "") as call:
+        try:
+            r = central_ia.transcrever(CENTRAL_ARQ if correria_enabled() else None, CORRERIA.chave(), "inventario", pcm, log=log.info)
+        except central_ia.Erro as e:
+            if e.codigo == "cota":
+                call.result = "cota"
+            raise ApiError(STATUS_CENTRAL.get(e.codigo, 502), str(e)) from None
+        call.uso = r["uso"]
+    if not r["texto"]:
+        raise ApiError(422, "Não entendi. Tente de novo, mais perto do microfone.")
+    return r["texto"]
+
+
 def voice_text(pcm: bytes) -> dict:
-    """PCM cru (16 kHz, 16 bits, mono) para texto, pela fala para texto do Home Assistant."""
+    """PCM cru (16 kHz, 16 bits, mono) para texto, pela fala para texto do Home Assistant ou pelo Gemini do CorrerIA."""
     if len(pcm) < VOICE_MIN:
         raise ApiError(422, "Não ouvi nada. Toque no microfone e fale.")
     if len(pcm) > VOICE_MAX:
@@ -5310,6 +5339,8 @@ def voice_text(pcm: bytes) -> dict:
     e = voice_engine()
     if not e:
         raise ApiError(504, HA_MUDO) if _voice_cache.get("fora") else ApiError(409, VOICE_HOWTO)
+    if e["engine"] == central_ia.GEMINI:
+        return {"text": voice_gemini_text(pcm), "engine": e["engine"], "name": e["name"]}
     if AI_MOCK:
         time.sleep(0.6)
         return {"text": MOCK_SPEECH, "engine": e["engine"], "name": e["name"]}
@@ -10015,7 +10046,7 @@ def aplicar_ajustes(body) -> dict:
     for key, rx, msg in (("ai_entity", r"ai_task\.[a-z0-9_]+|correria\.(claude|gemini)", "Entidade de IA inválida."),
                          ("ai_chat", r"ai_task\.[a-z0-9_]+|correria\.(claude|gemini)", "Entidade de IA inválida."),
                          ("ai_search", r"(ai_task|conversation)\.[a-z0-9_]+|correria\.(claude|gemini)", "Entidade de IA inválida."),
-                         ("voice_stt", r"stt\.[a-z0-9_]+", "Fala para texto inválida.")):
+                         ("voice_stt", r"stt\.[a-z0-9_]+|correria\.gemini", "Fala para texto inválida.")):
         if key in body:
             e = str(body.get(key) or "")
             if e and not re.fullmatch(rx, e):

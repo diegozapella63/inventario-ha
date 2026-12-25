@@ -69,6 +69,15 @@ def central(arq, url, ia=("correria.claude", "correria.gemini"), pesquisar=False
     return arq
 
 
+def com_fala(arq, **mais):
+    """O central.json do CorrerIA 1.164.0 com a chave do Gemini: ele também passa a fala para texto."""
+    with open(arq, encoding="utf-8") as f:
+        c = json.load(f)
+    c["transcrever"] = {"id": "correria.gemini", "nome": "Gemini (pelo CorrerIA)", "modelo": "gemini-transcribe-1", "rota": "/api/central/transcrever", **mais}
+    with open(arq, "w", encoding="utf-8") as f:
+        json.dump(c, f)
+
+
 class ComCorreria(UnitBase):
     """O server.py com um Home Assistant de mentira (com uma tarefa de IA) e o CorrerIA de mentira; a opção CorrerIA ligada."""
 
@@ -105,6 +114,54 @@ class ComCorreria(UnitBase):
     def pasta_media(self):
         d = os.path.join(S.MEDIA_ROOT, S.AI_TMP_REL)
         return os.listdir(d) if os.path.isdir(d) else []
+
+
+class FalarPeloGemini(ComCorreria):
+    def setUp(self):
+        super().setUp()
+        S._voice_cache["at"] = 0.0
+        self.addCleanup(S._voice_cache.update, at=0.0)
+
+    def test_1_221_0_a_opcao_o_texto_e_os_erros(self):
+        """O Gemini do CorrerIA na Fala para texto: mais uma opção da lista, só para quem a escolhe; o áudio vai ao CorrerIA, e
+        os tokens e o custo ficam no Uso da IA."""
+        pcm, casa = b"\0\1" * 8000, ["stt.faster_whisper", "stt.home_assistant_cloud"]
+        ids = lambda: [e["id"] for e in S.voice_status()["engines"]]  # noqa: E731
+        self.assertEqual(ids(), casa, "o CorrerIA sem a chave do Gemini")
+        com_fala(self.arq)
+        self.assertEqual(S.voice_status()["engines"][2:], [{"id": "correria.gemini", "name": "Gemini pelo CorrerIA"}], "no fim, com o nome das caixas das IAs")
+        self.assertEqual(S.voice_status()["engine"], "stt.home_assistant_cloud", "o automático nunca é o Gemini")
+        with self.assertRaises(S.ApiError):
+            S.aplicar_ajustes({"voice_stt": "correria.claude"})
+        S.aplicar_ajustes({"voice_stt": "correria.gemini"})
+        st = S.voice_status()
+        self.assertEqual((st["ready"], st["engine"], st["name"], st["selected"], st["missing"], ids()),
+                         (True, "correria.gemini", "Gemini pelo CorrerIA", "correria.gemini", False, casa + ["correria.gemini"]))
+        self.cr.responder = lambda corpo: (200, {"texto": "Sofá cinza.", "uso": USO}, {})
+        self.assertEqual(S.voice_text(pcm), {"text": "Sofá cinza.", "engine": "correria.gemini", "name": "Gemini pelo CorrerIA"})
+        rota, _, corpo = self.cr.pedidos[-1]
+        self.assertEqual((rota, base64.b64decode(corpo["audio"])), ("/api/central/transcrever", pcm))
+        c = S.usage_summary()["recent"][0]
+        self.assertEqual((c["kind"], c["entity"], c["tokens"], c["custo_usd"], c["result"]), ("voz", "correria.gemini", 1500, 0.0042, "ok"))
+        for resposta, status, texto, fim in (((200, {"texto": " ", "uso": USO}, {}), 422, "Não entendi. Tente de novo, mais perto do microfone.", "ok"),
+                                             ((429, {"espera": 120}, {}), 429, "O limite do dia no CorrerIA acabou. Tente de novo em 2 min.", "cota"),
+                                             ((503, {}, {}), 502, "O Gemini pelo CorrerIA não respondeu. Tente de novo.", "erro")):
+            self.cr.responder = lambda corpo, r=resposta: r
+            with self.assertRaises(S.ApiError) as e:
+                S.voice_text(pcm)
+            self.assertEqual((e.exception.status, e.exception.msg, S.usage_summary()["recent"][0]["result"]), (status, texto, fim))
+        self.ajustar(correria=False)
+        st = S.voice_status()
+        self.assertEqual((st["engine"], st["selected"], st["missing"], ids()), ("stt.home_assistant_cloud", "correria.gemini", True, casa),
+                         "a que saiu: o automático, e a tela diz")
+
+    def test_sem_fala_para_texto_no_home_assistant(self):
+        com_fala(self.arq)
+        with mock.patch.object(S, "stt_entities", return_value=[]), mock.patch.object(S, "ha_ws", return_value={}):
+            st = S.voice_status()
+            self.assertEqual((st["ready"], [e["id"] for e in st["engines"]]), (False, ["correria.gemini"]), "dá para escolher o Gemini")
+            self.ajustar(voice_stt="correria.gemini")
+            self.assertTrue(S.voice_status()["ready"])
 
 
 class Caixas(ComCorreria):

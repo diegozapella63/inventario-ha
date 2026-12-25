@@ -836,7 +836,10 @@ não tem o desenho) e o resto continua: a seta, o ≥, o acento; nunca um «?» 
 - **Falar**: o microfone grava em PCM de 16 kHz (como o Assist) e a fala para texto do Home Assistant transcreve. O
   cartão: «Pronto para ouvir · Transcreve com …», a **Fala para texto** (com **Automático: nome**), **Verificar de novo**
   e, sem fala para texto, **Como configurar** (só quando o Home Assistant respondeu que não tem; se ele não respondeu, por
-  exemplo reiniciando, o cartão diz «O Home Assistant não respondeu. Espere um pouco e tente de novo.», sem os passos). A janela do Falar tem só o **Pronto** embaixo (o dono: "tirar o botão
+  exemplo reiniciando, o cartão diz «O Home Assistant não respondeu. Espere um pouco e tente de novo.», sem os passos).
+  Com o CorrerIA ligado e a chave do Gemini lá, o **Gemini** vem no fim da lista, com o nome das caixas das IAs, e nunca é o
+  Automático. Escolhido, embaixo da lista: «O áudio vai para o Google. No nível grátis, o Google usa o áudio para melhorar os
+  produtos dele.» No Uso da IA, cada fala é «Passar a fala para texto». A janela do Falar tem só o **Pronto** embaixo (o dono: "tirar o botão
   cancelar dessa parte em todos os apps"): o X e o Voltar fecham. Ela é pequena (o dono: "a tela do falar pode ficar
   bem menor, para todos os apps"): no computador, até 440 px de largura, também quando é um passo da janela de
   adicionar (que é larga).
