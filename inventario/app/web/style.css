@@ -2263,7 +2263,7 @@ textarea.input.grow { height: auto; min-height: var(--altura); max-height: 40vh;
    deles ao Tipo do bem; e o botão marcado ocupa a altura da barra, como nos outros */
 .seg.tipo button { min-height: var(--altura); }
 .seg.themes button .ic { width: 18px; height: 18px; flex: none; }
-@media (max-width: 340px) { .seg.themes button .ic { display: none; } }  /* 1.222.3: em 320 px, só o nome: com o ícone, «Sistema» ficava a 2 px da borda no celular (a letra lá é mais larga que no Windows) */
+@media (max-width: 340px) { .seg.themes { grid-template-columns: repeat(3, minmax(0, auto)); } .seg.themes button { gap: 4px; padding: 0 5px; } }  /* 1.222.3: em 320 px, cada botão do tamanho do nome dele: em três partes iguais, «Sistema» ficava a 2 px da borda no celular (a letra lá é mais larga que no Windows) */
 .found .input, .found .select { height: 38px; }
 
 /* Encontrar apps com IA (1.59.0): o botão em Apps detectados, os prints escolhidos e a lista para marcar */

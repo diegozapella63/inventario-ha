@@ -2,7 +2,7 @@
 
 ## 1.222.3
 
-- **Aparência**: num celular bem estreito, os botões do tema mostram só o nome, com folga dos lados.
+- **Aparência**: num celular bem estreito, os botões do **Tema** têm folga dos dois lados do nome.
 
 ## 1.222.2
 
