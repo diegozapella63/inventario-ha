@@ -53,6 +53,14 @@ async def body(r, p):
     await pg.locator("body").click(position={"x": 700, "y": 880})
     await pg.keyboard.press("/")
     r.eq(await pg.evaluate("document.activeElement.dataset.input"), "search-q", "em Buscar, / volta o cursor para a busca")
+    # 1.219.0 (a tecla / nos 8 apps): com um Procurar na tela, o cursor vai para ele; a dica «/» some com o cursor nele
+    await r.open(pg, "#/config/opcoes", "#view input[type=search]")
+    await pg.evaluate("document.activeElement.blur()")
+    dica = "(() => { const k = document.querySelector('#view input[type=search] ~ kbd'); return !!k && getComputedStyle(k).display !== 'none'; })()"
+    antes = await pg.evaluate(dica)
+    await pg.keyboard.press("/")
+    r.eq([antes, await pg.evaluate("[document.activeElement.type, document.activeElement.value, !!document.activeElement.closest('#view')]"), hash_(pg), await pg.evaluate(dica)],
+         [True, ["search", "", True], "#/config/opcoes", False], "em Configurações, / põe o cursor no Procurar de lá")
     await r.open(pg, "#/", ".tag")
     await pg.focus('[data-input="home-q"]')
     await pg.keyboard.press("n")

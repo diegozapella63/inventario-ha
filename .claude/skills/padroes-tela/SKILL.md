@@ -124,10 +124,10 @@ inteiro. Veja como este app já faz (`grep -n` no código e no `HISTORICO.md`). 
 | Campos e escolhas | `**Campo obrigatório**`, `**Escolhas em botões**`, `**O Outro em toda escolha de tempo**`, `**Caixas de seleção no visual do app**`, `**Embaixo de uma chave**`, `**O texto de cima diz para que serve**`, `**Linha que abre e tem chave**` |
 | Janelas (salvar, descartar, fechar, o nome, as chaves) | `**Mudanças sem salvar**`, `**Adicionar e abrir outro**`, `O nome principal nunca fecha`, `**As chaves de uma janela ficam em Opções**` |
 | Listas: filtros, Agrupar por, Selecionar, ordem | `**O alto das listas**`, `**Agrupar por**`, `**Selecionar**`, `**Mudar a ordem é arrastar e soltar**`, `**Inativos no fim, recolhidos**`, `**Categorias com cor**` |
-| Buscas | `**Busca rápida**`, `**O X no fim de toda busca**`, `**Toda busca igual**` |
+| Buscas | `**Busca rápida**`, `**O X no fim de toda busca**`, `**Toda busca igual**`, `**A tecla / leva ao Procurar**` |
 | Abrir tudo e Fechar tudo, setas | `**Abrir tudo e Fechar tudo**`, `**Setas**` |
 | Resumos e contagens | `**Os números do resumo**`, `**Quantos de quantos**` |
-| Opções ligadas e desligadas | `**De início, o básico**`, `**Opção desligada some de tudo**` |
+| Casa nova, opções ligadas e desligadas | `**Vamos começar**`, `**De início, o básico**`, `**Opção desligada some de tudo**` |
 | Fotos | `**Fotos**` |
 | Textos e nomes | `**Textos**`, `**Menos é mais**`, `**Os mesmos nomes em todos os apps**`, `**Vazio, espera e erro com as mesmas frases**`, `**Como escrever**` (e a skill `textos`) |
 | Relatórios, PDF, gráficos | `**Relatórios**`, `**O relatório é uma tela do app**`, `**Mostrar itens**`, `**O mesmo Período nos Gráficos e no Relatório**`, `**O Relatório não filtra por pessoa**`, `**Trocar o filtro não pisca**` |

@@ -89,6 +89,7 @@ GRUPOS = [
     ("o escolhido ao lado do título do campo fechado (Lit)", _src("campovalor.js")),
     ("a busca rápida, o campo no alto da lista (Lit)", _src("busca.js")),
     ("o arquivo dos dados que não abre e a gravação que falha (a tela, Lit)", _src("dados-aviso.js")),
+    ("o «Vamos começar» da casa nova (a tela, Lit)", _src("comeco.js")),
     ("o arquivo dos dados que não abre e a gravação que falha (o servidor, Node)", _lib("dados-aviso.js")),
     ("perguntar de novo a outro app que não respondeu (Node)", _lib("de-novo.js")),
     *[(f"o teste do arquivo dos dados que não abre ({t})", [f"{r}/tests/{t}.test.mjs" for r in LIT]) for t in ("dados-aviso", "dados-servidor")],

@@ -207,7 +207,8 @@ async def body(r, p):
     r.check(r.item_named("Tábua de corte") is not None, "Ctrl+Enter salva")
     await pg.keyboard.press("/")
     await pg.wait_for_timeout(500)
-    r.check("#/buscar" in pg.url, "/ abre a busca")
+    # 1.219.0: com um Procurar na tela, o cursor vai para ele; sem ele, a busca abre
+    r.check("#/buscar" in pg.url or await pg.evaluate("document.activeElement.type === 'search' && !!document.activeElement.closest('#view')"), "/ leva ao Procurar")
     await r.shot(pg, "atalhos-pc")
     await ctx.close()
     await b.close()

@@ -1650,13 +1650,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             </div>
           </div>
         </div>
-        <div class="welcome-text">
-          <h1>Vamos começar</h1>
+        <section class="panel comeco welcome-text" id="comeco">
+          <h2>${secIc("flag")}Vamos começar</h2>
           <p>Crie o primeiro cômodo.${dono ? " Se você já tem um backup, importe." : ""}</p>
-          <div class="acts"><button type="button" class="btn nova" data-act="room-new">${ic("plus")}Criar o primeiro cômodo</button>${dono ? `
+          <div class="comeco-acts" data-sc-grade><button type="button" class="btn nova" data-act="room-new">${ic("plus")}Criar o primeiro cômodo</button>${dono ? `
             <button type="button" class="btn" data-act="import-file">${ic("upload")}Importar backup</button>` : ""}</div>
           ${"" /* 1.216.0: a frase das partes aparece com o toque no Importar (quem começa não tem um backup) */}<p class="muted bk-dica" hidden>${MULTI_PICK ? "Backup em partes: escolha todas de uma vez." : "Backup em partes: uma de cada vez, começando pela parte 1."}</p>
-        </div>
+        </section>
       </section>`;
     }
     const n = D.items.length;
@@ -4537,7 +4537,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
      lupa dentro, só «Procurar» escrito e o X, com algo no campo) e uma frase só quando nada casa, com o Limpar embaixo. O X e o
      Limpar (o busca-x) esvaziam o campo como quem apaga: o input dele refaz a lista */
   const BUSCA_NADA = "Nada com esse nome. Tente outra palavra.";
-  const procurar = (campo, rot, v = "") => `<div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" ${campo} autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="${esc(rot)}" value="${esc(v)}">
+  const procurar = (campo, rot, v = "") => `<div class="busca-rapida">${ic("search", "sm")}<input class="input" type="search" ${campo} autocomplete="off" enterkeyhint="search" placeholder="Procurar" aria-label="${esc(rot)}" value="${esc(v)}"><kbd aria-hidden="true">/</kbd>
       <button type="button" class="busca-x" data-act="busca-x" aria-label="Limpar a busca"${v ? "" : " hidden"}>${ic("close", "sm")}</button></div>`;
   const buscaNada = (campo, attr = "", mais = "") => `<div class="busca-nada" role="status"${attr}><p>${BUSCA_NADA}</p><button type="button" class="btn" data-act="busca-x" data-campo="${campo}">${ic("close")}Limpar</button>${mais}</div>`;
   /** 1.130.0 (o dono: "Deixa o abrir e o fechar ao lado da busca"): lado, o que vai na mesma linha, à direita do campo */
@@ -11068,7 +11068,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
     if (e.key === "/") {
       e.preventDefault();
-      if (eBusca(base.name)) $('#view [data-input="search-q"]')?.focus();
+      // 1.219.0 (a tecla / nos 8 apps): o Procurar da tela em que a pessoa está; sem ele (e no Agora, que leva até lá), o Buscar
+      const campo = base.name === "home" ? null : [...$$('#view input[type="search"]')].find((i) => i.offsetWidth);
+      if (campo) campo.focus();
       else { focusSearch = true; nav("#/buscar"); }
     } else if (e.key === "n" || e.key === "N") { e.preventDefault(); openEditor({ room: base.name === "room" ? base.id : null }); }
   });

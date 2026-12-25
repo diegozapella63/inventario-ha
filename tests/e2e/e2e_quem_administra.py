@@ -24,7 +24,7 @@ DADOS = """() => { const v = (e) => !!(e && e.getClientRects().length), t = (e) 
 AGORA = """() => { const t = (e) => e.textContent.replace(/\\s+/g, ' ').trim(), c = document.querySelector('#home-dados'), w = document.querySelector('.welcome');
   const f = c && c.getBoundingClientRect(), u = c && [...c.children].at(-1).getBoundingClientRect();
   return { texto: c ? t(c.querySelector('.lead')) : '', botoes: c ? [...c.querySelectorAll('.btn')].map(t) : [], embaixo: c ? Math.round(f.bottom - u.bottom) : 0,
-    convite: w ? t(w.querySelector('.welcome-text > p')) : '', comecar: w ? [...w.querySelectorAll('.acts .btn')].map(t) : [], sobra: document.documentElement.scrollWidth - innerWidth }; }"""
+    convite: w ? t(w.querySelector('.welcome-text > p')) : '', comecar: w ? [...w.querySelectorAll('.comeco-acts .btn')].map(t) : [], sobra: document.documentElement.scrollWidth - innerWidth }; }"""
 
 
 async def na_casa(r, b, tam, tema, usuario, quem, hash_="#/", espera="#view section"):

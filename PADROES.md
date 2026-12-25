@@ -380,6 +380,13 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
 - **De início, o básico** (o dono: "por padrão o básico deve funcionar, qualquer coisa acima do básico precisa ser ativado
   mediante parâmetro"): o que vai além do básico do app (a Tela cheia, as Rondas, os sensores, os avisos, uma integração)
   começa desligado e liga por uma chave nas Opções; uma casa que já usava fica como estava na atualização.
+- **Vamos começar** (o dono, com a página das ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): a casa nova abre com
+  um cartão só, igual nos 8 apps, no Agora (no CorrerIA, na Conversa): a bandeira, o título **Vamos começar**, uma frase, o
+  passo certo primeiro e até três opções de contorno; a última é o **Importar backup**, só para quem administra. O passo
+  certo é laranja quando cria (Nova, Adicionar) e verde quando conecta ou salva, um só por cartão. Os botões têm a mesma
+  altura: um por linha no celular, na largura toda, e lado a lado no computador, quando cabem. O cartão não dobra e some
+  quando entra o primeiro item; quem já usa o app não o vê num dia vazio. Os Gráficos e as listas vazias dizem o que falta
+  numa frase, com o botão que resolve, como no InventarIA. No ResolvIA, no CronologIA e no MemorIA, é o `comeco.js`.
 - **Opção desligada some de tudo** (o dono: "se eu nem controlo prazos não pode aparecer as opções de prazo no buscar,
   agrupar"): o que depende de uma opção desligada (Controlar prazos, Usar cômodos, Usar bens…) some também dos filtros,
   do Agrupar por, dos grupos, das etiquetas, dos campos das janelas, do Alterar e dos relatórios; ligada de novo, volta.
@@ -668,6 +675,10 @@ ordem, cada um com o ícone, o título, a seta e uma frase do que faz embaixo do
   fundo cinza dos campos do app, a borda e os cantos deles, a lupa dentro à esquerda e o X no fim. Dentro do campo, só
   «Procurar»; o nome para o leitor de tela (`aria-label`) pode dizer o quê («Procurar nos blocos»). Ela acha as palavras em
   qualquer ordem, sem acento nem maiúscula: «chave casa» acha «Chave da casa».
+- **A tecla / leva ao Procurar** (o dono, com a página das ideias: "Os 8 juntos / Pode fazer essa sessão inteira"): no
+  computador, a tecla **/** põe o cursor no **Procurar** da tela; numa tela sem ele, abre a busca do app. Não vale com uma
+  janela aberta, com o Ctrl, o Alt ou o Cmd apertado nem enquanto se escreve. O campo mostra a dica «/» no fim, só com
+  1000 px ou mais e mouse, enquanto está vazio e sem o cursor.
 - **Abrir tudo e Fechar tudo** (o dono: "Em todas as telas de configurações, algum atalho para expandir e retrair TUDO,
   no resolvia isso vale para dentro das listas, vale para o agora, o buscar"; nos Gráficos também; no CorrerIA, "quadros,
   rondas, gráficos, editar rondas, editar quadros"): na cor do app, sem caixa, com o ícone: **Fechar tudo** com algum

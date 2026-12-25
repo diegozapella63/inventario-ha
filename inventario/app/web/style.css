@@ -1159,7 +1159,7 @@ button.irow { width: 100%; font: inherit; text-align: left; background: none; bo
 .empty h2 + .acts { margin-top: 18px; }
 /* 1.216.0 (a revisão da primeira versão: cada botão tinha uma largura): os botões de um vazio, do mesmo tamanho: no celular, um
    embaixo do outro, na largura toda; onde cabem dois, lado a lado */
-:is(.empty, .welcome, .home-primeiro) .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; }
+:is(.empty, .home-primeiro) .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; }
 @media (min-width: 1000px) { .empty .acts > .btn:only-child { justify-self: center; } }
 .home-primeiro > p { margin: 0 0 14px; }
 .home-primeiro { padding-bottom: 18px; }
@@ -2108,10 +2108,13 @@ dialog .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 50; 
 }
 
 /* boas-vindas (inventário vazio) e progresso de importação */
-.welcome h1 { margin: 0 0 10px; font: 700 clamp(32px, 6vw, 44px)/1.05 var(--font-c); }
-.welcome-text p { margin: 0 0 12px; max-width: 52ch; color: var(--ink-2); }
-.welcome .acts { margin: 18px 0 14px; }
-@media (min-width: 1000px) { .welcome .acts { max-width: 520px; } }
+.welcome-text p { margin: 0 0 16px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+/* 1.219.0 (o começo igual nos 8 apps): o «Vamos começar» num cartão, embaixo da etiqueta (no computador, ao lado). Um botão por
+   linha: o cartão é estreito também no computador */
+.hero > .comeco { margin: 0; padding: 20px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+.comeco-acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.comeco-acts > .btn { width: 100%; min-width: 0; margin: 0; }
+.comeco > .bk-dica { margin: 12px 0 0; }
 .welcome .tag-value { font-size: clamp(44px, 11vw, 68px); }
 .prog { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .prog i { display: block; height: 100%; width: 0; background: var(--tag); border-radius: 4px; transition: width 0.25s; }
@@ -2438,6 +2441,10 @@ h2 > .cnt, .sec-h h2 .cnt { margin-left: 6px; color: var(--muted); font-weight: 
 .busca-rapida > .ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .busca-rapida .input { flex: 1; min-width: 0; padding-left: 42px; padding-right: 46px; }
 .busca-rapida .input::-webkit-search-cancel-button { display: none; }
+/* 1.219.0: a dica da tecla «/» no Procurar: só no computador, com o campo vazio e sem o cursor nele */
+.busca-rapida kbd { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); border-radius: 5px; pointer-events: none; }
+.busca-rapida input:focus ~ kbd, .busca-rapida input:not(:placeholder-shown) ~ kbd { display: none; }
+@media (max-width: 999px), (pointer: coarse) { .busca-rapida kbd { display: none; } }
 .busca-rapida .busca-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .busca-rapida .busca-x[hidden], .busca-nada[hidden], #mp section.panel[hidden], .mem-lista > li[hidden] { display: none !important; }
 /* 1.216.0 (a revisão final dos 8 apps): nada com o que a pessoa procurou, ou o que não carregou: a frase e, embaixo, o botão de

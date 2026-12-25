@@ -8,7 +8,7 @@ from e2e_lib import OVERFLOW, TMP, helpers, main
 
 e2e_lib.SIZES.update(c390=(390, 844, True))
 # os botões de um vazio: [o texto, a largura, a altura, a linha]
-BOTOES = "(raiz) => [...document.querySelectorAll(raiz + ' .acts > .btn')].map((b) => { const q = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(q.width), Math.round(q.height), Math.round(q.top)]; })"
+BOTOES = "(raiz) => [...document.querySelectorAll(raiz + ' :is(.acts, .comeco-acts) > .btn')].map((b) => { const q = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(q.width), Math.round(q.height), Math.round(q.top)]; })"
 
 
 def txt(s):
@@ -82,8 +82,8 @@ async def body(r, p):
     for size, scheme in (("cel", "dark"), ("estreito", "light"), ("pc", "light")):
         ctx, pg = await r.page(b, size, scheme, accent="coral")
         await r.open(pg, "#/", ".welcome")
-        r.eq((await pg.text_content(".welcome h1")).strip(), "Vamos começar", f"[{size}] boas-vindas")
-        acts = await pg.evaluate("[...document.querySelectorAll('.welcome .acts .btn')].map(b => b.textContent.trim())")
+        r.eq([(await pg.text_content("#comeco h2")).strip(), await pg.locator("#comeco.dobra").count()], ["Vamos começar", 0], f"[{size}] boas-vindas, num cartão que não dobra")
+        acts = await pg.evaluate("[...document.querySelectorAll('.welcome .comeco-acts .btn')].map(b => b.textContent.trim())")
         r.eq(acts, ["Criar o primeiro cômodo", "Importar backup"], f"[{size}] criar o primeiro cômodo ou importar")
         bs = await pg.evaluate(BOTOES, ".welcome")
         r.check(len({x[1] for x in bs}) == 1, f"[{size}] os dois do mesmo tamanho ({bs})")
