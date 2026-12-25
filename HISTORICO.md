@@ -615,3 +615,6 @@ Teste (21/12): o `e2e_linha` tinha a data de início fixa em 20/11; a partir de 
 
 1.222.1 (a régua do GitHub, no Linux, em 320 px): o botão Sistema do Tema com 4 px entre o ícone e o nome e 2 px dos lados, como no
 look.js do ResolvIA (`.seg.themes button`, no `style.css`).
+
+1.222.2 (a régua do GitHub, no Linux, em 320 px, de novo no botão Sistema): 5 px dos lados do `.seg.themes button`, não 2: o `encosta` do
+`semcorte.js` aceita o respiro do próprio botão quando é menor que a folga dele; medido em cada largura de 234 a 261 px do cartão.

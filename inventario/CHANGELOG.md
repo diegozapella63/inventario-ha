@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.222.2
+
+- Nos celulares mais estreitos, o nome **Sistema**, no **Tema**, ganhou o espaço que faltava até a borda.
+
 ## 1.222.1
 
 - Nos celulares mais estreitos, o nome dos botões do **Tema** não encosta mais na borda.
