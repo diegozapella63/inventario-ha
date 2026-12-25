@@ -116,7 +116,7 @@ class Lista(Base):
         grava = [f["grava"] for f in fs]
         self.assertEqual(grava, sorted(grava), "primeiro as leituras, depois as gravações")
         self.assertEqual([f["nome"] for f in fs if f["apaga"]], ["apagar_item", "odiar_marca", "editar_comodo", "categoria", "apagar_pesquisa", "apagar_vendido", "tirar_fotos", "apps_novidades", "apps_computador"])
-        self.assertEqual([f["nome"] for f in fs if not f["grava"]], ["resumo", "agora", "indicadores", "buscar_itens", "novidades", "ver_item", "anexos", "ler_arquivo", "avaliar", "pareceres", "recursos", "fipe", "preco_mercado", "cotas", "tarefas_do_item", "vendas", "amados_e_odiados", "opcoes"])
+        self.assertEqual([f["nome"] for f in fs if not f["grava"]], ["resumo", "agora", "indicadores", "buscar_itens", "novidades", "ver_item", "anexos", "ler_arquivo", "avaliar", "pareceres", "recursos", "fipe", "preco_mercado", "cotas", "tarefas_do_item", "vendas", "apagados", "amados_e_odiados", "opcoes"])
 
     def test_nada_de_chaves_senhas_nem_restaurar(self):
         # 1.116.0: o backup e as opções passam pelo CorrerIA (o dono: o que a tela faz, uma ferramenta faz); as chaves, as
@@ -477,15 +477,13 @@ class Mover(Base):
 
 
 class Apagar(Base):
-    def test_apaga_e_devolve_os_dados(self):
+    def test_apaga_e_diz_como_devolver(self):
         antes = self.rev()
         txt = self.chamar("apagar_item", {"id": "QUA-004"})
         self.assertIsNone(self.item("qua-004"))
         self.assertEqual(self.rev(), antes + 1)
-        self.assertTrue(txt.startswith("Apagado: Abajur com cúpula clara (QUA-004, Quarto, quantidade 2, R$ 180, id qua-004)."))
-        dados = json.loads(txt.split("Para cadastrar de novo: ", 1)[1])
-        self.assertEqual(dados, {"nome": "Abajur com cúpula clara", "comodo": "Quarto", "valor": 180.0, "quantidade": "2", "categoria": "Decoração e arte",
-                                 "detalhes": "Base de cerâmica creme."})
+        self.assertEqual(txt, "Apagado: Abajur com cúpula clara (QUA-004, Quarto, quantidade 2, R$ 180, id qua-004). "
+                              "Por 30 dias, inventario_trazer_de_volta com o id qua-004 devolve com tudo.")  # 1.224.0
 
     def test_item_que_nao_existe(self):
         self.erro("apagar_item", {"id": "qua-099"}, "Item não encontrado")
@@ -666,7 +664,7 @@ class Novas1101(Base):
         self.erro("editar_comodo", {"comodo": "CA", "nome": "sala de estar"}, "Já existe o cômodo sala de estar")
         self.erro("editar_comodo", {"comodo": "CA", "apagar": True}, "mova (inventario_mover_itens) ou apague antes")
         self.chamar("novo_comodo", {"nome": "Sótão"})
-        self.assertEqual(self.chamar("editar_comodo", {"comodo": "Sótão", "apagar": True}), "Cômodo apagado: Sótão.")
+        self.assertEqual(self.chamar("editar_comodo", {"comodo": "Sótão", "apagar": True}), "Cômodo apagado: Sótão. Por 30 dias, inventario_trazer_de_volta com o id sotao devolve com tudo.")
         self.assertIsNone(self.store.room("sotao"))
 
     def test_categorias_com_cor(self):

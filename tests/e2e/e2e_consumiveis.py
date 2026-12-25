@@ -36,7 +36,7 @@ async def body(r, p):
     # -- Opções: o cartão Inventário com as três chaves
     await r.open(pg, "#/config/opcoes", "#p-tipos")
     linhas = await pg.evaluate("[...document.querySelectorAll('#p-tipos .opts li')].map(li => [li.querySelector('b').textContent, li.querySelector('.ot > span').textContent, li.querySelector('input').checked, !!li.querySelector('b .ic')])")
-    r.eq(linhas, [["Usar itens da casa", "Os cômodos e o que há neles.", True, True], ["Usar bens", "Casa, terreno, carro: o que fica fora de casa.", True, True],
+    r.eq(linhas, [["Usar itens da casa", "Os cômodos e o que há em cada um.", True, True], ["Usar bens", "Casa, terreno, carro: o que fica fora de casa.", True, True],
                   ["Usar consumíveis", "Pasta térmica, creme, pilhas: o que se gasta.", False, True]], "as três chaves, cada uma com o ícone e o que é")
     r.eq(txt(await pg.text_content("#p-tipos h2")), "Inventário", "o cartão se chama Inventário")
     await pg.click('label.switch:has([data-input="cons-on"])')

@@ -170,7 +170,8 @@ def _d_editar(on) -> str:
     z = on["zonas"]
     return ("Muda um item (só o que vier): nome, valor, quantidade, categoria, " + ("zona, " if z else "") + "detalhes ou observação"
             + ("; num consumível, duracao_dias no lugar do valor e da quantidade" if on["consumiveis"] else "") + ". Texto vazio "
-            "apaga " + ("a zona, " if z else "") + "os detalhes ou a observação. Para levar a outro cômodo, use inventario_mover_itens.")
+            "apaga " + ("a zona, " if z else "") + "os detalhes ou a observação." + (" Emprestado a alguém: emprestado_para com o nome (vazio: devolvido)." if on["patrimonio"] else "")
+            + " Para levar a outro cômodo, use inventario_mover_itens.")
 
 
 def _d_mover(on) -> str:
@@ -232,6 +233,8 @@ FERRAMENTAS = [
                                 "description": "O que falta preencher (o Falta dos Filtros da tela Itens): só os itens da casa sem foto, sem valor "
                                                "ou sem nota (nem nota fiscal lida nem anexo dela). Com mais de um, os que têm qualquer uma das faltas."},
                       "a_venda": {"type": "boolean", "description": "true: só os itens marcados como À venda (1.115.0)."},
+                      "emprestados": {"type": "boolean", "description": "true: só os emprestados, com quem está cada um e desde quando (1.224.0). "
+                                                                        "O nome da pessoa também acha pelo texto."},
                       "arquivados": {"type": "boolean", "description": "true: só os consumíveis arquivados (os que foram substituídos ou que a pessoa deixou de usar; 1.157.0)."},
                       "gosto": {"type": "string", "enum": ["amei", "odiei"],
                                 "description": "Só os consumíveis amados (amei) ou odiados (odiei), também os arquivados "
@@ -320,6 +323,10 @@ FERRAMENTAS = [
      "descricao": "O que está à venda (com o preço pedido e o valor gravado) e os últimos vendidos (com o valor, o dia e se o "
                   "recebimento já foi para o GerencIA), como a tela Mais › Vendas.",
      "entrada": _obj({})},
+    {"nome": "apagados", "titulo": "Apagados", "grava": False,
+     "descricao": "O que foi apagado nos últimos 30 dias (itens, bens, consumíveis, vendidos e cômodos), com o id, de onde saiu e o dia, "
+                  "como a tela Mais › Configurações › Dados › Apagados. Para devolver um: inventario_trazer_de_volta.",
+     "entrada": _obj({"busca": {"type": "string", "description": "Parte do nome. Sem ela, todos."}})},
     # 1.178.0 (o dono: "Amados e odiados… eu poder odiar uma marca um produto para nunca sugerir"): leitura, antes das gravações
     {"nome": "amados_e_odiados", "titulo": "Gostos", "grava": False,
      "descricao": "O que a tela Mais › Gostos mostra: os consumíveis amados e os odiados (também os arquivados), cada um "
@@ -328,8 +335,8 @@ FERRAMENTAS = [
      "entrada": _obj({}, [])},
     {"nome": "opcoes", "titulo": "Opções do app", "grava": False,
      "descricao": "As opções de agora do InventarIA (Mais › Configurações): os tipos (itens da casa, bens, consumíveis), as zonas, os "
-                  "consumíveis por cômodo, as novidades (e de quanto em quanto tempo, o aviso e quem recebe), os apps do celular, o "
-                  "Valor de hoje, os sensores e o backup sozinho. Mude com inventario_mudar_opcoes.",
+                  "consumíveis por cômodo, as novidades (e de quanto em quanto tempo, o aviso e quem recebe), a garantia (e o aviso da "
+                  "que vence), os apps do celular, o Valor de hoje, os sensores e o backup sozinho. Mude com inventario_mudar_opcoes.",
      "entrada": _obj({})},
     {"nome": "buscar_recursos", "titulo": "Buscar os recursos com IA", "grava": True,
      "descricao": "Busca na internet, com a IA do InventarIA, os recursos dos eletrônicos: sem ids, os que ainda não têm (o Os que "
@@ -354,7 +361,9 @@ FERRAMENTAS = [
     {"nome": "editar_item", "titulo": "Editar item", "grava": True,
      "descricao": _d_editar(TODOS),
      "entrada": _obj({"id": _ID, "nome": {"type": "string"}, "valor": _VALOR, "quantidade": _QTD, "categoria": _CATEGORIA,
-                      "duracao_dias": _DURACAO, "usado_em": _USADO, "zona": _ZONA, "detalhes": _DETALHES, "observacao": _OBS, "garantia_ate": _GARANTIA, "fipe": _FIPE}, ["id"])},
+                      "duracao_dias": _DURACAO, "usado_em": _USADO, "zona": _ZONA, "detalhes": _DETALHES, "observacao": _OBS, "garantia_ate": _GARANTIA, "fipe": _FIPE,
+                      "emprestado_para": {"type": "string", "description": "Com quem o item está (o nome da pessoa); vazio: devolvido. Não vale num consumível (1.224.0)."},
+                      "emprestado_desde": {"type": "string", "description": "AAAA-MM-DD, até hoje. Sem ele, hoje."}}, ["id"])},
     {"nome": "mover_itens", "titulo": "Mover itens", "grava": True,
      "descricao": _d_mover(TODOS),
      "entrada": _obj({"ids": {"type": "array", "minItems": 1, "maxItems": MAX_MOVER, "items": _ID}, "comodo": _COMODO, "zona": _ZONA},
@@ -371,6 +380,12 @@ FERRAMENTAS = [
                       "tipo": {"type": "string", "enum": ["imovel", "veiculo", "outro"], "description": "Só em bens: o tipo (Imóvel, Veículo ou Outro)."},
                       "garantia": {"type": "string", "description": "Só em bens, com a garantia ligada: a Garantia até, AAAA-MM-DD; vazio tira."}},
                      ["ids"])},
+    # 1.224.0 (IN-R45): o Juntar do Selecionar
+    {"nome": "juntar_itens", "titulo": "Juntar itens iguais", "grava": True,
+     "descricao": "Junta num só de 2 a 6 itens que são a mesma coisa (cadastrada mais de uma vez), todos da casa, todos bens ou todos "
+                  "consumíveis. O que fica recebe dos outros as fotos, os anexos e os campos que estavam vazios; a quantidade e o valor somam. Os "
+                  "outros vão para os apagados por 30 dias. Sem fica, o mais completo.",
+     "entrada": _obj({"ids": {"type": "array", "minItems": 2, "maxItems": 6, "items": _ID}, "fica": _ID}, ["ids"])},
     {"nome": "conferir_novidades", "titulo": "Conferir novidades agora", "grava": True,
      "descricao": "Confere agora, na internet, com a IA do InventarIA, as novidades dos equipamentos (atualização, modelo novo, recall, fim "
                   "de suporte): sem id, de todos os que a IA acompanha (o Conferir novidades da tela); com id, de um item. o_que apps "
@@ -395,8 +410,13 @@ FERRAMENTAS = [
                       "lista": {"type": "string", "description": "O nome ou o id (todo.…) da lista, quando há tarefas com esse nome em mais de uma."}},
                      ["id", "tarefa"])},
     {"nome": "apagar_item", "titulo": "Apagar item", "grava": True, "apaga": True,
-     "descricao": "Tira um item do inventário. Devolve os dados dele, para cadastrar de novo se foi engano (as fotos não voltam).",
+     "descricao": "Tira um item do inventário. Se foi engano, por 30 dias inventario_trazer_de_volta devolve com as fotos, os anexos e o resto.",
      "entrada": _obj({"id": _ID}, ["id"])},
+    # 1.224.0 (IN-R42): o Trazer de volta de Dados › Apagados
+    {"nome": "trazer_de_volta", "titulo": "Trazer de volta um apagado", "grava": True,
+     "descricao": "Devolve algo apagado nos últimos 30 dias, como era: um item, um bem, um consumível, um vendido ou um cômodo, com as "
+                  "fotos, os anexos, o gosto e as datas. Se o cômodo do item não existe mais, ele volta para o cômodo Sem cômodo.",
+     "entrada": _obj({"id": {"type": "string", "description": "O id ou o nome, de inventario_apagados."}}, ["id"])},
     {"nome": "novo_comodo", "titulo": "Novo cômodo", "grava": True,
      "descricao": "Cria um cômodo, no fim da lista. codigo: de 1 a 4 letras ou números, o começo do código dos itens (ex.: GAR, "
                   "para GAR-001); sem ele, as 3 primeiras letras do nome.",
@@ -515,7 +535,8 @@ FERRAMENTAS = [
                   "pelo valor e o dia da venda.",
      "entrada": _obj({"id": {"type": "string", "description": "O id do item vendido (de inventario_vendas)."}}, ["id"])},
     {"nome": "apagar_vendido", "titulo": "Apagar um vendido", "grava": True, "apaga": True,
-     "descricao": "Tira um item da lista dos Vendidos de vez (o Apagar dos Vendidos). O recebimento lançado no GerencIA não sai de lá.",
+     "descricao": "Tira um item da lista dos Vendidos (o Apagar dos Vendidos); por 30 dias, inventario_trazer_de_volta devolve. O recebimento "
+                  "lançado no GerencIA não sai de lá.",
      "entrada": _obj({"id": {"type": "string", "description": "O id do item vendido (de inventario_vendas)."}}, ["id"])},
     {"nome": "duplicar_item", "titulo": "Duplicar item", "grava": True,
      "descricao": "Cria uma cópia de um item (o Duplicar da ficha): o mesmo nome, a categoria, o valor, a quantidade, os detalhes e as "
@@ -530,13 +551,16 @@ FERRAMENTAS = [
      "entrada": _obj({"comodo": {"type": "string"}, "posicao": {"type": "integer", "minimum": 1}}, ["comodo", "posicao"])},
     {"nome": "mudar_opcoes", "titulo": "Mudar opções", "grava": True,
      "descricao": "Muda opções de Mais › Configurações (só o que for mandado): itens_da_casa, bens, consumiveis (pelo menos um fica "
-                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, apps_do_computador, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens), anexos (os arquivos dos itens e dos bens), backup_sozinho (um por semana na pasta share; ficam os 10 últimos) e, das "
-                  "novidades, conferir_a_cada (de 1 a 365 dias; 0 só quando pedir), avisar_no_celular, horario (HH:MM, de meia em meia hora) e aviso_para (as pessoas).",
+                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, apps_do_computador, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens), anexos (os arquivos dos itens e dos bens), backup_sozinho (um por semana na pasta share; ficam os 10 últimos); das "
+                  "novidades, conferir_a_cada (de 1 a 365 dias; 0 só quando pedir), avisar_no_celular, horario (HH:MM, de meia em meia hora) e aviso_para (as pessoas); "
+                  "da garantia, avisar_garantia (uma mensagem no celular 30 dias antes de cada uma acabar), garantia_horario (HH:MM) e garantia_para (as pessoas).",
      "entrada": _obj({k: {"type": "boolean"} for k in ("itens_da_casa", "bens", "consumiveis", "zonas", "consumiveis_por_comodo", "novidades",
                                                        "apps_do_celular", "apps_do_computador", "valor_de_hoje", "sensores", "avisar_no_celular",
-                                                       "garantia", "anexos", "backup_sozinho")} | {
+                                                       "garantia", "avisar_garantia", "anexos", "backup_sozinho")} | {
                      "conferir_a_cada": {"type": "integer", "minimum": 0, "maximum": 365}, "horario": {"type": "string", "description": "HH:MM"},
-                     "aviso_para": {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa."}})},
+                     "aviso_para": {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa."},
+                     "garantia_horario": {"type": "string", "description": "HH:MM"},
+                     "garantia_para": {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa."}})},
     {"nome": "apps_novidades", "titulo": "Apps do celular nas novidades", "grava": True, "apaga": True,
      "descricao": "Os apps do celular que as Novidades acompanham (Apps detectados): listar, renomear (o nome na tela e nos avisos; vazio volta ao de antes) ou apagar da lista.",
      "entrada": _obj({"acao": {"type": "string", "enum": ["listar", "renomear", "apagar"]}, "app": {"type": "string", "description": "O nome ou o pacote do app."},
@@ -609,7 +633,7 @@ DESLIGADO = {
 # os campos de cada chave: desligada, saem das ferramentas que ficam (o mudar_opcoes fica inteiro: é ele que liga)
 PODA = (("consumiveis", {"duracao_dias", "usado_em", "arquivados", "gosto", "acaba_em_dias", "acaba_de", "acaba_ate", "vencimento", "mais_dias", "consumiveis"}),
         ("consumiveis_por_comodo", {"usado_em"}), ("garantia", {"garantia_ate", "garantia_em_dias", "garantia"}),
-        ("bens", {"fipe"}), ("zonas", {"zona"}), ("areas", {"falta"}))
+        ("bens", {"fipe"}), ("zonas", {"zona"}), ("areas", {"falta"}), ("patrimonio", {"emprestados", "emprestado_para", "emprestado_desde"}))
 PODA_EM = {("bens", "alterar_itens"): {"tipo"}}
 ORDEM_DE = {"acaba": "consumiveis", "garantia": "garantia"}  # as ordens do buscar_itens que dependem de uma chave
 
@@ -827,10 +851,16 @@ def _achar_item(srv, v, arquivados=False):
     _, items = srv.visible_data(arquivados=arquivados)
     low = s.lower()
     it = (next((i for i in items if i.get("id") == s), None) or next((i for i in items if str(i.get("id") or "").lower() == low), None)
-          or next((i for i in items if srv.STORE.tag(i).lower() == low), None))
+          or next((i for i in items if srv.STORE.tag(i).lower() == low), None)
+          or next((i for i in items if any(j["id"].lower() == low for j in srv.juntar.clean_joined(i.get("joined")))), None))  # 1.224.0: o id de um que entrou nele
     if not it:
         raise ErroFerramenta(f"Item não encontrado: {s}. Busque o id com inventario_buscar_itens.")
     return it
+
+
+def _de_antes(srv, it) -> list:
+    """1.224.0: os nomes dos que o Juntar pôs neste item, sem o dele."""
+    return [n for n in dict.fromkeys(j["name"] for j in srv.juntar.clean_joined(it.get("joined"))) if n and srv.fold(n) != srv.fold(it.get("name") or "")]
 
 
 def _nome_comodo(srv, rid) -> str:
@@ -895,6 +925,8 @@ def _linha(srv, it, cats=None, taxas=None) -> dict:
             out["preco_pedido"] = _num(it["sale"]["price"])
         if it["sale"].get("note"):
             out["observacao_da_venda"] = it["sale"]["note"]
+    if it.get("lentTo"):  # 1.224.0: com quem está
+        out["emprestado_para"], out["emprestado_desde"] = it["lentTo"], it.get("lentAt") or ""
     out["valor"] = _v(srv, it, taxas)
     if taxas:
         out["valor_gravado"] = _num(it.get("value"))
@@ -1241,6 +1273,8 @@ def _buscar(srv, a) -> str:
             continue
         if a.get("a_venda") is True and not it.get("sale"):
             continue
+        if a.get("emprestados") is True and (_eh_cons(srv, it) or not it.get("lentTo")):
+            continue
         if ate and not (_eh_cons(srv, it) and srv.dur_until(it) and srv.dur_until(it) <= ate):
             continue
         if (p_de or p_ate) and not (_eh_cons(srv, it) and srv.dur_until(it) and (p_de or "") <= srv.dur_until(it) <= (p_ate or "9999")):
@@ -1252,7 +1286,7 @@ def _buscar(srv, a) -> str:
         if zona is not None and zona not in srv.fold(it.get("zone") or ""):
             continue
         if palavras:  # como a busca da tela (matches no app.js), mais a observação
-            onde = srv.fold(" ".join(str(x or "") for x in (it.get("name"), it.get("details"), it.get("zone") if zonas else "", it.get("flag"),
+            onde = srv.fold(" ".join(str(x or "") for x in (it.get("name"), it.get("details"), it.get("zone") if zonas else "", it.get("flag"), it.get("lentTo"), *_de_antes(srv, it),
                                                             _nome_comodo(srv, it.get("room")), srv.STORE.tag(it), cats.get(it.get("cat"), ""))))
             if not all(w in onde for w in palavras):
                 continue
@@ -1378,12 +1412,16 @@ def _ver(srv, a) -> str:
             d = srv.warranty_days(it)
             out["garantia_ate"] = it["warranty"]
             out["garantia"] = "acabou" if d < 0 else "acaba hoje" if d == 0 else f"faltam {d} dias"
+        if it.get("lentTo"):  # 1.224.0
+            out["emprestado_para"], out["emprestado_desde"] = it["lentTo"], it.get("lentAt") or ""
     rec = srv.rec_of(it["id"]) if srv.ai_enabled() else {}
     if rec.get("recursos"):  # 1.107.0: os recursos guardados (os de Pesquisas da IA › Recursos)
         out["recursos"] = [r.get("nome") for r in rec["recursos"] if r.get("nome")]
     out["detalhes"] = it.get("details") or ""
     out["observacao"] = it.get("flag") or ""
     out["fotos"] = len(it.get("photos") or [])
+    if _de_antes(srv, it):  # 1.224.0
+        out["recebeu"] = _de_antes(srv, it)
     out["origem"] = ORIGENS.get(it.get("source"), "cadastro manual")
     out["cadastrado"] = {"em": str(it.get("createdAt") or "")[:16].replace("T", " "), "por": it.get("createdBy") or ""}
     if it.get("updatedAt") and it.get("updatedAt") != it.get("createdAt"):
@@ -1480,6 +1518,15 @@ def _editar(srv, a, quem) -> str:
         raise ErroFerramenta("usado_em só vale num consumível.")
     if "garantia_ate" in a:  # 1.113.0: vazio tira
         novo["warranty"] = _garantia(srv, a["garantia_ate"], cons)
+    if "emprestado_para" in a or "emprestado_desde" in a:  # 1.224.0: vazio, devolvido
+        if cons:
+            raise ErroFerramenta("emprestado_para só vale num item da casa ou num bem.")
+        quem_tem = srv.clean_lent(a.get("emprestado_para") if "emprestado_para" in a else it.get("lentTo"))
+        if not quem_tem and a.get("emprestado_desde"):
+            raise ErroFerramenta("Diga com quem está em emprestado_para.")
+        mesmo = srv.fold(quem_tem) == srv.fold(it.get("lentTo") or "")
+        novo["lentTo"] = quem_tem
+        novo["lentAt"] = (srv.clean_lent_at(a.get("emprestado_desde")) or (it.get("lentAt") if mesmo else "") or srv.news_today().isoformat()) if quem_tem else ""
     if "fipe" in a:  # 1.114.0: só num veículo; vazio tira
         if a["fipe"] not in (None, "") and (cons or (a.get("categoria") is None and it.get("cat") != "veiculos")):
             raise ErroFerramenta("fipe só vale num veículo (um bem do tipo Veículos).")
@@ -1509,7 +1556,8 @@ def _editar(srv, a, quem) -> str:
         raise ErroFerramenta("Diga o que muda: nome, categoria, duracao_dias, detalhes ou observacao." if cons
                              else "Diga o que muda: nome, valor, quantidade, categoria, zona, detalhes ou observacao.")
     rotulo = {"usedIn": "usado em", "name": "nome", "value": "valor", "qty": "quantidade", "cat": "categoria", "zone": "zona", "details": "detalhes", "flag": "observação",
-              "dur": "duração", "warranty": "garantia até", "fipe": "Tabela FIPE", "fipeYear": "ano da FIPE"}
+              "dur": "duração", "warranty": "garantia até", "fipe": "Tabela FIPE", "fipeYear": "ano da FIPE",
+              "lentTo": "emprestado para", "lentAt": "emprestado desde"}
     cats = srv.STORE.cons_cat_map() if cons else srv.STORE.cat_map()
 
     def mostra(k, v):
@@ -1520,6 +1568,10 @@ def _editar(srv, a, quem) -> str:
         if k == "dur":
             return srv.dur_text(v) or "(sem)"
         if k == "warranty":
+            return srv.dia_br(v) or "(sem)"
+        if k == "lentTo":
+            return v or "ninguém"
+        if k == "lentAt":
             return srv.dia_br(v) or "(sem)"
         if k == "usedIn":
             return ", ".join(srv.STORE.room(r)["name"] for r in srv.STORE.home_rooms(v)) or "(nenhum)"
@@ -1532,7 +1584,9 @@ def _editar(srv, a, quem) -> str:
     mudou = [k for k in novo if (antes[k] or None) != (novo[k] or None) and not (k == "value" and _num(antes[k]) == _num(novo[k]))]
     if not mudou:
         return f"Nada mudou: {_frase(srv, it)} já estava assim." + (f" {tirei}" if tirei else "")
-    feito = srv.STORE.update_item(it["id"], {k: novo[k] for k in mudou}, quem)
+    if "lentTo" in novo:  # os dois juntos: sem o desde, o servidor contaria de hoje
+        mudou = [k for k in mudou if k != "lentAt" or novo["lentTo"]]  # devolvido: só o com quem estava
+    feito = srv.STORE.update_item(it["id"], {k: novo[k] for k in (*mudou, *(("lentTo", "lentAt") if novo.get("lentTo") else ()))}, quem)
     partes = [f"{rotulo[k]}: {mostra(k, antes[k])} → {mostra(k, feito.get(k))}" for k in mudou]
     return f"Alterado: {_frase(srv, feito)}. " + "; ".join(partes) + "." + (f" {tirei}" if tirei else "")
 
@@ -1576,18 +1630,51 @@ def _mover(srv, a, quem) -> str:
     return " ".join(partes)
 
 
+def _juntar(srv, a, quem) -> str:
+    """1.224.0: fala com o ResolvIA (as tarefas mudam de item), fora da trava do Store."""
+    ids = a.get("ids")
+    if not isinstance(ids, list):
+        raise ErroFerramenta("Mande os ids numa lista, de 2 a 6.")
+    ids = [_achar_item(srv, x, arquivados=True)["id"] for x in ids]
+    r = srv.juntar_itens(_achar_item(srv, a["fica"], arquivados=True)["id"] if a.get("fica") not in (None, "") else "", ids, quem)
+    n = len(r["saem"])
+    return " ".join(x for x in (f"Juntado em {_frase(srv, r['item'])}.", f"D{'os outros' if n > 1 else 'o outro'}: {r['vem']}." if r["vem"] else "",
+                                srv.juntar.nao_cabe(r["veio"]), *(_devolve(i["id"]) for i in r["saem"][:1] if n == 1),
+                                *([f"Por 30 dias, inventario_trazer_de_volta devolve os outros ({', '.join(i['id'] for i in r['saem'])})."] if n > 1 else [])) if x)
+
+
 def _apagar(srv, a, quem) -> str:
     it = _achar_item(srv, a.get("id"))
     frase = _frase(srv, it)
-    dados = {"nome": it.get("name") or "", "comodo": _nome_comodo(srv, it.get("room")), "valor": _num(it.get("value")),
-             "quantidade": str(it.get("qty") or "1"), "categoria": srv.STORE.cat_map().get(it.get("cat"), "Outros")}
-    if srv.zones_enabled() and it.get("zone"):
-        dados["zona"] = it["zone"]
-    for k, campo in (("details", "detalhes"), ("flag", "observacao")):
-        if it.get(k):
-            dados[campo] = it[k]
     srv.STORE.delete_item(it["id"])
-    return f"Apagado: {frase}. Para cadastrar de novo: {_json(dados)}"
+    return f"Apagado: {frase}. {_devolve(it['id'])}"
+
+
+def _devolve(iid) -> str:
+    return f"Por 30 dias, inventario_trazer_de_volta com o id {iid} devolve com tudo."
+
+
+def _apagados(srv, a) -> str:
+    """1.224.0: Mais › Configurações › Dados › Apagados."""
+    q = srv.fold(str(a.get("busca") or ""))
+    tipo = lambda x: {"vendido": "vendido", "comodo": "cômodo"}.get(x["tipo"]) or {"bens": "bem", "consumiveis": "consumível"}.get(x["area"], "item")  # noqa: E731
+    lista = [{"id": x["item"], "nome": x["nome"], "tipo": tipo(x), **({"de": x["comodo"]} if x["comodo"] else {}),
+              "juntado_em" if x["junto"] else "apagado_em": x["em"][:10]} for x in srv.apagados_lista() if q in srv.fold(x["nome"])]
+    return json.dumps({"apagados": lista, "total": len(lista)}, ensure_ascii=False)
+
+
+def _trazer_de_volta(srv, a) -> str:
+    alvo = str(a.get("id") or "").strip()
+    if not alvo:
+        raise ErroFerramenta("Falta o id (de inventario_apagados).")
+    lista = srv.apagados_lista()
+    acha = [x for x in lista if alvo.lower() in (x["item"].lower(), x["id"])] or [x for x in lista if srv.fold(x["nome"]) == srv.fold(alvo)]
+    if not acha:
+        raise ErroFerramenta(f"{alvo} não está nos Apagados dos últimos 30 dias. Veja os ids com inventario_apagados.")
+    if len({x["item"] for x in acha}) > 1:
+        raise ErroFerramenta(f"Há {len(acha)} apagados com esse nome. Mande o id de um: {', '.join(x['item'] for x in acha)}.")
+    r = srv.trazer_de_volta(acha[0]["id"])  # do mesmo id, o último que saiu
+    return f"De volta em {r['onde']}: {_frase(srv, r['item']) if r['tipo'] == 'item' else acha[0]['nome']}." + (f" {r['ligou']}" if r.get("ligou") else "")
 
 
 def _novo_comodo(srv, a, quem) -> str:
@@ -1951,7 +2038,7 @@ def _cons_por(srv, v):
     cons = [i for i in items if _eh_cons(srv, i)]
     low, nome = s.lower(), srv.fold(s)
     achados = [i for i in cons if i.get("id") == s or str(i.get("id") or "").lower() == low or srv.STORE.tag(i).lower() == low]
-    achados = achados or [i for i in cons if srv.fold(" ".join(str(i.get("name") or "").split())) == nome]
+    achados = achados or srv.pelo_nome(cons, nome)
     return next((i for i in achados if not i.get("archived")), achados[0] if achados else None)
 
 
@@ -2225,7 +2312,7 @@ def _receber_venda(srv, a) -> str:
 def _apagar_vendido(srv, a, quem) -> str:
     vend = _vendido(srv, a)
     srv.STORE.delete_sold(vend["id"])
-    return f"Tirado dos Vendidos: {vend.get('name')}." + (" O recebimento lançado no GerencIA continua lá." if vend.get("soldReceived") else "")
+    return f"Tirado dos Vendidos: {vend.get('name')}." + (" O recebimento lançado no GerencIA continua lá." if vend.get("soldReceived") else "") + f" {_devolve(vend['id'])}"
 
 
 COPIA = ("zone", "name", "details", "cat", "qty", "value", "photos", "photoSrc", "flag", "dur", "usedIn", "warranty", "fipe", "fipeYear", "source")
@@ -2297,7 +2384,7 @@ def _ordenar_comodos(srv, a, quem) -> str:
 OPCOES = (("itens_da_casa", "itens"), ("bens", "bens"), ("consumiveis", "consumiveis"), ("zonas", "zones"),
           ("consumiveis_por_comodo", "cons_comodo"), ("novidades", "news"), ("apps_do_celular", "news_apps"), ("apps_do_computador", "news_pc"),
           ("valor_de_hoje", "deprec"), ("sensores", "ha_sensors"), ("avisar_no_celular", "news_aviso"), ("garantia", "garantia"),
-          ("anexos", "anexos"), ("backup_sozinho", "backup_auto"))
+          ("avisar_garantia", "garantia_aviso"), ("anexos", "anexos"), ("backup_sozinho", "backup_auto"))
 
 
 def _opcoes(srv, a) -> str:
@@ -2311,7 +2398,8 @@ def _opcoes(srv, a) -> str:
     out.update({"itens_da_casa": srv.itens_enabled(), "bens": srv.bens_enabled(), "consumiveis": srv.consumiveis_enabled(), "zonas": srv.zones_enabled(),
                 "garantia": srv.garantia_enabled(), "novidades": srv.news_enabled(), "avisar_no_celular": srv.news_aviso(), "backup_sozinho": srv.backup_auto(),
                 "conferir_a_cada": srv.news_every(), "horario": srv.news_hora(),
-                "aviso_para": [nome(p) for p in st.get("news_para") or []] or "todas as pessoas", "usar_ia": srv.ai_enabled()})
+                "aviso_para": [nome(p) for p in st.get("news_para") or []] or "todas as pessoas",
+                "garantia_horario": srv.garantia_hora(), "garantia_para": [nome(p) for p in srv.garantia_para()], "usar_ia": srv.ai_enabled()})
     return json.dumps(out, ensure_ascii=False)
 
 
@@ -2329,26 +2417,30 @@ def _mudar_opcoes(srv, a) -> str:
             raise ErroFerramenta(f"conferir_a_cada: de 1 a {srv.CADA_MAX} dias (0: só quando pedir).")
         corpo["news_every"] = cada
         mud.append("conferir as novidades " + ("só quando pedir" if not cada else "todo dia" if cada == 1 else f"a cada {cada} dias"))
-    if "horario" in a:
-        h = str(a["horario"] or "").strip()
-        if not re.fullmatch(r"([01]\d|2[0-3]):(00|30)", h):
-            raise ErroFerramenta("horario: HH:MM, de meia em meia hora (como 09:30).")
-        corpo["news_hora"] = h
-        mud.append(f"às {h}")
-    if "aviso_para" in a:
-        if not isinstance(a["aviso_para"], list):
-            raise ErroFerramenta("aviso_para: a lista das pessoas.")
-        pessoas = srv.news_people()
-        ids = []
-        for v in a["aviso_para"]:
-            n = srv.fold(str(v or ""))
-            p = next((p for p in pessoas if srv.fold(p["name"]) == n), None) or next((p for p in pessoas if n and srv.fold(p["name"]).split(" ")[0] == n), None)
-            if not p:
-                raise ErroFerramenta(f"aviso_para: {v} não é uma pessoa da casa. As pessoas: {', '.join(p['name'] for p in pessoas) or 'nenhuma'}.")
-            if p["id"] not in ids:
-                ids.append(p["id"])
-        corpo["news_para"] = ids
-        mud.append("o aviso vai para " + (", ".join(next(p["name"] for p in pessoas if p["id"] == i) for i in ids) or "ninguém"))
+    for k, s, frase in (("horario", "news_hora", "às {}"), ("garantia_horario", "garantia_hora", "o aviso da garantia às {}")):
+        if k in a:
+            h = str(a[k] or "").strip()
+            if not re.fullmatch(r"([01]\d|2[0-3]):(00|30)", h):
+                raise ErroFerramenta(f"{k}: HH:MM, de meia em meia hora (como 09:30).")
+            corpo[s] = h
+            mud.append(frase.format(h))
+    for k, s, frase in (("aviso_para", "news_para", "o aviso vai para "), ("garantia_para", "garantia_para", "o aviso da garantia vai para ")):
+        if k in a:
+            if not isinstance(a[k], list):
+                raise ErroFerramenta(f"{k}: a lista das pessoas.")
+            pessoas = srv.news_people()
+            ids = []
+            for v in a[k]:
+                n = srv.fold(str(v or ""))
+                p = next((p for p in pessoas if srv.fold(p["name"]) == n), None) or next((p for p in pessoas if n and srv.fold(p["name"]).split(" ")[0] == n), None)
+                if not p:
+                    raise ErroFerramenta(f"{k}: {v} não é uma pessoa da casa. As pessoas: {', '.join(p['name'] for p in pessoas) or 'nenhuma'}.")
+                if p["id"] not in ids:
+                    ids.append(p["id"])
+            corpo[s] = ids
+            mud.append(frase + (", ".join(next(p["name"] for p in pessoas if p["id"] == i) for i in ids) or "ninguém"))
+    if corpo.get("garantia_aviso") and not corpo.get("garantia_para", srv.garantia_para()):
+        mud.append("falta dizer quem recebe o aviso da garantia (garantia_para)")
     if not mud:
         raise ErroFerramenta("Nada a mudar: mande ao menos uma opção. As de agora estão em inventario_opcoes.")
     srv.aplicar_ajustes(corpo)
@@ -2456,7 +2548,7 @@ def _editar_comodo(srv, a, quem) -> str:
         if n:
             raise ErroFerramenta(f"{room['name']} tem {n} {'item' if n == 1 else 'itens'}: mova (inventario_mover_itens) ou apague antes.")
         srv.STORE.delete_room(room["id"])
-        return f"Cômodo apagado: {room['name']}."
+        return f"Cômodo apagado: {room['name']}. {_devolve(room['id'])}"
     mud = {}
     if a.get("nome") not in (None, ""):
         nome = _texto(srv, a.get("nome"), 60, "nome do cômodo", obrig=True)
@@ -2875,6 +2967,11 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
             return _marcar_vendido(srv, a, quem)
         except srv.ApiError as e:
             raise ErroFerramenta(e.msg) from None
+    if nome in ("trazer_de_volta", "juntar_itens"):  # 1.224.0: pode ligar uma opção ou falar com o ResolvIA, fora da trava do Store
+        try:
+            return _trazer_de_volta(srv, a) if nome == "trazer_de_volta" else _juntar(srv, a, quem)
+        except srv.ApiError as e:
+            raise ErroFerramenta(e.msg) from None
     if nome == "fipe":  # 1.114.0: consulta a internet, fora da trava do Store
         try:
             return _fipe(srv, a)
@@ -2921,6 +3018,8 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
                 return _vendas(srv)
             if nome == "amados_e_odiados":
                 return _amados_e_odiados(srv)
+            if nome == "apagados":
+                return _apagados(srv, a)
             faz = {"cadastrar_itens": _cadastrar, "editar_item": _editar, "mover_itens": _mover, "apagar_item": _apagar,
                    "alterar_itens": _alterar_itens, "novo_comodo": _novo_comodo, "comprei": _comprei, "substituir_consumivel": _substituir, "arquivar_consumivel": _arquivar, "gosto_consumivel": _gosto, "odiar_marca": _odiar_marca, "editar_comodo": _editar_comodo, "categoria": _categoria,
                    "por_a_venda": _por_a_venda, "desfazer_venda": _desfazer_venda, "apagar_vendido": _apagar_vendido,

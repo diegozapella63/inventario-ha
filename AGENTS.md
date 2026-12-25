@@ -136,6 +136,8 @@ O que o dono pediu e ainda vale só aqui (entre parênteses, a versão de origem
 - O preço na venda se chama **Preço de venda**, nunca «pedido»; o campo já vem com o valor do item (o de hoje, com o Valor de hoje ligado) e há o **Percentual sobre o valor**, também em lote (1.129.0, 1.138.2, 1.150.4)
 - **Consumível arquivado** (Substituir ou Arquivar): fica só em **Consumíveis › Arquivados** e no filtro Arquivados do **Buscar**; sai dos outros apps, dos sensores, do CorrerIA e do EconomIA; o parecer fica, o substituto pode ser um arquivado (que volta a ficar ativo) (1.157.0)
 - **Pesquisas da IA** (Mais): toda pesquisa guardada (Novidades, Recursos, Pareceres, Preços de mercado, Recalls e Manuais) tem como apagar, na ficha, na janela dela (o mesmo pé nas seis: `pePesq`) e no cartão **Apagar pesquisas** (vermelho); o **Procurar** da tela vale para as abas todas (1.107.0, 1.109.0, 1.154.0)
+- **Apagados** (1.224.0; `apagados.py`): todo apagar novo guarda pelo `STORE.apagados.apagou`; a foto e o anexo de lá ficam no disco (`ainda_guarda`); fora do Exportar e do backup
+- **Juntar** (1.224.0; `juntar.py`): o que ficou responde pelos ids e nomes de antes (`joined`; para achar pelo nome, `pelo_nome`). Um campo novo do item entra no `juntar.junta`; um arquivo guardado por id, no `_junta_guardados`
 - A novidade que a pessoa já viu e que continua a última não volta como **Nova** (equipamentos e apps) (1.171.0)
 - A IA (Conversa, parecer, ferramentas) nunca sugere uma marca ou um produto de **Amados e odiados › Odiados** (1.178.0)
 - O **agora** do CorrerIA (ferramenta de leitura) é lido a cada minuto e não conta como uso do app (1.117.0)

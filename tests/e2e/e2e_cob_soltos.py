@@ -28,12 +28,12 @@ async def body(r, p):
     r.eq(await js("""
         const acts = ['viewer-item', 'gal', 'item-edit', 'web-photo', 'item-news', 'item-news-del', 'item-rec', 'item-par', 'item-rec-del',
           'item-par-del', 'fipe-usar', 'venda-por', 'venda-tirar', 'venda-vendido', 'linha-dur', 'dur-mais', 'dur-menos',
-          'item-dup', 'tarefa-nova', 'item-move', 'news-open', 'rec-open', 'par-open', 'app-del', 'app-rename', 'app-open'];
+          'item-dup', 'item-devolvido', 'tarefa-nova', 'item-move', 'news-open', 'rec-open', 'par-open', 'app-del', 'app-rename', 'app-open'];
         for (const a of acts) await toca({ 'data-act': a, 'data-id': 'nao-ha' }, 20);
         await toca({ 'data-act': 'viewer-room', 'data-room': 'nao-ha', 'data-i': '0' });
         await toca({ 'data-act': 'sheet-close' }); await toca({ 'data-act': 'nao-existe' });
         // a seleção que já acabou
-        T.SEL = null; for (const a of ['sel-toggle', 'sel-change', 'sel-venda', 'sel-all']) await toca({ 'data-act': a, 'data-id': 'nao-ha' }, 20);
+        T.SEL = null; for (const a of ['sel-toggle', 'sel-change', 'sel-venda', 'sel-juntar', 'sel-all']) await toca({ 'data-act': a, 'data-id': 'nao-ha' }, 20);
         // a barra do Uso da IA fora do cartão dela
         await toca({ 'data-usage-day': '2026-11-04' });
         return [abertas(), ultimo()]"""), [0, ""], "o botão de um item que não existe, a seleção que acabou e a barra solta: nada abre")

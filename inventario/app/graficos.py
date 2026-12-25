@@ -424,7 +424,8 @@ GRAF_CARTOES = ("kpis", "acaba", "garantias", "valiosos", "deprec", "time", "val
 # 1.215.0 (o dono: «os consumiveis acabando devem ficarantes do card de comodo»; «vamos entender aquele numero que aparece no agora
 # em vermelho por: tudo que eu preciso tomar alguma ação»; «mostrar no agora as nfces pendentes de lançamento»): primeiro os três
 # que pedem ação, os Consumíveis acabando, as notas Pendentes de lançamento e as Novidades para ler
-AGORA_CARTOES = ("cons", "notas", "novas", "comodos", "bens", "recentes")
+# 1.224.0, IN-R01: as Garantias vencendo (as que acabam em até GAR_LOGO dias) logo depois deles: só informam
+AGORA_CARTOES = ("cons", "notas", "novas", "garantias", "comodos", "bens", "recentes")
 # 1.223.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): os do Relatório (o REL_CARTOES do app.js e do
 # relatorio.py), em relatorio_ordem e relatorio_ocultos: a tela e o PDF. ORDENS: cada tela com a Ordem dos cartões
 ORDENS = {"graficos": GRAF_CARTOES, "agora": AGORA_CARTOES, "relatorio": REL_CARTOES}
@@ -432,8 +433,9 @@ ORDENS = {"graficos": GRAF_CARTOES, "agora": AGORA_CARTOES, "relatorio": REL_CAR
 
 def ordem_agora(salva) -> list:
     """A ordem do Agora guardada. Uma de antes da 1.215.0 não tem o novas (a janela manda sempre a ordem inteira): nela os
-    Consumíveis passam para antes dos Cômodos, se estavam depois, e as notas Pendentes de lançamento e as Novidades para ler
-    entram logo depois deles. Com o novas, vale a ordem que a pessoa arrastou. Vazia (a de sempre), continua vazia."""
+    Consumíveis passam para antes dos Cômodos, se estavam depois, e as notas Pendentes de lançamento, as Novidades para ler e
+    as Garantias vencendo entram logo depois deles. Com o novas, vale a ordem que a pessoa arrastou. Vazia (a de sempre),
+    continua vazia."""
     velha = cartoes_graficos(salva, AGORA_CARTOES)
     if not velha or "novas" in velha:
         return velha
@@ -442,7 +444,7 @@ def ordem_agora(salva) -> list:
         ordem.remove("cons")
         ordem.insert(ordem.index("comodos"), "cons")
     i = ordem.index("cons") + 1
-    ordem[i:i] = ["notas", "novas"]
+    ordem[i:i] = ["notas", "novas", "garantias"]
     return ordem_para_guardar(ordem, AGORA_CARTOES)
 
 

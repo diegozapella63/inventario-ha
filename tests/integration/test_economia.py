@@ -107,6 +107,18 @@ class ComprasNoEconomia(unittest.TestCase):
         self.grava(compras="http://outro.test/")
         self.assertIs(self.app.data()["economia"], False, "a rota tem de ser um caminho do próprio EconomIA")
 
+    def test_so_o_cronologia_ligado_la(self):
+        """1.224.0: o EconomIA 1.151.0 diz no arquivo de quais apps aceita compras; sem o InventarIA, nada aparece aqui."""
+        self.grava(versao="1.151.0", compras_de=["CronologIA"])
+        d = self.app.data()
+        self.assertEqual((d["economia"], d["motivos"]["compras"]), (False, "O EconomIA não está compartilhando: ligue em EconomIA › Opções › Reposição › Consumíveis do InventarIA."))
+        self.assertEqual(self.app.get(f"api/economia/compras?item={self.creme['id']}")[0], 404)
+        self.assertEqual(EconomiaFalso.pedidos, [], "nem pergunta")
+        self.grava(versao="1.151.0", compras_de=["InventarIA", "CronologIA"])
+        d = self.app.data()
+        self.assertEqual((d["economia"], "compras" in d["motivos"]), (True, False))
+        self.assertEqual(self.app.ok("GET", f"api/economia/compras?item={self.creme['id']}")["compras"]["vezes"], 2)
+
     def test_as_compras_de_um_consumivel_pelo_nome(self):
         self.assertIs(self.app.data()["economia"], True)
         c = self.app.ok("GET", f"api/economia/compras?item={self.creme['id']}")["compras"]

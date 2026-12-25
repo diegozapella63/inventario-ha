@@ -111,10 +111,10 @@ async def body(r, p):
         await pg.click('.mscreen.vendas [data-act="sel-start"]')
         await pg.wait_for_selector(".mscreen.vendas .selbar")
         r.check(await pg.is_disabled('.mscreen.vendas [data-act="sel-tirar-venda"]'), f"{tag} nada marcado: o Tirar da venda desligado")
-        for k in (a, b_):
-            await pg.click(f'.mscreen.vendas .irow.selr[data-id="{k}"]')
+        await pg.click(f'.mscreen.vendas .irow.selr[data-id="{a}"]')
         tam = await pg.locator(".mscreen.vendas .selbar .btn").evaluate_all("es => es.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })")
         r.check(len(tam) == 2 and abs(tam[0][0] - tam[1][0]) <= 2 and tam[0][1] == tam[1][1], f"{tag} o Tirar da venda e o Alterar do mesmo tamanho ({tam})")
+        await pg.click(f'.mscreen.vendas .irow.selr[data-id="{b_}"]')
         r.check(await pg.evaluate(OVERFLOW), f"{tag} nada passa da largura")
         await r.shot(pg, f"vendas-sel-{size}")
         await pg.click('.mscreen.vendas [data-act="sel-tirar-venda"]')

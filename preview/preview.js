@@ -32,6 +32,8 @@
     if (typeof v !== "object" && antes) return antes;
     return { at: (antes && antes.at) || (typeof o.at === "string" && o.at) || new Date().toISOString(), ...(p > 0 ? { price: p } : {}), ...(n ? { note: n } : {}) };
   };
+  // 1.224.0: emprestado: { lentTo, lentAt } (ou nada), como o _empresta do servidor
+  const empDe = (b, antes = {}) => { const q = String(("lentTo" in b ? b.lentTo : antes.lentTo) || "").trim(); return q ? { lentTo: q, lentAt: b.lentAt || antes.lentAt || now().slice(0, 10) } : {}; };
   // 1.114.0: «005340-6 2014» → { fipe, fipeYear } (ou null), como o clean_fipe do servidor
   const fipeDe = (t) => { const m = /(\d{6})\s*-?\s*(\d)(?!\d)(.*)$/.exec(String(t || "")), a = m && /(19[5-9]\d|20\d\d)/.exec(m[3]); return m && a ? { fipe: `${m[1]}-${m[2]}`, fipeYear: +a[1] } : null; };
   // 1.91.0: os cômodos onde um consumível é usado: um id (o jeito de antes) ou uma lista; só os cômodos da casa
@@ -87,10 +89,18 @@
       checked: !!b.checked, flag: (b.flag || "").trim() || null,
       ...(r.kind !== "consumiveis" && /^\d{4}-\d{2}-\d{2}$/.test(b.warranty || "") ? { warranty: b.warranty } : {}), // 1.113.0: a Garantia até
       ...(r.kind !== "consumiveis" && b.cat === "veiculos" && fipeDe(b.fipe) ? fipeDe(b.fipe) : {}), // 1.114.0: a Tabela FIPE de um veículo
+      ...(r.kind !== "consumiveis" ? empDe(b) : {}),
       approx: true, source: b.source || "manual", createdAt: restore && b.createdAt ? b.createdAt : t, updatedAt: t,
     };
   }
   const bump = () => { ST.rev += 1; return ST.rev; };
+  // 1.224.0: Dados › Apagados (o apagados.py): o que saiu, para o Trazer de volta
+  ST.apagados = [];
+  const apagou = (d, tipo, dado) => {
+    const r = tipo === "item" ? room(d, dado.room) : null;
+    ST.apagados.unshift({ id: `ap${ST.rev}-${dado.id}`, tipo, item: dado.id, nome: dado.name, comodo: (r && r.name) || "", area: (r && r.kind) || "", em: now(), junto: false, dado: clone(dado) });
+  };
+  const ordenaComodos = (d) => { d.rooms.sort((a, b) => kindRank(a) - kindRank(b) || a.order - b.order).forEach((x, i) => { x.order = i; }); comodosComCor(d.rooms); };
 
   // fotos enviadas na prévia ficam só na memória do navegador
   window.INV_PHOTO_STORE = (name, full, thumb) => { ST.blobs.set(name, { photos: URL.createObjectURL(full), thumbs: URL.createObjectURL(thumb) }); };
@@ -145,7 +155,8 @@
       comodosComCor(d.rooms);
       return { ...clone(d), rev: ST.rev, version: "%%V%%", user: null, features: { ai: true, share: false },
         settings: { ai_entity: st.ai_entity, ai_search: st.ai_search, ai_chat: st.ai_chat || "", voice_stt: st.voice_stt, ai: st.ai !== false, zones: st.zones === true, ha_sensors: st.ha_sensors === true, news: st.news !== false, news_every: st.news_every || 0, news_notify: st.news_notify || "", bens: st.bens !== false, itens: st.itens !== false, consumiveis: st.consumiveis === true, cons_comodo: st.cons_comodo === true, correria: st.correria === true, accent: st.accent ?? null, accent_daily: st.accent_daily ?? null, news_hora: st.news_hora || "10:00", news_aviso: st.news_aviso === true, news_para: st.news_para || [], news_apps: st.news_apps === true, anexos: st.anexos === true, graficos_ordem: st.graficos_ordem || [], graficos_ocultos: st.graficos_ocultos || [],
-          ...Object.fromEntries(["agora_ordem", "agora_ocultos", "relatorio_ordem", "relatorio_ocultos"].map((k) => [k, st[k] || []])), backup_auto: st.backup_auto !== false }, correria_uso: null,
+          ...Object.fromEntries(["agora_ordem", "agora_ocultos", "relatorio_ordem", "relatorio_ocultos"].map((k) => [k, st[k] || []])), backup_auto: st.backup_auto !== false,
+          garantia_aviso: st.garantia_aviso === true, garantia_hora: st.garantia_hora || "10:00", garantia_para: st.garantia_para || [] }, correria_uso: null,
         notebook: { conectado: false, envios: {} }, // 1.180.0: sem o CorrerIA na prévia, o Mandar ao Gemini Notebook não aparece
         // 1.179.5: sem o GerencIA e o EconomIA na prévia, o porquê no lugar do que depende deles (como no servidor)
         motivos: { valor_hoje: "O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps.", receber: "O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps.",
@@ -158,6 +169,7 @@
       const restore = !!body._restore;
       const it = build(d, body, restore);
       d.items.push(it);
+      if (restore) ST.apagados = ST.apagados.filter((x) => x.item !== it.id);
       return { item: clone(it), rev: bump() };
     }
     if (method === "POST" && path === "api/items/batch") {
@@ -241,7 +253,7 @@
       let nv, criado = false, reativado = false;
       if (body.id) {
         nv = consDe(String(body.id));
-        if (nv === it) fail("Escolha outro consumível para entrar no lugar dele.");
+        if (nv === it) fail("Escolha outro consumível para entrar no lugar.");
         reativado = !!nv.archived; delete nv.archived; delete nv.replacedBy;
         if (dur) nv.dur = dur;
         if (nv.dur) nv.durAt = ts;
@@ -264,7 +276,9 @@
       return { item: clone(it), rev: bump() };
     }
     if ((m = path.match(/^api\/sold\/([^/]+)$/)) && method === "DELETE") {
-      d.sold = (d.sold || []).filter((x) => x.id !== decodeURIComponent(m[1]));
+      const v = (d.sold || []).find((x) => x.id === decodeURIComponent(m[1]));
+      if (v) apagou(d, "vendido", v);
+      d.sold = (d.sold || []).filter((x) => x !== v);
       return { ok: true, rev: bump() };
     }
     if (method === "POST" && path === "api/items/bulk") { // Buscar › Selecionar: vários de uma vez, tudo ou nada
@@ -296,16 +310,67 @@
       }
       return { items: clone(plan.map(([it]) => it)), rev: bump() };
     }
-    if ((m = path.match(/^api\/items\/([^/]+)$/))) {
+    // 1.224.0: o Juntar do Selecionar (as contas do juntar.py, encurtadas)
+    const junta = (fica, ids) => {
+      const its = [...new Set(ids || [])].map((id) => d.items.find((i) => i.id === id));
+      if (its.length < 2 || its.length > 6) fail("Escolha de 2 a 6 itens para juntar.");
+      if (its.includes(undefined)) fail("Um dos itens não existe mais. Atualize a página.", 404);
+      const cheio = (i) => ["details", "zone", "flag", "value", "warranty", "brand", "model", "sale", "lentTo", "dur", "usedIn", "gosto"].filter((k) => i[k]).length * 100 + (i.photos || []).length + (i.anexos || []).length;
+      const it = its.find((i) => i.id === fica) || [...its].sort((a, b) => cheio(b) - cheio(a))[0], outros = its.filter((i) => i !== it), novo = clone(it), campos = [];
+      const cons = isCons(d, it.room);
+      for (const [k, nome] of [["details", "os detalhes"], ["flag", "a observação"], ...(cons ? [["dur", "a duração"], ["gosto", "o gosto"]] : [["warranty", "a garantia"], ["sale", "o À venda"], ["lentTo", "o emprestado"]])]) {
+        const o = !novo[k] && outros.find((x) => x[k]);
+        if (o) { novo[k] = clone(o[k]); campos.push(nome); if (k === "lentTo") novo.lentAt = o.lentAt; }
+      }
+      const soma = (k, max, ch) => {
+        const tem = new Set((it[k] || []).map(ch)), mais = outros.flatMap((o) => o[k] || []).filter((x) => !tem.has(ch(x)) && tem.add(ch(x)));
+        const cabe = mais.slice(0, Math.max(0, max - (it[k] || []).length));
+        if (cabe.length) novo[k] = [...(it[k] || []), ...clone(cabe)];
+        return cabe.length;
+      };
+      const f = soma("photos", 12, (x) => x), a = cons ? 0 : soma("anexos", 6, (x) => x.file);
+      if (!cons) {
+        const q = its.map((i) => String(i.qty || "1").replace(/^~\s*/, ""));
+        novo.qty = q.every((x) => /^\d+$/.test(x)) ? String(q.reduce((t, x) => t + +x, 0)) : [it, ...outros].map((i) => i.qty || "1").join(" + ").slice(0, 30);
+        novo.value = Math.round(its.reduce((t, i) => t + (+i.value || 0), 0) * 100) / 100;
+      }
+      novo.joined = [...(it.joined || []), ...outros.flatMap((o) => [{ id: o.id, name: o.name }, ...(o.joined || [])])];
+      const vem = [f && `${f} foto${f > 1 ? "s" : ""}`, a && `${a} anexo${a > 1 ? "s" : ""}`, ...campos, cons && "as compras"].filter(Boolean);
+      return { it, outros, novo, vem: vem.length > 1 ? `${vem.slice(0, -1).join(", ")} e ${vem[vem.length - 1]}` : vem.join(""), qtd: cons ? null : novo.qty, valor: cons ? null : novo.value };
+    };
+    if (method === "GET" && (m = path.match(/^api\/items\/juntar[?]ids=(.*)$/))) {
+      const ids = m[1].split(",").map(decodeURIComponent);
+      return { fica: junta("", ids).it.id, opcoes: Object.fromEntries(ids.map((id) => { const r = junta(id, ids); return [id, { vem: r.vem, qtd: r.qtd, valor: r.valor, fora: "" }]; })) };
+    }
+    if (method === "POST" && path === "api/items/juntar") {
+      const antes = clone(d.items), fora = clone(ST.apagados), r = junta(body.fica, body.ids);
+      Object.keys(r.it).forEach((k) => delete r.it[k]);
+      Object.assign(r.it, r.novo, { updatedAt: now() });
+      d.items = d.items.filter((i) => !r.outros.includes(i));
+      for (const o of r.outros) { apagou(d, "item", o); ST.apagados[0].junto = true; }
+      ST.juntou = { codigo: String(Date.now()), antes, fora };
+      return { item: clone(r.it), sairam: r.outros.map((o) => o.id), codigo: ST.juntou.codigo, rev: bump() };
+    }
+    if (method === "POST" && path === "api/items/juntar/desfazer") {
+      if (!ST.juntou || ST.juntou.codigo !== body.codigo) fail("Não dá mais para desfazer. O que saiu está em Mais › Configurações › Dados › Apagados.", 404);
+      d.items = ST.juntou.antes; ST.apagados = ST.juntou.fora; ST.juntou = null;
+      return { items: clone(d.items), rev: bump() };
+    }
+    if ((m = path.match(/^api\/items\/([^/?]+)([?]desfazer=1)?$/))) {
       const it = d.items.find((i) => i.id === decodeURIComponent(m[1]));
       if (!it) fail("Este item não existe mais.", 404);
-      if (method === "DELETE") { d.items.splice(d.items.indexOf(it), 1); return { item: clone(it), rev: bump() }; }
+      if (method === "DELETE") { d.items.splice(d.items.indexOf(it), 1); if (!m[2]) apagou(d, "item", it); return { item: clone(it), rev: bump() }; }
       if (method === "PUT") {
         if (body._base && body._base !== it.updatedAt) fail("Este item foi alterado em outro aparelho.", 409, { item: clone(it) });
         if (body.room && body.room !== it.room) { if (!room(d, body.room)) fail("Escolha um cômodo que exista."); it.room = body.room; it.seq = nextSeq(d, body.room); }
         for (const k of ["zone", "details", "flag", "source"]) if (k in body) it[k] = typeof body[k] === "string" ? body[k].trim() : body[k];
         if (isCons(d, it.room)) delete it.warranty;
         else if ("warranty" in body) { if (/^\d{4}-\d{2}-\d{2}$/.test(body.warranty || "")) it.warranty = body.warranty; else delete it.warranty; }
+        if (isCons(d, it.room) || "lentTo" in body) { // 1.224.0: Emprestado para
+          const e = isCons(d, it.room) ? {} : empDe(body, it);
+          delete it.lentTo; delete it.lentAt; Object.assign(it, e);
+          if (e.lentTo) d.lentNames = [e.lentTo, ...(d.lentNames || []).filter((n) => foldName(n) !== foldName(e.lentTo))].slice(0, 8);
+        }
         if (isCons(d, it.room)) delete it.sale; // 1.115.0: à venda
         else if ("sale" in body) { const s = vendaDe(body.sale, it.sale); if (s) it.sale = s; else delete it.sale; }
         if (isCons(d, it.room) || it.cat !== "veiculos") { delete it.fipe; delete it.fipeYear; }
@@ -452,6 +517,7 @@
       if (method === "DELETE") {
         if (d.items.some((i) => i.room === r.id)) fail("Mova ou apague os itens deste cômodo antes de apagá-lo.");
         d.rooms.splice(d.rooms.indexOf(r), 1);
+        apagou(d, "comodo", r);
         return { room: clone(r), rooms: clone(d.rooms), rev: bump() };
       }
       if (method === "PUT") {
@@ -980,7 +1046,7 @@
       return { items, room, entity: "ai_task.exemplo", example: true };
     }
     if (method === "GET" && path === "api/news/people") return { people: [{ id: "person.ana", name: "Ana", phone: true, eu: true }, { id: "person.beto", name: "Beto", phone: true, eu: false }] };
-    if (method === "POST" && path === "api/news/notify-test") return { ok: true, sent: body.who === "todos" ? 2 : 1, example: true };
+    if (method === "POST" && /^api\/(news|garantias)\/notify-test$/.test(path)) return { ok: true, sent: body.who === "todos" ? 2 : 1, example: true };
     // 1.180.0: os anexos, na memória (o arquivo não sai da prévia); o tipo pelos primeiros bytes, como no servidor
     if (method === "POST" && (m = /^api\/items\/([^/?]+)\/anexos(?:\?nome=(.*))?$/.exec(path))) {
       const id = decodeURIComponent(m[1]), it = d.items.find((x) => x.id === id) || (d.sold || []).find((x) => x.id === id);
@@ -1030,7 +1096,21 @@
         { name: "b", date: at(190), items: Math.max(0, n - 3), rooms: d.rooms.length, reason: "import" },
         { name: "c", date: at(1500), items: Math.max(0, n - 7), rooms: d.rooms.length, reason: "auto" }] };
     }
-    if (method === "POST" && path === "api/erase") { d.rooms = []; d.items = []; return { ok: true, rev: bump() }; } // Começar do zero
+    if (method === "GET" && path === "api/apagados") return { apagados: ST.apagados.map(({ dado, ...x }) => x) };
+    if (method === "POST" && path === "api/apagados/volta") {
+      const x = ST.apagados.find((y) => y.id === body.id);
+      if (!x) fail("Este item não está mais nos Apagados. Atualize a página.", 404);
+      ST.apagados = ST.apagados.filter((y) => y !== x);
+      if (x.tipo === "vendido") { d.sold = [...(d.sold || []), x.dado]; return { tipo: x.tipo, onde: "Vendidos", rev: bump() }; }
+      if (x.tipo === "comodo") { d.rooms.push({ ...x.dado, order: x.dado.order - 0.5 }); ordenaComodos(d); return { tipo: x.tipo, onde: "Cômodos", rev: bump() }; }
+      if (!room(d, x.dado.room)) { // o cômodo saiu depois: o Sem cômodo
+        if (!room(d, "sem-comodo")) { d.rooms.push({ id: "sem-comodo", code: "SEM", name: "Sem cômodo", order: 900, cover: 0, photos: [], updatedAt: now() }); ordenaComodos(d); }
+        Object.assign(x.dado, { room: "sem-comodo", seq: nextSeq(d, "sem-comodo") });
+      }
+      d.items.push(x.dado);
+      return { tipo: x.tipo, item: clone(x.dado), onde: room(d, x.dado.room).name, rev: bump() };
+    }
+    if (method === "POST" && path === "api/erase") { d.rooms = []; d.items = []; delete d.lentNames; ST.apagados = []; return { ok: true, rev: bump() }; } // Começar do zero
     if (path === "api/history/restore") fail(OFF + "a versão escolhida volta, e o app guarda antes uma cópia do que existe hoje.");
     if (path === "api/upload" || path.startsWith("api/upload/")) fail(OFF + "a importação traz o backup com fotos para dentro do app.");
     if (method === "POST" && path === "api/import") {

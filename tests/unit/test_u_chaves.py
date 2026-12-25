@@ -242,7 +242,11 @@ class Motivos(Base):
         self.assertNotIn("receber", S.motivos())
         self.grava(self.ger, {"url": "http://127.0.0.1:9", "chave": "x" * 40, "recebimentos": "/api/integracao/nova", "depreciacao": {"outros": 10}})
         os.utime(self.ger, (5, 5))
-        self.grava(self.eco, {"url": "http://127.0.0.1:9", "chave": "y" * 40, "compras": "/api/integracao/compras"})
+        eco = {"url": "http://127.0.0.1:9", "chave": "y" * 40, "compras": "/api/integracao/compras"}
+        for de, aceita in ((["CronologIA"], False), ([], False), ("InventarIA", False), (["CronologIA", "InventarIA"], True), (None, True)):
+            self.grava(self.eco, {**eco, "compras_de": de})  # 1.224.0: o campo veio: vale ele
+            self.assertEqual("compras" not in S.motivos(), aceita, f"compras_de: {de}")
+        self.grava(self.eco, eco)  # um EconomIA de antes da 1.151.0
         self.assertEqual(S.motivos(), {})
 
     def test_as_rotas_dizem_o_mesmo_sem_chamar_os_outros_apps(self):

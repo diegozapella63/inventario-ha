@@ -867,7 +867,7 @@ class NaTela(UnitBase):
     def test_o_cartao_e_a_ficha(self):
         for parte in ('<h2>${secIc("search")}Manual e recall</h2>', 'switchHtml("busca-on", on, "busca-h")', "Usar a busca com fonte",
                       "Conferir recalls sozinho", 'switchHtml("recall-aviso", aviso, "recall-aviso-h")', 'quemRecebe("recall")',
-                      'API.post("api/recall/notify-test", { who: "eu" })', 'data-act="item-manual-guardar"', "Guardar o link do manual",
+                      '"recall-notify-test": "recall"', 'data-act="item-manual-guardar"', "Guardar o link do manual",
                       "const buscaOn = () => aiOn() && !!S.busca && S.busca.modo !== \"desligado\";", 'manual: "Manual e recall"',
                       'if (!cons && buscaOn()) { body.brand = F.brand.trim(); body.model = F.model.trim(); }',
                       "Pelo Gemini com a busca do Google", "Pelo Claude com a busca na web"):

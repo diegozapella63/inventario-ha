@@ -25,7 +25,7 @@ async def body(r, p):
     r.check("#/i/" not in pg.url, "continua no Buscar")
     r.eq((await pg.text_content(".ssum.sel .sel-n")).strip(), "2 selecionados", "a conta dos marcados")
     # o Pôr à venda (vários itens à venda de uma vez) fica ao lado do Alterar
-    r.eq([t.strip() for t in await pg.locator(".selbar .btn").all_text_contents()], ["Pôr à venda", "Alterar 2 itens"], "o Pôr à venda e o Alterar, como no ResolvIA")
+    r.eq([t.strip() for t in await pg.locator(".selbar .btn").all_text_contents()], ["Pôr à venda", "Juntar", "Alterar 2 itens"], "o Pôr à venda, o Juntar (1.224.0) e o Alterar")
     tab = await pg.locator(".tabbar").bounding_box()
     bar = await pg.locator(".selbar").bounding_box()
     r.check(bar["y"] + bar["height"] <= tab["y"] + 1, f"a barra fica acima das abas ({bar}, {tab})")

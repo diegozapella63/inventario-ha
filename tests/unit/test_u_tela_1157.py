@@ -26,12 +26,13 @@ class Tela1157(unittest.TestCase):
 
     def test_derive_tira_os_arquivados(self):
         self.assertIn("const vivos = S.items.filter((i) => !i.archived), arqItems = cons ? S.items.filter((i) => i.archived && i.room === cons.id) : [];", self.js)
-        self.assertIn("itemById: new Map([...items, ...arqItems]", self.js, "a ficha de um arquivado abre")
+        self.assertIn("const todos = [...items, ...arqItems]", self.js)
+        self.assertIn("for (const i of todos) porId.set(i.id, i);", self.js, "a ficha de um arquivado abre")
 
     def test_a_ficha_e_a_janela(self):
         self.assertIn('<div class="inews iarq" data-slot="item-arq">${arqHtml(it)}</div>', self.js)
         a = self.corpo("function arqHtml(it) {")
-        for t in ('"item-reativar", "archive-restore", "Voltar a usar", " primary"', '"item-substituir", "swap", "Substituir"', '"item-arquivar", "archive", "Arquivar"', "no lugar dele:"):
+        for t in ('"item-reativar", "archive-restore", "Voltar a usar", " primary"', '"item-substituir", "swap", "Substituir"', '"item-arquivar", "archive", "Arquivar"', "no lugar:"):
             self.assertIn(t, a)
         j = self.corpo("function openSubstituir(it) {", 14000)
         for t in ('aria-required="true"', 'recusar(form.nome)', "api/items/${encodeURIComponent(it.id)}/substitute", 'value="" checked>${icTxt("plus", "Um novo")}', 'value="" checked>${icTxt("check", "A mesma")}',
@@ -44,7 +45,7 @@ class Tela1157(unittest.TestCase):
                   'case "item-reativar": if (item) arquivarItem(item, false); break;'):
             self.assertIn(c, self.js)
         self.assertIn('<symbol id="i-swap"', self.html)
-        self.assertIn(".iarq .venda-b { display", self.css.replace(".ivenda .venda-b, ", ""))
+        self.assertIn(":is(.ivenda, .iarq, .iemp) .venda-b { display: grid", self.css)
 
     def test_arquivados_no_fim_no_buscar_e_nos_pareceres(self):
         self.assertIn('<details class="news-out arquivados"', self.js)

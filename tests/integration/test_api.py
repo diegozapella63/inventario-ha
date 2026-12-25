@@ -49,6 +49,8 @@ class Dados(ServerCase):
                                          "news_hora": "10:00", "news_aviso": False, "news_para": [], "news_apps": False, "news_pc": False, "accent": None, "accent_daily": None, "deprec": False,
                                          # 1.124.0: a Garantia até tem a sua chave; sem ela gravada (a casa de teste já usava), ligada
                                          "garantia": True,
+                                         # 1.224.0: Avisar a garantia que vence, desligado de início
+                                         "garantia_aviso": False, "garantia_hora": "10:00", "garantia_para": [],
                                          # 1.153.0: as Anotações no MemorIA, desligadas de início
                                          "memoria": False,
                                          # 1.180.0: os Anexos, desligados de início (De início, o básico)

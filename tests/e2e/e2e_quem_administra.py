@@ -13,7 +13,7 @@ from e2e_lib import FakeHA, main
 
 e2e_lib.SIZES.update(c390=(390, 844, True), t1000=(1000, 800, False))
 ANA, BETO = {"id": "u-ana", "is_admin": True}, {"id": "u-beto", "is_admin": False}
-TODOS = ["p-export", "p-backup", "p-import", "p-history", "p-where", "p-zero"]
+TODOS = ["p-export", "p-backup", "p-apagados", "p-import", "p-history", "p-where", "p-zero"]
 SO = "Só quem administra o Home Assistant "
 NAO_ABRIU = "Não consegui abrir os dados guardados. Nada foi apagado. "
 RESTAURE, PEDE = "Restaure um backup ou importe um arquivo.", "Quem administra o Home Assistant pode restaurar uma versão."
@@ -64,7 +64,7 @@ async def os_cartoes(r, b):
             quem = f"[{tam}] " + ("quem administra" if usuario and dono else "sem saber quem é" if dono else "quem não administra")
             ctx, pg, fr = await na_casa(r, b, tam, tema, usuario, (usuario or ANA)["id"], "#/config/dados", '[data-act="backup-create"]')
             d = await fr.evaluate(DADOS)
-            r.eq(d["cartoes"], TODOS if dono else ["p-export", "p-backup", "p-where"], f"{quem}: os cartões")
+            r.eq(d["cartoes"], TODOS if dono else ["p-export", "p-backup", "p-apagados", "p-where"], f"{quem}: os cartões")
             r.eq([d["bk"], max(d["sobra"], 0)], [["Criar backup", "Ver backups"] if dono else ["Criar backup"], 0], f"{quem}: os botões do Backup")
             if not dono:
                 r.eq([t for t in ("Importar", "Versões anteriores", "Ver versões", "Começar do zero", "Apagar tudo", "Ver backups") if t in d["texto"]], [], f"{quem}: nada na aba fala do que a pessoa não vê")
@@ -148,7 +148,7 @@ async def o_agora(r, b, ha):
         ctx, pg, fr = await na_casa(r, b, "c390", "dark", usuario, usuario["id"], "#/config/dados", '[data-act="backup-create"]')
         d = await fr.evaluate(DADOS)
         r.eq([d["aviso"], d["cartoes"]], [[NAO_ABRIU + (RESTAURE if usuario["is_admin"] else PEDE), "Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia."],
-                                          ["p-nao-abriu"] + (TODOS if usuario["is_admin"] else ["p-export", "p-backup", "p-where"])], f"a aba Dados sem abrir, administra {usuario['is_admin']}")
+                                          ["p-nao-abriu"] + (TODOS if usuario["is_admin"] else ["p-export", "p-backup", "p-apagados", "p-where"])], f"a aba Dados sem abrir, administra {usuario['is_admin']}")
         await fr.click(".tab-add")
         await fr.wait_for_selector("#toasts .err .tmsg")
         r.eq(await fr.inner_text("#toasts .err .tmsg"), NAO_ABRIU + (RESTAURE if usuario["is_admin"] else PEDE), "e o Adicionar diz a mesma frase")

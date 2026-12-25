@@ -30,7 +30,8 @@ class RelatorioNaLargura(unittest.TestCase):
             self.assertNotIn("max-width", regra(s), s)
         self.assertIn("grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr))", regra(".rep-fil"))
         self.assertLess(self.rep.index('<div class="rep-tools no-print">'), self.rep.index('<div class="alto-lista"><button type="button" class="filtros-h" id="rep-filtros-h"'))
-        self.assertLess(self.rep.index('swBtn("rep-fotos"'), self.rep.index('</div></div>\n      <a class="btn primary rep-pdf"'))
+        fil = self.rep[self.rep.index('swBtn("rep-fotos"'):]
+        self.assertLess(fil.index("</div></div>\n"), fil.index('<a class="btn primary rep-pdf"'), "depois do cartão")
         # 1.215.0: até 1199 px, duas em cada linha; no celular, uma embaixo da outra (a chave com 50 × 30, com o ícone)
         self.assertIn("@media (max-width: 1199px) {\n  .rep-fil { grid-template-columns: repeat(2, minmax(0, 1fr)); }", self.css)
         self.assertIn("@media (max-width: 480px) { .rep-fil { grid-template-columns: minmax(0, 1fr); } }", self.css)

@@ -101,8 +101,10 @@ sai da escala.
    `medidas.md`) e o nome de cada linha sai inteiro, na linha de baixo quando não cabe (nunca «…»). Com 1000 px, o
    notebook com a barra lateral à vista: a grade numa linha só quando cabe, nenhuma fileira
    espremida e os Filtros abertos sem empurrar a lista para fora da tela.
-6. No claro e no escuro. Ao lado da tela de referência, com os olhos: se parece diferente, está diferente.
-7. Regra nova que o dono pede para todos: entra no `PADROES.md`, é feita nos 8 apps e na tabela daqui.
+6. Janela nova: entra na lista do teste do pé de cada app (o `tests/pe.py`), que mede em 390, 320 e 1280 px se o **Salvar** fica
+   à vista e se nada fica por baixo dele.
+7. No claro e no escuro. Ao lado da tela de referência, com os olhos: se parece diferente, está diferente.
+8. Regra nova que o dono pede para todos: entra no `PADROES.md`, é feita nos 8 apps e na tabela daqui.
 
 ## Onde está cada assunto no PADROES.md
 
@@ -114,7 +116,7 @@ inteiro. Veja como este app já faz (`grep -n` no código e no `HISTORICO.md`). 
 | Barra de baixo, celular e computador, Tela cheia, duas colunas | `**Navegação**`, `**O número do Agora**`, `**Tela grande**`, `**A largura toda**`, `**Janelas largas**` |
 | O alto das telas (ícone, olá, Conversa, Falar) | `**O alto das telas**` |
 | Adicionar | `**O Adicionar sabe onde está**`, `**Adicionar e abrir outro**`, `**Nova coisa no fim da lista**` |
-| Mais, Sobre, Configurações, Integrações, Aparência | `**Mais**`, `**Sobre**`, `**Configurações**`, `**Integrações**`, `**Aparência**` |
+| Mais, Sobre, Configurações, Integrações, Aparência | `**Mais**`, `**Sobre**`, `**Novidades da versão**`, `**Configurações**`, `**Integrações**`, `**Aparência**` |
 | Dados (exportar, backup, importar, versões, começar do zero) | `**A aba Dados**`, `## Dados e segredos` |
 | Voltar do celular, ir para o começo, aba nova | `O Voltar do celular fecha`, `**Ir para o começo**`, `**Aba nova pela barra lateral**` |
 | Teclado, Tab, setas, foco | `**Nada abre o teclado sozinho**`, `**Teclado no computador**`, `**O contorno do foco só com o teclado**` |
@@ -122,8 +124,8 @@ inteiro. Veja como este app já faz (`grep -n` no código e no `HISTORICO.md`). 
 | Abas | `**Abas**` |
 | Botões (cores, ícone, texto cortado, apagar) | `**Campos e botões**`, `**A cor só no que importa**`, `**Nova e Adicionar em laranja**`, `**O texto de um botão nunca é cortado**`, `**Apagar sempre em vermelho**`, `**O botão que põe também tira**`, `**Passar o mouse não pinta nada**`, `**Rolagem fina**` |
 | Campos e escolhas | `**Campo obrigatório**`, `**Escolhas em botões**`, `**O Outro em toda escolha de tempo**`, `**Caixas de seleção no visual do app**`, `**Embaixo de uma chave**`, `**O texto de cima diz para que serve**`, `**Linha que abre e tem chave**` |
-| Janelas (salvar, descartar, fechar, o nome, as chaves) | `**Mudanças sem salvar**`, `**Adicionar e abrir outro**`, `O nome principal nunca fecha`, `**As chaves de uma janela ficam em Opções**` |
-| Listas: filtros, Agrupar por, Selecionar, ordem | `**O alto das listas**`, `**Agrupar por**`, `**Selecionar**`, `**Mudar a ordem é arrastar e soltar**`, `**Inativos no fim, recolhidos**`, `**Categorias com cor**` |
+| Janelas (salvar, descartar, fechar, o nome, as chaves) | `**O Salvar sempre à vista**`, `**Mudanças sem salvar**`, `**Adicionar e abrir outro**`, `O nome principal nunca fecha`, `**As chaves de uma janela ficam em Opções**` |
+| Listas: filtros, Agrupar por, Selecionar, ordem | `**O alto das listas**`, `**Agrupar por**`, `**Selecionar**`, `**Mudar a ordem é arrastar e soltar**`, `**Ordem dos cartões**`, `**Inativos no fim, recolhidos**`, `**Categorias com cor**` |
 | Buscas | `**Busca rápida**`, `**O X no fim de toda busca**`, `**Toda busca igual**`, `**A tecla / leva ao Procurar**` |
 | Abrir tudo e Fechar tudo, setas | `**Abrir tudo e Fechar tudo**`, `**Setas**` |
 | Resumos e contagens | `**Os números do resumo**`, `**Quantos de quantos**` |

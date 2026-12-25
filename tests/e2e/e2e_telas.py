@@ -23,6 +23,7 @@ DIALOGS = [
     ("editar-comodo", "#/comodos", '[data-act="room-edit"][data-room="sala"]', "#re-name"),
     ("mover", "#/i/sal-002", 'dialog.sheet [data-act="item-move"]', "#mv-room"),
     ("versoes", "#/config/dados", '[data-act="versions"]', "dialog .dlg-b"),
+    ("apagados", "#/config/dados", '[data-act="apagados"]', "dialog .dlg-b"),  # 1.224.0
     ("categoria", "#/categorias", ".tabbar .plus:visible, .top-actions [data-act='cat-new']:visible", "#cn-name"),  # 1.122.1: o + cria
     ("foto-comodo", "#/c/sala", ".strip .ph", "dialog.viewer"),
     ("excluir-item", "#/i/var-001", ['dialog.sheet [data-act="item-edit"].primary', '[data-ed="delete"]'], '[data-r="1"]'),
@@ -32,6 +33,7 @@ DIALOGS = [
     # 1.176.0: o cartão Apps do computador nas Novidades e a janela Novo app
     ("app-computador", "#/novidades", '#p-news-pc [data-act="pc-novo"]', "#pn-nome"),
     ("alterar-varios", "#/buscar", ['[data-act="sel-start"]', '[data-act="sel-toggle"]', '.selbar [data-act="sel-change"]'], "dialog.modal [data-bk]"),
+    ("juntar", "#/c/sala", ['#zones [data-act="sel-start"]', "#zones .irow.selr >> nth=0", "#zones .irow.selr >> nth=1", '#zones [data-act="sel-juntar"]'], ".jt .pk.on"),  # 1.224.0
     ("ordem-cartoes", "#/graficos", '#view [data-act="graf-ordem"]', "dialog .ord-lista li"),  # 1.187.0: Gráficos › Ordem dos cartões
 ]
 

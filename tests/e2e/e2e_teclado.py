@@ -99,6 +99,7 @@ async def body(r, p):
     await pg.focus('dialog.sheet [data-act="item-edit"].primary')  # o Apagar fica no Editar
     await pg.keyboard.press("Enter")
     await pg.wait_for_selector("#f-name")
+    await pg.wait_for_function("() => document.activeElement && document.activeElement.id === 'f-name'", timeout=3000)  # o editor põe o foco no nome; antes disso, ele tirava o do Apagar
     await pg.focus('[data-ed="delete"]')
     await pg.keyboard.press("Enter")
     await pg.wait_for_selector('[data-r="0"]')

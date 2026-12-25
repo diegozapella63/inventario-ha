@@ -65,8 +65,9 @@ class OrdemDoAgora(UnitBase):
     cartões de baixo do Agora, em agora_ordem e agora_ocultos, com as mesmas contas; os dos Gráficos não mudam."""
 
     def test_os_cartoes_do_agora(self):
-        self.assertEqual(list(G.AGORA_CARTOES), ["cons", "notas", "novas", "comodos", "bens", "recentes"],
-                         "1.215.0: primeiro o que pede ação (o dono: «os consumiveis acabando devem ficarantes do card de comodo»)")
+        self.assertEqual(list(G.AGORA_CARTOES), ["cons", "notas", "novas", "garantias", "comodos", "bens", "recentes"],
+                         "1.215.0: primeiro o que pede ação (o dono: «os consumiveis acabando devem ficarantes do card de comodo»); "
+                         "1.224.0: as garantias que vencem, que só informam, logo depois")
         self.assertEqual(G.graficos_a_mostrar({}, G.AGORA_CARTOES), list(G.AGORA_CARTOES))
 
     def test_a_ordem_e_os_escondidos_do_agora(self):
@@ -112,9 +113,9 @@ class OrdemGuardadaAntes(unittest.TestCase):
             self.assertEqual(G.ordem_agora(salva), [], salva)
 
     def test_os_consumiveis_vao_para_antes_dos_comodos(self):
-        self.assertEqual(G.ordem_agora(["recentes", "comodos", "bens", "cons"]), ["recentes", "cons", "notas", "novas", "comodos", "bens"])
-        self.assertEqual(G.ordem_agora(["bens", "cons", "recentes", "comodos"]), ["bens", "cons", "notas", "novas", "recentes", "comodos"], "já estavam antes: ficam onde ele pôs")
-        self.assertEqual(G.ordem_agora(["recentes"]), ["recentes", "cons", "notas", "novas", "comodos", "bens"], "um que faltava entra na ordem de antes")
+        self.assertEqual(G.ordem_agora(["recentes", "comodos", "bens", "cons"]), ["recentes", "cons", "notas", "novas", "garantias", "comodos", "bens"])
+        self.assertEqual(G.ordem_agora(["bens", "cons", "recentes", "comodos"]), ["bens", "cons", "notas", "novas", "garantias", "recentes", "comodos"], "já estavam antes: ficam onde ele pôs")
+        self.assertEqual(G.ordem_agora(["recentes"]), ["recentes", "cons", "notas", "novas", "garantias", "comodos", "bens"], "um que faltava entra na ordem de antes")
 
     def test_a_arrastada_depois_vale_como_esta(self):
         nova = ["comodos", "novas", "notas", "cons", "bens", "recentes"]

@@ -7,7 +7,7 @@ sozinho"). A nota lida é trocada por dentro (o window.F): loja, itens e valores
 import os
 import tempfile
 
-from e2e_lib import INV_FAKE, main
+from e2e_lib import INV_FAKE, OVERFLOW, main
 
 EAN = "7891000200308"
 NOMES = ["Sabão Exemplo", "Detergente Exemplo", "Esponja Exemplo", "Alface Exemplo", "Arroz Exemplo", "Feijão Exemplo",
@@ -119,6 +119,24 @@ async def body(r, p):
     await r.por_dentro(pg, "#/mais/opcoes", "#p-nfce")
     r.eq([" ".join(t.split()) for t in await pg.locator("#p-nfce .nfce-ign-l li .nfce-ign-t").all_inner_texts()], [f"{EAN} código de barras", "alface"], "[pc] o código de barras com a marca")
     await ctx.close()
+    # 1.224.0: no celular, o campo na largura toda (o exemplo aparece inteiro) e o Adicionar embaixo; no computador, lado a lado. A
+    # marca do código de barras, quando cai para a segunda linha, começa junto do número
+    r.app.request("PUT", "api/settings", {"nfce_ignorar": [EAN, "alface", "leite"]})
+    for tam, larg, embaixo in (("cel", 390, True), ("estreito", 320, True), ("pc", 1000, True), ("pc", 1280, False)):
+        ctx, pg = await r.page(b, tam, "light")
+        await pg.set_viewport_size({"width": larg, "height": 800})
+        await r.open(pg, "#/config/opcoes", "#p-nfce")
+        m = await pg.evaluate("""() => { const c = document.querySelector('#p-nfce'), i = c.querySelector('#nfce-ign-in'), a = i.getBoundingClientRect(), b = c.querySelector('[data-act="nfce-ign-add"]').getBoundingClientRect(), l = c.querySelector('.nfce-ign-add').getBoundingClientRect();
+          const t = document.createElement('canvas').getContext('2d'), k = getComputedStyle(i); t.font = `${k.fontWeight} ${k.fontSize} ${k.fontFamily}`;
+          const e = c.querySelector('.nfce-ign-t > span'), s = e.querySelector('small').getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e.firstChild); const n = g.getBoundingClientRect();
+          return { embaixo: b.top >= a.bottom, campo: Math.round(l.width - a.width), botao: Math.round(l.width - b.width), cabe: t.measureText(i.placeholder).width <= a.width - 2 * parseFloat(k.borderLeftWidth) - parseFloat(k.paddingLeft) - parseFloat(k.paddingRight),
+            marca: s.top >= n.bottom - 2 ? Math.round(s.left - n.left) : Math.round(s.left - n.right) }; }""")
+        r.eq((m["embaixo"], m["cabe"]), (embaixo, True), f"[{larg}] o Adicionar {'embaixo do campo' if embaixo else 'ao lado do campo'}, e o exemplo inteiro ({m})")
+        if embaixo:
+            r.eq((m["campo"], m["botao"]), (0, 0), f"[{larg}] os dois na largura toda")
+        r.check(m["marca"] in (0, 8), f"[{larg}] a marca a 8 px do número, ou embaixo dele, no mesmo alinhamento ({m['marca']})")
+        r.check(await pg.evaluate(OVERFLOW), f"[{larg}] nada passa da largura")
+        await ctx.close()
     r.app.request("PUT", "api/settings", {"nfce_ignorar": []})
     await b.close()
 

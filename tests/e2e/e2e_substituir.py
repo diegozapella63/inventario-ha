@@ -61,7 +61,7 @@ async def body(r, p):
     # a ficha do arquivado
     await r.open(pg, f"#/i/{sab['id']}", ".iarq")
     r.eq(txt(await pg.inner_text(".iarq .inews-h")), "Arquivado", "a ficha do arquivado")
-    r.check("no lugar dele: Sabonete Beto" in txt(await pg.inner_text('[data-slot="arq-l"]')), "e quem entrou no lugar")
+    r.check("no lugar: Sabonete Beto" in txt(await pg.inner_text('[data-slot="arq-l"]')), "e quem entrou no lugar")
 
     # voltar ao antigo pelo Substituir do novo: o arquivado volta
     await r.open(pg, f"#/i/{beto['id']}", ".iarq")
@@ -92,6 +92,20 @@ async def body(r, p):
     await pg.click('.iarq [data-act="item-reativar"]')
     await pg.wait_for_selector('.iarq [data-act="item-substituir"]')
     r.check(not por_id()[pil["id"]].get("archived"), "de volta")
+
+    # um novo no lugar, e o Desfazer: o novo sai de vez (1.224.0: sem ficar nos Apagados, como todo Desfazer)
+    await pg.click('.iarq [data-act="item-substituir"]')
+    await pg.wait_for_selector("[data-sb]")
+    await pg.click('.sb-qual label:has-text("Um novo")')
+    await pg.fill("#sb-nome", "Pilhas Nova")
+    await pg.click("[data-sb] ~ .dlg-f [data-ok]")
+    t = pg.locator(".toast", has_text="Pilhas Nova no lugar de Pilhas Rex")
+    await t.wait_for(timeout=8000)
+    r.check("Pilhas Nova" in [i["name"] for i in r.data()["items"]], "o novo entrou")
+    await t.locator("button").click()
+    await pg.wait_for_function("() => document.querySelector('.ihead h1') && document.querySelector('.ihead h1').textContent === 'Pilhas Rex'")
+    r.check("Pilhas Nova" not in [i["name"] for i in r.data()["items"]] and not por_id()[pil["id"]].get("archived"), "o Desfazer tira o novo e volta o antigo")
+    r.eq([x["nome"] for x in r.api("GET", "api/apagados")["apagados"]], [], "e ele não fica nos Apagados")
     await ctx.close()
 
     ctx, pg = await r.page(b, "cel", "dark")

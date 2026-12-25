@@ -49,7 +49,7 @@ class Tela1142(unittest.TestCase):
 
     def test_selecionar_no_comodo(self):
         zonas = self.js[self.js.index("function zonesHtml(id)"):self.js.index("const comodoOpcoes")]
-        for s in ('SEL_TELA === "room" && SEL_ROOM === id', 'data-act="sel-start"', 'data-act="sel-all"', 'data-act="sel-venda"', 'data-act="sel-change"', "pick: sel.has(it.id)"):
+        for s in ('SEL_TELA === "room" && SEL_ROOM === id', 'data-act="sel-start"', 'data-act="sel-all"', 'selBarra(n, plural(n, "item", "itens"), "sel-venda", "tag", "Pôr à venda")', "pick: sel.has(it.id)"):
             self.assertIn(s, zonas)
         self.assertIn('if (base.name === "room") { const z = $("#zones"); if (z) z.innerHTML = zonesHtml(base.id); return; }', self.js)
         self.assertIn('base.name === "room" && base.id !== SEL_ROOM', self.js, "outro cômodo tira a seleção")

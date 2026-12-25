@@ -234,6 +234,30 @@ async def body(r, p):
     r.check(await pg.evaluate(OVERFLOW), "[320] nada passa da largura")
     await ctx.close()
 
+    # 1.224.0: no celular de 390 px, com a lista maior que a janela, a última linha vai ao alto num gesto só
+    r.api("PUT", "api/settings", {"relatorio_ordem": []})
+    ctx, pg = await r.page(b, "cel", "light")
+    await pg.set_viewport_size({"width": 390, "height": 520})
+    await r.open(pg, "#/relatorio", ".report")
+    await janela(pg)
+    r.check(await pg.evaluate(rola) > 40, "[390] a lista não cabe inteira")
+    antes = await pg.evaluate(LINHAS)
+    await pg.evaluate("(e => { e.scrollTop = e.scrollHeight; })(document.querySelector('dialog[open] .dlg-b'))")
+    await pg.wait_for_timeout(200)
+    alca = await pg.locator(f'dialog[open] .ord-linha[data-id="{antes[-1]}"] .grip').bounding_box()
+    corpo = await pg.locator("dialog[open] .dlg-b").bounding_box()
+    x = alca["x"] + alca["width"] / 2
+    await pg.mouse.move(x, alca["y"] + alca["height"] / 2)
+    await pg.mouse.down()
+    await pg.mouse.move(x, corpo["y"] + 8, steps=8)
+    await pg.wait_for_function("() => document.querySelector('dialog[open] .dlg-b').scrollTop <= 0", timeout=8000)
+    await pg.wait_for_timeout(400)
+    await pg.mouse.up()
+    await pg.wait_for_timeout(200)
+    r.eq(await pg.evaluate(LINHAS), [antes[-1], *antes[:-1]], "[390] a última foi para o alto num gesto só, e as outras desceram uma")
+    r.check(servidor()[0][0] == antes[-1], "[390] e o servidor guarda")
+    await ctx.close()
+
     # todos escondidos: a frase e o botão para mostrar algum
     r.api("PUT", "api/settings", {"relatorio_ordem": [], "relatorio_ocultos": IDS})
     ctx, pg = await r.page(b, "cel", "light")
@@ -241,6 +265,13 @@ async def body(r, p):
     r.eq(await pg.evaluate(BLOCOS), [], "todos escondidos: nenhum cartão")
     r.eq((await pg.text_content(".report .ordem-vazio")).strip(), "Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.", "a frase diz o que fazer")
     r.eq(await pg.locator(".ordem-fim[data-act='rel-ordem']").count(), 1, "e o botão continua no fim")
+    # 1.224.0: sem nenhum cartão, o Baixar PDF fica desligado (baixava uma folha vazia); mostrar um liga de novo
+    pdf = "(b => [b.tagName, b.disabled === true, b.textContent.trim()])(document.querySelector('.rep-pdf'))"
+    r.eq(await pg.evaluate(pdf), ["BUTTON", True, "Baixar PDF"], "o Baixar PDF desligado")
+    await janela(pg)
+    await pg.click('dialog[open] input[data-mostrar="kpis"]')
+    await pg.wait_for_selector("a.rep-pdf[href]")
+    r.eq((await pg.evaluate(pdf))[:2], ["A", False], "com um à vista, o Baixar PDF volta")
     await ctx.close()
     r.api("PUT", "api/settings", {"relatorio_ocultos": []})
 

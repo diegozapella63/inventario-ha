@@ -98,7 +98,12 @@ async def body(r, p):
         r.eq((c["primeiro"], c["titulo"], c["textos"]), (True, "Os dados não abriram", [FRASE, "Até lá, o Exportar e o Criar backup ficam desligados, para não guardar uma cópia vazia."]), f"{tam}: o aviso no alto da aba Dados")
         r.check(not c["fora"] and await pg.evaluate(OVERFLOW), f"{tam}: a aba Dados inteira na tela ({c['fora']})")
         r.eq(await pg.evaluate("""[...document.querySelectorAll('#mp [data-act]')].filter((e) => e.matches('.btn')).map((e) => [e.dataset.act, e.disabled])"""),
-             [["export", True], ["export", True], ["export", True], ["backup-create", True], ["backups", False], ["import-file", False], ["versions", False], ["erase-all", False]], f"{tam}: o que fica desligado")
+             [["export", True], ["export", True], ["export", True], ["backup-create", True], ["backups", False], ["apagados", False], ["import-file", False], ["versions", False], ["erase-all", False]], f"{tam}: o que fica desligado")
+        # 1.224.0: o Ver apagados diz a frase (o que volta não teria onde entrar)
+        await pg.wait_for_selector("#toasts .err", state="detached")
+        await pg.click('[data-act="apagados"]')
+        await pg.wait_for_selector("#toasts .err")
+        r.eq((await pg.inner_text("#toasts .err .tmsg"), await pg.locator("dialog[open]").count()), (FRASE, 0), f"{tam}: o Ver apagados também")
         await r.shot(pg, f"dados-{tam}-{tema}", full_page=True)
         await pg.click('[data-act="backups"]')
         await pg.wait_for_selector('[data-slot="bks"]:has-text("Nenhum")')

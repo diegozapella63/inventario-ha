@@ -209,7 +209,7 @@ async def body(r, p):
 
     # Dados na ordem da família, com Começar do zero no fim: apaga tudo só depois de confirmar, com uma versão antes
     secs = await pg.evaluate("[...document.querySelectorAll('#mp .panel > h2')].map(h => h.textContent.trim())")
-    r.eq(secs, ["Exportar", "Backup na pasta share", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"], "Dados: as seções na ordem da família")
+    r.eq(secs, ["Exportar", "Backup na pasta share", "Apagados", "Importar", "Versões anteriores", "Onde ficam os dados", "Começar do zero"], "Dados: as seções na ordem da família")
     r.eq((await pg.text_content("#p-zero .lead")).strip(), "Apaga os cômodos, os itens, os bens, os consumíveis e as vendas. As configurações ficam. Antes, o app guarda uma cópia em Versões anteriores.",
          "Começar do zero diz o que apaga, o que fica e que uma cópia fica em Versões anteriores")
     r.eq((await pg.text_content("#p-history .lead")).strip(), "O app guarda uma cópia sozinho enquanto você usa e antes de importar, restaurar ou começar do zero.",

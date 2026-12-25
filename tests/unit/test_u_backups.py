@@ -98,6 +98,16 @@ class ListaDeBackups(UnitBase):
         self.assertTrue(S.share_available(), "a share existe; só falta a pasta do app")
         self.assertEqual(S.backups_list(), [])
 
+    def test_a_pasta_que_nao_abre(self):
+        """1.224.0: o Ver backups diz que não leu a pasta, em vez de uma lista vazia; quem só conta (o Criar backup sozinho) segue."""
+        with mock.patch.object(S.os, "listdir", side_effect=PermissionError(13, "sem acesso")):
+            self.assertEqual(S.backups_list(), [])
+            self.assertApiError(500, S.backups_list, True, msg_part="Não consegui ler a pasta dos backups. Tente de novo.")
+            self.assertApiError(500, S.r_backups, Resposta(), {}, msg_part="Tente de novo.")
+        for erro in (FileNotFoundError(2, "x"), NotADirectoryError(20, "x")):
+            with self.subTest(erro=erro), mock.patch.object(S.os, "listdir", side_effect=erro):
+                self.assertEqual(S.backups_list(avisa=True), [], "sem a pasta, sem backups")
+
     def test_copias_de_seguranca_aparecem_na_lista(self):
         safety = S.safety_backup("antes-de-importar")
         self.assertIn(safety["name"], [b["name"] for b in S.backups_list()], "dá para voltar ao que era antes de importar")

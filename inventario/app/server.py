@@ -13,6 +13,7 @@ Google Gemini, Ollama local...). Sem IA, o app funciona normalmente.
 from __future__ import annotations
 
 import base64
+import copy
 import csv
 import gzip
 import hashlib
@@ -48,12 +49,14 @@ from datetime import date, datetime, timedelta
 from html.parser import HTMLParser
 
 import administra
+import apagados
 import ferramentas
 import fipe
 import memoria_ia
 import seguranca
 import relatorio
 import graficos
+import juntar
 import busca
 import central_ia
 import nfce
@@ -120,6 +123,7 @@ FIPE_DIAS = 7
 PAR_FILE = os.path.join(DATA_DIR, "pareceres.json")  # 1.103.0: o parecer da IA de cada consumível (não entra no inventário)
 REC_FILE = os.path.join(DATA_DIR, "recursos.json")  # os recursos de cada equipamento, ditos pela IA (não entra no inventário)
 MERC_FILE = os.path.join(DATA_DIR, "precos_mercado.json")  # 1.165.0: preço médio de venda de usados no Brasil, pela IA (não entra no inventário)
+APAGADOS_ARQ = os.path.join(DATA_DIR, "apagados.json")  # 1.224.0: o que saiu nos últimos 30 dias (Dados › Apagados; não entra no inventário)
 SEGREDOS_FILE = os.path.join(DATA_DIR, "segredos.json")  # chaves de APIs externas (600; nunca saem para a tela)
 APIS_CACHE_FILE = os.path.join(DATA_DIR, "apis_cache.json")  # cota mensal de Google Cloud Vision e SerpApi
 VISION_API = os.environ.get("INV_VISION_API", "https://vision.googleapis.com/v1/images:annotate")
@@ -571,6 +575,60 @@ def clean_warranty(v) -> str:
     return d.isoformat()
 
 
+# ---- 1.224.0, IN-R04: Emprestado para, de um item da casa ou de um bem: lentTo (com quem está) e lentAt (desde quando). O
+# inventário lembra os últimos nomes (lentNames), as sugestões do campo.
+EMP_NOMES = 8
+
+
+def clean_lent(v) -> str:
+    return text(" ".join(str(v or "").split()), 60, "Emprestado para")
+
+
+def clean_lent_at(v) -> str:
+    """AAAA-MM-DD (aceita DD/MM/AAAA), até hoje (com um dia de folga: o dia é o do relógio de quem empresta); vazio, ""."""
+    s = str(v or "").strip()
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
+    if m:
+        s = f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}"
+    try:
+        dia = date.fromisoformat(s).isoformat() if s else ""
+    except ValueError:
+        raise ApiError(400, "Emprestado desde: uma data, como 20/12/2026.")
+    if dia > (max(news_today(), date.today()) + timedelta(days=1)).isoformat():
+        raise ApiError(400, "O dia do empréstimo não pode ser no futuro.")
+    if dia and dia < "2000-01-01":
+        raise ApiError(400, "Emprestado desde: um ano a partir de 2000.")
+    return dia
+
+
+def clean_lent_names(v) -> list[str]:
+    out, vistos = [], set()
+    for n in v if isinstance(v, list) else []:
+        n = " ".join(n.split())[:60] if isinstance(n, str) else ""
+        if n and fold(n) not in vistos:
+            vistos.add(fold(n))
+            out.append(n)
+    return out[:EMP_NOMES]
+
+
+def _emprestimo_do_arquivo(it) -> None:
+    """Num .json feito à mão: sem um nome de verdade, sem o empréstimo; sem uma data que valha, a de hoje."""
+    quem = " ".join(it["lentTo"].split())[:60] if isinstance(it.get("lentTo"), str) else ""
+    desde = it.pop("lentAt", None)
+    it.pop("lentTo", None)
+    if quem:
+        try:
+            dia = clean_lent_at(desde)
+        except ApiError:
+            dia = ""
+        it["lentTo"], it["lentAt"] = quem, dia or news_today().isoformat()
+
+
+def emprestado_txt(it) -> str:
+    """«com Beto desde 20/12/2026»; em casa, ""."""
+    return f"com {it['lentTo']} desde {dia_br(it.get('lentAt'))}" if (it or {}).get("lentTo") else ""
+
+
 def clean_fipe(v, ano=None):
     """1.114.0: o código FIPE e o ano-modelo de um veículo: «005340-6 2014» (como a tela manda) ou o código com o ano à parte.
     Vazio tira: ("", 0). Sem o código ou sem o ano, 400."""
@@ -715,7 +773,7 @@ def parse_value(v) -> float | int:
     return int(x) if x.is_integer() else x
 
 
-CAMPOS_SEM_IDS = {"name": "do nome", "details": "dos detalhes", "zone": "da zona", "flag": "da observação"}
+CAMPOS_SEM_IDS = {"name": "do nome", "details": "dos detalhes", "zone": "da zona", "flag": "da observação", "lentTo": "do Emprestado para"}
 
 
 def sem_ids(v) -> str:
@@ -749,6 +807,8 @@ def tirar_ids(corpos, antes=None) -> str:
                 continue
             if k == "name" and not limpo:
                 raise ApiError(400, f"O nome só tinha {lista_e(tipos)}. Escreva o que é o item.")
+            if k == "lentTo" and not limpo:
+                raise ApiError(400, f"O Emprestado para só tinha {lista_e(tipos)}. Escreva o nome.")
             c[k] = limpo
             saiu += tipos
             campos.append(onde)
@@ -815,11 +875,14 @@ class Store:
         self.ruim, self.voltou = False, ""
         self._no_disco, self._opcoes_no_disco = "", "{}"  # o que está gravado: uma gravação que falha volta a memória para cá
         self.recebendo: set = set()  # os vendidos com o recebimento indo agora para o GerencIA (só na memória)
+        self.apagados = apagados.Apagados(APAGADOS_ARQ, read_json, write_json_atomic)  # 1.224.0
+        self._lado: tuple = ()  # o último item que passou entre a casa e os Consumíveis, como era: (id, o updatedAt de depois, o item)
 
     # -- carga e gravação
     def load(self):
         for d in (DATA_DIR, PHOTOS_DIR, THUMBS_DIR, HISTORY_DIR, TMP_DIR, ANEXOS_DIR):
             os.makedirs(d, exist_ok=True)
+        self.apagados.abrir()
         if not os.path.exists(DATA_FILE):
             self.seed()
         era_ruim, self.ruim = self.ruim, False
@@ -1094,6 +1157,7 @@ class Store:
             "rev": self.data["rev"], "updatedAt": self.data.get("updatedAt"),
             "rooms": self.data["rooms"], "items": self.data["items"], "cats": self.cats(), "consCats": self.cons_cats(),
             "sold": self.sold(), "odiados": self.odiados(), "amados": self.amados(),  # 1.179.3: os amados de fora do inventário
+            "lentNames": clean_lent_names(self.data.get("lentNames")),  # 1.224.0
         }
 
     # -- categorias: a lista padrão até alguém editar; editada, fica no inventário (entra no backup e nas versões)
@@ -1265,6 +1329,8 @@ class Store:
                 it["manual"] = clean_manual(body["manual"])
         if room.get("kind") != "consumiveis" and clean_sale(body.get("sale")):  # 1.115.0: à venda (um consumível não)
             it["sale"] = clean_sale(body["sale"], body["sale"] if restore else None)
+        if room.get("kind") != "consumiveis":  # 1.224.0: um consumível se gasta, não se empresta
+            self._empresta(it, body)
         if room.get("kind") != "consumiveis" and it["cat"] == "veiculos" and body.get("fipe"):  # 1.114.0: a Tabela FIPE de um veículo
             it["fipe"], it["fipeYear"] = clean_fipe(body["fipe"], body.get("fipeYear"))
         src = clean_photo_src(body.get("photoSrc"), it["photos"])
@@ -1282,6 +1348,8 @@ class Store:
                 it["valueAt"] = it["createdAt"]  # item de antes da data do valor: vale a de criação, como para os outros apps
             if room.get("kind") != "consumiveis" and clean_anexos(body.get("anexos")):  # 1.180.0: os anexos voltam junto
                 it["anexos"] = clean_anexos(body["anexos"])
+            if juntar.clean_joined(body.get("joined")):  # 1.224.0: quem o Juntar pôs nele
+                it["joined"] = juntar.clean_joined(body["joined"])
             if room.get("kind") == "consumiveis" and clean_gosto(body.get("gosto")):  # 1.178.0: o Amei ou o Odiei volta junto
                 it["gosto"] = clean_gosto(body["gosto"])
             if room.get("kind") == "consumiveis" and isinstance(body.get("archived"), str) and body["archived"]:  # 1.157.0: arquivado
@@ -1297,6 +1365,23 @@ class Store:
             base = f"{room['code'].lower()}-{it['seq']:03d}"
             it["id"] = base if base not in ids else f"{base}-{secrets.token_hex(2)}"
         return it
+
+    def _empresta(self, it: dict, body: dict) -> None:
+        """O Emprestado para do body no item: vazio, devolvido. Sem o desde, fica o que já valia para a mesma pessoa; outra, hoje."""
+        if "lentTo" not in body and "lentAt" not in body:
+            return
+        antes = str(it.get("lentTo") or "")
+        quem, dia = clean_lent(body["lentTo"]) if "lentTo" in body else antes, clean_lent_at(body.get("lentAt"))
+        if not quem:
+            it.pop("lentTo", None), it.pop("lentAt", None)
+            return
+        it["lentAt"] = dia or (it.get("lentAt") if fold(quem) == fold(antes) else "") or news_today().isoformat()
+        it["lentTo"] = quem
+
+    def _lembra_quem(self, it: dict) -> None:
+        """Quem está com o item vira sugestão do campo, também depois de devolver (os últimos EMP_NOMES, o mais novo primeiro)."""
+        if it.get("lentTo"):
+            self.data["lentNames"] = clean_lent_names([it["lentTo"], *clean_lent_names(self.data.get("lentNames"))])
 
     def create_items(self, bodies: list[dict], user, restore=False, room_photo=None):
         with self.lock:
@@ -1314,7 +1399,11 @@ class Store:
                 for it in created:  # um item ruim (ou a foto do cômodo) desfaz o lote inteiro, também na memória
                     self.data["items"].remove(it)
                 raise
+            for it in created:
+                self._lembra_quem(it)
             self.save()
+            if restore:  # o Desfazer: não está mais nos Apagados
+                self.apagados.voltou(created)
             return created
 
     def update_item(self, iid: str, body: dict, user) -> dict:
@@ -1400,6 +1489,10 @@ class Store:
                     new["warranty"] = clean_warranty(body["warranty"])
                 else:
                     new.pop("warranty", None)
+            if cons:  # 1.224.0
+                new.pop("lentTo", None), new.pop("lentAt", None)
+            else:
+                self._empresta(new, body)
             if cons:  # 1.183.0: um consumível não tem marca, modelo nem manual
                 new.pop("brand", None), new.pop("model", None), new.pop("manual", None)
             else:
@@ -1426,13 +1519,22 @@ class Store:
                     new["checkedAt"] = now_iso()
                 elif not new["checked"]:
                     new.pop("checkedAt", None)
+            # 1.224.0: para os Consumíveis (ou de lá), o item perde o que não vale do outro lado (a categoria, a venda, a garantia,
+            # a marca, o emprestado, o gosto): o Desfazer do Mover, logo depois, devolve o item como era
+            lado, passou = self._lado, cons != self.is_cons(it["room"])
+            if passou and lado and lado[:2] == (iid, base) and new["room"] == lado[2]["room"] and set(body) <= {"room", "zone", "seq", "_base"}:
+                new, passou = {**lado[2], "seq": new["seq"], "zone": new.get("zone", "")}, False
             new["updatedAt"] = now_iso()
             if user:
                 new["updatedBy"] = user
+            if passou:
+                self._lado = (iid, new["updatedAt"], dict(it))
             if new["room"] != it["room"]:
                 self._retire_seq(it)
             it.clear()
             it.update(new)
+            if "lentTo" in body:
+                self._lembra_quem(it)
             self.save()
             return it
 
@@ -1520,7 +1622,7 @@ class Store:
                     else:
                         it.pop("archived", None), it.pop("replacedBy", None)
                 if self.is_cons(it["room"]):  # a revisão: como no update_item, um consumível não tem venda nem garantia
-                    it.pop("sale", None), it.pop("warranty", None)
+                    it.pop("sale", None), it.pop("warranty", None), it.pop("lentTo", None), it.pop("lentAt", None)
                 else:  # e só um consumível fica nos arquivados
                     it.pop("archived", None), it.pop("replacedBy", None)
                 # 1.82.0: mudou de lado (casa ou consumíveis): a categoria do outro lado não vale; vai para Outros
@@ -1624,6 +1726,7 @@ class Store:
             self.data["sold"] = [i for i in self.sold() if i is not vend]
             self.save()
             anexos_soltos(vend)  # 1.180.0: o recibo da venda sai depois de 30 dias
+            self.apagados.apagou("vendido", [vend], lambda d: {"name": d.get("soldRoom")})
             return vend
 
     def reserve_receive(self, iid: str) -> dict:
@@ -1821,7 +1924,7 @@ class Store:
         volta = {k: body[k] for k in ("porque", "at", "by") if isinstance(body.get(k), str)}
         with self.lock:
             room = self.consumiveis_room()
-            achados = [i for i in self.data["items"] if room and i.get("room") == room["id"] and fold(" ".join(str(i.get("name") or "").split())) == fold(nome)]
+            achados = pelo_nome([i for i in self.data["items"] if room and i.get("room") == room["id"]], nome)
             it = next((i for i in achados if not i.get("archived")), achados[0] if achados else None)
             nas = {g: next((x for x in clean_odiados(self.data.get(ch)) if x["tipo"] == tipo and fold(x["nome"]) == fold(nome)), None)
                    for g, ch in GOSTO_LISTA.items()}
@@ -1861,7 +1964,7 @@ class Store:
             if str(body.get("id") or ""):
                 new = self._cons_item(str(body["id"]))
                 if new is old:
-                    raise ApiError(400, "Escolha outro consumível para entrar no lugar dele.")
+                    raise ApiError(400, "Escolha outro consumível para entrar no lugar.")
                 reativado = bool(new.get("archived"))
                 new.pop("archived", None), new.pop("replacedBy", None)
                 if dur:
@@ -1881,7 +1984,89 @@ class Store:
             self.save()
             return {"antigo": old, "novo": new, "criado": criado, "reativado": reativado}
 
-    def delete_item(self, iid: str) -> dict:
+    # -- 1.224.0 (IN-R45): o Juntar do Selecionar (as contas estão no juntar.py)
+    def _juntaveis(self, ids) -> tuple[list, bool]:
+        """Os itens pedidos e se são consumíveis; de 2 a 6, todos da casa, todos bens ou todos consumíveis."""
+        ids = list(dict.fromkeys(str(x) for x in ids)) if isinstance(ids, list) else []
+        if not juntar.MIN <= len(ids) <= juntar.MAX:
+            raise ApiError(400, f"Escolha de {juntar.MIN} a {juntar.MAX} itens para juntar.")
+        itens = [self.item(x) for x in ids]
+        if None in itens:
+            raise ApiError(404, "Um dos itens não existe mais. Atualize a página.")
+        tipos = {(self.room(i.get("room")) or {}).get("kind") or "" for i in itens}
+        if len(tipos) > 1:
+            raise ApiError(400, "Só dá para juntar itens do mesmo tipo: da casa, bens ou consumíveis.")
+        return itens, tipos == {"consumiveis"}
+
+    def join_preview(self, ids) -> dict:
+        """Antes de juntar: {fica: o mais completo, opcoes: {id: {veio (juntar.junta), cons}}}, com cada um no lugar do que fica."""
+        with self.lock:
+            itens, cons = self._juntaveis(ids)
+            return {"fica": juntar.mais_completo(itens)["id"], "cons": cons,
+                    "opcoes": {f["id"]: juntar.junta(f, [i for i in itens if i is not f], cons)[1] for f in itens}}
+
+    def join_items(self, fica, ids, user) -> dict:
+        """Um fica com o que os outros tinham; os outros vão para os Apagados (junto). Sem fica, o mais completo. Tudo ou nada,
+        gravado uma vez. Devolve {item, saem, cons, veio, antes: o que o unjoin precisa}."""
+        with self.lock:
+            itens, cons = self._juntaveis(ids)
+            it = next((i for i in itens if i["id"] == fica), None) if fica else juntar.mais_completo(itens)
+            if not it:
+                raise ApiError(400, "O que fica precisa ser um dos escolhidos.")
+            saem = [i for i in itens if i is not it]
+            novo, veio = juntar.junta(it, saem, cons)
+            novo["updatedAt"] = now_iso()
+            if user:
+                novo["updatedBy"] = user
+            ordem = {i["id"]: n for n, i in enumerate(self.data["items"])}
+            antes = {"fica": copy.deepcopy(it), "saem": copy.deepcopy(sorted(saem, key=lambda i: ordem[i["id"]])), "ordem": ordem,
+                     "depois": novo["updatedAt"], "trocados": {}}
+            ids_saem = {i["id"] for i in saem}
+            for a in self.data["items"]:  # os arquivados que diziam «substituído por» um dos que saem
+                if a.get("replacedBy") in ids_saem and a is not it:
+                    antes["trocados"][a["id"]] = a["replacedBy"]
+                    a["replacedBy"] = it["id"]
+            it.clear()
+            it.update(novo)
+            for i in saem:
+                self._retire_seq(i)
+            self.data["items"] = [i for i in self.data["items"] if i["id"] not in ids_saem]
+            self.save()
+            for i in saem:
+                anexos_soltos(i)  # só os que não couberam no que ficou
+            self.apagados.apagou("item", saem, lambda d: self.room(d.get("room")), junto=True)
+            return {"item": it, "saem": saem, "cons": cons, "veio": veio, "antes": antes}
+
+    def unjoin(self, antes: dict) -> list:
+        """O Desfazer do Juntar: o que ficou e os que saíram como eram, no lugar deles. Devolve todos."""
+        with self.lock:
+            it = self.item(antes["fica"]["id"])
+            if not it or it.get("updatedAt") != antes["depois"] or any(self.item(i["id"]) or not self.room(i.get("room")) for i in antes["saem"]):
+                raise ApiError(409, "O item mudou depois de juntar. O que saiu está em Mais › Configurações › Dados › Apagados.")
+            it.clear()
+            it.update(copy.deepcopy(antes["fica"]))
+            voltam = copy.deepcopy(antes["saem"])
+            for iid, era in antes["trocados"].items():
+                a = self.item(iid)
+                if a and a.get("replacedBy") == it["id"]:
+                    a["replacedBy"] = era
+            ultimo = len(antes["ordem"])
+            self.data["items"] = sorted(self.data["items"] + voltam, key=lambda i: antes["ordem"].get(i["id"], ultimo))
+            self.save()
+            self.apagados.voltou(voltam)
+            return [it, *voltam]
+
+    def _separa(self, d: dict) -> None:
+        """Um que o Juntar pôs em outro voltou a ser um item: o outro não responde mais por ele."""
+        dele = {d["id"], *(j["id"] for j in juntar.clean_joined(d.get("joined")))}
+        for i in self.data["items"]:
+            if i is not d and i.get("joined"):
+                i["joined"] = [j for j in juntar.clean_joined(i["joined"]) if j["id"] not in dele]
+                if not i["joined"]:
+                    i.pop("joined")
+
+    def delete_item(self, iid: str, guardar: bool = True) -> dict:
+        """guardar: vai para os Apagados (não, no Desfazer de quem acabou de criar)."""
         with self.lock:
             it = self.item(iid)
             if not it:
@@ -1890,7 +2075,70 @@ class Store:
             self._retire_seq(it)
             self.save()
             anexos_soltos(it)  # 1.180.0: os arquivos ficam 30 dias (o Desfazer, as Versões anteriores) e saem
+            if guardar:
+                self.apagados.apagou("item", [it], lambda d: self.room(d.get("room")))
             return it
+
+    # -- 1.224.0 (IN-R42): o Trazer de volta dos Apagados (Mais › Configurações › Dados e o CorrerIA)
+    def trazer_de_volta(self, aid) -> dict:
+        """Um dos Apagados volta como era, com as fotos, os anexos, o gosto e as datas: o item para o cômodo dele (o que não
+        existe mais: o Sem cômodo), o vendido para os Vendidos e o cômodo para o lugar dele na lista. Com o mesmo id, o que o
+        app guarda dele (as novidades, o parecer, as tarefas do ResolvIA) volta junto. Devolve {tipo, item, sold ou room, onde}."""
+        with self.lock:
+            x = self.apagados.pega(aid)
+            if not x:
+                raise ApiError(404, "Este item não está mais nos Apagados. Atualize a página.")
+            d = copy.deepcopy(x["dado"])
+            if x["tipo"] != "comodo" and (self.item(d["id"]) or self.sold_item(d["id"])):
+                d["id"] = f"{d['id']}-{secrets.token_hex(2)}"  # outro ficou com o código dele (um inventário importado depois)
+            if x["tipo"] == "comodo":
+                out = {"room": self._volta_comodo(d), "onde": "Cômodos"}
+            elif x["tipo"] == "vendido":
+                lista, quando = list(self.sold()), str(d.get("soldTs") or "")
+                lista.insert(next((n for n, v in enumerate(lista) if str(v.get("soldTs") or "") > quando), len(lista)), d)
+                self.data["sold"] = lista[-MAX_SOLD:]
+                out = {"sold": d, "onde": "Vendidos"}
+            else:
+                room = self._volta_item(d, x.get("area"))
+                self._separa(d)
+                out = {"item": d, "onde": room["name"]}
+            self.save()
+            self.apagados.tira(x["id"])
+            return {"tipo": x["tipo"], **out}
+
+    def _volta_item(self, d: dict, area) -> dict:
+        room = self.room(d.get("room"))
+        if not room or room.get("kind") != area:  # o cômodo saiu depois
+            room = self._ensure_bens() if area == "bens" else self._ensure_consumiveis() if area == "consumiveis" else self._sem_comodo()
+            d.update(room=room["id"], seq=None)
+        if d.get("seq") in {None, *(i.get("seq") for i in self.data["items"] if i.get("room") == room["id"])}:
+            d["seq"] = self.next_seq(room["id"])
+        d["photos"] = [p for p in d.get("photos") or [] if isinstance(p, str) and photo_exists(p)]
+        if area == "consumiveis":
+            d["cat"] = d["cat"] if d.get("cat") in self.cons_cat_map() else CONS_OUTROS  # a categoria apagada depois
+            usado = self.home_rooms(d.pop("usedIn", None))
+            d.update({"usedIn": usado} if usado else {})
+        elif d.get("cat") not in self.cat_map():
+            d["cat"] = "outros"
+        self.data["items"].append(d)
+        return room
+
+    def _volta_comodo(self, d: dict) -> dict:
+        ids = {r["id"] for r in self.data["rooms"]}
+        if d["id"] in ids:
+            d["id"] = self._id_comodo(d["name"], ids)
+        d["code"] = self._unique_code(str(d.get("code") or d["name"]))
+        d["photos"] = [p for p in d.get("photos") or [] if isinstance(p, dict) and photo_exists(p.get("file") or "")]
+        if d.get("cover", 0) >= max(1, len(d["photos"])):
+            d["cover"] = 0
+        d["order"] = d.get("order", 0) - 0.5  # entre os que estavam ao lado dele
+        self.data["rooms"].append(d)
+        self._normalize_order()
+        return d
+
+    def _sem_comodo(self) -> dict:
+        """O cômodo de quem volta e não tem mais o dele: criado na primeira vez."""
+        return next((r for r in self.data["rooms"] if not r.get("kind") and fold(r.get("name") or "") == "sem comodo"), None) or self._novo_comodo("Sem cômodo", "SEM")
 
     # -- anexos (1.180.0)
     def anexo_dono(self, iid: str) -> dict:
@@ -2005,26 +2253,30 @@ class Store:
             if body.get("kind"):
                 raise ApiError(400, "Tipo de cômodo inválido.")
             name = text(body.get("name"), 60, "nome do cômodo", required=True)
-            rid = slug(name)
-            ids = {r["id"] for r in self.data["rooms"]}
-            n = 2
-            while rid in ids:
-                rid = f"{slug(name)}-{n}"
-                n += 1
             code_in = text(body.get("code"), 4, "código") or name
-            cor = self._cor(body)  # 1.209.0: sem cor no pedido, a primeira livre (comodos_com_cor, no _normalize_order)
-            geral = self.room("geral")
-            house = [r.get("order", 0) for r in self.data["rooms"] if not r.get("kind")]
-            room = {
-                "id": rid, "code": self._unique_code(code_in), "name": name,
-                # novos cômodos entram no fim da lista, antes de "Geral" (e a área Bens fica sempre depois de todos)
-                "order": (geral.get("order", 0) - 0.5) if geral else max(house or [0]) + 1,
-                "cover": 0, "photos": [], "updatedAt": now_iso(), **({"cor": cor} if cor else {}),
-            }
-            self.data["rooms"].append(room)
-            self._normalize_order()
+            room = self._novo_comodo(name, code_in, self._cor(body))  # 1.209.0: sem cor no pedido, a primeira livre (comodos_com_cor, no _normalize_order)
             self.save()
             return room
+
+    @staticmethod
+    def _id_comodo(name: str, ids: set) -> str:
+        rid, n = slug(name), 2
+        while rid in ids:
+            rid, n = f"{slug(name)}-{n}", n + 1
+        return rid
+
+    def _novo_comodo(self, name: str, code_in: str, cor=None) -> dict:
+        geral = self.room("geral")
+        house = [r.get("order", 0) for r in self.data["rooms"] if not r.get("kind")]
+        room = {
+            "id": self._id_comodo(name, {r["id"] for r in self.data["rooms"]}), "code": self._unique_code(code_in), "name": name,
+            # novos cômodos entram no fim da lista, antes de "Geral" (e a área Bens fica sempre depois de todos)
+            "order": (geral.get("order", 0) - 0.5) if geral else max(house or [0]) + 1,
+            "cover": 0, "photos": [], "updatedAt": now_iso(), **({"cor": cor} if cor else {}),
+        }
+        self.data["rooms"].append(room)
+        self._normalize_order()
+        return room
 
     def update_room(self, rid: str, body: dict) -> dict:
         with self.lock:
@@ -2107,6 +2359,7 @@ class Store:
             self.data["rooms"].remove(room)
             self._normalize_order()
             self.save()
+            self.apagados.apagou("comodo", [room], lambda d: None)
             return room
 
     # -- substituição completa (restauração)
@@ -2153,10 +2406,16 @@ class Store:
             except ApiError:
                 i["value"] = 0
             _anexos_do_arquivo(i)
+            _emprestimo_do_arquivo(i)
+            _junto_do_arquivo(i)
+        nomes = clean_lent_names(data.pop("lentNames", None))  # 1.224.0
+        if nomes:
+            data["lentNames"] = nomes
         sold = clean_sold(data.get("sold"))  # 1.115.0: os Vendidos
         if sold:
             for v in sold:
                 _anexos_do_arquivo(v)
+                _junto_do_arquivo(v)
             data["sold"] = sold
         else:
             data.pop("sold", None)
@@ -2209,6 +2468,7 @@ class Store:
                 self.data = antes
                 raise
             anexos_soltos(None, uso - self.anexos_em_uso())  # 1.180.0: os que o arquivo novo não usa contam 30 dias de hoje
+            self.apagados.voltou(data["rooms"] + data["items"] + self.sold())
 
 
 STORE = Store()
@@ -2261,10 +2521,11 @@ def com_ligou(out: dict, antes=()) -> dict:
 def export_csv_bytes() -> bytes:
     out = io.StringIO()
     w = csv.writer(out, delimiter=";", lineterminator="\r\n")
-    # 1.185.0: Marca e Modelo depois do Item (vazias no item sem elas)
-    w.writerow(["Código", "Cômodo", "Zona", "Item", "Marca", "Modelo", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos", "Criado em",
-                "Atualizado em"])
     with STORE.lock:
+        # 1.185.0: Marca e Modelo depois do Item (vazias no item sem elas). 1.224.0: no fim, e só com algum emprestado, com quem está
+        emp = any(it.get("lentTo") for it in STORE.data["items"])
+        w.writerow(["Código", "Cômodo", "Zona", "Item", "Marca", "Modelo", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos", "Criado em",
+                    "Atualizado em", *(["Emprestado para", "Emprestado desde"] if emp else [])])
         cats = STORE.cat_map()
         for it in STORE.sorted_items():
             room = STORE.room(it["room"]) or {}
@@ -2277,6 +2538,7 @@ def export_csv_bytes() -> bytes:
                 it.get("details", ""), STORE.cat_of(it), it.get("qty", "1"),
                 f"{v:.2f}".replace(".", ","), ", ".join(it.get("photos") or []),
                 it.get("createdAt") or "", it.get("updatedAt") or "",
+                *([it.get("lentTo") or "", dia_br(it.get("lentAt"))] if emp else []),
             ])
     return ("﻿" + out.getvalue()).encode("utf-8")
 
@@ -2286,7 +2548,8 @@ README_ZIP = """InventarIA: cópia completa do inventário da casa
 
 inventario.json  cômodos e itens (JSON). Cada item tem room (cômodo), zone (zona), name, details,
                  cat (categoria), qty (quantidade), value (valor total em reais), photos (arquivos em photos/) e, quando
-                 há, brand (marca) e model (modelo).
+                 há, brand (marca), model (modelo), lentTo (emprestado para), lentAt (emprestado desde) e
+                 joined (os itens que o Juntar pôs neste).
 inventario.csv   a mesma lista em planilha (abre no Excel: separador ponto e vírgula, UTF-8).
 photos/          fotos em tamanho cheio (JPG).
 thumbs/          miniaturas (JPG).
@@ -2320,10 +2583,17 @@ def write_zip(fileobj) -> None:
                 z.write(p, f"anexos/{name}", compress_type=zipfile.ZIP_DEFLATED if name.endswith(".pdf") else zipfile.ZIP_STORED)
 
 
-def backups_list():
+def backups_list(avisa=False):
+    """Os .zip da pasta share, do mais novo ao mais velho. avisa (o Ver backups): a pasta que está lá e não abre é um erro, não
+    uma lista vazia."""
     try:
         names = [n for n in os.listdir(SHARE_DIR) if BACKUP_NAME.fullmatch(n) and os.path.isfile(os.path.join(SHARE_DIR, n))]
-    except OSError:  # não existe, ou o caminho é um arquivo: sem backups
+    except (FileNotFoundError, NotADirectoryError):  # não existe, ou o caminho é um arquivo: sem backups
+        return []
+    except OSError as e:
+        log.warning("Backups: não li a pasta share: %s", e)
+        if avisa:
+            raise ApiError(500, "Não consegui ler a pasta dos backups. Tente de novo.") from None
         return []
     out = []
     for n in names:
@@ -2564,9 +2834,17 @@ def _json_inventory(path: str):
         raise ApiError(400, NAO_E_BACKUP) from None
 
 
+MIDIA_LOCK = threading.Lock()  # 1.224.0: a faxina e o importar, um de cada vez
+
+
 def restore_zip(path: str, prefix: str):
     """Restaura um .zip: com inventario.json troca o inventário e traz as fotos; sem ele (parte só de fotos)
     apenas acrescenta as fotos, sem mexer nos itens. Devolve (backup de segurança, fotos novas, trocou dados)."""
+    with MIDIA_LOCK:
+        return _restore_zip(path, prefix)
+
+
+def _restore_zip(path: str, prefix: str):
     with _open_zip(path) as z:
         data = _zip_inventory(z)
         if data is None:
@@ -3171,11 +3449,12 @@ def resolvia_tarefas(item_id: str) -> list:
     No ResolvIA, as tarefas de mesmo nome numa lista são uma só (a taskKey guarda os pontos, o cômodo e os equipamentos):
     aparecem uma vez, com quantas há (iguais) quando há mais de uma, e o prazo mais perto."""
     links = ((resolvia_info() or {}).get("equipamentos") or {}).get("tarefas") or {}
+    ids = {item_id, *(j["id"] for j in juntar.clean_joined((STORE.item(item_id) or {}).get("joined")))}  # 1.224.0: e os de quem o Juntar pôs nele
     nomes, out, espelho = None, [], None
     for eid, mapa in links.items() if isinstance(links, dict) else []:
         if not str(eid).startswith("todo.") or not isinstance(mapa, dict):
             continue
-        chaves = {k for k, v in mapa.items() if v == item_id or (isinstance(v, list) and item_id in v)}
+        chaves = {k for k in mapa if ids.intersection(_ligados(eid, k))}
         if not chaves:
             continue
         if nomes is None:  # os nomes do ResolvIA; uma lista desmarcada lá, o do Home Assistant
@@ -3287,6 +3566,11 @@ def economia_info() -> dict | None:
     except (OSError, ValueError):
         return None
     ok = isinstance(info, dict) and info.get("chave") and (info.get("url") or info.get("ip_url")) and str(info.get("compras") or "").startswith("/api/")
+    # 1.224.0: o EconomIA 1.151.0 diz de quais apps aceita compras (compras_de); um mais velho não diz, e só gravava o arquivo
+    # com a chave dos consumíveis ligada
+    de = info.get("compras_de") if ok else None
+    if de is not None and not (isinstance(de, list) and "InventarIA" in de):
+        return None
     return info if ok else None
 
 
@@ -3479,11 +3763,29 @@ def r_economia_na_lista(h, query):
     h.send_json({"na_lista": sorted(lista_conferir(consumiveis_acabando(ferramentas.AGORA_ACABA)))})
 
 
+def _compras_juntadas(it: dict, c: dict) -> dict:
+    """1.224.0: com um item que recebeu outros no Juntar, as compras que o EconomIA guarda pelos nomes de antes entram na conta (as de
+    outro item de lá: o nome parecido já acha as dele). A lista de compras e a Reposição são as do nome de agora."""
+    achou = {fold(c["item"])}
+    for j in juntar.clean_joined(it.get("joined"))[-5:]:
+        if fold(j["name"]) in {"", fold(it["name"])}:
+            continue
+        try:
+            o = economia_compras(economia_pedir("GET", "?nome=" + urllib.parse.quote(j["name"]), prazo=LISTA_PRAZO))
+        except ApiError:
+            break
+        if o["item"] and fold(o["item"]) not in achou:
+            achou.add(fold(o["item"]))
+            c.update(vezes=c["vezes"] + o["vezes"], ultima=max(c["ultima"], o["ultima"]), item=c["item"] or o["item"],
+                     compras=sorted({*c["compras"], *o["compras"]}, reverse=True)[:5])
+    return c
+
+
 def r_economia_compras(h, query):
     it = economia_consumivel(str((query.get("item") or [""])[0]))
     c = economia_compras(economia_pedir("GET", "?nome=" + urllib.parse.quote(it["name"])))
     lista_lembrar(it, c["na_lista"])
-    h.send_json({"compras": c})
+    h.send_json({"compras": _compras_juntadas(it, c)})
 
 
 def r_economia_fazer(h, query):
@@ -3501,7 +3803,7 @@ def r_economia_fazer(h, query):
         pedido["dias"] = clean_dur(it.get("dur"))
     c = economia_compras(economia_pedir("POST", "", pedido))
     lista_lembrar(it, c["na_lista"])
-    h.send_json({"compras": c})
+    h.send_json({"compras": _compras_juntadas(it, c)})
 
 
 # -- Anotações no MemorIA (1.153.0; o dono: "E com opção de ativar no inventaria eu poder ver anotações associadas ao
@@ -3595,8 +3897,13 @@ def r_memoria_anotacoes(h, query):
     it = STORE.item(str((query.get("item") or [""])[0]))
     if not it or not memoria_on() or STORE.is_cons(it.get("room")):
         raise ApiError(404, "Item não encontrado.")
-    out = memoria_pedir(it["id"])
-    h.send_json({"anotacoes": memoria_anotacoes(out) if out.get("ligado") is not False else [], "ligado": out.get("ligado") is not False})
+    # 1.224.0: e as de quem o Juntar pôs nele (o bloco de lá continua com o id de antes)
+    outs = [memoria_pedir(i) for i in [it["id"], *(j["id"] for j in juntar.clean_joined(it.get("joined"))[-5:])]]
+    ligado, anotacoes = outs[0].get("ligado") is not False, []
+    for out in outs if ligado else []:
+        ja = {a["bloco_id"] for a in anotacoes}
+        anotacoes += [a for a in memoria_anotacoes(out) if a["bloco_id"] not in ja]
+    h.send_json({"anotacoes": anotacoes[:30], "ligado": ligado})
 
 
 def r_resolvia_listas(h, query):
@@ -3737,9 +4044,20 @@ HORA_RE = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 NEWS_HORA = "10:00"
 
 
-def news_hora() -> str:
-    v = str(STORE.settings.get("news_hora") or "")
+def hora_de(k: str) -> str:
+    """O horário de um aviso, do ajuste dele (news_hora, recall_hora, garantia_hora); sem ele, o de sempre."""
+    v = str(STORE.settings.get(k) or "")
     return v if HORA_RE.fullmatch(v) else NEWS_HORA
+
+
+def pessoas_de(k: str) -> list[str]:
+    """Quem recebe um aviso, do ajuste dele (recall_para, garantia_para): as pessoas escolhidas (person.*), sem repetir."""
+    v = STORE.settings.get(k)
+    return list(dict.fromkeys(x for x in v if isinstance(x, str) and PERSON_RE.fullmatch(x))) if isinstance(v, list) else []
+
+
+def news_hora() -> str:
+    return hora_de("news_hora")
 
 
 def news_aviso() -> bool:
@@ -4083,20 +4401,24 @@ def consumiveis_state(hoje=None) -> dict | None:
         "proximo": prox[0].get("name") or "" if prox else None, "proximo_em": prox[1] if prox else None}}
 
 
+def garantias_logo(hoje) -> list[tuple[int, dict]]:
+    """[(quantos dias faltam, o item)] das garantias que acabam de hoje (0) a graficos.GAR_LOGO dias, dos itens da casa e dos
+    bens que aparecem, a que acaba primeiro antes: o sensor e o aviso no celular (o Agora da tela faz a mesma conta)."""
+    with STORE.lock:
+        com = [(n, it) for it in visible_data(consumiveis=False)[1] for n in [warranty_days(it, hoje)] if n is not None and 0 <= n <= graficos.GAR_LOGO]
+        return json.loads(json.dumps(sorted(com, key=lambda x: (x[0], fold(x[1].get("name") or "")))))
+
+
 def garantias_state(hoje=None) -> dict | None:
     """O sensor das garantias que acabam nos próximos 30 dias (de hoje, 0, a 30 dias; graficos.GAR_LOGO), dos itens da casa e
     dos bens que aparecem: o número no estado; itens (nome, cômodo, até quando e quantos dias faltam), a que acaba primeiro
     antes. None com Controlar garantia desligado ou sem os itens da casa e os bens."""
     if not garantia_enabled() or not (itens_enabled() or bens_enabled()):
         return None
-    hoje = hoje or news_today()
     with STORE.lock:
-        rooms, items = visible_data(consumiveis=False)
-        sala = {r["id"]: r.get("name") or "" for r in rooms}
-        com = sorted(((it, n) for it in items for n in [warranty_days(it, hoje)] if n is not None and 0 <= n <= graficos.GAR_LOGO),
-                     key=lambda x: (x[1], fold(x[0].get("name") or "")))
+        sala = {r["id"]: r.get("name") or "" for r in visible_data(consumiveis=False)[0]}
         linhas = [{"nome": it.get("name") or "", "comodo": sala.get(it.get("room"), ""), "ate": str(it.get("warranty"))[:10], "dias": n}
-                  for it, n in com]
+                  for n, it in garantias_logo(hoje or news_today())]
     return {"state": len(linhas), "attributes": {
         "friendly_name": "InventarIA: garantias que acabam em 30 dias", "icon": "mdi:shield-alert-outline" if linhas else "mdi:shield-check-outline",
         "unit_of_measurement": "garantias", "state_class": "measurement", "itens": linhas[:SENSOR_ITENS]}}
@@ -6689,11 +7011,16 @@ def rec_of(iid: str) -> dict:
     return {"recursos": r.get("recursos") or [], "fonte": r.get("fonte") or "", "site": r.get("site") or "", "at": r.get("at")}
 
 
+def ainda_guarda(iid: str) -> bool:
+    """O item está no inventário ou nos Apagados (1.224.0: o Trazer de volta traz também os recursos, o parecer e o preço)."""
+    return bool(STORE.item(iid)) or STORE.apagados.tem(iid)
+
+
 def rec_save(iid: str, found: dict):
     with REC_LOCK:
         d = rec_read()
         it = STORE.item(iid)
-        d = {k: v for k, v in d.items() if STORE.item(k)}  # itens que saíram do inventário saem daqui também
+        d = {k: v for k, v in d.items() if ainda_guarda(k)}  # itens que saíram do inventário saem daqui também
         d[iid] = {"at": now_iso(), "sig": item_sig(it) if it else "", **found}
         write_json_atomic(REC_FILE, d)
 
@@ -6860,7 +7187,7 @@ def par_of(iid: str) -> dict:
 def par_save(iid: str, found: dict) -> dict:
     with PAR_LOCK:
         d = read_json_ok(PAR_FILE, None)
-        d = {k: v for k, v in (d if isinstance(d, dict) else {}).items() if STORE.item(k)}  # os que saíram do inventário saem daqui
+        d = {k: v for k, v in (d if isinstance(d, dict) else {}).items() if ainda_guarda(k)}  # os que saíram do inventário saem daqui
         it = STORE.item(iid)
         d[iid] = {"at": now_iso(), "sig": item_sig(it) if it else "", **found}
         write_json_atomic(PAR_FILE, d)
@@ -7143,7 +7470,7 @@ def merc_of(iid: str) -> dict:
 def merc_save(iid: str, found: dict) -> dict:
     with MERC_LOCK:
         d = read_json_ok(MERC_FILE, None)
-        d = {k: v for k, v in (d if isinstance(d, dict) else {}).items() if STORE.item(k)}
+        d = {k: v for k, v in (d if isinstance(d, dict) else {}).items() if ainda_guarda(k)}
         it = STORE.item(iid)
         d[iid] = {"at": now_iso(), "sig": item_sig(it) if it else "", **found}
         write_json_atomic(MERC_FILE, d)
@@ -8440,15 +8767,20 @@ def send_news_notice(n: int, who: str | None = None, test: bool = False, apps: i
             raise ApiError(400, "Escolha quem avisar.")
         phones = news_phones(who)
     else:
-        para = news_para()
-        if not para:
-            raise ApiError(400, "Escolha quem avisar.")
-        people = {p["id"]: p for p in news_people()}
-        phones = list(dict.fromkeys(ph for x in para for ph in (people.get(x) or {}).get("phones", [])))
-        if not phones:
-            raise ApiError(400, "Ninguém escolhido tem celular ligado no Home Assistant (Configurações › Pessoas).")
+        phones = celulares_de(news_para())
     data = {"tag": "inventaria-novidades", "group": "inventaria", "channel": "Novidades", "notification_icon": "mdi:tag-outline"}  # o ícone do app
     return ha_notify(phones, news_notice(n, test, apps), data, "aviso das novidades")
+
+
+def celulares_de(para: list[str]) -> list[str]:
+    """Os celulares das pessoas escolhidas em Quem recebe; ninguém escolhido, ou ninguém com celular, é um erro."""
+    if not para:
+        raise ApiError(400, "Escolha quem avisar.")
+    people = {p["id"]: p for p in news_people()}
+    phones = list(dict.fromkeys(ph for x in para for ph in (people.get(x) or {}).get("phones", [])))
+    if not phones:
+        raise ApiError(400, "Ninguém escolhido tem celular ligado no Home Assistant (Configurações › Pessoas).")
+    return phones
 
 
 def ha_notify(phones, note: dict, data: dict, rotulo: str) -> int:
@@ -8550,6 +8882,14 @@ def my_person(user_id: str):
     if AI_MOCK and not SUPERVISOR_TOKEN:
         return people[0] if people else None
     return next((p for p in people if user_id and p.get("user_id") == user_id), None)
+
+
+def pessoa_da_tela(h) -> dict:
+    """O Testar no meu celular: a pessoa do Home Assistant de quem está na tela; sem ela, o porquê."""
+    me = my_person(h.headers.get("X-Remote-User-Id") or "")
+    if not me:
+        raise ApiError(400, "Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
+    return me
 
 
 def news_phones(who: str) -> list[str]:
@@ -8747,6 +9087,9 @@ def chat_context(screen: dict) -> str:
     if conta:
         lines.append("Categorias (com os bens): " + "; ".join(
             f"{cats.get(k, 'Outros')}: {n} {'item' if n == 1 else 'itens'}, {_money(v)}" for k, (n, v) in sorted(conta.items(), key=lambda kv: -kv[1][1])) + ".")
+    fora = [i for i in items if i.get("lentTo")]  # 1.224.0: com quem está o que saiu de casa
+    if fora:
+        lines.append(f"Emprestados ({len(fora)}): " + "; ".join(f"{STORE.tag(i)} {i.get('name')} ({emprestado_txt(i)})" for i in fora[:60]) + ".")
     view = str(screen.get("view") or "")
     where = {"home": "Início", "search": "Buscar", "rooms": "Cômodos", "room": "um cômodo", "item": "a ficha de um item",
              "report": "Relatório", "data": "Mais", "bens": "Bens (o que fica fora de casa)", "graficos": "Gráficos",
@@ -8972,6 +9315,22 @@ def clean_anexos(v) -> list:
     return out[:ANEXOS_MAX]
 
 
+def _junto_do_arquivo(i: dict) -> None:
+    """1.224.0: quem o Juntar pôs neste item (juntar.clean_joined), num .json importado."""
+    lista = juntar.clean_joined(i.pop("joined", None))
+    if lista:
+        i["joined"] = lista
+
+
+def pelo_nome(itens, nome) -> list:
+    """Os itens com este nome (sem acento nem maiúscula); sem nenhum, os que receberam um com este nome no Juntar (1.224.0)."""
+    chave = fold(" ".join(str(nome or "").split()))
+    if not chave:
+        return []
+    return ([i for i in itens if fold(" ".join(str(i.get("name") or "").split())) == chave]
+            or [i for i in itens if any(fold(j["name"]) == chave for j in juntar.clean_joined(i.get("joined")))])
+
+
 def _anexos_do_arquivo(i: dict) -> None:
     lista = clean_anexos(i.get("anexos"))
     if lista:
@@ -9016,7 +9375,7 @@ def anexos_varrer(agora=None) -> int:
     except OSError:
         return 0
     with STORE.lock:
-        uso = STORE.anexos_em_uso()
+        uso = STORE.anexos_em_uso() | STORE.apagados.anexos(agora)
     limite = (agora or time.time()) - ANEXO_SOLTO_DIAS * 86400
     n = 0
     for f in nomes:
@@ -9038,15 +9397,17 @@ def fotos_varrer(agora=None) -> int:
     """1.216.0 (a revisão da primeira versão): as fotos que ninguém usa saem depois de ANEXO_SOLTO_DIAS, como os anexos (os
     backups do Home Assistant cresciam com elas). Em uso: a que aparece em qualquer .json da pasta de dados e do history (os
     itens, os cômodos, os vendidos, as versões anteriores, a cópia de um arquivo estragado). Os dias contam de quando ela foi
-    vista solta (o fotos-soltas.json): a data do arquivo é a da foto. Devolve quantas saíram."""
+    vista solta (o fotos-soltas.json): a data do arquivo é a da foto. 1.224.0: a de quem está nos Apagados conta de quando
+    ele saiu, e fica até ele fazer 30 dias. Devolve quantas saíram."""
     if STORE.ruim:
         return 0
     agora = agora or time.time()
     usadas, soltas = set(), read_json_ok(FOTOS_SOLTAS) or {}
+    apagadas = STORE.apagados.fotos(FOTO_NO_JSON)
     try:
         for pasta in (DATA_DIR, HISTORY_DIR):
             for n in os.listdir(pasta):
-                if ".json" in n and n != os.path.basename(FOTOS_SOLTAS):
+                if ".json" in n and n not in (os.path.basename(FOTOS_SOLTAS), os.path.basename(APAGADOS_ARQ)):
                     with open(os.path.join(pasta, n), encoding="utf-8", errors="replace") as f:
                         usadas.update(FOTO_NO_JSON.findall(f.read()))
         nomes = {n for d in (PHOTOS_DIR, THUMBS_DIR) for n in os.listdir(d) if SAFE_FILE.fullmatch(n)}
@@ -9055,7 +9416,7 @@ def fotos_varrer(agora=None) -> int:
         return 0
     desde, sairam = {}, 0
     for n in nomes - usadas:
-        visto = soltas.get(n) if isinstance(soltas, dict) else None
+        visto = apagadas.get(n) or (soltas.get(n) if isinstance(soltas, dict) else None)
         desde[n] = min(int(visto), int(agora)) if isinstance(visto, (int, float)) and visto > 0 else int(agora)
         if agora - desde[n] > ANEXO_SOLTO_DIAS * 86400:
             for d in (PHOTOS_DIR, THUMBS_DIR):
@@ -9068,6 +9429,32 @@ def fotos_varrer(agora=None) -> int:
         except OSError as e:
             log.warning("Fotos soltas: não gravei a lista: %s", e)
     return sairam
+
+
+FAXINA_TICK = 3600
+
+
+def faxina(agora=None) -> None:
+    """As fotos e os anexos que ninguém usa há 30 dias saem do disco, e os Apagados que fizeram 30 dias, da lista. Um importar
+    em andamento espera: as fotos dele chegam antes do inventário que as usa."""
+    with MIDIA_LOCK:
+        anexos_varrer(agora)  # 1.180.0
+        fotos_varrer(agora)  # 1.216.0
+        STORE.apagados.limpa(agora)
+
+
+def faxina_loop():
+    """1.224.0: uma vez por dia (antes, só ao abrir o app, e um que ficava meses aberto guardava tudo)."""
+    dia = date.today()
+    while True:
+        time.sleep(FAXINA_TICK)
+        if date.today() == dia:
+            continue
+        dia = date.today()
+        try:
+            faxina()
+        except Exception:  # noqa: BLE001
+            log.exception("As fotos e os anexos soltos")
 
 
 def anexo_guardar(iid: str, dado: bytes, nome: str) -> dict:
@@ -9643,6 +10030,7 @@ def r_data(h, query):
                              "news_apps": STORE.settings.get("news_apps") is True, "news_pc": STORE.settings.get("news_pc") is True,
                              "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True,
                              "garantia": garantia_enabled(), "memoria": STORE.settings.get("memoria") is True,
+                             "garantia_aviso": STORE.settings.get("garantia_aviso") is True, "garantia_hora": garantia_hora(), "garantia_para": garantia_para(),
                              "anexos": STORE.settings.get("anexos") is True,
                              "nfce_ignorar": nfce.regras_ignorar(STORE.settings.get("nfce_ignorar")),  # 1.212.0
                              # 1.187.0: Gráficos › Ordem dos cartões (só os que existem; um cartão novo entra no fim, ligado)
@@ -9737,7 +10125,7 @@ def r_item_update(h, iid, query):
 def r_item_delete(h, iid, query):
     h.read_body()
     with STORE.lock:
-        out = {"item": STORE.delete_item(iid), "rev": STORE.data["rev"]}
+        out = {"item": STORE.delete_item(iid, guardar=(query.get("desfazer") or [""])[0] != "1"), "rev": STORE.data["rev"]}
     h.send_json(out)
 
 
@@ -9995,10 +10383,7 @@ def r_news_notify_test(h, query):
     body = h.read_body()
     who = str(body.get("who") or news_notify_target())
     if who == "eu":  # Testar no meu celular: o de quem está na tela
-        me = my_person(h.headers.get("X-Remote-User-Id") or "")
-        if not me:
-            raise ApiError(400, "Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
-        who = me["id"]
+        who = pessoa_da_tela(h)["id"]
     if not WHO_RE.fullmatch(who):
         raise ApiError(400, "Escolha quem avisar.")
     h.send_json({"ok": True, "sent": send_news_notice(2, who, test=True)})
@@ -10167,43 +10552,33 @@ def aplicar_ajustes(body) -> dict:
         if t and not WHO_RE.fullmatch(t):
             raise ApiError(400, "Escolha quem avisar.")
         upd["news_notify"] = t
-    if "news_hora" in body:
-        if not isinstance(body["news_hora"], str) or not HORA_RE.fullmatch(body["news_hora"]):
-            raise ApiError(400, "Escolha o horário (como 09:30).")
-        upd["news_hora"] = body["news_hora"]
-    if "news_aviso" in body:
-        if not isinstance(body["news_aviso"], bool):
-            raise ApiError(400, "Use verdadeiro ou falso nesta opção.")
-        upd["news_aviso"] = body["news_aviso"]
-    if "news_para" in body:
-        v = body["news_para"]
-        if not isinstance(v, list) or len(v) > 50 or not all(isinstance(x, str) and PERSON_RE.fullmatch(x) for x in v):
-            raise ApiError(400, "Escolha quem recebe entre as pessoas da casa.")
-        upd["news_para"] = list(dict.fromkeys(v))
+    # os três avisos no celular: o das Novidades, o da conferência de recall (1.186.0) e o da garantia que vence (1.224.0),
+    # cada um com o horário, a chave e quem recebe
+    for k in ("news", "recall", "garantia"):
+        if f"{k}_hora" in body:
+            if not isinstance(body[f"{k}_hora"], str) or not HORA_RE.fullmatch(body[f"{k}_hora"]):
+                raise ApiError(400, "Escolha o horário (como 09:30).")
+            upd[f"{k}_hora"] = body[f"{k}_hora"]
+        if f"{k}_aviso" in body:
+            if not isinstance(body[f"{k}_aviso"], bool):
+                raise ApiError(400, "Use verdadeiro ou falso nesta opção.")
+            upd[f"{k}_aviso"] = body[f"{k}_aviso"]
+        if f"{k}_para" in body:
+            v = body[f"{k}_para"]
+            if not isinstance(v, list) or len(v) > 50 or not all(isinstance(x, str) and PERSON_RE.fullmatch(x) for x in v):
+                raise ApiError(400, "Escolha quem recebe entre as pessoas da casa.")
+            upd[f"{k}_para"] = list(dict.fromkeys(v))
     if "busca" in body:  # 1.183.0: a busca com fonte; 1.186.0: só Pelo CorrerIA ou Desligado (a chave própria saiu)
         if body["busca"] not in BUSCA_MODOS:
             raise ApiError(400, "Ligue ou desligue a busca com fonte.")
         if body["busca"] == "correria" and not busca_central():
             raise ApiError(409, busca_motivo())
         upd["busca"] = body["busca"]
-    # 1.186.0: a conferência de recall com o componente da família (a cada quantos dias, o horário, o aviso e quem recebe)
+    # 1.186.0: a conferência de recall com o componente da família (a cada quantos dias; o horário e o aviso, em cima)
     if "recall_every" in body:
         upd["recall_every"] = inteiro_de(body["recall_every"], 0, CADA_MAX)
         if upd["recall_every"] is None:
             raise ApiError(400, f"Escolha de 1 a {CADA_MAX} dias.")
-    if "recall_hora" in body:
-        if not isinstance(body["recall_hora"], str) or not HORA_RE.fullmatch(body["recall_hora"]):
-            raise ApiError(400, "Escolha o horário (como 09:30).")
-        upd["recall_hora"] = body["recall_hora"]
-    if "recall_aviso" in body:
-        if not isinstance(body["recall_aviso"], bool):
-            raise ApiError(400, "Use verdadeiro ou falso nesta opção.")
-        upd["recall_aviso"] = body["recall_aviso"]
-    if "recall_para" in body:
-        v = body["recall_para"]
-        if not isinstance(v, list) or len(v) > 50 or not all(isinstance(x, str) and PERSON_RE.fullmatch(x) for x in v):
-            raise ApiError(400, "Escolha quem recebe entre as pessoas da casa.")
-        upd["recall_para"] = list(dict.fromkeys(v))
     if "recall_max" in body:
         upd["recall_max"] = inteiro_de(body["recall_max"], 1, RECALL_MAX)
         if upd["recall_max"] is None:
@@ -10446,8 +10821,7 @@ def recall_every() -> int:  # 0 = a conferência sozinha desligada, como as Novi
 
 
 def recall_hora() -> str:
-    v = str(STORE.settings.get("recall_hora") or "")
-    return v if HORA_RE.fullmatch(v) else NEWS_HORA
+    return hora_de("recall_hora")
 
 
 def recall_aviso() -> bool:
@@ -10455,8 +10829,7 @@ def recall_aviso() -> bool:
 
 
 def recall_para() -> list[str]:
-    v = STORE.settings.get("recall_para")
-    return list(dict.fromkeys(x for x in v if isinstance(x, str) and PERSON_RE.fullmatch(x))) if isinstance(v, list) else []
+    return pessoas_de("recall_para")
 
 
 def recall_ligado() -> bool:
@@ -10783,26 +11156,14 @@ def recall_notice(nome: str, resumo: str, iid: str = "", test: bool = False) -> 
 
 def send_recall_notice(nome: str, resumo: str, iid: str = "", who: str | None = None, test: bool = False) -> int:
     """Manda o aviso de recall para quem recebe (recall_para) ou, no Testar, para uma pessoa. Devolve quantos celulares."""
-    if who:
-        phones = news_phones(who)
-    else:
-        para = recall_para()
-        if not para:
-            raise ApiError(400, "Escolha quem avisar.")
-        people = {p["id"]: p for p in news_people()}
-        phones = list(dict.fromkeys(ph for x in para for ph in (people.get(x) or {}).get("phones", [])))
-        if not phones:
-            raise ApiError(400, "Ninguém escolhido tem celular ligado no Home Assistant (Configurações › Pessoas).")
+    phones = news_phones(who) if who else celulares_de(recall_para())
     data = {"tag": f"inventaria-recall-{iid or 'teste'}", "group": "inventaria", "channel": "Recalls", "notification_icon": "mdi:tag-outline"}
     return ha_notify(phones, recall_notice(nome, resumo, iid, test), data, "aviso de recall")
 
 
 def r_recall_notify_test(h, query):
     """Testar no meu celular, embaixo do Avisar no celular da conferência de recall."""
-    me = my_person(h.headers.get("X-Remote-User-Id") or "")
-    if not me:
-        raise ApiError(400, "Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas).")
-    h.send_json({"ok": True, "sent": send_recall_notice("Geladeira de exemplo", "o fabricante troca uma peça de graça.", who=me["id"], test=True)})
+    h.send_json({"ok": True, "sent": send_recall_notice("Geladeira de exemplo", "o fabricante troca uma peça de graça.", who=pessoa_da_tela(h)["id"], test=True)})
 
 
 def recall_conferir(agora: datetime | None = None) -> int:
@@ -10909,6 +11270,95 @@ def recall_loop():
             log.exception("conferência de recall")
 
 
+# ---- 1.224.0, IN-R01: Avisar a garantia que vence (Opções › Garantia), no componente dos outros avisos (a chave, desligada de
+# início, o horário e quem recebe) e sem a IA. Uma conferência por dia, a partir do horário, e uma mensagem só com todas as que
+# entraram nos últimos GAR_LOGO dias. /data/garantias.json guarda o dia da última conferência e a data de cada garantia já
+# avisada: a mesma não avisa duas vezes, nem depois de reiniciar (com outra data na ficha, avisa de novo). O Começar do zero
+# não mexe nele: na volta da versão de antes, os mesmos itens não avisam outra vez.
+GARANTIAS_ARQ = os.path.join(DATA_DIR, "garantias.json")
+GARANTIAS_NOMES = 6  # os nomes que cabem na mensagem; o resto vira «mais N»
+GARANTIAS_LOCK = threading.Lock()
+
+
+def garantia_aviso() -> bool:
+    return garantia_enabled() and STORE.settings.get("garantia_aviso") is True
+
+
+def garantia_hora() -> str:
+    return hora_de("garantia_hora")
+
+
+def garantia_para() -> list[str]:
+    return pessoas_de("garantia_para")
+
+
+def garantia_notice(itens, hoje, test: bool = False) -> dict:
+    """O aviso: "Geladeira: a garantia acaba em 19/01/2027.", que abre a ficha; com mais de uma, "3 garantias acabam logo: …",
+    que abre o Agora (as mesmas linhas, no cartão Garantias vencendo)."""
+    def quando(it):
+        n = (date.fromisoformat(it["warranty"]) - hoje).days
+        return "hoje" if n == 0 else "amanhã" if n == 1 else f"em {dia_br(it['warranty'])}"
+    nome = lambda it: " ".join(str(it.get("name") or "").split())[:60] or "Sem nome"  # noqa: E731
+    base, n = ingress_path(), len(itens)
+    if n == 1:
+        msg = f"{nome(itens[0])}: a garantia acaba {quando(itens[0])}."
+    else:
+        datas = {it["warranty"] for it in itens}
+        nomes = [nome(it) if len(datas) == 1 else f"{nome(it)} {quando(it)}" for it in itens[:GARANTIAS_NOMES]] + ([f"mais {n - GARANTIAS_NOMES}"] if n > GARANTIAS_NOMES else [])
+        # (não o lista_e: dois itens com o mesmo nome são duas garantias)
+        msg = f"{n} garantias acabam {quando(itens[0]) if len(datas) == 1 else 'logo'}: {', '.join(nomes[:-1])} e {nomes[-1]}."
+    link = f"{base}/i/{itens[0]['id']}" if n == 1 and itens[0].get("id") else f"{base}/agora"
+    return {"title": "InventarIA · 📅 Garantia" + (" (teste)" if test else ""), "message": msg, "link": link if base else None}
+
+
+def send_garantia_notice(itens, hoje, who: str | None = None, test: bool = False) -> int:
+    """Manda para quem recebe (garantia_para) ou, no Testar, para uma pessoa. Devolve quantos celulares."""
+    phones = news_phones(who) if who else celulares_de(garantia_para())
+    # uma mensagem por dia no celular: a de hoje não apaga a de ontem
+    data = {"tag": f"inventaria-garantias-{'teste' if test else hoje.isoformat()}", "group": "inventaria", "channel": "Garantias", "notification_icon": "mdi:tag-outline"}
+    return ha_notify(phones, garantia_notice(itens, hoje, test), data, "aviso de garantia")
+
+
+def r_garantias_notify_test(h, query):
+    """Testar no meu celular, embaixo do Avisar a garantia que vence."""
+    hoje = news_today()
+    exemplo = {"id": "", "name": "Geladeira de exemplo", "warranty": (hoje + timedelta(days=graficos.GAR_LOGO)).isoformat()}
+    h.send_json({"ok": True, "sent": send_garantia_notice([exemplo], hoje, who=pessoa_da_tela(h)["id"], test=True)})
+
+
+def garantias_tick(agora: datetime | None = None) -> int:
+    """Uma vez por dia, a partir do horário: as que entraram nos GAR_LOGO dias, numa mensagem só. Sem mandar (o Home Assistant
+    fora do ar), nada é marcado, e o próximo tique tenta de novo. Devolve quantas garantias foram na mensagem."""
+    agora = agora or datetime.combine(news_today(), datetime.now().time())
+    if not garantia_aviso() or not garantia_para() or STORE.ruim or agora.strftime("%H:%M") < garantia_hora():
+        return 0
+    hoje, dia = agora.date(), agora.date().isoformat()
+    est = read_json_ok(GARANTIAS_ARQ, {})
+    if isinstance(est, dict) and est.get("dia") == dia:
+        return 0
+
+    def avisadas(est):
+        return est["avisadas"] if isinstance(est, dict) and isinstance(est.get("avisadas"), dict) else {}
+    novas = [it for _n, it in garantias_logo(hoje) if avisadas(est).get(it["id"]) != it["warranty"]]
+    if novas:
+        send_garantia_notice(novas, hoje)
+    with GARANTIAS_LOCK:
+        ja = {k: v for k, v in avisadas(read_json_ok(GARANTIAS_ARQ, {})).items() if isinstance(v, str) and v >= dia}  # a que já acabou não volta para a lista
+        write_json_atomic(GARANTIAS_ARQ, {"dia": dia, "avisadas": {**ja, **{it["id"]: it["warranty"] for it in novas}}})
+    return len(novas)
+
+
+def garantias_loop():
+    while True:
+        time.sleep(NEWS_TICK)
+        try:
+            garantias_tick()
+        except ApiError as e:
+            log.info("aviso de garantia: %s", e.msg)
+        except Exception:  # noqa: BLE001
+            log.exception("aviso de garantia")
+
+
 def r_relatorio_pdf(h, query):
     """Mais > Relatório > Baixar PDF: o relatório do inventário como arquivo (o app do Home Assistant no Android não imprime
     a página). fotos=0 sem as fotos (o Mostrar fotos da tela); itens=0 sem as tabelas de cada cômodo (o Mostrar itens);
@@ -10989,7 +11439,7 @@ def r_novidades(h, query):
 
 
 def r_backups(h, query):
-    h.send_json({"backups": backups_list(), "dir": "share/inventario", "available": share_available(), **({"sem_espaco": True} if sem_espaco() else {})})
+    h.send_json({"backups": backups_list(avisa=True), "dir": "share/inventario", "available": share_available(), **({"sem_espaco": True} if sem_espaco() else {})})
 
 
 def r_backup_create(h, query):
@@ -11097,16 +11547,222 @@ def r_erase(h, query):
         raise ApiError(400, "Confirme para apagar tudo.")
     with STORE.lock:
         STORE.snapshot_if_due(force=True, reason="erase")
+        uso = STORE.anexos_em_uso()
         STORE._marca_tudo()  # os números de agora não voltam (o ResolvIA e as novidades ligam pelo id do item)
         STORE.data["rooms"] = []
         STORE.data["items"] = []
         STORE.data.pop("sold", None)
         STORE.data.pop("odiados", None)  # 1.178.0
         STORE.data.pop("amados", None)  # 1.179.3
+        STORE.data.pop("lentNames", None)  # 1.224.0
         STORE.save(novo=True)
+        STORE.apagados.zerar()
+        anexos_soltos(None, uso)  # 1.224.0: contam 30 dias de hoje: a versão de antes pode voltar
         rev = STORE.data["rev"]
     log.info("Começar do zero: cômodos e itens apagados (a versão de antes ficou em Versões anteriores)")
     h.send_json({"ok": True, "rev": rev})
+
+
+# ---- 1.224.0 (IN-R42): Dados › Apagados
+def apagados_lista() -> list[dict]:
+    """Os dos últimos 30 dias, o mais novo primeiro: {id, tipo, item (o id dele), nome, comodo, area, em, junto}. O nome do
+    cômodo é o de agora, se ele ainda existe."""
+    with STORE.lock:
+        out = []
+        for x in STORE.apagados.fora():
+            room = STORE.room(x["dado"].get("room")) if x["tipo"] == "item" else None
+            out.append({"id": x["id"], "tipo": x["tipo"], "item": x["dado"]["id"], "nome": str(x["dado"]["name"]), "comodo": (room or {}).get("name") or x.get("comodo") or "",
+                        "area": x.get("area") or "", "em": datetime.fromtimestamp(x["em"]).astimezone().isoformat(timespec="seconds"), "junto": x.get("junto") is True})
+        return out
+
+
+def r_apagados(h, query):
+    h.send_json({"apagados": apagados_lista()})
+
+
+def trazer_de_volta(aid) -> dict:
+    """O Trazer de volta da tela e do CorrerIA. A área dele desligada nas Opções liga junto (sem ela, ele não aparecia)."""
+    with STORE.lock:
+        out = STORE.trazer_de_volta(aid)
+        out["rev"] = STORE.data["rev"]
+        area = (STORE.room((out.get("item") or {}).get("room")) or {}).get("kind") or "itens"
+    if out["tipo"] != "vendido" and not {"itens": itens_enabled, "bens": bens_enabled, "consumiveis": consumiveis_enabled}[area]():
+        try:
+            aplicar_ajustes({area: True})
+            out["ligou"] = f"Liguei {dict(PARTES)[area]}."
+        except ApiError as e:  # a opção não gravou: o item já voltou
+            log.warning("Apagados: não liguei %s: %s", area, e.msg)
+    return out
+
+
+def r_apagados_volta(h, query):
+    h.send_json(trazer_de_volta(h.read_body().get("id")))
+
+
+# ---- 1.224.0 (IN-R45): o Juntar do Selecionar. O que o app guarda pelo id do item, fora do inventário (os recursos, o parecer,
+# o preço de mercado, as novidades, os avisos já mandados), passa para o que ficou; o dos que saíram espera com eles nos Apagados
+JUNTADOS: dict = {}  # {código: o que o Desfazer precisa}; só na memória: o Desfazer aparece por segundos
+JUNTADOS_MAX = 20
+
+
+def _fora_do_juntar() -> set:
+    """Os campos que as Opções escondem: vêm junto, sem aparecer na frase."""
+    return {*(() if zones_enabled() else ("a zona",)), *(() if STORE.settings.get("garantia") is not False else ("a garantia",)),
+            *(() if busca_modo() != "desligado" else ("a marca", "o modelo", "o manual"))}
+
+
+def juntar_frase(veio: dict, cons: bool) -> str:
+    """«3 fotos, 1 anexo e as compras»: o que veio dos outros, como a janela e o CorrerIA dizem."""
+    return juntar.frase({**veio, "anexos": veio.get("anexos") if anexos_enabled() else 0}, compras=cons and economia_on(), fora=_fora_do_juntar())
+
+
+def juntar_antes(ids) -> dict:
+    """A janela do Juntar: {fica, opcoes: {id: {vem, qtd, valor, fora}}}: o que viria dos outros se ele ficasse."""
+    p = STORE.join_preview(ids)
+    return {"fica": p["fica"], "opcoes": {iid: {"vem": juntar_frase(v, p["cons"]), "qtd": v["qtd"], "valor": v["valor"], "fora": juntar.nao_cabe(v)}
+                                          for iid, v in p["opcoes"].items()}}
+
+
+def _junta_guardados(antes: dict, novo: dict) -> list:
+    """Passa para o que ficou o que está guardado pelo id dos outros (o dele, se vale, continua). Devolve como era, para o Desfazer:
+    [(arquivo, trava, chave dentro do arquivo ou None, o que havia)]."""
+    fica, saem, volta = antes["fica"], antes["saem"], []
+    iid, sig = fica["id"], item_sig(novo)
+
+    def vale(x, it):
+        return x if isinstance(x, dict) and x.get("sig") == item_sig(it) else None
+    for arq, trava in ((REC_FILE, REC_LOCK), (PAR_FILE, PAR_LOCK), (MERC_FILE, MERC_LOCK)):
+        with trava:
+            d = read_json_ok(arq, None)
+            if not isinstance(d, dict):
+                continue
+            x = next((v for v in (vale(d.get(i["id"]), i) for i in [fica, *saem]) if v), None)
+            if x:
+                volta.append((arq, trava, None, d.get(iid)))
+                d[iid] = {**x, "sig": sig}
+                write_json_atomic(arq, d)
+    with NEWS_LOCK:
+        d = news_read()
+        era = [(NEWS_FILE, NEWS_LOCK, k, d[k].get(iid)) for k in ("itens", "triagem", "apagadas")]
+        res = [d["itens"][i["id"]] for i in [fica, *saem] if isinstance(d["itens"].get(i["id"]), dict) and isinstance(d["itens"][i["id"]].get("news"), dict)]
+        if res:  # a conferência mais nova, com as novidades dos outros que ninguém leu
+            base = max(res, key=lambda v: str(v.get("at") or ""))
+            tem = list(base["news"].get("novidades") or [])
+            for n in (n for v in res if v is not base for n in v["news"].get("novidades") or []):
+                if n.get("nova") and not any(news_mesma(n, o) for o in tem):
+                    tem.append(n)
+            dia = lambda n: news_dia(n.get("data"), True) or (0, 0, 0)  # noqa: E731
+            tem = sorted(sorted(tem, key=dia, reverse=True), key=lambda n: not n.get("nova"))[:NEWS_MAX]
+            d["itens"][iid] = {**base, "sig": sig, "news": {**base["news"], "novidades": sorted(tem, key=dia, reverse=True)}}
+        tri = next((v for v in (vale(d["triagem"].get(i["id"]), i) for i in [fica, *saem]) if v), None)
+        if tri:
+            d["triagem"][iid] = {**tri, "sig": sig}
+        apagadas = list(dict.fromkeys(k for i in [*saem, fica] for k in d["apagadas"].get(i["id"]) or [] if isinstance(k, str)))
+        if apagadas:
+            d["apagadas"][iid] = apagadas[-NEWS_APAGADAS_MAX:]
+        if res or tri or apagadas:
+            volta += era
+            write_json_atomic(NEWS_FILE, d)
+    with BUSCA_LOCK:  # o recall que já foi avisado não avisa de novo
+        d = busca_estado()
+        av = d.get("avisos_itens") if isinstance(d.get("avisos_itens"), dict) else {}
+        x = max((av[i["id"]] for i in [fica, *saem] if isinstance(av.get(i["id"]), dict)), key=lambda v: str(v.get("em") or ""), default=None)
+        if x and x != av.get(iid):
+            volta.append((BUSCA_ARQ, BUSCA_LOCK, "avisos_itens", av.get(iid)))
+            d["avisos_itens"] = {**av, iid: x}
+            write_json_atomic(BUSCA_ARQ, d)
+    with GARANTIAS_LOCK:  # nem a garantia
+        d = read_json_ok(GARANTIAS_ARQ, {})
+        av = d.get("avisadas") if isinstance(d, dict) and isinstance(d.get("avisadas"), dict) else {}
+        if novo.get("warranty") and av.get(iid) != novo["warranty"] and any(av.get(i["id"]) == novo["warranty"] for i in saem):
+            volta.append((GARANTIAS_ARQ, GARANTIAS_LOCK, "avisadas", av.get(iid)))
+            write_json_atomic(GARANTIAS_ARQ, {**d, "avisadas": {**av, iid: novo["warranty"]}})
+    return volta
+
+
+def _volta_guardados(iid: str, volta: list) -> None:
+    for arq, trava, chave, era in volta:
+        with trava:
+            d = read_json_ok(arq, None)
+            onde = d if chave is None else d.get(chave) if isinstance(d, dict) else None
+            if not isinstance(onde, dict):
+                continue
+            if era is None:
+                onde.pop(iid, None)
+            else:
+                onde[iid] = era
+            write_json_atomic(arq, d)
+
+
+def _tarefas_de(ids: set) -> list:
+    """As ligações do ResolvIA com esses itens: [(lista, a taskKey da tarefa, os itens dela)]."""
+    links = ((resolvia_info() or {}).get("equipamentos") or {}).get("tarefas") or {}
+    return [(eid, chave, _ligados(eid, chave)) for eid, mapa in (links.items() if isinstance(links, dict) else [])
+            if str(eid).startswith("todo.") and isinstance(mapa, dict) for chave in mapa if ids.intersection(_ligados(eid, chave))]
+
+
+def _ligar_tarefas(ligacoes: list) -> bool:
+    """Diz ao ResolvIA os itens de cada tarefa, pelo evento que liga uma tarefa nova (resolvia_nova). Sem o Home Assistant, a ficha
+    do que ficou continua achando as tarefas dos outros pelo joined."""
+    try:
+        for eid, chave, itens in ligacoes[:300]:
+            ha_request("POST", "/events/resolvia_comodo", {"entity_id": eid, "tarefa": chave, "equipamento": itens if len(itens) > 1 else itens[0], "origem": "InventarIA"})
+    except ApiError as e:
+        log.info("Juntar: as tarefas do ResolvIA não mudaram de item: %s", e.msg)
+        return False
+    return True
+
+
+def juntar_itens(fica, ids, user=None) -> dict:
+    """O Juntar da tela e do CorrerIA: {item, saem: [os itens], vem: a frase, codigo: o do Desfazer}."""
+    out = STORE.join_items(fica, ids, user)
+    novo, antes = out["item"], out["antes"]
+    saem = {i["id"] for i in out["saem"]}
+    tarefas = _tarefas_de(saem)
+    try:
+        volta = _junta_guardados(antes, novo)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:  # os itens já estão juntos: o que faltou se busca de novo
+        log.warning("Juntar: o que estava guardado dos outros não passou para %s: %s", novo["id"], e)
+        volta = []
+    _ligar_tarefas([(eid, chave, list(dict.fromkeys(novo["id"] if x in saem else x for x in itens))) for eid, chave, itens in tarefas])
+    codigo = secrets.token_hex(6)
+    with STORE.lock:
+        JUNTADOS[codigo] = {"antes": antes, "volta": volta, "tarefas": tarefas}
+        for velho in list(JUNTADOS)[:-JUNTADOS_MAX]:
+            del JUNTADOS[velho]
+    log.info("Juntar: %s ficou com %s%s", novo["id"], ", ".join(sorted(saem)), f" por {user}" if user else "")
+    return {"item": novo, "saem": out["saem"], "cons": out["cons"], "veio": out["veio"], "vem": juntar_frase(out["veio"], out["cons"]), "codigo": codigo}
+
+
+def juntar_desfazer(codigo) -> list:
+    """Tudo como era: os itens, o que estava guardado deles e as tarefas do ResolvIA. Devolve os itens."""
+    with STORE.lock:
+        j = JUNTADOS.get(str(codigo or ""))
+        if not j:
+            raise ApiError(404, "Não dá mais para desfazer. O que saiu está em Mais › Configurações › Dados › Apagados.")
+        itens = STORE.unjoin(j["antes"])
+        del JUNTADOS[str(codigo)]
+    try:
+        _volta_guardados(j["antes"]["fica"]["id"], j["volta"])
+    except (OSError, ValueError) as e:
+        log.warning("Juntar: o Desfazer não devolveu o que estava guardado: %s", e)
+    _ligar_tarefas(j["tarefas"])
+    return itens
+
+
+def r_juntar_antes(h, query):
+    h.send_json(juntar_antes([x for x in (query.get("ids") or [""])[0].split(",") if x]))
+
+
+def r_juntar(h, query):
+    body = h.read_body()
+    out = juntar_itens(str(body.get("fica") or ""), body.get("ids"), h.user())
+    h.send_json({"item": out["item"], "sairam": [i["id"] for i in out["saem"]], "codigo": out["codigo"], "rev": STORE.data["rev"]})
+
+
+def r_juntar_desfazer(h, query):
+    itens = juntar_desfazer(h.read_body().get("codigo"))
+    h.send_json({"items": itens, "rev": STORE.data["rev"]})
 
 
 def r_history_restore(h, query):
@@ -11487,10 +12143,9 @@ def r_integracao_comprado(h, query):
     pessoa disse lá por quanto tempo vai ter, a Duração estimada muda. Pelo nome (o que o EconomIA leu em
     /api/integracao/consumiveis); só com Usar consumíveis ligado. Com o /api/integracao/gostos (1.179.3), as que gravam."""
     body = h.read_body() or {}
-    nome = fold(" ".join(str(body.get("nome") or "").split()))
     with STORE.lock:
         room = STORE.consumiveis_room() if consumiveis_enabled() else None
-        achados = [i for i in STORE.data["items"] if room and i.get("room") == room["id"] and fold(" ".join(str(i.get("name") or "").split())) == nome] if nome else []
+        achados = pelo_nome([i for i in STORE.data["items"] if room and i.get("room") == room["id"]], body.get("nome"))
         it = next((i for i in achados if not i.get("archived")), achados[0] if achados else None)  # 1.157.0: o que está em uso primeiro
     if not it:
         raise ApiError(404, "Consumível não encontrado.")
@@ -12189,6 +12844,9 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/nfce/foto", r_nfce_foto),
     ("POST", r"/api/nfce/dispensar", r_nfce_dispensar),
     ("POST", r"/api/items/bulk", r_items_bulk),
+    ("GET", r"/api/items/juntar", r_juntar_antes),  # 1.224.0
+    ("POST", r"/api/items/juntar", r_juntar),
+    ("POST", r"/api/items/juntar/desfazer", r_juntar_desfazer),
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/sell", r_item_sell),  # 1.115.0: Vendas
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/archive", r_item_archive),  # 1.157.0: Arquivar e Substituir
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/gosto", r_item_gosto),  # 1.178.0: o Amei e o Odiei
@@ -12276,6 +12934,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/manual/guardar", r_manual_guardar),
     ("GET", r"/api/busca", r_busca_get),
     ("POST", r"/api/recall/notify-test", r_recall_notify_test),  # 1.186.0: a chave própria saiu (/api/busca/chave)
+    ("POST", r"/api/garantias/notify-test", r_garantias_notify_test),  # 1.224.0
     ("GET", r"/api/recursos", r_rec_get),
     ("GET", r"/api/recursos/todos", r_rec_all_get),  # 1.65.0: Novidades › Eletrônicos
     ("POST", r"/api/recursos", r_rec_start),
@@ -12299,6 +12958,8 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/upload/([a-f0-9]{16})/restore", r_upload_restore),
     ("DELETE", r"/api/upload/([a-f0-9]{16})", r_upload_cancel),
     ("GET", r"/api/history", r_history),
+    ("GET", r"/api/apagados", r_apagados),  # 1.224.0
+    ("POST", r"/api/apagados/volta", r_apagados_volta),
     ("POST", r"/api/history/restore", r_history_restore),
     ("POST", r"/api/erase", r_erase),
 ]]
@@ -12318,14 +12979,15 @@ def main():
     STORE.load()
     busca_migrar()  # 1.186.0: sem a chave própria; o recall do mês vira a conferência sozinha
     cleanup_uploads()
-    anexos_varrer()  # 1.180.0: os anexos sem item há mais de 30 dias
-    fotos_varrer()  # 1.216.0: e as fotos que ninguém usa
+    faxina()
     web_jobs_cleanup(max_age=0)
     threading.Thread(target=usage_sensor_loop, daemon=True).start()
     threading.Thread(target=news_auto_loop, daemon=True).start()
     threading.Thread(target=conexao_loop, daemon=True).start()
     threading.Thread(target=recall_loop, daemon=True).start()  # 1.183.0; 1.186.0: a cada N dias, no horário
     threading.Thread(target=backup_loop, daemon=True).start()  # 1.223.0: Criar backup sozinho
+    threading.Thread(target=garantias_loop, daemon=True).start()  # 1.224.0: Avisar a garantia que vence
+    threading.Thread(target=faxina_loop, daemon=True).start()  # 1.224.0: o que fez 30 dias sai do disco
     srv = Servidor(("0.0.0.0", PORT), Handler)
     log.info("InventarIA %s ouvindo na porta %d%s", VERSION, PORT, " (modo dev)" if DEV else "")
     try:

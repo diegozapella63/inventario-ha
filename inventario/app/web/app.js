@@ -479,8 +479,11 @@ function recusar(campo, win = window) {
     for (const r of rooms) for (const p of r.photos || []) files.add(p.file);
     const bensItems = bens ? byRoom.get(bens.id) || [] : [], bensTotal = bens ? roomTotals.get(bens.id) || 0 : 0;
     const consItems = cons ? byRoom.get(cons.id) || [] : [];
+    // 1.224.0: o id de quem o Juntar pôs num item (o link de uma tarefa, de uma anotação, de uma mensagem) abre esse item
+    const todos = [...items, ...arqItems], porId = new Map(todos.flatMap((i) => (i.joined || []).map((x) => [x.id, i])));
+    for (const i of todos) porId.set(i.id, i);
     D = { vh, rooms, allRooms: all, bens, bensItems, bensTotal, cons, consItems, arqItems, pat, houseTotal: total - bensTotal, houseCount: pat.length - bensItems.length, items,
-      roomById, byRoom, roomTotals, catTotals, photoItems, total, photoCount: files.size, itemById: new Map([...items, ...arqItems].map((i) => [i.id, i])) };
+      roomById, byRoom, roomTotals, catTotals, photoItems, total, photoCount: files.size, itemById: porId };
   }
   const isBens = (rid) => rid === BENS_NEW || (!!D.bens && rid === D.bens.id);
   const isCons = (rid) => rid === CONS_NEW || (!!D.cons && rid === D.cons.id);
@@ -496,6 +499,7 @@ function recusar(campo, win = window) {
     return res.room.id;
   }
   const tagOf = (it) => `${D.roomById.get(it.room)?.code || "ITM"}-${String(it.seq || 0).padStart(3, "0")}`;
+  const nomesDeAntes = (it) => [...new Set((it.joined || []).map((x) => x.name))].filter((n) => n && norm(n) !== norm(it.name)); // 1.224.0: os dos que entraram nele no Juntar
   const zonesOf = (rid) => [...new Set((D.byRoom.get(rid) || []).map((i) => i.zone).filter(Boolean))];
   const lastRoom = () => { const r = LS.get("lastRoom", null); return D.rooms.some((x) => x.id === r) ? r : D.rooms[0]?.id || ""; };
   function upsertItem(it) { const i = S.items.findIndex((x) => x.id === it.id); if (i >= 0) S.items[i] = it; else S.items.push(it); }
@@ -568,6 +572,7 @@ function recusar(campo, win = window) {
       odiados: Array.isArray(d.odiados) ? d.odiados : [], // 1.178.0: as marcas e os produtos odiados
       amados: Array.isArray(d.amados) ? d.amados : [], // 1.179.3: e os amados de fora do inventário (do EconomIA)
       naoAbriu: d.nao_abriu === true, voltou: d.voltou || "", // 1.216.0: o arquivo dos dados que estragou
+      lentNames: Array.isArray(d.lentNames) ? d.lentNames : [], // 1.224.0: os últimos nomes do Emprestado para
     });
     applyCats(d.cats, d.consCats || null);
     derive();
@@ -621,8 +626,8 @@ function recusar(campo, win = window) {
   // e o título de cada campo com o ícone pelas palavras dele, quando não traz o seu (o padrão da família)
   const ICONE_CAMPO = [[/^Fotos/, "image"], [/^Nome|^Tarefa|^Título/, "edit"], [/^Detalhes|^Observa/, "report"], [/^Tipo|^Categoria/, "grid"],
     [/^Cômodo|^Onde/, "rooms"], [/^Zona/, "pin"], [/^Quantidade/, "layers"], [/^Duração/, "clock"], [/^Valor|^Preço/, "wallet"], [/^Código/, "tag"], [/^Lista/, "checks"],
-    [/^Prazo|^Data|^Quando|^Garantia/, "calendar"], [/^Hor/, "clock"], [/^Cor/, "palette"], [/^Mensagem|^Texto/, "chat"], [/^Link|^Endereço|^Página/, "external"],
-    [/^Quem|^Pessoa/, "user"], [/^Ícone/, "spark"], [/^Opções/, "toggle"],
+    [/^Prazo|^Data|^Quando|^Garantia|^Desde/, "calendar"], [/^Hor/, "clock"], [/^Cor/, "palette"], [/^Mensagem|^Texto/, "chat"], [/^Link|^Endereço|^Página/, "external"],
+    [/^Quem|^Pessoa|^Emprestado/, "user"], [/^Ícone/, "spark"], [/^Opções/, "toggle"],
     // 1.216.0 (a revisão da primeira versão): o lápis é só de um nome; cada campo, com o ícone do assunto dele
     [/^Quanto\b|^Unidade/, "clock"], [/^No lugar/, "swap"], [/^Conta|^Lançar/, "wallet"], [/^Cartão|^Parcelas/, "receipt"], [/^Percentual/, "sliders"],
     [/^À venda|^Marca|^Modelo/, "tag"], [/^Gosto/, "heart"], [/^Por quê|^O que é|^Descrição/, "report"], [/^Tabela FIPE/, "car"], [/^Dica/, "spark"], [/^Legenda/, "image"]];
@@ -1514,7 +1519,28 @@ function recusar(campo, win = window) {
     const d = durData(it);
     return d && d.getFullYear() === hoje.getFullYear() && d.getMonth() === hoje.getMonth() ? "mes" : "";
   };
-  const ateCurto = (it) => (durAte(it).slice(6) === String(new Date().getFullYear()) ? durAte(it).slice(0, 5) : durAte(it)); // sem o ano, neste ano
+  const semAno = (br) => (br.slice(6) === String(new Date().getFullYear()) ? br.slice(0, 5) : br); // sem o ano, neste ano
+  const ateCurto = (it) => semAno(durAte(it));
+  // 1.224.0: até quando vale a garantia e quantos dias faltam, no lugar do valor (as Garantias vencendo do Agora)
+  const garIv = (it) => {
+    const n = garDias(it);
+    return `<span class="iv cons"><span class="val ate">até ${esc(semAno(garBr(it.warranty)))}</span><span class="qty">${n === 0 ? "acaba hoje" : n === 1 ? "falta 1 dia" : `faltam ${n} dias`}</span></span>`;
+  };
+  // 1.224.0, IN-R04: Emprestado: com quem está, na linha («com Beto») e na ficha («Com Beto desde 20/12»)
+  const empTag = (it) => (it.lentTo && !isCons(it.room) ? `<span class="emp-tag">${ic("user", "sm")}<span>com ${esc(it.lentTo)}</span></span>` : "");
+  function emprestadoHtml(it) {
+    return `<h3 class="inews-h">${ic("user")}Emprestado</h3>
+      <p class="venda-l" data-slot="emp-l"><b>Com ${esc(it.lentTo)}</b> desde ${esc(semAno(garBr(it.lentAt)))}</p>
+      <div class="venda-b"><button type="button" class="btn primary" data-act="item-devolvido" data-id="${esc(it.id)}">${ic("check")}Devolvido</button></div>`;
+  }
+  async function devolvido(it) {
+    const url = `api/items/${encodeURIComponent(it.id)}`, antes = { lentTo: it.lentTo, lentAt: it.lentAt };
+    const grava = async (corpo) => { const r = await API.put(url, { ...corpo, _base: D.itemById.get(it.id)?.updatedAt }); setRev(r.rev); upsertItem(r.item); derive(); refreshAll(); };
+    try {
+      await grava({ lentTo: "" });
+      toast("Devolvido", { action: "Desfazer", onAction: () => grava(antes).catch(fail) });
+    } catch (e) { fail(e); }
+  }
   function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false, editar = acoes } = {}) {
     const ph = it.photos && it.photos[0];
     const room = D.roomById.get(it.room);
@@ -1535,7 +1561,7 @@ function recusar(campo, win = window) {
     const thumb = ph ? `<img class="thumb" src="${esc(src(ph))}" alt="" loading="lazy" decoding="async" width="56" height="56">` : `<span class="thumb">${ic("tag")}</span>`;
     const head = `${pick === null ? "" : `<span class="pk" aria-hidden="true">${ic("check", "sm")}</span>`}${thumb}
       <span class="ib"><span class="nm">${hl(it.name, toks)}</span>
-        <span class="meta"><span class="mt soft">${esc(tagOf(it))}</span>${it.sale && mode !== "venda" ? `<span class="venda-tag">À venda</span>` : ""}${gTag}${where ? `<span class="z">${where}</span>` : ""}</span>${porL}</span>`;
+        <span class="meta"><span class="mt soft">${esc(tagOf(it))}</span>${it.sale && mode !== "venda" ? `<span class="venda-tag">À venda</span>` : ""}${empTag(it)}${gTag}${where ? `<span class="z">${where}</span>` : ""}</span>${porL}</span>`;
     const cons = isCons(it.room);
     // 1.186.0 (o dono: "tirar a info de acabou em xxx aqui no amados e odiados e colocar o botão de deletar de amei aqui do
     // amados, igual odiados"): em Mais › Amados e odiados, sem o estado (acabou em, a duração) e com a lixeira das marcas,
@@ -1549,6 +1575,7 @@ function recusar(campo, win = window) {
         <button type="button" class="btn icon od-tirar" data-act="gosto-tirar" data-id="${esc(it.id)}" tabindex="-1" aria-label="Tirar ${esc(it.name)} dos ${lista}" title="Tirar dos ${lista}">${ic("trash")}</button></div></li>`;
     }
     const iv = cons ? durIv(it) // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
+      : mode === "garantia" ? garIv(it)
       : mode === "venda" // 1.115.0: em Vendas, o preço pedido (sem ele, o valor gravado)
         ? `<span class="iv"><span class="val">${money((it.sale || {}).price || vl(it))}</span><span class="qty">${(it.sale || {}).price ? "preço de venda" : "valor"}</span></span>`
         : `<span class="iv"><span class="val">${money(vl(it))}</span>${qty !== "1" ? `<span class="qty">${esc(qtyShort(it.qty))}</span>` : ""}</span>`;
@@ -1609,7 +1636,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `<span class="anel${tom ? ` ${tom}` : v >= 1 ? " ok" : ""}${rot.length > 5 ? " longo" : ""}" role="img" aria-label="${int(feitos)} de ${int(total)}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="a-bg" cx="18" cy="18" r="15"/>${v > 0 ? `<circle class="a-fg" cx="18" cy="18" r="15" stroke-dasharray="${(v * c).toFixed(2)} ${c.toFixed(2)}"/>` : ""}</svg><b>${rot}</b></span>`;
   };
   // 1.59.1: a janela de uma caixa de seleção (selectsheet.js) abre com o ícone do que se escolhe, como as seções
-  const SS_IC = { "search-tipo": "layers", "search-room": "rooms", "search-cat": "grid", "ai-entity": "camera", "ai-search": "search", "ai-chat": "chat",
+  const SS_IC = { "search-tipo": "layers", "search-room": "rooms", "search-cat": "grid", "search-emp": "eye", "ai-entity": "camera", "ai-search": "search", "ai-chat": "chat",
     "voice-stt": "mic", room: "rooms", cat: "grid", "news-hora": "clock", "recall-hora": "clock" };
   if (window.__selectSheet) window.__selectSheet.icon = (sel) => {
     const k = SS_IC[sel.dataset.input] || SS_IC[sel.dataset.rf] || SS_IC[sel.dataset.ctIn] || SS_IC[sel.name];
@@ -1727,7 +1754,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${tiles}
       </section>` : ""}
     </section>
-    ${cartoesAgora({ cons: acabandoCard(), notas: notasCard(), novas: novasCard(), comodos: itensOn() ? `<section class="sec" id="home-comodos">
+    ${cartoesAgora({ cons: acabandoCard(), notas: notasCard(), novas: novasCard(), garantias: garantiasCard(), comodos: itensOn() ? `<section class="sec" id="home-comodos">
       <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
       <ul class="rows">${D.rooms.map((r) => roomRow(r, maxRoom)).join("")}</ul>
       ${D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn nova room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}
@@ -1785,6 +1812,17 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <span class="nm">${esc(n.onde)}</span><span class="nm nt${n.recall ? " ruim" : ""}">${esc(n.titulo)}</span></span>${ic("chev", "sm")}</button></li>`).join("")}</ul>`,
       `<a class="aside" href="#/pesquisas/novidades">Ver todas</a>`);
   }
+  /* 1.224.0, IN-R01: as garantias que acabam de hoje a GAR_LOGO dias (o do graficos.py), a que acaba primeiro antes; o toque abre
+     a ficha. Só informa: sem a contagem no título e fora do número vermelho. */
+  const GAR_LOGO = 30;
+  function garantiasCard() {
+    const its = garOn() ? D.pat.map((it) => [garDias(it), it]).filter(([n]) => n !== null && n >= 0 && n <= GAR_LOGO)
+      .sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, "pt-BR")).map((x) => x[1]) : [];
+    return its.length ? `<section class="sec" id="home-garantias">
+      <div class="sec-h"><h2>${secIc("calendar")}Garantias vencendo</h2></div>
+      <ul class="ilist">${its.map((it) => itemRow(it, { mode: "garantia" })).join("")}</ul>
+    </section>` : "";
+  }
   /* o número, na barra lateral e na aba do celular (o .side-badge e o .badge do ResolvIA), com a frase do CronologIA para quem
      usa o leitor de tela. Um cartão escondido na Ordem dos cartões não conta, nem com o Agora no Vamos começar (sem cartões);
      zero, sem número */
@@ -1803,7 +1841,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }
   }
   // os três cartões e o número mudam no lugar: a resposta do EconomIA chega depois da tela, e quem já escreve no Procurar não
-  // perde nada
+  // perde nada (1.224.0: na virada do dia, também as Garantias vencendo)
   function pintaAgora() {
     pintaConta();
     if (base.name !== "home" || !$("#view > .hero")) return;
@@ -1811,11 +1849,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     t.innerHTML = viewHome(); // a tela como ela fica agora (e as linhas da Ordem dos cartões)
     if ([".ordem-fim", ".ordem-vazio"].some((s) => !!t.content.querySelector(s) !== !!$(`#view > ${s}`))) { renderView(false); return; }
     const naTela = (el) => $(el.id ? `#${el.id}` : "#view > .ordem-fim");
-    for (const id of Object.keys(AGORA_ACAO)) {
+    for (const id of [...Object.keys(AGORA_ACAO), "garantias"]) {
       const novo = t.content.querySelector(`#home-${id}`), velho = $(`#home-${id}`);
       if (novo && velho) {
         const foco = captureFocus();
-        velho.querySelector(".cnt").replaceWith(novo.querySelector(".cnt"));
+        velho.querySelector(".cnt")?.replaceWith(novo.querySelector(".cnt"));
         velho.querySelector("ul").replaceWith(novo.querySelector("ul"));
         if (foco && foco.sec === velho.id) restoreFocus(foco); // o do teclado fica no cartão
       } else if (velho) velho.remove();
@@ -1972,7 +2010,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${n && list.length && list.every((i) => sel.has(i.id)) ? "Nenhum" : "Todos"}</button></div>`
       : `<div class="ssum"><span class="ssum-n">${plural(list.length, "item", "itens")} · <b>${moneyR(list.reduce((t, i) => t + vl(i), 0))}</b></span>${all.length > 6 ? "" : dobrarGrupos("#zones")}<button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`;
-    const pe = sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-venda"${n ? "" : " disabled"}>${ic("tag")}Pôr à venda</button><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "item", "itens")}` : "Alterar"}</button></div>` : "";
+    const pe = sel ? selBarra(n, plural(n, "item", "itens"), "sel-venda", "tag", "Pôr à venda") : "";
     const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { toks, mode: "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`;
     // 1.179.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum, padrão, todos os apps"): o Nenhum é um grupo só, Itens, que fecha, com o Abrir tudo
     if (!como) return `${topo}${grupoHtml("comodo-fechados", `${id}::todos`, "Itens", "grid", `${plural(list.length, "item", "itens")}<b>${moneyR(list.reduce((s, i) => s + vl(i), 0))}</b>`, linhas(list))}${pe}`;
@@ -2026,7 +2064,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${como ? cheios.map(([name, its, cls]) => grupoHtml("bens-fechados", name, name, como === "garantia" ? "calendar" : { "Imóveis": "home", "Veículos": "car" }[name] || "gem",
         `${plural(its.length, "bem", "bens")}<b>${moneyR(its.reduce((t, i) => t + vl(i), 0))}</b>`, linhas(its), cls || "")).join("")
         : grupoHtml("bens-fechados", "-", "Bens", "home", `${plural(D.bensItems.length, "bem", "bens")}<b>${moneyR(D.bensItems.reduce((t, i) => t + vl(i), 0))}</b>`, linhas(D.bensItems.toSorted(porValor)))}
-      ${sel ? `<div class="selbar"><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "bem", "bens")}` : "Alterar"}</button></div>` : ""}
+      ${sel ? selBarra(n, plural(n, "bem", "bens")) : ""}
     </div>`;
   }
   // 1.108.0, o padrão da família (o dono: "deixa tudo bem bonito nesse padrão"; o modelo é o dos Consumíveis): o Agrupar por
@@ -2288,7 +2326,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${ns && ns === its.length ? "Nenhum" : "Todos"}</button></div>`
         : `<div class="ssum"><span class="ssum-n">${plural(its.length, "item à venda", "itens à venda")}${pedido ? ` · <b>${esc(money(pedido))}</b>` : ""}</span><button type="button" class="sel-go" data-act="sel-start">${ic("checks", "sm")}Selecionar</button></div>`}
         ${como ? nomes.map((n) => { const ls = its.filter((i) => chave(i) === n); const ck = como === "cat" && (CATS.find(([, v]) => v === n) || [])[0]; return grupoHtml("vendas-fechados", n, n, isBens(ls[0].room) ? "home" : como === "cat" ? "grid" : "rooms", plural(ls.length, "item", "itens"), lista(ls), "", ck ? corCat(ck) : como === "comodo" ? corRoom(ls[0].room) : ""); }).join("") : grupoHtml("vendas-fechados", "-", "À venda", "tag", plural(its.length, "item", "itens"), lista(its))}
-        ${sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-tirar-venda"${ns ? "" : " disabled"}>${ic("close")}Tirar da venda</button><button type="button" class="btn primary" data-act="sel-change"${ns ? "" : " disabled"}>${ic("edit")}${ns ? `Alterar ${plural(ns, "item", "itens")}` : "Alterar"}</button></div>` : ""}`
+        ${sel ? selBarra(ns, plural(ns, "item", "itens"), "sel-tirar-venda", "close", "Tirar da venda") : ""}`
         : `<p class="muted vendas-nada">Nada à venda agora.</p>`}
       ${vendidos.length ? `<details class="news-out vendidos"${document.querySelector(".vendidos[open]") ? " open" : ""}><summary>${ic("chev", "sm")}${oti("archive")}Vendidos (${int(vendidos.length)})</summary>
         <p class="vend-soma">${esc(money(vendidos.reduce((t, v) => t + (+v.soldValue || 0), 0)))} no total</p><ul class="vend-l">${vendidos.map(linhaV).join("")}</ul></details>` : ""}
@@ -2473,7 +2511,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (it.archived) {
       const nv = it.replacedBy ? D.itemById.get(it.replacedBy) : null;
       return `<h3 class="inews-h">${ic("archive")}Arquivado</h3>
-        <p class="venda-l" data-slot="arq-l"><b>Desde ${esc(dataCurta(it.archived))}</b>${nv ? ` · no lugar dele: <a href="#/i/${encodeURIComponent(nv.id)}">${esc(nv.name)}</a>` : ""}</p>
+        <p class="venda-l" data-slot="arq-l"><b>Desde ${esc(dataCurta(it.archived))}</b>${nv ? ` · no lugar: <a href="#/i/${encodeURIComponent(nv.id)}">${esc(nv.name)}</a>` : ""}</p>
         <div class="venda-b">${bt("item-reativar", "archive-restore", "Voltar a usar", " primary")}</div>`;
     }
     return `<h3 class="inews-h">${ic("swap")}Trocar de produto</h3>
@@ -2550,7 +2588,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const amados = S.amados || []; // 1.179.3: as marcas e os produtos amados no Escolher a marca do EconomIA
     if (!todos.length && !odiados.length && !amados.length) {
       return `<div class="mscreen"><div class="empty">${emptyMark()}<h2>Nada amado nem odiado ainda</h2>
-        <p>Toque no coração de um consumível, ou em Amei e Odiei na ficha dele, e escreva o porquê. Uma marca ou um produto que vocês odeiam o EconomIA nunca sugere.</p>
+        <p>Toque no coração de um consumível, ou em Amei e Odiei na ficha, e escreva o porquê. Uma marca ou um produto que vocês odeiam o EconomIA nunca sugere.</p>
         <div class="acts"><a class="btn" href="#/consumiveis">${ic("drop")}Ver os consumíveis</a><button type="button" class="btn nova" data-act="odiar-nova">${ic("thumbs-down")}Odiar marca ou produto</button></div></div></div>`;
     }
     const n = (k) => todos.filter((it) => gostoDe(it).v === k).length + (k === "odiei" ? odiados.length : amados.length);
@@ -2753,7 +2791,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const enc = encodeURIComponent;
       let r = await API.post(`api/items/${enc(res.antigo.id)}/archive`, { on: false });
       setRev(r.rev); upsertItem(r.item);
-      if (res.criado) { r = await API.del(`api/items/${enc(res.novo.id)}`); setRev(r.rev); removeItem(res.novo.id); }
+      if (res.criado) { r = await API.del(`api/items/${enc(res.novo.id)}?desfazer=1`); setRev(r.rev); removeItem(res.novo.id); } // (não vai para os Apagados)
       else if (res.reativado) { r = await API.post(`api/items/${enc(res.novo.id)}/archive`, { on: true }); setRev(r.rev); upsertItem(r.item); }
       derive();
       if (sheet && sheet.itemId === res.novo.id) irPara(res.antigo.id);
@@ -2773,7 +2811,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("swap", esc(it.name))}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-sb><div class="form">
           ${/* 1.178.0: trocar um amado (ou um odiado) mostra o porquê antes */ gostoDe(it) ? `<p class="sb-gosto ${gostoDe(it).v}">${ic(gostoDe(it).v === "amei" ? "heart" : "thumbs-down", "sm")}<span><b>${gostoDe(it).v === "amei" ? "Vocês amam este" : "Vocês odeiam este"}</b>${gostoDe(it).por ? `: ${esc(gostoDe(it).por)}` : "."}</span></p>` : ""}
-          ${arq.length ? `<div class="field"><span class="lbl" id="sb-qual-l">No lugar dele</span>
+          ${arq.length ? `<div class="field"><span class="lbl" id="sb-qual-l">O que entra no lugar</span>
             <div class="chips grid sb-qual" role="radiogroup" aria-labelledby="sb-qual-l"><label class="chip"><input type="radio" name="sb-qual" value="" checked>${icTxt("plus", "Um novo")}</label>${arq.map((a) => `<label class="chip"><input type="radio" name="sb-qual" value="${esc(a.id)}">${(gostoDe(a) || {}).v === "amei" ? `${ic("heart", "sm amei-ic")}<span class="sr">Amado: </span><span>${esc(a.name)}</span>` : icTxt("archive", esc(a.name))}</label>`).join("")}</div></div>` : ""}
           <div class="field" data-sb-novo><label for="sb-nome">Nome do novo</label><input id="sb-nome" class="input" name="nome" maxlength="200" autocomplete="off" aria-required="true"></div>
           ${aiOn() ? `<div class="field imp-field" data-sb-ler><span class="lbl">${oti("scan")}Trazer de mensagem ou foto</span>
@@ -3157,14 +3195,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const n = plural(its.length, "item", "itens");
     const base = new Map(its.map((i) => [i.id, Math.round((vl(i) || 0) * 100) / 100]));
     const semValor = its.filter((i) => !(base.get(i.id) > 0)).length;
-    if (semValor === its.length) { toast(its.length === 1 ? "O item não tem valor para calcular o preço." : "Nenhum deles tem valor para calcular o preço."); return; }
+    if (semValor === its.length) { toast(its.length === 1 ? "O item não tem valor para calcular o preço." : "Nenhum tem valor para calcular o preço."); return; }
     const chip = (name, value, label, on = false, icone = "") => `<label class="chip"><input type="radio" name="${name}" value="${esc(value)}"${on ? " checked" : ""}>${icone ? icTxt(icone, label) : label}</label>`;
     const entry = openDialog({
       cls: "modal narrow", label: `Alterar ${n}`,
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("edit", `Alterar ${n}`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <form class="dlg-b" data-bv><div class="form">
           <div class="field" data-f="pct"><span class="lbl" id="bv-l-pct">Percentual sobre o valor</span>
-            <p class="help">O preço de venda de cada um sai do valor dele.${semValor ? ` ${semValor === 1 ? "Um sem valor fica com o preço de antes." : `${int(semValor)} sem valor ficam com o preço de antes.`}` : ""}</p>
+            <p class="help">O preço de venda sai do valor de cada um.${semValor ? ` ${semValor === 1 ? "Um sem valor fica com o preço de antes." : `${int(semValor)} sem valor ficam com o preço de antes.`}` : ""}</p>
             <div class="chips vp-pcts" role="radiogroup" aria-labelledby="bv-l-pct">${chip("bv-pct", KEEP, "Manter", true, "check")}${PCTS.map((p) => chip("bv-pct", p, pctRotulo(p), false, "tag")).join("")}</div>
             <div class="vp-outro"><input id="bv-pct-n" class="input" inputmode="text" placeholder="Outro: -15 ou 15" autocomplete="off" aria-label="Outro percentual"><span aria-hidden="true">%</span></div></div>
           <div class="field dobravel" data-f="previa"><span class="lbl" id="bv-l-previa">${oti("tag")}Como vão ficar</span><ul class="vp-lista" data-vp-lista aria-labelledby="bv-l-previa"></ul></div>
@@ -3320,7 +3358,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   async function apagarVendido(id) {
     const v = (S.sold || []).find((x) => x.id === id);
     if (!v) return;
-    const ok = await confirmBox({ title: "Apagar dos vendidos?", body: `<b>${esc(v.name)}</b> sai da lista dos vendidos de vez.`, ok: "Apagar", danger: true });
+    const ok = await confirmBox({ title: "Apagar dos vendidos?", body: `<b>${esc(v.name)}</b> sai dos vendidos. Dá para trazer de volta por 30 dias, em Configurações › Dados.`, ok: "Apagar", danger: true });
     if (!ok) return;
     try {
       const res = await API.del(`api/sold/${encodeURIComponent(id)}`);
@@ -3376,12 +3414,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${lista.length ? topo : `<p class="empty-line" data-slot="cons-nada">${filtro === "amei" ? "Nenhum consumível amado em uso. Os arquivados ficam em Mais › Gostos." : filtro === "odiei" ? "Nenhum consumível odiado em uso." : "Nenhum consumível vence nesse período."}</p>`}
       ${groups.map(([key, name, icone, its]) => grupoHtml("cons-fechados", key, name, icone, plural(its.length, "consumível", "consumíveis"),
         `<ul class="ilist">${its.sort(como === "vence" ? porData : porNome).map((it) => itemRow(it, { mode: como === "comodo" ? "cons" : "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`, key === "v:acabou" ? "acabou" : "", como === "cat" ? corCat(key.slice(2)) : como === "comodo" ? corRoom(key.slice(2)) : "")).join("")}
-      ${sel ? `<div class="selbar dois"><button type="button" class="btn" data-act="sel-arquivar"${n ? "" : " disabled"}>${ic("archive")}Arquivar</button><button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${plural(n, "consumível", "consumíveis")}` : "Alterar"}</button></div>` : arquivadosHtml()}
+      ${sel ? selBarra(n, plural(n, "consumível", "consumíveis"), "sel-arquivar", "archive", "Arquivar") : arquivadosHtml()}
     </div>`;
   }
   function matches(it, toks) {
     const room = D.roomById.get(it.room);
-    const hay = norm(`${it.name} ${it.details} ${it.brand || ""} ${it.model || ""} ${zonesOn() ? it.zone : ""} ${room?.name || ""} ${tagOf(it)} ${(isCons(it.room) ? CCAT[it.cat] : CAT[it.cat]) || ""} ${(gostoDe(it) || {}).por || ""}`); // 1.178.0: e o porquê do Amei
+    const hay = norm(`${it.name} ${it.details} ${it.brand || ""} ${it.model || ""} ${zonesOn() ? it.zone : ""} ${room?.name || ""} ${tagOf(it)} ${(isCons(it.room) ? CCAT[it.cat] : CAT[it.cat]) || ""} ${(gostoDe(it) || {}).por || ""} ${it.lentTo || ""} ${nomesDeAntes(it).join(" ")}`); // 1.178.0: e o porquê do Amei; 1.224.0: com quem está e os nomes de antes do Juntar
     return toks.every((t) => hay.includes(t));
   }
 
@@ -3413,7 +3451,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function filtrosDe(tipo) {
     const room = tipoCons(tipo) ? consComodoOn() : !tipoArea(tipo) && itensOn();
     const cats = tipo === "casa" ? catsCasa(...D.items.filter((i) => !isArea(i.room)).map((i) => i.cat)) : tipoCons(tipo) ? CCATS : [];
-    return { room, cats, falta: base.name === "itens" };
+    // 1.224.0, IN-R04: o Mostrar › Emprestados, só com algum
+    return { room, cats, falta: base.name === "itens", emp: base.name === "itens" && D.items.some((i) => i.lentTo && !isArea(i.room)) };
   }
   /* 1.223.0, IN-R03, o que falta preencher: o Falta dos Filtros da tela Itens. Pode marcar mais de um, e aparece quem tem
      qualquer uma das faltas marcadas (o endereço guarda: falta=foto,nota). O app não guarda o que é cada anexo: a nota se
@@ -3466,7 +3505,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const ord = q.ord || (q.q ? "rel" : "val");
     const filtrosShut = altoFechado("busca-filtros");
     const TIPOS = itens ? [] : tipos(), tipo = tipoDaBusca(q), F = filtrosDe(tipo);
-    const n = (TIPOS.length ? 1 : 0) + (F.room ? 1 : 0) + (F.cats.length ? 1 : 0) + (F.falta ? 1 : 0);  // 1.207.0: sem a Ordem (o Ordenar por)
+    const n = (TIPOS.length ? 1 : 0) + (F.room ? 1 : 0) + (F.cats.length ? 1 : 0) + (F.falta ? 1 : 0) + (F.emp ? 1 : 0);  // 1.207.0: sem a Ordem (o Ordenar por)
     return `
     <section class="sbar">
       <div class="busca-linha">
@@ -3480,6 +3519,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ${F.room ? sfGrupo("search-room", "Cômodo", [["", "Todos os cômodos"], ...D.rooms.map((r) => [r.id, r.name])], q.room || "", "", "room") : ""}
         ${F.cats.length ? sfGrupo("search-cat", "Categoria", [["", "Todas as categorias"], ...F.cats], q.cat || "", "", true) : ""}
         ${F.falta ? faltaGrupo(q) : ""}
+        ${F.emp ? sfGrupo("search-emp", "Mostrar", [["", "Todos os itens"], ["1", "Emprestados"]], q.emp ? "1" : "") : ""}
       </div>` : ""}
       ${buscaAgrupar(q)}
       ${ordenarHtml(ord)}
@@ -3497,6 +3537,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     "search-tipo": { "": "layers", casa: "package", imoveis: "home", veiculos: "car", outros: "gem", consumiveis: "drop", arquivados: "archive" },
     "search-room": { "": "layers" },
     "search-cat": { "": "layers" },
+    "search-emp": { "": "layers", 1: "user" },
   };
   /* 1.207.0 (o dono, com o print do Buscar › Filtros: "ordem não deve estar dentro do cômodo, do filtros, deve estar abaixo do
      agrupar por com uma nova sessão retrátil chamado Ordenar por"): a Ordem sai dos Filtros e vira o Ordenar por, logo
@@ -3542,6 +3583,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (F.room && q.room) v.push((D.rooms.find((r) => r.id === q.room) || {}).name || "");
     if (F.cats.length && q.cat) v.push((F.cats.find(([k]) => k === q.cat) || [, ""])[1]);
     if (F.falta) v.push(...faltasDe(q).map(([, nome]) => nome));
+    if (F.emp && q.emp) v.push("Emprestados");
     const t = v.filter(Boolean);
     return `<span class="filtros-val"> · ${esc(t.length ? t.join(", ") : "Todos os itens")}</span>`;
   }
@@ -3560,6 +3602,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }
     const faltas = F.falta ? faltasDe(q) : [];
     if (faltas.length) list = list.filter((i) => faltas.some(([k]) => FALTA_NO[k](i)));
+    if (F.emp && q.emp) list = list.filter((i) => i.lentTo);
     if (toks.length) list = list.filter((i) => matches(i, toks));
     const ord = q.ord || (toks.length ? "rel" : "val");
     const score = (it) => {
@@ -3611,7 +3654,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const { list, toks } = searchItems(q);
     const sum = list.reduce((s, i) => s + vl(i), 0);
     if (!list.length) {
-      const semFiltros = q.room || q.cat || (itens ? faltasDe(q).length : q.tipo) ? `<button type="button" class="btn" data-act="search-reset">${ic("sliders")}Limpar filtros</button>` : "";
+      const semFiltros = q.room || q.cat || (itens ? faltasDe(q).length || q.emp : q.tipo) ? `<button type="button" class="btn" data-act="search-reset">${ic("sliders")}Limpar filtros</button>` : "";
       return q.q ? buscaNada("search-q", "", semFiltros) : `<div class="empty">${emptyMark()}<h2>Nenhum item com esses filtros</h2>${semFiltros ? `<div class="acts">${semFiltros}</div>` : ""}</div>`;
     }
     const shown = list; // 1.109.0 (o dono: "ódio mortal pelo mostrar mais 120… buscar tudo por padrão"): tudo, sem botão
@@ -3648,7 +3691,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <span class="sel-n">${n ? plural(n, "selecionado", "selecionados") : "Selecionar"}</span>${n && !lado ? `<b>${moneyR(selSum)}</b>` : ""}
         <button type="button" class="btn ghost sm" data-act="sel-all">${ic("checks", "sm")}${all ? "Nenhum" : "Todos"}</button></div>
       ${lista((it) => itemRow(it, { toks, pick: marca.has(it) ? !!SEL && SEL.has(it.id) : "off" }))}
-      <div class="selbar${lado ? "" : " dois"}">${lado ? "" : `<button type="button" class="btn" data-act="sel-venda"${n ? "" : " disabled"}>${ic("tag")}Pôr à venda</button>`}<button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${lado ? plural(n, "consumível", "consumíveis") : plural(n, "item", "itens")}` : "Alterar"}</button></div>`;
+      ${lado ? selBarra(n, plural(n, "consumível", "consumíveis")) : selBarra(n, plural(n, "item", "itens"), "sel-venda", "tag", "Pôr à venda")}`;
   }
   // Buscar › Selecionar: marcar vários itens e alterar de uma vez o cômodo, a categoria e a zona (com Desfazer), como no
   // ResolvIA. A seleção vale só para o que está na lista (mudou o filtro, sai o que sumiu); o Voltar do celular sai.
@@ -3679,6 +3722,19 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     try { navigator.vibrate && navigator.vibrate(12); } catch { /* sem vibração */ }
     if (!SEL) selStart(id); // já selecionando, o toque marca e desmarca
   });
+  // 1.224.0 (IN-R45): os marcados que dá para juntar: de 2 a 6 do mesmo tipo (da casa, bens ou consumíveis)
+  const JUNTA_MAX = 6;
+  function juntaveis() {
+    const its = SEL && SEL.size >= 2 && SEL.size <= JUNTA_MAX ? [...SEL].map((id) => D.itemById.get(id)).filter(Boolean) : [];
+    const tipo = (i) => (isCons(i.room) ? "c" : isBens(i.room) ? "b" : "");
+    return its.length >= 2 && its.every((i) => tipo(i) === tipo(its[0])) ? its : [];
+  }
+  // a barra do Selecionar, a mesma nas cinco telas: o botão da tela (Pôr à venda, Arquivar), o Juntar, só quando dá, e o Alterar
+  function selBarra(n, nome, act = "", icone = "", txt = "") {
+    const bts = [act ? `<button type="button" class="btn" data-act="${act}"${n ? "" : " disabled"}>${ic(icone)}${txt}</button>` : "",
+      juntaveis().length ? `<button type="button" class="btn" data-act="sel-juntar">${ic("merge")}Juntar</button>` : ""].filter(Boolean);
+    return `<div class="selbar${["", " dois", " tres"][bts.length]}">${bts.join("")}<button type="button" class="btn primary" data-act="sel-change"${n ? "" : " disabled"}>${ic("edit")}${n ? `Alterar ${nome}` : "Alterar"}</button></div>`;
+  }
   function selEnd() {
     if (history.state && history.state.invSel) { history.back(); return; } // o popstate abaixo sai
     SEL = null; selRender();
@@ -3762,6 +3818,66 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     $("[data-bk]", dlg).addEventListener("submit", (e) => { e.preventDefault(); go(); });
     guardaCampos(entry); // 1.121.0: «Salvar as mudanças?»
     dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
+  }
+
+  // 1.224.0 (IN-R45): Juntar N itens, os cadastrados mais de uma vez: a pessoa diz qual fica (o mais completo já vem marcado) e a
+  // janela mostra o que vem dos outros. O servidor junta tudo (juntar.py) e guarda o que o Desfazer precisa; os outros vão para os Apagados
+  async function openJuntar(its, bt) {
+    const cons = isCons(its[0].room), dois = its.length === 2;
+    const titulo = `Juntar ${plural(its.length, ...(cons ? ["consumível", "consumíveis"] : isBens(its[0].room) ? ["bem", "bens"] : ["item", "itens"]))}`;
+    const era = bt.innerHTML;
+    bt.disabled = true; bt.innerHTML = `<span class="spin"></span>Juntar`;
+    let p;
+    try { p = await API.get(`api/items/juntar?ids=${its.map((i) => encodeURIComponent(i.id)).join(",")}`); }
+    catch (e) { fail(e); return; }
+    finally { bt.disabled = false; bt.innerHTML = era; }
+    if (!SEL || its.some((i) => !SEL.has(i.id))) return; // saiu do Selecionar enquanto a conta vinha
+    let fica = p.fica;
+    const nf = (i) => (i.photos || []).length;
+    const resumo = (i) => [tagOf(i), isArea(i.room) ? "" : (D.roomById.get(i.room) || {}).name, cons ? durText(i.dur) : "", nf(i) ? plural(nf(i), "foto", "fotos") : ""].filter(Boolean).join(" · ");
+    const entry = openDialog({
+      cls: "modal narrow", label: titulo,
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("merge", titulo)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b"><div class="form">
+          <div class="field" data-f="jt"><span class="lbl" id="jt-l">${oti("check")}Qual fica?</span>
+            <div class="pick-grid jt" role="radiogroup" aria-labelledby="jt-l">${its.map((i) => `<button type="button" class="pk" role="radio" data-jt="${esc(i.id)}">
+              ${nf(i) ? `<img class="thumb" src="${esc(src(i.photos[0]))}" alt="" decoding="async" width="48" height="48">` : `<span class="thumb">${ic("tag")}</span>`}
+              <span class="jt-t"><b>${esc(i.name)}</b><span>${esc(resumo(i))}</span></span></button>`).join("")}</div></div>
+          <div class="jt-r" data-slot="jt" aria-live="polite"></div>
+        </div></div>
+        <div class="dlg-f"><button type="button" class="btn primary" data-ok>${ic("merge")}Juntar</button></div></div>`,
+    });
+    const dlg = entry.dlg, ok = $("[data-ok]", dlg);
+    const pinta = () => {
+      $$("[data-jt]", dlg).forEach((b) => { const on = b.dataset.jt === fica; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
+      $('[data-f="jt"]', dlg).dataset.valFixo = its.find((i) => i.id === fica).name;
+      const o = p.opcoes[fica], linha = (t, v) => (v ? `<li><span class="vp-n">${t}</span><span class="vp-v">${esc(v)}</span></li>` : "");
+      const linhas = linha(dois ? "Vem do outro" : "Vem dos outros", o.vem) + linha("Quantidade", o.qtd) + linha("Valor total", o.valor ? money(o.valor) : "");
+      $('[data-slot="jt"]', dlg).innerHTML = `${linhas ? `<ul class="vp-lista">${linhas}</ul>` : ""}
+        <p class="help">${o.fora ? `${esc(o.fora)} ` : ""}${dois ? "O outro vai" : "Os outros vão"} para Configurações › Dados › Apagados, por 30 dias.</p>`;
+    };
+    pinta();
+    const go = async () => {
+      if (ok.disabled) return;
+      ok.disabled = true; ok.innerHTML = `<span class="spin"></span>Juntando`;
+      try {
+        const r = await API.post("api/items/juntar", { fica, ids: its.map((i) => i.id) });
+        if (SEL) SEL = new Set(); // feita a mudança, os itens ficam desmarcados (como no Alterar)
+        await loadData();
+        finalizeThen(entry, () => {
+          refreshAll();
+          toast(`Juntados em ${r.item.name}`, { action: "Desfazer", onAction: async () => {
+            try { await API.post("api/items/juntar/desfazer", { codigo: r.codigo }); await loadData(); refreshAll(); } catch (er) { fail(er); }
+          } });
+        });
+      } catch (e) { fail(e); ok.disabled = false; ok.innerHTML = `${ic("merge")}Juntar`; }
+    };
+    dlg.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-jt]");
+      if (b) { fica = b.dataset.jt; pinta(); }
+      else if (e.target.closest("[data-x]")) requestClose(entry);
+      else if (e.target.closest("[data-ok]")) go();
+    });
   }
 
   // 1.139.0: Alterar N bens: o Tipo (Imóvel, Veículo, Outro: a categoria, como no cadastro do bem; um Outro continua com a
@@ -4015,7 +4131,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${nc ? swBtn("rep-cons", "rep-cons", "drop", "Mostrar consumíveis", withCons) : ""}
       ${swBtn("rep-fotos", "rep-photos", "image", "Mostrar fotos", withItems || withCons ? withPhotos : LS.get("reportPhotos", true), semFotos)}
       </div></div>
-      <a class="btn primary rep-pdf" data-act="rep-pdf" href="${esc(reportPdfHref(withPhotos, withItems, withCons))}" download="inventario-${day}.pdf">${ic("download")}Baixar PDF</a>
+      ${/* 1.224.0: com todos os cartões escondidos não há o que baixar */ corpo || !(D.pat.length || nc) ? `<a class="btn primary rep-pdf" data-act="rep-pdf" href="${esc(reportPdfHref(withPhotos, withItems, withCons))}" download="inventario-${day}.pdf">${ic("download")}Baixar PDF</a>` : `<button type="button" class="btn primary rep-pdf" disabled>${ic("download")}Baixar PDF</button>`}
     </div>
     <article class="report">
       <header class="rcab">${APP_ICON}<div><div class="rapp"><span class="wm">Inventar<b>IA</b></span> · inventário da casa</div>
@@ -4038,7 +4154,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   function viewRooms() {
     if (!D.rooms.length) {
-      return `<div class="empty">${emptyMark()}<h2>Nenhum cômodo ainda</h2><p>Sala, cozinha, quarto: os itens ficam dentro deles.</p>
+      return `<div class="empty">${emptyMark()}<h2>Nenhum cômodo ainda</h2><p>Sala, cozinha, quarto: onde ficam os itens.</p>
         <div class="acts"><button type="button" class="btn nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div></div>`;
     }
     const last = D.rooms.length - 1;
@@ -4069,7 +4185,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function viewMenu() {
     const rows = [
       itensOn() && mainTab() !== "itens" && ["#/itens", "package", "Itens", "Os itens da casa, com a busca e os filtros."], // 1.155.0
-      itensOn() && ["#/comodos", "rooms", "Cômodos", "Os cômodos e o que há neles."], // 1.126.0; 1.155.0: sempre no Mais
+      itensOn() && ["#/comodos", "rooms", "Cômodos", "Os cômodos e o que há em cada um."], // 1.126.0; 1.155.0: sempre no Mais
       bensOn() && mainTab() !== "bens" && ["#/bens", "home", "Bens", "Casa, terreno, carro: o que fica fora de casa."],
       consOn() && mainTab() !== "cons" && ["#/consumiveis", "drop", "Consumíveis", "Pasta térmica, creme, pilhas: o que se gasta."],
       consOn() && ["#/amados", "heart", "Gostos", "O que vocês amam e o que odeiam: consumíveis, marcas e produtos."], // 1.178.0; 1.191.0 (o dono: "o nome da aba renomeia para Gostos")
@@ -4282,7 +4398,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       body: hbars(a.grupos.filter((g) => g.n).map((g) => ({ name: g.nome, sub: g.itens.slice(0, 2).map((it) => it.name).join(", ") + (g.n > 2 ? "…" : ""), v: g.n, share: pctTxt(g.n, a.total) })), true)
         + (a.sem ? cap(`${plural(a.sem, "consumível está", "consumíveis estão")} sem duração.`) : "") });
     const g = garantiasData();
-    if (g) out.push({ id: "garantias", icon: "receipt", title: "Garantias vencendo", d: g,
+    if (g) out.push({ id: "garantias", icon: "calendar", title: "Garantias vencendo", d: g,
       body: g.linhas.length ? hbars(g.linhas.slice(0, 10).map(({ it, n, anexo }) => ({ name: it.name, sub: anexo ? anexo.nome : "",
         v: n, vt: dm(diaLocal(it.warranty)), share: n === 0 ? "hoje" : plural(n, "dia", "dias") })), true, GAR_JANELA, true)
         + (g.linhas.length > 10 ? cap(`E mais ${plural(g.linhas.length - 10, "garantia", "garantias")}.`) : "") : "" });
@@ -4410,20 +4526,21 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (base.name === "charts" && cardUsoIAG(u) !== antes) renderView(false);
     }).catch(() => { /* sem os números, sem o cartão */ }).finally(() => { usoGrafPedido = false; usoGrafEm = Date.now(); });
   }
-  const GRAF_CARTOES = [["kpis", "gauge", "Resumo"], ["acaba", "hourglass", "O que acaba e quando"], ["garantias", "receipt", "Garantias vencendo"],
+  const GRAF_CARTOES = [["kpis", "gauge", "Resumo"], ["acaba", "hourglass", "O que acaba e quando"], ["garantias", "calendar", "Garantias vencendo"],
     ["valiosos", "image", "Valiosos sem foto"], ["deprec", "clock", "Valor dos bens daqui a um ano"],
     ["time", "history", "Patrimônio mês a mês"], ["valor", "wallet", "Onde está o valor"],
     ["cotas", "gauge", "Cotas das integrações"], ["uso_ia", "spark", "Uso da IA"]];
   const GRAF_IDS = GRAF_CARTOES.map((x) => x[0]);
   // 1.193.0: os cartões do Agora que mudam de ordem (o alto, com o Procurar e o Resumo, fica em cima); AGORA_VISTOS: os que a
   // tela tem agora, escondidos também (as linhas da janela)
-  // 1.215.0: primeiro os três que pedem ação (AGORA_ACAO)
-  const AGORA_CARTOES = [["cons", "drop", "Consumíveis acabando"], ["notas", "receipt", "Pendentes de lançamento"], ["novas", "spark", "Novidades para ler"], ["comodos", "rooms", "Cômodos"], ["bens", "home", "Bens"], ["recentes", "clock", "Últimos cadastros"]];
+  // 1.215.0: primeiro os três que pedem ação (AGORA_ACAO); 1.224.0, IN-R01: depois deles, as Garantias vencendo (só informam)
+  const AGORA_CARTOES = [["cons", "drop", "Consumíveis acabando"], ["notas", "receipt", "Pendentes de lançamento"], ["novas", "spark", "Novidades para ler"],
+    ["garantias", "calendar", "Garantias vencendo"], ["comodos", "rooms", "Cômodos"], ["bens", "home", "Bens"], ["recentes", "clock", "Últimos cadastros"]];
   const AGORA_IDS = AGORA_CARTOES.map((x) => x[0]);
   let AGORA_VISTOS = [];
   // 1.223.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): os do Relatório: os números, cada gráfico, o
   // Onde está o valor e cada lista (o CARTOES do relatorio.py: o PDF segue a mesma ordem)
-  const REL_CARTOES = [["kpis", "gauge", "Resumo"], ["acaba", "hourglass", "O que acaba e quando"], ["garantias", "receipt", "Garantias vencendo"],
+  const REL_CARTOES = [["kpis", "gauge", "Resumo"], ["acaba", "hourglass", "O que acaba e quando"], ["garantias", "calendar", "Garantias vencendo"],
     ["valiosos", "image", "Valiosos sem foto"], ["deprec", "clock", "Valor dos bens daqui a um ano"], ["valor", "wallet", "Onde está o valor"],
     ["comodos", "rooms", "Itens por cômodo"], ["bens", "home", "Bens"], ["cons", "drop", "Consumíveis"]];
   const REL_IDS = REL_CARTOES.map((x) => x[0]);
@@ -4864,7 +4981,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>
     <section class="panel" id="p-news-clear">
       <h2>${secIc("trash")}Apagar pesquisas</h2>
-      <ul class="opts"><li><div class="ot"><b>${oti("spark")}Novidades</b><span>As que a IA achou e as escolhas dela.</span></div>
+      <ul class="opts"><li><div class="ot"><b>${oti("spark")}Novidades</b><span>As que a IA achou e o que ela escolheu conferir.</span></div>
         ${algumApp() ? `<div class="oa news-tres"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Apagar todas</button>
           <button type="button" class="btn danger" data-act="news-clear" data-so="itens">${ic("trash")}Apagar as dos equipamentos</button><button type="button" class="btn danger" data-act="news-clear" data-so="apps">${ic("trash")}Apagar as dos apps</button></div>`
           : `<div class="oa limpar-um"><button type="button" class="btn danger" data-act="news-clear" data-so="">${ic("trash")}Apagar novidades</button></div>`}</li></ul>
@@ -5829,12 +5946,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     let h = `<ul class="opts"><li><div class="ot"><b id="busca-h">${oti("search")}Usar a busca com fonte</b><span${b.central && !(on && b.ia_saiu) ? "" : ' class="motivo"'}>${!b.central ? esc(b.motivo || "") : on && b.ia_saiu ? esc(b.ia_saiu) : "A ficha de um item com marca e modelo mostra o manual e os recalls."}</span></div>
       <div class="oa">${b.central ? sw : sw.replace("<input ", "<input disabled ")}</div></li>`;
     if (on) {
-      const hora = b.recall_hora || "10:00", horas = NEWS_HORAS.includes(hora) ? NEWS_HORAS : [...NEWS_HORAS, hora].sort();
-      const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? " selected" : ""}>${esc(label)}</option>`;
       h += `<li${every ? ' class="tem-sub"' : ""}><div class="ot"><b id="recall-h">${oti("alert")}Conferir recalls sozinho</b><span>A busca confere os itens com marca e modelo de tempos em tempos.</span></div>
         <div class="oa">${switchHtml("recall-on", !!every, "recall-h")}</div></li>
       ${every ? `<li class="sub"><div class="sub-box aviso-quando">
-          <div class="field"><label for="recall-hora">${oti("clock")}Horário</label><select id="recall-hora" class="select" data-input="recall-hora">${horas.map((x) => opt(x, x, hora)).join("")}</select></div>
+          ${horaHtml("recall-hora", b.recall_hora || "10:00")}
           ${cadaHtml("recall-every")}
           ${cadaHtml("recall-max", `<p class="help" data-slot="recall-mes">${b.recall_mes ? `${plural(b.recall_mes, "busca", "buscas")} este mês.` : "Nenhuma busca este mês."}</p>`)}</div></li>
         <li${aviso ? ' class="tem-sub"' : ""}><div class="ot"><b id="recall-aviso-h">${oti("send")}Avisar no celular</b><span>Quando a busca acha um recall.</span></div>
@@ -5860,10 +5975,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   async function loadPeople() {
     if (newsPeople) return;
     try { newsPeople = (await API.get("api/news/people")).people || []; }
-    catch (e) { naoCarregou(e, "news-quem", "recall-quem"); return; } // 1.216.0: sem resposta não é «Nenhuma pessoa da casa»
-    const n = $('#view [data-slot="news-quem"]'), r = $('#view [data-slot="recall-quem"]');
-    if (n) n.innerHTML = quemRecebe();
-    if (r) r.innerHTML = quemRecebe("recall");
+    catch (e) { naoCarregou(e, "news-quem", "recall-quem", "gar-quem"); return; } // 1.216.0: sem resposta não é «Nenhuma pessoa da casa»
+    for (const [slot, tipo] of [["news-quem", "news"], ["recall-quem", "recall"], ["gar-quem", "garantia"]]) {
+      const el = $(`#view [data-slot="${slot}"]`);
+      if (el) el.innerHTML = quemRecebe(tipo);
+    }
   }
   function toggleRecallPessoa(id) {
     const para = new Set((S.busca && S.busca.recall_para) || []);
@@ -6049,6 +6165,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <p class="lead">Cópia completa, com fotos, em <span class="codepath">share/inventario</span>. Os backups do Home Assistant também incluem o InventarIA.</p>
       <div data-slot="backups"><p class="muted">Carregando backups…</p></div>
       <ul class="opts"><li><div class="ot"><b id="bk-auto-h">${oti("calendar-clock")}Criar backup sozinho</b><span>Um por semana. Ficam os 10 últimos.</span></div><div class="oa">${switchHtml("bk-auto", S.settings.backup_auto !== false, "bk-auto-h")}</div></li></ul>
+    </section>
+    <section class="panel" id="p-apagados">
+      <h2>${secIc("rotate-ccw")}Apagados</h2>
+      <p class="lead">Os itens e os cômodos apagados ficam aqui por 30 dias.</p>
+      <div class="sec-acao"><button type="button" class="btn" data-act="apagados">${ic("rotate-ccw")}Ver apagados</button></div>
     </section>${dono ? `
     <section class="panel" id="p-import">
       <h2>${secIc("upload")}Importar</h2>
@@ -6126,6 +6247,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (n === c.agora()) c.pinta(); else c.salvar(n);
   }
   const NEWS_HORAS = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, "0")}:${k % 2 ? "30" : "00"}`);
+  // o Horário dos avisos: de meia em meia hora; o guardado que não é um deles entra na lista
+  const horaHtml = (id, hora) => `<div class="field"><label for="${id}">${oti("clock")}Horário</label><select id="${id}" class="select" data-input="${id}">${(NEWS_HORAS.includes(hora) ? NEWS_HORAS : [...NEWS_HORAS, hora].sort())
+    .map((x) => `<option value="${esc(x)}"${x === hora ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div>`;
   let newsPeople = null;
   const joinE = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}` : l[0] || "");
   // quem recebe; do jeito antigo (até a 1.42), "todos" marca todas as pessoas com celular
@@ -6136,8 +6260,6 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function moreNewsOptions() {
     if (!aiOn()) return "";
     const on = newsOn(), every = +S.settings.news_every || 0, aviso = !!S.settings.news_aviso;
-    const hora = S.settings.news_hora || "10:00", horas = NEWS_HORAS.includes(hora) ? NEWS_HORAS : [...NEWS_HORAS, hora].sort();
-    const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur) ? " selected" : ""}>${esc(label)}</option>`;
     return `
     <section class="panel" id="p-news-opts">
       <h2>${secIc("spark")}Novidades</h2>
@@ -6146,7 +6268,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${on ? `<li${every ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-auto-h">${oti("clock")}Conferir sozinho</b><span>A IA confere os eletrônicos${algumApp() ? " e os apps" : ""} de tempos em tempos.</span></div>
         <div class="oa">${switchHtml("news-auto", !!every, "news-auto-h")}</div></li>` : ""}
       ${on && every ? `<li class="sub"><div class="sub-box aviso-quando">
-          <div class="field"><label for="news-hora">${oti("clock")}Horário</label><select id="news-hora" class="select" data-input="news-hora">${horas.map((x) => opt(x, x, hora)).join("")}</select></div>
+          ${horaHtml("news-hora", S.settings.news_hora || "10:00")}
           ${cadaHtml("news-every")}</div></li>
         <li${aviso ? ' class="tem-sub"' : ""}><div class="ot"><b id="news-aviso-h">${oti("send")}Avisar no celular</b><span>Quando a IA acha uma novidade.</span></div>
           <div class="oa">${switchHtml("news-aviso", aviso, "news-aviso-h")}</div></li>
@@ -6173,9 +6295,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // 1.186.0: os textos do CorrerIA e do OdisseIA (o Testar no meu celular é igual nos 8 apps)
     return !me ? "Sua conta não está ligada a uma pessoa no Home Assistant (Configurações › Pessoas)." : me.phone ? "" : "Nenhum celular ligado a você no Home Assistant.";
   }
-  // 1.186.0: também o da conferência de recall (tipo "recall": os ajustes dela, recall_para, e o Testar dela)
+  // 1.186.0: também o da conferência de recall (tipo "recall": os ajustes dela, recall_para, e o Testar dela); 1.224.0: e o da
+  // garantia que vence (garantia_para)
+  const avisoPara = (tipo) => (tipo === "recall" ? (S.busca && S.busca.recall_para) || [] : tipo === "garantia" ? S.settings.garantia_para || [] : newsPara());
   function quemRecebe(tipo = "news") {
-    const rc = tipo === "recall", P = newsPeople, para = new Set(rc ? (S.busca && S.busca.recall_para) || [] : newsPara()), lid = rc ? "quem-l-recall" : "quem-l";
+    const P = newsPeople, para = new Set(avisoPara(tipo)), lid = tipo === "news" ? "quem-l" : `quem-l-${tipo}`;
     let h = `<div class="field"><span class="lbl" id="${lid}">${oti("user")}Quem recebe</span>`;
     if (!P) h += `<p class="help">Procurando as pessoas da casa…</p>`;
     else if (!P.length) h += `<p class="help">Nenhuma pessoa da casa no Home Assistant.</p>`;
@@ -6183,12 +6307,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       // 1.210.0: a pessoa com a cor do CronologIA (p.cor, achada pelo nome no servidor): o pontinho no lugar do ícone e, marcada,
       // o fundo clarinho na cor dela, como a categoria; sem cor, o ícone e a cor do app
       const corP = (p) => (ACCENTS.some(([k]) => k === p.cor) ? p.cor : "");
-      h += `<div class="quem" role="group" aria-labelledby="${lid}">${P.map((p) => `<button type="button" class="quem-p${para.has(p.id) ? " on" : ""}${p.phone ? "" : " sem"}${corP(p) ? " pk-acc" : ""}" data-act="${rc ? "recall" : "news"}-pessoa" data-id="${esc(p.id)}" aria-pressed="${para.has(p.id)}"${corP(p) ? ` data-accent="${esc(corP(p))}"` : ""}>${corP(p) ? `<span class="cat-dot" data-accent="${esc(corP(p))}" aria-hidden="true"></span>` : ic("user", "sm")}<b>${esc(p.name)}</b>${p.phone ? "" : "<span>sem celular</span>"}</button>`).join("")}</div>`;
+      h += `<div class="quem" role="group" aria-labelledby="${lid}">${P.map((p) => `<button type="button" class="quem-p${para.has(p.id) ? " on" : ""}${p.phone ? "" : " sem"}${corP(p) ? " pk-acc" : ""}" data-act="${tipo}-pessoa" data-id="${esc(p.id)}" aria-pressed="${para.has(p.id)}"${corP(p) ? ` data-accent="${esc(corP(p))}"` : ""}>${corP(p) ? `<span class="cat-dot" data-accent="${esc(corP(p))}" aria-hidden="true"></span>` : ic("user", "sm")}<b>${esc(p.name)}</b>${p.phone ? "" : "<span>sem celular</span>"}</button>`).join("")}</div>`;
       const sem = P.filter((p) => para.has(p.id) && !p.phone).map((p) => p.name);
       if (sem.length) h += `<p class="help">Sem celular para ${esc(joinE(sem))}: ligue o celular à pessoa no Home Assistant (Configurações › Pessoas).</p>`;
     }
     const why = newsTestWhy();
-    return `${h}</div><button type="button" class="btn block aviso-testar" data-act="${rc ? "recall" : "news"}-notify-test"${why ? " disabled" : ""}>${ic("send")}Testar no meu celular</button>${why ? `<p class="help">${esc(why)}</p>` : ""}`;
+    return `${h}</div><button type="button" class="btn block aviso-testar" data-act="${tipo}-notify-test"${why ? " disabled" : ""}>${ic("send")}Testar no meu celular</button>${why ? `<p class="help">${esc(why)}</p>` : ""}`;
   }
   // Opções › Novidades (1.56.1): logo abaixo de Apps do celular, os apps que o sensor achou, recolhidos em Apps detectados (n),
   // com os celulares que têm o sensor ligado e, de cada app, de quem, quando foi usado e se é acompanhado; sem app, o que fazer
@@ -6325,7 +6449,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // 1.68.0: Apagar um app de Apps detectados (com o que foi achado dele); volta se for usado de novo no celular
   async function removeApp(a) {
-    const ok = await confirmBox({ title: `Apagar ${a.nome}?`, body: a.pc ? "Sai da lista, com as novidades achadas dele." : "Sai da lista. Volta se for usado de novo no celular.", ok: "Apagar", danger: true });
+    const ok = await confirmBox({ title: `Apagar ${a.nome}?`, body: a.pc ? "Sai da lista, com as novidades achadas." : "Sai da lista. Volta se for usado de novo no celular.", ok: "Apagar", danger: true });
     if (!ok) return;
     try {
       poeNews(await API.del(`api/news/app?pacote=${encodeURIComponent(a.pacote)}`));
@@ -6454,7 +6578,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     else if (e.target.classList.contains("uso-ult")) usageOpen = e.target.open;  // 1.186.0: como o S.usoAberto do CorrerIA
     if (e.target.classList.contains("apps-inativos")) appsInatAberto = e.target.open;
   }, true);
-  async function loadNewsTargets() { if (newsOn()) await loadPeople(); }
+  async function loadNewsTargets() { if (newsOn() || garAvisoOn()) await loadPeople(); }
   async function saveNews(patch, msg) {
     try {
       const out = await API.put("api/settings", patch);
@@ -6466,17 +6590,17 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       return true;
     } catch (er) { fail(er); renderView(false); return false; }
   }
-  function toggleNewsPessoa(id) {
-    const para = new Set(newsPara());
+  function toggleNewsPessoa(id, tipo = "news") {
+    const para = new Set(avisoPara(tipo));
     if (para.has(id)) para.delete(id); else para.add(id);
     const p = (newsPeople || []).find((x) => x.id === id);
-    saveNews({ news_para: [...para] }, `${p ? p.name : "A pessoa"} ${para.has(id) ? "recebe" : "não recebe"} o aviso`);
+    saveNews({ [`${tipo}_para`]: [...para] }, `${p ? p.name : "A pessoa"} ${para.has(id) ? "recebe" : "não recebe"} o aviso`);
   }
   function moreOptions() {
     return `${moreNewsOptions()}
     <section class="panel" id="p-tipos">
       <h2>${secIc("package")}Inventário</h2>
-      <ul class="opts">${[["itens-on", "itens-h", "package", "Usar itens da casa", "Os cômodos e o que há neles.", itensOn()],
+      <ul class="opts">${[["itens-on", "itens-h", "package", "Usar itens da casa", "Os cômodos e o que há em cada um.", itensOn()],
         ["bens-on", "bens-h", "home", "Usar bens", "Casa, terreno, carro: o que fica fora de casa.", bensOn()],
         ["cons-on", "cons-h", "drop", "Usar consumíveis", "Pasta térmica, creme, pilhas: o que se gasta.", consOn()]]
         // o único ligado fica preso: pelo menos um tipo
@@ -6490,11 +6614,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       <ul class="opts"><li><div class="ot"><b id="zones-h">${oti("pin")}Usar zonas</b><span>Divide cada cômodo em partes, como Estante ou Rack da TV.</span></div>
         <div class="oa">${switchHtml("zones-on", zonesOn(), "zones-h")}</div></li></ul>
     </section>` : ""}
-    ${itensOn() || bensOn() ? `<section class="panel" id="p-garantia">
-      <h2>${secIc("calendar")}Garantia</h2>
-      <ul class="opts"><li><div class="ot"><b id="gar-h">${oti("calendar")}Controlar garantia</b><span>Cada item ou bem guarda até quando vale a garantia.</span></div>
-        <div class="oa">${switchHtml("gar-on", garOn(), "gar-h")}</div></li></ul>
-    </section>
+    ${itensOn() || bensOn() ? `${garantiaPanel()}
     <section class="panel" id="p-anexos">
       <h2>${secIc("clip")}Anexos</h2>
       <ul class="opts"><li><div class="ot"><b id="anx-h">${oti("clip")}Usar anexos</b><span>Cada item ou bem guarda a nota fiscal, a garantia, o manual ou os documentos, em PDF ou foto.</span></div>
@@ -6502,6 +6622,21 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>` : ""}
     ${nfceIgnorarPanel()}
     ${moreShortcut()}`;
+  }
+  // 1.224.0, IN-R01: embaixo do Controlar garantia, o aviso no celular (desligado de início), com o Horário, o Quem recebe e o
+  // Testar no meu celular dos outros avisos; não depende da IA
+  const garAvisoOn = () => (itensOn() || bensOn()) && garOn() && S.settings.garantia_aviso === true;
+  function garantiaPanel() {
+    const on = garOn(), aviso = garAvisoOn(), hora = S.settings.garantia_hora || "10:00";
+    return `<section class="panel" id="p-garantia">
+      <h2>${secIc("calendar")}Garantia</h2>
+      <ul class="opts"><li><div class="ot"><b id="gar-h">${oti("calendar")}Controlar garantia</b><span>Cada item ou bem guarda até quando vale a garantia.</span></div>
+        <div class="oa">${switchHtml("gar-on", on, "gar-h")}</div></li>
+      ${on ? `<li${aviso ? ' class="tem-sub"' : ""}><div class="ot"><b id="gar-aviso-h">${oti("send")}Avisar a garantia que vence</b><span>Uma mensagem no celular, 30 dias antes.</span></div>
+        <div class="oa">${switchHtml("gar-aviso", aviso, "gar-aviso-h")}</div></li>` : ""}
+      ${aviso ? `<li class="sub"><div class="sub-box aviso-quando">${horaHtml("gar-hora", hora)}
+          <div class="aviso-quem" data-slot="gar-quem">${quemRecebe("garantia")}</div></div></li>` : ""}</ul>
+    </section>`;
   }
   // 1.212.0 (o dono: "Na leitura NFce recurso de deixar fora alguns ncms e tipos por padrão, tipo alface, nunca vou querer
   // controlar… ou pelo NCM ou pelo nome… (talvez nas configurações?)"): a lista do Nunca controlar; ao ler a nota, o que casa
@@ -8553,8 +8688,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
 ${manualOn(it) && (it.brand || it.model) ? `<dt>Marca e modelo</dt><dd data-slot="marca-modelo">${esc([it.brand, it.model].filter(Boolean).join(" · "))}</dd>` : ""}
 ${manualOn(it) && it.manual ? `<dt>Manual</dt><dd data-slot="manual">${linkFora(it.manual.url, it.manual.titulo, "file")}</dd>` : ""}
 ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${esc(it.fipe)} · ${esc(String(it.fipeYear || ""))}</dd>` : ""}
+          ${nomesDeAntes(it).length ? `<dt>Juntado com</dt><dd data-slot="juntado">${esc(nomesDeAntes(it).join(" · "))}</dd>` : ""}
           <dt>Origem</dt><dd>${esc(SOURCES[it.source] || "Cadastro manual")}</dd>
         </dl>
+        ${it.lentTo && room.kind !== "consumiveis" ? `<div class="inews iemp" data-slot="item-emp">${emprestadoHtml(it)}</div>` : ""}
         ${anxOn() && room.kind !== "consumiveis" ? `<div class="inews ianx" data-slot="item-anexos">${anexosHtml(it)}</div>` : ""}
         ${room.kind === "consumiveis" ? `<div class="inews igosto" data-slot="item-gosto">${gostoHtml(it)}</div>` : ""}
         ${room.kind === "consumiveis" ? `<div class="inews iarq" data-slot="item-arq">${arqHtml(it)}</div>` : ""}
@@ -8722,7 +8859,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   }
 
   async function deleteItem(it) {
-    const ok = await confirmBox({ title: "Apagar este item?", body: `<b>${esc(it.name)}</b> sai do inventário. Dá para desfazer logo em seguida.`, ok: "Apagar", danger: true });
+    const ok = await confirmBox({ title: "Apagar este item?", body: `<b>${esc(it.name)}</b> sai do inventário. Dá para trazer de volta por 30 dias, em Configurações › Dados.`, ok: "Apagar", danger: true });
     if (!ok) return;
     try {
       const res = await API.del(`api/items/${encodeURIComponent(it.id)}`);
@@ -8836,6 +8973,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       flag: from.flag || "", photos: [...(from.photos || photos || [])], photoSrc: { ...(from.photoSrc || {}) },
       warranty: garBr(from.warranty), // 1.113.0: a Garantia até, DD/MM/AAAA
       brand: from.brand || "", model: from.model || "", // 1.183.0: a marca e o modelo (o Manual e recall)
+      lentTo: (item && item.lentTo) || "", lentAt: (item && item.lentAt) || "", // 1.224.0: Emprestado (a cópia nasce em casa)
       fipe: from.fipe ? `${from.fipe} ${from.fipeYear || ""}`.trim() : "", // 1.114.0: o código da Tabela FIPE e o ano (um veículo)
       source: item ? item.source || "manual" : dup ? dup.source || "manual" : "manual",
       dirty: !!(dup || (photos && photos.length)), busy: false, uploading: 0, aiBusy: false, hint: "",
@@ -8918,6 +9056,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
               ${F.id ? `<button type="button" class="btn f-man-btn" data-ed="manual">${ic("search")}Buscar manual e recall</button>` : ""}</div>`}
             ${cons || !anxOn() ? "" : `<div class="field dobravel anx-form${(item && (item.anexos || []).length) ? "" : " shut"}" data-lembra="nao" data-f="anexos"><span class="lbl" id="f-anx-l">${oti("clip")}Anexos</span>
               ${F.id ? `<div data-anexos="${esc(F.id)}">${anexosMiolo(D.itemById.get(F.id) || item)}</div>` : `<div data-slot="anx-novos">${anxNovosHtml()}</div>`}</div>`}
+            ${cons || !F.id ? "" : `<div class="field dobravel${F.lentTo ? "" : " shut"}" data-lembra="nao" data-f="lent" data-vazio="Ninguém" id="f-emp-f"><span class="lbl" id="f-emp-l">Emprestado para</span>
+              <input id="f-emp" class="input" name="lentTo" data-sug="f-emp-nomes" maxlength="60" autocomplete="off" aria-labelledby="f-emp-l" value="${esc(F.lentTo)}" placeholder="Ex.: Beto"><datalist id="f-emp-nomes">${(S.lentNames || []).map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+              <div class="field emp-dia" data-emp-dia hidden><span class="lbl" id="f-emp-d">Desde</span>
+                <div><div class="chips grid" role="radiogroup" aria-labelledby="f-emp-d">${[["hoje", "Hoje", "sun"], ["ontem", "Ontem", "history"], ["outra", "Outro", "calendar"]].map(([v, t, i]) => `<label class="chip"${v === "outra" ? " data-emp-outra" : ""}><input type="radio" name="empDia" value="${v}">${ic(i, "sm")}<span${v === "outra" ? " data-emp-l" : ""}>${t}</span></label>`).join("")}</div></div>
+                <div data-emp-cal hidden></div></div></div>`}
             <div class="field dobravel${F.flag ? "" : " shut"}" data-lembra="nao" data-f="flag"><span class="lbl" id="f-flag-l">Observação</span><textarea id="f-flag" class="input grow" rows="1" name="flag" maxlength="200" aria-labelledby="f-flag-l" placeholder="Algo para lembrar sobre este item">${esc(F.flag)}</textarea></div>
             <div class="formerr" data-slot="formerr" hidden></div>
           </div>
@@ -9007,6 +9150,21 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     }
     pintaGar();
     if (garF) $("[data-gar-outra]", garF).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && !garCal.aberto) garCal.abrir(); });
+    // 1.224.0, IN-R04: Emprestado para: com um nome, o Desde embaixo (Hoje, Ontem ou, no Outro, o mês até hoje)
+    const empF = $("#f-emp-f", dlg);
+    const empCal = empF ? calendario($("[data-emp-cal]", empF), { ate: diaMais(0), aoEscolher: (d) => { F.lentAt = d; F.dirty = true; pintaEmp("outra"); } }) : null;
+    function pintaEmp(marcar) {
+      if (!empF) return;
+      const quem = F.lentTo.trim(), at = F.lentAt || diaMais(0), v = marcar || (at === diaMais(0) ? "hoje" : at === diaMais(-1) ? "ontem" : "outra");
+      $("[data-emp-dia]", empF).hidden = !quem;
+      empF.querySelector(`input[name="empDia"][value="${v}"]`).checked = true;
+      $("[data-emp-l]", empF).textContent = v === "outra" ? garBr(at) : "Outro";
+      empCal.valor = at;
+      empF.dataset.valFixo = quem ? `${quem} desde ${semAno(garBr(at))}` : "";
+      valoresCampos(dlg);
+    }
+    pintaEmp();
+    if (empF) $("[data-emp-outra]", empF).addEventListener("click", (e) => { if (e.target.matches("input") && !empCal.aberto) empCal.abrir(); });
     if (!COARSE) cursorNo(form.name);
 
     form.addEventListener("input", (e) => {
@@ -9028,9 +9186,15 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         F.dirty = true; garCal.fechar(); pintaGar(t.value); fieldErr("warranty", "");
         return;
       }
+      if (t.name === "empDia") { // 1.224.0: o Outro só abre o mês; o dia marcado nele é o que fica
+        if (t.value === "outra") return;
+        F.lentAt = diaMais(t.value === "hoje" ? 0 : -1); F.dirty = true; empCal.fechar(); pintaEmp(t.value);
+        return;
+      }
       if (t.name === "fipe") fieldErr("fipe", "");
       F[t.name] = t.value;
       F.dirty = true;
+      if (t.name === "lentTo") pintaEmp();
       if (t.name === "durN" || t.name === "durU") { durConta(); fieldErr("dur", ""); }
       if (t.name === "qty" || t.name === "value") renderUnit();
       if (t.name === "name" && t.value.trim()) fieldErr("name", "");
@@ -9101,6 +9265,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (cons) { F.durOutra = undefined; F.durN = F.durU = undefined; slot("durs").innerHTML = durChips(); slot("dur-outra").innerHTML = durOutra(); iconesCampos(dlg); }
       form.qty.value = F.qty; form.value.value = F.value; form.flag.value = F.flag; if (form.warranty) { form.warranty.value = F.warranty; pintaGar(); }
       if (form.zone) form.zone.value = F.zone;
+      // 1.224.0: e estes, que ficavam com o de antes no Carregar a versão atual e no Adicionar e abrir outro
+      for (const k of ["brand", "model", "fipe", "lentTo"]) if (form[k]) form[k].value = F[k];
+      const usado = $("#f-usado", form); if (usado) usado.innerHTML = usadoBotoes();
+      pintaEmp(); valoresCampos(dlg);
       renderUnit(); fieldErr("name", ""); fieldErr("value", "");
     }
 
@@ -9125,6 +9293,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const body = { name, details: F.details.trim(), room: F.room, zone, cat: F.cat || "outros", qty: F.qty.trim() || "1", value, photos: F.photos, photoSrc: F.photoSrc, flag: F.flag.trim(), source: F.source };
       if (!cons && garOn()) body.warranty = gar; // 1.124.0: desligada, a data gravada fica como está
       if (!cons && buscaOn()) { body.brand = F.brand.trim(); body.model = F.model.trim(); } // 1.183.0: desligada, as gravadas ficam
+      if (!cons && F.id) { body.lentTo = F.lentTo.trim(); body.lentAt = body.lentTo ? F.lentAt || diaMais(0) : ""; } // 1.224.0
       if (bem) {
         const fp = F.cat === "veiculos" ? String(F.fipe || "").trim() : "";
         if (fp && !/\d{6}\s*-?\s*\d(?!\d).*(19[5-9]\d|20\d\d)/.test(fp)) { $("#f-fipe-f", dlg).classList.remove("shut"); fieldErr("fipe", "O código e o ano, como 005340-6 2014."); form.fipe.focus(); return; }
@@ -9138,6 +9307,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           ? await API.put(`api/items/${encodeURIComponent(F.id)}`, { ...body, _base: F.base })
           : await API.post("api/items", body);
         setRev(res.rev); upsertItem(res.item); derive();
+        if (res.item.lentTo) S.lentNames = [res.item.lentTo, ...S.lentNames.filter((n) => norm(n) !== norm(res.item.lentTo))].slice(0, 8);
         LS.set("lastRoom", res.item.room); if (zonesOn()) LS.set("lastZone:" + res.item.room, res.item.zone || "");
         refreshAll();
         if (!F.id && F.anxNovos.length) { // 1.180.0: os anexos do item novo vão depois de ele existir
@@ -9252,7 +9422,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       else if (act === "ai") runAi();
       else if (act === "theirs" && entry.conflict) {
         const c = entry.conflict;
-        Object.assign(F, { base: c.updatedAt, name: c.name, details: c.details || "", room: c.room, zone: c.zone || "", cat: c.cat, qty: qtyClean(c.qty), value: moneyInput(c.value), flag: c.flag || "", warranty: garBr(c.warranty), photos: [...(c.photos || [])], dirty: false });
+        Object.assign(F, { base: c.updatedAt, name: c.name, details: c.details || "", room: c.room, zone: c.zone || "", cat: c.cat, qty: qtyClean(c.qty), value: moneyInput(c.value), flag: c.flag || "", warranty: garBr(c.warranty), photos: [...(c.photos || [])], dirty: false,
+          photoSrc: { ...(c.photoSrc || {}) }, dur: durNum(c.dur) ? String(durNum(c.dur)) : "", usedIn: usadoIds(c), brand: c.brand || "", model: c.model || "", lentTo: c.lentTo || "", lentAt: c.lentAt || "", // 1.224.0: tudo o que o Editar grava
+          fipe: c.fipe ? `${c.fipe} ${c.fipeYear || ""}`.trim() : "" });
         if (form.room) form.room.value = F.room;
         fill(); renderPhotos(); renderZones(); showErr("");
       } else if (act === "mine" && entry.conflict) { F.base = entry.conflict.updatedAt; showErr(""); save(false); }
@@ -9429,6 +9601,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const c = F.cats.find(([k]) => k === q.cat);
       if (c) f.push(c[1]);
       if (F.falta) f.push(...faltasDe(q).map((x) => x[1]));
+      if (F.emp && q.emp) f.push("Emprestados");
       if (f.filter(Boolean).length) sc.filtros = f.filter(Boolean).join(" · ");
     }
     else if (base.name === "data") sc.tab = moreTab(base.tab);
@@ -10537,6 +10710,41 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     });
     await carregar();
   }
+  // 1.224.0 (IN-R42): Ver apagados, como no ResolvIA e no MemorIA: o que saiu nos últimos 30 dias, cada um com o Trazer de volta
+  // (o servidor devolve como era, com as fotos, os anexos, o gosto e as datas)
+  const APAGADO_IC = { vendido: "tag", comodo: "rooms", bens: "home", consumiveis: "drop" };
+  async function openApagados() {
+    const entry = openDialog({
+      cls: "modal narrow", label: "Apagados",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("rotate-ccw", "Apagados")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b" data-slot="apagados"><p class="muted" style="margin:0">Carregando…</p></div></div>`,
+    });
+    const slot = $('[data-slot="apagados"]', entry.dlg);
+    let list = [];
+    const de = (x) => [{ comodo: "Cômodo", vendido: "Vendidos" }[x.tipo] || x.comodo, `${x.junto ? "juntado" : "apagado"} em ${semAno(garBr(x.em))}`].filter(Boolean).join(" · ");
+    const carregar = async () => { try {
+      list = (await API.get("api/apagados")).apagados || [];
+      slot.innerHTML = list.length ? `<ul class="opts bk-lista apagados">${list.map((x, i) => `<li><div class="ot"><b>${oti(APAGADO_IC[x.tipo] || APAGADO_IC[x.area] || "package")}<span>${esc(x.nome)}</span></b><span>${esc(de(x))}</span></div>
+          <div class="oa"><button type="button" class="btn sm" data-volta="${i}" aria-label="Trazer de volta: ${esc(x.nome)}">${ic("rotate-ccw", "sm")}Trazer de volta</button></div></li>`).join("")}</ul>`
+        : `<p class="muted" style="margin:0">Nada apagado nos últimos 30 dias.</p>`;
+    } catch (e) { slot.innerHTML = naoVeio(e, "data-de-novo"); } };
+    entry.dlg.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      const dn = e.target.closest("[data-de-novo]");
+      if (dn) { deNovo(dn); carregar(); return; }
+      const b = e.target.closest("[data-volta]"), x = b && list[+b.dataset.volta];
+      if (!x) return;
+      $$("[data-volta]", slot).forEach((o) => { o.disabled = true; });
+      b.innerHTML = `<span class="spin"></span>Trazendo`;
+      try {
+        const r = await API.post("api/apagados/volta", { id: x.id });
+        await loadData(); refreshAll();
+        toastLigou(`De volta em ${r.onde}`, r.ligou);
+      } catch (er) { fail(er); }
+      await carregar();
+    });
+    await carregar();
+  }
   $("#pick-import").addEventListener("change", (e) => {
     const files = [...e.target.files];
     e.target.value = "";
@@ -10708,7 +10916,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   }
 
   // ------------------------------------------------------------------ eventos globais
-  const SO_COM_DADOS = ["add-menu", "room-new", "cat-new", "venda-escolher", "odiar-nova", "amar-nova", "voice", "chat"]; // 1.216.0: com os dados sem abrir, a frase no lugar da janela
+  const SO_COM_DADOS = ["add-menu", "room-new", "cat-new", "venda-escolher", "odiar-nova", "amar-nova", "voice", "chat", "apagados"]; // 1.216.0: com os dados sem abrir, a frase no lugar da janela
   document.addEventListener("click", async (e) => {
     const a = e.target.closest("a[href^='#']");
     if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey) inAppNavs++;
@@ -10797,10 +11005,6 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-manual-guardar": if (item && !b.closest("dialog.modal")) guardarManual(item, false); break; // na janela dos Manuais, a janela guarda
       case "item-manual-tirar": if (item) guardarManual(item, true); break;
       case "recall-pessoa": toggleRecallPessoa(b.dataset.id); break;
-      case "recall-notify-test":
-        b.disabled = true;
-        API.post("api/recall/notify-test", { who: "eu" }).then(() => toast("Aviso enviado para o seu celular."), fail).finally(() => { b.disabled = !!newsTestWhy(); });
-        break;
       case "item-par": if (item) avaliarItem(item); break;
       case "item-merc": if (item) searchItemMerc(item); break;
       case "item-rec-del": if (item) dismissRec(item); break;
@@ -10846,6 +11050,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "linha-comprei": if (item) compreiHoje(item); break; // 1.223.0
       case "item-arquivar": if (item) arquivarItem(item, true); break;
       case "item-reativar": if (item) arquivarItem(item, false); break;
+      case "item-devolvido": if (item) devolvido(item); break; // 1.224.0
       case "sheet-close": if (sheet) requestClose(sheet); break;
       case "search-filtros": { // 1.80.0: Buscar › Filtros fecha e abre num toque no título (o aparelho lembra), como nos outros apps
         const shut = dobraAlto("busca-filtros");
@@ -10926,6 +11131,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "sel-toggle": { const id = b.dataset.id; if (SEL) { if (SEL.has(id)) SEL.delete(id); else SEL.add(id); selRender(); } break; }
       case "compra-fazer": compraFazer(b); break;
       case "sel-change": if (SEL && SEL.size) selEdit(); break;
+      case "sel-juntar": if (juntaveis().length) openJuntar(juntaveis(), b); break; // 1.224.0
       case "sel-tirar-venda": if (SEL && SEL.size) tirarDaVendaLote([...SEL].map((id) => D.itemById.get(id)).filter((i) => i && i.sale && !isCons(i.room))); break; // 1.174.0
       case "sel-arquivar": if (SEL && SEL.size) arquivarLote([...SEL].map((id) => D.itemById.get(id)).filter((i) => i && isCons(i.room) && !i.archived)); break; // 1.174.0
       case "sel-venda": if (SEL && SEL.size) openVendaPor([...SEL].map((id) => D.itemById.get(id)).filter((i) => i && !isCons(i.room))); break; // 1.129.0
@@ -10957,10 +11163,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "news-cancel": cancelNewsAll(); break;
       case "news-clear": clearNews(b.dataset.so || ""); break;
       case "erase-all": eraseAll(); break;
+      case "apagados": openApagados(); break; // 1.224.0
       case "news-pessoa": toggleNewsPessoa(b.dataset.id); break;
-      case "news-notify-test":
+      case "garantia-pessoa": toggleNewsPessoa(b.dataset.id, "garantia"); break; // 1.224.0
+      case "news-notify-test": case "recall-notify-test": case "garantia-notify-test":
         b.disabled = true;
-        API.post("api/news/notify-test", { who: "eu" }).then(() => toast("Aviso enviado para o seu celular."), fail).finally(() => { b.disabled = !!newsTestWhy(); });
+        API.post(`api/${{ "recall-notify-test": "recall", "garantia-notify-test": "garantias" }[act] || "news"}/notify-test`, { who: "eu" }).then(() => toast("Aviso enviado para o seu celular."), fail).finally(() => { b.disabled = !!newsTestWhy(); });
         break;
       case "nova-ver": abrirNova(b.dataset.id); break; // 1.215.0: Novidades para ler, no Agora
       case "nota-ver": openCupomFiscal({ pend: b.dataset.id }); break; // e as notas Pendentes de lançamento
@@ -11075,6 +11283,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     }
     else if (k === "search-room") updateSearch({ room: t.value });
     else if (k === "search-cat") updateSearch({ cat: t.value });
+    else if (k === "search-emp") updateSearch({ emp: t.value });
     else if (k === "rep-photos") { LS.set("reportPhotos", t.checked); renderView(false); }
     else if (k === "rep-items") { LS.set("reportItems", t.checked); renderView(false); }
     else if (k === "rep-cons") { LS.set("reportCons", t.checked); renderView(false); }
@@ -11124,6 +11333,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const me = (newsPeople || []).find((x) => x.eu), patch = { news_aviso: t.checked };
       if (t.checked && !newsPara().length && me) patch.news_para = [me.id];
       saveNews(patch, t.checked ? "Aviso no celular ligado" : "Aviso no celular desligado");
+    }
+    // 1.224.0: o aviso da garantia que vence, como o das Novidades
+    else if (k === "gar-hora") saveNews({ garantia_hora: t.value }, `Avisar às ${t.value}`);
+    else if (k === "gar-aviso") {
+      if (t.checked) await loadPeople();
+      const me = (newsPeople || []).find((x) => x.eu), patch = { garantia_aviso: t.checked };
+      if (t.checked && !avisoPara("garantia").length && me) patch.garantia_para = [me.id];
+      saveNews(patch, t.checked ? "Aviso da garantia ligado" : "Aviso da garantia desligado");
     }
     else if (k === "ai-on" || k === "zones-on" || k === "sensors-on" || k === "news-on" || k === "bens-on" || k === "itens-on" || k === "cons-on" || k === "consc-on" || k === "correria-on" || k === "deprec-on" || k === "gar-on" || k === "memoria-on" || k === "anx-on" || k === "bk-auto") {
       const key = { "ai-on": "ai", "zones-on": "zones", "news-on": "news", "bens-on": "bens", "itens-on": "itens", "cons-on": "consumiveis", "consc-on": "cons_comodo", "correria-on": "correria", "deprec-on": "deprec", "gar-on": "garantia", "memoria-on": "memoria", "anx-on": "anexos", "bk-auto": "backup_auto" }[k] || "ha_sensors", on = t.checked;
@@ -11247,6 +11464,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       return;
     }
     const m = /^\/comodo\/(.+)$/.exec(p);
+    if (p === "/agora") { nav("#/"); return; } // 1.224.0: o aviso de mais de uma garantia
     // 1.138.1: com os consumíveis desligados, o link deles fica onde estava (desde a 1.128.0 caía na rota geral e abria o Mais)
     if (p === "/consumiveis") { if (consOn()) nav("#/consumiveis"); }
     else if (m) {
@@ -11530,12 +11748,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     let CASA = { ean: new Map(), nome: new Map() };
     const verCasa = () => {
       CASA = { ean: new Map(), nome: new Map() };
-      for (const x of S.items) {
-        if (!isCons(x.room) || x.archived) continue;
-        for (const [, e] of String(x.details || "").matchAll(/\bEAN (\d{8,14})\b/g)) if (!CASA.ean.has(semZero(e))) CASA.ean.set(semZero(e), x);
-        const n = norm(x.name).trim();
+      const uso = S.items.filter((x) => isCons(x.room) && !x.archived);
+      const por = (x, nome, eans) => {
+        for (const e of eans) if (!CASA.ean.has(semZero(e))) CASA.ean.set(semZero(e), x);
+        const n = norm(nome).trim();
         if (n && !CASA.nome.has(n)) CASA.nome.set(n, x);
-      }
+      };
+      for (const x of uso) por(x, x.name, [...String(x.details || "").matchAll(/\bEAN (\d{8,14})\b/g)].map((m) => m[1]));
+      for (const x of uso) for (const y of x.joined || []) por(x, y.name, y.ean || []); // 1.224.0: quem o Juntar pôs nele, depois de quem tem o nome
     };
     const naCasa = (it) => (it.ean && CASA.ean.get(semZero(it.ean))) || CASA.nome.get(norm(it.nome).trim()) || null;
     const temDe = (it) => (it.destino === "consumivel" && consOn() && !it.ignorado && naCasa(it)) || null;

@@ -145,7 +145,7 @@ async def body(r, p):
         const r2 = d.querySelector('input[name="bv-pct"][value="10"]'); r2.checked = true; r2.dispatchEvent(new Event('change', { bubbles: true }));
         await clica('[data-ok]', 600); await acao(400); res.push(window.__H.filter((h) => h.includes('bulk')).length);
         T.SEL = null; return res"""),
-         ["O item não tem valor para calcular o preço.", "Nenhum deles tem valor para calcular o preço.", True, True, True, "true", True, True, False, "",
+         ["O item não tem valor para calcular o preço.", "Nenhum tem valor para calcular o preço.", True, True, True, "true", True, True, False, "",
           "Não alterou", "1 item alterado", True, "Não desfez o lote", 2],
          "o Alterar das vendas: sem valor, o Manter, o Outro, o atalho, o erro, o Aplicar e o Desfazer")
 

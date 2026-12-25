@@ -1,5 +1,20 @@
 # Mudanças
 
+## 1.224.0
+
+- **Garantias vencendo**: no Agora, 30 dias antes, o nome do item e até quando vale a garantia. Um toque abre a ficha.
+- **Avisar a garantia que vence**: um aviso no celular 30 dias antes, com todas as do dia numa mensagem só. Ligue em **Mais › Configurações › Opções › Garantia**.
+- **Apagados**: em **Mais › Configurações › Dados**, o que saiu nos últimos 30 dias, com o **Trazer de volta**. As fotos, os anexos e o gosto voltam junto.
+- **Juntar**: para o que foi cadastrado duas vezes. Em **Selecionar**, marque os iguais, toque em **Juntar** e escolha qual fica, com as fotos, os anexos e as informações dos outros. O **Desfazer** devolve tudo.
+- **Emprestado para**: em **Editar item**, diga com quem está e desde quando. A linha ganha a etiqueta «com Beto», e a ficha, o **Devolvido**. No **Filtros** da tela **Itens**, o **Emprestados** mostra só esses.
+- **Nota fiscal**: no celular, o campo do que você nunca vai controlar ocupa a largura toda, com o **Adicionar** embaixo.
+- **Mover**: ao levar um item para os Consumíveis, ou de volta, o **Desfazer** devolve também o valor, a quantidade e a duração.
+- **Editar item**: quando alguém muda o item ao mesmo tempo, **Carregar a versão atual** traz todos os campos.
+- **Adicionar e abrir outro**: o próximo começa sem a marca e o modelo do anterior.
+- **Carrinho**: só aparece quando o EconomIA aceita as compras do InventarIA.
+- **Relatório**: com todos os cartões escondidos, o **Baixar PDF** fica desligado.
+- **Pôr à venda** e **Alterar** vários: no tema escuro, os preços da lista aparecem separados por uma linha.
+
 ## 1.223.0
 
 - **Consumíveis acabando**: no Agora, cada linha tem os botões da tela **Consumíveis**: a duração, o **Comprei hoje**, o **Substituir**, o carrinho, o coração e o lápis.

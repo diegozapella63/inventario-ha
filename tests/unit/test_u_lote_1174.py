@@ -90,8 +90,12 @@ class Tela(UnitBase):
         cls.js, cls.css = ler("app.js"), ler("style.css")
 
     def test_os_botoes_do_selecionar(self):
-        self.assertIn('<div class="selbar dois"><button type="button" class="btn" data-act="sel-tirar-venda"', self.js, "Vendas: o Tirar da venda ao lado do Alterar")
-        self.assertIn('<div class="selbar dois"><button type="button" class="btn" data-act="sel-arquivar"', self.js, "Consumíveis: o Arquivar ao lado do Alterar")
+        # 1.224.0: a barra é uma só (selBarra): o botão da tela, o Juntar, quando dá, e o Alterar
+        self.assertIn('selBarra(ns, plural(ns, "item", "itens"), "sel-tirar-venda", "close", "Tirar da venda")', self.js, "Vendas: o Tirar da venda ao lado do Alterar")
+        self.assertIn('selBarra(n, plural(n, "consumível", "consumíveis"), "sel-arquivar", "archive", "Arquivar")', self.js, "Consumíveis: o Arquivar ao lado do Alterar")
+        barra = self.js[self.js.index("function selBarra("):][:900]
+        self.assertLess(barra.index('data-act="${act}"'), barra.index('data-act="sel-juntar"'))
+        self.assertLess(barra.index('data-act="sel-juntar"'), barra.index('class="btn primary" data-act="sel-change"'))
         self.assertIn('case "sel-tirar-venda": if (SEL && SEL.size) tirarDaVendaLote(', self.js)
         self.assertIn('case "sel-arquivar": if (SEL && SEL.size) arquivarLote(', self.js)
         lote = self.js[self.js.index("async function emLote("):][:1500]
