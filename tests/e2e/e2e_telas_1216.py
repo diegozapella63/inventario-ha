@@ -292,9 +292,13 @@ async def grupos(r, b):
         for tela, raiz in (("#/itens", "#results"), ("#/c/sala", "#zones"), ("#/bens", ".mscreen"), ("#/vendas", ".mscreen.vendas"), ("#/", "#view")):
             await r.open(pg, tela, f"{raiz} .ilist > li")
             r.eq(await pg.evaluate(ENCONTRA, raiz), [], f"[{tam} {tema}] {tela}: nenhum texto por cima de outro")
-            ns = await pg.evaluate("(raiz) => [...document.querySelectorAll(raiz + ' .ilist > li .nm')].filter((n) => n.getClientRects().length).map((n) => Math.round(n.getBoundingClientRect().width))", raiz)
+            LARGURAS = "(sel) => [...document.querySelectorAll(sel + ' .nm')].filter((n) => n.getClientRects().length).map((n) => Math.round(n.getBoundingClientRect().width))"
+            ns = await pg.evaluate(LARGURAS, f"{raiz} .ilist > li:not(.dur-li)")
             # o menor é o do apartamento de sete dígitos no Agora a 360 px (145 px no Windows, 139 no Linux, com a letra mais larga)
             r.check(min(ns) >= 130, f"[{tam} {tema}] {tela}: o nome com lugar ({min(ns)} px no menor)")
+            # 1.223.0: o Consumíveis acabando do Agora tem a linha da tela Consumíveis, com a data à direita do nome (a 320 px, 135 px no Windows, 127 no Linux)
+            ns = await pg.evaluate(LARGURAS, f"{raiz} .ilist > li.dur-li")
+            r.check((min(ns) >= 120) if tela == "#/" else not ns, f"[{tam} {tema}] {tela}: o nome do consumível com lugar ({ns})")
             r.check(await pg.evaluate(OVERFLOW), f"[{tam} {tema}] {tela}: nada passa da largura")
         await r.shot(pg, f"linhas-{tam}")
         await r.open(pg, "#/vendas", ".mscreen.vendas .irow")
