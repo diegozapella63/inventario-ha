@@ -650,6 +650,8 @@ function recusar(campo, win = window) {
   // 1.215.0 (o dono, com o Pular feriados do CronologIA: "deve ser retraivel, colocar em um retraivel Opções no final da tela"): as
   // chaves de uma janela que não são de um campo ficam no campo Opções, o último antes dos botões do pé; fechado, o nome das ligadas
   const campoOpcoes = (...chaves) => { const l = chaves.filter(Boolean); return l.length ? `<div class="field dobravel" data-f="opcoes" data-vazio="Nenhuma"><span class="lbl">Opções</span>${l.join("")}</div>` : ""; };
+  // 1.228.0: o círculo de marcar na ponta esquerda de uma linha (a sugestão do anexo e a lista de compras da nota)
+  const circulo = (attrs) => `<span class="nfce-ck"><input type="checkbox" class="fcheck nfce-chk" ${attrs}><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span>`;
   function iconesCampos(root) {
     for (const l of root.querySelectorAll(".field > label:not(.sr):not(.switch):not(.chip), .field > .lbl")) {
       if (l.querySelector("svg, input") || !l.textContent.trim()) continue; // 1.215.0: uma chave dentro do campo não é o título dele
@@ -2489,7 +2491,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       slot.classList.remove("muted");
       slot.outerHTML = ks.length
         ? `<div data-slot="anx-ler"><p class="help">Marque o que a IA acertou e toque em Usar os marcados.</p>
-          <ul class="nlist anx-sug">${ks.map(([k, t]) => `<li><label class="nrow"><span class="nfce-ck"><input type="checkbox" class="fcheck nfce-chk" value="${k}" checked><span class="pk" aria-hidden="true">${ic("check", "sm")}</span></span>
+          <ul class="nlist anx-sug">${ks.map(([k, t]) => `<li><label class="nrow">${circulo(`value="${k}" checked`)}
             <span class="anx-sug-t"><b>${t}</b><span>${esc(mostra(k, sug[k]))}</span><small>${esc(atual(k))}</small></span></label></li>`).join("")}</ul></div>`
         : `<p class="muted" data-slot="anx-ler">A IA não achou a data da compra, o valor, a loja nem a garantia neste arquivo.</p>`;
       okB.disabled = !ks.length;
@@ -12402,6 +12404,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       ger: { ativo: false, descricao: "", valor: "", conta: "", categoria: "", cartao: false, parcelas: 1 },
       iaOn: aiOn(), comodos: D.rooms.map((r) => ({ id: r.id, name: r.name })),
       nota: null, itens: [], room: opts.room || (D.rooms[0] ? D.rooms[0].id : ""),
+      listaOn: false, lista: null, // 1.228.0: a lista de compras do EconomIA e esta nota
       resultado: null, qrAtivo: false, qrStream: null, qrTimer: null,
       chromeTimer: null, chromeObs: null, pendenteUrl: "", chromeAberto: false,
     };
@@ -12417,7 +12420,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     };
     const voltarInicio = () => {
       pararQr(); pararChrome();
-      st.passo = "inicio"; st.erro = ""; st.info = ""; st.ocupado = ""; st.soGasto = false;
+      st.passo = "inicio"; st.erro = ""; st.info = ""; st.ocupado = ""; st.soGasto = false; st.lista = null;
       pintar();
     };
     const voltarPasso = () => {
@@ -12484,7 +12487,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           if (st.nota) iniciarGerForm();
         }
         poeNotas(d.pendentes, desde);
-        st.iaOn = !!d.ia_on;
+        st.iaOn = !!d.ia_on; st.listaOn = !!d.lista_on;
         if (Array.isArray(d.comodos) && d.comodos.length) {
           st.comodos = d.comodos;
           if (!st.room || !st.comodos.some((c) => c.id === st.room)) st.room = st.comodos[0].id;
@@ -12763,7 +12766,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       try {
         const r = await API.post("api/nfce/gasto", { chave: st.nota.chave || st.chave, gerencia: gastoCorpo(valor) });
         poeNotas(r.pendentes);
-        if (r.gerencia_ok) { st.resultado = r; st.passo = "feito"; toast("Gasto lançado no GerencIA"); }
+        if (r.gerencia_ok) { st.resultado = r; st.passo = "feito"; toast("Gasto lançado no GerencIA"); verLista(); }
         else st.erro = r.gerencia_duvida ? r.gerencia_erro : `O gasto não entrou. ${r.gerencia_erro}`;
       } catch (e) { st.erro = e.message || "Não consegui lançar o gasto."; }
       st.ocupado = "";
@@ -12814,8 +12817,71 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         if (r.renovados) msg.push(`Renovados: ${novos.length ? r.renovados : plural(r.renovados, "consumível", "consumíveis")}`);
         if (r.gerencia_ok) msg.push("Gasto no GerencIA");
         toast(msg.join(". "));
+        verLista();
       } catch (e) { st.ocupado = ""; st.erro = e.message || "Não consegui adicionar os itens."; }
       pintar();
+    };
+
+    /* 1.228.0 (a ideia aprovada EC-N01, A nota fiscal marca a lista e o preço pago): depois do Adicionar, o EconomIA diz quais itens
+       da lista de compras estão na nota. Os certos vêm marcados; os que podem ser, a pessoa escolhe. O Marcar como comprados anota
+       lá a compra, o preço, a loja e o dia; o Desfazer volta. Todos os itens da nota contam, também os que não entraram aqui. */
+    const pedirLista = async (acao, corpo, fase) => {
+      const L = st.lista = { ...(st.lista || {}), fase, erro: "" }, n = st.nota;
+      pintar();
+      try {
+        const r = await API.post("api/nfce/lista", { acao, data: n.data || "", ...corpo });
+        if (st.lista !== L) return null;  // já é outra nota
+        return r;
+      } catch (e) {
+        if (st.lista === L) { L.fase = L.certos ? "ver" : "falhou"; L.erro = e.message || "O EconomIA não respondeu."; pintar(); }
+        return null;
+      }
+    };
+    const verLista = async () => {
+      if (!st.listaOn) return;
+      st.lista = null;
+      const r = await pedirLista("ver", { itens: st.itens.map((i) => ({ nome: i.nome, nome_original: i.nome_original, un: i.un })) }, "vendo");
+      if (!r) return;
+      Object.assign(st.lista, { fase: "ver", certos: r.certos.map((x) => ({ ...x, on: true })), duvidas: r.duvidas.map((x) => ({ ...x, sel: "" })) });
+      pintar();
+    };
+    const listaMarcados = () => (st.lista.certos || []).filter((x) => x.on).flatMap((x) => x.linhas.map((l) => [x.produto, l]))
+      .concat((st.lista.duvidas || []).filter((x) => x.sel).map((x) => [x.sel, x.linha]));
+    const marcarLista = async () => {
+      const r = await pedirLista("comprei", { loja: st.nota.emitente || "", total: st.nota.total,
+        itens: listaMarcados().map(([produto, l]) => ({ produto, valor: st.itens[l].valor, qtd: st.itens[l].qtd })) }, "pondo");
+      if (!r) return;
+      Object.assign(st.lista, { fase: "feito", id: r.id, n: r.marcados });
+      listaDe = ""; conferirLista();
+      pintar();
+    };
+    const desfazerLista = async () => {
+      const L = st.lista, r = await pedirLista("desfazer", { id: L.id }, "pondo");
+      if (!r) return;
+      st.lista.fase = "ver";
+      listaDe = ""; conferirLista();
+      pintar();
+    };
+    const listaH = () => {
+      const L = st.lista;
+      if (!L) return "";
+      if (L.fase === "vendo") return `<p class="nfce-busy"><span class="spin"></span>Vendo a lista de compras…</p>`;
+      if (L.fase === "falhou") return `<div class="nfce-alert erro">${ic("alert", "sm")}<span>Não consegui ver a lista de compras. ${esc(L.erro)}</span></div>
+        <button type="button" class="btn nfce-lista-bt" data-nfce="lista-ver">${ic("refresh", "sm")}Tentar de novo</button>`;
+      const erro = L.erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>${esc(L.erro)}</span></div>` : "";
+      if (L.fase === "feito") return `${erro}<div class="nfce-alert ok">${ic("cart", "sm")}<span>Comprado na lista do EconomIA: <b>${plural(L.n, "item", "itens")}</b>.</span></div>
+        <button type="button" class="btn nfce-lista-bt" data-nfce="lista-desfazer">${ic("history", "sm")}Desfazer</button>`;
+      const nc = L.certos.length, nd = L.duvidas.length, sel = new Set(listaMarcados().map(([p]) => p)).size, off = L.fase === "pondo";
+      if (!nc && !nd) return "";
+      const linha = (l) => { const i = st.itens[l]; return [i.nome, `${String(i.qtd).replace(".", ",")} ${i.un}`, i.valor ? money(i.valor) : ""].filter(Boolean).map(esc).join(" · "); };
+      return `${erro}
+        ${nc ? `<div class="field"><span class="lbl">${oti("cart")}${nc === 1 ? "1 item da lista está na nota" : `${nc} itens da lista estão na nota`}</span>
+          <ul class="nlist anx-sug nfce-na-lista">${L.certos.map((x, k) => `<li><label class="nrow">${circulo(`data-nfce-lista="${k}"${x.on ? " checked" : ""}${off ? " disabled" : ""}`)}
+            <span class="anx-sug-t"><span>${esc(x.produto)}</span>${x.linhas.map((l) => `<small>${linha(l)}</small>`).join("")}</span></label></li>`).join("")}</ul></div>` : ""}
+        ${nd ? `<div class="field"><span class="lbl">${oti("checks")}${nd === 1 ? "Qual item da lista é este?" : "Quais itens da lista são estes?"}</span>
+          <ul class="nfce-quais">${L.duvidas.map((x, k) => `<li><span class="nfce-qual">${linha(x.linha)}</span>
+            <div class="pick-grid" role="group" aria-label="${esc(`Item da lista: ${st.itens[x.linha].nome}`)}">${x.opcoes.map((o) => `<button type="button" class="pk${x.sel === o ? " on" : ""}" data-nfce="lista-qual" data-v="${k}" data-d="${esc(o)}" aria-pressed="${x.sel === o}"${off ? " disabled" : ""}>${ic("cart", "sm")}<span>${esc(o)}</span></button>`).join("")}</div></li>`).join("")}</ul></div>` : ""}
+        <button type="button" class="btn nfce-lista-bt" data-nfce="lista-comprei"${!sel || off ? " disabled" : ""}>${ic("cart", "sm")}${sel === 1 ? "Marcar como comprado" : "Marcar como comprados"}</button>`;
     };
 
     // 1.214.0: a rolagem da janela fica onde estava, com o elemento do seletor no mesmo lugar da tela
@@ -13154,7 +13220,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         corpo.innerHTML = `${partes.length || ren ? `<div class="nfce-alert ok">${ic("check", "sm")}<span>${partes.length ? `Adicionados no InventarIA: <b>${esc(partes.join(" e "))}</b>.` : ""}${ren ? ` Renovados: <b>${ren}</b>.` : ""}</span></div>` : ""}
           ${r.gerencia_ok ? `<div class="nfce-alert ok">${ic("wallet", "sm")}<span>Gasto lançado no GerencIA: <b>${esc(r.gerencia_resumo || "Lançado")}</b>.</span></div>` : ""}
           ${r.gerencia_erro ? `<div class="nfce-alert erro">${ic("alert", "sm")}<span>${r.gerencia_duvida ? "Os itens entraram." : "Os itens entraram, mas o gasto não."} ${esc(r.gerencia_erro)}${
-            notasLancar().some((p) => p.falta_gasto && p.chave === st.nota.chave) ? " A nota continua em Pendentes de lançamento." : ""}</span></div>` : ""}`;
+            notasLancar().some((p) => p.falta_gasto && p.chave === st.nota.chave) ? " A nota continua em Pendentes de lançamento." : ""}</span></div>` : ""}
+          ${listaH()}`;
         pe.innerHTML = `<button type="button" class="btn" data-nfce="voltar">${ic("receipt", "sm")}Ler outra nota</button>
             <button type="button" class="btn primary" data-nfce="fechar">${ic("check", "sm")}Concluir</button>`;
       }
@@ -13180,6 +13247,15 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (a === "identificar") { completarNomes(); return; }
       if (a === "ir-fin") { prosseguirFinanceiro(); return; }
       if (a === "salvar") { salvar(); return; }
+      if (a === "lista-ver") { verLista(); return; }
+      if (a === "lista-comprei") { marcarLista(); return; }
+      if (a === "lista-desfazer") { desfazerLista(); return; }
+      if (a === "lista-qual") {  // o botão que põe também tira
+        const x = st.lista.duvidas[Number(b.dataset.v)];
+        x.sel = x.sel === b.dataset.d ? "" : b.dataset.d;
+        pintarParado(`[data-nfce="lista-qual"][data-v="${b.dataset.v}"]`);
+        return;
+      }
       if (a === "voltar-passo") { voltarPasso(); return; }
       if (a === "voltar") { voltarInicio(); return; }
       // 1.214.0 (o dono: "quando vai clicando nos botões de consumivel ou item o scroll vai se mexendo sozinho"): o que foi
@@ -13265,6 +13341,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (e.target.id !== "nfce-url") st.mexeu = true;
       if (e.target.id === "nfce-ger-on") { st.ger.ativo = e.target.checked; pintar(); return; }
       if (e.target.dataset.nfceChk != null) { const it = st.itens[Number(e.target.dataset.nfceChk)]; if (it) { it.ok = e.target.checked; pintar(); } }
+      if (e.target.dataset.nfceLista != null) { const x = st.lista && st.lista.certos[Number(e.target.dataset.nfceLista)]; if (x) { x.on = e.target.checked; pintar(); } }
       if (e.target.dataset.nfceRenovar != null) { const i = Number(e.target.dataset.nfceRenovar), it = st.itens[i]; if (it) { it.renovar = e.target.checked; conferirTem(i); } }
       if (e.target.dataset.nfceDurn != null) {  // 1.215.0: fora da faixa, diz qual é
         const it = st.itens[Number(e.target.dataset.nfceDurn)];

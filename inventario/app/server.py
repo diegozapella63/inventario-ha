@@ -112,6 +112,7 @@ CHROME_CORRERIA_ARQ = os.environ.get("INV_CHROME_CORRERIA") or os.path.join(os.p
 EAN_CACHE_FILE = os.path.join(DATA_DIR, "ean_cache.json")
 NFCE_CACHE_FILE = os.path.join(DATA_DIR, "nfce_cache.json")
 _NFCE_CACHE_LOCK = threading.Lock()
+NOTA_PRAZO = 20  # 1.228.0: o EconomIA compara cada linha da nota com a lista inteira
 _NFCE_SALVANDO = threading.Lock()  # 1.226.2: uma nota de cada vez (r_nfce_salvar)
 MEDIA_ROOT = os.environ.get("INV_MEDIA", "/media")
 PORT = int(os.environ.get("INV_PORT", "8099"))
@@ -3943,6 +3944,11 @@ def economia_info() -> dict | None:
 
 def economia_on() -> bool:
     return STORE.settings.get("consumiveis") is True and economia_info() is not None
+
+
+def economia_nota_on() -> bool:
+    """1.228.0: o EconomIA (1.158.0 ou mais novo) recebe a nota fiscal para marcar a lista de compras (r_nfce_lista)."""
+    return economia_on() and (economia_info() or {}).get("nota") is True
 
 
 # 1.179.5 (o dono: «Revisar se as configurações de cada app ativam e desativam tudo relacionado a ela em todos os apps»;
@@ -13115,6 +13121,7 @@ def r_nfce_estado(h, query):
         "itens_on": itens_enabled(),
         "cons_on": consumiveis_enabled(),
         "ia_on": ai_enabled(),
+        "lista_on": economia_nota_on(),  # 1.228.0: depois do Adicionar, os itens da lista de compras que estão na nota
         "comodos": comodos,
     })
 
@@ -13561,6 +13568,39 @@ def r_nfce_gasto(h, query):
     h.send_json({"ok": True, "pendentes": _nfce_pendentes(), **r})
 
 
+def r_nfce_lista(h, query):
+    """1.228.0 (a ideia aprovada EC-N01; o dono: "EconomIA / tá liberado as ideias, pode fazer"): a lista de compras do EconomIA e a nota
+    lida aqui. acao ver: {certos: [{produto, linhas}], duvidas: [{linha, opcoes}]}, só lê; comprei: marca lá, com o preço, a loja e o dia
+    da nota, e devolve o id do Desfazer; desfazer: volta. Vão só o nome, a quantidade e o valor de cada linha, a loja, o dia e o total."""
+    body = h.read_body() or {}
+    acao, itens = body.get("acao"), [x for x in (body.get("itens") if isinstance(body.get("itens"), list) else []) if isinstance(x, dict)][:200]
+    texto = lambda v, n: " ".join(str(v or "").split())[:n]  # noqa: E731
+    if acao not in ("ver", "comprei", "desfazer"):
+        raise ApiError(400, "acao vale ver, comprei ou desfazer.")
+    if not economia_nota_on():
+        raise ApiError(409, ECONOMIA_NAO_COMPARTILHA)
+    dia = anexo_dia(str(body.get("data") or "").strip()[:10])
+    if acao == "ver":
+        r = economia_pedir("POST", body={"acao": "nota_ver", "data": dia, "itens": [
+            {"nome": texto(x.get("nome"), 200), "original": texto(x.get("nome_original"), 200), "un": texto(x.get("un"), 10)} for x in itens]}, prazo=NOTA_PRAZO)
+        lista = lambda v: v if isinstance(v, list) else []  # noqa: E731
+        linha = lambda n: isinstance(n, int) and not isinstance(n, bool) and 0 <= n < len(itens)  # noqa: E731
+        certos = [{"produto": texto(x.get("produto"), 120), "linhas": [n for n in lista(x.get("linhas")) if linha(n)]} for x in lista(r.get("certos")) if isinstance(x, dict)]
+        duvidas = [{"linha": x["linha"], "opcoes": [texto(o, 120) for o in lista(x.get("opcoes"))[:4] if texto(o, 120)]}
+                   for x in lista(r.get("duvidas")) if isinstance(x, dict) and linha(x.get("linha"))]
+        h.send_json({"certos": [x for x in certos if x["produto"] and x["linhas"]], "duvidas": [x for x in duvidas if x["opcoes"]]})
+        return
+    if acao == "comprei":
+        r = economia_pedir("POST", body={"acao": "nota_comprei", "data": dia, "loja": texto(body.get("loja"), 80), "total": body.get("total"),
+                                         "itens": [{"produto": texto(x.get("produto"), 120), "valor": x.get("valor"), "qtd": x.get("qtd")} for x in itens]}, prazo=NOTA_PRAZO)
+    else:
+        r = economia_pedir("POST", body={"acao": "nota_desfazer", "id": texto(body.get("id"), 40)}, prazo=NOTA_PRAZO)
+    with _LISTA_LOCK:
+        _lista.clear()  # o carrinho dos consumíveis pergunta de novo
+    marcados = r.get("marcados") if isinstance(r.get("marcados"), list) else []
+    h.send_json({"ok": True, "marcados": len(marcados), "id": texto(r.get("id"), 40)})
+
+
 def r_nfce_salvar(h, query):
     """Cadastra os itens conferidos do cupom fiscal direto no InventarIA (Consumíveis e/ou Cômodo escolhido)."""
     body = h.read_body() or {}
@@ -13709,6 +13749,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/nfce/ler", r_nfce_ler),
     ("POST", r"/api/nfce/identificar", r_nfce_identificar),
     ("POST", r"/api/nfce/salvar", r_nfce_salvar),
+    ("POST", r"/api/nfce/lista", r_nfce_lista),  # 1.228.0
     ("POST", r"/api/nfce/gasto", r_nfce_gasto),  # 1.215.0
     ("GET", r"/api/nfce/foto", r_nfce_foto),
     ("POST", r"/api/nfce/dispensar", r_nfce_dispensar),

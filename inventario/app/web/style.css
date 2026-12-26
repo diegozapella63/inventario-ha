@@ -3173,6 +3173,18 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .nfce-qr-box { display: grid; gap: 10px; justify-items: center; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface-2); }
 .nfce-qr-box video { width: min(360px, 100%); aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r); background: #000; }
 .nfce-qr-box > .btn { width: 100%; justify-content: center; }
+/* 1.228.0: os itens da lista de compras que estão na nota, depois do Adicionar */
+.nfce-lista-bt { width: 100%; justify-content: center; }
+.nfce-na-lista { border-top: 0; }
+.nfce-na-lista .anx-sug-t > span { font-size: 15px; }
+.nfce-na-lista .anx-sug-t > small { overflow-wrap: anywhere; }
+.nfce-quais { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.nfce-quais > li { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.nfce-qual { font-size: 15px; overflow-wrap: anywhere; }
+@media (min-width: 1000px) {
+  .nfce-na-lista .nrow { border-bottom: 0; }
+  .nfce-na-lista:has(> li + li), .nfce-quais:has(> li + li) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
+}
 .nfce-chrome-topo { display: grid; gap: 10px; }
 .nfce-chave-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .nfce-chave { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; background: var(--surface-2); color: var(--ink-2); }

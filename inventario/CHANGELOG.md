@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.228.0
+
+- **A nota fiscal marca a lista de compras**: depois do **Adicionar**, a janela mostra os itens da lista do EconomIA que estão na nota. Confira e toque em **Marcar como comprados**: o EconomIA guarda o preço, a loja e o dia, e a Reposição recomeça.
+- Quando o nome da nota deixa dúvida, a janela mostra os itens da lista que podem ser, e você escolhe. O **Desfazer** volta tudo.
+- Precisa do EconomIA 1.158.0 ou mais novo, com **Consumíveis do InventarIA** ligado em **Mais › Configurações › Opções › Reposição**, lá.
+
 ## 1.227.0
 
 - **Aparelhos do Home Assistant**: em **Mais › Configurações › Integrações**, ligue **Usar aparelhos do Home Assistant** e toque em **Escolher aparelhos**. Marque os que quer trazer: cada um vira um item, com a marca, o modelo e o cômodo. Nada entra sozinho.
