@@ -2033,11 +2033,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // -- 1.225.0, IN-R44: Conferir um cômodo (#/c/<id>/conferir): em cada item, Está aqui ou Não achei, e o mesmo toque tira. A marca
   // pinta na hora e vai para o servidor (o conferencia.py, em room.conf), para parar aqui e continuar noutro aparelho. Terminada,
   // ficam o dia e, para cada um que não achou, o que fazer com o item.
-  // CONF, por cômodo: marcas (as que faltam mandar), indo (as que estão indo; um pedido por vez) e nova (o Conferir de novo)
+  // CONF, por cômodo: marcas (as que faltam mandar), indo (as que estão indo; um pedido por vez) e nova (o Conferir de novo: o fim da
+  // conferência que estava na tela; se outra pessoa já começou a nova, vale a dela)
   const CONF = {};
   const confItens = (id) => (D.byRoom.get(id) || []).filter((it) => !it.lentTo); // o emprestado está com outra pessoa
   function confDe(id) { // o estado() do conferencia.py, já com as marcas que faltam mandar
-    const f = CONF[id] || {}, c = (!f.nova && (D.roomById.get(id) || {}).conf) || {}, its = confItens(id);
+    const f = CONF[id] || {}, r = (D.roomById.get(id) || {}).conf || {}, c = f.nova && f.nova === r.fim ? {} : r, its = confItens(id);
     const m = new Map([...(c.aqui || []).map((i) => [i, "aqui"]), ...(c.nao || []).map((i) => [i, "nao"]), ...Object.entries({ ...f.indo, ...f.marcas })]);
     const nao = its.filter((it) => m.get(it.id) === "nao");
     return { fim: c.fim || "", ultima: c.fim || c.antes || "", n: c.n || 0, its, nao, feitos: nao.length + its.filter((it) => m.get(it.id) === "aqui").length, marca: (iid) => m.get(iid) || "" };
@@ -2096,8 +2097,19 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (n) n.innerHTML = confBarra(e);
   }
   const confFila = (id) => (CONF[id] ||= { marcas: {}, indo: null, nova: false, vez: Promise.resolve() });
+  // o que falta mandar fica também no aparelho: recarregar a tela sem conexão não perde a marca, que vai quando o app abre de novo
+  const confGuarda = () => LS.set("conferir-fila", Object.fromEntries(Object.entries(CONF)
+    .map(([id, f]) => [id, { nova: f.nova, marcas: { ...f.indo, ...f.marcas } }]).filter(([, f]) => Object.keys(f.marcas).length)));
+  function confVolta() {
+    for (const [id, f] of Object.entries(LS.get("conferir-fila", {}))) {
+      if (CONF[id] || !D.roomById.has(id)) continue;
+      Object.assign(confFila(id), f);
+      confManda(id);
+    }
+  }
   function confMarca(id, iid, v) {
     confFila(id).marcas[iid] = confDe(id).marca(iid) === v ? "" : v;
+    confGuarda();
     confPinta(id);
     confManda(id);
   }
@@ -2108,8 +2120,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (!tem && !mais) return;
     f.marcas = {}; f.indo = vao;
     try {
-      const res = await API.post(`api/rooms/${encodeURIComponent(id)}/conferir`, { ...(f.nova ? { de_novo: true } : {}), ...(tem ? { marcas: vao } : {}), ...mais });
+      const res = await API.post(`api/rooms/${encodeURIComponent(id)}/conferir`, { ...(f.nova ? { de_novo: f.nova } : {}), ...(tem ? { marcas: vao } : {}), ...mais });
       Object.assign(f, { indo: null, nova: false, avisou: false });
+      confGuarda();
       confChegou(id, res);
       if (base.name !== "room" || base.id !== id) return;
       if (base.conferir && !res.room.conf.fim) { confPinta(id); return; }
@@ -2117,14 +2130,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       if (base.conferir) window.scrollTo(0, 0); // terminou, aqui ou noutro aparelho
     } catch (e) {
       f.indo = null;
-      if (e.semRede) { // as marcas ficam na tela e vão quando a conexão voltar
+      if (e.semRede || e.status === 401 || e.status === 403 || e.status >= 500) { // as marcas ficam na tela e vão quando ele voltar
         f.marcas = { ...vao, ...f.marcas };
         clearTimeout(f.espera);
-        if (tem) f.espera = setTimeout(() => confManda(id), 5000);
-        if (mais) fail(e); else if (!f.avisou) { f.avisou = true; toast(`${e.curto} As marcas vão sozinhas quando voltar.`, { error: true, ms: 7000 }); }
+        if (tem) f.espera = setTimeout(() => confManda(id), e.semRede ? 5000 : 20000);
+        if (mais) fail(e); else if (!f.avisou) { f.avisou = true; toast(`${e.curto || e.message} As marcas vão sozinhas quando voltar.`, { error: true, ms: 7000 }); }
         return;
       }
-      f.nova = false;
+      f.nova = false; confGuarda();
       fail(e);
       try { await loadData(); refreshAll(); } catch { /* o checkRev tenta de novo */ }
     }
@@ -2166,7 +2179,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     } catch (e) { fail(e); }
   }
   function confNova(id) { // a nova só começa na primeira marca: quem sai sem marcar nada fica com a de antes
-    confFila(id).nova = true;
+    confFila(id).nova = ((D.roomById.get(id) || {}).conf || {}).fim || false;
     LS.set("conferir-fechados", LS.get("conferir-fechados", []).filter((k) => !k.startsWith(`${id}:`))); // os grupos começam abertos
     renderView(false);
     window.scrollTo(0, 0);
@@ -4212,7 +4225,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const segItens = () => D.items.filter((it) => !isArea(it.room) && segValor(it) >= segMin()).sort((x, y) => segValor(y) - segValor(x) || (tagOf(x) < tagOf(y) ? -1 : 1));
   // a loja e o dia da compra, do que a leitura de uma nota e o Ler com a IA de um anexo escrevem no item. O valor digitado leva a
   // hora em que foi digitado: só o do anexo fica à meia-noite, o dia da compra (a conta do seguro.compra)
-  const NOTA_LINHA = /^Nota fiscal(?: · EAN \d+)?(?: · (.+?))??(?: · (\d{2}\/\d{2}\/\d{4}))?\s*$/m, LOJA_LINHA = /^Loja: (.+?)\s*$/m;
+  const NOTA_LINHA = /^(?:Nota fiscal|Cupom fiscal|NF-e)(?: · EAN \d+)?(?: · (.+?))??(?: · (\d{2}\/\d{2}\/\d{4}))?\s*$/m, LOJA_LINHA = /^Loja: (.+?)\s*$/m;
   function compraDe(it) {
     const em = String(it.valueAt || ""), n = NOTA_LINHA.exec(it.details || "") || [], l = LOJA_LINHA.exec(it.details || "") || [];
     return { loja: (n[1] !== "Estabelecimento" && n[1]) || l[1] || "", dia: n[2] || (em.slice(11, 19) === "00:00:00" ? garBr(em) : "") };
@@ -4263,17 +4276,18 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </article>`;
   }
   /* O servidor não mexe em imagem: antes de baixar, a tela faz a cópia menor de cada nota que ainda não tem uma (em pé, em JPG, do
-     tamanho das fotos do app) e a guarda lá. Só na primeira vez de cada nota; a que não abre vai só com o nome. */
+     tamanho das fotos do app) e a guarda lá. Só na primeira vez de cada nota; a que não abre vai só com o nome. Uma nota comprida
+     (o cupom, a captura rolada de um pedido) tem os mesmos pontos, mais alta: em 1600 de altura, a letra dela sumia. */
   async function segMenor(it, x) {
     const r = await fetch(anxUrl(it.id, x), { cache: "no-store", credentials: "same-origin" });
-    if (!r.ok) throw new Error("Este anexo não existe mais.");
-    const [img, solta] = await abreFoto(await r.blob());
-    try { await API.raw("POST", `${anxUrl(it.id, x)}/menor`, await toJpeg(img, 1600, 0.8)); } finally { solta(); }
+    if (!r.ok) throw Object.assign(new Error("Este anexo não existe mais."), { status: r.status });
+    const [img, solta] = await abreFoto(await r.blob()), l = [img.width, img.height].sort((a, b) => b - a);
+    try { await API.raw("POST", `${anxUrl(it.id, x)}/menor`, await toJpeg(img, Math.min(4000, Math.max(1600, Math.sqrt(1600 * 1200 * l[0] / l[1]))), 0.8)); } finally { solta(); }
   }
   async function segBaixar(nome) {
     if (segFazendo) return;
     const diz = (t) => { segFazendo = t; const b = base.name === "report" && repSeguro() && $("#view .rep-pdf"); if (b) b.outerHTML = segPdf(); };
-    const todas = segImagens(segItens());
+    const todas = segImagens(segItens()), href = new URL(segHref(), location.href).href; // o PDF do toque, mesmo que o valor mude no meio
     let falhas = 0;
     if (todas.length) {
       diz("Preparando as notas");
@@ -4281,11 +4295,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         const prontas = new Set((await API.get("api/relatorio/notas")).prontas), faltam = todas.filter((n) => !prontas.has(n.a.file));
         for (const [k, n] of faltam.entries()) {
           diz(`Preparando as notas: ${int(k + 1)} de ${int(faltam.length)}`);
-          try { await segMenor(n.it, n.a); } catch { falhas++; }
+          try { await segMenor(n.it, n.a); } catch (e) {
+            const st = e instanceof TypeError ? 0 : e.status;
+            if (st === 0 || st === 401 || st === 403 || st >= 500) throw foraDoAr(st ? "app" : "rede", st); // a nota está boa: nada de um PDF sem ela
+            falhas++;
+          }
         }
       } catch (e) { fail(e); return; } finally { diz(""); if (document.activeElement === document.body) $("#view .rep-pdf")?.focus({ preventScroll: true }); }
     }
-    const href = new URL(segHref(), location.href).href;
     if (!baixarNoTopo(href, nome)) baixarAqui(document, href, nome);
     toast(falhas ? `Baixando o PDF… ${plural(falhas, "nota não abriu e vai só com o nome", "notas não abriram e vão só com o nome")}.` : "Baixando o PDF…");
   }
@@ -6477,7 +6494,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       salvar: (n) => saveBusca(() => API.put("api/settings", { recall_max: n }), (x) => `Até ${plural(x.recall_max, "item", "itens")} por mês`) },
     // 1.225.0: o Relatório para o seguro (fica no aparelho, como as outras escolhas do Relatório). Digitado, a tela só muda depois do
     // toque que tirou o foco do campo: senão, o Baixar PDF tocado sumia antes do clique
-    "rep-min": { nome: "A partir de", ic: "wallet", prontos: [500, 1000, 5000], botao: (n) => money(n), antes: "R$", digitos: 8, max: SEG_MAX, faixa: "De R$ 1 a R$ 10.000.000.", linha: true,
+    "rep-min": { nome: "A partir de", ic: "wallet", prontos: [500, 1000, 5000], botao: (n) => money(n), antes: "R$", digitos: 13, max: SEG_MAX, faixa: "De R$ 1 a R$ 10.000.000.", linha: true,
       agora: () => segMin(), pinta: () => renderView(false),
       salvar: (n, digitado) => {
         LS.set("reportMin", n); clearTimeout(segEspera);
@@ -6495,12 +6512,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const bt = (v, i, t, on) => `<button type="button" class="chip" id="${k}-${v}" data-act="cada" data-k="${k}" data-v="${v}" aria-pressed="${on}">${icTxt(i, t)}</button>`;
     return `<div class="field"><span class="lbl" id="${k}-l">${oti(c.ic)}${c.nome}</span>
       <div class="chips colunas"${c.linha ? "" : " data-sc-grade"} role="group" aria-labelledby="${k}-l">${c.prontos.map((v) => bt(v, c.ic, c.botao(v), !outro && v === n)).join("")}${bt("outro", "edit", "Outro", outro)}</div>
-      ${outro ? `<div class="vp-outro"><span aria-hidden="true">${c.antes}</span><input id="${k}" class="input" type="text" inputmode="numeric" maxlength="${c.digitos || 3}" autocomplete="off" enterkeyhint="done" data-input="${k}" value="${n}" aria-label="${c.un ? `${c.antes} quantos ${c.un[1]}` : `${c.nome} quantos reais`}" aria-describedby="${k}-err">${c.un ? `<span aria-hidden="true" data-cada-un>${n === 1 ? c.un[0] : c.un[1]}</span>` : ""}</div>
+      ${outro ? `<div class="vp-outro"><span aria-hidden="true">${c.antes}</span><input id="${k}" class="input" type="text" inputmode="${c.un ? "numeric" : "decimal"}" maxlength="${c.digitos || 3}" autocomplete="off" enterkeyhint="done" data-input="${k}" value="${n}" aria-label="${c.un ? `${c.antes} quantos ${c.un[1]}` : `${c.nome} quantos reais`}" aria-describedby="${k}-err">${c.un ? `<span aria-hidden="true" data-cada-un>${n === 1 ? c.un[0] : c.un[1]}</span>` : ""}</div>
       <p class="err" id="${k}-err" role="alert" hidden>${c.faixa}</p>` : ""}${depois}</div>`;
   }
-  // o Outro: só os números entram; ao sair do campo (ou no Enter), grava
+  // o Outro: só os números entram (nos reais, também a vírgula e o ponto); ao sair do campo (ou no Enter), grava
   function cadaMudou(t) {
-    const c = CADA[t.dataset.input], n = +t.value;
+    const c = CADA[t.dataset.input], n = c.un ? +t.value : Math.round(parseMoney(t.value));
     if (!(n >= 1 && n <= c.max)) { $(`#${t.id}-err`).hidden = false; recusar(t); return; }
     cadaOutro = "";
     if (n === c.agora()) c.pinta(); else c.salvar(n, true);
@@ -11524,7 +11541,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     else if (k === "room-filter") onRoomFilter(t.dataset.room, t.value);
     else if (k === "apps-busca") { appsDetBusca = t.value; filtraAppsDet(); }
     else if (CADA[k]) { // 1.215.0: o número do Outro (dia ou dias)
-      if (/\D/.test(t.value)) t.value = t.value.replace(/\D+/g, "");
+      const limpo = t.value.replace(CADA[k].un ? /\D+/g : /[^\d.,]+/g, "");
+      if (limpo !== t.value) t.value = limpo;
       if (CADA[k].un) $("[data-cada-un]", t.parentElement).textContent = CADA[k].un[+t.value === 1 ? 0 : 1];
       $(`#${k}-err`).hidden = true;
     }
@@ -11804,6 +11822,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       return;
     }
     if (JANELA) { abrirJanelaNovo(); return; } // 1.141.0: só a janela de cadastro, sem a tela atrás
+    confVolta();
     onRoute();
     loadVoice();
   }

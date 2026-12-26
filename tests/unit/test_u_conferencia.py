@@ -65,6 +65,8 @@ class AsContas(UnitBase):
         self.assertEqual(C.marca({"fim": D2, "n": 0, "nao": []}, IDS, {"b": "nao"}, D3)["n"], 0)
         with self.assertRaisesRegex(ValueError, "já terminou"):
             C.marca(fim, IDS, {"b": ""}, D3)
+        self.assertEqual(C.marca({"fim": D2, "n": 4, "nao": []}, IDS, {"a": "", "b": "nao", "c": "nao"}, D3), {"fim": D2, "n": 2, "nao": ["b", "c"]},
+                         "as marcas feitas sem conexão: a que a pessoa tirou não derruba as outras")
 
     def test_outra_guarda_a_data_da_ultima(self):
         nova = C.nova({"fim": D2, "n": 2, "nao": ["b"]}, D3)
@@ -117,6 +119,16 @@ class NoStore(UnitBase):
         self.assertEqual(self.store.data["rev"], rev + 1, "o mesmo toque duas vezes")
         self.conferir()
         self.assertEqual(self.store.data["rev"], rev + 1, "sem nada para fazer")
+
+    def test_duas_pessoas_no_conferir_de_novo(self):
+        """A tela manda o fim da conferência que mostrava: a primeira marca de cada pessoa começa a nova uma vez só."""
+        with mock.patch.object(S, "now_iso", return_value=D1):
+            self.conferir(terminar=True, resto="aqui")
+        with mock.patch.object(S, "now_iso", return_value=D2):
+            self.assertEqual(self.conferir(de_novo=D1, marcas={"var-001": "nao"})["conf"], {"desde": D2, "aqui": [], "nao": ["var-001"], "antes": D1})
+            self.assertEqual(self.conferir(de_novo=D1, marcas={"var-002": "aqui"})["conf"], {"desde": D2, "aqui": ["var-002"], "nao": ["var-001"], "antes": D1})
+        with mock.patch.object(S, "now_iso", return_value=D3):
+            self.assertEqual(self.conferir(de_novo=True, marcas={"var-003": "aqui"})["conf"], {"desde": D3, "aqui": ["var-003"], "nao": [], "antes": D1}, "o True, sempre")
 
     def test_o_editar_comodo_aberto_nao_perde_nada(self):
         antes = self.store.room("varanda").get("updatedAt")
@@ -175,6 +187,24 @@ class NoCorreria(UnitBase):
         with mock.patch.object(S, "now_iso", return_value=D3):
             r = self.usa(comodo="varanda", de_novo=True, terminar=True, o_resto="aqui")
         self.assertEqual((r["conferido_em"], r["nao_achou"]), ("2026-12-25", []))
+
+    def test_num_comodo_ja_conferido(self):
+        """Sem o de_novo, a conferência de hoje não aconteceria e a resposta diria que sim, com a data da de antes."""
+        with mock.patch.object(S, "now_iso", return_value=D1):
+            self.usa(comodo="Varanda", nao_achei=["var-002"], terminar=True, o_resto="aqui")
+        antes = copy.deepcopy(self.store.room("varanda")["conf"])
+        msg = "A última conferência deste cômodo terminou em 04/11/2026. Para conferir outra vez, mande de_novo na primeira chamada. Se a pessoa achou um item que faltava, mande só ele, em aqui."
+        for a in ({"terminar": True, "o_resto": "aqui"}, {"aqui": ["var-001"]}, {"nao_achei": ["var-003"]}, {"sem_marca": ["var-002"]}, {"aqui": ["var-002", "var-001"]}):
+            with self.subTest(a=a):
+                self.erro(msg, comodo="Varanda", **a)
+        self.assertEqual(self.store.room("varanda")["conf"], antes)
+        with mock.patch.object(S, "now_iso", return_value=D1):  # no mesmo dia, a pessoa ainda corrige: «a bicicleta também não está»
+            self.erro(msg, comodo="Varanda", terminar=True, o_resto="aqui")
+            r = self.usa(comodo="Varanda", nao_achei=["var-003"])
+        self.assertEqual((r["conferido_em"], [x["id"] if isinstance(x, dict) else x for x in r["nao_achou"]], self.store.room("varanda")["conf"]["n"]), ("2026-11-04", ["var-002", "var-003"], antes["n"] - 1))
+        with mock.patch.object(S, "now_iso", return_value=D2):
+            r = self.usa(comodo="Varanda", de_novo=True, terminar=True, o_resto="aqui")
+        self.assertEqual((r["conferido_em"], r["nao_achou"]), ("2026-11-05", []))
 
     def test_o_resumo_diz_quando_foi(self):
         comodo = lambda: next(c for c in json.loads(F.chamar(S, "resumo", {}, ANA, "Claude"))["comodos"] if c["id"] == "varanda")  # noqa: E731

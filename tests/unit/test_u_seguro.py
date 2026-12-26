@@ -42,6 +42,8 @@ COMPRAS = [
     ("Nota fiscal · Estabelecimento · 17/03/2025", "", "", "17/03/2025"),  # a nota que não diz de quem é
     ("Porta à direita.\nLoja: Eletro Modelo", "2025-11-20", "Eletro Modelo", "20/11/2025"),  # o Ler com a IA de um anexo
     ("Loja: Eletro Modelo", "", "Eletro Modelo", ""),  # o valor digitado leva a hora em que foi digitado: não é o dia da compra
+    ("Cupom fiscal · EAN 7891000100103 · Loja Exemplo · 18/03/2025", "", "Loja Exemplo", "18/03/2025"),  # os nomes de antes da 1.216.0
+    ("NF-e · Loja Exemplo · 19/03/2025", "", "Loja Exemplo", "19/03/2025"),
     ("Comprei sem nota fiscal na viagem", "", "", ""),
     ("Nota fiscal", "", "", ""),
     ("", "2024-02-29", "", "29/02/2024"),

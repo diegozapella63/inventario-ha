@@ -60,7 +60,8 @@ def marca(conf, ids, marcas, agora):
     if not marcas:
         raise ValueError("Este item não está mais neste cômodo.")
     if conf and conf.get("fim"):
-        if "" in marcas.values():
+        marcas = {i: v for i, v in marcas.items() if v}  # tirar uma marca não muda uma que terminou; as outras da fila valem
+        if not marcas:
             raise ValueError("Esta conferência já terminou. Toque em Conferir de novo para começar outra.")
         achei = [i for i in conf["nao"] if marcas.get(i) == "aqui"]
         falta = [i for i, v in marcas.items() if v == "nao" and i not in conf["nao"]]

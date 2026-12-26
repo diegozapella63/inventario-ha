@@ -21,8 +21,9 @@ FOTO = 84  # o lado da foto de cada item, em pontos
 ROTULO = 66  # a coluna dos nomes (Marca, Modelo...)
 TOTAL = 40  # a linha do total
 IMAGENS = 60 * 1024 * 1024  # as notas até aqui: um arquivo maior ninguém consegue mandar
-# o que a leitura de uma nota escreve nos detalhes (Nota fiscal · EAN … · LOJA · DIA) e o que o Ler com a IA de um anexo escreve
-NOTA_LINHA = re.compile(r"^Nota fiscal(?: · EAN \d+)?(?: · (.+?))??(?: · (\d{2}/\d{2}/\d{4}))?\s*$", re.M)
+# o que a leitura de uma nota escreve nos detalhes (Nota fiscal · EAN … · LOJA · DIA; até a 1.215.0, Cupom fiscal ou NF-e) e o que o Ler
+# com a IA de um anexo escreve
+NOTA_LINHA = re.compile(r"^(?:Nota fiscal|Cupom fiscal|NF-e)(?: · EAN \d+)?(?: · (.+?))??(?: · (\d{2}/\d{2}/\d{4}))?\s*$", re.M)
 LOJA_LINHA = re.compile(r"^Loja: (.+?)\s*$", re.M)
 SEM_LOJA = "Estabelecimento"  # o que o nfce.py põe quando a nota não diz de quem é
 

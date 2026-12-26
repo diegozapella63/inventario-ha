@@ -559,11 +559,11 @@ FERRAMENTAS = [
      "descricao": "Confere os itens de um cômodo, como o Conferir da tela. Só com comodo, diz quando foi conferido, os itens que faltam "
                   "marcar e os que não achou. aqui e nao_achei marcam os itens (a conferência fica guardada: dá para parar e continuar "
                   "depois); sem_marca tira a marca. terminar fecha: se ainda há itens sem marca, o_resto diz o que vale para eles "
-                  "(pergunte à pessoa). Achou depois de terminar? Mande em aqui. O que não achou pode mudar de cômodo (mover_itens), "
+                  "(pergunte à pessoa). Num cômodo já conferido, de_novo começa outra conferência; sem ele, no mesmo dia as marcas corrigem a última, e depois só entra em aqui o item que não tinha achado. O que não achou pode mudar de cômodo (mover_itens), "
                   "ser vendido (marcar_vendido) ou apagado (apagar_item).",
      "entrada": _obj({"comodo": _COMODO, "aqui": _IDS_CONF, "nao_achei": _IDS_CONF, "sem_marca": _IDS_CONF,
                       "terminar": {"type": "boolean"}, "o_resto": {"type": "string", "enum": ["aqui", "nao_achei"]},
-                      "de_novo": {"type": "boolean", "description": "Começa outra conferência, do zero."}}, ["comodo"])},
+                      "de_novo": {"type": "boolean", "description": "Começa outra conferência, do zero, num cômodo já conferido. Só na primeira chamada: apaga as marcas da que está andando."}}, ["comodo"])},
     {"nome": "ordenar_comodos", "titulo": "Mudar a ordem dos cômodos", "grava": True,
      "descricao": "Põe um cômodo numa posição da lista (1 é o primeiro), como o Organizar de Cômodos. Bens e Consumíveis ficam sempre no fim.",
      "entrada": _obj({"comodo": {"type": "string"}, "posicao": {"type": "integer", "minimum": 1}}, ["comodo", "posicao"])},
@@ -2432,6 +2432,13 @@ def _conferir_comodo(srv, a, quem) -> str:
             if it["id"] in marcas:
                 raise ErroFerramenta(f"{it.get('name')} veio duas vezes: mande cada item numa lista só.")
             marcas[it["id"]] = v
+    velha = room.get("conf") or {}
+    fim = velha.get("fim")
+    if fim and a.get("de_novo") is not True:  # a de hoje ainda se corrige; na de outro dia, só o Achei
+        de_hoje = fim[:10] == srv.now_iso()[:10]
+        if a.get("terminar") is True or any(not (v and de_hoje or v == "aqui" and i in velha["nao"]) for i, v in marcas.items()):
+            raise ErroFerramenta(f"A última conferência deste cômodo terminou em {fim[8:10]}/{fim[5:7]}/{fim[:4]}. Para conferir outra vez, mande de_novo na primeira chamada. "
+                                 "Se a pessoa achou um item que faltava, mande só ele, em aqui.")
     if a.get("de_novo") is True or marcas or a.get("terminar") is True:
         room = srv.STORE.conferir_room(room["id"], {"de_novo": a.get("de_novo") is True, **({"marcas": marcas} if marcas else {}),
                                                     "terminar": a.get("terminar") is True, "resto": {"nao_achei": "nao"}.get(a.get("o_resto"), a.get("o_resto"))})

@@ -128,13 +128,13 @@ class Seguro(ServerCase):
     def test_a_copia_que_nao_serve(self):
         nota, _ = self.anexa("sal-001", "nota.jpg", jpg(900, 1200))
         fiscal, _ = self.anexa("sal-001", "nota.pdf", PDF)
-        for alvo, dado, em in ((nota, PNG, 400), (nota, jpg(2001, 900), 400), (nota, b"", 400), (fiscal, jpg(900, 1200), 400), (nota, jpg(900, 1200, 1536 * 1024 + 1), 413),
+        for alvo, dado, em in ((nota, PNG, 400), (nota, jpg(4001, 900), 400), (nota, b"", 400), (fiscal, jpg(900, 1200), 400), (nota, jpg(900, 1200, 1536 * 1024 + 1), 413),
                                ("api/items/sal-001/anexos/" + "0" * 24 + ".jpg", jpg(900, 1200), 404)):
             st, _, out = self.app.request("POST", alvo + "/menor", raw=dado, headers=CRU)
             self.assertEqual(st, em, out)
         self.assertEqual(self.app.get(fiscal + "/menor")[0], 404)
         self.assertEqual(self.app.ok("GET", "api/relatorio/notas"), {"prontas": []})
-        self.assertEqual(self.app.request("POST", nota + "/menor", raw=jpg(2000, 900), headers=CRU)[0], 201, "2000 pontos ainda cabem")
+        self.assertEqual(self.app.request("POST", nota + "/menor", raw=jpg(4000, 900), headers=CRU)[0], 201, "a de uma nota comprida, até 4000 pontos")
 
 
 class ComOGerencia(unittest.TestCase):

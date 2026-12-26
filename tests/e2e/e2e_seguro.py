@@ -3,6 +3,7 @@ valores e o Outro); cada item com a foto, o valor e o que se sabe da compra, do 
 imagem; o aviso de quem está sem foto ou sem nota, que leva ao Falta; o Baixar PDF, com as notas preparadas uma vez só, igual à
 tela. 320, 390, 820, 1000 e 1280 px, claro e escuro. Casa, lojas e notas inventadas."""
 import ast
+import asyncio
 import json
 import os
 import re
@@ -63,7 +64,7 @@ async def body(r, p):
     r.api("PUT", "api/settings", {"anexos": True, "bens": True, "consumiveis": True})
     r.api("POST", "api/rooms", {"kind": "bens"})
     r.api("POST", "api/items", {"room": "bens", "name": "Terreno do sítio", "cat": "imoveis", "value": 90000})
-    casa = sorted((i for i in r.data()["items"] if i["room"] != "bens"), key=lambda i: -(i.get("value") or 0))
+    casa = sorted((i for i in r.data()["items"] if i["room"] != "bens"), key=lambda i: (-(i.get("value") or 0), i["id"]))  # dois do mesmo valor: pelo código, como na tela
     ricos = [i["id"] for i in casa if (i.get("value") or 0) >= 500]
     r.eq((len(casa), len(ricos), sum(i["value"] for i in casa[:16])), (38, 16, 23330), "a casa de teste")
     for iid, (detalhes, dia, _, _) in zip(ricos, compras()):
@@ -107,7 +108,7 @@ async def body(r, p):
     r.check(0 < fotos < 16 and await pg.locator(".rsg-ft svg").count() == 16 - fotos, f"a foto de cada um, e o quadro com o ícone em quem não tem ({fotos} com foto)")
 
     # -- o aviso: quem está sem foto ou sem nota, e o caminho
-    com_nota = sum(bool(re.search(r"(?<!sem )nota fiscal", d.lower())) for d, *_ in compras())
+    com_nota = sum(bool(re.search(r"(?<!sem )nota fiscal|cupom fiscal|nf-e", d.lower())) for d, *_ in compras())
     aviso = await pg.evaluate(FALTA)
     r.eq(aviso, [f"{16 - fotos} itens sem foto, {16 - com_nota} sem nota", "#/itens?falta=foto,nota"], "o aviso conta só os do relatório")
     await pg.click(".rsg-falta")
@@ -124,7 +125,14 @@ async def body(r, p):
          (0, "Nenhum item a partir de R$ 5.000. Escolha um valor menor em Filtros.", 1, None), "sem nenhum: diz o que fazer, e o Baixar PDF fica desligado")
     await pg.click("#rep-min-outro")
     r.eq((await pg.input_value("#rep-min"), await pg.get_attribute("#rep-min", "inputmode"), await pg.get_attribute("#rep-min", "aria-label")),
-         ("5000", "numeric", "A partir de quantos reais"), "o Outro abre com o que valia")
+         ("5000", "decimal", "A partir de quantos reais"), "o Outro abre com o que valia")
+    for escrito, vale in (("1500,00", "1500"), ("1.200", "1200"), ("R$ 1800,4", "1800")):
+        await pg.fill("#rep-min", escrito)
+        await pg.press("#rep-min", "Enter")
+        await espera(pg, f"document.querySelector('#rep-min')?.value === '{vale}'")
+        r.eq(await pg.evaluate("localStorage.getItem('inv:reportMin')"), vale, f"{escrito}: vale R$ {vale}")
+    await pg.click("#rep-min-5000")
+    await pg.click("#rep-min-outro")
     await pg.fill("#rep-min", "0")
     await pg.press("#rep-min", "Enter")
     await pg.wait_for_timeout(350)
@@ -218,6 +226,41 @@ async def body(r, p):
     await pg.locator(".rsg-nota img").nth(1).scroll_into_view_if_needed()
     await espera(pg, "document.querySelectorAll('.rsg-nota').length === 2")
     await igual(pg, raw, "com a que não abre")
+
+    # -- a conexão que cai no meio: nenhum PDF sem as notas; e uma nota comprida continua dando para ler
+    st, comprida = await pg.evaluate(FAZ_NOTA, [f"api/items/{ricos[1]}/anexos?nome=nota%20do%20pedido.png", 1080, 9000, "#f4fff4"])
+    st2, outra = await pg.evaluate(FAZ_NOTA, [f"api/items/{ricos[1]}/anexos?nome=nota%202.png", 800, 1000, "#fff4f4"])
+    r.eq((st, st2), (201, 201), "mais duas notas")
+    await r.open(pg, "#/relatorio", ".rsg-nota")
+    desceu, foi = [], []
+    pg.on("download", lambda d: desceu.append(d.url))
+
+    async def cai(route):
+        foi.append(1)
+        await (route.continue_() if len(foi) == 1 else route.abort())
+    await pg.route("**/menor", cai)
+    await pg.click('[data-act="rep-pdf"]')
+    await pg.locator(".toast", has_text="Sem conexão com o Home Assistant. Tente de novo.").wait_for(timeout=15000)
+    await espera(pg, "document.querySelector('a.rep-pdf')")
+    r.eq((len(foi), desceu), (2, []), "a queda no meio: o aviso, e nada baixa")
+    await pg.unroute("**/menor")
+    _, _, copia = r.app.get(f"api/items/{ricos[1]}/anexos/{comprida}/menor")
+    m = re.search(rb"\xff[\xc0\xc2]\x00\x11\x08(..)(..)", copia, re.S)
+    r.eq((int.from_bytes(m[1], "big"), int.from_bytes(m[2], "big")), (4000, 480), "a nota comprida: 4000 de altura, com a letra inteira")
+
+    async def devagar(route):
+        await asyncio.sleep(0.8)
+        await route.continue_()
+    await pg.route("**/menor", devagar)
+    async with pg.expect_download(timeout=40000) as dl:
+        await pg.click('[data-act="rep-pdf"]')
+        await pg.click("#rep-min-1000")
+    r.check("min=2500&" in (await dl.value).url, "quem muda o valor no meio recebe o PDF do toque")
+    await pg.unroute("**/menor")
+    for x in (comprida, outra):
+        r.api("DELETE", f"api/items/{ricos[1]}/anexos/{x}")
+    await r.open(pg, "#/relatorio", ".rsg")
+    await pg.click("#rep-min-outro")
 
     # -- escrever no Outro e tocar direto no Baixar PDF: um toque só, com o valor novo; e quem anda pelo Tab não perde o lugar
     await pg.fill("#rep-min", "2000")

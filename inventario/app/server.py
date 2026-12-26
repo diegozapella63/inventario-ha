@@ -2352,7 +2352,8 @@ class Store:
             return self.room(rid)
 
     def conferir_room(self, rid: str, body: dict) -> dict:
-        """1.225.0, IN-R44: a conferência de um cômodo (conferencia.py). de_novo: começa outra; marcas: {id: "aqui", "nao" ou ""};
+        """1.225.0, IN-R44: a conferência de um cômodo (conferencia.py). de_novo: começa outra (o True, sempre; o fim da que a tela
+        mostrava, só se ela ainda é a de lá: se outra pessoa já começou a nova, a marca entra nela); marcas: {id: "aqui", "nao" ou ""};
         terminar: fecha, com o resto ("aqui" ou "nao") para os sem marca. O updatedAt do cômodo fica: quem está com o Editar
         cômodo aberto não perde nada."""
         with self.lock:
@@ -2363,7 +2364,8 @@ class Store:
             if not ids:
                 raise ApiError(409, "Este cômodo não tem itens para conferir.")
             try:
-                if body.get("de_novo") is True:
+                novo = body.get("de_novo")
+                if novo is True or novo and novo == (conf or {}).get("fim"):
                     conf = conferencia.nova(conf, agora)
                 if "marcas" in body:
                     conf = conferencia.marca(conf, ids, body["marcas"], agora)
@@ -9448,7 +9450,7 @@ def anexos_varrer(agora=None) -> int:
 # 1.225.0, IN-R43: a cópia menor de uma nota anexada em imagem, a que entra no Relatório para o seguro (seguro.py). Quem faz é a tela
 # (o segMenor do app.js), antes de baixar o PDF: o servidor não mexe em imagem. Fica no tmp, fora do backup, porque dá para refazer
 NOTA_MENOR = re.compile(r"nota-([a-f0-9]{24})\.jpg")
-NOTA_MENOR_MAX, NOTA_MENOR_LADO = 1536 * 1024, 2000
+NOTA_MENOR_MAX, NOTA_MENOR_LADO = 1536 * 1024, 4000
 
 
 def nota_menor(file: str) -> str:

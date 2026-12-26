@@ -192,12 +192,19 @@ async def body(r, p):
     await pg.wait_for_selector(".rhead-acts")
     await r.open(pg, SALA, "#conf-fim")
     r.check(conf().get("fim"), "saiu sem marcar: fica a de antes")
-    await pg.click('[data-act="conf-nova"]')
+    # duas pessoas tocam em Conferir de novo: a marca da segunda entra na que a primeira começou
+    await r.open(pc, SALA, "#conf-fim")
+    for tela in (pg, pc):
+        await tela.click('[data-act="conf-nova"]')
     await toca("sal-002", "aqui")
     await ate(lambda: marcas() == (["sal-002"], []) and conf().get("antes"), "a primeira marca começa a nova, com o dia da de antes")
+    await pc.wait_for_function("() => document.querySelector('[data-slot=\"conf-n\"]').textContent === '1 de 10'", timeout=30000)
+    await toca("sal-003", "aqui", pc)
+    await ate(lambda: marcas() == (["sal-002", "sal-003"], []), "a marca da outra pessoa entra na mesma conferência")
+    r.eq(await pc.evaluate(CONTA), "2 de 10", "e as duas telas contam igual")
     # todos marcados: termina sem perguntar
     for x in r.data()["items"]:
-        if x["room"] == "sala" and x["id"] != "sal-002":
+        if x["room"] == "sala" and x["id"] not in ("sal-002", "sal-003"):
             await toca(x["id"], "aqui")
     await pg.click('[data-act="conf-terminar"]')
     await pg.wait_for_selector("#conf-fim")
@@ -218,6 +225,29 @@ async def body(r, p):
     await aviso("Sem conexão com o Home Assistant. Tente de novo.")
     r.eq(await pg.evaluate(GRUPOS), {"Não achei": "6 itens"}, "sem conexão, o Achei não muda a lista")
     await ctx.set_offline(False)
+
+    # a sessão que expira não joga as marcas fora, e recarregar a tela também não
+    async def nega(route):
+        await route.fulfill(status=401, content_type="application/json", body="{}")
+    r.api("POST", "api/rooms/cozinha/conferir", {"de_novo": True, "marcas": {"coz-001": "aqui"}})
+    await r.open(pg, "#/mais", ".menu-list")
+    await pg.reload()
+    await r.open(pg, "#/c/cozinha/conferir", ".conf-li")
+    await pg.route("**/conferir", nega)
+    await toca("coz-002", "nao")
+    await aviso("A sessão do Home Assistant expirou. Recarregue a página. As marcas vão sozinhas quando voltar.")
+    await toca("coz-003", "aqui")
+    await pg.wait_for_timeout(300)
+    na_casa = lambda: next(x for x in r.data()["rooms"] if x["id"] == "cozinha")["conf"]  # noqa: E731
+    r.eq((await pg.evaluate(CONTA), na_casa()["nao"]), ("3 de 7", []), "marcados aqui, sem ter ido")
+    await pg.reload()
+    await pg.wait_for_selector(".conf-li")
+    r.eq((await pg.evaluate(CONTA), na_casa()["nao"]), ("3 de 7", []), "depois de recarregar, as marcas continuam na tela")
+    await pg.unroute("**/conferir")
+    await pg.reload()
+    await pg.wait_for_selector(".conf-li")
+    await ate(lambda: (na_casa()["aqui"], na_casa()["nao"]) == (["coz-001", "coz-003"], ["coz-002"]), "e vão sozinhas quando o app abre de novo")
+    r.eq(await pg.evaluate("localStorage.getItem('inv:conferir-fila')"), "{}", "nada fica guardado depois de ir")
 
     # -- as zonas, o emprestado, o cômodo sem itens e o que não existe
     r.api("PUT", "api/settings", {"zones": True})
@@ -256,6 +286,9 @@ async def body(r, p):
         await r.open(pg, "#/c/sala", ".rhead-acts")
         larg = await pg.evaluate("Math.round(document.querySelector('.rhead-acts .btn').getBoundingClientRect().width)")
         r.check((larg == 280) if size in ("t1000", "pc") else larg >= 280, f"{size}: o Conferir com {larg} px")
+        vaos = await pg.evaluate("""() => { const q = [...document.querySelectorAll('.rhead .stats > *')].map((e) => e.getBoundingClientRect()), l = [...new Set(q.map((x) => Math.round(x.top)))];
+          return l.slice(1).map((t) => Math.round(t - Math.max(...q.filter((x) => Math.round(x.top) < t).map((x) => x.bottom)))); }""")
+        r.check(all(v <= 6 for v in vaos), f"{size}: as linhas do que há no cômodo, juntas ({vaos})")
         await r.open(pg, SALA, ".conf-li")
         m = await pg.evaluate(MEDIDAS, ".pick-grid")
         varios = [x for x in m if size != "pc" or x["larg"] > 141]  # no computador, o sozinho na zona fica com os botões ao lado

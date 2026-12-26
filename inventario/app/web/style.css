@@ -942,7 +942,7 @@ mark { background: var(--tag-soft); color: inherit; border-radius: 2px; padding:
 .rhead-top { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .rhead-name { flex: 1; min-width: 220px; }
 .rhead h1 { margin: 10px 0 0; font: 700 clamp(34px, 6vw, 46px)/1 var(--font-c); letter-spacing: -0.005em; }
-.rhead .stats { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; color: var(--muted); font-size: 15px; }
+.rhead .stats { display: flex; gap: 4px 18px; flex-wrap: wrap; margin-top: 10px; color: var(--muted); font-size: 15px; }
 .rhead .stats b { color: var(--ink); font-weight: 600; }
 /* 1.225.0: o que se faz com o cômodo, embaixo do nome: dois botões iguais; no computador, na largura de sempre deles */
 .rhead-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
