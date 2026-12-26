@@ -3555,7 +3555,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       finally { busy = false; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
-    dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); if (e.target.closest("[data-ok]")) go(); });
+    guardaCampos(entry); // 1.226.4: «Salvar as mudanças?»
+    dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); });
   }
   async function desfazerVenda(id) {
     const v = (S.sold || []).find((x) => x.id === id);
@@ -10877,6 +10878,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           form.name.value = ""; form.code.value = ""; touched = false; err.hidden = true;
           const livre = form.querySelector(`input[name=cor][value="${corLivreRoom()}"]`); // o próximo com a próxima cor livre
           if (livre) livre.checked = true;
+          guardaCampos(entry); // a janela limpa, com a cor nova, é o começo do próximo
           janelaAdicionou(res.room.name, res.room.id);
           toast("Adicionado. Pode adicionar o próximo.");
           return;
@@ -10885,7 +10887,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
     form.addEventListener("submit", (e) => { e.preventDefault(); go(); });
-    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); if (e.target.closest("[data-ok]")) go(); if (e.target.closest("[data-outro]")) go(true); });
+    guardaCampos(entry); // 1.226.4: «Salvar as mudanças?»
+    entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry); if (e.target.closest("[data-ok]")) go(); if (e.target.closest("[data-outro]")) go(true); });
   }
 
   function openRoomEdit(id) {
@@ -12234,6 +12237,9 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       onClose: () => { pararQr(); pararChrome(); notasJanela = null; },
       over: () => st.passo !== "inicio",
       backOver: () => voltarPasso(),
+      // 1.226.4: o que a pessoa mudou na conferência ou no gasto não some sem perguntar (a nota já está guardada)
+      guard: async () => !st.mexeu || !["revisar", "financeiro"].includes(st.passo)
+        || confirmBox({ title: "Descartar as mudanças?", body: "O que você mudou nesta nota não foi salvo.", ok: "Descartar", cancel: "Continuar" }),
     });
     const corpo = $(".nfce-corpo", entry.dlg);
     const pe = $(".nfce-pe", entry.dlg); // 1.223.0: os botões da revisão, do gasto e do fim, sempre à vista no fim da janela
@@ -12431,7 +12437,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (add) add.textContent = textoAdicionar();
     };
     const aplicarNota = (nota, infoExtra = "") => {
-      st.nota = nota;
+      st.nota = nota; st.mexeu = false;
       // 1.216.0: a nota que já entrou aqui diz quando, e nada vem marcado; o que entrou leva o selo
       const ja = nota.lancado_inventario, jaNomes = new Set((ja && ja.linhas) || []);
       verCasa();
@@ -12957,7 +12963,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const b = e.target.closest("[data-nfce]");
       if (!b) return;
       const a = b.dataset.nfce;
-      if (a === "fechar") { requestClose(entry, { force: true }); return; }
+      if (a === "fechar") { requestClose(entry); return; }
+      if (/^(marcar|dest|dest-todos|dur-pronta|dur-un|room|ger-.+)$/.test(a)) st.mexeu = true;
       if (a === "ir-chrome") { abrirNoChrome(($("#nfce-url", entry.dlg) || {}).value); return; }
       if (a === "abrir-pend") { abrirNoChrome(b.dataset.v, true); return; }
       if (a === "disp-pend") { dispensarNota(b.dataset.v); return; }
@@ -13029,6 +13036,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     });
     entry.dlg.addEventListener("input", (e) => {
       if (e.target.id === "nfce-url") { st.url = e.target.value; return; }
+      st.mexeu = true;
       if (e.target.id === "nfce-ger-desc") { st.ger.descricao = e.target.value; return; }
       if (e.target.id === "nfce-ger-val") { st.ger.valor = e.target.value; return; }
       if (e.target.id === "nfce-ger-parc-n") {  // 1.206.0: o Outro das Parcelas, sem redesenhar (o cursor fica no campo)
@@ -13053,6 +13061,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     });
     entry.dlg.addEventListener("change", (e) => {
       if (e.target.id === "nfce-arq") { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) lerArquivo(f); return; }
+      if (e.target.id !== "nfce-url") st.mexeu = true;
       if (e.target.id === "nfce-ger-on") { st.ger.ativo = e.target.checked; pintar(); return; }
       if (e.target.dataset.nfceChk != null) { const it = st.itens[Number(e.target.dataset.nfceChk)]; if (it) { it.ok = e.target.checked; pintar(); } }
       if (e.target.dataset.nfceRenovar != null) { const i = Number(e.target.dataset.nfceRenovar), it = st.itens[i]; if (it) { it.renovar = e.target.checked; conferirTem(i); } }

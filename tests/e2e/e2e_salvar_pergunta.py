@@ -72,11 +72,46 @@ async def body(r, p):
     r.eq((r.item_named("Rack de madeira com três portas").get("sale") or {}).get("price"), 420, "o Salvar do Mudar grava o preço novo")
     await pg.click('dialog.sheet [data-act="venda-vendido"]')
     await pg.wait_for_selector("#vd-valor")
+    # 1.226.4: o Vendido também pergunta; Descartar fecha sem vender
+    await pg.fill("#vd-valor", "390")
+    await pg.click("dialog.modal .dlg-h [data-x]")
+    r.eq(await pergunta(pg), "Salvar as mudanças?", "o X do Vendido com o valor mudado: a pergunta")
+    await pg.click('dialog.sair [data-r="descartar"]')
+    await pg.wait_for_selector("#vd-valor", state="detached", timeout=4000)
+    r.eq(r.data().get("sold") or [], [], "Descartar não vende")
+    await pg.click('dialog.sheet [data-act="venda-vendido"]')
+    await pg.wait_for_selector("#vd-valor")
     await pg.fill("#vd-valor", "400")
     await pg.press("#vd-valor", "Enter")
     await pg.wait_for_selector("#vd-valor", state="detached", timeout=6000)
     vend = r.data().get("sold") or []
     r.eq([(v["name"], v["soldValue"]) for v in vend], [("Rack de madeira com três portas", 400)], "o Enter no Valor da venda: vendido por 400, hoje")
+
+    # -- 1.226.4: o Novo cômodo pergunta; com ele vazio, ou logo depois do Adicionar e abrir outro, fecha direto
+    await r.open(pg, "#/comodos", "#view")
+    novo = "() => window.INV_T ? window.INV_T.openRoomNew() : document.querySelector('[data-act=\"room-new\"]').click()"
+    await pg.evaluate(novo)
+    await pg.wait_for_selector("#rn-name")
+    await pg.click("dialog.modal .dlg-h [data-x]")
+    await pg.wait_for_selector("#rn-name", state="detached", timeout=4000)
+    r.eq(await pg.locator("dialog.sair").count(), 0, "o Novo cômodo vazio fecha sem perguntar")
+    await pg.evaluate(novo)
+    await pg.wait_for_selector("#rn-name")
+    await pg.fill("#rn-name", "Varanda Exemplo")
+    await pg.click("dialog.modal [data-outro]")
+    await pg.wait_for_function("() => document.querySelector('#rn-name').value === ''")
+    await pg.click("dialog.modal .dlg-h [data-x]")
+    await pg.wait_for_selector("#rn-name", state="detached", timeout=4000)
+    r.eq(await pg.locator("dialog.sair").count(), 0, "depois do Adicionar e abrir outro, a janela limpa fecha sem perguntar")
+    await pg.evaluate(novo)
+    await pg.wait_for_selector("#rn-name")
+    await pg.fill("#rn-name", "Sótão Exemplo")
+    await pg.click("dialog.modal .dlg-h [data-x]")
+    r.eq(await pergunta(pg), "Salvar as mudanças?", "o X do Novo cômodo com o nome escrito: a pergunta")
+    await pg.click('dialog.sair [data-r="salvar"]')
+    await pg.wait_for_selector("#rn-name", state="detached", timeout=6000)
+    nomes = [x["name"] for x in r.data()["rooms"]]
+    r.eq([n in nomes for n in ("Varanda Exemplo", "Sótão Exemplo")], [True, True], "Salvar cria o cômodo")
     await b.close()
 
 

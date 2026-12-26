@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.226.4
+
+- **Novo cômodo**, **Vendido** e **Nota fiscal**: se você mudou algo e tocou no X ou fora da janela, o app pergunta antes de fechar. Antes, o que estava escrito se perdia.
+
 ## 1.226.3
 
 - **Juntar** com **Somar**: o valor de hoje do que fica é a soma dos valores de hoje. Antes, com datas diferentes, valia a data de um só, e o patrimônio mudava, também no GerencIA.
