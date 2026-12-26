@@ -103,7 +103,10 @@ async def body(r, p):
     salas = {x["id"]: x["name"] for x in r.data()["rooms"]}
     r.eq((salas[it["Portão"]["room"]], it["Lâmpada solta"]["room"]), ("Garagem", "quarto"), "o cômodo criado e o escolhido")
     await desfazer("3 itens adicionados")
-    await pg.wait_for_function("fetch('api/data').then((x) => x.json()).then((d) => !d.rooms.some((q) => q.name === 'Garagem'))")
+    for _ in range(80):  # o wait_for_function não espera a resposta de um fetch: a promessa já vale como sim
+        if not any(q["name"] == "Garagem" for q in r.data()["rooms"]):
+            break
+        await pg.wait_for_timeout(100)
     r.eq(len(itens()), antes, "o Desfazer tira os itens e o cômodo")
 
     # -- associar a um item que já existe
