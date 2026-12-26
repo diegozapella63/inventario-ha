@@ -145,7 +145,7 @@ class Lista(Base):
         self.assertEqual(self.lista()["agora"]["descricao"], "Em poucas linhas, o que precisa de atenção agora: as garantias que acabam nos "
                                                               "próximos 30 dias, os mais urgentes primeiro. Para os detalhes, use inventario_buscar_itens.")
         self.liga(garantia=False, consumiveis=True)
-        self.assertEqual(self.lista()["agora"]["descricao"], "Em poucas linhas, o que precisa de atenção agora: os consumíveis que acabaram ou acabam nesta "
+        self.assertEqual(self.lista()["agora"]["descricao"], "Em poucas linhas, o que precisa de atenção agora: os consumíveis que acabaram, venceram, acabam ou vencem nesta "
                          "semana (com na_lista, os que já estão na lista de compras do EconomIA) e as notas fiscais lidas que ainda não foram lançadas "
                          "(notas_por_lancar diz quantas são), os mais urgentes primeiro. Para os detalhes, use inventario_buscar_itens.")
         self.liga(consumiveis=False, news=True)

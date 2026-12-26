@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import threading
+from datetime import date, timedelta
 
 import e2e_lib
 from e2e_lib import OVERFLOW, TMP, helpers, main
@@ -186,7 +187,8 @@ async def body(r, p):
     await pg.wait_for_timeout(300)
     r.eq((await pg.locator(".rsg").count() > 5, await pg.evaluate("document.querySelector('.rsg-nota img').naturalWidth > 0"), await pg.evaluate(OVERFLOW)), (True, True, True), "o Relatório para o seguro, com a nota")
     await pg.click(".rep-pdf")
-    await pg.locator(".toast", has_text="baixa o relatório em PDF").wait_for(timeout=4000)
+    await pg.locator(".toast", has_text="este botão baixa o PDF").wait_for(timeout=4000)
+    await pg.wait_for_selector(".toast", state="detached", timeout=8000)  # o da etiqueta, embaixo, tem a mesma frase
     await pg.click("#rep-tipo-completo")
     await pg.wait_for_selector(".rep-room")
 
@@ -203,6 +205,29 @@ async def body(r, p):
     await pg.click('[data-act="export"][data-kind="csv"]')
     r.check(await pg.locator(".toast", has_text="baixa o arquivo").count() == 1, "Exportar na prévia: explica")
     await r.shot(pg, "mais")
+
+    # 1.226.0: Imprimir etiqueta, com um endereço de exemplo; e um consumível pelo código de barras, com a validade
+    await pg.goto(r.base + "#/c/cozinha")
+    await pg.click('.rhead-acts [data-act="etiqueta"]')
+    await pg.wait_for_selector("dialog.modal [data-etq-ok]")
+    r.eq((await pg.text_content(".etq-end")).strip(), "casa.exemplo.com", "Imprimir etiqueta: o endereço de exemplo")
+    await pg.click("dialog.modal [data-etq-ok]")
+    await pg.locator(".toast", has_text="este botão baixa o PDF").wait_for()
+    await pg.wait_for_selector("dialog.modal", state="detached")
+    await pg.goto(r.base + "#/config/opcoes")
+    await pg.click('label.switch:has([data-input="cons-on"])')
+    await pg.locator(".toast", has_text="Consumíveis ligados").wait_for()
+    await pg.goto(r.base + "#/consumiveis")
+    await e2e_lib.adicionar(pg, "consumivel")
+    await pg.click('dialog.modal [data-ed="codigo"]')
+    await pg.fill("#cod-txt", "https://id.gs1.org/01/07890000000024/10/L77?17=" + (date.today() + timedelta(days=5)).strftime("%y%m%d"))
+    await pg.click("dialog[open] [data-ok]")
+    await pg.locator(".toast", has_text="Produto, validade e lote pelo código").wait_for()
+    await pg.click('dialog.modal [data-ed="save"]')
+    await pg.wait_for_selector("dialog.modal", state="detached")
+    linha = pg.locator(".mscreen.cons .ia-li", has_text="Produto de exemplo")
+    await linha.wait_for()
+    r.check("faltam 5 dias" in await linha.inner_text(), "o consumível do código entra com a validade")
     r.eq(api, [], "nada vai para um servidor de verdade")
     await ctx.close()
 

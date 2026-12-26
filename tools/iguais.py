@@ -126,6 +126,8 @@ GRUPOS = [
     ("a central do CorrerIA: o Claude e o Gemini de lá nas caixas das IAs (Python)", [
         "gerencia-ha/gerencia/app/central_ia.py", "inventario-ha/inventario/app/central_ia.py",
         "economia-ha/economia/app/central_ia.py", "odisseia/odisseia/app/central_ia.py"]),
+    ("o QR Code novo das embalagens, o GS1 (a tela)", ["economia-ha/economia/pagina/gs1.js", "inventario-ha/inventario/app/web/gs1.js"]),
+    ("o erro do servidor em português, com o que fazer (Node)", _lib("falha.js", ("cronologia-ha", "memoria-ha"))),
     ("esta conferência", [f"{r}/tools/iguais.py" for r in REPOS]),
 ]
 

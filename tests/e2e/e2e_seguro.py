@@ -126,7 +126,7 @@ async def body(r, p):
     await pg.click("#rep-min-outro")
     r.eq((await pg.input_value("#rep-min"), await pg.get_attribute("#rep-min", "inputmode"), await pg.get_attribute("#rep-min", "aria-label")),
          ("5000", "decimal", "A partir de quantos reais"), "o Outro abre com o que valia")
-    for escrito, vale in (("1500,00", "1500"), ("1.200", "1200"), ("R$ 1800,4", "1800")):
+    for escrito, vale in (("1500,00", "1500"), ("1.200", "1200"), ("R$ 1800,4", "1800"), ("1500,50", "1500")):
         await pg.fill("#rep-min", escrito)
         await pg.press("#rep-min", "Enter")
         await espera(pg, f"document.querySelector('#rep-min')?.value === '{vale}'")

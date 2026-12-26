@@ -22,7 +22,7 @@ class Tela1154(unittest.TestCase):
         self.assertIn('return `<div class="mscreen pesq">${busca}${bar}<div class="more-panel" id="pp" role="tabpanel"', self.js)
 
     def test_procurando_as_listas_de_todas_as_abas(self):
-        self.assertIn('if (temBusca("pesq")) return `<div class="mscreen pesq">${busca}<div class="more-panel pesq-tudo" id="pp" aria-label="Pesquisas da IA">${pesqListas(T)}</div></div>`;', self.js)
+        self.assertIn('if (temBusca("pesq")) return `<div class="mscreen pesq">${busca}<div class="more-panel pesq-tudo" id="pp" aria-label="${pesqNome()}">${pesqListas(T)}</div></div>`;', self.js)
         for f in ("pesqNovListas()", "pesqRecLista()", "pesqParLista()"):
             self.assertIn(f, self.js[self.js.index("function pesqListas(T) {"):][:400])
         # o primeiro caractere e o campo vazio de novo desenham a tela; o X também; o loadPesq carrega as três

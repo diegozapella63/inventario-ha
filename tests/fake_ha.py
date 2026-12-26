@@ -2,6 +2,7 @@
 
 Responde o que o InventarIA usa do Home Assistant, e guarda cada pedido para os testes conferirem:
 
+- GET  /core/api/config                       os endereços do Home Assistant (a etiqueta, 1.226.0)
 - GET  /core/api/states                       entidades (tarefas de IA, assistentes de conversa, falas para texto, pessoas)
 - GET/POST/DELETE /core/api/states/<entidade> o sensor de uso da IA
 - POST /core/api/services/ai_task/generate_data?return_response
@@ -92,6 +93,7 @@ class FakeHA:
         self.registry = None  # config/entity_registry/list: None = os rastreadores (com device_id); uma lista troca tudo
         self.history = {}  # entidade -> [estados] do GET /history/period (só os depois do início, mais o de antes, como o HA)
         self.notify_status = 200
+        self.config = {"location_name": "Casa", "external_url": None, "internal_url": None}  # GET /config (Configurações › Sistema › Rede)
         self.todo_items = {}  # todo.x -> [{summary, uid, status, due?}] (todo.add_item e todo.get_items)
         self.events = []  # [(tipo, dados)] dos eventos disparados (POST /api/events/<tipo>)
         self.events_status = 200
@@ -142,6 +144,8 @@ class FakeHA:
                 if not self._auth():
                     return
                 self._log("GET", self.path)
+                if path == "/core/api/config":
+                    return self._send(200, fake.config) if fake.config is not None else self._send(500, {"message": "falhou"})
                 if path == "/core/api/states":
                     return self._send(200, fake.states)
                 if path.startswith("/core/api/states/"):

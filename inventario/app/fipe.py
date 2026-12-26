@@ -3,6 +3,7 @@
 Só biblioteca padrão, sem chave. A BrasilAPI é um serviço grátis mantido pela comunidade (sem garantia de estar no ar): quem
 guarda o último valor é o server.py. A tabela muda uma vez por mês. O valor é uma referência: nada aqui muda o valor de um bem.
 """
+import http.client
 import json
 import os
 import re
@@ -81,7 +82,7 @@ def consultar(cod, timeout=15, base=None):
         if e.code in (400, 404):
             raise Erro(f"O código {c} não está na Tabela FIPE.") from None
         raise Erro("A consulta da Tabela FIPE não respondeu agora.") from None
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         raise Erro("A consulta da Tabela FIPE não respondeu agora.") from None
     linhas = da_resposta(d)
     if not linhas:

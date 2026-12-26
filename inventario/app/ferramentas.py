@@ -52,9 +52,13 @@ _FIPE = {"type": "string", "description": "Só num veículo (um bem do tipo Veí
 _GARANTIA = {"type": "string", "description": "Garantia até: a data em que a garantia acaba, AAAA-MM-DD (num item da casa ou num bem; vazio tira)."}
 _USADO = {"type": "string", "description": "Só num consumível, com Consumíveis por cômodo ligado (opcoes.consumiveis_por_comodo no resumo): "
                                            "o id ou o nome do cômodo onde é usado; mais de um, separados por ponto e vírgula (Cozinha; Lavanderia). Vazio tira."}
+# 1.226.0, IN-R46: a validade e o lote da embalagem
+_VALIDADE = {"type": "string", "description": "Só num consumível: a validade escrita na embalagem, AAAA-MM-DD (vazio tira)."}
+_LOTE = {"type": "string", "description": "Só num consumível: o lote escrito na embalagem (vazio tira)."}
 
 # O Vencimento por semana (o dono, no Agrupar por Vencimento dos Consumíveis: "ao agrupar por data ter a opção Essa Semana e Semana que vem"): os
-# grupos do Vencimento da tela (o VENCE e o venceGrupo do app.js), pelo Dura até; a semana vai de segunda a domingo
+# grupos do Vencimento da tela (o VENCE e o venceGrupo do app.js), pelo Dura até ou pela validade, o que vem antes (1.226.0: o
+# fim_de do server.py); a semana vai de segunda a domingo
 VENCE = (("acabou", "Já acabou"), ("esta_semana", "Esta semana"), ("semana_que_vem", "Semana que vem"), ("este_mes", "Este mês"),
          ("mes_que_vem", "Mês que vem"), ("depois", "Depois"), ("sem_duracao", "Sem duração"))
 
@@ -84,7 +88,7 @@ def falta_no(srv, it) -> set:
 
 
 def vence_grupo(fim, hoje) -> str:
-    """O grupo do Vencimento de um consumível que dura até fim (AAAA-MM-DD; vazio: sem duração), contado de hoje: o que já
+    """O grupo do Vencimento de um consumível que dura ou vale até fim (AAAA-MM-DD; vazio: sem duração), contado de hoje: o que já
     passou, esta semana (até o domingo, com o de hoje), a semana que vem, o resto do mês, o mês que vem e depois."""
     if not fim:
         return "sem_duracao"
@@ -124,7 +128,7 @@ def _d_resumo(on) -> str:
 
 
 def _d_agora(on) -> str:
-    o_que = _e([x for x, tem in (("os consumíveis que acabaram ou acabam nesta semana (com na_lista, os que já estão na lista de compras do EconomIA)", on["consumiveis"]),
+    o_que = _e([x for x, tem in (("os consumíveis que acabaram, venceram, acabam ou vencem nesta semana (com na_lista, os que já estão na lista de compras do EconomIA)", on["consumiveis"]),
                                  ("as garantias que acabam nos próximos 30 dias", on["garantia"]),
                                  ("as notas fiscais lidas que ainda não foram lançadas (notas_por_lancar diz quantas são)", on["areas"] or on["consumiveis"]),
                                  ("as novidades dos equipamentos e dos apps que ninguém leu ainda (novidades_para_ler diz quantas são)", on["ia"] and on["novidades"])) if tem])
@@ -152,8 +156,8 @@ def _d_buscar(on) -> str:
     return ("Busca itens por texto (todas as palavras, sem ligar para acentos, no nome, nos detalhes, na observação, no "
             "código, no cômodo, na categoria" + (" e na zona), cômodo, zona," if z else "), cômodo,") + " categoria e faixa de valor. "
             "Devolve quantos achou, a soma dos valores e os itens (id, código, nome, cômodo, " + ("zona, " if z else "") + "categoria, quantidade, valor"
-            + ("; num consumível, no lugar da quantidade e do valor, quanto dura, até quando (dura_ate) e para que serve" if c else "") + "). Sem filtros, todos."
-            + (" Com acaba_em_dias, só os consumíveis que acabam até daqui a N dias (os que já acabaram também), primeiro os que acabam antes; "
+            + ("; num consumível, no lugar da quantidade e do valor, quanto dura, até quando (dura_ate), a validade e para que serve" if c else "") + "). Sem filtros, todos."
+            + (" Com acaba_em_dias, só os consumíveis que acabam ou vencem até daqui a N dias (os que já acabaram também), primeiro os que acabam antes; "
                "com vencimento, só os de um grupo (esta semana, semana que vem, este mês…); com acaba_de e acaba_ate, os de um período qualquer. Para achar pelo uso "
                "(o que temos para massagem?), busque só o começo da palavra do uso (massag acha massagem e massageador): ele vale no "
                "nome e nos detalhes, onde fica o que é e para que serve." if c else ""))
@@ -166,14 +170,14 @@ def _d_cadastrar(on) -> str:
             + (" do cômodo (ex.: SAL-013)" if on["areas"] else "") + "."
             + (" Valor: o de todas as unidades juntas; sem valor, fica 0." if on["patrimonio"] else "")
             + (" Um consumível não tem valor nem quantidade: mande duracao_dias (quanto costuma durar), a categoria dos consumíveis (categorias_consumiveis do "
-               "resumo) e, em detalhes, o que é e para que serve." if on["consumiveis"] else "")
+               "resumo) e, em detalhes, o que é e para que serve; a validade e o lote, se a embalagem mostra." if on["consumiveis"] else "")
             + " Com uma foto que a pessoa mandou na conversa, use cadastrar_por_foto.")
 
 
 def _d_editar(on) -> str:
     z = on["zonas"]
     return ("Muda um item (só o que vier): nome, valor, quantidade, categoria, " + ("zona, " if z else "") + "detalhes ou observação"
-            + ("; num consumível, duracao_dias no lugar do valor e da quantidade" if on["consumiveis"] else "") + ". Texto vazio "
+            + ("; num consumível, duracao_dias, validade e lote no lugar do valor e da quantidade" if on["consumiveis"] else "") + ". Texto vazio "
             "apaga " + ("a zona, " if z else "") + "os detalhes ou a observação." + (" Emprestado a alguém: emprestado_para com o nome (vazio: devolvido)." if on["patrimonio"] else "")
             + " Para levar a outro cômodo, use inventario_mover_itens.")
 
@@ -246,11 +250,11 @@ FERRAMENTAS = [
                       "garantia_em_dias": {"type": "integer", "minimum": 0, "maximum": 3650,
                                            "description": "Só os itens com a Garantia até que acaba de hoje até daqui a N dias (60 é os próximos dois meses), a que acaba antes primeiro (1.113.0)."},
                       "acaba_em_dias": {"type": "integer", "minimum": 0, "maximum": 3650,
-                                        "description": "Só os consumíveis que acabam até daqui a N dias, pelo Dura até (0: hoje; 7: esta semana). Os que já acabaram entram."},
-                      "acaba_de": {"type": "string", "description": "AAAA-MM-DD. Só os consumíveis que acabam deste dia em diante, pelo Dura até (com acaba_ate, um período qualquer; 1.215.0)."},
+                                        "description": "Só os consumíveis que acabam até daqui a N dias, pelo Dura até ou pela validade, o que vem antes (0: hoje; 7: esta semana). Os que já acabaram entram."},
+                      "acaba_de": {"type": "string", "description": "AAAA-MM-DD. Só os consumíveis que acabam deste dia em diante, pelo Dura até ou pela validade (com acaba_ate, um período qualquer; 1.215.0)."},
                       "acaba_ate": {"type": "string", "description": "AAAA-MM-DD. Só os consumíveis que acabam até este dia, com ele (sozinho, os que já acabaram entram)."},
                       "vencimento": {"type": "string", "enum": [k for k, _ in VENCE],
-                                     "description": "Só os consumíveis deste grupo do Agrupar por Vencimento da tela, pelo Dura até (a semana vai de "
+                                     "description": "Só os consumíveis deste grupo do Agrupar por Vencimento da tela, pelo Dura até ou pela validade (a semana vai de "
                                                     "segunda a domingo): acabou, esta_semana (até domingo, com o de hoje), semana_que_vem, este_mes "
                                                     "(o resto do mês), mes_que_vem, depois ou sem_duracao. Cada consumível diz o dele em vencimento."},
                       "ordem": {"type": "string", "enum": ["codigo", "valor", "nome", "recentes", "acaba", "garantia"],
@@ -310,8 +314,9 @@ FERRAMENTAS = [
      "entrada": _obj({"id": _ITEM, "codigo": {"type": "string", "description": "O código FIPE, como 005340-6."},
                       "ano": {"type": "integer", "minimum": 1950, "maximum": 2100, "description": "O ano-modelo."}})},
     {"nome": "preco_mercado", "titulo": "Preço de mercado", "grava": False,
-     "descricao": "Consulta o preço de mercado de um item da casa ou de um bem no Brasil (pelo SerpApi — Google Shopping e Amazon — "
-                  "ou pela IA do InventarIA): devolve mínimo, mediano, máximo, resumo, fontes e quando foi pesquisado. Devolve o já "
+     "descricao": "Consulta o preço de mercado de um item da casa ou de um bem no Brasil (pelo SerpApi: Google Shopping, "
+                  "Mercado Livre e Amazon; ou pela IA do InventarIA): devolve mínimo, mediano, máximo, resumo, fontes, os anúncios com a "
+                  "condição de cada um (novo ou usado) e quando foi pesquisado. Devolve o já "
                   "guardado; sem ele (ou com nova: true), pesquisa na hora. Não muda o valor do item (para pôr à venda, use "
                   "inventario_por_a_venda).",
      "entrada": _obj({"id": _ID, "nova": {"type": "boolean", "description": "Pesquisar de novo, mesmo com um preço guardado."}}, ["id"])},
@@ -360,12 +365,14 @@ FERRAMENTAS = [
                       "itens": {"type": "array", "minItems": 1, "maxItems": MAX_LOTE,
                                 "items": _obj({"nome": {"type": "string", "description": "Curto, como a pessoa diria."},
                                                "valor": _VALOR, "quantidade": _QTD, "categoria": _CATEGORIA, "duracao_dias": _DURACAO,
-                                               "usado_em": _USADO, "detalhes": _DETALHES, "observacao": _OBS, "zona": _ZONA, "garantia_ate": _GARANTIA, "fipe": _FIPE}, ["nome"])}},
+                                               "usado_em": _USADO, "detalhes": _DETALHES, "observacao": _OBS, "zona": _ZONA, "garantia_ate": _GARANTIA, "fipe": _FIPE,
+                                               "validade": _VALIDADE, "lote": _LOTE}, ["nome"])}},
                      ["comodo", "itens"])},
     {"nome": "editar_item", "titulo": "Editar item", "grava": True,
      "descricao": _d_editar(TODOS),
      "entrada": _obj({"id": _ID, "nome": {"type": "string"}, "valor": _VALOR, "quantidade": _QTD, "categoria": _CATEGORIA,
                       "duracao_dias": _DURACAO, "usado_em": _USADO, "zona": _ZONA, "detalhes": _DETALHES, "observacao": _OBS, "garantia_ate": _GARANTIA, "fipe": _FIPE,
+                      "validade": _VALIDADE, "lote": _LOTE,
                       "emprestado_para": {"type": "string", "description": "Com quem o item está (o nome da pessoa); vazio: devolvido. Não vale num consumível (1.224.0)."},
                       "emprestado_desde": {"type": "string", "description": "AAAA-MM-DD, até hoje. Sem ele, hoje."}}, ["id"])},
     {"nome": "mover_itens", "titulo": "Mover itens", "grava": True,
@@ -432,8 +439,8 @@ FERRAMENTAS = [
     # 1.101.0 (o dono, à lista do que a IA não fazia: "todas")
     {"nome": "comprei", "titulo": "Comprei (consumível)", "grava": True,
      "descricao": "Anota que um consumível foi comprado de novo (ou reposto): o Dura até volta a contar de hoje. Com duracao_dias, "
-                  "a duração estimada muda também.",
-     "entrada": _obj({"id": _ID, "duracao_dias": _DURACAO}, ["id"])},
+                  "a duração estimada muda também. A validade e o lote da embalagem antiga saem: mande os da nova, se a pessoa disser.",
+     "entrada": _obj({"id": _ID, "duracao_dias": _DURACAO, "validade": _VALIDADE, "lote": _LOTE}, ["id"])},
     # 1.157.0 (o dono: "substitui o sabonete por este aqui, 60 dias de duração"; "o sabonete antigo vai para arquivados
     # (porque pode ser que eu compre ele no futuro)"): o Substituir e o Arquivar da ficha de um consumível
     {"nome": "substituir_consumivel", "titulo": "Substituir consumível", "grava": True,
@@ -649,7 +656,7 @@ DESLIGADO = {
     "mercado": "Ligue o SerpApi (Preço de mercado) ou a IA no InventarIA (Mais › Configurações › Integrações) para pesquisar preços de mercado.",
 }
 # os campos de cada chave: desligada, saem das ferramentas que ficam (o mudar_opcoes fica inteiro: é ele que liga)
-PODA = (("consumiveis", {"duracao_dias", "usado_em", "arquivados", "gosto", "acaba_em_dias", "acaba_de", "acaba_ate", "vencimento", "mais_dias", "consumiveis"}),
+PODA = (("consumiveis", {"duracao_dias", "usado_em", "arquivados", "gosto", "acaba_em_dias", "acaba_de", "acaba_ate", "vencimento", "mais_dias", "consumiveis", "validade", "lote"}),
         ("consumiveis_por_comodo", {"usado_em"}), ("garantia", {"garantia_ate", "garantia_em_dias", "garantia"}),
         ("bens", {"fipe"}), ("zonas", {"zona"}), ("areas", {"falta"}), ("patrimonio", {"emprestados", "emprestado_para", "emprestado_desde"}))
 PODA_EM = {("bens", "alterar_itens"): {"tipo"}}
@@ -835,6 +842,14 @@ def _duracao(srv, v) -> int:
     return int(v)
 
 
+def _embalagem(srv, a) -> dict:
+    """1.226.0, IN-R46: a validade e o lote que vieram, como o Store guarda; vazio tira."""
+    try:
+        return {k: limpa(a[k]) for k, limpa in (("validade", srv.clean_validade), ("lote", srv.clean_lote)) if k in a}
+    except srv.ApiError as e:
+        raise ErroFerramenta(e.msg) from None
+
+
 def _sem_valor(x, n=""):
     """1.82.0: um consumível não tem valor nem quantidade (a IA lê o porquê e manda de novo, com a duração)."""
     v, q = x.get("valor"), str(x.get("quantidade") or "").strip()
@@ -920,7 +935,9 @@ def _linha(srv, it, cats=None, taxas=None) -> dict:
             out["duracao"], out["duracao_dias"] = srv.dur_text(it.get("dur")), srv.clean_dur(it.get("dur"))
             if srv.dur_until(it):  # 1.83.0: até quando dura
                 out["dura_ate"] = srv.dur_until(it)
-        out["vencimento"] = dict(VENCE)[vence_grupo(srv.dur_until(it), srv.news_today())]  # o grupo do Vencimento da tela
+        if srv.validade_de(it):  # 1.226.0
+            out["validade"] = srv.validade_de(it)
+        out["vencimento"] = dict(VENCE)[vence_grupo(srv.fim_de(it), srv.news_today())]  # o grupo do Vencimento da tela
         d = " ".join(str(it.get("details") or "").split())
         if d:
             out["para_que_serve"] = d[:240]
@@ -959,6 +976,8 @@ def _frase(srv, it) -> str:
     if _eh_cons(srv, it):  # 1.82.0: a duração, sem quantidade e sem valor
         if srv.clean_dur(it.get("dur")):
             bits.append(f"dura {srv.dur_text(it.get('dur'))}" + (f", até {srv.dia_br(srv.dur_until(it))}" if srv.dur_until(it) else ""))
+        if srv.validade_de(it):
+            bits.append(f"validade {srv.dia_br(srv.validade_de(it))}")
         bits.append(f"id {it['id']}")
         return f"{it.get('name') or ''} ({', '.join(bits)})"
     if str(it.get("qty") or "1") != "1":
@@ -986,7 +1005,7 @@ def _dias_txt(n: int, passado: str, futuro: str) -> str:
 def _agora(srv) -> str:
     """1.117.0 (o dono, no CorrerIA: "colocar algumas coisas do tipo agora com os dados da tela cheia, para que o correria vire
     uma centralzinha de infos"): o que vale agora, em linhas curtas, para o Agora do CorrerIA: {linhas: [{texto, detalhe?,
-    tom?: atrasado|hoje}], total}. Os consumíveis que acabaram ou acabam em AGORA_ACABA dias (pelo Dura até) e as garantias
+    tom?: atrasado|hoje}], total}. Os consumíveis que acabaram ou acabam em AGORA_ACABA dias (o Dura até ou a validade) e as garantias
     que acabam em AGORA_GARANTIA dias; o que já passou primeiro, depois o de hoje, depois o resto pela data. 1.215.0: o que já
     está na lista de compras do EconomIA diz isso no detalhe e no na_lista; as notas fiscais por lançar (AGORA_NOTAS linhas) e as
     novidades que ninguém leu (AGORA_NOVAS), sem tirar o lugar dos outros: os recalls na frente de tudo, as notas e as outras
@@ -998,12 +1017,12 @@ def _agora(srv) -> str:
     for it in srv.visible_data()[1]:
         nome = " ".join(str(it.get("name") or "").split())[:90] or "(sem nome)"
         if _eh_cons(srv, it):
-            fim = srv.dur_until(it)
+            fim = srv.fim_de(it)
             n = (date.fromisoformat(fim) - hoje).days if fim else None
             if n is not None and n <= AGORA_ACABA:
                 tom = "atrasado" if n < 0 else "hoje" if n == 0 else ""
                 na = it["id"] in na_lista
-                itens.append((n, {"texto": nome, "detalhe": _dias_txt(n, "acabou", "acaba") + (" · na lista de compras" if na else ""),
+                itens.append((n, {"texto": nome, "detalhe": _dias_txt(n, *(("venceu", "vence") if srv.pela_validade(it) else ("acabou", "acaba"))) + (" · na lista de compras" if na else ""),
                                   **({"tom": tom} if tom else {}), "tipo": "consumivel", **({"na_lista": True} if na else {})}))
         else:
             n = srv.warranty_days(it)
@@ -1293,18 +1312,19 @@ def _buscar(srv, a) -> str:
             continue
         if a.get("emprestados") is True and (_eh_cons(srv, it) or not it.get("lentTo")):
             continue
-        if ate and not (_eh_cons(srv, it) and srv.dur_until(it) and srv.dur_until(it) <= ate):
+        fim = srv.fim_de(it) if _eh_cons(srv, it) else ""  # 1.226.0: o Dura até ou a validade
+        if ate and not (fim and fim <= ate):
             continue
-        if (p_de or p_ate) and not (_eh_cons(srv, it) and srv.dur_until(it) and (p_de or "") <= srv.dur_until(it) <= (p_ate or "9999")):
+        if (p_de or p_ate) and not (fim and (p_de or "") <= fim <= (p_ate or "9999")):
             continue
-        if vence and not (_eh_cons(srv, it) and vence_grupo(srv.dur_until(it), srv.news_today()) == vence):
+        if vence and not (_eh_cons(srv, it) and vence_grupo(fim, srv.news_today()) == vence):
             continue
         if gar is not None and not (not _eh_cons(srv, it) and srv.warranty_days(it) is not None and 0 <= srv.warranty_days(it) <= int(gar)):
             continue
         if zona is not None and zona not in srv.fold(it.get("zone") or ""):
             continue
         if palavras:  # como a busca da tela (matches no app.js), mais a observação
-            onde = srv.fold(" ".join(str(x or "") for x in (it.get("name"), it.get("details"), it.get("zone") if zonas else "", it.get("flag"), it.get("lentTo"), *_de_antes(srv, it),
+            onde = srv.fold(" ".join(str(x or "") for x in (it.get("name"), it.get("details"), it.get("zone") if zonas else "", it.get("flag"), it.get("lote"), it.get("lentTo"), *_de_antes(srv, it),
                                                             _nome_comodo(srv, it.get("room")), srv.STORE.tag(it), cats.get(it.get("cat"), ""))))
             if not all(w in onde for w in palavras):
                 continue
@@ -1319,7 +1339,7 @@ def _buscar(srv, a) -> str:
     elif ordem == "garantia":  # 1.113.0: a garantia que acaba antes primeiro; sem garantia, no fim
         achados.sort(key=lambda i: str(i.get("warranty") or "9999"))
     elif ordem == "acaba":  # 1.111.0: os que acabam antes primeiro; sem duração, no fim
-        achados.sort(key=lambda i: (srv.dur_until(i) if _eh_cons(srv, i) else "") or "9999")
+        achados.sort(key=lambda i: (srv.fim_de(i) if _eh_cons(srv, i) else "") or "9999")
     else:
         achados.sort(key=lambda i: (order.get(i.get("room"), 999), i.get("seq") or 0))
     mostrar = achados[:int(lim)]
@@ -1402,7 +1422,8 @@ def _ver(srv, a) -> str:
             out["usado_em"] = srv.used_in_text(it)
         if srv.dur_until(it):
             out["dura_ate"] = srv.dur_until(it)
-        out["vencimento"] = dict(VENCE)[vence_grupo(srv.dur_until(it), srv.news_today())]  # o grupo do Vencimento da tela
+        out.update({k: v for k, v in (("validade", srv.validade_de(it)), ("lote", it.get("lote"))) if v})  # 1.226.0, IN-R46
+        out["vencimento"] = dict(VENCE)[vence_grupo(srv.fim_de(it), srv.news_today())]  # o grupo do Vencimento da tela
         p = srv.par_of(it["id"])
         if p:  # 1.103.0: o parecer guardado do Avaliar com IA
             out["parecer"] = {"nota": p.get("nota"), "resumo": p.get("resumo"), "em": (p.get("at") or "")[:10]}
@@ -1459,7 +1480,7 @@ def _cadastrar(srv, a, quem, fotos=None) -> str:
     # 1.91.0 (o dono, numa ronda: "Não deu: duracao_dias só vale num consumível". "Entendi nada"): itens com duracao_dias ou
     # usado_em são consumíveis, mesmo com o comodo de um cômodo da casa (a IA manda o cômodo da ronda): vão para os
     # Consumíveis e, com Consumíveis por cômodo, esse cômodo vira o usado_em de quem não disse outro.
-    de_cons = lambda x: isinstance(x, dict) and (x.get("duracao_dias") not in (None, 0) or x.get("usado_em") not in (None, ""))
+    de_cons = lambda x: isinstance(x, dict) and (x.get("duracao_dias") not in (None, 0) or x.get("usado_em") not in (None, "") or x.get("validade") not in (None, ""))
     if not _area(room) and srv.consumiveis_enabled() and all(de_cons(x) for x in lote):
         if srv.cons_comodo_enabled():
             lote = [dict(x, usado_em=x.get("usado_em") or room.get("name")) for x in lote]
@@ -1474,7 +1495,7 @@ def _cadastrar(srv, a, quem, fotos=None) -> str:
             raise ErroFerramenta(f"Item {n}: mande um objeto, como {{\"nome\": \"Abajur\", \"valor\": 120}}.")
         sobra = sorted(set(x) - set(POR_NOME["cadastrar_itens"]["entrada"]["properties"]["itens"]["items"]["properties"]))
         if sobra:
-            raise ErroFerramenta(f"Item {n}: campo desconhecido: {', '.join(sobra)}. Valem: nome, valor, quantidade, categoria, duracao_dias, usado_em, detalhes, observacao, zona, garantia_ate, fipe.")
+            raise ErroFerramenta(f"Item {n}: campo desconhecido: {', '.join(sobra)}. Valem: nome, valor, quantidade, categoria, duracao_dias, usado_em, detalhes, observacao, zona, garantia_ate, fipe, validade, lote.")
         try:
             if cons:
                 _sem_valor(x)
@@ -1482,12 +1503,15 @@ def _cadastrar(srv, a, quem, fotos=None) -> str:
                 raise ErroFerramenta("A duração só vale num consumível: mande comodo \"Consumíveis\" (com Usar consumíveis ligado no InventarIA).")
             if x.get("usado_em") not in (None, "") and not cons:
                 raise ErroFerramenta("O cômodo onde é usado só vale num consumível: mande comodo \"Consumíveis\" (com Usar consumíveis ligado no InventarIA).")
+            if (x.get("validade") or x.get("lote")) and not cons:
+                raise ErroFerramenta("A validade e o lote só valem num consumível: mande comodo \"Consumíveis\" (com Usar consumíveis ligado no InventarIA).")
             zona = _texto(srv, x.get("zona"), 120, "zona") if x.get("zona") not in (None, "") else zona_geral
             _zona_ok(srv, room, x.get("zona") not in (None, ""))
             corpos.append({"name": _texto(srv, x.get("nome"), 200, "nome", obrig=True), "value": _valor(srv, x.get("valor")),
                            "qty": _qtd(srv, x.get("quantidade")), "cat": _achar_categoria(srv, x.get("categoria"), cons=cons, solta=True),
                            **({"dur": _duracao(srv, x["duracao_dias"])} if cons and x.get("duracao_dias") is not None else {}),
                            **({"usedIn": _usado_em(srv, x["usado_em"])} if cons and x.get("usado_em") not in (None, "") else {}),
+                           **(_embalagem(srv, x) if cons else {}),
                            "details": _texto(srv, x.get("detalhes"), 4000, "detalhes", linhas=True), "flag": _texto(srv, x.get("observacao"), 200, "observação"),
                            **({"warranty": _garantia(srv, x["garantia_ate"], cons)} if x.get("garantia_ate") not in (None, "") else {}),
                            **({"fipe": x["fipe"]} if x.get("fipe") not in (None, "") else {}),
@@ -1530,6 +1554,9 @@ def _editar(srv, a, quem) -> str:
             novo["dur"] = _duracao(srv, a["duracao_dias"])
         if "usado_em" in a:
             novo["usedIn"] = _usado_em(srv, a["usado_em"])
+        novo.update(_embalagem(srv, a))
+    elif "validade" in a or "lote" in a:
+        raise ErroFerramenta("validade e lote só valem num consumível.")
     elif "duracao_dias" in a:
         raise ErroFerramenta("duracao_dias só vale num consumível.")
     elif "usado_em" in a:
@@ -1571,10 +1598,10 @@ def _editar(srv, a, quem) -> str:
         novo["flag"] = _texto(srv, a["observacao"], 200, "observação") or None
     tirei = srv.tirar_ids([novo], antes=it)  # 1.216.0
     if not novo:
-        raise ErroFerramenta("Diga o que muda: nome, categoria, duracao_dias, detalhes ou observacao." if cons
+        raise ErroFerramenta("Diga o que muda: nome, categoria, duracao_dias, validade, lote, detalhes ou observacao." if cons
                              else "Diga o que muda: nome, valor, quantidade, categoria, zona, detalhes ou observacao.")
     rotulo = {"usedIn": "usado em", "name": "nome", "value": "valor", "qty": "quantidade", "cat": "categoria", "zone": "zona", "details": "detalhes", "flag": "observação",
-              "dur": "duração", "warranty": "garantia até", "fipe": "Tabela FIPE", "fipeYear": "ano da FIPE",
+              "dur": "duração", "warranty": "garantia até", "fipe": "Tabela FIPE", "fipeYear": "ano da FIPE", "validade": "validade", "lote": "lote",
               "lentTo": "emprestado para", "lentAt": "emprestado desde"}
     cats = srv.STORE.cons_cat_map() if cons else srv.STORE.cat_map()
 
@@ -1585,7 +1612,7 @@ def _editar(srv, a, quem) -> str:
             return cats.get(v, "Outros")
         if k == "dur":
             return srv.dur_text(v) or "(sem)"
-        if k == "warranty":
+        if k in ("warranty", "validade"):
             return srv.dia_br(v) or "(sem)"
         if k == "lentTo":
             return v or "ninguém"
@@ -1740,7 +1767,10 @@ def _preco_mercado(srv, a) -> str:
            "pesquisado_em": (m.get("at") or "")[:10], "novo": novo,
            **{k: m.get(k) for k in ("produto", "preco_min", "preco_medio", "preco_max", "resumo", "origem") if m.get(k) not in (None, "")}}
     if m.get("fontes"):
-        out["fontes"] = [f.get("url") for f in m["fontes"] if isinstance(f, dict) and f.get("url")]
+        fontes = [f for f in m["fontes"] if isinstance(f, dict) and f.get("url")]
+        out["fontes"] = [f["url"] for f in fontes]
+        if any(f.get("cond") for f in fontes):  # 1.226.0: os anúncios, na ordem das fontes, com a condição de cada um
+            out["anuncios"] = [{"condicao": f.get("cond"), "preco": _num(f.get("preco")), "loja": f.get("loja"), "titulo": f.get("titulo")} for f in fontes]
     return _json(out)
 
 
@@ -1753,7 +1783,7 @@ def _cotas(srv) -> str:
     if srv.serpapi_chave():
         c = None
         try:
-            c = srv.serpapi_conta(forcar=False)
+            c = srv.serpapi_conta()
         except Exception:  # noqa: BLE001
             c = srv.serpapi_estado().get("cota")
         if isinstance(c, dict) and c.get("mes"):
@@ -2041,11 +2071,13 @@ def _comprei(srv, a, quem) -> str:
         if not dias:
             raise ErroFerramenta("duracao_dias: de 1 a 3650 dias.")
         mud["dur"] = dias
-    elif not srv.clean_dur(it.get("dur")):
+    elif not srv.clean_dur(it.get("dur")) and not srv.validade_de(it):
         raise ErroFerramenta(f"{it.get('name')} não tem duração estimada: mande duracao_dias (quanto costuma durar).")
+    mud.update(_embalagem(srv, a))
     novo = srv.STORE.update_item(it["id"], mud, quem)
     return (f"Comprei anotado: {novo.get('name')} dura {srv.dur_text(novo.get('dur'))}, até {srv.dur_until(novo)}"
-            if srv.dur_until(novo) else f"Comprei anotado: {novo.get('name')}") + "."
+            if srv.dur_until(novo) else f"Comprei anotado: {novo.get('name')}") \
+        + (f"; validade {srv.dia_br(srv.validade_de(novo))}" if srv.validade_de(novo) else "") + "."
 
 
 # -- 1.157.0: Substituir e Arquivar (os consumíveis)

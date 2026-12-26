@@ -131,6 +131,22 @@ async def body(r, p):
         return res"""), ["mt", None, "mu", 4, None, True, "Todos,Os que faltam", True],
          "os botões da tela: Os que faltam, Parar, Todos (com os ids de todos), Parar e um item; o Todos e o Os que faltam do mesmo tamanho, lado a lado")
 
+    # -- 1.226.0: os anúncios do SerpApi, com a condição, o preço e a loja; sem o preço ou o título, o que houver
+    r.eq(await js("""Flimpa(); const it = T.D.itemById.get(MI.b);
+        F('GET', 'api/mercado\\\\?item=', { preco_medio: 250, resumo: 'Preço de usado em 2 anúncios', at: '2026-11-01T10:00:00', fontes: [
+          { url: 'https://produto.mercadolivre.com.br/MLB-1', site: 'produto.mercadolivre.com.br', titulo: 'Furadeira Exemplo', cond: 'usado', preco: 240, loja: 'Mercado Livre' },
+          { url: 'https://loja.com.br/2', site: 'loja.com.br', cond: 'novo', preco: null, loja: 'Loja Ana' }] });
+        T.openMerc(it); await dorme(80);
+        const res = [topo().querySelector('.man-fontes-h').textContent, [...topo().querySelectorAll('.man-fontes li')].map((l) => l.textContent.replace(/\\s+/g, ' ').trim())];
+        await clica('[data-x]', 400);
+        const apis = T.S.apis; T.S.apis = { serpapi_mercado: true }; T.renderView(false); await dorme(50);
+        res.push(document.querySelector('#p-merc .lead').textContent, T.itemMercHtml({ id: 'x' }).includes('pelos anúncios do Mercado Livre'));
+        T.S.apis = apis; T.renderView(false); await dorme(50); res.push(document.querySelector('#p-merc .lead').textContent);
+        return res"""), ["Anúncios", ["Furadeira Exemplo Usado · R$ 240 · Mercado Livre", "loja.com.br Novo · Loja Ana"],
+                         "Preço médio de um usado no Brasil, pelos anúncios do Mercado Livre e do Google Shopping. Cada item usa de 2 a 4 buscas do SerpApi.", True,
+                         "Preço médio de um usado no Brasil, pesquisado pela IA na internet."],
+         "os anúncios com a etiqueta; o texto diz de onde vem o preço")
+
     # -- o Preço de mercado na ficha do item
     r.eq(await js("""Flimpa(); const res = [], it = T.D.itemById.get(MI.c), sl = () => document.querySelector('dialog[open] [data-slot="item-merc"]').textContent;
         F('GET', 'api/mercado\\\\?item=', {}); location.hash = '#/i/' + encodeURIComponent(it.id); await dorme(700);

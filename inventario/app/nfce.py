@@ -6,6 +6,7 @@ verificação da SEFAZ manualmente e aciona a leitura da página aberta, ou impo
 """
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
+import http.client
 import ipaddress
 import json
 import os
@@ -845,7 +846,7 @@ def consultar_si5(ean, token, abrir=None, timeout=5, base_url=None):
         if e.code == 429:
             raise SI5Error(429, "O limite diário da SI5 Global foi atingido.") from e
         raise SI5Error(e.code, "A SI5 Global falhou. Tente de novo mais tarde.") from e
-    except (urllib.error.URLError, OSError, TimeoutError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, TimeoutError) as e:
         raise SI5Error(502, "Não consegui falar com a SI5 Global agora.") from e
     except ValueError as e:
         raise SI5Error(502, "A SI5 Global devolveu uma resposta inválida.") from e
@@ -908,7 +909,7 @@ def consultar_ean(ean, abrir=None, timeout=6, si5_fn=None):
                     time.sleep(0.7)
                     continue
                 break
-            except (urllib.error.URLError, OSError, ValueError, TimeoutError):
+            except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, TimeoutError):
                 break
         if not isinstance(dado, dict) or dado.get("status") != 1 or not isinstance(dado.get("product"), dict):
             continue

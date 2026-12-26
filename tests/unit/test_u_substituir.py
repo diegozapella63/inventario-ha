@@ -71,6 +71,22 @@ class Store(Base):
         self.store.archive_item(self.sab["id"], True, "Ana")
         self.assertApiError(409, self.store.substitute, self.sab["id"], {"name": "X"}, "Ana")
 
+    def test_o_desfazer_devolve_o_dia_e_o_no_lugar_dele(self):
+        """1.226.0: o arquivado voltava aos arquivados com a data de hoje e sem dizer quem ficou no lugar dele."""
+        era = {"archived": "2026-01-10T08:00:00-03:00", "replacedBy": self.sab["id"]}
+        self.store.item(self.pilha["id"]).update(era)
+        self.store.substitute(self.sab["id"], {"id": self.pilha["id"]}, "Ana")
+        self.assertFalse(self.store.item(self.pilha["id"]).keys() & era.keys())
+        for manda, fica in ((era, era), ({"archived": era["archived"], "replacedBy": "nao-existe"}, {"archived": era["archived"]}),
+                            ({"archived": era["archived"], "replacedBy": None}, {"archived": era["archived"]})):
+            self.store.update_items([{"id": self.pilha["id"], "archived": False}], "Ana")
+            self.store.update_items([{"id": self.pilha["id"], **manda}], "Ana")
+            self.assertEqual({k: v for k, v in self.store.item(self.pilha["id"]).items() if k in era}, fica)
+        for torto in (True, "ontem", 7):
+            self.store.update_items([{"id": self.pilha["id"], "archived": False}], "Ana")
+            self.store.update_items([{"id": self.pilha["id"], "archived": torto}], "Ana")
+            self.assertGreater(self.store.item(self.pilha["id"])["archived"], "2026-02", "sem um dia que valha, agora")
+
     def test_arquivar_e_voltar(self):
         it = self.store.archive_item(self.pilha["id"], True, "Ana")
         quando = it["archived"]

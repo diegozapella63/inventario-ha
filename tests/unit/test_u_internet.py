@@ -283,6 +283,11 @@ class Baixar(Base):
     def test_tamanho_declarado_acima_do_limite(self):
         self.assertEqual(self.erro(self.site.base + "img/a1.jpg", max_bytes=1000), "arquivo grande demais")
 
+    def test_a_foto_que_chega_pela_metade_nao_entra(self):
+        """1.226.0: o site diz um tamanho e a conexão cai antes: sem a foto cortada no item."""
+        self.loja.rotas["/meia.jpg"] = (200, {"Content-Type": "image/jpeg", "Content-Length": str(len(A1) + 500)}, A1)
+        self.assertEqual(self.erro(self.loja.base + "meia.jpg"), "sem resposta do site (IncompleteRead)")
+
     def test_exatamente_o_limite_passa(self):
         _, tipo, corpo = S.web_get(self.site.base + "img/a1.jpg", len(A1), "image/*")
         self.assertEqual((tipo, corpo), ("image/jpeg", A1))

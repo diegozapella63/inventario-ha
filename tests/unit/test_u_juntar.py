@@ -128,6 +128,43 @@ class AsContas(UnitBase):
         self.assertEqual((novo["durAt"], veio["campos"]), ("2026-10-20", ["o Odiei"]), "a dele já é a mais nova")
         self.assertNotIn("durAt", J.junta(item("a"), [item("b", durAt="2026-10-01")], cons=True)[0], "sem duração, sem conta")
 
+    def test_a_validade_da_embalagem_em_uso(self):
+        """1.226.0: sem a validade no que fica, vem a do que sai, com o lote; a de um arquivado, não."""
+        emb = {"validade": "2027-01-31", "lote": "L1", "valAt": "2026-10-01T10:00:00-03:00"}
+        novo, veio = J.junta(item("a"), [item("b", archived="2026-09-01", validade="2026-08-01"), item("c", **emb)], cons=True)
+        self.assertEqual(({k: novo.get(k) for k in emb}, veio["campos"]), (emb, ["a validade"]))
+        novo, veio = J.junta(item("a", validade="2026-12-31"), [item("c", **emb)], cons=True)
+        self.assertEqual((novo["validade"], novo.get("lote"), veio["campos"]), ("2026-12-31", None, []), "a dele fica")
+
+    def test_a_validade_e_a_da_compra_mais_nova(self):
+        """1.226.0: a data que conta e a validade são da mesma embalagem."""
+        velho = item("a", dur=30, durAt="2026-11-20T10:00:00-03:00", validade="2026-12-20", lote="VELHO", valAt="2026-11-20T10:00:00-03:00")
+        emb = {"validade": "2027-06-30", "lote": "NOVO", "valAt": "2026-12-23T10:00:00-03:00"}
+        nova = item("b", dur=30, durAt="2026-12-23T10:00:00-03:00", **emb)
+        novo, veio = J.junta(velho, [nova], cons=True)
+        self.assertEqual(({k: novo.get(k) for k in emb}, novo["durAt"], veio["campos"]), (emb, nova["durAt"], ["a validade"]))
+        novo, veio = J.junta(nova, [velho], cons=True)
+        self.assertEqual(({k: novo.get(k) for k in emb}, veio["campos"]), (emb, []), "a que fica já é a mais nova")
+        so_lote = {k: v for k, v in nova.items() if k != "validade"}
+        novo, _v = J.junta(velho, [so_lote], cons=True)
+        self.assertEqual((novo.get("validade"), novo["lote"]), (None, "NOVO"), "nunca a data de uma com o lote da outra")
+        novo, _v = J.junta(velho, [item("b", dur=30, durAt="2026-12-23T10:00:00-03:00")], cons=True)
+        self.assertFalse(novo.keys() & {"validade", "lote", "valAt"}, "a nova sem validade: a que passou antes da compra era da que acabou")
+        novo, veio = J.junta({**velho, "validade": "2027-01-20"}, [item("b", dur=30, durAt="2026-12-23T10:00:00-03:00")], cons=True)
+        self.assertEqual((novo["validade"], novo["lote"], veio["campos"]), ("2027-01-20", "VELHO", []), "a que vale continua")
+        tres = [item("b", dur=30, durAt="2026-12-01T10:00:00-03:00", validade="2027-02-10"), so_lote]
+        novo, veio = J.junta(velho, tres, cons=True)
+        self.assertEqual((novo.get("validade"), novo["lote"], veio["campos"]), (None, "NOVO", ["a validade"]), "com três, a da mais nova, uma vez só")
+
+    def test_a_validade_do_arquivado_acabou_com_ele(self):
+        velho = item("a", archived="2026-11-01", validade="2026-10-20", lote="VELHO", valAt="2026-09-20T10:00:00-03:00")
+        novo, veio = J.junta(velho, [item("b", dur=30, durAt="2026-12-01")], cons=True)
+        self.assertFalse(novo.keys() & {"validade", "lote", "valAt", "archived"}, "o que está em uso não tem validade")
+        novo, veio = J.junta(velho, [item("b", durAt="2026-12-01"), item("c", durAt="2026-11-10", validade="2027-01-10")], cons=True)
+        self.assertEqual((novo["validade"], novo.get("lote"), veio["campos"]), ("2027-01-10", None, ["a validade"]), "a de outro em uso")
+        novo, _v = J.junta(velho, [item("b", archived="2026-10-01", validade="2026-08-01")], cons=True)
+        self.assertEqual(novo["validade"], "2026-10-20", "todos arquivados: como estava")
+
     def test_onde_se_usa_escrito_de_antes(self):
         self.assertEqual(J.junta(item("a", usedIn="banheiro"), [item("b", usedIn="cozinha")], cons=True)[0]["usedIn"], ["banheiro", "cozinha"])
         self.assertEqual(J.junta(item("a", usedIn="banheiro"), [item("b", usedIn="banheiro")], cons=True)[0]["usedIn"], "banheiro", "o mesmo: como estava")

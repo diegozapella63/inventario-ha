@@ -52,8 +52,13 @@ if (JANELA) {
     const n = durNum(it && it.dur), m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String((it && (it.durAt || it.createdAt)) || ""));
     return n && m ? new Date(+m[1], +m[2] - 1, +m[3] + n) : null;
   };
-  // 1.215.0: quantos dias faltam para o Dura até (0 hoje; negativo, já acabou); null sem duração
-  const durDias = (it, hoje = new Date()) => { const d = durData(it); return d ? Math.round((d - new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())) / 864e5) : null; };
+  // 1.226.0, IN-R46: a validade (a data da embalagem). O dia em que um consumível pede outro é o Dura até ou a validade, o que
+  // vem antes (o fim_de do server.py): a data da linha, do Agora, do Vencimento e do gráfico O que acaba e quando
+  const valData = (it) => diaLocal((it && it.validade) || "");
+  const fimData = (it) => { const d = durData(it), v = valData(it); return v && (!d || v < d) ? v : d; };
+  const pelaValidade = (it) => { const d = durData(it), v = valData(it); return !!v && (!d || v < d); };
+  // 1.215.0: quantos dias faltam para uma data (0 hoje; negativo, já passou); null sem data
+  const faltam = (d, hoje = new Date()) => (d ? Math.round((d - new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())) / 864e5) : null);
   const durAte = (it) => {
     const d = durData(it), p = (x) => String(x).padStart(2, "0");
     return d ? `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}` : "";
@@ -63,8 +68,8 @@ if (JANELA) {
   // Semana que vem"): a Semana que vem (de segunda a domingo) antes do Este mês, que fica com o resto do mês; o vence_grupo
   // do ferramentas.py faz a mesma conta
   const VENCE = [["acabou", "Já acabou"], ["semana", "Esta semana"], ["semana-vem", "Semana que vem"], ["mes", "Este mês"], ["proximo", "Mês que vem"], ["depois", "Depois"], ["sem", "Sem duração"]];
-  function venceGrupo(it, hoje = new Date()) {
-    const d = durData(it);
+  const venceGrupo = (it, hoje = new Date()) => grupoDaData(fimData(it), hoje);
+  function grupoDaData(d, hoje) {
     if (!d) return "sem";
     const h = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
     if (d < h) return "acabou";
@@ -113,7 +118,7 @@ if (JANELA) {
   function venceNo(it, f, hoje = new Date()) {
     if (!f) return true;
     if (GOSTO_NOME[f]) return (gostoDe(it) || {}).v === f;
-    const d = durData(it);
+    const d = fimData(it);
     if (!d) return false;
     if (f === "periodo") { const p = consPeriodo(); return d >= diaLocal(p.de) && d <= diaLocal(p.ate); } // também os que já acabaram
     const h = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
@@ -372,11 +377,13 @@ function recusar(campo, win = window) {
   const algumApp = () => appsOn() || pcOn();
   // 1.107.0 (o dono: "uma central mesmo de coisas que eu vou buscar de novidades, recursos, avaliações"): Mais › Pesquisas da
   // IA, em abas: Novidades (com as Novidades ligadas), Recursos (os eletrônicos) e Pareceres (com os consumíveis)
-  const pesqOn = () => aiOn();
+  // 1.226.0, EC-R45: com a IA desligada, o Preço de mercado do SerpApi segue valendo: a tela fica só com ele, e com o nome dele
+  const pesqOn = () => aiOn() || (serpMercOn() && (itensOn() || bensOn()));
+  const pesqNome = () => (aiOn() ? "Pesquisas da IA" : "Preços de mercado");
   // 1.189.0: Recalls e Manuais, com a busca com fonte ligada (o Manual e recall das Integrações)
   const manPesqOn = () => aiOn() && !!S.busca && S.busca.modo !== "desligado" && (itensOn() || bensOn());
-  const pesqTabs = () => [newsOn() && ["novidades", "Novidades", "spark"], ["recursos", "Recursos", "sliders"], (itensOn() || bensOn()) && ["mercado", "Preços de mercado", "wallet"],
-    manPesqOn() && ["recalls", "Recalls", "alert"], manPesqOn() && ["manuais", "Manuais", "book"], consOn() && ["pareceres", "Pareceres", "star"]].filter(Boolean);
+  const pesqTabs = () => [newsOn() && ["novidades", "Novidades", "spark"], aiOn() && ["recursos", "Recursos", "sliders"], (itensOn() || bensOn()) && ["mercado", "Preços de mercado", "wallet"],
+    manPesqOn() && ["recalls", "Recalls", "alert"], manPesqOn() && ["manuais", "Manuais", "book"], aiOn() && consOn() && ["pareceres", "Pareceres", "star"]].filter(Boolean);
   const pesqTab = (t) => { const T = pesqTabs(); return (T.find(([k]) => k === t) || T[0])[0]; };
   const pesqDesc = () => { const t = joinE(pesqTabs().map(([, l]) => l.toLowerCase())); return `${t[0].toUpperCase()}${t.slice(1)}, pela internet.`; };
   const sensorsOn = () => S.settings.ha_sensors === true; // sensores no Home Assistant: só com a opção ligada
@@ -573,6 +580,7 @@ function recusar(campo, win = window) {
       amados: Array.isArray(d.amados) ? d.amados : [], // 1.179.3: e os amados de fora do inventário (do EconomIA)
       naoAbriu: d.nao_abriu === true, voltou: d.voltou || "", // 1.216.0: o arquivo dos dados que estragou
       lentNames: Array.isArray(d.lentNames) ? d.lentNames : [], // 1.224.0: os últimos nomes do Emprestado para
+      apis: d.apis || null, // 1.226.0: as chaves do SerpApi e do Google Cloud Vision (antes, a tela só sabia delas depois de abrir as Integrações)
     });
     applyCats(d.cats, d.consCats || null);
     derive();
@@ -626,7 +634,7 @@ function recusar(campo, win = window) {
   // e o título de cada campo com o ícone pelas palavras dele, quando não traz o seu (o padrão da família)
   const ICONE_CAMPO = [[/^Fotos/, "image"], [/^Nome|^Tarefa|^Título/, "edit"], [/^Detalhes|^Observa/, "report"], [/^Tipo|^Categoria/, "grid"],
     [/^Cômodo|^Onde/, "rooms"], [/^Zona/, "pin"], [/^Quantidade/, "layers"], [/^Duração/, "clock"], [/^Valor|^Preço/, "wallet"], [/^Código/, "tag"], [/^Lista/, "checks"],
-    [/^Prazo|^Data|^Quando|^Garantia|^Desde/, "calendar"], [/^Hor/, "clock"], [/^Cor/, "palette"], [/^Mensagem|^Texto/, "chat"], [/^Link|^Endereço|^Página/, "external"],
+    [/^Prazo|^Data|^Quando|^Garantia|^Validade|^Desde/, "calendar"], [/^Hor/, "clock"], [/^Cor/, "palette"], [/^Mensagem|^Texto/, "chat"], [/^Link|^Endereço|^Página/, "external"],
     [/^Quem|^Pessoa|^Emprestado/, "user"], [/^Ícone/, "spark"], [/^Opções/, "toggle"],
     // 1.216.0 (a revisão da primeira versão): o lápis é só de um nome; cada campo, com o ícone do assunto dele
     [/^Quanto\b|^Unidade/, "clock"], [/^No lugar/, "swap"], [/^Conta|^Lançar/, "wallet"], [/^Cartão|^Parcelas/, "receipt"], [/^Percentual/, "sliders"],
@@ -1106,13 +1114,13 @@ function recusar(campo, win = window) {
       case "comodos": return { name: itensOn() ? "rooms" : mainTab(), q }; // sem os itens da casa, a aba é Bens (ou Consumíveis)
       case "mais": // #/mais é o menu; #/mais/<aba> é o endereço antigo de Configurações (e de Novidades)
         if (!parts[1]) return { name: "menu", q };
-        if (parts[1] === "novidades") return pesqOn() ? { name: "news", tab: pesqTab("novidades"), q } : { name: "menu", q };
+        if (parts[1] === "novidades") return aiOn() ? { name: "news", tab: pesqTab("novidades"), q } : { name: "menu", q };
         if (parts[1] === "sobre") return { name: "about", q }; // como no CronologIA (#/mais/sobre)
         return { name: "data", tab: moreTab(parts[1]), q };
       case "config": return { name: "data", tab: moreTab(parts[1]), q };
       case "dados": return { name: "data", tab: "dados", q }; // o endereço antigo dos Dados
-      case "novidades": return pesqOn() ? { name: "news", tab: pesqTab("novidades"), q } : { name: "menu", q }; // o endereço de antes (e o do aviso no celular)
-      case "pesquisas": return pesqOn() ? { name: "news", tab: parts[1] ? pesqTab(parts[1]) : "", q } : { name: "menu", q }; // usa a IA: desligada, fica o menu
+      case "novidades": return aiOn() ? { name: "news", tab: pesqTab("novidades"), q } : { name: "menu", q }; // o endereço de antes (e o do aviso no celular)
+      case "pesquisas": return pesqOn() ? { name: "news", tab: parts[1] ? pesqTab(parts[1]) : "", q } : { name: "menu", q }; // usa a IA (ou o SerpApi): desligada, fica o menu
       case "categorias": return { name: "cats", q };
       case "graficos": return { name: "charts", q };
       case "sobre": return { name: "about", q };
@@ -1121,7 +1129,7 @@ function recusar(campo, win = window) {
   }
   function hashOf(r) {
     switch (r.name) {
-      case "room": return `#/c/${encodeURIComponent(r.id)}${r.conferir ? "/conferir" : ""}`;
+      case "room": return `#/c/${encodeURIComponent(r.id)}${r.conferir ? "/conferir" : r.q && r.q.zona ? `?zona=${encodeURIComponent(r.q.zona)}` : ""}`; // 1.226.0: uma zona só
       case "item": return `#/i/${encodeURIComponent(r.id)}`;
       case "search": {
         const q = Object.fromEntries(Object.entries(r.q || {}).filter(([, v]) => v));
@@ -1240,8 +1248,8 @@ function recusar(campo, win = window) {
   }
 
   function viewTitle(r) {
-    if (r.name === "room") return r.conferir ? "Conferir" : D.roomById.get(r.id)?.name || "Cômodo";
-    return { home: "Agora", search: "Buscar", itens: "Itens", rooms: "Cômodos", report: "Relatório", menu: "Mais", bens: "Bens", cons: "Consumíveis", amados: "Gostos", vendas: "Vendas", charts: "Gráficos", news: "Pesquisas da IA", cats: "Categorias", data: "Configurações", about: "Sobre" }[r.name] || "InventarIA";
+    if (r.name === "room") return r.conferir ? "Conferir" : zonaDe(r.id, r.q && r.q.zona) || D.roomById.get(r.id)?.name || "Cômodo";
+    return { home: "Agora", search: "Buscar", itens: "Itens", rooms: "Cômodos", report: "Relatório", menu: "Mais", bens: "Bens", cons: "Consumíveis", amados: "Gostos", vendas: "Vendas", charts: "Gráficos", news: pesqNome(), cats: "Categorias", data: "Configurações", about: "Sobre" }[r.name] || "InventarIA";
   }
   // Topo de cada tela, igual nos apps da família (EconomIA, ResolvIA): nome do app com "IA" na cor
   // do app, saudação ao usuário do Home Assistant e o título grande da tela.
@@ -1253,11 +1261,11 @@ function recusar(campo, win = window) {
     const el = $("#topbar");
     const r = base;
     const first = (S.user || "").trim().split(/\s+/)[0];
-    const up = r.name === "room" ? (r.conferir ? [hashOf({ ...r, conferir: false }), esc(D.roomById.get(r.id)?.name || "Cômodo")] : ["#/comodos", "Cômodos"]) : inMore(r.name) && r.name !== "menu" ? ["#/mais", "Mais"] : null;
+    const up = r.name === "room" ? (r.conferir ? [hashOf({ ...r, conferir: false }), esc(D.roomById.get(r.id)?.name || "Cômodo")] : zonaAqui() ? [`#/c/${encodeURIComponent(r.id)}`, esc(D.roomById.get(r.id).name)] : ["#/comodos", "Cômodos"]) : inMore(r.name) && r.name !== "menu" ? ["#/mais", "Mais"] : null;
     // 1.155.0 (o dono: "os relatórios também não mostram o titulo, devem mostrar igual as outras abas"): o Relatório com o
     // título; e (o dono: "pq o gráfico mostra o mais, se ele não veio da sessão mais? veja se tem mais casos assim") o ‹ Mais
     // das telas que a barra lateral do computador abre (os tipos e o Relatório) só no celular (.na-lateral)
-    const title = r.name === "room" && !r.conferir ? "" : viewTitle(r), icone = r.conferir ? "conferir" : PAGE_IC[r.name];
+    const title = r.name === "room" && !r.conferir ? "" : viewTitle(r), icone = r.conferir ? "conferir" : r.name === "news" && !aiOn() ? "wallet" : PAGE_IC[r.name];
     const naLateral = up && (r.name === "report" || r.name === "charts" || r.name in TIPO);
     const aq = addAqui(r);
     // 1.122.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): sem a linha
@@ -1399,7 +1407,7 @@ function recusar(campo, win = window) {
       if (base.name !== SEL_TELA || (base.name === "room" && (base.id !== SEL_ROOM || base.conferir))) SEL = null; // 1.125.0: a seleção é da tela onde começou (o Buscar ou os Consumíveis)
       switch (S.naoAbriu && !/^(menu|data|about)$/.test(base.name) ? "sem-dados" : base.name) {
         case "sem-dados": html = avisoDados(); break; // 1.216.0
-        case "room": html = base.conferir ? viewConferir(base.id) : viewRoom(base.id); break;
+        case "room": html = base.conferir ? viewConferir(base.id) : viewRoom(base.id, zonaAqui()); break;
         case "search": case "itens": html = viewSearch(base.q, base.name === "itens"); break;
         case "report": html = viewReport(); break;
         case "rooms": html = viewRooms(); break;
@@ -1513,14 +1521,25 @@ function recusar(campo, win = window) {
   };
   // 1.172.2 (o dono: "vermelho é o que acabou, coloca amarelo o que acaba essa semana, coloca outra cor no que acaba este
   // mês"): a cor da data: fim (já acabou), semana (até o domingo, o Esta semana do Agrupar por) ou mes (até o fim do mês)
-  const durTom = (it, hoje = new Date()) => {
-    if (durFim(it)) return "fim";
-    if (venceGrupo(it, hoje) === "semana") return "semana";
-    const d = durData(it);
+  const tomDaData = (d, hoje = new Date()) => {
+    const g = grupoDaData(d, hoje);
+    if (g === "acabou") return "fim";
+    if (g === "semana") return "semana";
     return d && d.getFullYear() === hoje.getFullYear() && d.getMonth() === hoje.getMonth() ? "mes" : "";
   };
+  const durTom = (it, hoje) => tomDaData(durData(it), hoje);
   const semAno = (br) => (br.slice(6) === String(new Date().getFullYear()) ? br.slice(0, 5) : br); // sem o ano, neste ano
   const ateCurto = (it) => semAno(durAte(it));
+  // 1.226.0, IN-R46: a validade, no desenho das Garantias vencendo: o dia em destaque («vence em 30/12», «venceu em 20/12») e quanto
+  // falta embaixo, nos últimos 60 dias, como a garantia na ficha
+  const valTxt = (it) => `${faltam(valData(it)) < 0 ? "venceu em" : "vence em"} ${semAno(garBr(it.validade))}`;
+  const valFalta = (it) => { const n = faltam(valData(it)); return n === null || n < 0 || n > 60 ? "" : n === 0 ? "é hoje" : n === 1 ? "falta 1 dia" : `faltam ${n} dias`; };
+  // o que vem antes na linha: o Dura até, com a duração embaixo, ou a validade
+  const fimIv = (it) => {
+    if (!pelaValidade(it)) return durIv(it);
+    const tom = tomDaData(valData(it)), falta = valFalta(it);
+    return `<span class="iv cons"><span class="val ate${tom ? ` ${tom}` : ""}">${esc(valTxt(it))}</span>${falta ? `<span class="qty">${falta}</span>` : ""}</span>`;
+  };
   // 1.224.0: até quando vale a garantia e quantos dias faltam, no lugar do valor (as Garantias vencendo do Agora)
   const garIv = (it) => {
     const n = garDias(it);
@@ -1575,7 +1594,7 @@ function recusar(campo, win = window) {
         <button type="button" class="btn icon" data-act="gosto-editar" data-id="${esc(it.id)}" aria-label="Editar ${esc(it.name)}" title="Editar">${ic("edit")}</button>
         <button type="button" class="btn icon od-tirar" data-act="gosto-tirar" data-id="${esc(it.id)}" tabindex="-1" aria-label="Tirar ${esc(it.name)} dos ${lista}" title="Tirar dos ${lista}">${ic("trash")}</button></div></li>`;
     }
-    const iv = cons ? durIv(it) // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
+    const iv = cons ? fimIv(it) // 1.82.0: um consumível: quanto dura (estimado); sem quantidade e sem valor
       : mode === "garantia" ? garIv(it)
       : mode === "venda" // 1.115.0: em Vendas, o preço pedido (sem ele, o valor gravado)
         ? `<span class="iv"><span class="val">${money((it.sale || {}).price || vl(it))}</span><span class="qty">${(it.sale || {}).price ? "preço de venda" : "valor"}</span></span>`
@@ -1599,13 +1618,17 @@ function recusar(campo, win = window) {
       const compra = cart
         // 1.178.0: o coração, depois do carrinho: um toque marca o Amei, outro tira (com o Desfazer)
         + bt("linha-amei", "heart", g && g.v === "amei" ? "Tirar o Amei" : "Amei", ` ia-amei so-ic${g && g.v === "amei" ? " on" : ""}`).replace("<button ", `<button aria-pressed="${!!(g && g.v === "amei")}" `);
-      if (!durNum(it.dur)) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}${lapis}</div></li>`;
-      const ivBtn = `<button type="button" class="iv-btn" data-act="linha-dur" data-id="${esc(it.id)}" aria-label="Alterar duração de ${esc(it.name)}" title="Alterar duração">${iv}</button>`;
+      if (!iv) return `<li class="ia-li"><a class="irow" href="${href}">${head}</a><div class="iacts durs sem-dur">${subst}${compra}${lapis}</div></li>`;
+      // 1.226.0, IN-R46: o toque muda a data que está à vista: a duração ou a validade
+      const ivBtn = pelaValidade(it) ? `<button type="button" class="iv-btn" data-act="linha-val" data-id="${esc(it.id)}" aria-label="Alterar validade de ${esc(it.name)}" title="Alterar validade">${iv}</button>`
+        : `<button type="button" class="iv-btn" data-act="linha-dur" data-id="${esc(it.id)}" aria-label="Alterar duração de ${esc(it.name)}" title="Alterar duração">${iv}</button>`;
+      // o − e o + são da duração: na linha da validade não há (menos durante os toques, para o botão não sumir debaixo do dedo)
+      const passos = durNum(it.dur) && (!pelaValidade(it) || durToques.has(it.id)) ? bt("dur-menos", "minus", "Um dia a menos", " so-ic") + bt("dur-mais", "plus", "Um dia a mais", " so-ic") : "";
       // 1.174.2 (o dono: "o acabou em dd/mm deve ficar na mesma linha do nome em cima. e o '2 semnas' logo abaixo, mas deve
       // ficar na mesma linha do nome e do código"): o .iv-btn sai dos botões e fica ao lado do link, na grade da linha
       // (.dur-li): a data na linha do nome e o quanto dura na linha do código
       // 1.223.0, IN-R02: o Comprei hoje, a duração contada de hoje outra vez, sem abrir a ficha
-      return `<li class="ia-li dur-li"><a class="irow" href="${href}">${head}</a>${ivBtn}<div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}${bt("linha-comprei", "comprei", "Comprei hoje", " ia-comprei so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}${lapis}</div></li>`;
+      return `<li class="ia-li dur-li"><a class="irow" href="${href}">${head}</a>${ivBtn}<div class="iacts durs">${passos}${bt("linha-comprei", "comprei", "Comprei hoje", " ia-comprei so-ic")}${subst}${compra}${bt("linha-dur", "more", "Duração", " ia-dmenu so-ic")}${lapis}</div></li>`;
     }
     const acts = it.sale
       // 1.211.0 (o dono: "Deixar as opções embaixo, nada de três pontinhos"): sem o ⋯; no celular, os três embaixo do item
@@ -1774,7 +1797,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
      «vamos entender aquele numero que aparece no agora em vermelho por: tudo que eu preciso tomar alguma ação.»). Cada linha
      conta 1: o número é a soma das contagens dos títulos.
      Consumíveis acabando: os que já acabaram e os que acabam em até ACABA_LOGO dias, do que acabou há mais tempo ao que acaba
-     depois (sem duração ou arquivado não entra). O que já está na lista de compras do EconomIA sai (o dono: «se ele acaba daqui 5
+     depois (sem data ou arquivado não entra; 1.226.0: também pela validade, se vem antes do Dura até). O que já está na lista de compras do EconomIA sai (o dono: «se ele acaba daqui 5
      dias, mas já está na lista de compras do economia, pq ndai já não é uma 'pendencia' do inventaria»). 1.223.0, IN-R02: a
      linha é a da tela Consumíveis, com os mesmos botões; enquanto a pessoa toca no − ou no +, ela fica onde estava.
      Pendentes de lançamento: as notas fiscais lidas e não lançadas, as da janela da Nota fiscal (o dono: «no agora também deve
@@ -1782,7 +1805,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
      Novidades para ler: as que ninguém abriu ainda (o novas do servidor), uma linha por equipamento ou app, os recalls primeiro
      (o dono: «tem que mostrar no agora também as novidades pendentes de leitura lá das pesquisas por IA»). */
   const ACABA_LOGO = 5;
-  const acabamAte = (dias) => D.consItems.map((it) => [durDias((durToques.get(it.id) || {}).antes || it), it]).filter(([n]) => n !== null && n <= dias)
+  const acabamAte = (dias) => D.consItems.map((it) => [faltam(fimData({ ...it, ...(durToques.get(it.id) || {}).antes })), it]).filter(([n]) => n !== null && n <= dias)
     .sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, "pt-BR")).map((x) => x[1]);
   const acabando = () => acabamAte(ACABA_LOGO).filter((it) => !(S.economia && NA_LISTA.has(it.id)));
   const novasLer = () => (newsOn() ? (S.novas || []).filter((n) => (n.tipo === "app" ? (n.pc ? pcOn() : appsOn()) : D.itemById.has(n.id))) : []);
@@ -1954,9 +1977,29 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
 
   // -- cômodo
-  function viewRoom(id) {
+  // 1.226.0, IN-R05: a zona de um endereço (o nome como está ou sem os acentos); "" se o cômodo não tem mais
+  const zonaDe = (id, nome) => { const zs = nome ? zonesOf(id) : []; return zs.find((z) => z === nome) || zs.find((z) => norm(z).trim() === norm(nome).trim()) || ""; };
+  const zonaAqui = () => (base.name === "room" ? zonaDe(base.id, base.q && base.q.zona) : "");
+  // a tela de uma zona (o QR Code da etiqueta): o nome dela, o cômodo e só os itens dela
+  function viewZona(r, zona) {
+    const list = (D.byRoom.get(r.id) || []).filter((i) => i.zone === zona), total = list.reduce((t, i) => t + vl(i), 0);
+    return `
+    <section class="rhead">
+      <div class="rhead-top">
+        <div class="rhead-name"><span class="mt lg">${esc(r.code)}</span>${pontoRoom(r.id)}<h1>${esc(zona)}</h1>
+          <div class="stats"><span>${esc(r.name)}</span><span><b>${int(list.length)}</b> ${list.length === 1 ? "item" : "itens"}</span></div>
+        </div>
+        <div class="rhead-val"><div class="big">${moneyR(total)}</div><div class="small">${pctFmt(pct(total, D.roomTotals.get(r.id) || 0))} do cômodo</div></div>
+      </div>
+      <div class="rhead-acts"><a class="btn" href="#/c/${encodeURIComponent(r.id)}">${ic("rooms")}Ver o cômodo</a>
+        <button type="button" class="btn" data-act="etiqueta" data-room="${esc(r.id)}" data-zona="${esc(zona)}">${ic("printer")}Imprimir etiqueta</button></div>
+    </section>
+    <div id="zones">${zonesHtml(r.id)}</div>`;
+  }
+  function viewRoom(id, zona = "") {
     const r = D.roomById.get(id);
     if (!r) return `<div class="empty">${emptyMark()}<h2>Cômodo não encontrado</h2><p>Ele pode ter sido apagado ou renomeado.</p><div class="acts"><a class="btn" href="#/comodos">${ic("rooms")}Ver os cômodos</a></div></div>`;
+    if (zona) return viewZona(r, zona);
     const list = D.byRoom.get(id) || [];
     const total = D.roomTotals.get(id) || 0;
     const photos = r.photos || [];
@@ -1969,9 +2012,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         </div>
         <div class="rhead-val"><div class="big">${moneyR(total)}</div><div class="small">${pctFmt(pct(total, D.houseTotal))} ${D.bensItems.length ? "da casa" : "do patrimônio"}</div></div>
       </div>
-      ${"" /* 1.139.0 (o dono, com o print do alto do cômodo: "e daí tira o editar cômodo daqui"): o Editar cômodo é o lápis da
-        linha do cômodo em Mais › Cômodos (a aba Cômodos no celular; a barra lateral no computador) */}
-      ${list.length ? `<div class="rhead-acts"><a class="btn" href="${hashOf({ name: "room", id, conferir: true })}">${ic("conferir")}Conferir</a></div>` : ""}
+      ${/* 1.139.0 (o dono, com o print do alto do cômodo: "e daí tira o editar cômodo daqui"): o Editar cômodo é o lápis da
+        linha do cômodo em Mais › Cômodos (a aba Cômodos no celular; a barra lateral no computador). 1.225.0 e 1.226.0: o que se
+        faz com o cômodo, em botões à vista (o dono: "Deixar as opções embaixo, nada de três pontinhos") */
+      list.length ? `<div class="rhead-acts"><a class="btn" href="${hashOf({ name: "room", id, conferir: true })}">${ic("conferir")}Conferir</a>
+        <button type="button" class="btn" data-act="etiqueta" data-room="${esc(id)}">${ic("printer")}Imprimir etiqueta</button></div>` : ""}
     </section>
     ${/* 1.138.0 (o dono: "agrupar por coloca abaixo do filtrar neste comodo"; "criar opção abrir e fechar tudo nesta tela"):
       a busca, com o Abrir tudo e o Fechar tudo dos grupos à direita (sem a busca, no fim da linha fina), e logo embaixo o
@@ -1989,18 +2034,18 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <div id="zones">${zonesHtml(id)}</div>`;
   }
   function zonesHtml(id) {
-    const all = D.byRoom.get(id) || [];
+    const zona = zonaAqui(), todos = D.byRoom.get(id) || [], all = zona ? todos.filter((i) => i.zone === zona) : todos;
     if (!all.length) {
       return `<div class="empty">${emptyMark()}<h2>Nenhum item aqui ainda</h2><p>${SO_NOME}</p>
         <div class="acts">${novoBtn("item", id)}${catalogarBtn(id)}</div></div>`;
     }
-    const toks = tokens(roomFilter[id] || "");
+    const toks = tokens((!zona && roomFilter[id]) || ""); // a tela de uma zona não tem a busca nem o Agrupar por
     const list = toks.length ? all.filter((it) => matches(it, toks)) : all;
     if (!list.length) return buscaNada("room-filter");
     // 1.109.0 (o dono: "cadê a opção de agrupar?", no cômodo): Agrupar por Zona (com as zonas ligadas), Categoria ou Nenhum;
     // cada grupo com o ícone, o nome, quantos e o valor, que fecha pelo nome (o aparelho lembra)
     // 1.138.0: o Agrupar por saiu daqui para logo embaixo da busca (viewRoom), antes das fotos do cômodo
-    const como = comodoComo();
+    const como = zona ? "" : comodoComo();
     // 1.142.0 (o dono: "dentro dos itens da parte de cômodos poder selecionar vários e alterar, abrir a mesma de alteração em
     // lote do Buscar"): a linha da contagem (quantos e a soma, o Fechar tudo e o Selecionar, como nos Consumíveis); marcados,
     // o Pôr à venda e o Alterar do Buscar (o selEdit)
@@ -2015,7 +2060,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const pe = sel ? selBarra(n, plural(n, "item", "itens"), "sel-venda", "tag", "Pôr à venda") : "";
     const linhas = (its) => `<ul class="ilist">${its.map((it) => itemRow(it, { toks, mode: "room", ...(sel ? { pick: sel.has(it.id) } : { acoes: true }) })).join("")}</ul>`;
     // 1.179.0 (o dono: "Abrir e fechar tudo deve sempre aparecer, mesmo quando marcado nenhum, padrão, todos os apps"): o Nenhum é um grupo só, Itens, que fecha, com o Abrir tudo
-    if (!como) return `${topo}${grupoHtml("comodo-fechados", `${id}::todos`, "Itens", "grid", `${plural(list.length, "item", "itens")}<b>${moneyR(list.reduce((s, i) => s + vl(i), 0))}</b>`, linhas(list))}${pe}`;
+    if (!como) return `${topo}${grupoHtml("comodo-fechados", `${id}::${zona || "todos"}`, "Itens", "grid", `${plural(list.length, "item", "itens")}<b>${moneyR(list.reduce((s, i) => s + vl(i), 0))}</b>`, linhas(list))}${pe}`;
     const groups = new Map();
     for (const it of list) {
       const k = como === "zona" ? it.zone || "Sem zona" : CAT[it.cat] ? it.cat : "outros";
@@ -2099,16 +2144,24 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const confFila = (id) => (CONF[id] ||= { marcas: {}, indo: null, nova: false, vez: Promise.resolve() });
   // o que falta mandar fica também no aparelho: recarregar a tela sem conexão não perde a marca, que vai quando o app abre de novo
   const confGuarda = () => LS.set("conferir-fila", Object.fromEntries(Object.entries(CONF)
-    .map(([id, f]) => [id, { nova: f.nova, marcas: { ...f.indo, ...f.marcas } }]).filter(([, f]) => Object.keys(f.marcas).length)));
+    .map(([id, f]) => [id, { em: f.em, nova: f.nova, marcas: { ...f.indo, ...f.marcas } }]).filter(([, f]) => Object.keys(f.marcas).length)));
   function confVolta() {
+    const velhas = [];
     for (const [id, f] of Object.entries(LS.get("conferir-fila", {}))) {
-      if (CONF[id] || !D.roomById.has(id)) continue;
+      const r = D.roomById.get(id);
+      if (CONF[id] || !r) continue;
+      if (!(Date.now() - f.em < 864e5)) { velhas.push(r.name); continue; } // 1.226.0: com mais de um dia, mudaria uma conferência que já terminou
       Object.assign(confFila(id), f);
       confManda(id);
     }
+    if (!velhas.length) return;
+    confGuarda();
+    toast(`As marcas feitas sem conexão em ${joinE(velhas)} têm mais de um dia e não entraram. Confira de novo.`, { error: true, ms: 9000 });
   }
   function confMarca(id, iid, v) {
-    confFila(id).marcas[iid] = confDe(id).marca(iid) === v ? "" : v;
+    const f = confFila(id);
+    f.marcas[iid] = confDe(id).marca(iid) === v ? "" : v;
+    f.em = Date.now();
     confGuarda();
     confPinta(id);
     confManda(id);
@@ -2134,7 +2187,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         f.marcas = { ...vao, ...f.marcas };
         clearTimeout(f.espera);
         if (tem) f.espera = setTimeout(() => confManda(id), e.semRede ? 5000 : 20000);
-        if (mais) fail(e); else if (!f.avisou) { f.avisou = true; toast(`${e.curto || e.message} As marcas vão sozinhas quando voltar.`, { error: true, ms: 7000 }); }
+        if (mais) fail(e); else if (f.avisou !== e.message) { f.avisou = e.message; toast(`${e.curto || e.message} As marcas vão sozinhas quando voltar.`, { error: true, ms: 7000 }); } // cada motivo, uma vez
         return;
       }
       f.nova = false; confGuarda();
@@ -2943,13 +2996,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       } });
     } catch (e) { fail(e); }
   }
-  async function desfazSubst(res) {
+  // antes (1.226.0): o arquivado que voltou, como estava; sem ele, o Desfazer deixava a duração contando de hoje
+  async function desfazSubst(res, antes) {
     try {
       const enc = encodeURIComponent;
       let r = await API.post(`api/items/${enc(res.antigo.id)}/archive`, { on: false });
       setRev(r.rev); upsertItem(r.item);
       if (res.criado) { r = await API.del(`api/items/${enc(res.novo.id)}?desfazer=1`); setRev(r.rev); removeItem(res.novo.id); } // (não vai para os Apagados)
-      else if (res.reativado) { r = await API.post(`api/items/${enc(res.novo.id)}/archive`, { on: true }); setRev(r.rev); upsertItem(r.item); }
+      else if (antes) { r = await API.post("api/items/bulk", { items: [antes] }); setRev(r.rev); r.items.forEach(upsertItem); }
       derive();
       if (sheet && sheet.itemId === res.novo.id) irPara(res.antigo.id);
       refreshAll();
@@ -3103,12 +3157,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           try { extra.photos = []; for (const f of L.fotos) extra.photos.push(await uploadPhoto(new File([f.blob], "foto.jpg", { type: "image/jpeg" }))); }
           finally { ok.disabled = false; }
         }
+        const volta = arq.find((x) => x.id === id), antes = volta && { ...comoEsta(volta), archived: volta.archived || undefined, replacedBy: volta.replacedBy };
         const res = await API.post(`api/items/${encodeURIComponent(it.id)}/substitute`, { ...(id ? { id } : { name: nome, ...extra }), ...(dur ? { dur } : {}) });
         setRev(res.rev); upsertItem(res.antigo); upsertItem(res.novo); derive();
         finalizeThen(entry, () => {
           if (sheet && sheet.itemId === it.id) irPara(res.novo.id);
           refreshAll();
-          toast(res.reativado ? `${res.novo.name} de volta, no lugar de ${it.name}` : `${res.novo.name} no lugar de ${it.name}`, { action: "Desfazer", onAction: () => desfazSubst(res) });
+          toast(res.reativado ? `${res.novo.name} de volta, no lugar de ${it.name}` : `${res.novo.name} no lugar de ${it.name}`, { action: "Desfazer", onAction: () => desfazSubst(res, antes) });
         });
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
@@ -3325,6 +3380,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     };
     t.timer = setTimeout(t.grava, 900);
   }
+  // 1.226.0: um consumível como está antes do Comprei hoje ou do Substituir, para o Desfazer: a duração e a embalagem
+  const comoEsta = (x) => ({ id: x.id, dur: durNum(x.dur), durAt: x.durAt || "", ...(x.validade || x.lote ? { validade: x.validade || "", lote: x.lote || "", valAt: x.valAt || "" } : {}) });
   async function voltaDur(antes) {
     try { const back = await API.post("api/items/bulk", { items: [antes] }); setRev(back.rev); back.items.forEach(upsertItem); derive(); refreshAll(); }
     catch (e) { fail(e); }
@@ -3337,10 +3394,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     try {
       const toque = durToques.get(it.id);
       if (toque) await toque.grava(); // os dias que a pessoa acabou de pôr no − e no + valem antes
-      const x = D.itemById.get(it.id) || it, antes = { id: x.id, dur: durNum(x.dur), durAt: x.durAt || "" };
+      const x = D.itemById.get(it.id) || it, antes = comoEsta(x);
       const res = await API.put(`api/items/${encodeURIComponent(x.id)}`, { _comprado: true });
       setRev(res.rev); upsertItem(res.item); derive(); refreshAll();
-      toast(`Compra registrada: ${res.item.name}, até ${ateCurto(res.item)}`, { action: "Desfazer", onAction: () => voltaDur(antes) });
+      toast(`Compra registrada: ${res.item.name}${durAte(res.item) ? `, até ${ateCurto(res.item)}` : ""}`, { action: "Desfazer", onAction: () => voltaDur(antes) });
     } catch (e) { fail(e); } finally { COMPREI.delete(it.id); }
   }
   // 1.140.0: Vendas › Selecionar › Alterar N itens: o Percentual sobre o valor (os PCTS e o Outro, como no Pôr à venda),
@@ -3541,10 +3598,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     // 1.91.0 (o dono: "agrupamento por cômodo e categoria e opção de retrair"): Agrupar por Categoria ou, com Consumíveis por
     // cômodo, por Cômodo (o de vários cômodos aparece em cada um; os sem cômodo, no fim); cada grupo fecha pelo título e o aparelho lembra.
     const porNome = (a, b) => a.name.localeCompare(b.name, "pt-BR");
-    // 1.102.0: e por Vencimento (o Dura até), o que acaba primeiro no alto de cada grupo
+    // 1.102.0: e por Vencimento (o Dura até ou a validade), o que acaba primeiro no alto de cada grupo
     const pedido = LS.get("cons-agrupar", "cat");
     const como = pedido === "comodo" && consComodoOn() ? "comodo" : pedido === "vence" ? "vence" : "cat";
-    const porData = (a, b) => (durData(a) || 0) - (durData(b) || 0) || porNome(a, b);
+    const porData = (a, b) => (fimData(a) || 0) - (fimData(b) || 0) || porNome(a, b);
     const hoje = new Date();
     const filtro = consFiltro(), lista = D.consItems.filter((it) => venceNo(it, filtro, hoje));
     const groups = (como === "comodo"
@@ -3552,6 +3609,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         ["r:", "Sem cômodo", "drop", lista.filter((it) => !usadoEm(it).length)]]
       : como === "vence"
         ? VENCE.map(([k, name]) => [`v:${k}`, name, k === "sem" ? "drop" : "clock", lista.filter((it) => venceGrupo(it, hoje) === k)])
+          .map(([k, name, i, its]) => [k, k === "v:acabou" && its.some(pelaValidade) ? "Já acabou ou venceu" : name, i, its]) // 1.226.0
         : CCATS.map(([k, name]) => [`c:${k}`, name, "drop", lista.filter((it) => (CCAT[it.cat] ? it.cat : "c-outros") === k)])
     ).filter((g) => g[3].length);
     const opcoes = [["cat", "Categoria", "grid"], ["vence", "Vencimento", "clock"], ...(consComodoOn() ? [["comodo", "Cômodo", "rooms"]] : [])];
@@ -3576,7 +3634,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   function matches(it, toks) {
     const room = D.roomById.get(it.room);
-    const hay = norm(`${it.name} ${it.details} ${it.brand || ""} ${it.model || ""} ${zonesOn() ? it.zone : ""} ${room?.name || ""} ${tagOf(it)} ${(isCons(it.room) ? CCAT[it.cat] : CAT[it.cat]) || ""} ${(gostoDe(it) || {}).por || ""} ${it.lentTo || ""} ${nomesDeAntes(it).join(" ")}`); // 1.178.0: e o porquê do Amei; 1.224.0: com quem está e os nomes de antes do Juntar
+    const hay = norm(`${it.name} ${it.details} ${it.brand || ""} ${it.model || ""} ${zonesOn() ? it.zone : ""} ${room?.name || ""} ${tagOf(it)} ${(isCons(it.room) ? CCAT[it.cat] : CAT[it.cat]) || ""} ${(gostoDe(it) || {}).por || ""} ${it.lentTo || ""} ${nomesDeAntes(it).join(" ")} ${it.lote || ""}`); // 1.178.0: e o porquê do Amei; 1.224.0: com quem está e os nomes de antes do Juntar; 1.226.0: e o lote
     return toks.every((t) => hay.includes(t));
   }
 
@@ -4352,6 +4410,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
             <td class="r q${qtyClean(it.qty) === "1" ? " um" : ""}">${esc(qtyClean(it.qty))}</td><td class="r v">${money(vl(it))}</td></tr>`).join("")}
           </tbody><tfoot><tr>${cf ? '<td class="t"></td>' : ""}<td colspan="${zc ? 4 : 3}">${bens ? "Total dos bens" : "Subtotal"}</td><td class="r">${money(D.roomTotals.get(r.id) || 0)}</td></tr></tfoot></table></section>`;
     };
+    // «até 05/01», «acabou em 20/12»; 1.226.0: pela validade, «vence em 05/01», «venceu em 20/12» (sempre o dia: o papel não anda)
+    const fimRel = (it) => (pelaValidade(it) ? `${faltam(valData(it)) < 0 ? "venceu em" : "vence em"} ${semAno(garBr(it.validade))}` : `${durFim(it) ? "acabou em" : "até"} ${ateCurto(it)}`);
     const listaCons = () => {
       const cr = D.cons || { code: "CON", name: "Consumíveis" };
       const its = D.consItems, cf = its.some(fotoDe);
@@ -4359,7 +4419,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           <p class="rs">${plural(its.length, "consumível", "consumíveis")}</p>
           <table class="rtable"><thead><tr>${cf ? thFoto : ""}<th>Código</th><th>Consumível</th><th>Categoria</th><th class="r">Duração</th></tr></thead><tbody>
           ${its.map((it) => `<tr>${cf ? tdFoto(it) : ""}${tdNome(it)}
-            <td class="z">${esc(CCAT[it.cat] || "Outros")}</td><td class="r v">${durNum(it.dur) ? `${esc(durText(it.dur))}${durAte(it) ? `<span class="d">${durFim(it) ? "acabou em" : "até"} ${esc(ateCurto(it))}</span>` : ""}` : "–"}</td></tr>`).join("")}
+            <td class="z">${esc(CCAT[it.cat] || "Outros")}</td><td class="r v">${durNum(it.dur) ? esc(durText(it.dur)) : "–"}${fimData(it) ? `<span class="d">${esc(fimRel(it))}</span>` : ""}</td></tr>`).join("")}
           </tbody><tfoot><tr>${cf ? '<td class="t"></td>' : ""}<td colspan="3">Total dos consumíveis</td><td class="r">${plural(its.length, "consumível", "consumíveis")}</td></tr></tfoot></table></section>`;
     };
     const C = {
@@ -4454,7 +4514,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       consOn() && ["#/amados", "heart", "Gostos", "O que vocês amam e o que odeiam: consumíveis, marcas e produtos."], // 1.178.0; 1.191.0 (o dono: "o nome da aba renomeia para Gostos")
       ["#/vendas", "tag", "Vendas", "O que está à venda e o que já foi vendido."], // 1.149.1: a linha diz o que é a tela, não quantos
       ["#/graficos", "bars", "Gráficos", "O que pede atenção e onde está o valor."], // 1.182.0
-      pesqOn() && ["#/pesquisas", "spark", "Pesquisas da IA", pesqDesc()],
+      pesqOn() && (aiOn() ? ["#/pesquisas", "spark", pesqNome(), pesqDesc()] : ["#/pesquisas", "wallet", pesqNome(), "De itens usados, pelos anúncios da internet."]),
       ["#/categorias", "grid", "Categorias", "Para agrupar os itens, cada uma com a sua cor."],
       ["#/relatorio", "relatorio", "Relatório", repSeguro() ? `Para o seguro, com as fotos${anxOn() ? " e as notas" : ""}. Baixa em PDF.` : repItens() ? `Por cômodo, com ${LS.get("reportPhotos", true) ? "fotos e " : ""}gráficos. Baixa em PDF.` : "Os números e os gráficos. Baixa em PDF."], // sem Mostrar fotos, não promete fotos; sem Mostrar itens, nem os cômodos
       ["#/config", "gear", "Configurações", "Integrações, dados e backup, aparência e opções."],
@@ -4590,18 +4650,19 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const cmpTxt = (a, b) => (a < b ? -1 : a > b ? 1 : 0); // a ordem do Python (pelos códigos), não a do idioma
   const diaIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const dm = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
-  // O que acaba e quando: os consumíveis pelo Dura até, nos grupos do Vencimento
+  // O que acaba e quando: os consumíveis pelo Dura até ou pela validade, o que vem antes, nos grupos do Vencimento
   function acabaData() {
     if (!consOn()) return null;
     const its = D.consItems || [];
-    const com = its.filter((it) => durData(it)).map((it) => [it, diaIso(durData(it))]).sort((a, b) => cmpTxt(a[1], b[1]) || cmpTxt(a[0].name || "", b[0].name || ""));
+    const com = its.filter((it) => fimData(it)).map((it) => [it, diaIso(fimData(it))]).sort((a, b) => cmpTxt(a[1], b[1]) || cmpTxt(a[0].name || "", b[0].name || ""));
     if (!com.length) return null;
     const hoje = new Date(), h = diaIso(hoje);
     const grupos = VENCE.filter(([k]) => k !== "sem").map(([k, nome]) => { const itens = com.filter(([it]) => venceGrupo(it, hoje) === k).map(([it]) => it); return { k, nome, itens, n: itens.length }; });
     const acabou = grupos[0].n, semana = grupos[1].n, prox = com.find(([, f]) => f >= h);
-    const [frase, sinal] = acabou ? [`${plural(acabou, "consumível já acabou", "consumíveis já acabaram")}: hora de comprar de novo.`, "ruim"]
-      : semana ? [`${plural(semana, "consumível acaba", "consumíveis acabam")} esta semana.`, "ruim"]
-        : prox ? [`Nada acaba esta semana: o próximo, ${prox[0].name || ""}, dura até ${dm(durData(prox[0]))}.`, "bom"] : ["Nada acaba esta semana.", "bom"];
+    const [passou, chega] = grupos.map((g) => g.itens.some(pelaValidade)); // 1.226.0: algum pela validade
+    const [frase, sinal] = acabou ? [`${plural(acabou, `consumível já acabou${passou ? " ou venceu" : ""}`, `consumíveis já acabaram${passou ? " ou venceram" : ""}`)}: hora de comprar de novo.`, "ruim"]
+      : semana ? [`${plural(semana, `consumível acaba${chega ? " ou vence" : ""}`, `consumíveis acabam${chega ? " ou vencem" : ""}`)} esta semana.`, "ruim"]
+        : prox ? [`Nada acaba esta semana: o próximo, ${prox[0].name || ""}, ${pelaValidade(prox[0]) ? "vence em" : "dura até"} ${dm(fimData(prox[0]))}.`, "bom"] : ["Nada acaba esta semana.", "bom"];
     return { grupos, total: com.length, sem: its.length - com.length, frase, sinal };
   }
   // Garantias vencendo: as que acabam nos próximos 90 dias, a mais perto primeiro, com o anexo do item (o Baixar)
@@ -5173,7 +5234,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const busca = campoBusca("pesq", "Procurar nas pesquisas", dobrar);
     // 1.154.0 (o dono: "ele não está buscando todas as abas… só trás da aba focada"): procurando, só as listas de todas as
     // abas (pesqListas: sem os cartões de conferir e de limpar), e o aplicarBuscas deixa em cada uma só as linhas que casam
-    if (temBusca("pesq")) return `<div class="mscreen pesq">${busca}<div class="more-panel pesq-tudo" id="pp" aria-label="Pesquisas da IA">${pesqListas(T)}</div></div>`;
+    if (temBusca("pesq")) return `<div class="mscreen pesq">${busca}<div class="more-panel pesq-tudo" id="pp" aria-label="${pesqNome()}">${pesqListas(T)}</div></div>`;
     const corpo = PESQ_TODAS ? T.map(([k]) => bodies[k]()).join("") : bodies[tab]();
     return `<div class="mscreen pesq">${busca}${bar}<div class="more-panel" id="pp" role="tabpanel"${T.length > 1 ? ` aria-labelledby="pt-${tab}"` : ""} aria-label="${label}">${corpo}</div></div>`;
   }
@@ -5223,8 +5284,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // mesmo par, do mesmo tamanho: Todos (pesquisa de novo todos) e Os que faltam. 1.193.2 (o dono, com o print: "Os que faltam não
   // deve ficar em verde na tela de pesquisas da ia"): os dois de contorno, na cor normal
   // 1.216.0: antes de começar, o que os dois fazem; o que o Parar guarda só aparece com o lote andando
-  const loteHtml = (todos, faltam, verbo) => `<ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>A IA ${verbo} todos de uma vez, ou só os que faltam.</span></div>
-        <div class="oa lote-dois"><button type="button" class="btn" ${todos}>${ic("checks")}Todos</button><button type="button" class="btn" ${faltam}>${ic("spark")}Os que faltam</button></div></li></ul>`;
+  const loteHtml = (todos, faltam, verbo, ia = true) => `<ul class="opts"><li><div class="ot"><b>${oti("checks")}Vários de uma vez</b><span>${ia ? `A IA ${verbo}` : "Busca"} todos de uma vez, ou só os que faltam.</span></div>
+        <div class="oa lote-dois"><button type="button" class="btn" ${todos}>${ic("checks")}Todos</button><button type="button" class="btn" ${faltam}>${ic(ia ? "spark" : "search")}Os que faltam</button></div></li></ul>`;
   // o lote andando, igual nas abas: em que ponto está, a barra, o que o Parar guarda e o Parar
   const loteAndando = (st, msg, parar) => {
     const p = st.progress || {}, pct = p.total ? Math.round((p.feitos / p.total) * 100) : 0;
@@ -5327,9 +5388,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   function pesqMercado() {
     return `${pesqMercLista()}
     <section class="panel" id="p-merc">
-      <h2>${secIc("spark")}Buscar preços de mercado</h2>
-      <p class="lead">Preço médio de venda de usados no Brasil, pesquisado pela IA na internet.</p>
-      ${loteHtml('data-act="merc-todos"', 'data-act="merc-faltam"', "busca")}
+      <h2>${secIc(serpMercOn() ? "search" : "spark")}Buscar preços de mercado</h2>
+      <p class="lead">${mercDe()}${serpMercOn() ? " Cada item usa de 2 a 4 buscas do SerpApi." : ""}</p>
+      ${loteHtml('data-act="merc-todos"', 'data-act="merc-faltam"', "busca", !serpMercOn())}
       <div data-slot="merc-job"></div>
     </section>
     ${limparHtml("p-merc-clear", "wallet", "Preços de mercado", "De todos os itens.", "merc-clear", "Apagar preços")}`;
@@ -5793,7 +5854,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // -- Pesquisas da IA › Preços de mercado (1.165.0): preço médio de venda de usados no Brasil (Eletrônicos, Utilidades e Veículos)
   let mercOv = null, mercJob = null, mercTimer = null, mercFeitos = -1;
   async function loadMercAll() {
-    if (!aiOn() || !(itensOn() || bensOn())) return;
+    if (!(aiOn() || serpMercOn()) || !(itensOn() || bensOn())) return;
     try { mercOv = await API.get("api/mercado/todos"); }
     catch (e) { naoCarregou(e, "merc-list"); return; }
     renderMercAll();
@@ -6125,7 +6186,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ...(newsOn() ? [["binary_sensor.inventaria_recall", "ligado com um recall nas Novidades"]] : []),
       // 1.192.0 (sensores.md, SE-IN1 e SE-IN2): sem depender da IA, cada um com a chave do seu recurso; com algum sensor, o
       // cartão aparece também com a IA desligada
-      ...(consOn() ? [["sensor.inventaria_consumiveis_acabaram", "consumíveis que já acabaram e os que acabam esta semana"]] : []),
+      ...(consOn() ? [["sensor.inventaria_consumiveis_acabaram", "consumíveis que já acabaram ou venceram e os desta semana"]] : []),
       ...(garOn() ? [["sensor.inventaria_garantias_30_dias", "garantias que acabam nos próximos 30 dias"]] : []),
     ];
     return `
@@ -6179,7 +6240,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     </section>
     <section class="panel" id="p-serpapi">
       <h2>${secIc("search")}SerpApi (Google Shopping e Imagens)</h2>
-      <p class="lead">Busca preços no Google Shopping e na Amazon, e fotos no Google Imagens. Até 250 buscas grátis por mês em <a class="site" href="https://serpapi.com/users/sign_up?plan=free" target="_blank" rel="noopener noreferrer">serpapi.com</a>.</p>
+      <p class="lead">Busca preços no Google Shopping, no Mercado Livre e na Amazon, e fotos no Google Imagens. Até 250 buscas grátis por mês em <a class="site" href="https://serpapi.com/users/sign_up?plan=free" target="_blank" rel="noopener noreferrer">serpapi.com</a>.</p>
       <div data-slot="serpapi-panel"><p class="muted">Carregando…</p></div>
     </section>
     <section class="panel" id="p-si5">
@@ -6517,7 +6578,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   // o Outro: só os números entram (nos reais, também a vírgula e o ponto); ao sair do campo (ou no Enter), grava
   function cadaMudou(t) {
-    const c = CADA[t.dataset.input], n = c.un ? +t.value : Math.round(parseMoney(t.value));
+    const c = CADA[t.dataset.input], n = c.un ? +t.value : Math.floor(parseMoney(t.value)); // 1500,50 vale R$ 1.500: para cima, o item desse valor ficava fora
     if (!(n >= 1 && n <= c.max)) { $(`#${t.id}-err`).hidden = false; recusar(t); return; }
     cadaOutro = "";
     if (n === c.agora()) c.pinta(); else c.salvar(n, true);
@@ -7251,7 +7312,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <div class="field"><label for="serp-key">${oti("key")}Chave${sp.tem_chave ? ' <span class="api-badge">Guardada</span>' : ""}</label>
           <input id="serp-key" class="input" type="password" autocomplete="off" spellcheck="false" value="${sp.tem_chave ? OCULTO_CHAVE : ""}" placeholder="${sp.tem_chave ? "" : "Cole aqui"}"></div>
         ${sp.tem_chave ? `<div class="sub-box api-sub"><p class="sub-tit">${oti("search")}Onde o SerpApi é usado no InventarIA</p><ul class="opts">
-          <li><div class="ot"><b id="serp-mc-h">${oti("wallet")}Preço de mercado (usados)</b><span>Pesquisa preços no Google Shopping e na Amazon na ficha do item, em Pôr à venda e em Pesquisas da IA.</span></div>
+          <li><div class="ot"><b id="serp-mc-h">${oti("wallet")}Preço de mercado (usados)</b><span>Pesquisa anúncios novos e usados na ficha do item, em Pôr à venda e em ${pesqNome()}. Cada item usa de 2 a 4 buscas.</span></div>
             <div class="oa">${switchHtml("serp-mercado", mc, "serp-mc-h")}</div></li>
           <li><div class="ot"><b id="serp-ft-h">${oti("image")}Fotos da internet</b><span>Busca fotos no Google Imagens na ficha do item.</span></div>
             <div class="oa">${switchHtml("serp-fotos", ft, "serp-ft-h")}</div></li>
@@ -8065,6 +8126,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const n = Number(norm);
     return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : NaN;
   }
+  // 1.226.0, EC-R45: os anúncios do preço, cada um com a condição (Usado ou Novo), o valor e a loja; a fonte da IA, só o nome
+  const mercFontes = (fs) => ((fs || []).some((f) => f.cond) ? `<p class="man-fontes-h">Anúncios</p><ul class="man-fontes">${fs.map((f) => `<li>${linkFora(f.url, f.titulo || f.site)}
+      <span class="merc-cond"><b>${f.cond === "usado" ? "Usado" : "Novo"}</b>${esc([f.preco ? money(f.preco) : "", f.loja].filter(Boolean).map((x) => ` · ${x}`).join(""))}</span></li>`).join("")}</ul>` : fontesHtml(fs));
+  const mercDe = () => (serpMercOn() ? "Preço médio de um usado no Brasil, pelos anúncios do Mercado Livre e do Google Shopping." : "Preço médio de um usado no Brasil, pesquisado pela IA na internet.");
   function mercBody(m, it) {
     const cur = (it && D.itemById.get(it.id)) || it;
     const faixa = m.preco_min && m.preco_max ? `<p class="par-preco">${ic("tag", "sm")}<span>Faixa encontrada: <b>${esc(money(m.preco_min))} a ${esc(money(m.preco_max))}</b></span></p>` : "";
@@ -8077,14 +8142,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     return `<div class="par">
       ${m.preco_medio ? `<div class="merc-val"><b>${esc(money(m.preco_medio))}</b><span>preço médio de um usado no Brasil</span></div>` : ""}
       ${faixa}${usar}
-      ${m.resumo ? `<p class="par-resumo">${esc(m.resumo)}</p>` : ""}
-      ${m.at ? `<p class="par-em">Pesquisado em ${esc(dataCurta(m.at.slice(0, 10)))}</p>` : ""}${fontesHtml(m.fontes)}</div>`;
+      ${m.resumo ? `<p class="par-resumo">${esc(m.resumo).replace(/R\$ (?=\d)/g, RS)}</p>` : ""}
+      ${m.at ? `<p class="par-em">Pesquisado em ${esc(dataCurta(m.at.slice(0, 10)))}</p>` : ""}${mercFontes(m.fontes)}</div>`;
   }
   function itemMercHtml(it) {
     const st = IMERC.id === it.id ? IMERC.st : null;
     const btn = (icon, label) => `<button type="button" class="btn" data-act="item-merc" data-id="${esc(it.id)}">${ic(icon)}${label}</button>`;
     const head = `<h3 class="inews-h">${ic("wallet")}Preço de mercado</h3>`;
-    if (!st) return `${head}<p class="muted">Preço médio de venda de usados no Brasil, pesquisado pela IA.</p>${btn("spark", "Buscar preço de mercado")}`;
+    if (!st) return `${head}<p class="muted">${mercDe()}</p>${btn(serpMercOn() ? "search" : "spark", "Buscar preço de mercado")}`;
     if (st.busy) return `${head}<div class="wbusy"><span class="spin"></span><p><b>Pesquisando preço de mercado…</b><span>Pode levar até um minuto.</span></p></div>`;
     if (st.error) return `${head}<p class="formerr">${esc(st.error)}</p>${btn("refresh", "Buscar de novo")}`;
     return `${head}${mercBody(st.m || {}, it)}<div class="inews-acts">${btn("refresh", "Buscar de novo")}<button type="button" class="btn danger" data-act="item-merc-del" data-id="${esc(it.id)}">${ic("trash")}Apagar</button></div>`;
@@ -8696,6 +8761,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const PRAZOS = [["", "Sem prazo"], [0, "Hoje"], [1, "Amanhã"], [7, "Em 7 dias"], [30, "Em 30 dias"], ["outra", "Outra data"]];
   // 1.135.0: a Garantia até (o valor: os meses a partir de hoje)
   const GARANTIAS = [["", "Sem garantia", "close"], ["12", "Em 1 ano", "calendar"], ["24", "Em 2 anos", "calendar"], ["outra", "Outra data", "calendar"]];
+  // 1.226.0, IN-R46: a Validade de um consumível (o valor: os meses a partir de hoje)
+  const VALIDADES = [["", "Sem validade", "close"], ["1", "Em 1 mês", "calendar"], ["6", "Em 6 meses", "calendar"], ["12", "Em 1 ano", "calendar"],
+    ["24", "Em 2 anos", "calendar"], ["outra", "Outra data", "calendar"]];
   const PRAZO_IC = { "": "close", 0: "sun", 1: "clock", 7: "calendar", 30: "calendar" };
   const diaMais = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   // Outra data (1.49.1): o mês no visual do app (nunca a janela de data do celular), como no ResolvIA; o domingo primeiro
@@ -8967,7 +9035,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           ${room.kind === "consumiveis"
             ? `<dt>Categoria</dt><dd><a tabindex="-1" href="#/buscar?tipo=consumiveis&amp;cat=${esc(CCAT[it.cat] ? it.cat : "c-outros")}"><span class="rnm">${esc(CCAT[it.cat] || "Outros")}</span></a></dd>
           ${consComodoOn() ? `<dt>Usado em</dt><dd data-slot="usado-em">${usadoEm(it).length ? usadoEm(it).map((r) => `<a tabindex="-1" href="#/c/${encodeURIComponent(r.id)}"><span class="rnm">${esc(r.name)}</span></a>`).join(", ") : "Nenhum cômodo"}</dd>` : ""}
-          ${durAte(it) ? `<dt>Dura até</dt><dd data-slot="dura-ate"${durTom(it) ? ` class="${durTom(it)}"` : ""}>${esc(durAte(it))}${durFim(it) ? " · acabou" : ""}</dd>` : `<dt>Duração estimada</dt><dd>Sem duração</dd>`}`
+          ${durAte(it) ? `<dt>Dura até</dt><dd data-slot="dura-ate"${durTom(it) ? ` class="${durTom(it)}"` : ""}>${esc(durAte(it))}${durFim(it) ? " · acabou" : ""}</dd>` : `<dt>Duração estimada</dt><dd>Sem duração</dd>`}
+          ${valData(it) ? `<dt>Validade</dt><dd data-slot="validade"${tomDaData(valData(it)) ? ` class="${tomDaData(valData(it))}"` : ""}>${esc([garBr(it.validade), faltam(valData(it)) < 0 ? "venceu" : valFalta(it)].filter(Boolean).join(" · "))}</dd>` : ""}
+          ${it.lote ? `<dt>Lote</dt><dd data-slot="lote">${esc(it.lote)}</dd>` : ""}`
             : room.kind === "bens" // 1.105.3: um bem não tem categoria, tem o tipo (como no editor)
               ? `<dt>Tipo</dt><dd><a tabindex="-1" href="#/buscar?tipo=${bensGroup(it) || "outros"}&amp;ord=val"><span class="rnm">${{ imoveis: "Imóvel", veiculos: "Veículo" }[bensGroup(it)] || "Outro bem"}</span></a></dd>
           <dt>Quantidade</dt><dd>${esc(qtyLabel(it.qty))}</dd>`
@@ -9241,7 +9311,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   }
 
   // ------------------------------------------------------------------ editor de item
-  function openEditor({ item = null, dup = null, room = null, zone = null, photos = null, cat = "" } = {}) {
+  // lido (1.226.0, IN-R46): o código de barras já lido, {ean, validade, lote}; foco "validade": abre com o campo à vista
+  function openEditor({ item = null, dup = null, room = null, zone = null, photos = null, cat = "", lido = null, foco = "" } = {}) {
     const from = item || dup || {};
     // sem os itens da casa, o que se adiciona é um bem (ou um consumível)
     const rid = from.room || (room && (D.roomById.has(room) || room === BENS_NEW || room === CONS_NEW) ? room : itensOn() ? lastRoom() : bensOn() ? bensId() : consId());
@@ -9261,6 +9332,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       usedIn: usadoIds(from), // 1.88.0: onde se usa (Consumíveis por cômodo); 1.91.0: um ou vários
       flag: from.flag || "", photos: [...(from.photos || photos || [])], photoSrc: { ...(from.photoSrc || {}) },
       warranty: garBr(from.warranty), // 1.113.0: a Garantia até, DD/MM/AAAA
+      validade: item ? garBr(item.validade) : "", lote: (item && item.lote) || "", // 1.226.0: os da embalagem (o Duplicar não leva)
       brand: from.brand || "", model: from.model || "", // 1.183.0: a marca e o modelo (o Manual e recall)
       lentTo: (item && item.lentTo) || "", lentAt: (item && item.lentAt) || "", // 1.224.0: Emprestado (a cópia nasce em casa)
       fipe: from.fipe ? `${from.fipe} ${from.fipeYear || ""}`.trim() : "", // 1.114.0: o código da Tabela FIPE e o ano (um veículo)
@@ -9289,6 +9361,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     // 1.179.0 (o dono: "Cadê os adicionar e abrir outra? Tem um monte de lugar faltando"): também na janela do CorrerIA, que
     // fica aberta e recebe o adicionado (o janelaAdicionou)
     const outro = !item && !dup;
+    // 1.226.0, IN-R46: no novo, embaixo do nome (o código preenche o produto); nos outros, na Validade
+    const lerBt = `<button type="button" class="btn f-man-btn" data-ed="codigo">${ic("scan")}Ler código de barras</button>`;
     const otherCat = BENS_GROUPS.some(([k]) => k && k === F.cat) ? "outros" : F.cat || "outros"; // Outro guarda a categoria de um item que veio de um cômodo
     const tipoBtns = () => BENS_GROUPS.map(([k]) => botaoTipo(k, (k || "") === bensGroup(F), `data-ed="tipo"`)).join("");
     // 1.82.0: a duração estimada de um consumível: os atalhos (e a de agora, se for outra, como a que veio do CorrerIA)
@@ -9316,7 +9390,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <div class="form">
             ${/* 1.215.0 (o dono: "deixar o nome por primeiro"): o Nome e, logo depois, as Fotos e IA */ ""}
             <div class="field"><label for="f-name">Nome</label><textarea id="f-name" class="input grow" rows="1" name="name" aria-required="true" maxlength="200" placeholder="${bem ? "Ex.: Apartamento na praia" : cons ? "Ex.: Pasta térmica" : "Ex.: Cafeteira Nespresso Inissia"}" enterkeyhint="next">${esc(F.name)}</textarea>
-              <p id="err-f-name" class="err" data-err="name" hidden></p></div>
+              <p id="err-f-name" class="err" data-err="name" hidden></p>${cons && outro ? lerBt : ""}</div>
             <div class="field"><span class="lbl">${aiOn() ? "Fotos e IA" : "Fotos"}</span><div class="phs" data-slot="photos"></div>
               ${aiOn() && !F.id ? `<div class="aibox" data-slot="ai"></div>` : ""}</div>
             <div class="field"><label for="f-details">${cons ? "O que é e para que serve" : "Detalhes"}</label><textarea id="f-details" class="textarea" name="details" rows="3" maxlength="4000" placeholder="${bem ? "Endereço, modelo, ano e estado" : cons ? "Ex.: Pasta para o processador, ao trocar o cooler" : "Marca, modelo, cor, tamanho e estado"}">${esc(F.details)}</textarea></div>
@@ -9326,7 +9400,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             ${cons && consComodoOn() ? `<div class="field"><span class="lbl" id="f-usado-l">Cômodos onde é usado</span><div class="pick-grid" id="f-usado" role="group" aria-labelledby="f-usado-l">${usadoBotoes()}</div></div>` : ""}
             ${cons ? `<div class="field" id="f-dur"><span class="lbl" id="f-dur-l">Duração estimada</span>
               <div class="chips grid durs" role="radiogroup" aria-labelledby="f-dur-l" data-slot="durs">${durChips()}</div>
-              <div data-slot="dur-outra">${durOutra()}</div></div>` : ""}
+              <div data-slot="dur-outra">${durOutra()}</div></div>
+            <div class="field dobravel${F.validade || foco === "validade" ? "" : " shut"}" data-lembra="nao" data-f="validade" id="f-val-f"><span class="lbl" id="f-val-l">Validade</span>
+              <div class="chips grid durs" role="radiogroup" aria-labelledby="f-val-l">${VALIDADES.map(([v, t, i]) => `<label class="chip"${v === "outra" ? " data-val-outra" : ""}><input type="radio" name="valEsc" value="${v}">${ic(i, "sm")}<span${v === "outra" ? " data-val-l" : ""}>${t}</span></label>`).join("")}</div>
+              <div data-val-cal hidden></div><input type="hidden" id="f-val" name="validade" value="">${outro ? "" : lerBt}</div>
+            <div class="field dobravel" data-lembra="nao" data-f="lote" id="f-lote-f" hidden><label class="lbl" for="f-lote">${oti("tag")}Lote</label><input id="f-lote" class="input" name="lote" maxlength="40" autocomplete="off" value=""></div>` : ""}
             <div class="field" id="f-qv"${cons ? " hidden" : ""}><span class="lbl" id="f-qv-l">Valores</span>
               <div class="row3">
                 <div class="field"><label for="f-qty">Quantidade</label><input id="f-qty" class="input" name="qty" maxlength="30" value="${esc(F.qty)}" inputmode="text"></div>
@@ -9454,7 +9532,24 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     }
     pintaEmp();
     if (empF) $("[data-emp-outra]", empF).addEventListener("click", (e) => { if (e.target.matches("input") && !empCal.aberto) empCal.abrir(); });
-    if (!COARSE) cursorNo(form.name);
+    // 1.226.0, IN-R46: a Validade, do mesmo jeito; o Lote só aparece quando há um (o que o código de barras trouxe)
+    const valF = $("#f-val-f", dlg);
+    const valCal = valF ? calendario($("[data-val-cal]", valF), { aoEscolher: (d) => { F.validade = garBr(d); F.dirty = true; pintaVal("outra"); } }) : null;
+    function pintaVal(marcar) {
+      if (!valF) return;
+      const atual = (valF.querySelector('input[name="valEsc"]:checked') || {}).value;
+      const v = marcar != null ? marcar : !F.validade ? "" : atual && atual !== "outra" && F.validade === garBr(emMeses(+atual)) ? atual : "outra";
+      valF.querySelector(`input[name="valEsc"][value="${v}"]`).checked = true;
+      $("[data-val-l]", valF).textContent = v === "outra" && F.validade ? F.validade : "Outra data";
+      form.validade.value = F.validade; form.lote.value = F.lote;
+      valCal.valor = garIso(F.validade) || "";
+      $("#f-lote-f", dlg).hidden = !F.lote;
+      valoresCampos(dlg);
+    }
+    pintaVal();
+    if (valF) $("[data-val-outra]", valF).addEventListener("click", (e) => { if (e.target.matches("input") && e.target.checked && !valCal.aberto) valCal.abrir(); });
+    const verValidade = () => { if (valF.classList.contains("shut")) alternarCampo($(".lbl", valF)); valF.scrollIntoView({ block: "center" }); };
+    if (!COARSE && !foco && !lido) cursorNo(form.name);
 
     form.addEventListener("input", (e) => {
       const t = e.target;
@@ -9478,6 +9573,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (t.name === "empDia") { // 1.224.0: o Outro só abre o mês; o dia marcado nele é o que fica
         if (t.value === "outra") return;
         F.lentAt = diaMais(t.value === "hoje" ? 0 : -1); F.dirty = true; empCal.fechar(); pintaEmp(t.value);
+        return;
+      }
+      if (t.name === "valEsc") { // 1.226.0: Sem validade, um atalho ou a Outra data (o mês abre)
+        if (t.value === "outra") { valCal.abrir(); return; }
+        F.validade = t.value ? garBr(emMeses(+t.value)) : "";
+        F.dirty = true; valCal.fechar(); pintaVal(t.value);
         return;
       }
       if (t.name === "fipe") fieldErr("fipe", "");
@@ -9553,12 +9654,62 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (bem) slot("tipo").innerHTML = tipoBtns();
       if (cons) { F.durOutra = undefined; F.durN = F.durU = undefined; slot("durs").innerHTML = durChips(); slot("dur-outra").innerHTML = durOutra(); iconesCampos(dlg); }
       form.qty.value = F.qty; form.value.value = F.value; form.flag.value = F.flag; if (form.warranty) { form.warranty.value = F.warranty; pintaGar(); }
+      pintaVal();
       if (form.zone) form.zone.value = F.zone;
       // 1.224.0: e estes, que ficavam com o de antes no Carregar a versão atual e no Adicionar e abrir outro
       for (const k of ["brand", "model", "fipe", "lentTo"]) if (form[k]) form[k].value = F[k];
       const usado = $("#f-usado", form); if (usado) usado.innerHTML = usadoBotoes();
       pintaEmp(); valoresCampos(dlg);
       renderUnit(); fieldErr("name", ""); fieldErr("value", "");
+    }
+    function procurando(on) {
+      const bt = $('[data-ed="codigo"]', dlg);
+      if (!bt || bt.disabled === on) return;
+      if (on) F.codBt = bt.innerHTML;
+      bt.disabled = on; bt.innerHTML = on ? `<span class="spin"></span>Procurando o produto` : F.codBt;
+    }
+    /* 1.226.0, IN-R46: o código de barras lido: a validade e o lote da embalagem e, no novo, o nome, a categoria e a foto do
+       produto. O «EAN …» fica nos detalhes, como na Nota fiscal: é por ele que o app acha o consumível na próxima leitura. O de um
+       consumível que a casa já tem abre o Editar dele. */
+    async function usarCodigo(c) {
+      const dono = !outro && eansDe(F.details).includes(semZeros(c.ean)) ? null : consDoEan(c.ean); // o código é também deste (o duplicado)
+      if (dono && dono.id !== F.id) {
+        const abrir = !outro ? false : !F.dirty || await confirmBox({ title: `Você já tem ${dono.name}`, body: "O que você preencheu aqui não vai junto.", ok: "Abrir" });
+        if (abrir && document.contains(dlg)) finalizeTroca(entry, () => openEditor({ item: dono, lido: c }));
+        else if (!outro) toast(`Este código é de ${dono.name}.`);
+        return;
+      }
+      const pelo = (...o) => { const l = [...o, c.validade && "validade", c.lote && "lote"].filter(Boolean), t = l.length > 1 ? `${l.slice(0, -1).join(", ")} e ${l.at(-1)}` : l[0] || "produto"; return `${t[0].toUpperCase()}${t.slice(1)} pelo código. Confira antes de salvar.`; };
+      // a validade e o lote são da mesma embalagem: trocou um, o outro da antiga sai
+      const val = c.validade ? garBr(c.validade) : "";
+      if (val && !c.lote && F.validade !== val) F.lote = "";
+      if (c.lote && !val && F.lote && F.lote !== c.lote) F.validade = "";
+      if (val) F.validade = val;
+      if (c.lote) F.lote = c.lote;
+      if (!eansDe(F.details).includes(semZeros(c.ean))) F.details = [F.details.trim(), `EAN ${c.ean}`].filter(Boolean).join(" · ");
+      F.dirty = true;
+      fill();
+      if (!outro) {
+        verValidade();
+        toast(c.validade ? pelo() : "Este código não traz a validade. Escolha a data.");
+        return;
+      }
+      const vez = F.procura = {}; // a resposta vale só para o consumível em que o código foi lido
+      procurando(true);
+      const p = await API.get(`api/ean/${encodeURIComponent(c.ean)}`).catch(() => ({}));
+      if (!document.contains(dlg) || F.procura !== vez) return;
+      if (p.nome && !F.name.trim()) F.name = p.nome;
+      if (CCAT[p.categoria] && !CCAT[F.cat]) F.cat = p.categoria;
+      if (p.foto && !F.photos.length) {
+        F.uploading += 1; renderPhotos(); // o Adicionar espera a foto, como a que a pessoa envia
+        try { const r = await fetch(`api/nfce/foto?ean=${encodeURIComponent(c.ean)}`, { credentials: "same-origin" }); if (r.ok) F.photos.push(await uploadPhoto(await r.blob())); } catch { /* sem a foto */ }
+        F.uploading -= 1;
+        if (!document.contains(dlg)) return;
+      }
+      procurando(false);
+      fill(); renderPhotos();
+      toast(F.name.trim() ? pelo(p.nome && "produto") : "Não achei o nome deste produto. Escreva o nome.");
+      if (!F.name.trim() && !COARSE) form.name.focus();
     }
 
     async function save(again) {
@@ -9588,7 +9739,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         if (fp && !/\d{6}\s*-?\s*\d(?!\d).*(19[5-9]\d|20\d\d)/.test(fp)) { $("#f-fipe-f", dlg).classList.remove("shut"); fieldErr("fipe", "O código e o ano, como 005340-6 2014."); form.fipe.focus(); return; }
         body.fipe = fp;
       }
-      if (cons) { delete body.qty; delete body.value; body.cat = CCAT[F.cat] ? F.cat : "c-outros"; body.dur = durNum(F.dur); if (consComodoOn()) body.usedIn = F.usedIn || []; } // 1.82.0: sem quantidade e sem valor
+      if (cons) { delete body.qty; delete body.value; body.cat = CCAT[F.cat] ? F.cat : "c-outros"; body.dur = durNum(F.dur); if (consComodoOn()) body.usedIn = F.usedIn || []; body.validade = garIso(F.validade) || ""; body.lote = F.lote.trim(); } // 1.82.0: sem quantidade e sem valor
       setBusy(true);
       try {
         body.room = F.room = await realRoom(F.room); // o primeiro bem (ou consumível) cria a área
@@ -9604,8 +9755,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           const s = slot("anx-novos"); if (s) s.innerHTML = anxNovosHtml();
         }
         if (again) {
-          Object.assign(F, { name: "", details: "", qty: "1", value: "", flag: "", warranty: "", fipe: "", brand: "", model: "", photos: [], photoSrc: {}, source: "manual", hint: "", dirty: false });
-          fill(); renderPhotos();
+          Object.assign(F, { name: "", details: "", qty: "1", value: "", flag: "", warranty: "", validade: "", lote: "", fipe: "", brand: "", model: "", photos: [], photoSrc: {}, source: "manual", hint: "", procura: null, dirty: false });
+          procurando(false); fill(); renderPhotos();
           const corpo = rolaDaJanela(dlg); if (corpo) corpo.scrollTop = 0;
           form.name.focus();
           janelaAdicionou(res.item.name, res.item.id);
@@ -9667,6 +9818,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         }
         openManual(cur);
       }
+      else if (act === "codigo") { const c = await lerCodigo(); if (c && document.contains(dlg)) usarCodigo(c); }
       else if (act === "upload") pickFiles(addFiles);
       else if (act === "camera") camera(addFiles, { max: 12 - F.photos.length, title: "Fotos do item" });
       else if (act === "anx-add" || act === "anx-cam") { // 1.180.0: os anexos de um item novo, guardados aqui até salvar
@@ -9712,11 +9864,94 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       else if (act === "theirs" && entry.conflict) {
         const c = entry.conflict;
         Object.assign(F, { base: c.updatedAt, name: c.name, details: c.details || "", room: c.room, zone: c.zone || "", cat: c.cat, qty: qtyClean(c.qty), value: moneyInput(c.value), flag: c.flag || "", warranty: garBr(c.warranty), photos: [...(c.photos || [])], dirty: false,
-          photoSrc: { ...(c.photoSrc || {}) }, dur: durNum(c.dur) ? String(durNum(c.dur)) : "", usedIn: usadoIds(c), brand: c.brand || "", model: c.model || "", lentTo: c.lentTo || "", lentAt: c.lentAt || "", // 1.224.0: tudo o que o Editar grava
+          photoSrc: { ...(c.photoSrc || {}) }, dur: durNum(c.dur) ? String(durNum(c.dur)) : "", usedIn: usadoIds(c), brand: c.brand || "", model: c.model || "", lentTo: c.lentTo || "", lentAt: c.lentAt || "", validade: garBr(c.validade), lote: c.lote || "", // 1.224.0: tudo o que o Editar grava
           fipe: c.fipe ? `${c.fipe} ${c.fipeYear || ""}`.trim() : "" });
         if (form.room) form.room.value = F.room;
         fill(); renderPhotos(); renderZones(); showErr("");
       } else if (act === "mine" && entry.conflict) { F.base = entry.conflict.updatedAt; showErr(""); save(false); }
+    });
+    if (lido) usarCodigo(lido); else if (foco === "validade" && valF) requestAnimationFrame(verValidade);
+  }
+
+  // ------------------------------------------------------------------ 1.226.0, IN-R46: ler o código de barras de um produto
+  const semZeros = (e) => String(e || "").replace(/^0+/, "");
+  const eansDe = (t) => [...String(t || "").matchAll(/\bEAN (\d{8,14})\b/g)].map((m) => semZeros(m[1]));
+  // o consumível em uso com este código nos detalhes ou, depois, no de um que o Juntar pôs nele; ou null
+  function consDoEan(ean) {
+    const e = semZeros(ean), usa = S.items.filter((x) => isCons(x.room) && !x.archived);
+    return usa.find((x) => eansDe(x.details).includes(e)) || usa.find((x) => (x.joined || []).some((j) => (j.ean || []).some((y) => semZeros(y) === e))) || null;
+  }
+  // o código lido fora do Editar (na Nota fiscal): o consumível que a casa tem ou um novo
+  function abrirPeloCodigo(c) {
+    const dono = consDoEan(c.ean);
+    openEditor(dono ? { item: dono, lido: c } : { room: consId(), lido: c });
+  }
+  const leCodigos = () => typeof window.BarcodeDetector === "function" && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  // o leitor do navegador com os formatos pedidos que ele tem
+  async function leitorDe(formatos) {
+    const tem = window.BarcodeDetector.getSupportedFormats ? await window.BarcodeDetector.getSupportedFormats() : formatos;
+    return new window.BarcodeDetector({ formats: formatos.filter((f) => tem.includes(f)) });
+  }
+  const abrirCamera = () => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+  /* A janela do Ler código de barras: a câmera, onde o navegador lê códigos, e o campo para os números ou o link do QR Code. O
+     gs1.js entende o código de sempre e os novos, com a validade e o lote. Devolve {ean, validade, lote, serie} ou null. */
+  function lerCodigo() {
+    return new Promise((resolve) => {
+      let out = null, stream = null, timer = 0, achado = null, vezes = 0;
+      const parar = () => { clearTimeout(timer); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; };
+      const entry = openDialog({
+        cls: "modal narrow", label: "Ler código de barras",
+        html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("scan", "Ler código de barras")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+          <form class="dlg-b nfce-corpo" data-cod novalidate autocomplete="off">
+            <div class="cod-alto" data-cod-alto hidden><div class="nfce-qr-box" data-cod-cam hidden><video playsinline muted autoplay></video></div>
+              <p class="help" data-cod-msg role="status"></p></div>
+            <div class="field"><label for="cod-txt">${oti("scan")}Números do código ou link do QR Code</label><input id="cod-txt" class="input" maxlength="400" spellcheck="false" enterkeyhint="done" aria-describedby="err-cod-txt">
+              <p id="err-cod-txt" class="err" hidden></p></div>
+          </form>
+          <div class="dlg-f"><button type="button" class="btn primary" data-ok>${ic("check")}Usar código</button></div></div>`,
+        onClose: () => { parar(); resolve(out); },
+      });
+      const dlg = entry.dlg, txt = $("#cod-txt", dlg), err = $("#err-cod-txt", dlg), cam = $("[data-cod-cam]", dlg), video = $("video", dlg);
+      const diz = (t) => { $("[data-cod-msg]", dlg).textContent = t; $("[data-cod-alto]", dlg).hidden = false; };
+      const usar = (c) => { out = c; requestClose(entry, { force: true }); };
+      const usarTxt = () => {
+        const c = window.gs1.ler(txt.value);
+        if (c) { usar(c); return; }
+        err.textContent = txt.value.trim() ? "Este código não é de um produto. Confira os números." : "Escreva os números ou cole o link do QR Code.";
+        err.hidden = false;
+        recusar(txt);
+      };
+      txt.addEventListener("input", () => { err.hidden = true; });
+      $("[data-cod]", dlg).addEventListener("submit", (e) => { e.preventDefault(); usarTxt(); });
+      dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); else if (e.target.closest("[data-ok]")) usarTxt(); });
+      if (!COARSE) cursorNo(txt);
+      if (!leCodigos()) { if (COARSE) diz("Este navegador não lê códigos pela câmera."); return; }
+      diz("Abrindo a câmera…");
+      const olhar = async (leitor) => {
+        if (!stream) return;
+        if (video.readyState >= 2) {
+          try {
+            const vi = (await leitor.detect(video)).map((x) => x.rawValue), c = window.gs1.melhor(vi);
+            if (!stream) return; // fechou enquanto lia
+            if (c && (!achado || (c.validade && !achado.validade))) achado = c;
+            if (!achado && vi.length) diz("Este código não é de um produto.");
+          } catch { /* um quadro ruim: o próximo lê */ }
+          // só com o número do produto, mais três olhadas: a embalagem pode ter também o código com a validade
+          if (achado && (achado.validade || ++vezes > 3)) { try { navigator.vibrate && navigator.vibrate(12); } catch { /* sem vibração */ } usar(achado); return; }
+        }
+        timer = setTimeout(() => olhar(leitor), 300);
+      };
+      (async () => {
+        try {
+          const leitor = await leitorDe(window.gs1.FORMATOS), st = await abrirCamera();
+          if (!document.contains(dlg)) { st.getTracks().forEach((t) => t.stop()); return; }
+          stream = st; video.srcObject = st; video.play().catch(() => {}); cam.hidden = false;
+          diz("Aponte para o código de barras ou o QR Code da embalagem.");
+          olhar(leitor);
+        } catch (e) {
+          diz(e && e.name === "NotAllowedError" ? "A câmera está bloqueada. Libere nas permissões do app ou escreva os números." : "Não consegui abrir a câmera. Escreva os números.");
+        }
+      })();
     });
   }
 
@@ -10187,7 +10422,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   }
 
   // ------------------------------------------------------------------ catalogar foto com IA (vários itens); também a revisão do Falar
-  async function openCatalog({ room = null, file = null, voice = false } = {}) {
+  async function openCatalog({ room = null, zone = "", file = null, voice = false } = {}) {
     if (!D.rooms.length) { toast("Crie um cômodo antes."); openRoomNew(); return; }
     if (!aiOn()) { toast("A IA está desligada. Para usar, ligue em Mais › Configurações › Integrações."); return; }
     if (!voice && !(await needAi())) return;
@@ -10195,7 +10430,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const useAi = voice ? !!(await aiStatus()).ready : true; // IA ligada mas sem entidade que responda: o app separa sozinho
     const house = (rid) => D.rooms.some((r) => r.id === rid); // a área Bens não é cômodo
     // o cômodo de onde abriu; sem ele, a IA escolhe (e, se não souber, a pessoa escolhe na revisão)
-    const C = { step: voice ? "voice" : file ? "ready" : "photo", room: room && house(room) ? room : "", zone: "", hint: "", file, uploading: false, results: [], keep: true, entity: "", error: null, raw: "", busy: false, token: 0,
+    const C = { step: voice ? "voice" : file ? "ready" : "photo", room: room && house(room) ? room : "", zone: room && house(room) ? zone || "" : "", hint: "", file, uploading: false, results: [], keep: true, entity: "", error: null, raw: "", busy: false, token: 0,
       voice, heard: "", rec: "off", secs: 0, level: 0, note: "" };
     let rec = null, recTimer = null;
     const stopRec = () => { clearInterval(recTimer); if (rec) rec.cancel(); rec = null; };
@@ -10362,10 +10597,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       }
     }
     const pickRoom = (r, res) => [r.room, res.room, C.room].find((x) => x && house(x)) || "";
+    // 1.226.0: a zona da tela de onde o Falar abriu é só do item que fica no cômodo dela
+    const falado = (r, room) => ({ ...r, room, zone: zonesUse ? r.zone || (room && room === C.room ? C.zone : "") : "" });
     async function readSpoken(my = ++C.token) {
       C.note = "";
       if (!useAi) {
-        C.results = splitSpoken(C.heard).map((r) => ({ ...r, room: C.room }));
+        C.results = splitSpoken(C.heard).map((r) => falado(r, C.room));
         C.note = "Sem IA: separado pelas vírgulas. Confira nomes e valores.";
         C.step = "review"; render();
         return;
@@ -10374,7 +10611,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       try {
         const res = await API.post("api/ai/text", { text: C.heard, room: C.room });
         if (my !== C.token) return;
-        C.results = (res.items || []).map((r) => ({ ...r, room: pickRoom(r, res), zone: zonesUse ? r.zone || "" : "", on: !r.existing }));
+        C.results = (res.items || []).map((r) => ({ ...falado(r, pickRoom(r, res)), on: !r.existing }));
         C.step = "review";
       } catch (e) {
         if (my !== C.token) return;
@@ -10417,7 +10654,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       btn.disabled = true; btn.innerHTML = `<span class="spin"></span>Adicionando`;
       try {
         const res = await API.post("api/items/batch", {
-          items: chosen.map((r) => ({ room: r.room, zone: zonesUse ? (r.zone || C.zone || "").trim() : "", name: String(r.name).trim(), details: r.details || "", cat: r.cat, qty: String(r.qty || "1").trim() || "1", value: parseMoney(r.value), photos: C.file ? [C.file] : [], source: C.voice ? "voz" : "ia" })),
+          items: chosen.map((r) => ({ room: r.room, zone: zonesUse ? (r.zone || "").trim() : "", name: String(r.name).trim(), details: r.details || "", cat: r.cat, qty: String(r.qty || "1").trim() || "1", value: parseMoney(r.value), photos: C.file ? [C.file] : [], source: C.voice ? "voz" : "ia" })),
           roomPhoto: C.file && C.keep && one ? { room: one, file: C.file, label: (C.hint || chosen.slice(0, 3).map((r) => String(r.name).trim()).join(", ")).slice(0, 160) } : null,
         });
         setRev(res.rev);
@@ -10875,7 +11112,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     const ctx = eBusca(base.name) ? addContexto() : null;
     if (ctx && tipoCons(ctx.tipo) && consOn()) { openEditor({ room: consId(), cat: ctx.cat }); return; }
     if (ctx && tipoBens(ctx.tipo) && bensOn()) { openEditor({ room: bensId(), cat: ctx.tipo === "outros" ? "" : ctx.tipo }); return; }
-    const rid = base.name === "room" ? base.id : (ctx && ctx.room) || null;
+    const rid = base.name === "room" ? base.id : (ctx && ctx.room) || null, zone = zonaAqui() || null; // 1.226.0: numa zona, já nela
     const cat = ctx && ctx.tipo === "casa" ? ctx.cat : "";
     if (base.name === "bens") { openEditor({ room: bensId() }); return; } // em Bens, Adicionar é um bem (sem foto do cômodo nem Falar)
     if (base.name === "cons") { openEditor({ room: consId() }); return; } // em Consumíveis, um consumível
@@ -10897,7 +11134,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       consOn() && base.name !== "rooms" && !rid && ["cons", "drop", "Adicionar consumível", "Pasta térmica, creme, pilhas: o que se gasta"],
       (consOn() || (itensOn() && (aiOn() || bensOn()))) && base.name !== "rooms" && !rid && ["cupom", "receipt", "Nota fiscal", "A câmera lê o cupom e os itens entram sozinhos"],
     ].filter(Boolean);
-    if (opts.length === 1) { openEditor({ room: { item: rid, bem: bensId(), cons: consId() }[opts[0][0]], cat: opts[0][0] === "item" ? cat : "" }); return; } // uma opção só: direto nela, sem um menu de uma linha
+    if (opts.length === 1) { openEditor({ room: { item: rid, bem: bensId(), cons: consId() }[opts[0][0]], zone, cat: opts[0][0] === "item" ? cat : "" }); return; } // uma opção só: direto nela, sem um menu de uma linha
     const entry = openDialog({
       cls: "modal narrow", label: "Adicionar",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("plus", `Adicionar`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
@@ -10911,9 +11148,116 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (!b) return;
       const go = b.dataset.go;
       // 1.211.0: as janelas que abrem na hora herdam a entrada do Adicionar (finalizeTroca); o Catalogar espera a IA antes
-      if (go === "catalog" || go === "voice") { finalizeThen(entry, () => openCatalog({ room: rid, voice: go === "voice" })); return; }
-      finalizeTroca(entry, () => { if (go === "item") openEditor({ room: rid, cat }); else if (go === "bem") openEditor({ room: bensId() }); else if (go === "cons") openEditor({ room: consId() }); else if (go === "cupom") openCupomFiscal({ room: rid }); });
+      if (go === "catalog" || go === "voice") { finalizeThen(entry, () => openCatalog({ room: rid, zone, voice: go === "voice" })); return; }
+      finalizeTroca(entry, () => { if (go === "item") openEditor({ room: rid, zone, cat }); else if (go === "bem") openEditor({ room: bensId() }); else if (go === "cons") openEditor({ room: consId() }); else if (go === "cupom") openCupomFiscal({ room: rid }); });
     });
+  }
+
+  // ------------------------------------------------------------------ Imprimir etiqueta (1.226.0, IN-R05)
+  // o nome grande, o código e o QR Code que abre a lista do cômodo ou da zona no Home Assistant (o endereço do Atalho no celular),
+  // em folhas A4 (o etiqueta.py). Com as zonas ligadas, uma etiqueta de cada uma das marcadas
+  const ETQ = [["pequena", "Pequena", "6 × 4 cm", 21], ["media", "Média", "10 × 7 cm", 8], ["grande", "Grande", "20 × 14 cm", 2]], ETQ_MAX = 200;
+  const semProtocolo = (u) => u.replace(/^https?:\/\//, "");
+  function openEtiqueta(id, zona = "") {
+    const r = D.roomById.get(id);
+    if (!r) return;
+    const zonas = zonesOn() || zona ? zonesOf(id) : [], guardado = LS.get("etiqueta", {});
+    const F = { de: new Set([zona]), tam: ETQ.some(([k]) => k === guardado.tam) ? guardado.tam : "media", n: "1", ends: null, base: "", erro: null };
+    const chip = (name, v, rot, on, icone) => `<label class="chip"><input type="radio" name="${name}" value="${esc(v)}"${on ? " checked" : ""}>${icTxt(icone, rot)}</label>`;
+    const entry = openDialog({
+      cls: "modal narrow", label: "Imprimir etiqueta",
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("printer", "Imprimir etiqueta")}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <form class="dlg-b" data-etq><div class="form">
+          ${zonas.length ? `<div class="field"><span class="lbl" id="etq-l-de">${oti("tag")}Etiqueta de</span><div class="pick-grid" role="group" aria-labelledby="etq-l-de" data-etq-de></div></div>` : ""}
+          <div class="field"><span class="lbl" id="etq-l-tam">${oti("image")}Tamanho</span>
+            <div class="chips grid durs" role="radiogroup" aria-labelledby="etq-l-tam">${ETQ.map(([k, t, m]) => `<label class="chip etq-tam"><input type="radio" name="etq-tam" value="${k}"${k === F.tam ? " checked" : ""}>${icTxt("tag", `${t}<small>${m}</small>`)}</label>`).join("")}</div></div>
+          <div class="field"><span class="lbl" id="etq-l-n">${oti("layers")}Quantas</span>
+            <div class="chips grid etq-n" role="radiogroup" aria-labelledby="etq-l-n">${["1", "2", "4"].map((n) => chip("etq-n", n, n, n === F.n, "tag")).join("")}${chip("etq-n", "outra", "Outro", false, "edit")}</div>
+            <div class="vp-outro" data-etq-outro hidden><input id="etq-n-n" class="input" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="done" placeholder="Ex.: 6" aria-label="Quantas etiquetas"></div>
+            <p class="help" data-etq-conta></p></div>
+          <div class="field dobravel" data-etq-campo><span class="lbl" id="etq-l-end">${oti("external")}Endereço no QR Code</span><div class="etq-f" data-etq-end></div></div>
+        </div></form>
+        <div class="dlg-f" data-etq-f></div></div>`,
+    });
+    const dlg = entry.dlg, outroN = $("#etq-n-n", dlg), de = $("[data-etq-de]", dlg);
+    const pintaDe = () => {
+      if (!de) return;
+      const bt = (v, nome, on, p) => `<button type="button" class="pk${on ? " on" : ""}${p.cls}" data-etq-z="${esc(v)}" aria-pressed="${on}"${p.attr}>${p.ico}<span>${esc(nome)}</span></button>`;
+      const de1 = (icone) => ({ cls: "", attr: "", ico: ic(icone, "sm") });
+      de.innerHTML = bt("", "O cômodo todo", F.de.has(""), de1("rooms")) + zonas.map((z) => bt(z, z, F.de.has(z), de1("pin"))).join("")
+        + (zonas.length > 1 ? bt("*", "Todas", F.de.size === zonas.length + 1, de1("checks")) : "");
+    };
+    const cada = () => (F.n === "outra" ? (/^\d{1,3}$/.test(outroN.value.trim()) ? +outroN.value : 0) : +F.n);
+    const total = () => cada() * F.de.size;
+    const href = () => {
+      const cs = [...F.de].filter(Boolean), q = new URLSearchParams({ comodo: id, tamanho: F.tam, quantas: String(cada()), endereco: F.base });
+      for (const z of cs) q.append("zona", z);
+      if (cs.length && F.de.has("")) q.set("inteiro", "1");
+      return `api/etiqueta.pdf?${q}`;
+    };
+    const endHtml = () => {
+      if (F.erro) return naoVeio(F.erro, "data-etq-de-novo");
+      if (!F.ends) return `<p class="help" role="status">Procurando o endereço do Home Assistant…</p>`;
+      if (!F.ends.length) return `<p>Falta o endereço do Home Assistant, que o QR Code abre.</p>
+        <p class="help" style="margin:0">No Home Assistant, preencha a URL em <b>Configurações › Sistema › Rede</b> e abra esta janela de novo.</p>`;
+      const um = F.ends.find((e) => e.url === F.base), dica = um.casa ? "O QR Code só abre no Wi-Fi de casa." : "O QR Code abre em casa e fora.";
+      return F.ends.length === 1 ? `<p class="etq-end">${esc(semProtocolo(um.url))}</p><p class="help">${dica}</p>`
+        : `<div class="chips grid etq-ends" role="radiogroup" aria-labelledby="etq-l-end">${F.ends.map((e) => chip("etq-end", e.url, semProtocolo(e.url), e.url === F.base, e.casa ? "home" : "external")).join("")}</div><p class="help">${dica}</p>`;
+    };
+    // sem o endereço não há QR Code: no lugar das escolhas, só o que fazer
+    const semEnd = () => !!F.ends && !F.ends.length;
+    const pintaEnd = () => {
+      if (semEnd()) { $(".form", dlg).innerHTML = endHtml(); return; }
+      const campo = $("[data-etq-campo]", dlg);
+      $("[data-etq-end]", dlg).innerHTML = endHtml();
+      campo.dataset.valFixo = F.base ? semProtocolo(F.base) : "";
+      if (F.erro) { campo.classList.remove("shut"); $(".lbl", campo).setAttribute("aria-expanded", "true"); } // fechado, o erro e o Tentar de novo não apareceriam
+    };
+    const pinta = () => {
+      if (semEnd()) { $("[data-etq-f]", dlg).innerHTML = `<button type="button" class="btn primary" data-x>${ic("check")}Entendi</button>`; return; }
+      const n = total(), porFolha = ETQ.find(([k]) => k === F.tam)[3], ok = n >= 1 && n <= ETQ_MAX, livre = F.n === "outra";
+      $("[data-etq-outro]", dlg).hidden = !livre;
+      if (livre && outroN.value.trim() && !ok && F.de.size) outroN.setAttribute("aria-invalid", "true"); else outroN.removeAttribute("aria-invalid");
+      $("[data-etq-conta]", dlg).textContent = ok ? `${plural(n, "etiqueta", "etiquetas")} em ${plural(Math.ceil(n / porFolha), "folha A4", "folhas A4")}.${F.de.size > 1 && cada() > 1 ? ` São ${int(cada())} de cada.` : ""}`
+        : !F.de.size ? "Marque de onde é a etiqueta." : n > ETQ_MAX ? `No máximo ${ETQ_MAX} etiquetas por vez.` : "Quantas etiquetas?";
+      $("[data-etq-f]", dlg).innerHTML = ok && F.base ? `<a class="btn primary" data-act="rep-pdf" data-etq-ok href="${esc(href())}" download="etiqueta.pdf">${ic("download")}Baixar PDF</a>`
+        : `<button type="button" class="btn primary" disabled>${ic("download")}Baixar PDF</button>`;
+      valoresCampos(dlg);
+    };
+    const busca = async () => {
+      F.erro = F.ends = null; pintaEnd(); pinta();
+      try {
+        const res = await API.get(`api/etiqueta?aqui=${encodeURIComponent(location.origin)}`);
+        F.ends = res.enderecos || [];
+        F.base = ((F.ends.find((e) => e.url === guardado.base) || F.ends[0]) || {}).url || "";
+      } catch (e) { F.erro = e; }
+      if (!dlg.isConnected) return;
+      pintaEnd(); pinta();
+    };
+    dlg.addEventListener("change", (e) => {
+      const t = e.target;
+      if (t.name === "etq-tam") F.tam = t.value;
+      else if (t.name === "etq-n") { F.n = t.value; if (F.n === "outra") { pinta(); if (!COARSE) outroN.focus(); } } // no celular, o teclado só abre no toque no campo
+      else if (t.name === "etq-end") { F.base = t.value; pintaEnd(); $("input[name='etq-end']:checked", dlg)?.focus({ preventScroll: true }); }
+      pinta();
+    });
+    dlg.addEventListener("input", (e) => { if (e.target === outroN) pinta(); });
+    $("[data-etq]", dlg).addEventListener("submit", (e) => { e.preventDefault(); $("[data-etq-ok]", dlg)?.click(); });
+    dlg.addEventListener("click", (e) => {
+      if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
+      if (e.target.closest("[data-etq-de-novo]")) { busca(); return; }
+      const z = e.target.closest("[data-etq-z]");
+      if (z) {
+        const v = z.dataset.etqZ, tudo = ["", ...zonas];
+        if (v === "*") F.de = new Set(F.de.size === tudo.length ? [zona] : tudo);
+        else if (!F.de.delete(v)) F.de.add(v);
+        pintaDe(); pinta();
+        $(`[data-etq-z="${CSS.escape(v)}"]`, dlg)?.focus({ preventScroll: true });
+        return;
+      }
+      if (e.target.closest("[data-etq-ok]")) { LS.set("etiqueta", { tam: F.tam, base: F.base }); setTimeout(() => requestClose(entry, { force: true }), 0); } // o toque no link baixa (o rep-pdf)
+    });
+    pintaDe(); busca();
   }
 
   // ------------------------------------------------------------------ exportar, backup, histórico, importar
@@ -11253,7 +11597,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "mem-add": memoriaAcao({ acao: "nova", texto: ($("#mem-texto") || {}).value || "" }, "A IA vai lembrar"); break;
       case "mem-del": memoriaAcao({ acao: "apagar", id: b.dataset.mid }, "Apagado da memória"); break;
       case "item-new": openEditor({ room: b.dataset.room || (base.name === "room" ? base.id : base.name === "bens" ? bensId() : base.name === "cons" ? consId() : null) }); break;
-      case "catalog": openCatalog({ room: b.dataset.room || (base.name === "room" ? base.id : null) }); break;
+      case "catalog": openCatalog({ room: b.dataset.room || (base.name === "room" ? base.id : null), zone: zonaAqui() }); break;
       case "room-new": openRoomNew(); break;
       case "lado-dobrar": dobrarLado(); break;
       case "cat-new": openCatName(null, b.dataset.kind || ""); break;
@@ -11313,6 +11657,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "venda-tirar": if (item) tirarDaVenda(item); break;
       case "venda-vendido": if (item) openVendido(item); break;
       case "linha-dur": if (item) openLinhaDur(item.id); break;
+      case "linha-val": if (item) openEditor({ item, foco: "validade" }); break; // 1.226.0
       case "dur-mais": case "dur-menos": if (item) durPasso(item, act === "dur-mais" ? 1 : -1); break;
       case "vendido-desfazer": desfazerVenda(b.dataset.id); break;
       case "vendido-receber": receberVenda(b.dataset.id); break;
@@ -11495,13 +11840,14 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "ai-refresh": { const slot = $('#view [data-slot="ai-panel"]'); if (slot) { slot.innerHTML = `<p class="muted">Verificando…</p>`; renderAiPanel(slot, await aiStatus(true)); paintVoiceLead(); } break; }
       case "theme": setTheme(b.dataset.theme); break;
       case "more-tab": setMoreTab(b.dataset.tab); break;
-      case "voice": openCatalog({ room: base.name === "room" ? base.id : null, voice: true }); break;
+      case "voice": openCatalog({ room: base.name === "room" ? base.id : null, zone: zonaAqui(), voice: true }); break;
       case "chat": openChat(); break;
       case "voice-refresh": { const slot = $('#view [data-slot="voice-panel"]'); if (slot) slot.innerHTML = `<p class="muted">Verificando…</p>`; await loadVoice(true); if (slot && document.contains(slot)) renderVoicePanel(slot); break; }
+      case "etiqueta": openEtiqueta(b.dataset.room, b.dataset.zona || ""); break; // 1.226.0, IN-R05
       case "print": if (window.INV_PRINT) toast(window.INV_PRINT); else window.print(); break;
       case "rep-pdf":
         if (window.INV_PRINT) { e.preventDefault(); toast(window.INV_PRINT); }
-        else if (repSeguro()) { e.preventDefault(); segBaixar(b.getAttribute("download") || ""); } // 1.225.0
+        else if (base.name === "report" && repSeguro()) { e.preventDefault(); segBaixar(b.getAttribute("download") || ""); } // 1.225.0; a etiqueta também passa por aqui
         else if (baixarNoTopo(b.href, b.getAttribute("download") || "")) { e.preventDefault(); toast("Baixando o PDF…"); }
         break;
       case "rep-tipo": LS.set("reportTipo", b.dataset.v); renderView(false); $(`#rep-tipo-${b.dataset.v}`)?.focus({ preventScroll: true }); break; // 1.225.0
@@ -11689,7 +12035,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const campo = base.name === "home" ? null : [...$$('#view input[type="search"]')].find((i) => i.offsetWidth);
       if (campo) campo.focus();
       else { focusSearch = true; nav("#/buscar"); }
-    } else if (e.key === "n" || e.key === "N") { e.preventDefault(); openEditor({ room: base.name === "room" ? base.id : null }); }
+    } else if (e.key === "n" || e.key === "N") { e.preventDefault(); openEditor({ room: base.name === "room" ? base.id : null, zone: zonaAqui() || null }); }
   });
   // Arrastar para o lado troca de aba no celular, como no ResolvIA e no CronologIA: Agora ⇄ Buscar ⇄ Cômodos ⇄ Mais.
   // Dentro de um cômodo, arrastar para a direita volta para Cômodos; no relatório, para Mais. Não vale começando na
@@ -11716,7 +12062,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - s.at > 800) return;
     const d = dx < 0 ? 1 : -1; // dedo para a esquerda: a próxima aba
     let to = null;
-    if (base.name === "room") to = d < 0 ? (base.conferir ? hashOf({ ...base, conferir: false }) : "#/comodos") : null;
+    if (base.name === "room") to = d < 0 ? (base.conferir ? hashOf({ ...base, conferir: false }) : zonaAqui() ? `#/c/${encodeURIComponent(base.id)}` : "#/comodos") : null;
     else if (inMore(base.name) && base.name !== "menu") to = d < 0 ? "#/mais" : null; // Relatório, Novidades, Configurações, Sobre: volta ao menu
     else {
       const tabs = SWIPE_TABS(), i = tabs.findIndex(([n]) => n === base.name), j = i + d;
@@ -11744,7 +12090,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       else { window.addEventListener("hashchange", () => setTimeout(n[2], 0), { once: true }); nav(n[0]); }
       return;
     }
-    const m = /^\/comodo\/(.+)$/.exec(p);
+    const z = /^(\/comodo\/.+?)\/zona\/(.+)$/.exec(p), m = /^\/comodo\/(.+)$/.exec(z ? z[1] : p); // 1.226.0: e a zona (a etiqueta)
     if (p === "/agora") { nav("#/"); return; } // 1.224.0: o aviso de mais de uma garantia
     // 1.138.1: com os consumíveis desligados, o link deles fica onde estava (desde a 1.128.0 caía na rota geral e abria o Mais)
     if (p === "/consumiveis") { if (consOn()) nav("#/consumiveis"); }
@@ -11752,7 +12098,13 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       let alvo = m[1];
       try { alvo = decodeURIComponent(alvo); } catch { /* fica como veio */ }
       const r = D.rooms.find((x) => x.id === alvo) || D.rooms.find((x) => norm(x.name).trim() === norm(alvo).trim());
-      if (r) nav(`#/c/${encodeURIComponent(r.id)}`);
+      if (r) {
+        let nome = z ? z[2] : "";
+        try { nome = decodeURIComponent(nome); } catch { /* fica como veio */ }
+        const zona = zonaDe(r.id, nome);
+        nav(hashOf({ name: "room", id: r.id, q: zona ? { zona } : {} }));
+        if (z && !zona) toast(`A zona «${nome}» não tem itens. Este é o cômodo todo.`);
+      } else toast("Este cômodo não existe mais.", { error: true });
     }
     // 1.128.0: as telas da barra lateral (a aba nova do botão do meio do mouse): o resto do endereço é a rota da tela
     // 1.186.0: a página de um item (/i/<id>, o aviso de um recall)
@@ -11959,10 +12311,17 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       pintar();
     };
 
+    // 1.226.0, IN-R46: o código lido é o de um produto, e não o da nota: o consumível dele, com a validade e o lote
+    const doProduto = (c) => {
+      pararQr();
+      if (consOn()) { finalizeTroca(entry, () => abrirPeloCodigo(c)); return; }
+      st.erro = "Este código é de um produto, e não de uma nota fiscal."; pintar();
+    };
     // guardada: uma das Pendentes de lançamento, que já está no servidor
     const abrirNoChrome = async (raw, guardada = false) => {
-      const txt = String(raw != null ? raw : st.url || "").trim();
+      const txt = String(raw != null ? raw : st.url || "").trim(), prod = guardada ? null : window.gs1.ler(txt);
       st.url = txt; st.erro = ""; st.info = "";
+      if (prod) { doProduto(prod); return; }
       if (!txt) { st.erro = "Cole o link do QR Code ou os 44 números da nota."; pintar(); return; }
       pararQr();
       st.ocupado = guardada ? "Abrindo a nota…" : "Abrindo no Chrome virtual…"; pintar();
@@ -11986,24 +12345,25 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
 
     const iniciarQr = async () => {
       st.erro = ""; st.info = "";
-      if (typeof BarcodeDetector !== "function" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (!leCodigos()) {
         st.erro = "Este navegador não lê QR Code. Leia com a câmera do celular e cole o link aqui.";
         pintar(); return;
       }
       try {
-        st.qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        const det = await leitorDe([...window.gs1.FORMATOS, "itf"]);
+        st.qrStream = await abrirCamera();
+        if (!document.contains(entry.dlg)) { pararQr(); return; } // fechou a janela enquanto a câmera abria
         st.qrAtivo = true; pintar();
-        let det;
-        try { det = new BarcodeDetector({ formats: ["qr_code", "code_128", "itf"] }); }
-        catch (_) { det = new BarcodeDetector({ formats: ["qr_code"] }); }
         const ler = async () => {
           if (!st.qrAtivo) return;
           const vid = $("#nfce-qr-vid", entry.dlg);
           if (vid && vid.readyState >= 2) {
             try {
-              const cods = await det.detect(vid);
-              if (cods && cods.length && cods[0].rawValue) {
-                const val = String(cods[0].rawValue).trim();
+              const cods = (await det.detect(vid)).map((c) => String(c.rawValue || "").trim()).filter(Boolean);
+              if (!st.qrAtivo) return;
+              if (cods.length) {
+                const val = cods.find((t) => !window.gs1.ler(t)); // a nota antes; só com códigos de produto, o consumível
+                if (!val) { doProduto(window.gs1.melhor(cods)); return; }
                 pararQr(); st.url = val;
                 if (st.chrome.disponivel && st.chrome.ligado && st.chrome.tela) abrirNoChrome(val);
                 else pintar();
@@ -12783,7 +13143,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   if (typeof window.INV_TEST === "function") {
     window.INV_TEST({ esc, norm, numTxt, money, moneyR, plural, pct, pctFmt, ago, parseMoney, moneyInput, qtyClean, qtyNum, qtyLabel, qtyShort,
       splitSpoken, wordsToNumbers, newsDate, moneyK, pctTxt, chatHtml, webFills, siteOf, suggestCode, hl, applyCats, cats: () => CATS,
-      colorOfDay, nearestAccent, dayAccents: () => DAY_ACCENTS, accents: () => ACCENTS.map(([k]) => k), venceGrupo, venceNo, durTom, vence: () => VENCE });
+      colorOfDay, nearestAccent, dayAccents: () => DAY_ACCENTS, accents: () => ACCENTS.map(([k]) => k), venceGrupo, venceNo, durTom, vence: () => VENCE, valTxt, valFalta, pelaValidade });
   }
   // 1.122.0 (o dono: "fui tentando usar tab… a seta para o lado não mexe", no computador): as setas nas escolhas e o Tab com
   // uma parada por campo, na janela aberta (o teclas.js, o mesmo em todos os apps)

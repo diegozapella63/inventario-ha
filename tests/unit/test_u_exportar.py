@@ -17,7 +17,7 @@ from unittest import mock
 
 from _boot import UnitBase, helpers, server as S
 
-COLUNAS = ["Código", "Cômodo", "Zona", "Item", "Marca", "Modelo", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos", "Criado em", "Atualizado em"]
+COLUNAS = ["Código", "Cômodo", "Zona", "Item", "Marca", "Modelo", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos", "Criado em", "Atualizado em", "Validade", "Lote"]
 FIXOS = {"inventario.json", "inventario.csv", "LEIA-ME.txt"}
 FOTOS_DA_CASA = {"sala-1.jpg", "sala-2.jpg", "sala-3.jpg", "cozinha-1.jpg", "quarto-1.jpg", "escritorio-1.jpg",
                  "escritorio-2.jpg", "lavanderia-1.jpg", "varanda-1.jpg"}
@@ -99,13 +99,13 @@ class Planilha(PlanilhaBase):
     def test_virgula_no_texto_nao_vira_coluna_nem_ganha_aspas(self):
         raw = S.export_csv_bytes().decode("utf-8-sig")
         self.assertIn(";Tecido liso, almofadas de encosto soltas e pés de madeira.;", raw)
-        self.assertTrue(all(len(r) == 13 for r in linhas()), "toda linha tem as 13 colunas")
+        self.assertTrue(all(len(r) == 15 for r in linhas()), "toda linha tem as 15 colunas")
 
     def test_ponto_e_virgula_no_texto_fica_entre_aspas(self):
         self.muda("sal-001", name="Mesa; 4 cadeiras")
         self.assertIn(';"Mesa; 4 cadeiras";', S.export_csv_bytes().decode("utf-8-sig"))
         row = self.linha("sal-001")
-        self.assertEqual((len(row), row[3]), (13, "Mesa; 4 cadeiras"))
+        self.assertEqual((len(row), row[3]), (15, "Mesa; 4 cadeiras"))
 
     def test_aspas_no_texto_sao_dobradas(self):
         self.muda("sal-007", details='Tela de 55" com "suporte"')

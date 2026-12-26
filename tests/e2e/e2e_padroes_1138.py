@@ -86,7 +86,7 @@ async def body(r, p):
         r.eq(await pg.locator(".rhead + .busca-linha .dobrar-tudo").count(), 1, "o Fechar tudo ao lado do Procurar")
     else:
         r.eq(await pg.locator("#zones .ssum .dobrar-tudo + .sel-go").count(), 1, "o Fechar tudo logo antes do Selecionar")
-    # 1.225.0: embaixo do nome há o Conferir
+    # embaixo do nome há o Conferir (1.225.0) e o Imprimir etiqueta (1.226.0)
     r.eq(await pg.locator(".rhead .btn", has_text="Editar").count(), 0, "embaixo do nome, sem o Editar cômodo (é o lápis da lista de Cômodos)")
     r.eq(await pg.get_attribute('.top-actions [data-act="add-menu"]', "data-room"), "sala", "no alto, o Adicionar item com o cômodo")
     dt = pg.locator("#view .dobrar-tudo")

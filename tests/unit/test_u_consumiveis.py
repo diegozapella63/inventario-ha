@@ -360,7 +360,7 @@ class CategoriasEDuracao(Base):
         self.assertIn("categoria: Pilhas e eletrônicos → Carro", txt)
         self.erro("editar_item", {"id": "CON-001", "valor": 10}, "Um consumível não tem valor nem quantidade")
         self.erro("editar_item", {"id": "sal-001", "duracao_dias": 30}, "duracao_dias só vale num consumível")
-        self.erro("editar_item", {"id": "CON-001"}, "Diga o que muda: nome, categoria, duracao_dias, detalhes ou observacao.")
+        self.erro("editar_item", {"id": "CON-001"}, "Diga o que muda: nome, categoria, duracao_dias, validade, lote, detalhes ou observacao.")
         r = self.json("resumo")
         self.assertEqual(r["categorias_consumiveis"][0], {"id": "c-limpeza", "nome": "Limpeza"})
         linha = r["consumiveis"]["lista"][0]

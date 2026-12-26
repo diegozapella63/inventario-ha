@@ -224,6 +224,24 @@ async def body(r, p):
     r.eq(await pg.locator("dialog[open]").count(), 0, "o X enquanto ouve fecha sem perguntar")
     await ctx.close()
 
+    # 1.226.0: na tela de uma zona, o item que fica no cômodo dela já vem na zona, à vista na revisão; o que a IA pôs noutro cômodo, não
+    r.api("PUT", "api/settings", {"zones": True})
+    ctx, pg = await r.page(b, "cel", "light", perms=["microphone"])
+    for abre in ("mais", "alto"):
+        antes = {i["id"] for i in r.data()["items"]}
+        await r.open(pg, "#/c/cozinha?zona=Geladeira", ".rhead h1:has-text('Geladeira')")
+        await (e2e_lib.adicionar(pg, "voice") if abre == "mais" else pg.click(".mic-top"))
+        await pg.wait_for_selector(".voice.on", timeout=8000)
+        await pg.wait_for_timeout(700)
+        await pg.click('[data-ct="done"]')
+        await pg.wait_for_selector(".found li", timeout=15000)
+        r.eq(await pg.evaluate("[...document.querySelectorAll('.found [data-rf=zone]')].map(i => i.value)"), ["", "Eletrônicos", "Geladeira"], f"{abre}: a zona na revisão (a do meio a IA disse)")
+        await pg.click('[data-ct="add"]')
+        await pg.locator(".toast", has_text="3 itens adicionados em 2 cômodos").wait_for(timeout=6000)
+        r.eq(sorted((i["room"], i.get("zone", "")) for i in r.data()["items"] if i["id"] not in antes), [("cozinha", "Geladeira"), ("sala", ""), ("sala", "Eletrônicos")], f"{abre}: cada um no seu lugar")
+    await ctx.close()
+    r.api("PUT", "api/settings", {"zones": False})
+
     # -- IA desligada: o Falar some junto (sem o microfone no alto); Adicionar fica com item e bem (e, sem bens, vai direto ao item)
     r.api("PUT", "api/settings", {"ai": False})
     ctx, pg = await r.page(b, "cel", "light", accent="verde", perms=["microphone"])

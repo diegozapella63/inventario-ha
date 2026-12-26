@@ -205,6 +205,17 @@ class InventarioDoZip(ZipBase):
         z = self.zip({"__MACOSX/inventario.json": "lixo do Finder", "backup/inventario.json": json.dumps(pouco(2))})
         self.assertEqual(len(S._zip_inventory(z)["rooms"]), 2)
 
+    def test_o_que_cresce_demais_ao_abrir_nao_e_lido(self):
+        """1.226.0: poucos KB que viram muitos MB ao abrir enchiam a memória."""
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("inventario.json", json.dumps(pouco(2)) + " " * (3 * 1024 * 1024))
+        self.assertLess(len(buf.getvalue()), 20000)
+        with zipfile.ZipFile(buf) as z:
+            with mock.patch.object(S, "MAX_INVENTARIO", 2 * 1024 * 1024), mock.patch.object(z, "read", side_effect=AssertionError("leu")):
+                self.assertApiError(400, S._zip_inventory, z, msg_part="O inventário do arquivo passa de 2 MB, o máximo para importar.")
+            self.assertEqual(len(S._zip_inventory(z)["rooms"]), 2, "dentro do limite, entra")
+
     def test_nomes_parecidos_nao_contam(self):
         z = self.zip({"meu-inventario.json": json.dumps(pouco()), "inventario.json.bak": json.dumps(pouco()), "inventario.JSON": json.dumps(pouco())})
         self.assertIsNone(S._zip_inventory(z))

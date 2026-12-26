@@ -19,11 +19,13 @@ class Tela1172(unittest.TestCase):
     def setUp(self):
         self.js = ler("app.js")
         self.css = ler("style.css")
-        self.row = self.js[self.js.index("function itemRow"):self.js.index("function itemRow") + 9000]
+        ini = self.js.index("function itemRow")
+        self.row = self.js[ini:self.js.index("\n  }\n", ini)]  # até o fim da função
 
     def test_texto_menos_e_mais_lado_a_lado(self):
         # 1.174.2: a data (o ivBtn) vai para a linha do nome; o − e o + continuam lado a lado, nos botões de baixo
-        self.assertIn('${ivBtn}<div class="iacts durs">${bt("dur-menos", "minus", "Um dia a menos", " so-ic")}${bt("dur-mais", "plus", "Um dia a mais", " so-ic")}', self.row)
+        self.assertIn('bt("dur-menos", "minus", "Um dia a menos", " so-ic") + bt("dur-mais", "plus", "Um dia a mais", " so-ic")', self.row)
+        self.assertIn('${ivBtn}<div class="iacts durs">${passos}${bt("linha-comprei"', self.row)
         self.assertIn(".iacts.durs:not(.grande) .iv { justify-items: end; text-align: right; }", self.css)
 
     def test_lapis_no_fim_de_cada_linha(self):

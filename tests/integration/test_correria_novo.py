@@ -34,6 +34,14 @@ class TelaPeloIngress(ServerCase):
         self.assertEqual(self.info()["tela"], "/api/hassio_ingress/Outro_token_987")
         self.app.get("api/rev", headers={"X-Ingress-Path": TELA})
 
+    def test_o_cabecalho_novo_do_home_assistant(self):
+        """1.226.0: o X-Forwarded-Prefix (só ele no Home Assistant 2027.12) vale quando o X-Ingress-Path não vem."""
+        novo = "/api/hassio_ingress/Prefixo_novo_123"
+        self.app.get("api/rev", headers={"X-Forwarded-Prefix": novo})
+        self.assertEqual(self.info()["tela"], novo)
+        self.app.get("api/rev", headers={"X-Ingress-Path": TELA, "X-Forwarded-Prefix": novo})
+        self.assertEqual(self.info()["tela"], TELA, "com os dois, o de sempre")
+
     def test_as_rotas_dos_outros_apps_nao_mudam_o_endereco(self):
         self.app.get("", headers={"X-Ingress-Path": TELA})
         chave = self.info()["chave"]

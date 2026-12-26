@@ -301,11 +301,11 @@ class Exportar(DadosCase):
         dia = re.fullmatch(r'attachment; filename="inventario-(\d{4}-\d{2}-\d{2})\.csv"', h["Content-Disposition"]).group(1)
         self.assertIn(dia, hoje_no_servidor(self.app))
 
-    def test_planilha_com_bom_e_as_13_colunas(self):
+    def test_planilha_com_bom_e_as_15_colunas(self):
         raw = self.app.get("api/export.csv")[2]
         self.assertTrue(raw.startswith("﻿".encode()), "o Excel abre em UTF-8")
         self.assertEqual(self.planilha()[0], ["Código", "Cômodo", "Zona", "Item", "Marca", "Modelo", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos",
-                                              "Criado em", "Atualizado em"])
+                                              "Criado em", "Atualizado em", "Validade", "Lote"])
         self.assertIn(b"\r\n", raw)
 
     def test_planilha_linha_do_sofa(self):

@@ -1,5 +1,23 @@
 # Mudanças
 
+## 1.226.0
+
+- **Imprimir etiqueta**: no cômodo, um PDF com o nome grande e um QR Code. Cole na caixa do depósito, aponte a câmera do celular e veja o que há dentro, sem abrir. Com as zonas ligadas, também uma etiqueta de cada zona.
+- **Validade**: no consumível, a data da embalagem. No Agora e em **Consumíveis** aparecem «vence em 30/12», com quantos dias faltam, e «venceu em 20/12», junto do que está acabando.
+- **Ler código de barras**: no consumível, aponte a câmera para a embalagem, e o app preenche o nome e a foto. O QR Code novo das embalagens traz também a validade e o lote.
+- **Comprei hoje** e **Substituir**: a validade e o lote da embalagem antiga saem. O **Desfazer** devolve os dois.
+- **Preço de mercado**: com o SerpApi, procura também no Mercado Livre, novos e usados. Cada anúncio mostra se é usado ou novo, o preço e a loja.
+- **Preço de mercado**: peças soltas não entram mais na conta, e o aparelho vendido com o carregador ou a bateria entra. Um item que é ele mesmo um acessório, como um controle, também acha preço.
+- **Preços de mercado**: com o SerpApi, buscar vários de uma vez não usa mais a IA. Se a internet cai, a busca para e diz por quê. Com a IA desligada, a tela fica em **Mais › Preços de mercado**.
+- **Com a IA desligada**: o preço de mercado do SerpApi dava erro, e as fotos da internet e o **Identificar pela foto** só apareciam depois de abrir as **Integrações**. Corrigido.
+- **SerpApi**: sem resultado no Google Shopping, a pesquisa segue nas outras lojas. Antes, parava.
+- **Editar consumível**: se o consumível mudou noutro aparelho, o **Carregar a versão atual** traz também a duração e os cômodos onde é usado.
+- **Substituir**: com um arquivado de volta, o **Desfazer** devolve também a duração, o dia em que ele tinha saído e o que ficou no lugar dele.
+- **IA, Tabela FIPE, códigos de barras e SerpApi**: quando a internet cai no meio de uma resposta, a tela diz quem não respondeu.
+- **Relatório em PDF**: cada consumível mostra até quando dura.
+- **Conferir**: uma marca feita sem conexão que ficou no aparelho por mais de um dia não entra mais, e a tela avisa. Assim, ela não muda uma conferência que já terminou.
+- **Importar**: um arquivo que cresce demais ao abrir não entra mais, e a tela diz o limite. Antes, ele podia encher a memória do Home Assistant.
+
 ## 1.225.0
 
 - **Conferir um cômodo**: no cômodo, toque em **Conferir** e marque, item por item, **Está aqui** ou **Não achei**. Dá para parar no celular e continuar no computador, e marcar também onde o Wi-Fi não chega. No fim, cada um que você não achou tem **Mudar de lugar**, **Vendido** e **Apagar**. Pelo CorrerIA também.

@@ -25,6 +25,7 @@ para texto e o transcrever() passa o áudio para texto.
   transcrever(arq, chave, app, pcm)              o áudio (PCM de 16 kHz, 16 bits, mono) -> {texto, modelo, uso}
 """
 import base64
+import http.client
 import json
 import math
 import os
@@ -235,12 +236,16 @@ def _pedir(c, rota, corpo, chave, app, timeout, log, quem="A IA"):
                 status, resp = r.status, r.read()
             break
         except urllib.error.HTTPError as e:
-            status, resp, depois = e.code, e.read(), e.headers.get("Retry-After")
+            status, depois = e.code, e.headers.get("Retry-After")
+            try:
+                resp = e.read()
+            except (http.client.HTTPException, OSError):
+                resp = b""  # a explicação veio cortada: fica só o código
             break
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
             falha = e
-            if _tempo_esgotado(e):
-                break  # já foi pedido: pelo outro endereço, não
+            if _tempo_esgotado(e) or isinstance(e, http.client.IncompleteRead):
+                break  # já foi pedido (ou respondido, e a resposta veio cortada): pelo outro endereço, não
     if status is None:
         if log:
             log(f"CorrerIA: a central não respondeu ({falha})")

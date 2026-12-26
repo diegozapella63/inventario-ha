@@ -224,6 +224,22 @@ class Modulo(unittest.TestCase):
         self.assertEqual(len(self.cr.pedidos), 0, "o CorrerIA pode já estar gerando: não pede de novo")
         self.assertIn("a central não respondeu", self.logs[-1])
 
+    def test_a_resposta_cortada_nao_pede_de_novo(self):
+        """1.226.0: a resposta que se corta no meio: o CorrerIA já gerou, e pelo outro endereço a casa pagava duas vezes. O erro
+        cortado vale pelo código."""
+        cortado = CorreriaFalso()
+        self.addCleanup(cortado.fechar)
+        cortado.responder = lambda c: (200, b'{"data": {', {"Content-Length": "5000"})
+        central(self.arq, cortado.url, self.cr.url)
+        with self.assertRaises(C.Erro) as e:
+            self.gerar()
+        self.assertEqual((e.exception.codigo, str(e.exception)), ("central_fora", C.FORA))
+        self.assertEqual((len(cortado.pedidos), len(self.cr.pedidos)), (1, 0))
+        cortado.responder = lambda c: (403, b'{"erro": "a cha', {"Content-Length": "5000"})
+        with self.assertRaises(C.Erro) as e:
+            self.gerar()
+        self.assertEqual(e.exception.codigo, "central_negou")
+
     def test_ninguem_atende(self):
         central(self.arq, f"http://127.0.0.1:{free_port()}", f"http://127.0.0.1:{free_port()}")
         with self.assertRaises(C.Erro) as e:

@@ -63,7 +63,9 @@ async def body(r, p):
     r.eq(txt(await pg.inner_text(".iarq .inews-h")), "Arquivado", "a ficha do arquivado")
     r.check("no lugar: Sabonete Beto" in txt(await pg.inner_text('[data-slot="arq-l"]')), "e quem entrou no lugar")
 
-    # voltar ao antigo pelo Substituir do novo: o arquivado volta
+    # voltar ao antigo pelo Substituir do novo: o arquivado volta, sem a validade e o lote da embalagem antiga (1.226.0)
+    velha = {"dur": 30, "durAt": "2020-01-10T08:00:00", "validade": "2020-02-01", "lote": "A1", "valAt": "2020-01-10T08:00:00"}
+    r.app.request("POST", "api/items/bulk", {"items": [{"id": sab["id"], **velha}]})
     await r.open(pg, f"#/i/{beto['id']}", ".iarq")
     await pg.click('.iarq [data-act="item-substituir"]')
     await pg.wait_for_selector(".sb-qual")
@@ -73,6 +75,8 @@ async def body(r, p):
     await pg.wait_for_selector('.toast:has-text("Sabonete Aurora de volta, no lugar de Sabonete Beto")')
     it = por_id()
     r.check(not it[sab["id"]].get("archived") and it[beto["id"]].get("archived"), "o antigo de volta e o outro nos arquivados")
+    r.eq(sorted({"validade", "lote", "valAt"} & set(it[sab["id"]])), [], "e sem a validade e o lote da embalagem antiga")
+    r.check(it[sab["id"]]["durAt"] > "2026", "a duração conta de hoje")
     # o Desfazer
     await pg.locator(".toast button", has_text="Desfazer").click()
     await pg.wait_for_function(f"() => !document.querySelector('.ihead h1') || document.querySelector('.ihead h1').textContent === 'Sabonete Beto'")
@@ -83,6 +87,7 @@ async def body(r, p):
             break
         time.sleep(0.1)
     r.check(it[sab["id"]].get("archived") and not it[beto["id"]].get("archived"), "o Desfazer volta como estava")
+    r.eq({k: it[sab["id"]].get(k) for k in velha}, velha, "também a duração, a validade e o lote")
 
     # Arquivar e Voltar a usar
     await r.open(pg, f"#/i/{pil['id']}", ".iarq")

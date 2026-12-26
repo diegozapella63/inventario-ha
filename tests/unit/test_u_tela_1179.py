@@ -50,7 +50,7 @@ class Tela1179(unittest.TestCase):
         self.assertIn('!antes.has("r" + x.id) && !JAN.vistos.has(x.id)', self.js)
 
     def test_o_nenhum_num_grupo_so(self):
-        self.assertIn('grupoHtml("comodo-fechados", `${id}::todos`, "Itens", "grid"', self.js)
+        self.assertIn('grupoHtml("comodo-fechados", `${id}::${zona || "todos"}`, "Itens", "grid"', self.js)
         self.assertIn('grupoHtml("bens-fechados", "-", "Bens", "home"', self.js)
         self.assertIn('grupoHtml("vendas-fechados", "-", "À venda", "tag"', self.js)
         self.assertIn('grupoHtml("busca-fechados", "-", itens ? "Itens" : "Resultados", itens ? "package" : "search"', self.js)  # 1.216.0: em Itens, Itens

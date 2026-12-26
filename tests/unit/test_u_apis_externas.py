@@ -177,11 +177,11 @@ class ApisExternasUnit(UnitBase):
             self.assertEqual(m["preco_medio"], 1820.0)  # 70% de R$ 2.600
             self.assertEqual(m["preco_min"], 1680.0)
             self.assertEqual(m["preco_max"], 1960.0)
-            self.assertIn("Estimativa de usado (~70% do novo)", m["resumo"])
-            self.assertIn("R$ 2.400,00", m["resumo"])
+            self.assertEqual(m["resumo"], "Estimativa: 70% do preço de um novo, em 3 anúncios do Google Shopping, entre R$\u00a02.400,00 e R$\u00a02.800,00.")
+            self.assertIn("R$\u00a02.400,00", m["resumo"])
             self.assertNotIn("9.900", m["resumo"])
             self.assertEqual(len(m["fontes"]), 3)
-            self.assertEqual(S.serpapi_estado()["cota"]["usadas"], 17)
+            self.assertEqual(S.serpapi_estado()["cota"]["usadas"], 18)  # 1.226.0: o Google Shopping e os usados do Mercado Livre
 
             # Quando há anúncios explicitamente usados, usa o preço direto sem desconto
             api.rotas["/serp"] = lambda p, c: {
@@ -192,8 +192,8 @@ class ApisExternasUnit(UnitBase):
                 ]
             }
             mu = S.serpapi_find_merc(self.tv)
-            self.assertIn(mu["preco_medio"], (1700.0, 1900.0))
-            self.assertIn("Preço de usado em 2 anúncios", mu["resumo"])
+            self.assertEqual(mu["preco_medio"], 1800.0)  # 1.226.0: a média dos dois do meio
+            self.assertEqual(mu["resumo"], "Preço de usado em 2 anúncios do Google Shopping, entre R$\u00a01.700,00 e R$\u00a01.900,00. Um novo sai por R$\u00a02.800,00.")
 
             # Fallback para Amazon quando Google Shopping volta vazio
             def serp_fb(p, c):
@@ -206,7 +206,7 @@ class ApisExternasUnit(UnitBase):
             api.rotas["/serp"] = serp_fb
             m2 = S.serpapi_find_merc(self.tv)
             self.assertEqual(m2["preco_medio"], 1750.0)  # 70% de 2500 (novo na Amazon)
-            self.assertIn("Amazon Brasil", m2["resumo"])
+            self.assertIn("em 1 anúncio da Amazon, por R$\u00a02.500,00", m2["resumo"])
 
             # 1.211.0 (o dono: "deixar essa mensagem amigável"): sem resultado, em português e sem o inglês do SerpApi
             api.rotas["/serp"] = lambda p, c: {"error": "Google hasn't returned any results for this query."}
@@ -284,12 +284,14 @@ class ApisExternasUnit(UnitBase):
             self.assertIn("cotas", nomes)
             res = json.loads(F.chamar(S, "preco_mercado", {"id": self.tv["id"]}))
             self.assertTrue(res["novo"])
-            self.assertEqual(res["preco_medio"], 1820.0)  # 70% de R$ 2.600 (anúncios novos)
+            self.assertEqual(res["preco_medio"], 1750.0)  # 70% de R$ 2.500 (anúncios novos)
             res2 = json.loads(F.chamar(S, "preco_mercado", {"id": self.tv["id"]}))
             self.assertFalse(res2["novo"])
             cotas = json.loads(F.chamar(S, "cotas", {}))
             self.assertEqual(cotas["app"], "InventarIA")
             self.assertEqual({x["nome"] for x in cotas["apis"]}, {"Google Cloud Vision", "SerpApi"})
+            # 1.226.0: o saldo de verdade da conta (antes, um argumento a mais na chamada deixava sempre o guardado, e aqui, nada)
+            self.assertEqual(next((x["usadas"], x["limite"], x["restam"]) for x in cotas["apis"] if x["nome"] == "SerpApi"), (12, 250, 238))
             self.assertNotIn("k-vis", str(cotas))
             self.assertNotIn("k-serp", str(cotas))
 

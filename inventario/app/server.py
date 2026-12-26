@@ -62,6 +62,7 @@ import juntar
 import busca
 import central_ia
 import conferencia
+import etiqueta
 import nfce
 import novidades
 import pessoas_cor
@@ -632,6 +633,19 @@ def emprestado_txt(it) -> str:
     return f"com {it['lentTo']} desde {dia_br(it.get('lentAt'))}" if (it or {}).get("lentTo") else ""
 
 
+def clean_validade(v) -> str:
+    """1.226.0, IN-R46: a validade de um consumível: AAAA-MM-DD (aceita DD/MM/AAAA); vazio tira; outra coisa, 400."""
+    dia = anexo_dia(v)
+    if str(v or "").strip() and not dia:
+        raise ApiError(400, "Validade: uma data, como 31/12/2027.")
+    return dia
+
+
+def clean_lote(v) -> str:
+    """1.226.0, IN-R46: o lote escrito na embalagem (num código GS1, até 20 letras e números)."""
+    return " ".join(text(v, 40, "lote").split())
+
+
 def clean_fipe(v, ano=None):
     """1.114.0: o código FIPE e o ano-modelo de um veículo: «005340-6 2014» (como a tela manda) ou o código com o ano à parte.
     Vazio tira: ("", 0). Sem o código ou sem o ano, 400."""
@@ -739,6 +753,32 @@ def dur_until(it) -> str:
         return (date(int(m[1]), int(m[2]), int(m[3])) + timedelta(days=n)).isoformat()
     except (ValueError, OverflowError):
         return ""
+
+
+def validade_de(it) -> str:
+    """1.226.0, IN-R46: a validade de um consumível (AAAA-MM-DD); sem ela, ou com uma estragada num arquivo importado, vazio."""
+    return anexo_dia((it or {}).get("validade"))
+
+
+def fim_de(it) -> str:
+    """1.226.0: o dia em que um consumível pede outro: o Dura até ou a validade, o que vem antes. É a data do Vencimento da
+    tela (o fimData do app.js), do Agora, dos Gráficos e do sensor."""
+    return min((x for x in (dur_until(it), validade_de(it)) if x), default="")
+
+
+def pela_validade(it) -> bool:
+    """1.226.0: a data do fim_de é a da validade (no mesmo dia, vale o Dura até)."""
+    return bool(validade_de(it)) and fim_de(it) != dur_until(it)
+
+
+def fim_txt(it) -> str:
+    """1.226.0: a data do fim_de como o Relatório da tela escreve (o fimRel do app.js): «até 05/01», «acabou em 20/12», «vence em
+    05/01/2028», «venceu em 20/12»; o ano só quando não é este. Sem data, vazio."""
+    f, hoje = fim_de(it), news_today().isoformat()
+    if not f:
+        return ""
+    como = ("venceu em" if f < hoje else "vence em") if pela_validade(it) else "acabou em" if f < hoje else "até"
+    return f"{como} {dia_br(f)[:5 if f[:4] == hoje[:4] else 10]}"
 
 
 def dur_desde(dias, ate) -> str:
@@ -1332,6 +1372,8 @@ class Store:
                 it["durAt"] = ts  # 1.83.0: desde quando a duração conta (o Dura até)
             if self.home_rooms(body.get("usedIn")):  # 1.88.0: onde se usa (Consumíveis por cômodo); 1.91.0: um ou vários, numa lista
                 it["usedIn"] = self.home_rooms(body["usedIn"])
+            val, lote = validade_de(body) if restore else clean_validade(body.get("validade")), clean_lote(body.get("lote"))
+            it.update({k: v for k, v in (("validade", val), ("lote", lote), ("valAt", ts if val or lote else "")) if v})  # 1.226.0, IN-R46
             if not restore:
                 it["qty"], it["value"] = "1", 0
         elif clean_warranty(body.get("warranty")):  # 1.113.0: a Garantia até (os itens da casa e os bens)
@@ -1356,7 +1398,7 @@ class Store:
         want_id = body.get("id") if restore else None
         want_seq = body.get("seq") if restore else None
         if restore:
-            for k in ("createdAt", "createdBy", "updatedAt", "updatedBy", "valueAt", "durAt", "approx", "checkedAt"):  # Desfazer volta o item como era
+            for k in ("createdAt", "createdBy", "updatedAt", "updatedBy", "valueAt", "durAt", "approx", "checkedAt", "valAt"):  # Desfazer volta o item como era
                 if body.get(k) is not None:
                     it[k] = body[k]
             if not body.get("valueAt"):
@@ -1464,10 +1506,12 @@ class Store:
                         new["durAt"] = now_iso()  # 1.83.0: a duração mudou: o Dura até conta de hoje
                 if body.get("_comprado") is True and clean_dur(new.get("dur")):
                     new["durAt"] = now_iso()  # 1.87.0: comprado de novo (o Comprei hoje do EconomIA): conta de hoje, com a mesma duração
+                self._embalagem(it, body, new)
             elif new.get("cat") not in self.cat_map():  # saiu dos consumíveis: a categoria de lá não vale na casa
                 new["cat"] = "outros"
             if not cons:  # 1.157.0: só um consumível fica nos arquivados; 1.178.0: e só ele tem o Amei
                 new.pop("archived", None), new.pop("replacedBy", None), new.pop("gosto", None)
+                new.pop("validade", None), new.pop("lote", None), new.pop("valAt", None)  # 1.226.0: e só ele tem a validade
             if "qty" in body and not cons:
                 new["qty"] = text(body["qty"] or "1", 30, "quantidade") or "1"
             if "value" in body and not cons:
@@ -1555,10 +1599,26 @@ class Store:
             self.save()
             return it
 
+    @staticmethod
+    def _embalagem(it, body, new):
+        """1.226.0, IN-R46: a validade e o lote são da embalagem. O comprado de novo (_comprado) tira os da antiga; os gravados
+        do dia da compra em diante ficam (hoje ou, numa Nota fiscal, o _compra): a pessoa leu o código da nova e só depois tocou no
+        Comprei hoje. A validade que já passou é sempre da antiga. valAt: quando a validade ou o lote mudou."""
+        hoje = now_iso()[:10]
+        if body.get("_comprado") is True and (str(it.get("valAt") or "")[:10] < min(anexo_dia(body.get("_compra")) or hoje, hoje) or "" < validade_de(it) < hoje):
+            new.update(validade="", lote="")
+        new.update({k: limpa(body[k]) for k, limpa in (("validade", clean_validade), ("lote", clean_lote)) if k in body})
+        if any((new.get(k) or "") != (it.get(k) or "") for k in ("validade", "lote")):
+            new["valAt"] = now_iso() if new.get("validade") or new.get("lote") else ""
+        for k in ("validade", "lote", "valAt"):
+            if not new.get(k):
+                new.pop(k, None)
+
     def update_items(self, changes, user) -> list[dict]:
         """Vários itens de uma vez (Buscar › Selecionar: o cômodo, a categoria ou a zona, e o Desfazer): [{id, room?, seq?,
-        zone?, cat?, usedIn? (só num consumível), sale?, warranty? (a Garantia até de vários bens; "" tira), durMais?, dur?, durAt? (os
-        três, só num consumível: o _dur_lote), archived? (1.174.0: o Arquivar do Selecionar dos Consumíveis; false volta a usar)}],
+        zone?, cat?, usedIn? (só num consumível), sale?, warranty? (a Garantia até de vários bens; "" tira), durMais?, dur?, durAt?,
+        validade?, lote?, valAt? (os seis, só num consumível: o _dur_lote), archived? (1.174.0: o Arquivar do Selecionar dos Consumíveis; false volta a usar;
+        1.226.0: o dia de antes, com o replacedBy?, no Desfazer do Substituir)}],
         cada um com o que muda. Tudo ou nada, gravado uma vez. Em outro cômodo, o item ganha o próximo
         número de lá (ou o seq pedido, no Desfazer, se estiver livre), como no Mover."""
         if not isinstance(changes, list) or not changes:
@@ -1601,7 +1661,10 @@ class Store:
                 if self.is_cons(new.get("room", it["room"])):
                     self._dur_lote(it, ch, new)
                     if "archived" in ch and bool(ch["archived"]) != bool(it.get("archived")):  # 1.174.0: arquivar ou voltar a usar
-                        new["archived"] = bool(ch["archived"])
+                        new["archived"] = self._arquivado_em(ch) if ch["archived"] else ""
+                        outro = self.item(ch.get("replacedBy")) if ch["archived"] else None
+                        if outro:
+                            new["replacedBy"] = outro["id"]
                 plan.append((it, new, ch.get("seq")))
             t, out = now_iso(), []
             for it, new, want in plan:
@@ -1623,6 +1686,11 @@ class Store:
                         it["usedIn"] = new["usedIn"]
                     else:
                         it.pop("usedIn", None)
+                for k in ("validade", "lote", "valAt"):  # 1.226.0: o Desfazer do Comprei hoje e do Substituir
+                    if new.get(k):
+                        it[k] = new[k]
+                    elif k in new:
+                        it.pop(k, None)
                 if "sale" in new:
                     if new["sale"]:
                         it["sale"] = new["sale"]
@@ -1635,13 +1703,16 @@ class Store:
                         it.pop("warranty", None)
                 if "archived" in new:  # como o archive_item: voltar a usar tira também o substituído por
                     if new["archived"]:
-                        it["archived"] = t
+                        it["archived"] = new["archived"]
+                        if new.get("replacedBy"):
+                            it["replacedBy"] = new["replacedBy"]
                     else:
                         it.pop("archived", None), it.pop("replacedBy", None)
                 if self.is_cons(it["room"]):  # a revisão: como no update_item, um consumível não tem venda nem garantia
                     it.pop("sale", None), it.pop("warranty", None), it.pop("lentTo", None), it.pop("lentAt", None)
-                else:  # e só um consumível fica nos arquivados
+                else:  # e só um consumível fica nos arquivados e tem a validade
                     it.pop("archived", None), it.pop("replacedBy", None)
+                    it.pop("validade", None), it.pop("lote", None), it.pop("valAt", None)
                 # 1.82.0: mudou de lado (casa ou consumíveis): a categoria do outro lado não vale; vai para Outros
                 if self.is_cons(it["room"]):
                     if it.get("cat") not in self.cons_cat_map() and "room" in new:
@@ -1658,11 +1729,21 @@ class Store:
             self.save()
             return out
 
+    @staticmethod
+    def _arquivado_em(ch) -> str:
+        """1.226.0: o dia em que foi arquivado: o que veio (o Desfazer do Substituir devolve o de antes) ou agora (archived: true)."""
+        dia = ch["archived"]
+        return dia[:40] if isinstance(dia, str) and re.match(r"\d{4}-\d{2}-\d{2}", dia) else now_iso()
+
     def _dur_lote(self, it, ch, new):
         """A duração de um consumível no update_items (o dono: "na alteração em lote, poder estender ou diminuir a duração
         estimada"). `durMais` soma ou tira dias da duração de cada um, de 1 a 3650, e o Dura até anda junto (o durAt fica);
         sem duração, fica como está. `dur` grava a duração e, com `durAt` (o Desfazer), o dia de onde ela conta ("" volta ao
-        do cadastro); sem `durAt`, a duração que mudou conta de hoje, como no update_item."""
+        do cadastro); sem `durAt`, a duração que mudou conta de hoje, como no update_item. 1.226.0: `validade`, `lote` e
+        `valAt`, os da embalagem de antes, também no Desfazer do Comprei hoje."""
+        if "validade" in ch or "lote" in ch:
+            new.update(validade=clean_validade(ch.get("validade")), lote=clean_lote(ch.get("lote")))
+            new["valAt"] = (text(ch.get("valAt"), 40, "valAt") or now_iso()) if new["validade"] or new["lote"] else ""
         if "durMais" in ch:
             n = ch["durMais"]
             if isinstance(n, bool) or not isinstance(n, (int, float)) or n != int(n) or not -3650 <= n <= 3650:
@@ -1967,7 +2048,8 @@ class Store:
         """Substituir um consumível em uso: body {id} (outro consumível; um arquivado volta a ser usado) ou {name, details?,
         cat?, photos?, source?} (um novo, com a categoria e os cômodos onde se usa do antigo); dur? (dias; sem ela, o novo
         fica com a do antigo e o que já existia, com a dele). O que entra no lugar conta a duração de hoje (foi comprado
-        agora); o antigo vai para os arquivados, com o replacedBy. Devolve {antigo, novo, criado, reativado}."""
+        agora; 1.226.0: e perde a validade e o lote da embalagem antiga, como no Comprei hoje); o antigo vai para os arquivados,
+        com o replacedBy. Devolve {antigo, novo, criado, reativado}."""
         cat_pedida(body)
         with self.lock:
             old = self._cons_item(old_id)
@@ -1988,6 +2070,7 @@ class Store:
                     new["dur"] = dur
                 if clean_dur(new.get("dur")):
                     new["durAt"] = ts
+                self._embalagem(dict(new), {"_comprado": True}, new)
                 self._mexeu(new, user, ts)
             else:
                 cat = body.get("cat") if body.get("cat") in self.cons_cat_map() else old.get("cat")
@@ -2571,10 +2654,11 @@ def export_csv_bytes() -> bytes:
     out = io.StringIO()
     w = csv.writer(out, delimiter=";", lineterminator="\r\n")
     with STORE.lock:
-        # 1.185.0: Marca e Modelo depois do Item (vazias no item sem elas). 1.224.0: no fim, e só com algum emprestado, com quem está
+        # 1.185.0: Marca e Modelo depois do Item (vazias no item sem elas). 1.226.0: a Validade e o Lote dos consumíveis. 1.224.0:
+        # no fim, e só com algum emprestado, com quem está
         emp = any(it.get("lentTo") for it in STORE.data["items"])
         w.writerow(["Código", "Cômodo", "Zona", "Item", "Marca", "Modelo", "Detalhes", "Categoria", "Quantidade", "Valor (R$)", "Fotos", "Criado em",
-                    "Atualizado em", *(["Emprestado para", "Emprestado desde"] if emp else [])])
+                    "Atualizado em", "Validade", "Lote", *(["Emprestado para", "Emprestado desde"] if emp else [])])
         cats = STORE.cat_map()
         for it in STORE.sorted_items():
             room = STORE.room(it["room"]) or {}
@@ -2586,7 +2670,7 @@ def export_csv_bytes() -> bytes:
                 STORE.tag(it), room.get("name", it["room"]), it.get("zone", ""), it.get("name", ""), it.get("brand") or "", it.get("model") or "",
                 it.get("details", ""), STORE.cat_of(it), it.get("qty", "1"),
                 f"{v:.2f}".replace(".", ","), ", ".join(it.get("photos") or []),
-                it.get("createdAt") or "", it.get("updatedAt") or "",
+                it.get("createdAt") or "", it.get("updatedAt") or "", dia_br(validade_de(it)), it.get("lote") or "",
                 *([it.get("lentTo") or "", dia_br(it.get("lentAt"))] if emp else []),
             ])
     return ("﻿" + out.getvalue()).encode("utf-8")
@@ -2598,7 +2682,7 @@ README_ZIP = """InventarIA: cópia completa do inventário da casa
 inventario.json  cômodos e itens (JSON). Cada item tem room (cômodo), zone (zona), name, details,
                  cat (categoria), qty (quantidade), value (valor total em reais), photos (arquivos em photos/) e, quando
                  há, brand (marca), model (modelo), lentTo (emprestado para), lentAt (emprestado desde) e
-                 joined (os itens que o Juntar pôs neste).
+                 joined (os itens que o Juntar pôs neste); num consumível, validade (AAAA-MM-DD) e lote.
 inventario.csv   a mesma lista em planilha (abre no Excel: separador ponto e vírgula, UTF-8).
 photos/          fotos em tamanho cheio (JPG).
 thumbs/          miniaturas (JPG).
@@ -2802,11 +2886,16 @@ def _media_entries(z: zipfile.ZipFile):
             yield info, "anexos", parts[-1]
 
 
+MAX_INVENTARIO = 60 * 1024 * 1024  # 1.226.0: um arquivo de poucos KB pode crescer mil vezes ao abrir e encher a memória
+
+
 def _zip_inventory(z: zipfile.ZipFile):
     cands = sorted((n for n in z.namelist() if n.split("/")[-1] == "inventario.json" and "__MACOSX" not in n),
                    key=lambda n: n.count("/"))
     if not cands:
         return None
+    if z.getinfo(cands[0]).file_size > MAX_INVENTARIO:  # visto antes de ler
+        raise ApiError(400, f"O inventário do arquivo passa de {MAX_INVENTARIO // 1048576} MB, o máximo para importar.")
     try:
         return STORE.check_inventory(json.loads(z.read(cands[0]).decode("utf-8-sig")))
     except NotImplementedError:  # antes do RuntimeError, que é a classe dele
@@ -3019,7 +3108,7 @@ def ha_request(method: str, path: str, body=None, timeout=20):
         if not (method == "GET" and e.code == 404):  # o sensor que ainda não existe: a conferência pergunta à toa
             log.info("Home Assistant: %s %s: %s", method, path.split("?")[0], err.tecnico)
         raise err from None
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as e:
         log.info("sem resposta do Home Assistant: %s", e)
         raise erro_tecnico(504, HA_MUDO, e, demorou=isinstance(e, TimeoutError) or "timed out" in str(e)) from None
 
@@ -3210,7 +3299,7 @@ def gerencia_receber(vend: dict) -> str:
             break  # o GerencIA respondeu: o outro endereço é o mesmo GerencIA
         except urllib.error.URLError:
             continue  # não chegou a mandar (o nome não resolve, a conexão não abre): o outro endereço pode dar
-        except (OSError, ValueError):
+        except (OSError, http.client.HTTPException, ValueError):
             # a revisão: o pedido já foi e a resposta não veio (o tempo acabou, a conexão caiu, a resposta veio estranha):
             # o GerencIA pode ter lançado; mandar de novo pelo outro endereço lançava a receita duas vezes
             raise ApiError(502, "O GerencIA não respondeu a tempo. Confira lá se o recebimento entrou antes de lançar de novo.") from None
@@ -3721,15 +3810,15 @@ _LISTA_PEDINDO = threading.Lock()  # uma volta por vez: quem chega no meio esper
 
 
 def consumiveis_acabando(dias: int, hoje=None) -> list:
-    """Os consumíveis em uso que já acabaram ou acabam em até `dias` dias (o Dura até): [{id, name, ate}], o que acabou há mais
-    tempo primeiro. Os sem duração e os arquivados não entram."""
+    """Os consumíveis em uso que já acabaram ou acabam em até `dias` dias (o Dura até ou, 1.226.0, a validade: o fim_de): [{id,
+    name, ate}], o que acabou há mais tempo primeiro. Os sem nenhuma das duas e os arquivados não entram."""
     if not consumiveis_enabled():
         return []
     ate = ((hoje or news_today()) + timedelta(days=dias)).isoformat()
     with STORE.lock:
         room = STORE.consumiveis_room()
         com = [{"id": it["id"], "name": it.get("name") or "", "ate": f} for it in STORE.data.get("items") or []
-               if room and it.get("room") == room["id"] and not it.get("archived") for f in [dur_until(it)] if f and f <= ate]
+               if room and it.get("room") == room["id"] and not it.get("archived") for f in [fim_de(it)] if f and f <= ate]
     return sorted(com, key=lambda x: (x["ate"], fold(x["name"])))
 
 
@@ -4180,8 +4269,8 @@ def is_quota(msg) -> bool:
 
 def ia_parou(e: ApiError) -> bool:
     """Num lote, a falha que se repete em todos: a cota (daqui ou do CorrerIA), a IA desligada ou que saiu, sem a chave ou
-    sem a busca na web. O lote para em vez de perguntar mais uma vez por item."""
-    return e.status in (409, 429, 503) or is_quota(e.msg) or "busca na web" in e.msg
+    sem a busca na web; 1.226.0: ou o SerpApi que recusou a chave. O lote para em vez de perguntar mais uma vez por item."""
+    return e.status in (409, 429, 503) or is_quota(e.msg) or "busca na web" in e.msg or "recusou a chave" in e.msg
 
 
 def record_usage(kind: str, entity: str, chars_in: int, chars_out: int, images: int, seconds: float, result: str, uso=None, erro=""):
@@ -4429,17 +4518,19 @@ _mais_sensores = {CONS_SENSOR: {"sig": None, "at": 0.0}, GAR_SENSOR: {"sig": Non
 
 
 def consumiveis_state(hoje=None) -> dict | None:
-    """O sensor dos consumíveis que já acabaram (os arquivados ficam de fora): o número no estado; itens (nome, cômodo onde se
-    usa, com Consumíveis por cômodo, e desde quando acabou), o que acabou há mais tempo primeiro; esta_semana, os nomes dos
-    que acabam até o domingo; proximo e proximo_em, o próximo a acabar. None com Usar consumíveis desligado."""
+    """O sensor dos consumíveis que já acabaram ou, 1.226.0, venceram (os arquivados ficam de fora): o número no estado; itens
+    (nome, cômodo onde se usa, com Consumíveis por cômodo, desde quando e, no que passou da validade, venceu), o que acabou há mais
+    tempo primeiro; esta_semana, os nomes dos que acabam ou vencem até o domingo; proximo e proximo_em, o próximo. None com Usar
+    consumíveis desligado."""
     if not consumiveis_enabled():
         return None
     hoje = hoje or news_today()
     with STORE.lock:
         room = STORE.consumiveis_room()
         cons = [i for i in STORE.data.get("items") or [] if room and i.get("room") == room["id"] and not i.get("archived")]
-        com = sorted(((it, f) for it in cons for f in [dur_until(it)] if f), key=lambda x: (x[1], fold(x[0].get("name") or "")))
-        acabou = [{"nome": it.get("name") or "", "comodo": ", ".join(r.get("name") or "" for r in used_in(it) if r), "desde": f}
+        com = sorted(((it, f) for it in cons for f in [fim_de(it)] if f), key=lambda x: (x[1], fold(x[0].get("name") or "")))
+        acabou = [{"nome": it.get("name") or "", "comodo": ", ".join(r.get("name") or "" for r in used_in(it) if r), "desde": f,
+                   **({"venceu": True} if pela_validade(it) else {})}
                   for it, f in com if graficos.vence_grupo(f, hoje) == "acabou"]
     semana = [it.get("name") or "" for it, f in com if graficos.vence_grupo(f, hoje) == "esta_semana"]
     prox = next(((it, f) for it, f in com if f >= hoje.isoformat()), None)
@@ -5204,7 +5295,7 @@ def vision_analisar(img_bytes: bytes) -> dict:
         if e.code == 429:
             raise ApiError(429, "Acabou o limite do Google Cloud Vision por agora. Tente mais tarde.") from e
         raise ApiError(502, "O Google Cloud Vision falhou. Tente de novo mais tarde.") from e
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
         log.info("Google Cloud Vision: sem resposta (%s)", e)
         raise ApiError(502, "O Google Cloud Vision não respondeu. Tente de novo.") from e
     _vision_contar()
@@ -5311,7 +5402,7 @@ def serpapi_pede(url: str, params: dict) -> dict:
             raise ApiError(429, "Acabou o limite de buscas do SerpApi por agora. Tente de novo mais tarde.") from e
         log.info("SerpApi: erro %s", e.code)
         raise ApiError(502, "O SerpApi falhou. Tente de novo mais tarde.") from e
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
         log.info("SerpApi: sem resposta (%s)", e)
         raise ApiError(502, "O SerpApi não respondeu. Tente de novo.") from e
     d = d if isinstance(d, dict) else {}
@@ -5360,7 +5451,17 @@ def serpapi_busca(params: dict) -> dict:
     chave = serpapi_chave()
     if not chave:
         raise ApiError(400, "Falta a chave do SerpApi em Mais › Configurações › Integrações.")
-    d = serpapi_pede(SERPAPI_API, dict(params, api_key=chave))
+    try:
+        d = serpapi_pede(SERPAPI_API, dict(params, api_key=chave))
+    except ApiError as e:
+        if e.status == 404:  # 1.226.0: a busca que não achou nada também conta no plano
+            _serpapi_contou()
+        raise
+    _serpapi_contou()
+    return d
+
+
+def _serpapi_contou():
     with APIS_LOCK:
         tudo = read_json_ok(APIS_CACHE_FILE, {}) or {}
         conta = tudo.get("serpapi_conta")
@@ -5369,7 +5470,6 @@ def serpapi_busca(params: dict) -> dict:
             if conta.get("restam") is not None:
                 conta["restam"] = max(0, int(conta["restam"]) - 1)
             write_json_atomic(APIS_CACHE_FILE, tudo)
-    return d
 
 
 def testar_serpapi() -> dict:
@@ -5406,6 +5506,13 @@ _SERP_ACESSORIOS = frozenset({
     "controle", "peca", "reposicao", "bateria", "estojo", "case", "adaptador", "acessorio",
     "peliculas", "capas", "suportes", "cabos", "alca", "correia", "pulseira", "kit",
 })
+_SERP_QUEBRADOS = frozenset({"defeito", "sucata", "quebrado", "quebrada", "queimado", "queimada", "pecas"})  # 1.226.0: o usado que não funciona
+# 1.226.0: a peça solta de um aparelho. A palavra também aparece no aparelho inteiro («notebook tela 15,6», «placa de vídeo»): o anúncio
+# com ela só sai da conta quando custa bem menos que os outros (_serp_sem_pecas)
+_SERP_PECAS = frozenset({
+    "placa", "tela", "display", "frontal", "barramento", "tcon", "carcaca", "tampa", "visor", "lente", "modulo", "flex", "conector", "dobradica",
+    "teclado", "motor", "mandril", "gatilho", "botao", "resistencia", "mangueira", "filtro", "cooler", "caixa", "manual",
+})
 _SERP_STOP = frozenset({
     "de", "da", "do", "das", "dos", "para", "com", "sem", "em", "na", "no", "e", "ou", "a", "o",
     "branco", "branca", "preto", "preta", "cinza", "prata", "azul", "vermelho", "verde", "rosa", "dourado",
@@ -5423,101 +5530,158 @@ def _serp_tokens(s: str) -> list[str]:
     return [t for t in _serp_norm(s).split() if len(t) >= 2 and t not in _SERP_STOP]
 
 
-def serpapi_find_merc(it: dict) -> dict:
+# 1.226.0, EC-R45: o Mercado Livre, pelo SerpApi. O anúncio não diz se é usado: cada condição é uma busca, e a etiqueta é a dela
+ML_USADO, ML_NOVO = "ITEM_CONDITION:2230581", "ITEM_CONDITION:2230284"
+
+
+def _ml_link(x: dict) -> str:
+    """O endereço do anúncio no Mercado Livre. O de propaganda (click1…) vira o da página do produto; sem o código dele, ""."""
+    u = _fix_url(x.get("link")) or ""
+    host = (urllib.parse.urlsplit(u).hostname or "").lower()
+    if (host == "mercadolivre.com.br" or host.endswith(".mercadolivre.com.br")) and not host.startswith("click"):
+        return u
+    pid = str(x.get("product_id") or "").strip().upper()
+    return f"https://www.mercadolivre.com.br/p/{pid}" if re.fullmatch(r"MLB[A-Z]?\d{5,20}", pid) else ""
+
+
+def _serp_termo(it: dict) -> str:
     marca, modelo = str(it.get("brand") or "").strip(), str(it.get("model") or "").strip()
-    termo = " ".join(f"{marca} {modelo}".split()) if marca and modelo else str(it.get("name") or "").strip()
-    termo = termo[:100]
-    d = serpapi_busca({"engine": "google_shopping", "google_domain": "google.com.br", "gl": "br", "hl": "pt", "q": termo})
-    origem = "Google Shopping Brasil"
-    brutos = [x for x in (d.get("shopping_results") or []) if isinstance(x, dict)]
-    toks_alvo = _serp_tokens(termo)
-    toks_set = set(toks_alvo)
+    return (" ".join(f"{marca} {modelo}".split()) if marca and modelo else str(it.get("name") or "").strip())[:100]
+
+
+def _serp_oque(titulo: str) -> set[str]:
+    """1.226.0: as palavras que dizem o que está à venda. O que vem depois do «com» ou do «+» vai junto com o aparelho («parafusadeira
+    com carregador e bateria»), e o que vem depois do «sem» nem isso."""
+    return set(re.split(r" (?:com|c|sem|mais|inclui|acompanha) ", _serp_norm(str(titulo or "").replace(" + ", " com ")), maxsplit=1)[0].split())
+
+
+def _serp_anuncios(lista, termo: str, onde: str, usado=None, nome: str = "") -> list[dict]:
+    """Os anúncios que servem para o preço, de uma busca do SerpApi. onde: a loja da busca (no Google Shopping, a loja é a do
+    anúncio). usado: a condição que a busca pediu; sem ela, o que o anúncio diz. nome: o do item, que pode ser ele mesmo um
+    acessório («Controle DualSense», buscado pela marca e o modelo)."""
+    alvo = _serp_tokens(termo)
     # códigos alfanuméricos de modelo (ex: L530E, SF100, 2024, S24) pesam forte na relevância
-    toks_cod = [t for t in toks_alvo if any(c.isdigit() for c in t) and len(t) >= 3]
-    acessorios_proibidos = _SERP_ACESSORIOS - toks_set
+    codigos = [t for t in alvo if any(c.isdigit() for c in t) and len(t) >= 3]
+    meu = set(alvo) | _serp_oque(nome)  # acessório, peça e quebrado, quando o próprio item não é
+    out = []
+    for x in lista if isinstance(lista, list) else []:
+        if not isinstance(x, dict):
+            continue
+        preco = x.get("extracted_price") if x.get("extracted_price") is not None else x.get("price")
+        if isinstance(preco, dict):  # o Mercado Livre: {raw, extracted, currency}
+            preco = preco.get("extracted") if preco.get("currency") in (None, "R$", "BRL") else None
+        preco = _merc_num(preco)
+        titulo = " ".join(str(x.get("title") or "").split())[:160]
+        norm = _serp_norm(titulo)
+        oque = _serp_oque(titulo) - meu
+        if not preco or oque & _SERP_ACESSORIOS or (set(norm.split()) - meu) & _SERP_QUEBRADOS:
+            continue
+        if onde == "Mercado Livre":
+            url = _ml_link(x)
+            if not url:  # propaganda, sem o anúncio
+                continue
+        else:
+            url = _fix_url(x.get("product_link") or x.get("link_clean") or x.get("link"))
+        out.append({
+            "preco": preco, "url": url, "titulo": titulo, "onde": onde,
+            "loja": (" ".join(str(x.get("source") or "").split())[:80] or onde) if onde == "Google Shopping" else onde,
+            # quanto do nome do produto está no título do anúncio
+            "acerto": sum(t in norm for t in alvo) / len(alvo) if alvo else 1.0,
+            "codigo": not codigos or any(c in norm for c in codigos),
+            "peca": bool(oque & _SERP_PECAS),
+            "usado": usado if usado is not None else bool(x.get("second_hand_condition")) or any(
+                k in norm for k in ("usado", "usada", "seminovo", "seminova", "semi novo", "semi nova", "recondicionado", "recondicionada", "vitrine", "open box")),
+        })
+    return out
 
-    def _coletar(lista, fonte_padrao="", eh_amazon=False):
-        out = []
-        for x in lista:
-            if not isinstance(x, dict):
-                continue
-            p = _merc_num(x.get("extracted_price") if x.get("extracted_price") is not None else x.get("price"))
-            if not p or p <= 0:
-                continue
-            titulo_prod = " ".join(str(x.get("title") or "").split())[:160]
-            loja = " ".join(str(x.get("source") or "").split())[:80]
-            u = _fix_url(x.get("link_clean") or x.get("link")) if eh_amazon else _fix_url(x.get("product_link") or x.get("link"))
-            tit_norm = _serp_norm(titulo_prod)
-            tit_toks = set(tit_norm.split())
-            # ignora acessórios quando o próprio item não é acessório
-            if tit_toks & acessorios_proibidos:
-                continue
-            # calcula aderência de tokens do título ao produto pesquisado
-            if toks_alvo:
-                acertos = sum(1 for t in toks_alvo if t in tit_norm)
-                score = acertos / len(toks_alvo)
-                cod_ok = not toks_cod or any(c in tit_norm for c in toks_cod)
-            else:
-                score, cod_ok = 1.0, True
-            usado = bool(x.get("second_hand_condition")) or any(
-                k in tit_norm for k in ("usado", "usada", "seminovo", "seminova", "semi novo", "semi nova", "recondicionado", "recondicionada", "vitrine", "open box")
-            )
-            out.append((p, u, loja or titulo_prod or fonte_padrao, score, cod_ok, usado))
-        return out
 
-    brutos_p = _coletar(brutos)
-    if len(brutos_p) < 2:
-        d2 = serpapi_busca({"engine": "amazon", "amazon_domain": "amazon.com.br", "language": "pt_BR", "k": termo})
-        amz_p = _coletar(d2.get("organic_results") or [], fonte_padrao="Amazon Brasil", eh_amazon=True)
-        if amz_p and not brutos_p:
-            origem = "Amazon Brasil"
-        brutos_p.extend(amz_p)
-    if not brutos_p:
+def _serp_meio(base: list[dict]) -> float:
+    """A mediana de uma lista em ordem de preço: com um número par, a média dos dois do meio (1.226.0: antes, o mais caro deles)."""
+    return (base[(len(base) - 1) // 2]["preco"] + base[len(base) // 2]["preco"]) / 2
+
+
+def _serp_sem_pecas(lista: list[dict]) -> list[dict]:
+    """1.226.0: sem os anúncios de peça, quando os outros custam mais que o dobro."""
+    lista = sorted(lista, key=lambda a: a["preco"])
+    pecas, inteiros = [a for a in lista if a["peca"]], [a for a in lista if not a["peca"]]
+    return inteiros if pecas and inteiros and _serp_meio(inteiros) > 2 * _serp_meio(pecas) else lista
+
+
+def _serp_faixa(lista: list[dict]) -> tuple[list[dict], float]:
+    """Os anúncios em ordem de preço, sem os muito baratos e os muito caros (IQR e a faixa em volta da mediana), e a mediana.
+    1.226.0: o corte não deixa um anúncio sozinho decidir o preço."""
+    base = sorted(lista, key=lambda a: a["preco"])
+    n = len(base)
+    med = _serp_meio(base)
+    lo, hi = med * 0.45, med * 1.85
+    if n >= 4:
+        q1, q3 = base[n // 4]["preco"], base[(3 * n) // 4]["preco"]
+        iqr = max(q3 - q1, med * 0.2)
+        lo, hi = max(lo, q1 - 1.5 * iqr), min(hi, q3 + 1.5 * iqr)
+    dentro = [a for a in base if lo <= a["preco"] <= hi]
+    base = dentro if len(dentro) > 1 else base
+    return base, round(_serp_meio(base), 2)
+
+
+def serpapi_find_merc(it: dict) -> dict:
+    """O preço de usado de um item pelos anúncios: o Google Shopping e os usados do Mercado Livre; com menos de dois anúncios, também
+    os novos do Mercado Livre e, por fim, a Amazon (cada busca conta no plano do SerpApi)."""
+    termo = _serp_termo(it)
+    anuncios = []
+    for n, (params, campo, onde, usado) in enumerate((
+            ({"engine": "google_shopping", "google_domain": "google.com.br", "gl": "br", "hl": "pt", "q": termo}, "shopping_results", "Google Shopping", None),
+            ({"engine": "mercado_libre", "q": termo, "filters": ML_USADO}, "organic_results", "Mercado Livre", True),
+            ({"engine": "mercado_libre", "q": termo, "filters": ML_NOVO}, "organic_results", "Mercado Livre", False),
+            ({"engine": "amazon", "amazon_domain": "amazon.com.br", "language": "pt_BR", "k": termo}, "organic_results", "Amazon", None))):
+        if n > 1 and len(anuncios) > 1:
+            break
+        try:
+            lista = serpapi_busca(params).get(campo)
+        except ApiError as e:
+            if e.status == 404:  # nada nesta loja: as outras ainda podem ter
+                continue
+            if anuncios:  # o limite acabou ou a loja não respondeu: o preço sai do que já veio
+                break
+            raise
+        vistos = {(_serp_norm(a["titulo"]), a["preco"]) for a in anuncios}  # o mesmo anúncio nas duas buscas conta uma vez
+        anuncios += [a for a in _serp_anuncios(lista, termo, onde, usado, it.get("name")) if (_serp_norm(a["titulo"]), a["preco"]) not in vistos]
+    if not anuncios:
         raise ApiError(404, "Não achei anúncios desse produto no SerpApi. Ponha a marca e o modelo e tente de novo.")
 
     # prioriza anúncios cujo título bate de verdade com o produto (evita modelos diferentes e acessórios)
-    fortes = [t for t in brutos_p if t[3] >= 0.6 and t[4]]
-    medios = [t for t in brutos_p if t[3] >= 0.5]
-    escolhidos = fortes if len(fortes) >= 2 else (medios if len(medios) >= 2 else brutos_p)
+    fortes = [a for a in anuncios if a["acerto"] >= 0.6 and a["codigo"]]
+    medios = [a for a in anuncios if a["acerto"] >= 0.5]
+    escolhidos = fortes if len(fortes) >= 2 else (medios if len(medios) >= 2 else anuncios)
+    usados, novos = _serp_sem_pecas([a for a in escolhidos if a["usado"]]), _serp_sem_pecas([a for a in escolhidos if not a["usado"]])
+    if novos:  # 1.226.0: a menos de um quinto do preço de um novo, é uma peça ou a caixa vazia
+        piso = _serp_faixa(novos)[1] / 5
+        usados = [a for a in usados if a["preco"] >= piso]
+    por_usados = len(usados) >= 2 or not novos  # um usado só não faz o preço, a não ser que não haja mais nada
+    base, meio = _serp_faixa(usados if por_usados else novos)
+    precos = [a["preco"] for a in base]
+    fator = 1 if por_usados else 0.70  # só com os novos, a estimativa: 70% do preço de um novo
 
-    # se houver anúncios explicitamente de usados suficientes, usa direto eles
-    usados = [t for t in escolhidos if t[5]]
-    so_novos = len(usados) < 2
-    base = escolhidos if so_novos else usados
+    def brl(v: float) -> str:  # o espaço que não quebra: o «R$» nunca fica sozinho no fim da linha
+        return f"R$\u00a0{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
-    base.sort(key=lambda t: t[0])
-    # corta extremos tanto para baixo quanto para cima (IQR + faixa em torno da mediana)
-    n = len(base)
-    med0 = base[n // 2][0]
-    if n >= 4:
-        q1, q3 = base[n // 4][0], base[(3 * n) // 4][0]
-        iqr = max(q3 - q1, med0 * 0.2)
-        lo, hi = max(med0 * 0.45, q1 - 1.5 * iqr), min(med0 * 1.85, q3 + 1.5 * iqr)
+    def entre(ps: list[float]) -> str:
+        return f"entre {brl(min(ps))} e {brl(max(ps))}" if min(ps) != max(ps) else f"por {brl(ps[0])}"
+
+    lojas = [a["onde"] for a in base]
+    de_onde = lista_e(("da " if o == "Amazon" else "do ") + o for o in sorted(set(lojas), key=lambda o: (-lojas.count(o), o)))
+    quantos = f"{len(base)} {'anúncio' if len(base) == 1 else 'anúncios'} {de_onde}"
+    if por_usados:
+        resumo = f"Preço de usado em {quantos}, {entre(precos)}."
+        if novos:
+            resumo += f" Um novo sai {entre([a['preco'] for a in _serp_faixa(novos)[0]])}."
     else:
-        lo, hi = med0 * 0.45, med0 * 1.85
-    validos = [t for t in base if lo <= t[0] <= hi] or base
-
-    precos = [t[0] for t in validos]
-    med_base = round(precos[len(precos) // 2], 2)
-    fontes = [{"url": u, "titulo": tit} for _, u, tit, *_ in validos if u][:4]
-
-    def _brl(v: float) -> str:
-        return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-
-    if so_novos:
-        # Google Shopping Brasil traz quase só produtos novos: estima usado em 70% do preço mediano de novo
-        fator_usado = 0.70
-        medio = round(med_base * fator_usado, 2)
-        pmin = round(min(precos) * fator_usado, 2)
-        pmax = round(max(precos) * fator_usado, 2)
-        resumo = (
-            f"Estimativa de usado (~70% do novo) em {len(precos)} anúncios novos ({origem}; "
-            f"novo entre {_brl(min(precos))} e {_brl(max(precos))}, mediana {_brl(med_base)})."
-        )
-    else:
-        medio, pmin, pmax = med_base, min(precos), max(precos)
-        resumo = f"Preço de usado em {len(precos)} anúncios ({origem}), entre {_brl(pmin)} e {_brl(pmax)}."
-    return merc_clean({"produto": termo, "preco_medio": medio, "preco_min": pmin, "preco_max": pmax, "resumo": resumo, "fontes": fontes})
+        resumo = f"Estimativa: 70% do preço de um novo, em {quantos}, {entre(precos)}."
+    # as fontes: os anúncios mais perto do meio e um da outra condição, cada um com a sua etiqueta
+    outros = novos if por_usados else usados
+    perto = sorted((a for a in base if a["url"]), key=lambda a: abs(a["preco"] - meio))
+    fontes = perto[:3 if outros else 4] + [a for a in outros if a["url"]][:1]
+    return merc_clean({"produto": termo, "preco_medio": round(meio * fator, 2), "preco_min": round(min(precos) * fator, 2), "preco_max": round(max(precos) * fator, 2),
+                       "resumo": resumo, "fontes": [{**a, "cond": "usado" if a["usado"] else "novo"} for a in fontes]})
 
 
 def ai_identificar_item(body: dict) -> dict:
@@ -5982,6 +6146,8 @@ def web_get(url: str, max_bytes: int, accept: str, timeout=12, hops=5):
             body = r.read(max_bytes + 1)
             if len(body) > max_bytes:
                 raise WebError("arquivo grande demais")
+            if r.length:  # a conexão caiu no meio: o read com limite não reclama, e a foto entrava pela metade
+                raise http.client.IncompleteRead(body, r.length)
             if (r.getheader("Content-Encoding") or "").lower() == "gzip":
                 d = zlib.decompressobj(16 + zlib.MAX_WBITS)
                 body = d.decompress(body, max_bytes + 1)
@@ -7477,6 +7643,8 @@ def merc_clean(data) -> dict:
         u = _fix_url(f.get("url") if isinstance(f, dict) else f)
         if u and u not in [x["url"] for x in fontes]:
             fontes.append({"url": u, "site": site_of(u), "titulo": linha(f.get("titulo") if isinstance(f, dict) else "", 120)})
+            if isinstance(f, dict) and f.get("cond") in ("usado", "novo"):  # 1.226.0: o anúncio, com a etiqueta, o preço e a loja
+                fontes[-1].update(cond=f["cond"], preco=_merc_num(f.get("preco")), loja=linha(f.get("loja"), 80))
     return {"produto": linha(data.get("produto"), 200), "preco_medio": medio, "preco_min": pmin, "preco_max": pmax,
             "resumo": str(data.get("resumo") or "").strip()[:500], "fontes": fontes[:4]}
 
@@ -7539,7 +7707,8 @@ def merc_dismiss(iid: str) -> dict:
 
 def merc_clear() -> dict:
     """Apaga os preços de mercado guardados e para as pesquisas em andamento."""
-    need_ai_on()
+    if not serpapi_mercado_on():
+        need_ai_on()
     for jid, job in web_jobs():
         if job.get("kind") in ("mercado", "merc-lote"):
             job.update(cancelled=True, cleared=True)
@@ -7589,7 +7758,8 @@ def merc_job_start(body: dict) -> dict:
     web_jobs_cleanup()
     jid = secrets.token_hex(8)
     with WEB_LOCK:
-        WEB_JOBS[jid] = {"stage": "busy", "msg": "Pesquisando preço de mercado…", "results": [], "at": time.time(), "kind": "mercado"}
+        WEB_JOBS[jid] = {"stage": "busy", "msg": "Pesquisando preço de mercado…", "results": [], "at": time.time(), "kind": "mercado",
+                         "serpapi": serpapi_mercado_on()}  # 1.226.0: pelo SerpApi, o andamento responde também com a IA desligada
     threading.Thread(target=_merc_job_run, args=(jid, it["id"]), daemon=True).start()
     return {"id": jid}
 
@@ -7616,6 +7786,7 @@ def merc_overview() -> dict:
 def _merc_lote_run(jid: str, grupos: list[list[dict]]):
     job = WEB_JOBS[jid]
     feitos = erros = 0
+    mudo = False  # 1.226.0: o último ficou sem resposta (ou o SerpApi está fora do ar)
     total = len(grupos)
     try:
         for n, ms in enumerate(grupos):
@@ -7629,14 +7800,18 @@ def _merc_lote_run(jid: str, grupos: list[list[dict]]):
             job["progress"] = {"feitos": n, "total": total, "atual": it["name"]}
             job["msg"] = f"Pesquisando {n + 1} de {total}: {it['name']}"
             try:
-                found = ai_find_merc(it, search_entity())
+                merc_item(it["id"])  # 1.226.0: o SerpApi ou a IA desligados no meio param o lote: os outros itens não vão para quem ficou
+                found = serpapi_find_merc(it) if serpapi_mercado_on() else ai_find_merc(it, search_entity())
                 for m in ativos:
                     merc_save(m["id"], found)
             except ApiError as e:
-                if ia_parou(e):
+                calou = "não respondeu" in e.msg or "SerpApi falhou" in e.msg
+                if ia_parou(e) or calou and (mudo or total == 1):  # 1.226.0: dois em seguida: não é um item, é a internet ou o serviço
                     raise
+                mudo = calou
                 erros += 1
                 continue
+            mudo = False
             feitos += 1
         job.update(stage="done", msg="", summary={"pesquisados": feitos, "erros": erros, "total": total},
                    progress={"feitos": total, "total": total, "atual": ""})
@@ -7691,7 +7866,7 @@ def merc_lote_start(body: dict) -> dict:
     with WEB_LOCK:
         if lote_andando("merc-lote"):
             return {"id": lote_andando("merc-lote")}
-        WEB_JOBS[jid] = {"stage": "busy", "msg": "Começando…", "results": [], "at": time.time(), "kind": "merc-lote",
+        WEB_JOBS[jid] = {"stage": "busy", "msg": "Começando…", "results": [], "at": time.time(), "kind": "merc-lote", "serpapi": serpapi_mercado_on(),
                          "progress": {"feitos": 0, "total": len(todo), "atual": ""}}
     threading.Thread(target=_merc_lote_run, args=(jid, todo), daemon=True).start()
     return {"id": jid}
@@ -9213,10 +9388,11 @@ def chat_context(screen: dict) -> str:
             lines.append(f"- … e mais {len(todos) - MAX_ITENS_CHAT} que não couberam aqui (são {len(todos)} ao todo).")
     if consumiveis:  # 1.78.0: o que se gasta (Mais > Consumíveis): com o que é e para que serve, para achar pelo uso
         lines.append(f"Consumíveis ({len(consumiveis)}; o que se gasta e se compra de novo; não são um cômodo e não contam no patrimônio; "
-                     "sem quantidade e sem valor; código e nome | categoria | quanto dura (estimado) | amado ou odiado, com o porquê | o que é e para que serve):")
+                     "sem quantidade e sem valor; código e nome | categoria | quanto dura (estimado) | a validade | amado ou odiado, com o porquê | o que é e para que serve):")
         for i in sorted(consumiveis, key=lambda i: i.get("seq") or 0)[:MAX_ITENS_CHAT]:
             lines.append("- " + " | ".join(b for b in (f"{STORE.tag(i)} {i.get('name', '')}", STORE.cat_of(i),
                                                      f"dura {dur_text(i.get('dur'))}" + (f", até {dia_br(dur_until(i))}" if dur_until(i) else "") if clean_dur(i.get("dur")) else "",
+                                                     f"validade {dia_br(validade_de(i))}" if validade_de(i) else "",  # 1.226.0
                                                      f"usado em {used_in_text(i)}" if used_in(i) else "",
                                                      gosto_txt(i),
                                                      " ".join(str(i.get("details") or "").split())[:200]) if b))
@@ -10028,7 +10204,9 @@ class Handler(BaseHTTPRequestHandler):
             elif not DEV and self.client_address[0] not in ALLOWED_IPS:
                 raise ApiError(403, "Abra o InventarIA pelo Home Assistant.")
             else:  # 1.139.0: a tela pelo ingress diz o endereço dela no navegador (o tela do correria.json)
-                CORRERIA.nota_tela(self.headers.get("X-Ingress-Path"))
+                # 1.226.0: o Home Assistant 2027.12 manda só o X-Forwarded-Prefix, igual; com os dois, o de sempre (um Home
+                # Assistant mais velho deixa passar o do navegador)
+                CORRERIA.nota_tela(self.headers.get("X-Ingress-Path") or self.headers.get("X-Forwarded-Prefix"))
                 if method == "POST":
                     self.so_quem_administra(path)
             query = parse_qs(url.query)
@@ -10782,7 +10960,7 @@ def graficos_ctx(hoje=None) -> dict:
         fora = {r["id"] for r in STORE.data.get("rooms") or [] if r.get("kind") in ("bens", "consumiveis")}
     taxas = gerencia_taxas() if deprec_enabled() else None
     return {
-        "acaba": graficos.acaba([i for i in todos if not i.get("archived")], hoje, dur_until) if cons_on else None,
+        "acaba": graficos.acaba([i for i in todos if not i.get("archived")], hoje, fim_de, pela_validade) if cons_on else None,
         "garantias": graficos.garantias(pat, hoje, lambda it: warranty_days(it, hoje),
                                         lambda it: (it.get("anexos") or [None])[0] if anx else None) if gar_on else None,
         "valiosos": graficos.valiosos([i for i in pat if i.get("room") not in fora],
@@ -11556,7 +11734,7 @@ def r_relatorio_pdf(h, query):
                 cons_items = [i for i in t_items if i.get("room") == cons_room["id"] and not i.get("archived")]
             cons_cats = {c["id"]: c["name"] for c in STORE.cons_cats()}
         rooms, items, cats, cores = json.loads(json.dumps(rooms)), json.loads(json.dumps(items)), STORE.cat_map(), STORE.cat_cores()
-        cons_room, cons_items = json.loads(json.dumps(cons_room)), json.loads(json.dumps(cons_items))
+        cons_room, cons_items = json.loads(json.dumps(cons_room)), [{**it, "fim": fim_txt(it)} for it in json.loads(json.dumps(cons_items))]
     novos = graficos.para_pdf(graficos_ctx())  # 1.181.0: os gráficos que levam a uma ação, os da tela
     hoje = deprec_enabled()
     if hoje:  # o valor de hoje, só no relatório (a cópia): o gravado não muda
@@ -11575,6 +11753,53 @@ def r_relatorio_pdf(h, query):
         return None
     body = relatorio.gerar_pdf(d, cor=um("cor"), tinta=um("tinta"), ler_foto=ler)
     return h.send_bytes(200, body, "application/pdf", {"Content-Disposition": f'attachment; filename="{relatorio.nome_arquivo(d)}"', "Cache-Control": "no-store"})
+
+
+def enderecos_do_ha(aqui: str = "") -> list:
+    """1.226.0, IN-R05: os endereços do Home Assistant que o QR Code da etiqueta pode abrir, o melhor primeiro: os de
+    Configurações › Sistema › Rede e o de por onde a pessoa abriu o app (aqui). [{url, casa: só abre na rede da casa}]"""
+    try:
+        conf = ha_request("GET", "/config", timeout=8)
+    except ApiError:  # sem resposta: fica o de por onde a pessoa entrou
+        conf = None
+    conf = conf if isinstance(conf, dict) else {}
+    return etiqueta.enderecos(conf.get("external_url"), aqui, conf.get("internal_url"))
+
+
+def r_etiqueta(h, query):
+    """1.226.0, IN-R05, a janela Imprimir etiqueta: os endereços para o QR Code; fora do Home Assistant, nenhum."""
+    h.send_json({"enderecos": enderecos_do_ha((query.get("aqui") or [""])[0]) if ingress_path() else []})
+
+
+def r_etiqueta_pdf(h, query):
+    """1.226.0, IN-R05: as etiquetas em PDF. comodo: o id; zona: uma ou mais (sem nenhuma, ou com inteiro=1, a do cômodo todo);
+    tamanho: pequena, media ou grande; quantas: de cada uma; endereco: o do Home Assistant (um dos da r_etiqueta)."""
+    exigir_dados()
+    um = lambda k, padrao="": (query.get(k) or [padrao])[0]  # noqa: E731
+    tamanho, base = um("tamanho", "media"), etiqueta.endereco_limpo(um("endereco"))
+    if tamanho not in etiqueta.TAMANHOS:
+        raise ApiError(400, "Escolha o tamanho da etiqueta.")
+    if not base or not ingress_path():
+        raise ApiError(400, "Falta o endereço do Home Assistant para o QR Code. Abra a janela da etiqueta de novo.")
+    pedidas = query.get("zona") or []
+    with STORE.lock:
+        room = STORE.room(um("comodo"))
+        if not room or room.get("kind"):
+            raise ApiError(404, "Este cômodo não existe mais.")
+        nome, codigo, rid = str(room["name"]), str(room.get("code") or ""), str(room["id"])
+        zonas = {str(i["zone"]) for i in STORE.data["items"] if i.get("room") == rid and i.get("zone")}
+    achadas = [z if z in zonas else next((n for n in sorted(zonas) if fold(n) == fold(z)), None) for z in pedidas]
+    if None in achadas:
+        raise ApiError(404, "Esta zona não existe mais neste cômodo.")
+    todas = ([{"nome": nome, "codigo": codigo, "url": etiqueta.link(base, ingress_path(), rid)}] if not pedidas or um("inteiro") == "1" else [])
+    for z in dict.fromkeys(achadas):
+        todas.append({"nome": z, "comodo": nome, "codigo": codigo, "url": etiqueta.link(base, ingress_path(), rid, z)})
+    quantas = um("quantas", "1")
+    if not re.fullmatch(r"[0-9]{1,3}", quantas) or not 1 <= int(quantas) * len(todas) <= etiqueta.MAX:
+        raise ApiError(400, f"Escolha de 1 a {etiqueta.MAX} etiquetas por vez.")
+    body = etiqueta.gerar_pdf(todas, tamanho, int(quantas))
+    arq = re.sub(r"[^a-z0-9]+", "-", fold(nome if len(todas) > 1 else todas[0]["nome"])).strip("-") or "comodo"
+    return h.send_bytes(200, body, "application/pdf", {"Content-Disposition": f'attachment; filename="etiqueta-{arq}.pdf"', "Cache-Control": "no-store"})
 
 
 def r_export(h, kind, query):
@@ -12229,6 +12454,7 @@ def r_integracao_consumiveis(h, query):
         # 1.82.0: sem quantidade (um consumível não tem mais); a duração estimada, em dias (0: sem), para o A cada do EconomIA
         out = [{"id": it["id"], "nome": sem_ids(it.get("name"))[:120], "categoria": STORE.cat_of(it),
                 "duracao_dias": clean_dur(it.get("dur")), "duracao": dur_text(it.get("dur")), "dura_ate": dur_until(it), "para_que_serve": " ".join(sem_ids(it.get("details")).split())[:240],
+                **({"validade": validade_de(it)} if validade_de(it) else {}),  # 1.226.0, IN-R46
                 **({"comodo": used_in(it)[0]["name"], "comodos": [r["name"] for r in used_in(it)]} if used_in(it) else {}),
                 **({"foto": True} if capa_miniatura(it) else {})} for it in items]  # 1.88.0: o cômodo onde se usa; 1.179.2: tem foto
         # 1.178.0: o Amei e o Odiei, também dos arquivados (o EconomIA mostra na lista de compras e compara o preço)
@@ -12283,6 +12509,16 @@ def r_integracao_consumivel_foto(h, iid, query):
     h.send_file(p, ctype="image/jpeg", cache="private, max-age=3600")
 
 
+def r_ean(h, cod, query):
+    """1.226.0, IN-R46: o produto de um código de barras lido no Novo consumível: {ean, nome, categoria, foto}, vazios sem ele. A
+    mesma procura do r_integracao_ean; a foto, pelo /api/nfce/foto."""
+    ean = nfce.ean_valido(cod)
+    if not ean:
+        raise ApiError(400, "Este número não é um código de barras. Confira os dígitos.")
+    info = nfce.buscar_ean_com_cache(ean, EAN_CACHE_FILE, si5_fn=si5_consultar if si5_chave() else None) or {}
+    h.send_json({"ean": ean, "nome": info.get("nome") or "", "categoria": info.get("categoria") or "", "foto": bool(nfce.foto_do_ean(ean, EAN_CACHE_FILE))})
+
+
 def r_integracao_ean(h, cod, query):
     """1.202.0: consulta um código de barras (EAN/GTIN) aproveitando o cache local do InventarIA, as bases Open Facts
     (Food, Beauty, Products, Pet Food) e a chave da SI5 Global configurada aqui. Usado pelo EconomIA."""
@@ -12316,6 +12552,11 @@ def _consumivel_pelo_nome(nome) -> dict:
     return next((i for i in achados if not i.get("archived")), achados[0])
 
 
+# 1.226.0: a validade e o lote que a compra vinda do EconomIA tirou hoje e, no que não tinha duração, o dur 0, por consumível, para o
+# desfazer dela: {id: (dia, campos)}. Só na memória, como o Desfazer do Juntar.
+EMBALAGENS: dict[str, tuple] = {}
+
+
 def r_integracao_comprado(h, query):
     """1.87.0: o Comprei hoje do EconomIA num item que é um consumível daqui: o Dura até volta a contar de hoje e, se a
     pessoa disse lá por quanto tempo vai ter, a Duração estimada muda. Pelo nome (o que o EconomIA leu em
@@ -12328,25 +12569,39 @@ def r_integracao_comprado(h, query):
         if not dias:
             raise ApiError(400, "dias vale de 1 a 3650.")
         mud["dur"] = dias
-    elif not clean_dur(it.get("dur")):
+    elif not clean_dur(it.get("dur")) and not validade_de(it):  # 1.226.0: com a validade, o Comprei tira a da embalagem antiga
         raise ApiError(400, "Este consumível não tem Duração estimada: mande dias.")
-    novo = STORE.update_item(it["id"], mud, "EconomIA")
+    antes = {k: it[k] for k in ("validade", "lote", "valAt") if it.get(k)}
+    sem_dur = {} if clean_dur(it.get("dur")) else {"dur": 0}
+    novo, hoje = STORE.update_item(it["id"], mud, "EconomIA"), now_iso()[:10]
+    antes = {**({} if novo.get("validade") or novo.get("lote") else antes), **sem_dur}
+    dia, ja = EMBALAGENS.get(novo["id"], ("", {}))  # a primeira compra do dia: o EconomIA avisa de novo com a duração escolhida
+    if antes:
+        EMBALAGENS[novo["id"]] = (hoje, {**antes, **(ja if dia == hoje else {})})
     h.send_json({"versao": VERSION, "id": novo["id"], "nome": novo.get("name"), "duracao_dias": clean_dur(novo.get("dur")), "duracao": dur_text(novo.get("dur")), "dura_ate": dur_until(novo)})
 
 
 def r_integracao_desfazer(h, query):
     """1.225.0: a compra de hoje desfeita no EconomIA (1.153.0: o item reaberto na lista do Home Assistant): {nome, dura_ate}, o
-    Dura até de antes. Só o que conta de hoje volta; senão, nada muda e o aviso diz por quê. Devolve {ok, dura_ate ou aviso}."""
+    Dura até de antes. Só o que conta de hoje volta; senão, nada muda e o aviso diz por quê. Devolve {ok, dura_ate ou aviso}.
+    1.226.0: a validade e o lote da embalagem antiga voltam junto. dura_ate vazio: o consumível não tinha duração."""
     body = h.read_body() or {}
     ate = body.get("dura_ate")
-    if not dur_desde(1, ate):
+    if ate != "" and not dur_desde(1, ate):
         raise ApiError(400, "dura_ate é uma data, como 2026-12-25.")
     with STORE.lock:
         it = _consumivel_pelo_nome(body.get("nome"))
-        desde = dur_desde(it.get("dur"), ate)
-        de_hoje = bool(desde) and str(it.get("durAt") or "")[:10] == now_iso()[:10]
+        hoje, desde = now_iso()[:10], dur_desde(it.get("dur"), ate)
+        dia, emb = EMBALAGENS.get(it["id"], ("", {}))
+        emb = dict(emb) if dia == hoje else {}
+        sem_dur = "dur" in emb
+        de_hoje = str(it.get("durAt") or "")[:10] == hoje if desde else not ate and sem_dur
         if de_hoje:
-            it, = STORE.update_items([{"id": it["id"], "dur": it["dur"], "durAt": desde}], "EconomIA")
+            EMBALAGENS.pop(it["id"], None)
+            if it.get("validade") or it.get("lote"):  # a da embalagem nova, já lida, fica
+                emb = {}
+            emb.update({"dur": it["dur"], "durAt": desde} if desde else {"dur": 0, "durAt": ""})
+            it, = STORE.update_items([{"id": it["id"], **emb}], "EconomIA")
     h.send_json({"versao": VERSION, "ok": de_hoje, **({"dura_ate": dur_until(it)} if de_hoje else {"aviso": "A duração não conta de hoje: ficou como estava."})})
 
 
@@ -12984,7 +13239,7 @@ def r_nfce_salvar(h, query):
             criados.extend(STORE.create_items(bodies[i:i + 60], h.user()))
         for iid, dur in renovar:
             if STORE.item(iid):
-                renovados[iid] = STORE.update_item(iid, {"_comprado": True, **({"dur": dur} if dur else {})}, h.user())
+                renovados[iid] = STORE.update_item(iid, {"_comprado": True, "_compra": data_n[:10], **({"dur": dur} if dur else {})}, h.user())
         rev = STORE.data["rev"]
         rooms = list(STORE.data["rooms"])
     chave_n = re.sub(r"\D", "", str(body.get("chave") or ""))
@@ -13157,6 +13412,9 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/apagados/volta", r_apagados_volta),
     ("POST", r"/api/history/restore", r_history_restore),
     ("POST", r"/api/erase", r_erase),
+    ("GET", r"/api/ean/([0-9]{8,14})", r_ean),  # 1.226.0, IN-R46: o produto de um código de barras lido na tela
+    ("GET", r"/api/etiqueta", r_etiqueta),  # 1.226.0, IN-R05
+    ("GET", r"/api/etiqueta\.pdf", r_etiqueta_pdf),
 ]]
 # 1.217.0: o que só quem administra o Home Assistant faz (Handler.so_quem_administra)
 SO_ADM = ((r"/api/(import|upload|upload/[a-f0-9]{16}/restore)", "importar"), (r"/api/(backups|history)/restore", "restaurar"), (r"/api/erase", "zerar"))

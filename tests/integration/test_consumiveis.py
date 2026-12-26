@@ -122,6 +122,18 @@ class Consumiveis(ServerCase):
         self.app.ok("POST", "api/items/juntar", {"fica": a, "ids": [a, b]})
         pede("comprado", {"nome": "Sabonete LIQ 250ml"}, headers=self.chave())
         self.assertEqual(pede("desfazer", {"nome": "Sabonete LIQ 250ml", "dura_ate": "2026-03-01"}, headers=self.chave())[2]["dura_ate"], "2026-03-01")
+        # 1.226.0: a validade e o lote da embalagem antiga saem na compra e voltam no desfazer; os da nova, já lidos, ficam
+        emb = lambda: tuple(it(a).get(k) for k in ("validade", "lote"))  # noqa: E731
+        self.app.ok("PUT", f"api/items/{a}", {"validade": "2026-03-20", "lote": "L20"})
+        self.app.ok("POST", "api/items/bulk", {"items": [{"id": a, "validade": "2026-03-20", "lote": "L20", "valAt": "2026-01-10T10:00:00"}]})
+        for nova in (None, "2028-01-31"):
+            with self.subTest(nova=nova):
+                pede("comprado", {"nome": "Sabonete de lavanda"}, headers=self.chave())
+                self.assertEqual(emb(), (None, None))
+                if nova:
+                    self.app.ok("PUT", f"api/items/{a}", {"validade": nova})
+                self.assertTrue(pede("desfazer", {"nome": "Sabonete de lavanda", "dura_ate": "2026-03-01"}, headers=self.chave())[2]["ok"])
+                self.assertEqual(emb(), (nova, None) if nova else ("2026-03-20", "L20"))
         # o que não dá
         for corpo, status, msg in (({"nome": "Sabonete de lavanda", "dura_ate": "01/03/2026"}, 400, "dura_ate é uma data, como 2026-12-25."), ({"nome": "Sabonete de lavanda"}, 400, "dura_ate é uma data, como 2026-12-25."),
                                    ({"nome": "Sabonete de lavanda", "dura_ate": "2026-02-30"}, 400, "dura_ate é uma data, como 2026-12-25."), ({"nome": "Não existe", "dura_ate": "2026-03-01"}, 404, "Consumível não encontrado.")):

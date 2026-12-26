@@ -267,6 +267,14 @@ class RenovarEmVezDeRepetir(Base):
         self.assertEqual(novo["name"], "Café Torrado 500g", "o nome da casa fica")
         self.assertEqual(self.item(sal["id"])["dur"], 60, "sem duração, vale a que a pessoa escolheu ali")
 
+    def test_a_validade_lida_entre_a_compra_e_a_nota(self):
+        """1.226.0: a pessoa guardou a compra, leu o código da embalagem e só depois leu a nota."""
+        cafe = self.consumivel("Café Torrado 500g", dur=30, validade="2099-10-31", lote="B2")
+        for gravada, fica in (("2026-12-20", True), ("2026-12-19", False)):
+            self.item(cafe["id"]).update(validade="2099-10-31", lote="B2", valAt=f"{gravada}T19:00:00")
+            self.salvar({"nome": "Café", "destino": "consumivel", "renovar": cafe["id"]}, data="20/12/2026 10:15:00")
+            self.assertEqual(self.item(cafe["id"]).get("lote"), "B2" if fica else None, gravada)
+
     def test_o_que_saiu_nesse_meio_tempo_entra_como_novo(self):
         cafe = self.consumivel("Café Torrado 500g", dur=30)
         self.store.delete_item(cafe["id"])

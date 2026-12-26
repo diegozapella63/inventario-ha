@@ -20,14 +20,14 @@ class Tela1174_2(unittest.TestCase):
         cls.css = ler("style.css")
 
     def test_a_data_fora_dos_botoes(self):
-        self.assertIn('return `<li class="ia-li dur-li"><a class="irow" href="${href}">${head}</a>${ivBtn}<div class="iacts durs">${bt("dur-menos"', self.js)
+        self.assertIn('return `<li class="ia-li dur-li"><a class="irow" href="${href}">${head}</a>${ivBtn}<div class="iacts durs">${passos}${bt("linha-comprei"', self.js)
         self.assertNotIn('<div class="iacts durs">${ivBtn}', self.js)
 
     def test_a_grade_com_subgrid(self):
         for regra in (
             ".ilist > li.ia-li.dur-li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: 1fr auto auto 1fr auto;",
             ".ilist > li.ia-li.dur-li > .irow { grid-column: 1; grid-row: 1 / 5; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: subgrid;",
-            ".ilist > li.ia-li.dur-li > .irow > .ib { grid-row: 2 / 4; grid-template-rows: subgrid;",
+            ".ilist > li.ia-li.dur-li > .irow > .ib { grid-row: 2 / 4; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid;",
             ".ilist > li.ia-li.dur-li > .iv-btn { grid-column: 2; grid-row: 1 / 5; display: grid; grid-template-rows: subgrid;",
             ".ilist > li.ia-li.dur-li > .iv-btn > .iv { grid-row: 2 / 4; grid-template-rows: subgrid;",
             ".ilist > li.ia-li.dur-li > .irow .nm, .ilist > li.ia-li.dur-li > .iv-btn .val { align-self: baseline; margin-bottom: 4px; }",

@@ -3,7 +3,14 @@ nada passa da largura (o Chrome do celular encolheria a página), as janelas cab
 de baixo visíveis, e nenhum texto de botão fica cortado."""
 from e2e_lib import adicionar, main
 
-PAGES = ["#/", "#/buscar", "#/buscar?q=mesa", "#/comodos", "#/c/sala", "#/c/varanda", "#/c/varanda/conferir", "#/c/lavanderia/conferir", "#/relatorio", "#/mais", "#/bens", "#/consumiveis", "#/amados", "#/vendas", "#/graficos", "#/novidades", "#/pesquisas/recursos", "#/pesquisas/pareceres", "#/categorias", "#/config", "#/config/dados", "#/config/aparencia", "#/config/opcoes", "#/sobre"]
+
+async def etiqueta(pg):
+    """1.226.0: a Imprimir etiqueta com dois endereços para o QR Code (o teste não tem o Home Assistant)."""
+    await pg.route("**/api/etiqueta?*", lambda rota: rota.fulfill(json={"enderecos": [{"url": "https://casa.exemplo.com.br", "casa": False}, {"url": "http://homeassistant.local:8123", "casa": True}]}))
+    await pg.click('.rhead-acts [data-act="etiqueta"]')
+
+
+PAGES = ["#/", "#/buscar", "#/buscar?q=mesa", "#/comodos", "#/c/sala", "#/c/varanda", "#/c/varanda/conferir", "#/c/lavanderia/conferir", "#/c/cozinha?zona=Geladeira", "#/relatorio", "#/mais", "#/bens", "#/consumiveis", "#/amados", "#/vendas", "#/graficos", "#/novidades", "#/pesquisas/recursos", "#/pesquisas/pareceres", "#/categorias", "#/config", "#/config/dados", "#/config/aparencia", "#/config/opcoes", "#/sobre"]
 
 # (nome, endereço, como abrir (um seletor ou vários, um depois do outro), seletor que aparece)
 DIALOGS = [
@@ -36,6 +43,8 @@ DIALOGS = [
     ("juntar", "#/c/sala", ['#zones [data-act="sel-start"]', "#zones .irow.selr >> nth=0", "#zones .irow.selr >> nth=1", '#zones [data-act="sel-juntar"]'], ".jt .pk.on"),  # 1.224.0
     ("terminar-conferencia", "#/c/varanda/conferir", '[data-act="conf-terminar"]', '[data-r="aqui"]'),  # 1.225.0
     ("ordem-cartoes", "#/graficos", '#view [data-act="graf-ordem"]', "dialog .ord-lista li"),  # 1.187.0: Gráficos › Ordem dos cartões
+    ("ler-codigo", "#/consumiveis", [".tabbar .plus:visible, .top-actions [data-act='add-menu']:visible", '[data-ed="codigo"]'], "#cod-txt"),  # 1.226.0
+    ("etiqueta", "#/c/cozinha", lambda pg: etiqueta(pg), "[data-etq-ok]"),
 ]
 
 CHECK = """() => {

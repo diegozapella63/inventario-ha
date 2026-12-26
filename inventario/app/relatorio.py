@@ -160,7 +160,7 @@ def dados(rooms, items, cats, zonas=False, fotos=True, agora=None, hoje=False, c
             "resumo": plural(len(cons_lista), "consumível", "consumíveis"),
             "itens": [{"codigo": f"{ccod}-{int(i.get('seq') or 0):03d}", "nome": i.get("name", ""),
                        "detalhes": (i.get("details") or "").strip(), "cat": ccats.get(i.get("cat"), "Outros"),
-                       "dur": _dur_txt(i.get("dur")) or "–", "foto": ((i.get("photos") or [None])[0] if fotos else None)} for i in cons_lista],
+                       "dur": _dur_txt(i.get("dur")) or "–", "fim": str(i.get("fim") or ""), "foto": ((i.get("photos") or [None])[0] if fotos else None)} for i in cons_lista],
         }
     out_secoes = (secoes if itens else []) + ([secao_cons] if secao_cons and mostrar_cons else [])
     return {
@@ -504,7 +504,7 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
         for it in s["itens"]:
             linhas = pdf.quebrar(it["nome"], larg_nome, 10.5)[:3]
             det = pdf.quebrar(it["detalhes"], larg_nome, 8.5)[:2] if it["detalhes"] else []
-            prontos.append((it, linhas, det, max(FOTO + 8 if com_foto else 0, 8 + len(linhas) * 13 + len(det) * 10.5 + 6)))
+            prontos.append((it, linhas, det, max(FOTO + 8 if com_foto else 0, 8 + len(linhas) * 13 + len(det) * 10.5 + 6, 32 if it.get("fim") else 0)))
         # 1.216.0: o título leva o primeiro item, e o total fica com a última linha (sozinho na folha, não dizia de qual cômodo é)
         cabe(max(80, 40 + (prontos[0][3] if prontos else 0) + (TOTAL if len(prontos) < 2 else 0)))
         cabeca()
@@ -524,6 +524,8 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
             if s.get("cons"):
                 doc.texto(x_qtd, y[0] + 15, pdf.cortar(it["cat"], 110, 9), 9, False, MUT, "direita")
                 doc.texto(x_val, y[0] + 15, it["dur"], 9.5, True, FG, "direita")
+                if it["fim"]:  # 1.226.0: a data, como na tela: até quando dura ou quando vence
+                    doc.texto(x_val, y[0] + 26, it["fim"], 8.5, False, MUT, "direita")
             else:
                 if s["zonas"]:
                     doc.texto(x_zona, y[0] + 15, pdf.cortar(it["zona"], 80, 9), 9, False, FG)

@@ -90,7 +90,7 @@ class Tela1138(unittest.TestCase):
         self.assertNotIn('r.name !== "room" ? `<div class="top-actions">', top)
         # 1.186.0: o botão do alto sempre Adicionar, com a ação da tela (o addAqui); no cômodo, o menu com o cômodo
         self.assertIn('${aq.act === "add-menu" && r.name === "room" ? ` data-room="${esc(r.id)}"` : ""}', top)
-        sala = self.js[self.js.index("function viewRoom(id)"):self.js.index("function zonesHtml(id)")]
+        sala = self.js[self.js.index("function viewRoom(id, zona"):self.js.index("function zonesHtml(id)")]
         acoes = sala[sala.index('<section class="rhead">'):sala.index("</section>")]
         self.assertNotIn('data-act="item-new"', acoes)
         self.assertNotIn('data-act="catalog"', acoes)
@@ -98,7 +98,7 @@ class Tela1138(unittest.TestCase):
         self.assertFalse("so-pc" in self.css, "sem o .so-pc no CSS")
 
     def test_no_comodo_a_busca_o_agrupar_e_as_fotos(self):
-        sala = self.js[self.js.index("function viewRoom(id)"):self.js.index("function zonesHtml(id)")]
+        sala = self.js[self.js.index("function viewRoom(id, zona"):self.js.index("function zonesHtml(id)")]
         busca, agrupar, fotos = sala.index('data-input="room-filter"'), sala.index('agruparHtml("comodo-agrupar"'), sala.index('<div class="strip"')
         self.assertLess(busca, agrupar)
         self.assertLess(agrupar, fotos)

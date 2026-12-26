@@ -17,7 +17,7 @@ QTD_MAX = 30  # o texto da quantidade
 SEM_CAT = ("", "outros", "c-outros")
 EAN = re.compile(r"\bEAN (\d{8,14})\b")  # como a Nota fiscal deixa nos detalhes
 SAFE_ID = re.compile(r"[A-Za-z0-9._-]{1,80}")
-CONTAM = ("details", "zone", "flag", "value", "warranty", "brand", "model", "manual", "fipe", "sale", "lentTo", "dur", "usedIn", "gosto",
+CONTAM = ("details", "zone", "flag", "value", "warranty", "brand", "model", "manual", "fipe", "sale", "lentTo", "dur", "validade", "usedIn", "gosto",
           "photos", "anexos")
 
 
@@ -125,6 +125,20 @@ def _arquivos(novo, outros, k, cabem, chave) -> tuple[int, int]:
 
 def _consumivel(novo, fica, outros, campos, traz) -> None:
     traz("a duração", "dur")
+    # 1.226.0: a validade e o lote são da embalagem em uso (os do arquivado acabaram com ele): os da compra mais nova, de onde a duração
+    # conta. Sem eles, os de outra embalagem em uso, a não ser que a data tenha passado antes dessa compra: a embalagem já acabou
+    compra = lambda x: str(x.get("durAt") or x.get("createdAt") or "")  # noqa: E731
+    em_uso = [x for x in (fica, *outros) if not x.get("archived")] or [fica]
+    nova = max(em_uso, key=compra)
+    acabou = lambda x: x is not nova and novo.get("dur") and "" < str(x.get("validade") or "") < compra(nova)[:10]  # noqa: E731
+    dono = next((x for x in (nova, *em_uso) if (x.get("validade") or x.get("lote")) and not acabou(x)), {})
+    if dono is not fica:
+        for k in ("validade", "lote", "valAt"):
+            novo.pop(k, None)
+            if dono.get(k):
+                novo[k] = dono[k]
+        if dono:
+            campos.append("a validade")
     usa = lambda x: x["usedIn"] if isinstance(x.get("usedIn"), list) else [x["usedIn"]] if x.get("usedIn") else []  # noqa: E731
     onde = list(dict.fromkeys(r for x in [fica, *outros] for r in usa(x)))
     if len(onde) > len(usa(fica)):

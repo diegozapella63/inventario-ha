@@ -40,6 +40,20 @@
   const usados = (d, v) => [...new Set([].concat(v || []))].filter((id) => d.rooms.some((x) => x.id === id && !x.kind)).slice(0, 40);
   const consCat = (d, k) => (ccatsOf(d).some((c) => c.id === k) ? k : "c-outros");
   const dur = (v) => { const n = Math.trunc(+v); return n > 0 && n <= 3650 ? n : 0; };
+  // 1.226.0, IN-R46: a validade (DD/MM/AAAA ou AAAA-MM-DD) e o lote da embalagem de um consumível, como o servidor
+  const valDe = (v) => {
+    const t = String(v || "").trim(), m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t), iso = m ? `${m[3]}-${m[2]}-${m[1]}` : t;
+    if (t && !/^\d{4}-\d{2}-\d{2}$/.test(iso)) fail("Validade: uma data, como 31/12/2027.");
+    return iso;
+  };
+  const embalagem = (it, nova, quando) => {
+    const de = { ...("validade" in nova ? { validade: valDe(nova.validade) } : {}), ...("lote" in nova ? { lote: String(nova.lote || "").trim() } : {}) };
+    if (Object.entries(de).some(([k, v]) => v !== (it[k] || ""))) it.valAt = quando || now();
+    Object.assign(it, de);
+    for (const k of ["validade", "lote"]) if (!it[k]) delete it[k];
+    if (!it.validade && !it.lote) delete it.valAt;
+    return it;
+  };
   const foldName = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   const kindRank = (r) => ({ bens: 1, consumiveis: 2 })[r.kind] || 0; // as áreas do sistema depois dos cômodos: Bens, Consumíveis
   const ST = { data: null, rev: 1, blobs: new Map(), jobs: new Map(), settings: { ai_entity: "", ai_search: "", ai_chat: "", ai: true, zones: false, ha_sensors: false, voice_stt: "", news: true, news_every: 0, news_notify: "", bens: true, itens: true, consumiveis: false, correria: false },
@@ -81,8 +95,9 @@
     const ids = new Set(d.items.map((i) => i.id));
     let id = restore && b.id && !ids.has(b.id) ? b.id : `${r.code.toLowerCase()}-${String(seq).padStart(3, "0")}`;
     if (ids.has(id)) id += "-" + Math.random().toString(16).slice(2, 6);
+    const emb = r.kind === "consumiveis" ? embalagem({}, { validade: b.validade, lote: b.lote }, restore ? b.valAt : "") : {};
     return {
-      id, room: r.id, seq, zone: String(b.zone || "").trim(), name, details: String(b.details || "").trim(),
+      id, room: r.id, seq, zone: String(b.zone || "").trim(), name, details: String(b.details || "").trim(), ...emb,
       ...(r.kind === "consumiveis" ? { cat: consCat(d, b.cat), qty: "1", value: 0, dur: dur(b.dur), ...(dur(b.dur) ? { durAt: restore && b.durAt ? b.durAt : t } : {}), ...(usados(d, b.usedIn).length ? { usedIn: usados(d, b.usedIn) } : {}) }
         : { cat: CATS.has(b.cat) ? b.cat : "outros", qty: String(b.qty || "1").trim() || "1", value: money(b.value) }),
       photos: Array.isArray(b.photos) ? [...b.photos] : [], ...(b.photoSrc && Object.keys(b.photoSrc).length ? { photoSrc: { ...b.photoSrc } } : {}),
@@ -107,7 +122,7 @@
   window.INV_PHOTO_URL = (f, kind) => { const b = ST.blobs.get(f); return b ? b[kind] || b.photos : null; };
   window.INV_ANEXO_URL = (f) => window.INV_PHOTO_URL(f, "photos"); // 1.225.0: a nota em imagem, no Relatório para o seguro
   window.INV_EXPORT = () => OFF + "este botão baixa o arquivo para o seu computador.";
-  window.INV_PRINT = OFF + "este botão baixa o relatório em PDF.";
+  window.INV_PRINT = OFF + "este botão baixa o PDF.";
 
   // Falar na prévia: sem microfone, um "gravador" de mentira e um exemplo do que alguém falou
   const SPEECH = "Cafeteira Nespresso vermelha, uns quinhentos reais. Liquidificador Philips Walita, duzentos reais. E duas almofadas cinzas de veludo.";
@@ -258,6 +273,7 @@
         reativado = !!nv.archived; delete nv.archived; delete nv.replacedBy;
         if (dur) nv.dur = dur;
         if (nv.dur) nv.durAt = ts;
+        if (String(nv.valAt || "").slice(0, 10) !== ts.slice(0, 10)) embalagem(nv, { validade: "", lote: "" }); // 1.226.0: comprado agora
         nv.updatedAt = ts;
       } else {
         const cat = ccatsOf(d).some((c) => c.id === body.cat) ? body.cat : it.cat; // 1.161.0: o que a IA leu
@@ -282,6 +298,8 @@
       d.sold = (d.sold || []).filter((x) => x !== v);
       return { ok: true, rev: bump() };
     }
+    // 1.226.0, IN-R46: o produto de um código de barras lido no Novo consumível: um exemplo
+    if (method === "GET" && (m = path.match(/^api\/ean\/(\d{8,14})$/))) return { ean: m[1], nome: "Produto de exemplo", categoria: "c-despensa", foto: false };
     if (method === "POST" && path === "api/items/bulk") { // Buscar › Selecionar: vários de uma vez, tudo ou nada
       const plan = (body.items || []).map((ch) => {
         const it = d.items.find((i) => i.id === ch.id);
@@ -303,6 +321,8 @@
         // o − e o + da linha (durMais) e o Desfazer deles e do Comprei hoje (dur e durAt), só num consumível
         if (isCons(d, it.room) && ch.durMais && dur(it.dur)) it.dur = Math.min(3650, Math.max(1, dur(it.dur) + ch.durMais));
         else if (isCons(d, it.room) && "dur" in ch) { if ("durAt" in ch) it.durAt = ch.durAt || ""; else if (dur(ch.dur) !== dur(it.dur)) it.durAt = t; it.dur = dur(ch.dur); }
+        if (isCons(d, it.room) && ("validade" in ch || "lote" in ch)) embalagem(it, { validade: ch.validade, lote: ch.lote }, ch.valAt); // o Desfazer do Comprei hoje
+        else if (!isCons(d, it.room)) embalagem(it, { validade: "", lote: "" });
         if ("usedIn" in ch) { if (usados(d, ch.usedIn).length) it.usedIn = usados(d, ch.usedIn); else delete it.usedIn; }
         if ("sale" in ch && !isCons(d, it.room)) { const s = vendaDe(ch.sale, it.sale); if (s) it.sale = s; else delete it.sale; }
         // 1.174.0: o Arquivar do Selecionar dos Consumíveis (false volta a usar)
@@ -382,8 +402,11 @@
         if ("name" in body) { const n = String(body.name || "").trim(); if (!n) fail("Preencha o campo nome."); it.name = n; }
         if (isCons(d, it.room)) { it.cat = consCat(d, "cat" in body ? body.cat : it.cat); if ("dur" in body) { if (dur(body.dur) !== dur(it.dur)) it.durAt = now(); it.dur = dur(body.dur); }
           if (body._comprado === true && dur(it.dur)) it.durAt = now(); // o Comprei hoje
+          // 1.226.0: e a validade e o lote da embalagem antiga saem; os gravados hoje ficam
+          embalagem(it, { ...(body._comprado === true && String(it.valAt || "").slice(0, 10) !== now().slice(0, 10) ? { validade: "", lote: "" } : {}), ...("validade" in body ? { validade: body.validade } : {}), ...("lote" in body ? { lote: body.lote } : {}) });
           if ("usedIn" in body) { if (usados(d, body.usedIn).length) it.usedIn = usados(d, body.usedIn); else delete it.usedIn; } }
         else {
+          embalagem(it, { validade: "", lote: "" });
           it.cat = CATS.has("cat" in body ? body.cat : it.cat) ? ("cat" in body ? body.cat : it.cat) : "outros";
           if ("qty" in body) it.qty = String(body.qty || "1").trim() || "1";
           if ("value" in body) { const v = money(body.value); if (v !== it.value) it.valueAt = now(); it.value = v; }
@@ -1103,6 +1126,7 @@
       if (m[3] === "/notebook") fail(OFF + "o arquivo vai ao Gemini Notebook pelo CorrerIA, quando ele está conectado.");
     }
     if (method === "GET" && path === "api/notebook") return { conectado: false, envios: {} };
+    if (method === "GET" && path.startsWith("api/etiqueta?")) return { enderecos: [{ url: "https://casa.exemplo.com", casa: false }] }; // 1.226.0, IN-R05
     if (path === "api/integracoes") return { vision: { tem_chave: false }, serpapi: { tem_chave: false, fotos: true, mercado: true } };
     if (method === "POST" && path === "api/integracoes/testar") return { ok: false, msg: OFF + "o teste confere a chave." };
     if (path === "api/settings") {

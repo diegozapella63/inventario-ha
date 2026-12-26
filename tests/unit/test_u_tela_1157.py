@@ -36,11 +36,11 @@ class Tela1157(unittest.TestCase):
             self.assertIn(t, a)
         j = self.corpo("function openSubstituir(it) {", 14000)
         for t in ('aria-required="true"', 'recusar(form.nome)', "api/items/${encodeURIComponent(it.id)}/substitute", 'value="" checked>${icTxt("plus", "Um novo")}', 'value="" checked>${icTxt("check", "A mesma")}',
-                  "onAction: () => desfazSubst(res)", "guardaCampos(entry)"):
+                  "onAction: () => desfazSubst(res, antes)", "guardaCampos(entry)"):
             self.assertIn(t, j)
-        d = self.corpo("async function desfazSubst(res) {", 900)
+        d = self.corpo("async function desfazSubst(res, antes) {", 900)
         self.assertIn("if (res.criado) {", d)
-        self.assertIn("else if (res.reativado) {", d)
+        self.assertIn('else if (antes) { r = await API.post("api/items/bulk", { items: [antes] });', d)  # 1.226.0: volta como estava, com o dia em que foi arquivado
         for c in ('case "item-substituir": if (item) openSubstituir(item); break;', 'case "item-arquivar": if (item) arquivarItem(item, true); break;',
                   'case "item-reativar": if (item) arquivarItem(item, false); break;'):
             self.assertIn(c, self.js)

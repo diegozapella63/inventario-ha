@@ -53,8 +53,8 @@ async def body(r, p):
     # -- o botão no cômodo, sem nada conferido
     await r.open(pg, "#/c/sala", ".rhead-acts")
     r.eq(await pg.evaluate(STATS), ["12 itens", "3 fotos"], "nunca conferido: nada no alto do cômodo")
-    r.eq([await pg.locator(".rhead-acts .btn").all_text_contents(), await pg.evaluate("(() => { const b = document.querySelector('.rhead-acts .btn').getBoundingClientRect(), v = document.querySelector('.rhead').getBoundingClientRect(); return [Math.round(b.width - v.width), Math.round(b.height)]; })()")],
-         [["Conferir"], [0, 50]], "o Conferir, de lado a lado no celular")
+    r.eq([await pg.locator(".rhead-acts .btn").all_text_contents(), await pg.evaluate("(() => { const [a, b] = [...document.querySelectorAll('.rhead-acts .btn')].map((x) => x.getBoundingClientRect()), v = document.querySelector('.rhead').getBoundingClientRect(); return [Math.round(b.right - a.left - v.width), Math.round(a.width - b.width), a.top === b.top, Math.round(a.height)]; })()")],
+         [["Conferir", "Imprimir etiqueta"], [0, 0, True, 50]], "o Conferir ao lado do Imprimir etiqueta (1.226.0), de lado a lado no celular")
     await pg.click(".rhead-acts .btn")
     await pg.wait_for_selector(".conf-li")
     r.eq((await pg.evaluate("location.hash"), await pg.text_content("h1.page-title"), (await pg.text_content(".uplink")).strip(), await pg.evaluate("document.querySelector('h1.page-title use').getAttribute('href')")),
@@ -233,9 +233,12 @@ async def body(r, p):
     await r.open(pg, "#/mais", ".menu-list")
     await pg.reload()
     await r.open(pg, "#/c/cozinha/conferir", ".conf-li")
-    await pg.route("**/conferir", nega)
+    await ctx.set_offline(True)
     await toca("coz-002", "nao")
-    await aviso("A sessão do Home Assistant expirou. Recarregue a página. As marcas vão sozinhas quando voltar.")
+    await aviso("As marcas vão sozinhas quando voltar.")
+    await pg.route("**/conferir", nega)
+    await ctx.set_offline(False)
+    await aviso("A sessão do Home Assistant expirou. Recarregue a página. As marcas vão sozinhas quando voltar.")  # o motivo mudou: avisa também
     await toca("coz-003", "aqui")
     await pg.wait_for_timeout(300)
     na_casa = lambda: next(x for x in r.data()["rooms"] if x["id"] == "cozinha")["conf"]  # noqa: E731
@@ -248,6 +251,14 @@ async def body(r, p):
     await pg.wait_for_selector(".conf-li")
     await ate(lambda: (na_casa()["aqui"], na_casa()["nao"]) == (["coz-001", "coz-003"], ["coz-002"]), "e vão sozinhas quando o app abre de novo")
     r.eq(await pg.evaluate("localStorage.getItem('inv:conferir-fila')"), "{}", "nada fica guardado depois de ir")
+    # 1.226.0: a marca de mais de um dia atrás mudava uma conferência que outra pessoa já tinha terminado
+    r.api("POST", "api/rooms/cozinha/conferir", {"terminar": True, "resto": "aqui"})
+    antes = na_casa()
+    await pg.evaluate("localStorage.setItem('inv:conferir-fila', JSON.stringify({cozinha: {em: Date.now() - 2 * 864e5, nova: false, marcas: {'coz-001': 'nao'}}}))")
+    await pg.reload()
+    await aviso("têm mais de um dia e não entraram. Confira de novo.")
+    await pg.wait_for_timeout(600)
+    r.eq((na_casa(), await pg.evaluate("localStorage.getItem('inv:conferir-fila')")), (antes, "{}"), "a marca velha não entra e sai do aparelho, com o aviso")
 
     # -- as zonas, o emprestado, o cômodo sem itens e o que não existe
     r.api("PUT", "api/settings", {"zones": True})

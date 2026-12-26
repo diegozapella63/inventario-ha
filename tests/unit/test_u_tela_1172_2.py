@@ -50,10 +50,10 @@ class Tela1172_2(unittest.TestCase):
     def test_cor_da_data(self):
         self.assertIn('<span class="val ate${durTom(it) ? ` ${durTom(it)}` : ""}">', self.js)
         self.assertIn('<dd data-slot="dura-ate"${durTom(it) ? ` class="${durTom(it)}"` : ""}>', self.js)
-        f = self.js[self.js.index("const durTom = "):]
+        f = self.js[self.js.index("const tomDaData = "):]  # 1.226.0: a mesma conta para o Dura até e para a validade
         f = f[:f.index("\n  };\n")]
-        self.assertIn('if (durFim(it)) return "fim";', f)
-        self.assertIn('if (venceGrupo(it, hoje) === "semana") return "semana";', f)
+        self.assertIn('if (g === "acabou") return "fim";', f)
+        self.assertIn('if (g === "semana") return "semana";', f)
         self.assertIn('? "mes" : ""', f)
         self.assertIn(".iv .ate.semana, .props dd.semana { color: var(--acaba-semana); font-weight: 600; }", self.css)
         self.assertIn(".iv .ate.mes, .props dd.mes { color: var(--acaba-mes); font-weight: 600; }", self.css)

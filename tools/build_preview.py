@@ -30,6 +30,8 @@ dobrar = open(f"{WEB}/dobrartudo.js", encoding="utf-8").read()
 abanova = open(f"{WEB}/abanova.js", encoding="utf-8").read()
 # o texto dos botões que nunca corta (o mesmo arquivo dos outros apps)
 semcorte = open(f"{WEB}/semcorte.js", encoding="utf-8").read()
+# o código de barras de um produto, com a validade e o lote (o mesmo arquivo do EconomIA)
+gs1 = open(f"{WEB}/gs1.js", encoding="utf-8").read()
 # o fundo e os cartões do tema do Home Assistant (o mesmo arquivo dos outros apps)
 tema = open(f"{WEB}/hatema.js", encoding="utf-8").read()
 prev = open(f"{ROOT}/preview/preview.js", encoding="utf-8").read()
@@ -78,6 +80,9 @@ page = f"""<meta charset="utf-8">
 </script>
 <script>
 {semcorte}
+</script>
+<script>
+{gs1}
 </script>
 <script>
 {prev}

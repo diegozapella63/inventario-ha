@@ -78,8 +78,9 @@ def vence_grupo(fim, hoje) -> str:
     return ferramentas.vence_grupo(fim, hoje)
 
 
-def acaba(cons, hoje, dur_ate):
-    """cons: os consumíveis em uso; dur_ate(it): até quando dura (AAAA-MM-DD; vazio sem duração). None sem nenhum com duração."""
+def acaba(cons, hoje, dur_ate, vence=lambda it: False):
+    """cons: os consumíveis em uso; dur_ate(it): até quando dura ou vale (AAAA-MM-DD; vazio sem nenhum dos dois); vence(it)
+    (1.226.0): a data é a da validade. None sem nenhum com data."""
     com = sorted(((it, f) for it in cons for f in [dur_ate(it)] if f), key=lambda x: (x[1], x[0].get("name") or ""))
     if not com:
         return None
@@ -90,16 +91,18 @@ def acaba(cons, hoje, dur_ate):
     ate = (hoje + timedelta(days=ACABA_DIAS)).isoformat()
     em14 = [it.get("name") or "" for it, f in com if hoje.isoformat() <= f <= ate]
     prox = next(((it, f) for it, f in com if f >= hoje.isoformat()), None)
+    passou, chega = (any(vence(it) for it, f in com if vence_grupo(f, hoje) == k) for k in ("acabou", "esta_semana"))
     if acabou:
-        frase, sinal = f"{plural(acabou, 'consumível já acabou', 'consumíveis já acabaram')}: hora de comprar de novo.", "ruim"
+        frase, sinal = plural(acabou, f"consumível já acabou{' ou venceu' if passou else ''}", f"consumíveis já acabaram{' ou venceram' if passou else ''}") \
+            + ": hora de comprar de novo.", "ruim"
     elif semana:
-        frase, sinal = f"{plural(semana, 'consumível acaba', 'consumíveis acabam')} esta semana.", "ruim"
+        frase, sinal = plural(semana, f"consumível acaba{' ou vence' if chega else ''}", f"consumíveis acabam{' ou vencem' if chega else ''}") + " esta semana.", "ruim"
     elif prox:
-        frase, sinal = f"Nada acaba esta semana: o próximo, {prox[0].get('name') or ''}, dura até {dm(_dia(prox[1]))}.", "bom"
+        frase, sinal = f"Nada acaba esta semana: o próximo, {prox[0].get('name') or ''}, {'vence em' if vence(prox[0]) else 'dura até'} {dm(_dia(prox[1]))}.", "bom"
     else:
         frase, sinal = "Nada acaba esta semana.", "bom"
     return {"grupos": grupos, "acabou": acabou, "semana": semana, "em14": em14, "total": len(com), "sem": len(cons) - len(com),
-            "frase": frase, "sinal": sinal}
+            "venceu": passou, "frase": frase, "sinal": sinal}
 
 
 def garantias(items, hoje, dias_de, anexo_de=lambda it: None):
@@ -280,7 +283,7 @@ def itens(ctx) -> list:
     out = []
     a = ctx.get("acaba")
     if a:
-        out.append({"id": "consumiveis_acabaram", "titulo": "Consumíveis que já acabaram", "valor": a["acabou"], "unidade": "consumíveis",
+        out.append({"id": "consumiveis_acabaram", "titulo": "Consumíveis que já acabaram" + (" ou venceram" if a["venceu"] else ""), "valor": a["acabou"], "unidade": "consumíveis",
                     "sinal": "ruim" if a["acabou"] else "bom", "detalhe": _nomes(a["grupos"][0]["itens"]) or "nenhum"})
         out.append({"id": "acabam_14_dias", "titulo": "Acabam nos próximos 14 dias", "valor": len(a["em14"]), "unidade": "consumíveis",
                     "sinal": "ruim" if a["em14"] else "bom", "detalhe": _nomes(a["em14"]) or "nenhum"})

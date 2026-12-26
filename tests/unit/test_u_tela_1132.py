@@ -52,7 +52,7 @@ class Tela1132(unittest.TestCase):
 
     def test_o_adicionar_do_buscar(self):
         self.assertRegex(self.js, r"function addContexto\(\)")
-        self.assertIn("openEditor({ room: rid, cat })", self.js)
+        self.assertIn("openEditor({ room: rid, zone, cat })", self.js)  # 1.226.0: na tela de uma zona, já nela
         self.assertIn("cat: from.cat || cat ||", self.js)
 
 

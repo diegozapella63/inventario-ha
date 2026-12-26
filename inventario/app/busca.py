@@ -12,6 +12,7 @@ recalls já vistos, recall_novo()).
 """
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import unicodedata
@@ -299,7 +300,7 @@ def pela_central(info: dict, chave: str, perg: str, instr: str, timeout: float =
             raise erro from None
         except urllib.error.URLError:
             continue  # não chegou: o outro endereço pode dar
-        except (OSError, ValueError):
+        except (OSError, http.client.HTTPException, ValueError):
             raise Erro(504, "O CorrerIA não respondeu a tempo. Tente de novo.") from None
         if not isinstance(out, dict):
             raise Erro(502, "O CorrerIA mandou uma resposta estranha.")
