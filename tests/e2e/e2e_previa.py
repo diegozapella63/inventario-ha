@@ -155,6 +155,41 @@ async def body(r, p):
     await pg.click('dialog.sheet [data-act="sheet-close"]')
     await pg.wait_for_timeout(400)
 
+    # 1.225.0: conferir um cômodo, terminar e o Achei
+    await pg.goto(r.base + "#/c/varanda")
+    await pg.click(".rhead-acts .btn")
+    await pg.click('[data-act="conf-marca"][data-v="nao"] >> nth=0')
+    await pg.click('[data-act="conf-marca"][data-v="aqui"] >> nth=1')
+    await pg.click('[data-act="conf-terminar"]')
+    await pg.click('dialog[open] [data-r="aqui"]')
+    await pg.wait_for_selector("#conf-fim", timeout=5000)
+    r.eq((await pg.text_content("#conf-fim .lead"), await pg.locator(".conf-li").count()), ("2 itens estavam aqui.", 1), "Conferir: terminada, com o que não achou")
+    await pg.click('[data-act="conf-achei"]')
+    await pg.wait_for_selector(".conf-li", state="detached", timeout=5000)
+    r.eq(await pg.text_content("#conf-fim .lead"), "Os 3 itens estavam aqui.", "e o Achei")
+
+    # 1.225.0: o Relatório para o seguro, com uma nota em imagem (que fica na memória da prévia); o Baixar PDF explica
+    await pg.goto(r.base + "#/config/opcoes")
+    await pg.click('#p-anexos [data-input="anx-on"]')
+    await pg.wait_for_timeout(300)
+    await pg.goto(r.base + "#/i/esc-001")
+    async with pg.expect_file_chooser() as fc:
+        await pg.click('dialog.sheet [data-act="anexo-add"]')
+    await (await fc.value).set_files({"name": "nota do notebook.jpg", "mimeType": "image/jpeg", "buffer": helpers.jpeg()})
+    await pg.wait_for_selector("dialog.sheet .anx", timeout=8000)
+    await pg.click('dialog.sheet [data-act="sheet-close"]')
+    await pg.wait_for_timeout(400)
+    await pg.goto(r.base + "#/relatorio")
+    await pg.click("#rep-filtros-h")
+    await pg.click("#rep-tipo-seguro")
+    await pg.locator(".rsg-nota img").scroll_into_view_if_needed(timeout=5000)
+    await pg.wait_for_timeout(300)
+    r.eq((await pg.locator(".rsg").count() > 5, await pg.evaluate("document.querySelector('.rsg-nota img').naturalWidth > 0"), await pg.evaluate(OVERFLOW)), (True, True, True), "o Relatório para o seguro, com a nota")
+    await pg.click(".rep-pdf")
+    await pg.locator(".toast", has_text="baixa o relatório em PDF").wait_for(timeout=4000)
+    await pg.click("#rep-tipo-completo")
+    await pg.wait_for_selector(".rep-room")
+
     # Mais é um menu; Configurações: as abas abrem; exportar explica que é prévia
     await pg.goto(r.base + "#/mais")
     await pg.wait_for_selector(".menu-list")

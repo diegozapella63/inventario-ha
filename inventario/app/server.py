@@ -54,11 +54,14 @@ import ferramentas
 import fipe
 import memoria_ia
 import seguranca
+import pdf
 import relatorio
+import seguro
 import graficos
 import juntar
 import busca
 import central_ia
+import conferencia
 import nfce
 import novidades
 import pessoas_cor
@@ -734,6 +737,18 @@ def dur_until(it) -> str:
         return ""
     try:
         return (date(int(m[1]), int(m[2]), int(m[3])) + timedelta(days=n)).isoformat()
+    except (ValueError, OverflowError):
+        return ""
+
+
+def dur_desde(dias, ate) -> str:
+    """1.225.0: o contrário do dur_until: de que dia (AAAA-MM-DD) contar para a duração acabar em ate. "" sem duração ou com uma
+    data errada."""
+    n = clean_dur(dias)
+    if not n or not isinstance(ate, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", ate):
+        return ""
+    try:
+        return (date.fromisoformat(ate) - timedelta(days=n)).isoformat()
     except (ValueError, OverflowError):
         return ""
 
@@ -1463,7 +1478,9 @@ class Store:
                 dia = anexo_dia(body["valueAt"])
                 if not dia or dia > news_today().isoformat():
                     raise ApiError(400, "A data da compra: uma data até hoje, como 14/03/2026.")
-                new["valueAt"] = datetime.combine(date.fromisoformat(dia), datetime.min.time()).astimezone().isoformat(timespec="seconds")
+                # 1.225.0: o Desfazer devolve a de antes com a hora; a data da compra é a que fica à meia-noite (seguro.compra)
+                new["valueAt"] = (com_hora(body["valueAt"])
+                                  or datetime.combine(date.fromisoformat(dia), datetime.min.time()).astimezone().isoformat(timespec="seconds"))
             if "photos" in body:
                 new["photos"] = clean_photos(body["photos"])
             if "photos" in body or "photoSrc" in body:
@@ -2334,6 +2351,31 @@ class Store:
             self.save()
             return self.room(rid)
 
+    def conferir_room(self, rid: str, body: dict) -> dict:
+        """1.225.0, IN-R44: a conferência de um cômodo (conferencia.py). de_novo: começa outra; marcas: {id: "aqui", "nao" ou ""};
+        terminar: fecha, com o resto ("aqui" ou "nao") para os sem marca. O updatedAt do cômodo fica: quem está com o Editar
+        cômodo aberto não perde nada."""
+        with self.lock:
+            room = self.room(rid)
+            if not room or room.get("kind"):
+                raise ApiError(404, "Este cômodo não existe mais.")
+            ids, agora, conf = conferencia.do_comodo(self.data["items"], rid), now_iso(), room.get("conf")
+            if not ids:
+                raise ApiError(409, "Este cômodo não tem itens para conferir.")
+            try:
+                if body.get("de_novo") is True:
+                    conf = conferencia.nova(conf, agora)
+                if "marcas" in body:
+                    conf = conferencia.marca(conf, ids, body["marcas"], agora)
+                if body.get("terminar") is True:
+                    conf = conferencia.termina(conf, ids, agora, body.get("resto"))
+            except ValueError as e:
+                raise ApiError(409, str(e)) from None
+            if conf != room.get("conf"):
+                room["conf"] = conf
+                self.save()
+            return room
+
     def reorder_rooms(self, ids: list):
         with self.lock:
             pos = {rid: n for n, rid in enumerate(ids or [])}
@@ -2388,6 +2430,9 @@ class Store:
                 r["photos"] = []
             r.setdefault("cover", 0)
             r["photos"] = [p if isinstance(p, dict) else {"file": p, "label": ""} for p in r["photos"]]
+            conf = conferencia.limpa(r.pop("conf", None))  # 1.225.0, IN-R44
+            if conf:
+                r["conf"] = conf
             try:  # a revisão: um "2" num cômodo e um 3 no outro não se comparam na hora de ordenar
                 r["order"] = int(r.get("order", n))
             except (TypeError, ValueError):
@@ -9354,6 +9399,14 @@ def anexo_dia(v) -> str:
     return d.isoformat() if 2000 <= d.year <= 2100 else ""
 
 
+def com_hora(v) -> str:
+    """Uma data com a hora e o fuso, como o app grava; outra coisa, vazio."""
+    try:
+        return v if isinstance(v, str) and 19 < len(v) <= 40 and datetime.fromisoformat(v).tzinfo else ""
+    except ValueError:
+        return ""
+
+
 def anexos_soltos(it, files=None) -> None:
     """Os arquivos que ficaram sem item: a data deles vira hoje, e a varredura os tira depois de ANEXO_SOLTO_DIAS. Nunca
     derruba o pedido."""
@@ -9388,7 +9441,30 @@ def anexos_varrer(agora=None) -> int:
                 n += 1
         except OSError:
             pass
+    notas_menores_varrer()
     return n
+
+
+# 1.225.0, IN-R43: a cópia menor de uma nota anexada em imagem, a que entra no Relatório para o seguro (seguro.py). Quem faz é a tela
+# (o segMenor do app.js), antes de baixar o PDF: o servidor não mexe em imagem. Fica no tmp, fora do backup, porque dá para refazer
+NOTA_MENOR = re.compile(r"nota-([a-f0-9]{24})\.jpg")
+NOTA_MENOR_MAX, NOTA_MENOR_LADO = 1536 * 1024, 2000
+
+
+def nota_menor(file: str) -> str:
+    return os.path.join(TMP_DIR, f"nota-{file.split('.')[0]}.jpg")
+
+
+def notas_menores_varrer() -> None:
+    """As cópias das notas cujo anexo já saiu."""
+    try:
+        vivos = {f.split(".")[0] for f in os.listdir(ANEXOS_DIR)}
+        for n in os.listdir(TMP_DIR):
+            m = NOTA_MENOR.fullmatch(n)
+            if m and m[1] not in vivos:
+                apagar_arquivo(os.path.join(TMP_DIR, n))
+    except OSError:
+        pass
 
 
 FOTOS_SOLTAS = os.path.join(DATA_DIR, "fotos-soltas.json")
@@ -9515,6 +9591,7 @@ def anexo_apagar(iid: str, file: str) -> dict:
             os.unlink(os.path.join(ANEXOS_DIR, file))
         except OSError:
             pass
+        apagar_arquivo(nota_menor(file))
     return it
 
 
@@ -9698,6 +9775,35 @@ def r_anexo_apagar(h, iid, file, query):
     h.send_json({"item": it, "rev": STORE.data["rev"]})
 
 
+def r_nota_menor(h, iid, file, query):
+    """A nota em imagem, para o Relatório para o seguro na tela: a cópia menor, ou a própria enquanto ela não existe."""
+    _, a = anexo_achar(iid, file)
+    if a["tipo"] == "application/pdf":
+        raise ApiError(404, "Este anexo é um PDF.")
+    p = nota_menor(file)
+    if os.path.isfile(p):
+        h.send_file(p, "image/jpeg")
+    else:
+        h.send_file(os.path.join(ANEXOS_DIR, file), a["tipo"])
+
+
+def r_nota_menor_guardar(h, iid, file, query):
+    _, a = anexo_achar(iid, file)
+    dado = h.read_raw(NOTA_MENOR_MAX)
+    info = pdf.jpeg_info(dado)
+    if a["tipo"] == "application/pdf" or not info or max(info[:2]) > NOTA_MENOR_LADO:
+        raise ApiError(400, "Esta cópia da nota não serve: use um JPG menor.")
+    p = nota_menor(file)
+    try:
+        with open(p + ".tmp", "wb") as out:
+            out.write(dado)
+        os.replace(p + ".tmp", p)
+    except OSError as e:
+        apagar_arquivo(p + ".tmp")
+        raise nao_gravou(e) from e
+    h.send_json({"ok": True}, 201)
+
+
 def r_anexo_ler(h, iid, file, query):
     h.read_body()
     h.send_json(ai_ler_anexo(iid, file))
@@ -9793,6 +9899,16 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("If-None-Match") == etag:
                 return self.send_bytes(304, b"", ctype or MIME.get(os.path.splitext(path)[1].lower(), "application/octet-stream"), headers)
         self.send_bytes(200, body, ctype or MIME.get(os.path.splitext(path)[1].lower(), "application/octet-stream"), headers)
+
+    def send_disco(self, path, ctype, nome):
+        """Um arquivo feito agora no tmp (o backup em zip e o Relatório para o seguro), aos poucos: nunca inteiro na memória."""
+        self.send_response(200)
+        for k, v in {**seguranca.CABECALHOS, "Content-Type": ctype, "Content-Length": str(os.path.getsize(path)),
+                     "Content-Disposition": f'attachment; filename="{nome}"', "Cache-Control": "no-store"}.items():
+            self.send_header(k, v)
+        self.end_headers()
+        with open(path, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 256 * 1024)
 
     # -- entrada
     def user(self):
@@ -10149,6 +10265,14 @@ def r_room_delete(h, rid, query):
     h.read_body()
     with STORE.lock:
         out = {"room": STORE.delete_room(rid), "rooms": list(STORE.data["rooms"]), "rev": STORE.data["rev"]}
+    h.send_json(out)
+
+
+def r_room_conferir(h, rid, query):
+    """1.225.0, IN-R44: Conferir um cômodo: {de_novo, marcas, terminar, resto} (o conferir_room)."""
+    body = h.read_body()
+    with STORE.lock:
+        out = {"room": STORE.conferir_room(rid, body), "rev": STORE.data["rev"]}
     h.send_json(out)
 
 
@@ -11361,6 +11485,55 @@ def garantias_loop():
             log.exception("aviso de garantia")
 
 
+def r_relatorio_notas(h, query):
+    """1.225.0: as notas anexadas que já têm a cópia menor (o Relatório para o seguro): a tela faz as que faltam."""
+    with STORE.lock:
+        uso = STORE.anexos_em_uso()
+    h.send_json({"prontas": sorted(f for f in uso if os.path.isfile(nota_menor(f)))})
+
+
+def caminho_foto(nome) -> str | None:
+    """O arquivo da foto de um relatório: a miniatura ou, sem ela, a foto (até 8 MB)."""
+    if nome and SAFE_FILE.fullmatch(nome):
+        for pasta in (THUMBS_DIR, PHOTOS_DIR):
+            p = os.path.join(pasta, nome)
+            if os.path.isfile(p) and os.path.getsize(p) <= 8 * 1024 * 1024:
+                return p
+    return None
+
+
+def r_relatorio_seguro(h, query):
+    """1.225.0, IN-R43: Mais > Relatório > Filtros > Para o seguro > Baixar PDF (seguro.py): os itens da casa a partir de min reais
+    e as notas anexadas (com os Anexos ligados). O arquivo é feito no tmp e mandado aos poucos."""
+    exigir_dados()
+    um = lambda k: (query.get(k) or [""])[0]  # noqa: E731
+    try:
+        minimo = int(um("min") or seguro.MINIMO)
+    except ValueError:
+        minimo = 0
+    if not 1 <= minimo <= seguro.MAXIMO:
+        raise ApiError(400, "A partir de: um valor de R$ 1 a R$ 10.000.000.")
+    with STORE.lock:
+        rooms, items = visible_data(consumiveis=False)
+        salas = {r["id"]: r["name"] for r in rooms if not r.get("kind")}
+        items = json.loads(json.dumps([i for i in items if i.get("room") in salas]))
+        cod = {i["id"]: STORE.tag(i) for i in items}
+    cheio = None
+    if deprec_enabled():  # o valor de hoje, como na tela
+        taxas, cheio = gerencia_taxas(), {i["id"]: float(i.get("value") or 0) for i in items}
+        for i in items:
+            i["value"] = round(item_hoje(i, taxas), 2)
+    d = seguro.dados(items, lambda i: (cod[i["id"]], salas[i["room"]]), minimo, agora=datetime.now(), cheio=cheio, site=site_of,
+                     notas=(lambda i: ferramentas.notas_de(sys.modules[__name__], i)) if anexos_enabled() else lambda i: [])
+    fd, tmp = tempfile.mkstemp(dir=TMP_DIR, prefix="upload-", suffix=".pdf")  # o que sobrar (o app caiu no meio) sai no cleanup_uploads
+    try:
+        with os.fdopen(fd, "wb") as f:
+            seguro.gravar(f, d, um("cor"), um("tinta"), caminho_foto, lambda a: nota_menor(a) if os.path.isfile(nota_menor(a)) else None)
+        h.send_disco(tmp, "application/pdf", seguro.nome_arquivo(d))
+    finally:
+        os.unlink(tmp)
+
+
 def r_relatorio_pdf(h, query):
     """Mais > Relatório > Baixar PDF: o relatório do inventário como arquivo (o app do Home Assistant no Android não imprime
     a página). fotos=0 sem as fotos (o Mostrar fotos da tela); itens=0 sem as tabelas de cada cômodo (o Mostrar itens);
@@ -11393,13 +11566,10 @@ def r_relatorio_pdf(h, query):
                         novos=novos, cartoes=graficos.graficos_a_mostrar(STORE.settings, graficos.REL_CARTOES, "relatorio"))
 
     def ler(nome):
-        if not nome or not SAFE_FILE.fullmatch(nome):
-            return None
-        for pasta in (THUMBS_DIR, PHOTOS_DIR):
-            p = os.path.join(pasta, nome)
-            if os.path.isfile(p) and os.path.getsize(p) <= 8 * 1024 * 1024:
-                with open(p, "rb") as f:
-                    return f.read()
+        p = caminho_foto(nome)
+        if p:
+            with open(p, "rb") as f:
+                return f.read()
         return None
     body = relatorio.gerar_pdf(d, cor=um("cor"), tinta=um("tinta"), ler_foto=ler)
     return h.send_bytes(200, body, "application/pdf", {"Content-Disposition": f'attachment; filename="{relatorio.nome_arquivo(d)}"', "Cache-Control": "no-store"})
@@ -11417,20 +11587,11 @@ def r_export(h, kind, query):
             body = json.dumps(STORE.data, ensure_ascii=False, indent=1).encode("utf-8")
         return h.send_bytes(200, body, "application/json; charset=utf-8",
                             {"Content-Disposition": f'attachment; filename="inventario-{day}.json"', "Cache-Control": "no-store"})
-    fd, tmp = tempfile.mkstemp(dir=TMP_DIR, suffix=".zip")
+    fd, tmp = tempfile.mkstemp(dir=TMP_DIR, prefix="upload-", suffix=".zip")
     try:
         with os.fdopen(fd, "wb") as f:
             write_zip(f)
-        size = os.path.getsize(tmp)
-        h.send_response(200)
-        h.send_header("Content-Type", "application/zip")
-        h.send_header("Content-Length", str(size))
-        h.send_header("Content-Disposition", f'attachment; filename="inventario-{day}.zip"')
-        h.send_header("Cache-Control", "no-store")
-        h.end_headers()
-        if h.command != "HEAD":
-            with open(tmp, "rb") as f:
-                shutil.copyfileobj(f, h.wfile, 256 * 1024)
+        h.send_disco(tmp, "application/zip", f"inventario-{day}.zip")
     finally:
         os.unlink(tmp)
 
@@ -12142,17 +12303,23 @@ def r_integracao_ean(h, cod, query):
     h.send_json({"ok": False, "versao": VERSION, "ean": ean})
 
 
+def _consumivel_pelo_nome(nome) -> dict:
+    """O consumível que o EconomIA diz pelo nome, ou pelo de quem foi juntado com ele (1.224.0); o que está em uso primeiro
+    (1.157.0). 404 sem nenhum ou com Usar consumíveis desligado."""
+    with STORE.lock:
+        room = STORE.consumiveis_room() if consumiveis_enabled() else None
+        achados = pelo_nome([i for i in STORE.data["items"] if room and i.get("room") == room["id"]], nome)
+    if not achados:
+        raise ApiError(404, "Consumível não encontrado.")
+    return next((i for i in achados if not i.get("archived")), achados[0])
+
+
 def r_integracao_comprado(h, query):
     """1.87.0: o Comprei hoje do EconomIA num item que é um consumível daqui: o Dura até volta a contar de hoje e, se a
     pessoa disse lá por quanto tempo vai ter, a Duração estimada muda. Pelo nome (o que o EconomIA leu em
     /api/integracao/consumiveis); só com Usar consumíveis ligado. Com o /api/integracao/gostos (1.179.3), as que gravam."""
     body = h.read_body() or {}
-    with STORE.lock:
-        room = STORE.consumiveis_room() if consumiveis_enabled() else None
-        achados = pelo_nome([i for i in STORE.data["items"] if room and i.get("room") == room["id"]], body.get("nome"))
-        it = next((i for i in achados if not i.get("archived")), achados[0] if achados else None)  # 1.157.0: o que está em uso primeiro
-    if not it:
-        raise ApiError(404, "Consumível não encontrado.")
+    it = _consumivel_pelo_nome(body.get("nome"))
     mud = {"_comprado": True}
     if body.get("dias") is not None:
         dias = clean_dur(body.get("dias"))
@@ -12163,6 +12330,22 @@ def r_integracao_comprado(h, query):
         raise ApiError(400, "Este consumível não tem Duração estimada: mande dias.")
     novo = STORE.update_item(it["id"], mud, "EconomIA")
     h.send_json({"versao": VERSION, "id": novo["id"], "nome": novo.get("name"), "duracao_dias": clean_dur(novo.get("dur")), "duracao": dur_text(novo.get("dur")), "dura_ate": dur_until(novo)})
+
+
+def r_integracao_desfazer(h, query):
+    """1.225.0: a compra de hoje desfeita no EconomIA (1.153.0: o item reaberto na lista do Home Assistant): {nome, dura_ate}, o
+    Dura até de antes. Só o que conta de hoje volta; senão, nada muda e o aviso diz por quê. Devolve {ok, dura_ate ou aviso}."""
+    body = h.read_body() or {}
+    ate = body.get("dura_ate")
+    if not dur_desde(1, ate):
+        raise ApiError(400, "dura_ate é uma data, como 2026-12-25.")
+    with STORE.lock:
+        it = _consumivel_pelo_nome(body.get("nome"))
+        desde = dur_desde(it.get("dur"), ate)
+        de_hoje = bool(desde) and str(it.get("durAt") or "")[:10] == now_iso()[:10]
+        if de_hoje:
+            it, = STORE.update_items([{"id": it["id"], "dur": it["dur"], "durAt": desde}], "EconomIA")
+    h.send_json({"versao": VERSION, "ok": de_hoje, **({"dura_ate": dur_until(it)} if de_hoje else {"aviso": "A duração não conta de hoje: ficou como estava."})})
 
 
 # ---------------------------------------------------------------------------
@@ -12829,6 +13012,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/integracao/itens", r_integracao_itens),
     ("GET", r"/api/integracao/consumiveis", r_integracao_consumiveis),
     ("POST", r"/api/integracao/consumiveis/comprado", r_integracao_comprado),
+    ("POST", r"/api/integracao/consumiveis/desfazer", r_integracao_desfazer),  # 1.225.0: a compra de hoje desfeita no EconomIA
     ("GET", r"/api/integracao/consumiveis/([A-Za-z0-9_-]+)/foto", r_integracao_consumivel_foto),  # 1.179.2: a foto na Reposição do EconomIA
     ("GET", r"/api/integracao/ean/([0-9]{8,14})", r_integracao_ean),  # 1.202.0: consulta EAN (cache local + Open Facts + SI5 Global) para o EconomIA
     ("POST", r"/api/integracao/gostos", r_integracao_gostos),  # 1.179.3: o Amar e o Odiar do Escolher a marca do EconomIA
@@ -12867,6 +13051,8 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/anexos", r_anexo_novo),  # 1.180.0: Anexos
     ("GET", r"/api/items/([A-Za-z0-9_-]+)/anexos/([a-f0-9]{24}\.[a-z]{3,4})", r_anexo_baixar),
     ("DELETE", r"/api/items/([A-Za-z0-9_-]+)/anexos/([a-f0-9]{24}\.[a-z]{3,4})", r_anexo_apagar),
+    ("GET", r"/api/items/([A-Za-z0-9_-]+)/anexos/([a-f0-9]{24}\.[a-z]{3,4})/menor", r_nota_menor),  # 1.225.0
+    ("POST", r"/api/items/([A-Za-z0-9_-]+)/anexos/([a-f0-9]{24}\.[a-z]{3,4})/menor", r_nota_menor_guardar),
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/anexos/([a-f0-9]{24}\.[a-z]{3,4})/ler", r_anexo_ler),
     ("POST", r"/api/items/([A-Za-z0-9_-]+)/anexos/([a-f0-9]{24}\.[a-z]{3,4})/notebook", r_anexo_notebook),
     ("GET", r"/api/notebook", r_notebook),
@@ -12879,6 +13065,7 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("PUT", r"/api/rooms/([A-Za-z0-9_-]+)", r_room_update),
     ("DELETE", r"/api/rooms/([A-Za-z0-9_-]+)", r_room_delete),
     ("POST", r"/api/rooms/([A-Za-z0-9_-]+)/photos", r_room_photo),
+    ("POST", r"/api/rooms/([A-Za-z0-9_-]+)/conferir", r_room_conferir),  # 1.225.0, IN-R44
     ("POST", r"/api/photos", r_photo),
     ("GET", r"/api/integracoes", r_integracoes_get),
     ("PUT", r"/api/integracoes", r_integracoes_put),
@@ -12952,6 +13139,8 @@ ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("PUT", r"/api/settings", r_settings_put),
     ("GET", r"/api/export\.(csv|json|zip)", r_export),
     ("GET", r"/api/relatorio\.pdf", r_relatorio_pdf),
+    ("GET", r"/api/relatorio/seguro\.pdf", r_relatorio_seguro),  # 1.225.0
+    ("GET", r"/api/relatorio/notas", r_relatorio_notas),
     ("GET", r"/api/backups", r_backups),
     ("POST", r"/api/backups", r_backup_create),
     ("POST", r"/api/backups/restore", r_backup_restore),

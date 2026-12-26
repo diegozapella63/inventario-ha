@@ -3,7 +3,7 @@ nada passa da largura (o Chrome do celular encolheria a página), as janelas cab
 de baixo visíveis, e nenhum texto de botão fica cortado."""
 from e2e_lib import adicionar, main
 
-PAGES = ["#/", "#/buscar", "#/buscar?q=mesa", "#/comodos", "#/c/sala", "#/c/varanda", "#/relatorio", "#/mais", "#/bens", "#/consumiveis", "#/amados", "#/vendas", "#/graficos", "#/novidades", "#/pesquisas/recursos", "#/pesquisas/pareceres", "#/categorias", "#/config", "#/config/dados", "#/config/aparencia", "#/config/opcoes", "#/sobre"]
+PAGES = ["#/", "#/buscar", "#/buscar?q=mesa", "#/comodos", "#/c/sala", "#/c/varanda", "#/c/varanda/conferir", "#/c/lavanderia/conferir", "#/relatorio", "#/mais", "#/bens", "#/consumiveis", "#/amados", "#/vendas", "#/graficos", "#/novidades", "#/pesquisas/recursos", "#/pesquisas/pareceres", "#/categorias", "#/config", "#/config/dados", "#/config/aparencia", "#/config/opcoes", "#/sobre"]
 
 # (nome, endereço, como abrir (um seletor ou vários, um depois do outro), seletor que aparece)
 DIALOGS = [
@@ -34,6 +34,7 @@ DIALOGS = [
     ("app-computador", "#/novidades", '#p-news-pc [data-act="pc-novo"]', "#pn-nome"),
     ("alterar-varios", "#/buscar", ['[data-act="sel-start"]', '[data-act="sel-toggle"]', '.selbar [data-act="sel-change"]'], "dialog.modal [data-bk]"),
     ("juntar", "#/c/sala", ['#zones [data-act="sel-start"]', "#zones .irow.selr >> nth=0", "#zones .irow.selr >> nth=1", '#zones [data-act="sel-juntar"]'], ".jt .pk.on"),  # 1.224.0
+    ("terminar-conferencia", "#/c/varanda/conferir", '[data-act="conf-terminar"]', '[data-r="aqui"]'),  # 1.225.0
     ("ordem-cartoes", "#/graficos", '#view [data-act="graf-ordem"]', "dialog .ord-lista li"),  # 1.187.0: Gráficos › Ordem dos cartões
 ]
 
@@ -121,6 +122,9 @@ async def body(r, p):
     # 1.115.0: Vendas com um item à venda (nome comprido, preço pedido e observação) e um vendido
     r.api("PUT", "api/items/sal-001", {"sale": {"price": 12345.67, "note": "Com as capas e as almofadas de encosto, retirada no local"}})
     r.api("POST", "api/items/sal-003/sell", {"value": 98765.43})
+    # 1.225.0: um cômodo pela metade no Conferir e outro terminado, com os que não achou
+    r.api("POST", "api/rooms/varanda/conferir", {"marcas": {"var-001": "aqui"}})
+    r.api("POST", "api/rooms/lavanderia/conferir", {"marcas": {"lav-001": "nao", "lav-002": "nao"}, "terminar": True, "resto": "aqui"})
     b = await r.browser(p, camera=True, mic=True)
     for size in ("estreito", "cel", "tablet", "pc"):
         for scheme in ("light", "dark"):

@@ -283,6 +283,14 @@ class CategoriasEDuracao(Base):
         with self.assertRaises(S.ApiError):
             self.store.delete_cat("c-outros")
 
+    def test_de_que_dia_contar_para_acabar_numa_data(self):
+        """1.225.0: o contrário do Dura até, para desfazer a compra de hoje."""
+        for dias, ate, da in ((30, "2027-01-31", "2027-01-01"), (365, "2027-11-21", "2026-11-21"), (1, "2028-03-01", "2028-02-29")):
+            self.assertEqual(S.dur_desde(dias, ate), da)
+            self.assertEqual(S.dur_until({"dur": dias, "durAt": da}), ate, "ida e volta")
+        for dias, ate in ((0, "2027-01-31"), (None, "2027-01-31"), (30, "31/01/2027"), (30, "2027-02-30"), (30, "2027-01-31T10:00:00"), (30, ""), (30, None), (30, 20270131), (3650, "0001-01-05")):
+            self.assertEqual(S.dur_desde(dias, ate), "", (dias, ate))
+
     def test_o_consumivel_sem_quantidade_e_sem_valor_com_a_duracao(self):
         it = self.consumivel(qty="3", value=50, dur=15, cat="eletronicos")
         self.assertEqual((it["qty"], it["value"], it["dur"], it["cat"]), ("1", 0, 15, "c-outros"), "a categoria da casa não vale; sem quantidade e sem valor")

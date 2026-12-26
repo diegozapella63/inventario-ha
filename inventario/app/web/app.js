@@ -1094,7 +1094,7 @@ function recusar(campo, win = window) {
     const parts = path.split("/").filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
     const q = Object.fromEntries(new URLSearchParams(qs));
     switch (parts[0]) {
-      case "c": return D && D.bens && parts[1] === D.bens.id ? { name: "bens", q } : D && D.cons && parts[1] === D.cons.id ? { name: "cons", q } : { name: "room", id: parts[1], q };
+      case "c": return D && D.bens && parts[1] === D.bens.id ? { name: "bens", q } : D && D.cons && parts[1] === D.cons.id ? { name: "cons", q } : { name: "room", id: parts[1], q, conferir: parts[2] === "conferir" }; // 1.225.0: #/c/<id>/conferir
       case "bens": return bensOn() ? { name: "bens", q } : { name: "menu" }; // bens desligados: o menu Mais
       case "consumiveis": return consOn() ? { name: "cons", q } : { name: "menu" };
       case "vendas": return { name: "vendas", q }; // 1.115.0
@@ -1121,7 +1121,7 @@ function recusar(campo, win = window) {
   }
   function hashOf(r) {
     switch (r.name) {
-      case "room": return `#/c/${encodeURIComponent(r.id)}`;
+      case "room": return `#/c/${encodeURIComponent(r.id)}${r.conferir ? "/conferir" : ""}`;
       case "item": return `#/i/${encodeURIComponent(r.id)}`;
       case "search": {
         const q = Object.fromEntries(Object.entries(r.q || {}).filter(([, v]) => v));
@@ -1240,7 +1240,7 @@ function recusar(campo, win = window) {
   }
 
   function viewTitle(r) {
-    if (r.name === "room") return D.roomById.get(r.id)?.name || "Cômodo";
+    if (r.name === "room") return r.conferir ? "Conferir" : D.roomById.get(r.id)?.name || "Cômodo";
     return { home: "Agora", search: "Buscar", itens: "Itens", rooms: "Cômodos", report: "Relatório", menu: "Mais", bens: "Bens", cons: "Consumíveis", amados: "Gostos", vendas: "Vendas", charts: "Gráficos", news: "Pesquisas da IA", cats: "Categorias", data: "Configurações", about: "Sobre" }[r.name] || "InventarIA";
   }
   // Topo de cada tela, igual nos apps da família (EconomIA, ResolvIA): nome do app com "IA" na cor
@@ -1253,11 +1253,11 @@ function recusar(campo, win = window) {
     const el = $("#topbar");
     const r = base;
     const first = (S.user || "").trim().split(/\s+/)[0];
-    const up = r.name === "room" ? ["#/comodos", "Cômodos"] : inMore(r.name) && r.name !== "menu" ? ["#/mais", "Mais"] : null;
+    const up = r.name === "room" ? (r.conferir ? [hashOf({ ...r, conferir: false }), esc(D.roomById.get(r.id)?.name || "Cômodo")] : ["#/comodos", "Cômodos"]) : inMore(r.name) && r.name !== "menu" ? ["#/mais", "Mais"] : null;
     // 1.155.0 (o dono: "os relatórios também não mostram o titulo, devem mostrar igual as outras abas"): o Relatório com o
     // título; e (o dono: "pq o gráfico mostra o mais, se ele não veio da sessão mais? veja se tem mais casos assim") o ‹ Mais
     // das telas que a barra lateral do computador abre (os tipos e o Relatório) só no celular (.na-lateral)
-    const title = r.name === "room" ? "" : viewTitle(r);
+    const title = r.name === "room" && !r.conferir ? "" : viewTitle(r), icone = r.conferir ? "conferir" : PAGE_IC[r.name];
     const naLateral = up && (r.name === "report" || r.name === "charts" || r.name in TIPO);
     const aq = addAqui(r);
     // 1.122.0 (o dono: "pode eliminar para sempre essa linha… ocupa espaço desnecessário, em todos os apps"): sem a linha
@@ -1274,7 +1274,7 @@ function recusar(campo, win = window) {
         </div>
       </div>
       ${up ? `<a class="uplink${naLateral ? " na-lateral" : ""}" href="${up[0]}">${ic("back", "sm")}${up[1]}</a>` : ""}
-      ${title ? `<h1 class="page-title">${PAGE_IC[r.name] ? `<span class="sec-ic" aria-hidden="true">${ic(PAGE_IC[r.name])}</span>` : ""}${esc(title)}</h1>` : ""}
+      ${title ? `<h1 class="page-title">${icone ? `<span class="sec-ic" aria-hidden="true">${ic(icone)}</span>` : ""}${esc(title)}</h1>` : ""}
 `;
     // a 3ª aba é a tela do tipo principal: Cômodos; sem os itens da casa, Bens (ou Consumíveis)
     const mt = mainTab(), tab3 = $('.tabbar [data-tab="rooms"]');
@@ -1394,12 +1394,12 @@ function recusar(campo, win = window) {
     const focus = navigated ? null : captureFocus();
     const y = window.scrollY;
     let html;
-    if (navigated) { for (const k of Object.keys(BUSCA)) delete BUSCA[k]; cadaOutro = ""; } // a busca (e o Outro sem número) é da tela de onde se saiu
+    if (navigated) { for (const k of Object.keys(BUSCA)) delete BUSCA[k]; cadaOutro = ""; confSai(); } // a busca (e o Outro sem número) é da tela de onde se saiu
     try {
-      if (base.name !== SEL_TELA || (base.name === "room" && base.id !== SEL_ROOM)) SEL = null; // 1.125.0: a seleção é da tela onde começou (o Buscar ou os Consumíveis)
+      if (base.name !== SEL_TELA || (base.name === "room" && (base.id !== SEL_ROOM || base.conferir))) SEL = null; // 1.125.0: a seleção é da tela onde começou (o Buscar ou os Consumíveis)
       switch (S.naoAbriu && !/^(menu|data|about)$/.test(base.name) ? "sem-dados" : base.name) {
         case "sem-dados": html = avisoDados(); break; // 1.216.0
-        case "room": html = viewRoom(base.id); break;
+        case "room": html = base.conferir ? viewConferir(base.id) : viewRoom(base.id); break;
         case "search": case "itens": html = viewSearch(base.q, base.name === "itens"); break;
         case "report": html = viewReport(); break;
         case "rooms": html = viewRooms(); break;
@@ -1452,12 +1452,12 @@ function recusar(campo, win = window) {
     if (!a || !a.dataset || !$("#view").contains(a)) return null;
     if (a.dataset.input) return { key: a.dataset.input, start: a.selectionStart, end: a.selectionEnd };
     const li = a.closest(".ilist > li, .nlist > li"), sec = li && li.closest("section.sec[id]");
-    return li ? { act: a.dataset.act || "", id: a.dataset.id || "", sec: sec ? sec.id : "", n: [...li.parentElement.children].indexOf(li) } : null;
+    return li ? { act: a.dataset.act || "", id: a.dataset.id || "", v: a.dataset.v || "", sec: sec ? sec.id : "", n: [...li.parentElement.children].indexOf(li) } : null;
   }
   function restoreFocus(f) {
     if (!f) return;
     if ("act" in f) {
-      const mesmo = f.act && f.id ? $(`#view [data-act="${f.act}"][data-id="${CSS.escape(f.id)}"]`) : null, lis = f.sec ? $$(`#${f.sec} li`) : [];
+      const mesmo = f.act && f.id ? $(`#view [data-act="${f.act}"][data-id="${CSS.escape(f.id)}"]${f.v ? `[data-v="${CSS.escape(f.v)}"]` : ""}`) : null, lis = f.sec ? $$(`#${f.sec} li`) : [];
       const li = lis[Math.min(f.n, lis.length - 1)], b = mesmo || (li && ((f.act && li.querySelector(`[data-act="${f.act}"]`)) || li.querySelector("button, a")));
       if (b) b.focus({ preventScroll: true });
       return;
@@ -1541,7 +1541,7 @@ function recusar(campo, win = window) {
       toast("Devolvido", { action: "Desfazer", onAction: () => grava(antes).catch(fail) });
     } catch (e) { fail(e); }
   }
-  function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false, editar = acoes } = {}) {
+  function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false, editar = acoes, pe = "" } = {}) { // pe: 1.225.0, os botões do Conferir
     const ph = it.photos && it.photos[0];
     const room = D.roomById.get(it.room);
     let where;
@@ -1562,6 +1562,7 @@ function recusar(campo, win = window) {
     const head = `${pick === null ? "" : `<span class="pk" aria-hidden="true">${ic("check", "sm")}</span>`}${thumb}
       <span class="ib"><span class="nm">${hl(it.name, toks)}</span>
         <span class="meta"><span class="mt soft">${esc(tagOf(it))}</span>${it.sale && mode !== "venda" ? `<span class="venda-tag">À venda</span>` : ""}${empTag(it)}${gTag}${where ? `<span class="z">${where}</span>` : ""}</span>${porL}</span>`;
+    if (pe) return `<li class="conf-li" data-busca="${esc([it.name, tagOf(it), it.zone, it.details, it.brand, it.model].filter(Boolean).join(" "))}"><a class="irow" href="#/i/${encodeURIComponent(it.id)}">${head}</a>${pe}</li>`;
     const cons = isCons(it.room);
     // 1.186.0 (o dono: "tirar a info de acabou em xxx aqui no amados e odiados e colocar o botão de deletar de amei aqui do
     // amados, igual odiados"): em Mais › Amados e odiados, sem o estado (acabou em, a duração) e com a lixeira das marcas,
@@ -1964,12 +1965,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     <section class="rhead">
       <div class="rhead-top">
         <div class="rhead-name"><span class="mt lg">${esc(r.code)}</span>${pontoRoom(id)}<h1>${esc(r.name)}</h1>
-          <div class="stats"><span><b>${int(list.length)}</b> ${list.length === 1 ? "item" : "itens"}</span>${zonesOn() ? `<span><b>${int(zones.size)}</b> ${zones.size === 1 ? "zona" : "zonas"}</span>` : ""}<span><b>${int(photos.length)}</b> ${photos.length === 1 ? "foto" : "fotos"}</span></div>
+          <div class="stats"><span><b>${int(list.length)}</b> ${list.length === 1 ? "item" : "itens"}</span>${zonesOn() ? `<span><b>${int(zones.size)}</b> ${zones.size === 1 ? "zona" : "zonas"}</span>` : ""}<span><b>${int(photos.length)}</b> ${photos.length === 1 ? "foto" : "fotos"}</span>${confQuando(id)}</div>
         </div>
         <div class="rhead-val"><div class="big">${moneyR(total)}</div><div class="small">${pctFmt(pct(total, D.houseTotal))} ${D.bensItems.length ? "da casa" : "do patrimônio"}</div></div>
       </div>
       ${"" /* 1.139.0 (o dono, com o print do alto do cômodo: "e daí tira o editar cômodo daqui"): o Editar cômodo é o lápis da
         linha do cômodo em Mais › Cômodos (a aba Cômodos no celular; a barra lateral no computador) */}
+      ${list.length ? `<div class="rhead-acts"><a class="btn" href="${hashOf({ name: "room", id, conferir: true })}">${ic("conferir")}Conferir</a></div>` : ""}
     </section>
     ${/* 1.138.0 (o dono: "agrupar por coloca abaixo do filtrar neste comodo"; "criar opção abrir e fechar tudo nesta tela"):
       a busca, com o Abrir tudo e o Fechar tudo dos grupos à direita (sem a busca, no fim da linha fina), e logo embaixo o
@@ -2028,6 +2030,148 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   }
   const comodoOpcoes = () => [...(zonesOn() ? [["zona", "Zona", "pin"]] : []), ["cat", "Categoria", "grid"], ["", "Nenhum", "sort"]];
   const comodoComo = () => { const k = LS.get("comodo-agrupar", null); const ops = comodoOpcoes(); return ops.some(([o]) => o === k) ? k : ops[0][0]; };
+  // -- 1.225.0, IN-R44: Conferir um cômodo (#/c/<id>/conferir): em cada item, Está aqui ou Não achei, e o mesmo toque tira. A marca
+  // pinta na hora e vai para o servidor (o conferencia.py, em room.conf), para parar aqui e continuar noutro aparelho. Terminada,
+  // ficam o dia e, para cada um que não achou, o que fazer com o item.
+  // CONF, por cômodo: marcas (as que faltam mandar), indo (as que estão indo; um pedido por vez) e nova (o Conferir de novo)
+  const CONF = {};
+  const confItens = (id) => (D.byRoom.get(id) || []).filter((it) => !it.lentTo); // o emprestado está com outra pessoa
+  function confDe(id) { // o estado() do conferencia.py, já com as marcas que faltam mandar
+    const f = CONF[id] || {}, c = (!f.nova && (D.roomById.get(id) || {}).conf) || {}, its = confItens(id);
+    const m = new Map([...(c.aqui || []).map((i) => [i, "aqui"]), ...(c.nao || []).map((i) => [i, "nao"]), ...Object.entries({ ...f.indo, ...f.marcas })]);
+    const nao = its.filter((it) => m.get(it.id) === "nao");
+    return { fim: c.fim || "", ultima: c.fim || c.antes || "", n: c.n || 0, its, nao, feitos: nao.length + its.filter((it) => m.get(it.id) === "aqui").length, marca: (iid) => m.get(iid) || "" };
+  }
+  // no alto do cômodo: «Conferindo: 12 de 30» ou «Conferido em 25/12/2026»
+  function confQuando(id) {
+    const e = confDe(id);
+    if (!e.fim && e.feitos) return `<span>Conferindo: <b>${int(e.feitos)}</b> de ${int(e.its.length)}</span>`;
+    return e.ultima ? `<span>Conferido em <b>${dataCurta(e.ultima)}</b></span>` : "";
+  }
+  const confBarra = (e) => `<b>${int(e.feitos)}</b> de ${int(e.its.length)}`;
+  function viewConferir(id) {
+    if (!D.roomById.has(id)) return viewRoom(id); // o Cômodo não encontrado
+    const e = confDe(id), emp = (D.byRoom.get(id) || []).filter((it) => it.lentTo);
+    if (e.fim) return confFim(id, e);
+    if (!e.its.length) {
+      return `<div class="mscreen conferir"><div class="empty">${emptyMark()}<h2>Nenhum item para conferir</h2>${emp.length ? "<p>Os emprestados ficam de fora.</p>" : ""}
+        <div class="acts"><a class="btn" href="${hashOf({ name: "room", id })}">${ic("rooms")}Ver o cômodo</a></div></div></div>`;
+    }
+    const linha = (it) => itemRow(it, { mode: "room", pe: `<div class="pick-grid" role="group" aria-label="${esc(it.name)}">${[["aqui", "check", "Está aqui"], ["nao", "close", "Não achei"]].map(([v, icone, nome]) => {
+      const on = e.marca(it.id) === v;
+      return `<button type="button" class="pk${on ? " on" : ""}" data-act="conf-marca" data-id="${esc(it.id)}" data-v="${v}" aria-pressed="${on}">${ic(icone, "sm")}${nome}</button>`;
+    }).join("")}</div>` });
+    const grupo = (k, nome, icone, its) => grupoHtml("conferir-fechados", `${id}:${k}`, nome, icone,
+      `<span data-slot="conf-g">${int(its.filter((it) => e.marca(it.id)).length)} de ${int(its.length)}</span>`, `<ul class="ilist">${its.map(linha).join("")}</ul>`);
+    // quem anda pelo cômodo vai de zona em zona: com as zonas ligadas, um grupo para cada uma
+    const zona = (it) => it.zone || "Sem zona", zonas = zonesOn() ? [...new Set(e.its.map(zona))] : [];
+    return `<div class="mscreen conferir">
+      <p class="muted">Dá para parar e continuar depois.</p>
+      ${e.its.length > 6 ? campoBusca("conf", "Procurar neste cômodo", dobrarGrupos(".mscreen.conferir")) : ""}
+      ${zonas.length ? zonas.map((z) => grupo(`z:${z}`, z, "pin", e.its.filter((it) => zona(it) === z))).join("") : grupo("todos", "Itens", "grid", e.its)}
+      ${emp.length ? grupoHtml("conferir-fechados", `${id}:emp`, "Emprestados", "user", plural(emp.length, "item", "itens"), `<ul class="ilist">${emp.map((it) => itemRow(it, { mode: "room" })).join("")}</ul>`) : ""}
+      <div class="selbar conf-pe"><p class="conf-n" role="status" data-slot="conf-n">${confBarra(e)}</p><button type="button" class="btn primary" data-act="conf-terminar">${ic("check")}Terminar</button></div>
+    </div>`;
+  }
+  // terminada: o dia, quantos estavam aqui e os que não achou, cada um com o que fazer
+  function confFim(id, e) {
+    const bt = (it, act, icone, nome) => `<button type="button" class="btn${act === "item-apagar" ? " danger" : ""}" data-act="${act}" data-id="${esc(it.id)}">${ic(icone)}${nome}</button>`;
+    const linha = (it) => itemRow(it, { mode: "room", pe: `<div class="conf-acts" role="group" aria-label="${esc(it.name)}">${bt(it, "conf-achei", "achei", "Achei")}${bt(it, "item-move", "move", "Mudar de lugar")}${bt(it, "venda-vendido", "check", "Vendido")}${bt(it, "item-apagar", "trash", "Apagar")}</div>` });
+    return `<div class="mscreen conferir">
+      <section class="panel" id="conf-fim"><h2>${secIc("conferir")}Conferido em ${dataCurta(e.fim)}</h2>
+        <p class="lead">${!e.n ? "Nenhum item estava aqui." : e.n === 1 ? "1 item estava aqui." : `${e.nao.length ? "" : "Os "}${int(e.n)} itens estavam aqui.`}</p>
+        <div class="sec-acao"><button type="button" class="btn" data-act="conf-nova">${ic("refresh")}Conferir de novo</button></div></section>
+      ${e.nao.length ? grupoHtml("conferir-fechados", `${id}:nao`, "Não achei", "close", plural(e.nao.length, "item", "itens"), `<ul class="ilist">${e.nao.map(linha).join("")}</ul>`) : ""}
+    </div>`;
+  }
+  // as marcas e as contas no lugar, sem desenhar a lista de novo: a linha tocada não sai de baixo do dedo
+  function confPinta(id) {
+    const e = confDe(id);
+    for (const b of $$('#view [data-act="conf-marca"]')) {
+      const on = e.marca(b.dataset.id) === b.dataset.v;
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+    }
+    for (const z of $$("#view .conferir .zone")) { const n = $('[data-slot="conf-g"]', z); if (n) n.textContent = `${int($$(".pk.on", z).length)} de ${int($$(".conf-li", z).length)}`; }
+    const n = $('#view [data-slot="conf-n"]');
+    if (n) n.innerHTML = confBarra(e);
+  }
+  const confFila = (id) => (CONF[id] ||= { marcas: {}, indo: null, nova: false, vez: Promise.resolve() });
+  function confMarca(id, iid, v) {
+    confFila(id).marcas[iid] = confDe(id).marca(iid) === v ? "" : v;
+    confPinta(id);
+    confManda(id);
+  }
+  // um pedido por vez, com tudo o que foi marcado até ali; mais: o terminar
+  const confManda = (id, mais = null) => { const f = confFila(id); return (f.vez = f.vez.then(() => confEnvia(id, f, mais))); };
+  async function confEnvia(id, f, mais) {
+    const vao = f.marcas, tem = Object.keys(vao).length > 0;
+    if (!tem && !mais) return;
+    f.marcas = {}; f.indo = vao;
+    try {
+      const res = await API.post(`api/rooms/${encodeURIComponent(id)}/conferir`, { ...(f.nova ? { de_novo: true } : {}), ...(tem ? { marcas: vao } : {}), ...mais });
+      Object.assign(f, { indo: null, nova: false, avisou: false });
+      confChegou(id, res);
+      if (base.name !== "room" || base.id !== id) return;
+      if (base.conferir && !res.room.conf.fim) { confPinta(id); return; }
+      renderView(false);
+      if (base.conferir) window.scrollTo(0, 0); // terminou, aqui ou noutro aparelho
+    } catch (e) {
+      f.indo = null;
+      if (e.semRede) { // as marcas ficam na tela e vão quando a conexão voltar
+        f.marcas = { ...vao, ...f.marcas };
+        clearTimeout(f.espera);
+        if (tem) f.espera = setTimeout(() => confManda(id), 5000);
+        if (mais) fail(e); else if (!f.avisou) { f.avisou = true; toast(`${e.curto} As marcas vão sozinhas quando voltar.`, { error: true, ms: 7000 }); }
+        return;
+      }
+      f.nova = false;
+      fail(e);
+      try { await loadData(); refreshAll(); } catch { /* o checkRev tenta de novo */ }
+    }
+  }
+  function confChegou(id, res) {
+    const r = D.roomById.get(id);
+    if (r) r.conf = res.room.conf;
+    if (res.rev <= S.rev + 1) setRev(res.rev); // mais que isso, outro aparelho gravou no meio: o checkRev traz o resto
+  }
+  async function confTerminar(id, b) {
+    const e = confDe(id), falta = e.its.length - e.feitos, resto = falta ? await confResto(falta) : "";
+    if (falta && !resto) return; // fechou a janela: continua conferindo
+    b.disabled = true;
+    await confManda(id, { terminar: true, resto });
+    b.disabled = false;
+  }
+  // na hora de terminar, o que vale para os que ficaram sem marca: "aqui", "nao" ou "" (fechou a janela)
+  function confResto(n) {
+    return new Promise((resolve) => {
+      let r = "";
+      const entry = openDialog({
+        cls: "modal narrow", label: "Terminar a conferência",
+        html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("conferir", "Terminar a conferência")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+          <div class="dlg-b"><p class="muted dlg-intro">${n === 1 ? "1 item ficou sem marca. Está aqui?" : `${int(n)} itens ficaram sem marca. Estão aqui?`}</p></div>
+          <div class="dlg-f"><button type="button" class="btn" data-r="nao">${ic("close")}Não achei</button><button type="button" class="btn primary" data-r="aqui">${ic("check")}${n === 1 ? "Está aqui" : "Estão aqui"}</button></div></div>`,
+        onClose: () => resolve(r),
+      });
+      entry.dlg.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-r], [data-x]");
+        if (b) { r = b.dataset.r || ""; requestClose(entry, { force: true }); }
+      });
+    });
+  }
+  async function confAchei(it) { // depois de terminada, a marca vai direto; com o Desfazer
+    const grava = async (v) => { confChegou(it.room, await API.post(`api/rooms/${encodeURIComponent(it.room)}/conferir`, { marcas: { [it.id]: v } })); refreshAll(); };
+    try {
+      await grava("aqui");
+      toast(`${it.name}: está aqui`, { action: "Desfazer", onAction: () => grava("nao").catch(fail) });
+    } catch (e) { fail(e); }
+  }
+  function confNova(id) { // a nova só começa na primeira marca: quem sai sem marcar nada fica com a de antes
+    confFila(id).nova = true;
+    LS.set("conferir-fechados", LS.get("conferir-fechados", []).filter((k) => !k.startsWith(`${id}:`))); // os grupos começam abertos
+    renderView(false);
+    window.scrollTo(0, 0);
+  }
+  const confSai = () => { for (const [id, f] of Object.entries(CONF)) if (f.nova && !f.indo && !Object.keys(f.marcas).length && !(base.conferir && base.id === id)) f.nova = false; };
   // -- Bens (Mais > Bens): Imóveis, Veículos e Outros, cada grupo com o total
   function viewBens() { // com bens, adicionar é o + de baixo (ou o Adicionar do alto, no computador): sem botão repetido
     const rid = D.bens ? D.bens.id : BENS_NEW;
@@ -2268,7 +2412,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         requestClose(entry, { force: true });
         toast("Item atualizado com o anexo", { action: "Desfazer", onAction: async () => {
           const volta = { _base: res.item.updatedAt, value: antes.value, details: antes.details, ...(garOn() ? { warranty: antes.warranty } : {}) };
-          if (marcados.includes("comprado_em") || marcados.includes("valor")) volta.valueAt = String(antes.valueAt || "").slice(0, 10);
+          if (marcados.includes("comprado_em") || marcados.includes("valor")) volta.valueAt = antes.valueAt;
           try { const r2 = await API.put(`api/items/${encodeURIComponent(id)}`, volta); setRev(r2.rev); upsertItem(r2.item); derive(); refreshAll(); toast("Desfeito"); }
           catch (er) { fail(er); }
         } });
@@ -3462,8 +3606,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const COM_NOTA = new RegExp(D_NOTA), SEM_NOTA = new RegExp(`sem (?:a |o )?${D_NOTA}`, "g");
   const E_NOTA = /\b(nota[a-z]*|nf[ce]{0,2}\d*|danfe\d*|cupo[mn]s?|recibos?|faturas?|comprovantes?|invoice)\b/;
   const E_OUTRO = /\b(garantia|manual|manuais|certificado|seguro|apolice|etiqueta|contrato|escritura|laudo|guia)\b/;
-  const temNota = (it) => COM_NOTA.test(norm(it.details).replace(SEM_NOTA, ""))
-    || (it.anexos || []).filter(Boolean).map((x) => norm(x.nome).replace(/[^a-z0-9]+/g, " ")).some((n) => E_NOTA.test(n) || !E_OUTRO.test(n));
+  const notasDe = (it) => (it.anexos || []).filter((x) => { const n = x && norm(x.nome).replace(/[^a-z0-9]+/g, " "); return x && (E_NOTA.test(n) || !E_OUTRO.test(n)); });
+  const temNota = (it) => COM_NOTA.test(norm(it.details).replace(SEM_NOTA, "")) || notasDe(it).length > 0;
   const FALTA_NO = { foto: (it) => !(it.photos || []).length, valor: (it) => !(+it.value > 0), nota: (it) => !temNota(it) };
   const faltasDe = (q) => { const v = String(q.falta || "").split(","); return FALTA.filter(([k]) => v.includes(k)); };
   function faltaGrupo(q) { // de marcar mais de um: sem a caixa do sfGrupo, que guarda uma escolha só
@@ -4042,28 +4186,122 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // app do Home Assistant no Android não imprime a página). 1.223.0: os cartões na Ordem dos cartões, na tela e no PDF.
   const RAIO = "M13 2L3 14L12 14L11 22L21 10L12 10Z";
   const MARCA = `<footer class="marca"><span class="raio" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${RAIO}"/></svg></span><span><b class="nome">Correr<i>IA</i> Code</b><small>desenvolvimento de softwares</small></span></footer>`;
-  function reportPdfHref(withPhotos, withItems = true, withCons = false) {
+  const repCab = (linha) => `<header class="rcab">${APP_ICON}<div><div class="rapp"><span class="wm">Inventar<b>IA</b></span> · inventário da casa</div>
+        <h2 class="rtit">Relatório</h2><p class="rmeta">${linha}</p></div></header>`;
+  function repCores(q) { // a cor do app e a do texto em destaque, para o PDF sair como a tela
     const cs = getComputedStyle(document.documentElement);
     const hex = (v) => (/^#[0-9a-f]{6}$/i.test((v || "").trim()) ? v.trim() : "");
+    if (hex(cs.getPropertyValue("--a"))) q.set("cor", hex(cs.getPropertyValue("--a")));
+    if (hex(cs.getPropertyValue("--a-text"))) q.set("tinta", hex(cs.getPropertyValue("--a-text")));
+    return q;
+  }
+  function reportPdfHref(withPhotos, withItems = true, withCons = false) {
     const q = new URLSearchParams({ fotos: withPhotos ? "1" : "0" });
     if (!withItems) q.set("itens", "0"); // 1.139.0: o Mostrar itens desligado, o PDF sem as tabelas dos cômodos
     if (withCons) q.set("consumiveis", "1"); // 1.165.0: Mostrar consumíveis ligado, o PDF inclui os consumíveis
-    if (hex(cs.getPropertyValue("--a"))) q.set("cor", hex(cs.getPropertyValue("--a")));
-    if (hex(cs.getPropertyValue("--a-text"))) q.set("tinta", hex(cs.getPropertyValue("--a-text")));
-    return `api/relatorio.pdf?${q}`;
+    return `api/relatorio.pdf?${repCores(q)}`;
+  }
+
+  /* 1.225.0, IN-R43 (num roubo ou incêndio, a seguradora pede a lista com a foto, o valor e a nota): nos Filtros, o Tipo: o Completo,
+     de sempre, e o Para o seguro: só os itens da casa a partir de um valor, do mais caro para o mais barato, o total e, no fim, as
+     notas anexadas em imagem (as que são PDF, só o nome). O PDF é do seguro.py, com estas mesmas contas. */
+  const SEG_MAX = 1e7;
+  const repSeguro = () => D.houseCount > 0 && LS.get("reportTipo", "") === "seguro";
+  const segMin = () => { const n = Math.round(+LS.get("reportMin", 500)); return n >= 1 && n <= SEG_MAX ? n : 500; };
+  const segValor = (it) => Math.round(vl(it) * 100) / 100;
+  const segItens = () => D.items.filter((it) => !isArea(it.room) && segValor(it) >= segMin()).sort((x, y) => segValor(y) - segValor(x) || (tagOf(x) < tagOf(y) ? -1 : 1));
+  // a loja e o dia da compra, do que a leitura de uma nota e o Ler com a IA de um anexo escrevem no item. O valor digitado leva a
+  // hora em que foi digitado: só o do anexo fica à meia-noite, o dia da compra (a conta do seguro.compra)
+  const NOTA_LINHA = /^Nota fiscal(?: · EAN \d+)?(?: · (.+?))??(?: · (\d{2}\/\d{2}\/\d{4}))?\s*$/m, LOJA_LINHA = /^Loja: (.+?)\s*$/m;
+  function compraDe(it) {
+    const em = String(it.valueAt || ""), n = NOTA_LINHA.exec(it.details || "") || [], l = LOJA_LINHA.exec(it.details || "") || [];
+    return { loja: (n[1] !== "Estabelecimento" && n[1]) || l[1] || "", dia: n[2] || (em.slice(11, 19) === "00:00:00" ? garBr(em) : "") };
+  }
+  const segNotas = (it) => (anxOn() ? notasDe(it) : []);
+  const segImagens = (its) => its.flatMap((it) => segNotas(it).filter((x) => x.tipo !== "application/pdf").map((x) => ({ it, a: x })));
+  const repTipo = (seg) => `<div class="field"><span class="lbl" id="rep-tipo-l">${oti("layers")}Tipo</span>
+      <div class="chips colunas" role="group" aria-labelledby="rep-tipo-l">${[["completo", "Completo", "relatorio"], ["seguro", "Para o seguro", "seguro"]].map(([k, v, i]) =>
+    `<button type="button" class="chip" id="rep-tipo-${k}" data-act="rep-tipo" data-v="${k}" aria-pressed="${seg === (k === "seguro")}">${icTxt(i, v)}</button>`).join("")}</div></div>`;
+  let segFazendo = "", segEspera; // o que o Baixar PDF diz enquanto as notas são preparadas; a tela que espera o toque acabar
+  const segHref = () => `api/relatorio/seguro.pdf?${repCores(new URLSearchParams({ min: segMin() }))}`;
+  function segPdf() {
+    const p2 = (n) => String(n).padStart(2, "0"), d = new Date(), ico = ic("download");
+    if (segFazendo) return `<button type="button" class="btn primary rep-pdf" disabled><span class="spin"></span>${segFazendo}</button>`;
+    if (!segItens().length) return `<button type="button" class="btn primary rep-pdf" disabled>${ico}Baixar PDF</button>`;
+    return `<a class="btn primary rep-pdf" data-act="rep-pdf" href="${esc(segHref())}" download="inventario-seguro-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.pdf">${ico}Baixar PDF</a>`;
+  }
+  function viewSeguro(when) {
+    const min = segMin(), its = segItens(), total = its.reduce((s, it) => s + segValor(it), 0), shut = altoFechado("rep-filtros");
+    const semFoto = its.filter(FALTA_NO.foto).length, semNota = its.filter(FALTA_NO.nota).length, pdfs = its.reduce((s, it) => s + segNotas(it).length, 0) - segImagens(its).length;
+    const linha = (it) => {
+      const f = (it.photos || [])[0], c = compraDe(it), q = qtyClean(it.qty), notas = segNotas(it).map((x) => x.nome), v = segValor(it);
+      const pares = [["Marca", it.brand], ["Modelo", it.model], ["Comprado em", c.dia], ["Loja", c.loja], ["Quantidade", q === "1" ? "" : q], [notas.length > 1 ? "Notas" : "Nota", notas.join(", ")]].filter((x) => x[1]);
+      return `<li class="rsg"><span class="rsg-ft">${f ? `<img src="${esc(src(f))}" alt="" width="104" height="104" loading="lazy" decoding="async">` : ic("image")}</span>
+        <div class="rsg-h"><b>${esc(it.name)}</b><span class="rsg-v">${money(v)}${Math.abs(+it.value - v) >= 0.005 ? `<small>${money(+it.value)} em ${garBr(it.valueAt || it.createdAt)}</small>` : ""}</span><p>${esc(tagOf(it))} · ${esc((D.roomById.get(it.room) || {}).name || "")}</p></div>
+        ${pares.length ? `<dl class="rsg-d">${pares.map(([k, x]) => `<div${/^Nota/.test(k) ? ' class="toda"' : ""}><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join("")}</dl>` : ""}
+        ${f && (it.photoSrc || {})[f] ? `<p class="rsg-il">Foto ilustrativa, de ${esc(siteOf(it.photoSrc[f]))}</p>` : ""}</li>`;
+    };
+    const falta = [semFoto && "foto", semNota && "nota"].filter(Boolean);
+    const quantos = [semFoto && `${plural(semFoto, "item", "itens")} sem foto`, semNota && (semFoto ? `${int(semNota)} sem nota` : `${plural(semNota, "item", "itens")} sem nota`)].filter(Boolean).map((t) => t.replace(/ /g, "\u00a0")).join(", ");
+    return `
+    <div class="rep-tools no-print">
+      <div class="alto-lista"><button type="button" class="filtros-h" id="rep-filtros-h" tabindex="-1" data-act="rep-filtros" aria-expanded="${!shut}">${ic("sliders", "sm")}<span>Filtros${shut ? `<span class="filtros-val"> · Para o seguro, a partir de ${money(min)}</span>` : ""}</span>${ic("chev", "sm seta")}</button>
+      <div class="sfilters rep-esc"${shut ? " hidden" : ""}>${repTipo(true)}${cadaHtml("rep-min")}</div></div>
+      ${falta.length ? `<div class="rsg-avisos"><a class="nfce-alert rsg-falta" href="#/itens?falta=${falta.join(",")}">${ic("alert", "sm")}<span>${quantos}</span><b>Completar</b>${ic("chev", "sm")}</a>
+        ${semNota && !anxOn() ? `<p class="muted">Para guardar as notas, ligue Anexos em Mais › Configurações › Opções.</p>` : ""}</div>` : ""}
+      ${pdfs ? `<p class="muted rsg-pdfs">${pdfs === 1 ? "1 nota em PDF não entra no relatório: baixe no item e mande junto." : `${int(pdfs)} notas em PDF não entram no relatório: baixe nos itens e mande junto.`}</p>` : ""}
+      ${segPdf()}
+    </div>
+    <article class="report">
+      ${repCab(`Para o seguro · a partir de ${money(min)}${deprecOn() ? " · valor de hoje" : ""} · ${when}`)}
+      ${its.length ? `<div class="kpis rtotal" style="${kpiN(moneyR(total), int(its.length))}">${kpiCard("wallet", "Total", moneyR(total))}${kpiCard("package", "Itens", int(its.length))}</div>
+      <ul class="rsg-l">${its.map(linha).join("")}</ul>
+      <p class="rsg-tot"><span>Total</span><b>${money(total)}</b></p>
+      ${segImagens(its).map(({ it, a: x }) => `<figure class="rsg-nota"><figcaption><b>${esc(it.name)}</b><span>${esc(tagOf(it))} · ${esc(x.nome)}</span></figcaption><img src="${esc((window.INV_ANEXO_URL && window.INV_ANEXO_URL(x.file)) || `${anxUrl(it.id, x)}/menor`)}" alt="Nota: ${esc(x.nome)}" loading="lazy" decoding="async"></figure>`).join("")}`
+    : `<p class="muted rsg-vazio">Nenhum item a partir de ${money(min)}. ${D.houseTotal >= 1 ? "Escolha um valor menor em Filtros." : "Ponha o valor na ficha de cada item."}</p>`}
+      ${MARCA}
+    </article>`;
+  }
+  /* O servidor não mexe em imagem: antes de baixar, a tela faz a cópia menor de cada nota que ainda não tem uma (em pé, em JPG, do
+     tamanho das fotos do app) e a guarda lá. Só na primeira vez de cada nota; a que não abre vai só com o nome. */
+  async function segMenor(it, x) {
+    const r = await fetch(anxUrl(it.id, x), { cache: "no-store", credentials: "same-origin" });
+    if (!r.ok) throw new Error("Este anexo não existe mais.");
+    const [img, solta] = await abreFoto(await r.blob());
+    try { await API.raw("POST", `${anxUrl(it.id, x)}/menor`, await toJpeg(img, 1600, 0.8)); } finally { solta(); }
+  }
+  async function segBaixar(nome) {
+    if (segFazendo) return;
+    const diz = (t) => { segFazendo = t; const b = base.name === "report" && repSeguro() && $("#view .rep-pdf"); if (b) b.outerHTML = segPdf(); };
+    const todas = segImagens(segItens());
+    let falhas = 0;
+    if (todas.length) {
+      diz("Preparando as notas");
+      try {
+        const prontas = new Set((await API.get("api/relatorio/notas")).prontas), faltam = todas.filter((n) => !prontas.has(n.a.file));
+        for (const [k, n] of faltam.entries()) {
+          diz(`Preparando as notas: ${int(k + 1)} de ${int(faltam.length)}`);
+          try { await segMenor(n.it, n.a); } catch { falhas++; }
+        }
+      } catch (e) { fail(e); return; } finally { diz(""); if (document.activeElement === document.body) $("#view .rep-pdf")?.focus({ preventScroll: true }); }
+    }
+    const href = new URL(segHref(), location.href).href;
+    if (!baixarNoTopo(href, nome)) baixarAqui(document, href, nome);
+    toast(falhas ? `Baixando o PDF… ${plural(falhas, "nota não abriu e vai só com o nome", "notas não abriram e vão só com o nome")}.` : "Baixando o PDF…");
   }
   // 1.139.0 / 1.165.0: Mostrar itens, Mostrar consumíveis e Mostrar fotos no padrão .switch (como Configurações)
   const repItens = () => LS.get("reportItems", true);
   const repCons = () => LS.get("reportCons", false);
   function viewReport() {
+    const now = new Date();
+    const p2 = (n) => String(n).padStart(2, "0");
+    const when = `${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()} às ${p2(now.getHours())}:${p2(now.getMinutes())}`;
+    if (repSeguro()) return viewSeguro(when);
     const withItems = repItens();
     const nc = consOn() && D.consItems.length > 0;
     const withCons = nc && repCons();
     const withPhotos = (withItems || withCons) && LS.get("reportPhotos", true);
     const nb = D.bensItems.length > 0; // os bens (fora de casa) vêm numa seção à parte, com o total deles
-    const now = new Date();
-    const p2 = (n) => String(n).padStart(2, "0");
-    const when = `${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()} às ${p2(now.getHours())}:${p2(now.getMinutes())}`;
     const day = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
     // os gráficos da tela Gráficos: os que levam a uma ação (1.181.0) e, no fim, «Onde está o valor» (1.182.0; aberto: o
     // relatório é para ler e imprimir, e o PDF sai igual)
@@ -4083,7 +4321,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const semFotos = withItems || withCons ? "" : nc ? "Ligue o Mostrar itens ou o Mostrar consumíveis para escolher." : "Ligue o Mostrar itens para escolher.";
     // 1.217.6 (o dono, com o print do Relatório: "cade opção de retrair? só dos filtros no caso dos relatórios"; "e o baixar pdf deve estar fora do retrair"; "igual o gerencia"):
     // o que se mostra fica no Filtros, que fecha pelo título, e só o Baixar PDF fora
-    const repShut = altoFechado("rep-filtros"), repVal = [withItems && "itens", withCons && "consumíveis", withPhotos && "fotos"].filter(Boolean).join(", ");
+    const repShut = altoFechado("rep-filtros"), repMostra = [withItems && "itens", withCons && "consumíveis", withPhotos && "fotos"].filter(Boolean).join(", ");
+    const repVal = `${D.houseCount ? "Completo, " : ""}${repMostra ? `${D.houseCount ? "com" : "Com"} ${repMostra}` : `${D.houseCount ? "só" : "Só"} os números e os gráficos`}`;
     // cada cartão da Ordem dos cartões; um sem nada para mostrar não entra
     const lista = (r) => {
       const its = D.byRoom.get(r.id) || [];
@@ -4132,17 +4371,17 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     fecha();
     return `
     <div class="rep-tools no-print">
-      <div class="alto-lista"><button type="button" class="filtros-h" id="rep-filtros-h" tabindex="-1" data-act="rep-filtros" aria-expanded="${!repShut}">${ic("sliders", "sm")}<span>Filtros${repShut ? `<span class="filtros-val"> · ${repVal ? `Com ${repVal}` : "Só os números e os gráficos"}</span>` : ""}</span>${ic("chev", "sm seta")}</button>
-      <div class="rep-fil" style="--n:${nTools - 1}"${repShut ? " hidden" : ""}>
+      <div class="alto-lista"><button type="button" class="filtros-h" id="rep-filtros-h" tabindex="-1" data-act="rep-filtros" aria-expanded="${!repShut}">${ic("sliders", "sm")}<span>Filtros${repShut ? `<span class="filtros-val"> · ${repVal}</span>` : ""}</span>${ic("chev", "sm seta")}</button>
+      <div class="sfilters rep-esc"${repShut ? " hidden" : ""}>${D.houseCount ? repTipo(false) : ""}
+      <div class="rep-fil" style="--n:${nTools - 1}">
       ${swBtn("rep-itens", "rep-items", "list", "Mostrar itens", withItems)}
       ${nc ? swBtn("rep-cons", "rep-cons", "drop", "Mostrar consumíveis", withCons) : ""}
       ${swBtn("rep-fotos", "rep-photos", "image", "Mostrar fotos", withItems || withCons ? withPhotos : LS.get("reportPhotos", true), semFotos)}
-      </div></div>
+      </div></div></div>
       ${/* 1.224.0: com todos os cartões escondidos não há o que baixar */ corpo || !(D.pat.length || nc) ? `<a class="btn primary rep-pdf" data-act="rep-pdf" href="${esc(reportPdfHref(withPhotos, withItems, withCons))}" download="inventario-${day}.pdf">${ic("download")}Baixar PDF</a>` : `<button type="button" class="btn primary rep-pdf" disabled>${ic("download")}Baixar PDF</button>`}
     </div>
     <article class="report">
-      <header class="rcab">${APP_ICON}<div><div class="rapp"><span class="wm">Inventar<b>IA</b></span> · inventário da casa</div>
-        <h2 class="rtit">Relatório</h2><p class="rmeta">${plural(D.houseCount, "item", "itens")} em ${plural(D.rooms.length, "cômodo", "cômodos")}${nc ? ` · ${plural(D.consItems.length, "consumível", "consumíveis")}` : ""}${deprecOn() ? " · valor de hoje" : ""} · ${when}</p></div></header>
+      ${repCab(`${plural(D.houseCount, "item", "itens")} em ${plural(D.rooms.length, "cômodo", "cômodos")}${nc ? ` · ${plural(D.consItems.length, "consumível", "consumíveis")}` : ""}${deprecOn() ? " · valor de hoje" : ""} · ${when}`)}
       ${corpo || (D.pat.length || nc ? `<p class="muted ordem-vazio">Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.</p>` : "")}
       ${D.pat.length || nc ? "" : `<p class="muted">Nenhum item cadastrado.</p>`}
       ${MARCA}
@@ -4200,7 +4439,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ["#/graficos", "bars", "Gráficos", "O que pede atenção e onde está o valor."], // 1.182.0
       pesqOn() && ["#/pesquisas", "spark", "Pesquisas da IA", pesqDesc()],
       ["#/categorias", "grid", "Categorias", "Para agrupar os itens, cada uma com a sua cor."],
-      ["#/relatorio", "relatorio", "Relatório", repItens() ? `Por cômodo, com ${LS.get("reportPhotos", true) ? "fotos e " : ""}gráficos. Baixa em PDF.` : "Os números e os gráficos. Baixa em PDF."], // sem Mostrar fotos, não promete fotos; sem Mostrar itens, nem os cômodos
+      ["#/relatorio", "relatorio", "Relatório", repSeguro() ? `Para o seguro, com as fotos${anxOn() ? " e as notas" : ""}. Baixa em PDF.` : repItens() ? `Por cômodo, com ${LS.get("reportPhotos", true) ? "fotos e " : ""}gráficos. Baixa em PDF.` : "Os números e os gráficos. Baixa em PDF."], // sem Mostrar fotos, não promete fotos; sem Mostrar itens, nem os cômodos
       ["#/config", "gear", "Configurações", "Integrações, dados e backup, aparência e opções."],
       ["#/sobre", "info", "Sobre", "CorrerIA Code, os apps e o GitHub."],
     ].filter(Boolean);
@@ -4803,9 +5042,9 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         if (nada) nada.hidden = !q || algum;
         continue;
       }
-      if (k === "bens" || k === "cons" || k === "vendas" || k === "amados") {
+      if (k === "bens" || k === "cons" || k === "vendas" || k === "amados" || k === "conf") {
         let algum = false;
-        for (const li of $$("#view .mscreen .ilist > li, #view .mscreen .vend-l > li")) { const v = !q || temTudo(dobra(li.textContent), q); li.hidden = !v; if (v) algum = true; }
+        for (const li of $$("#view .mscreen .ilist > li, #view .mscreen .vend-l > li")) { const v = !q || temTudo(dobra(li.dataset.busca || li.textContent), q); li.hidden = !v; if (v) algum = true; }
         for (const z of $$("#view .mscreen .zone.dobra-z")) {
           const n = $$(".ilist > li:not([hidden])", z).length;
           z.hidden = !!q && !n;
@@ -6236,14 +6475,27 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     "recall-max": { nome: "Itens por mês", ic: "calendar", prontos: [5, 10, 20, 50], botao: (n) => `Até ${n}`, antes: "Até", un: ["item", "itens"], max: 100, faixa: "De 1 a 100 itens por mês.",
       agora: () => +(S.busca || {}).recall_max || 0, pinta: () => paintBusca(),
       salvar: (n) => saveBusca(() => API.put("api/settings", { recall_max: n }), (x) => `Até ${plural(x.recall_max, "item", "itens")} por mês`) },
+    // 1.225.0: o Relatório para o seguro (fica no aparelho, como as outras escolhas do Relatório). Digitado, a tela só muda depois do
+    // toque que tirou o foco do campo: senão, o Baixar PDF tocado sumia antes do clique
+    "rep-min": { nome: "A partir de", ic: "wallet", prontos: [500, 1000, 5000], botao: (n) => money(n), antes: "R$", digitos: 8, max: SEG_MAX, faixa: "De R$ 1 a R$ 10.000.000.", linha: true,
+      agora: () => segMin(), pinta: () => renderView(false),
+      salvar: (n, digitado) => {
+        LS.set("reportMin", n); clearTimeout(segEspera);
+        if (digitado) segEspera = setTimeout(() => {
+          const foco = base.name === "report" && [".rep-pdf", ".rsg-falta"].find((s) => document.activeElement.matches(s));
+          if (base.name === "report") renderView(false);
+          if (foco) $(`#view ${foco}`)?.focus({ preventScroll: true });
+        }, 300);
+        else { renderView(false); $(`#rep-min-${n}`)?.focus({ preventScroll: true }); }
+      } },
   };
   let cadaOutro = ""; // o campo com o Outro aberto e ainda com um dos números prontos
   function cadaHtml(k, depois = "") {
     const c = CADA[k], n = c.agora(), outro = cadaOutro === k || !c.prontos.includes(n);
     const bt = (v, i, t, on) => `<button type="button" class="chip" id="${k}-${v}" data-act="cada" data-k="${k}" data-v="${v}" aria-pressed="${on}">${icTxt(i, t)}</button>`;
     return `<div class="field"><span class="lbl" id="${k}-l">${oti(c.ic)}${c.nome}</span>
-      <div class="chips colunas" data-sc-grade role="group" aria-labelledby="${k}-l">${c.prontos.map((v) => bt(v, c.ic, c.botao(v), !outro && v === n)).join("")}${bt("outro", "edit", "Outro", outro)}</div>
-      ${outro ? `<div class="vp-outro"><span aria-hidden="true">${c.antes}</span><input id="${k}" class="input" type="text" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="done" data-input="${k}" value="${n}" aria-label="${c.antes} quantos ${c.un[1]}" aria-describedby="${k}-err"><span aria-hidden="true" data-cada-un>${n === 1 ? c.un[0] : c.un[1]}</span></div>
+      <div class="chips colunas"${c.linha ? "" : " data-sc-grade"} role="group" aria-labelledby="${k}-l">${c.prontos.map((v) => bt(v, c.ic, c.botao(v), !outro && v === n)).join("")}${bt("outro", "edit", "Outro", outro)}</div>
+      ${outro ? `<div class="vp-outro"><span aria-hidden="true">${c.antes}</span><input id="${k}" class="input" type="text" inputmode="numeric" maxlength="${c.digitos || 3}" autocomplete="off" enterkeyhint="done" data-input="${k}" value="${n}" aria-label="${c.un ? `${c.antes} quantos ${c.un[1]}` : `${c.nome} quantos reais`}" aria-describedby="${k}-err">${c.un ? `<span aria-hidden="true" data-cada-un>${n === 1 ? c.un[0] : c.un[1]}</span>` : ""}</div>
       <p class="err" id="${k}-err" role="alert" hidden>${c.faixa}</p>` : ""}${depois}</div>`;
   }
   // o Outro: só os números entram; ao sair do campo (ou no Enter), grava
@@ -6251,7 +6503,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const c = CADA[t.dataset.input], n = +t.value;
     if (!(n >= 1 && n <= c.max)) { $(`#${t.id}-err`).hidden = false; recusar(t); return; }
     cadaOutro = "";
-    if (n === c.agora()) c.pinta(); else c.salvar(n);
+    if (n === c.agora()) c.pinta(); else c.salvar(n, true);
   }
   const NEWS_HORAS = Array.from({ length: 48 }, (_, k) => `${String(k >> 1).padStart(2, "0")}:${k % 2 ? "30" : "00"}`);
   // o Horário dos avisos: de meia em meia hora; o guardado que não é um deles entra na lista
@@ -7198,20 +7450,33 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     g.drawImage(img, 0, 0, c.width, c.height);
     return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Não consegui processar a foto."))), "image/jpeg", q));
   }
+  // a tela fica num quadro da página do Home Assistant, e o app do Home Assistant no Android só baixa o que a página de cima pede: o
+  // link vai para lá e é clicado, como o Home Assistant faz com os backups (mesma origem, pelo ingress). Noutra origem, false: o
+  // link baixa sozinho
+  function baixarAqui(d, href, nome) {
+    const a = d.createElement("a");
+    a.href = href; a.download = nome; a.target = "_blank"; a.style.display = "none";
+    d.body.appendChild(a); a.dispatchEvent(new MouseEvent("click")); d.body.removeChild(a);
+  }
+  function baixarNoTopo(href, nome) { try { baixarAqui(window.top.document, href, nome); return true; } catch { return false; } }
+  // uma imagem em pé, como foi tirada: [a imagem, o que chamar quando acabar]
+  async function abreFoto(file) {
+    try { const img = await createImageBitmap(file, { imageOrientation: "from-image" }); return [img, () => img.close()]; }
+    catch {
+      const url = URL.createObjectURL(file), solta = () => URL.revokeObjectURL(url);
+      try { return [await loadImg(url), solta]; } catch (e) { solta(); throw e; }
+    }
+  }
   const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   async function uploadPhoto(file) {
     if (!file || !/^image\//.test(file.type || "image/")) throw new Error("Escolha uma foto em JPG ou PNG.");
-    let img, url;
-    try { img = await createImageBitmap(file, { imageOrientation: "from-image" }); }
-    catch {
-      url = URL.createObjectURL(file);
-      try { img = await loadImg(url); }
-      catch (e) {
-        if (/hei[cf]/i.test(file.type || "") || /\.hei[cf]$/i.test(file.name || "")) {
-          throw new Error("Foto em HEIC, que o navegador não abre. Escolha outra ou desligue o HEIF nas configurações da câmera.");
-        }
-        throw e;
+    let img, solta;
+    try { [img, solta] = await abreFoto(file); }
+    catch (e) {
+      if (/hei[cf]/i.test(file.type || "") || /\.hei[cf]$/i.test(file.name || "")) {
+        throw new Error("Foto em HEIC, que o navegador não abre. Escolha outra ou desligue o HEIF nas configurações da câmera.");
       }
+      throw e;
     }
     try {
       const full = await toJpeg(img, 1600, 0.85);
@@ -7219,7 +7484,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const res = await API.post("api/photos", { full: await b64(full), thumb: await b64(thumb) });
       if (window.INV_PHOTO_STORE) window.INV_PHOTO_STORE(res.file, full, thumb);
       return res.file;
-    } finally { if (url) URL.revokeObjectURL(url); if (img && img.close) img.close(); }
+    } finally { solta(); }
   }
   let pickCb = null;
   function pickFiles(cb, { camera = false, multiple = true } = {}) {
@@ -11058,6 +11323,11 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "item-arquivar": if (item) arquivarItem(item, true); break;
       case "item-reativar": if (item) arquivarItem(item, false); break;
       case "item-devolvido": if (item) devolvido(item); break; // 1.224.0
+      case "item-apagar": if (item) deleteItem(item); break; // 1.225.0: Conferir, um que não achou
+      case "conf-marca": if (item) confMarca(base.id, item.id, b.dataset.v); break;
+      case "conf-terminar": confTerminar(base.id, b); break;
+      case "conf-achei": if (item) confAchei(item); break;
+      case "conf-nova": confNova(base.id); break;
       case "sheet-close": if (sheet) requestClose(sheet); break;
       case "search-filtros": { // 1.80.0: Buscar › Filtros fecha e abre num toque no título (o aparelho lembra), como nos outros apps
         const shut = dobraAlto("busca-filtros");
@@ -11212,31 +11482,16 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "chat": openChat(); break;
       case "voice-refresh": { const slot = $('#view [data-slot="voice-panel"]'); if (slot) slot.innerHTML = `<p class="muted">Verificando…</p>`; await loadVoice(true); if (slot && document.contains(slot)) renderVoicePanel(slot); break; }
       case "print": if (window.INV_PRINT) toast(window.INV_PRINT); else window.print(); break;
-      case "rep-pdf": {
-        if (window.INV_PRINT) { e.preventDefault(); toast(window.INV_PRINT); break; }
-        // a tela fica num quadro da página do Home Assistant, e o app do Home Assistant no Android só baixa o que a página
-        // de cima pede: o link vai para lá e é clicado, como o Home Assistant faz com os backups (mesma origem, pelo
-        // ingress); sem isso (outra origem), o link baixa sozinho
-        try {
-          const d = window.top.document, a = d.createElement("a");
-          a.href = b.href; a.download = b.getAttribute("download") || ""; a.target = "_blank"; a.style.display = "none";
-          d.body.appendChild(a); a.dispatchEvent(new MouseEvent("click")); d.body.removeChild(a);
-          e.preventDefault();
-          toast("Baixando o PDF…");
-        } catch { /* outra origem */ }
+      case "rep-pdf":
+        if (window.INV_PRINT) { e.preventDefault(); toast(window.INV_PRINT); }
+        else if (repSeguro()) { e.preventDefault(); segBaixar(b.getAttribute("download") || ""); } // 1.225.0
+        else if (baixarNoTopo(b.href, b.getAttribute("download") || "")) { e.preventDefault(); toast("Baixando o PDF…"); }
         break;
-      }
-      case "anexo-baixar": { // como o PDF do relatório: pela página de cima (o app do Home Assistant no Android só baixa o que ela pede)
-        if (window.INV_EXPORT) { e.preventDefault(); toast(window.INV_EXPORT("anexo")); break; }
-        try {
-          const d = window.top.document, a = d.createElement("a");
-          a.href = b.href; a.download = b.getAttribute("download") || ""; a.target = "_blank"; a.style.display = "none";
-          d.body.appendChild(a); a.dispatchEvent(new MouseEvent("click")); d.body.removeChild(a);
-          e.preventDefault();
-          toast("Baixando…");
-        } catch { /* outra origem */ }
+      case "rep-tipo": LS.set("reportTipo", b.dataset.v); renderView(false); $(`#rep-tipo-${b.dataset.v}`)?.focus({ preventScroll: true }); break; // 1.225.0
+      case "anexo-baixar":
+        if (window.INV_EXPORT) { e.preventDefault(); toast(window.INV_EXPORT("anexo")); }
+        else if (baixarNoTopo(b.href, b.getAttribute("download") || "")) { e.preventDefault(); toast("Baixando…"); }
         break;
-      }
       case "retry": case "de-novo": { // 1.216.0: o que não carregou, de novo: a tela inteira, um cartão da ficha ou os da tela
         const it = sheet && D.itemById.get(sheet.itemId), de = b.dataset.de;
         deNovo(b);
@@ -11270,7 +11525,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     else if (k === "apps-busca") { appsDetBusca = t.value; filtraAppsDet(); }
     else if (CADA[k]) { // 1.215.0: o número do Outro (dia ou dias)
       if (/\D/.test(t.value)) t.value = t.value.replace(/\D+/g, "");
-      $("[data-cada-un]", t.parentElement).textContent = CADA[k].un[+t.value === 1 ? 0 : 1];
+      if (CADA[k].un) $("[data-cada-un]", t.parentElement).textContent = CADA[k].un[+t.value === 1 ? 0 : 1];
       $(`#${k}-err`).hidden = true;
     }
     else if (k === "home-q" && t.value.trim()) {
@@ -11389,6 +11644,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
   });
   // 1.215.0: o número do Outro vem marcado (escrever troca o de agora), e o Enter grava
   document.addEventListener("focusin", (e) => { const t = e.target; if (t.dataset && CADA[t.dataset.input]) t.setSelectionRange(0, t.value.length); });
+  document.addEventListener("error", (e) => { const f = e.target.closest && e.target.closest(".rsg-nota"); if (f) f.remove(); }, true); // 1.225.0: a nota que não abre fica só com o nome, como no PDF
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset && CADA[e.target.dataset.input]) { e.preventDefault(); e.target.blur(); } });
   document.addEventListener("keydown", (e) => {
     const tabBtn = e.target.closest && e.target.closest('.more-tabs [role="tab"]');
@@ -11442,7 +11698,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - s.at > 800) return;
     const d = dx < 0 ? 1 : -1; // dedo para a esquerda: a próxima aba
     let to = null;
-    if (base.name === "room") to = d < 0 ? "#/comodos" : null;
+    if (base.name === "room") to = d < 0 ? (base.conferir ? hashOf({ ...base, conferir: false }) : "#/comodos") : null;
     else if (inMore(base.name) && base.name !== "menu") to = d < 0 ? "#/mais" : null; // Relatório, Novidades, Configurações, Sobre: volta ao menu
     else {
       const tabs = SWIPE_TABS(), i = tabs.findIndex(([n]) => n === base.name), j = i + d;

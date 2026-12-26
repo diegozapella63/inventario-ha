@@ -944,6 +944,12 @@ mark { background: var(--tag-soft); color: inherit; border-radius: 2px; padding:
 .rhead h1 { margin: 10px 0 0; font: 700 clamp(34px, 6vw, 46px)/1 var(--font-c); letter-spacing: -0.005em; }
 .rhead .stats { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; color: var(--muted); font-size: 15px; }
 .rhead .stats b { color: var(--ink); font-weight: 600; }
+/* 1.225.0: o que se faz com o cômodo, embaixo do nome: dois botões iguais; no computador, na largura de sempre deles */
+.rhead-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.rhead-acts > .btn { width: 100%; min-width: 0; margin: 0; }
+.rhead-acts > .btn:only-child { grid-column: 1 / -1; }
+@media (max-width: 359px) { .rhead-acts { grid-template-columns: minmax(0, 1fr); } } /* em 320 px, um embaixo do outro, com o nome numa linha */
+@media (min-width: 1000px) { .rhead-acts { grid-template-columns: repeat(2, minmax(0, 280px)); } .rhead-acts > .btn:only-child { grid-column: auto; } }
 .rhead-val { text-align: right; }
 .rhead-val .big { font: 700 clamp(30px, 5vw, 40px)/1 var(--font-c); white-space: nowrap; }
 .rhead-val .small { color: var(--muted); font-size: 14px; margin-top: 6px; }
@@ -1167,6 +1173,29 @@ button.irow { width: 100%; font: inherit; text-align: left; background: none; bo
 .vp-lista .vp-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vp-lista .vp-v { flex: none; font-weight: 600; }
 
+/* 1.225.0 (IN-R44): Conferir um cômodo: os botões embaixo do item, altos para a mão (o Está aqui e o Não achei; terminada, o que
+   fazer com cada um que não achou); no pé, quantos já foram e o Terminar */
+.ilist > li.conf-li { display: grid; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.conf-li > .irow { border-bottom: 0; }
+.conf-acts { display: grid; grid-template-columns: repeat(2, minmax(max-content, 1fr)); gap: 8px; }
+.conf-acts > .btn { min-width: 0; padding: 0 8px; }
+.selbar.conf-pe { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+.conf-n { margin: 0; color: var(--muted); font-size: 15px; }
+.conf-n b { color: var(--ink); font: 600 19px/1 var(--font-c); }
+@media (min-width: 700px) {
+  .conf-acts { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
+  /* o item com a linha toda (a tela com uma coluna; no computador, o sozinho no grupo): os dois botões ao lado do nome */
+  .conferir { --ao-lado: minmax(0, 1fr) 290px; }
+  .ilist > li.conf-li:only-child:has(> .pick-grid) { grid-template-columns: var(--ao-lado); column-gap: 14px; align-items: center; padding-bottom: 0; }
+}
+@media (min-width: 700px) and (max-width: 1199.98px) {
+  .ilist > li.conf-li:has(> .pick-grid) { grid-template-columns: var(--ao-lado); column-gap: 14px; align-items: center; padding-bottom: 0; }
+}
+@media (min-width: 1200px) { /* os que não achou, numa coluna só, com os quatro ao lado do nome */
+  .zone > .ilist > li.conf-li:has(> .conf-acts) { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; padding: 0; box-shadow: none; }
+  .zone > .ilist:not(.rooms) > li.conf-li:has(> .conf-acts):not(:last-child) { border-bottom: 1px solid var(--line); }
+}
+@media (min-width: 1000px) { .selbar.conf-pe { grid-template-columns: minmax(0, 1fr) 280px; } }
 @media (max-width: 360px) { .ssum.sel b { display: none; } }
 @media (min-width: 1000px) { .selbar { bottom: 0; } }
 .more { display: flex; justify-content: center; padding: 18px 0; }
@@ -2747,7 +2776,7 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .alto-lista + #zones > .ssum:first-child { margin-top: -10px; }
 .strip + #zones > .ssum:first-child { margin-top: -2px; }
 .ssum + .zone { margin-top: 0; }
-.zone + .zone { margin-top: 18px; }
+.zone + .zone, .mscreen > .panel + .zone { margin-top: 18px; }
 .menu-list { margin-top: 14px; }
 @media (min-width: 700px) { .view { padding-top: 4px; } }
 
@@ -2769,6 +2798,55 @@ html[data-janela] dialog::backdrop { background: transparent; }
 .report { margin-top: 18px; }
 .report .rtotal { margin: 18px 0 0; }
 .rep-room { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+/* 1.225.0, IN-R43: o Relatório para o seguro. Um item embaixo do outro, com a foto, o valor e o que se sabe da compra; no fim, o
+   total e as notas em imagem (impressas, uma por página) */
+.rep-esc { gap: 18px; margin: 4px 0 11px; }
+.rep-esc > .field { margin: 0; }
+.rep-esc > .rep-fil { padding: 0; }
+.rsg-avisos { display: grid; gap: 8px; }
+.rsg-avisos > p, .rsg-pdfs { margin: 0; font-size: 13px; line-height: 1.45; }
+.nfce-alert.rsg-falta { align-items: center; min-height: 50px; text-decoration: none; }
+.rsg-falta > span { flex: 1 1 auto; min-width: 0; }
+.rsg-falta > b { color: var(--tag-text); font-weight: 600; }
+.rsg-l { list-style: none; margin: 18px 0 0; padding: 0; }
+.rsg { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0 16px; align-content: start; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.rsg:first-child { padding-top: 0; }
+.rsg-ft { grid-row: 1 / span 4; display: grid; place-items: center; width: 104px; height: 104px; border-radius: 12px; overflow: hidden; background: var(--surface-2); color: var(--muted); }
+.rsg-ft img { width: 100%; height: 100%; object-fit: cover; }
+.rsg-h { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: baseline; }
+.rsg-h b { font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.rsg-h p { grid-column: 1; margin: 0; color: var(--muted); font-size: 13px; }
+.rsg-v { grid-row: 1 / span 2; grid-column: 2; font: 700 19px/1.2 var(--font-c); white-space: nowrap; text-align: right; }
+.rsg-v small { display: block; margin-top: 3px; color: var(--muted); font: 400 13px/1.3 var(--font); }
+.rsg-d { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; margin: 8px 0 0; font-size: 14px; line-height: 1.4; }
+.rsg-d > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; }
+.rsg-d > .toda { grid-column: 1 / -1; }
+.rsg-d dt { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.rsg-d dd { margin: 0; overflow-wrap: anywhere; }
+.rsg-il { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.rsg-tot { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin: 14px 0 0; font-size: 16px; font-weight: 600; }
+.rsg-tot b { font: 700 22px/1.2 var(--font-c); }
+.rsg-nota { margin: 18px 0 0; padding-top: 18px; border-top: 1px solid var(--line); }
+.rsg-nota figcaption { display: grid; gap: 2px; margin-bottom: 10px; }
+.rsg-nota figcaption b { font-size: 16px; font-weight: 600; }
+.rsg-nota figcaption span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.rsg-nota img { display: block; max-width: min(100%, 640px); height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.rsg-vazio { margin: 18px 0 0; }
+@container relatorio (max-width: 619.98px) {
+  .rsg-d { grid-template-columns: minmax(0, 1fr); }
+}
+@container relatorio (max-width: 479.98px) {
+  .rsg { grid-template-columns: 76px minmax(0, 1fr); gap: 0 12px; }
+  .rsg-ft { grid-row: 1; width: 76px; height: 76px; }
+  .rsg-h { grid-template-columns: minmax(0, 1fr); }
+  .rsg-v { grid-row: auto; grid-column: 1; text-align: left; }
+  .rsg-d, .rsg-il { grid-column: 1 / -1; }
+}
+@media print {
+  .rsg { break-inside: avoid; }
+  .rsg-nota { break-before: page; margin: 0; padding: 0; border: 0; }
+  .rsg-nota img { max-width: 100%; max-height: 23cm; }
+}
 
 /* 1.153.0: Anotações no MemorIA na ficha do item (os blocos ligados a ele) */
 .alist { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
@@ -3227,6 +3305,7 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 body p.muted.bk-dica { font-size: 14px; margin: 0; }
 body .ai-como { margin-top: 12px; }
 body p.muted.dlg-intro { margin: 0 0 12px; }
+body p.muted.dlg-intro:last-child { margin: 0; } /* só a pergunta, sem nenhum campo embaixo */
 body .err-acoes, body .ct-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
 body .err-acoes { margin-top: 10px; }
 body div.formerr.cat-err { margin-top: 14px; }

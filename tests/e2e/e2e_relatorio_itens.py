@@ -56,7 +56,7 @@ async def body(r, p):
 
     # -- Mostrar itens: ligado de início, ao lado do Mostrar fotos, no Filtros; o Baixar PDF fora dele
     r.check(await pg.is_checked('[data-input="rep-items"]'), "Mostrar itens ligado de início")
-    r.eq(" ".join((await pg.inner_text(".rep-tools")).split()), "Filtros Mostrar itens Mostrar fotos Baixar PDF", "no alto: o Filtros com o Mostrar itens e o Mostrar fotos, e o Baixar PDF")
+    r.eq(" ".join((await pg.inner_text(".rep-tools")).split()), "Filtros Tipo Completo Para o seguro Mostrar itens Mostrar fotos Baixar PDF", "no alto: o Filtros com o Tipo (1.225.0), o Mostrar itens e o Mostrar fotos, e o Baixar PDF")
     # 1.171.1 (o dono: "veja o relatório do correria os campos se expandem na largura… faz igual do correria"): num cartão,
     # do mesmo tamanho, na largura toda dele
     bb = [await pg.locator(s).bounding_box() for s in (".rep-itens", ".rep-fotos", '[data-act="rep-pdf"]')]
@@ -71,7 +71,7 @@ async def body(r, p):
     r.eq(fundo, "1px", "as escolhas num cartão, com a borda")
     await pg.click("#rep-filtros-h")
     r.eq([await pg.get_attribute("#rep-filtros-h", "aria-expanded"), " ".join((await pg.inner_text("#rep-filtros-h")).split()), await pg.is_visible(".rep-itens"), await pg.is_visible('[data-act="rep-pdf"]')],
-         ["false", "Filtros · Com itens, fotos", False, True], "o Filtros fechado diz o que mostra, e o Baixar PDF fica à vista")
+         ["false", "Filtros · Completo, com itens, fotos", False, True], "o Filtros fechado diz o que mostra, e o Baixar PDF fica à vista")
     await r.shot(pg, "relatorio-filtros-fechado")
     await pg.reload()
     await pg.wait_for_selector(".report")

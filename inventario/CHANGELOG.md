@@ -1,5 +1,12 @@
 # Mudanças
 
+## 1.225.0
+
+- **Conferir um cômodo**: no cômodo, toque em **Conferir** e marque, item por item, **Está aqui** ou **Não achei**. Dá para parar no celular e continuar no computador. No fim, cada um que você não achou tem **Mudar de lugar**, **Vendido** e **Apagar**. Pelo CorrerIA também.
+- **Relatório para o seguro**: no **Filtros** do **Relatório**, escolha **Para o seguro** e a partir de que valor. Vêm os itens do mais caro para o mais barato, com a foto, a marca, o modelo e o valor; no fim, o total e as notas em foto. Um aviso diz quantos estão sem foto ou sem nota.
+- **Juntar**: em **Quantidade**, escolha **Somar**, para unidades iguais, ou **É o mesmo item**, para o que foi cadastrado duas vezes.
+- **Desfazer a compra no EconomIA**: se o item volta à lista no mesmo dia, o **Dura até** do consumível volta ao de antes.
+
 ## 1.224.0
 
 - **Garantias vencendo**: no Agora, 30 dias antes, o nome do item e até quando vale a garantia. Um toque abre a ficha.

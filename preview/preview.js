@@ -105,6 +105,7 @@
   // fotos enviadas na prévia ficam só na memória do navegador
   window.INV_PHOTO_STORE = (name, full, thumb) => { ST.blobs.set(name, { photos: URL.createObjectURL(full), thumbs: URL.createObjectURL(thumb) }); };
   window.INV_PHOTO_URL = (f, kind) => { const b = ST.blobs.get(f); return b ? b[kind] || b.photos : null; };
+  window.INV_ANEXO_URL = (f) => window.INV_PHOTO_URL(f, "photos"); // 1.225.0: a nota em imagem, no Relatório para o seguro
   window.INV_EXPORT = () => OFF + "este botão baixa o arquivo para o seu computador.";
   window.INV_PRINT = OFF + "este botão baixa o relatório em PDF.";
 
@@ -385,7 +386,8 @@
         else {
           it.cat = CATS.has("cat" in body ? body.cat : it.cat) ? ("cat" in body ? body.cat : it.cat) : "outros";
           if ("qty" in body) it.qty = String(body.qty || "1").trim() || "1";
-          if ("value" in body) it.value = money(body.value);
+          if ("value" in body) { const v = money(body.value); if (v !== it.value) it.valueAt = now(); it.value = v; }
+          if (body.valueAt) it.valueAt = /T/.test(body.valueAt) ? body.valueAt : `${body.valueAt}T00:00:00-03:00`; // a data da compra (o Ler com a IA)
         }
         if ("photos" in body) it.photos = [...(body.photos || [])];
         if ("photos" in body || "photoSrc" in body) {
@@ -507,6 +509,24 @@
       d.rooms.forEach((r) => { r.order = pos.has(r.id) ? pos.get(r.id) : 999; });
       d.rooms.sort((a, b) => kindRank(a) - kindRank(b) || a.order - b.order).forEach((x, i) => { x.order = i; });
       return { rooms: clone(d.rooms), rev: bump() };
+    }
+    // 1.225.0: o Conferir de um cômodo (as contas do conferencia.py, encurtadas)
+    if ((m = path.match(/^api\/rooms\/([^/]+)\/conferir$/)) && method === "POST") {
+      const r = room(d, decodeURIComponent(m[1]));
+      if (!r) fail("Este cômodo não existe mais.", 404);
+      const ids = d.items.filter((i) => i.room === r.id && !i.lentTo).map((i) => i.id), antes = (r.conf || {}).fim || (r.conf || {}).antes;
+      let c = r.conf && !body.de_novo ? r.conf : { desde: now(), aqui: [], nao: [], ...(antes ? { antes } : {}) };
+      for (const [i, v] of Object.entries(body.marcas || {}).filter(([k]) => ids.includes(k))) {
+        const poe = (l, sim) => [...l.filter((x) => x !== i), ...(sim ? [i] : [])], tinha = c.nao.includes(i);
+        c = c.fim ? { ...c, n: c.n + (v === "aqui" && tinha ? 1 : v === "nao" && !tinha ? -1 : 0), nao: poe(c.nao, v === "nao") }
+          : { ...c, aqui: poe(c.aqui, v === "aqui"), nao: poe(c.nao, v === "nao") };
+      }
+      if (body.terminar && !c.fim) {
+        const nao = ids.filter((i) => c.nao.includes(i) || (body.resto === "nao" && !c.aqui.includes(i)));
+        c = { fim: now(), n: ids.length - nao.length, nao };
+      }
+      r.conf = c;
+      return { room: clone(r), rev: bump() };
     }
     if ((m = path.match(/^api\/rooms\/([^/]+)\/photos$/)) && method === "POST") {
       const r = room(d, decodeURIComponent(m[1]));
@@ -1063,6 +1083,7 @@
       if (!tipo) fail("Use um PDF ou uma foto (JPG, PNG ou WebP).");
       if (blob.size > 15 * 1048576) fail("Cada anexo vai até 15 MB.", 413);
       const file = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join("") + "." + { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[tipo];
+      ST.blobs.set(file, { photos: URL.createObjectURL(blob) });
       it.anexos = (it.anexos || []).concat([{ file, nome: String(decodeURIComponent(m[2] || "")).replace(/[\x00-\x1f/\\]+/g, " ").trim().slice(0, 80) || "documento", tipo, tam: blob.size, em: now() }]);
       return { item: clone(it), rev: bump() };
     }

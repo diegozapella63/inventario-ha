@@ -96,6 +96,44 @@ class Consumiveis(ServerCase):
         self.assertEqual(self.app.get("api/integracao/consumiveis", headers=self.chave())[2], {"versao": self.app.get("api/health")[2]["version"], "ligado": False, "consumiveis": []}, "desligado: nenhum para os outros apps")
         self.assertEqual(self.app.post("api/rooms", {"kind": "consumiveis"})[0], 409)
 
+    def test_a_compra_desfeita_no_economia(self):
+        """1.225.0: o EconomIA 1.153.0 desfaz a compra de hoje (o item reaberto na lista do Home Assistant): o Dura até volta."""
+        self.app.ok("PUT", "api/settings", {"consumiveis": True})
+        self.app.ok("POST", "api/rooms", {"kind": "consumiveis"})
+        novo = lambda **k: self.app.ok("POST", "api/items", {"room": "consumiveis", "dur": 30, "_restore": True, **k})["item"]["id"]  # noqa: E731
+        it = lambda iid: next(i for i in self.app.data()["items"] if i["id"] == iid)  # noqa: E731
+        pede = lambda acao, corpo, **k: self.app.post(f"api/integracao/consumiveis/{acao}", corpo, **k)  # noqa: E731
+        a, b = novo(name="Sabonete de lavanda", durAt="2026-01-10"), novo(name="Sabonete liq 250ml", durAt="2026-01-10")
+        self.addCleanup(lambda: [self.app.request("DELETE", f"api/items/{i}") for i in (a, b)])  # o servidor é da classe
+        antes = it(a)
+        self.assertEqual(pede("desfazer", {"nome": "Sabonete de lavanda", "dura_ate": "2026-02-09"})[0], 401, "só com a chave")
+        # conta de outro dia: nada muda
+        st, _, r = pede("desfazer", {"nome": "Sabonete de lavanda", "dura_ate": "2026-02-01"}, headers=self.chave())
+        self.assertEqual((st, r["ok"], r["aviso"], it(a)), (200, False, "A duração não conta de hoje: ficou como estava.", antes))
+        # comprado hoje e desfeito: como antes, também com outra duração dita na compra
+        for dias in (None, 90):
+            with self.subTest(dias=dias):
+                pede("comprado", {"nome": "Sabonete de lavanda", **({"dias": dias} if dias else {})}, headers=self.chave())
+                self.assertNotEqual(it(a)["durAt"], "2026-01-10")
+                st, _, r = pede("desfazer", {"nome": " sabonete de LAVANDA ", "dura_ate": "2026-02-09"}, headers=self.chave())
+                self.assertEqual((st, r["ok"], r["dura_ate"], r["versao"]), (200, True, "2026-02-09", self.app.get("api/health")[2]["version"]))
+                self.assertEqual((it(a)["durAt"], it(a)["dur"], it(a)["updatedBy"]), ("2026-01-10", 30, "EconomIA") if not dias else ("2025-11-11", 90, "EconomIA"))
+        # pelo nome de quem foi juntado com ele
+        self.app.ok("POST", "api/items/juntar", {"fica": a, "ids": [a, b]})
+        pede("comprado", {"nome": "Sabonete LIQ 250ml"}, headers=self.chave())
+        self.assertEqual(pede("desfazer", {"nome": "Sabonete LIQ 250ml", "dura_ate": "2026-03-01"}, headers=self.chave())[2]["dura_ate"], "2026-03-01")
+        # o que não dá
+        for corpo, status, msg in (({"nome": "Sabonete de lavanda", "dura_ate": "01/03/2026"}, 400, "dura_ate é uma data, como 2026-12-25."), ({"nome": "Sabonete de lavanda"}, 400, "dura_ate é uma data, como 2026-12-25."),
+                                   ({"nome": "Sabonete de lavanda", "dura_ate": "2026-02-30"}, 400, "dura_ate é uma data, como 2026-12-25."), ({"nome": "Não existe", "dura_ate": "2026-03-01"}, 404, "Consumível não encontrado.")):
+            with self.subTest(corpo=corpo):
+                st, _, r = pede("desfazer", corpo, headers=self.chave())
+                self.assertEqual((st, r["error"]), (status, msg))
+        # sem a duração não há o que contar
+        self.app.ok("PUT", f"api/items/{a}", {"dur": 0})
+        self.assertFalse(pede("desfazer", {"nome": "Sabonete de lavanda", "dura_ate": "2026-03-01"}, headers=self.chave())[2]["ok"])
+        self.app.ok("PUT", "api/settings", {"consumiveis": False})
+        self.assertEqual(pede("desfazer", {"nome": "Sabonete de lavanda", "dura_ate": "2026-03-01"}, headers=self.chave())[0], 404, "desligado")
+
     def test_a_foto_do_consumivel_para_o_economia(self):
         """1.179.2 (o dono, na Reposição do EconomIA: "Se tem a foto você mostra aqui?"): a lista diz `foto: true` e a rota dá
         a miniatura da capa, com a chave, só dos consumíveis. Fotos da casa de teste (ilustradas); nomes inventados."""

@@ -41,6 +41,7 @@ class Resposta:
     """Um pedido de mentira para chamar as funções das rotas direto; guarda o que seria enviado ao navegador."""
     send_bytes = S.Handler.send_bytes
     send_json = S.Handler.send_json
+    send_disco = S.Handler.send_disco
 
     def __init__(self, body=None, command="GET"):
         self.body, self.command = body or {}, command

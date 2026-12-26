@@ -37,6 +37,7 @@ def _obj(props, obrig=()):
 
 _ID = {"type": "string", "description": "O id do item (ex.: sal-003) ou o código que aparece na tela (ex.: SAL-003)."}
 _COMODO = {"type": "string", "description": "O id, o código (ex.: SAL) ou o nome do cômodo; Bens para o que fica fora de casa."}
+_IDS_CONF = {"type": "array", "items": {"type": "string"}, "description": "Os ids ou os códigos dos itens deste cômodo."}
 _CATEGORIA = {"type": "string", "description": "O id ou o nome da categoria (veja inventario_resumo). Padrão: Outros."}
 _VALOR = {"type": "number", "minimum": 0, "description": "Em reais: o valor de todas as unidades juntas."}
 _QTD = {"type": "string", "description": "Ex.: 1, 2 ou 3 pares. Padrão: 1."}
@@ -66,12 +67,15 @@ E_NOTA = re.compile(r"\b(nota[a-z]*|nf[ce]{0,2}\d*|danfe\d*|cupo[mn]s?|recibos?|
 E_OUTRO = re.compile(r"\b(garantia|manual|manuais|certificado|seguro|apolice|etiqueta|contrato|escritura|laudo|guia)\b")
 
 
+def notas_de(srv, it) -> list:
+    """Os anexos do item que são nota (1.225.0: os que entram no Relatório para o seguro; o notasDe do app.js)."""
+    anexos = [(x, re.sub(r"[^a-z0-9]+", " ", srv.fold(x.get("nome") or ""))) for x in it.get("anexos") or [] if isinstance(x, dict)]
+    return [x for x, n in anexos if E_NOTA.search(n) or not E_OUTRO.search(n)]
+
+
 def tem_nota(srv, it) -> bool:
     """O item tem a nota fiscal: veio da leitura de uma (os detalhes dizem) ou tem o anexo dela."""
-    if re.search(D_NOTA, re.sub("sem (?:a |o )?" + D_NOTA, "", srv.fold(it.get("details") or ""))):
-        return True
-    nomes = [re.sub(r"[^a-z0-9]+", " ", srv.fold(x.get("nome") or "")) for x in it.get("anexos") or [] if isinstance(x, dict)]
-    return any(E_NOTA.search(n) or not E_OUTRO.search(n) for n in nomes)
+    return bool(re.search(D_NOTA, re.sub("sem (?:a |o )?" + D_NOTA, "", srv.fold(it.get("details") or ""))) or notas_de(srv, it))
 
 
 def falta_no(srv, it) -> set:
@@ -550,6 +554,16 @@ FERRAMENTAS = [
     {"nome": "tirar_fotos", "titulo": "Tirar fotos de um item", "grava": True, "apaga": True,
      "descricao": "Tira fotos de um item: as de número tal (1 é a primeira) ou todas.",
      "entrada": _obj({"id": _ID, "quais": {"type": "array", "items": {"type": "integer", "minimum": 1}}, "todas": {"type": "boolean"}}, ["id"])},
+    # 1.225.0, IN-R44
+    {"nome": "conferir_comodo", "titulo": "Conferir cômodo", "grava": True,
+     "descricao": "Confere os itens de um cômodo, como o Conferir da tela. Só com comodo, diz quando foi conferido, os itens que faltam "
+                  "marcar e os que não achou. aqui e nao_achei marcam os itens (a conferência fica guardada: dá para parar e continuar "
+                  "depois); sem_marca tira a marca. terminar fecha: se ainda há itens sem marca, o_resto diz o que vale para eles "
+                  "(pergunte à pessoa). Achou depois de terminar? Mande em aqui. O que não achou pode mudar de cômodo (mover_itens), "
+                  "ser vendido (marcar_vendido) ou apagado (apagar_item).",
+     "entrada": _obj({"comodo": _COMODO, "aqui": _IDS_CONF, "nao_achei": _IDS_CONF, "sem_marca": _IDS_CONF,
+                      "terminar": {"type": "boolean"}, "o_resto": {"type": "string", "enum": ["aqui", "nao_achei"]},
+                      "de_novo": {"type": "boolean", "description": "Começa outra conferência, do zero."}}, ["comodo"])},
     {"nome": "ordenar_comodos", "titulo": "Mudar a ordem dos cômodos", "grava": True,
      "descricao": "Põe um cômodo numa posição da lista (1 é o primeiro), como o Organizar de Cômodos. Bens e Consumíveis ficam sempre no fim.",
      "entrada": _obj({"comodo": {"type": "string"}, "posicao": {"type": "integer", "minimum": 1}}, ["comodo", "posicao"])},
@@ -605,7 +619,7 @@ PRECISA = {
     "amados_e_odiados": ("consumiveis",), "comprei": ("consumiveis",), "substituir_consumivel": ("consumiveis",),
     "substituir_por_foto": ("consumiveis",), "arquivar_consumivel": ("consumiveis",), "gosto_consumivel": ("consumiveis",),
     "odiar_marca": ("consumiveis",), "fipe": ("bens",),
-    "novo_comodo": ("areas",), "editar_comodo": ("areas",), "ordenar_comodos": ("areas",),
+    "novo_comodo": ("areas",), "editar_comodo": ("areas",), "ordenar_comodos": ("areas",), "conferir_comodo": ("areas",),
     "vendas": ("patrimonio",), "por_a_venda": ("patrimonio",), "marcar_vendido": ("patrimonio",), "desfazer_venda": ("patrimonio",),
     "apagar_vendido": ("patrimonio",), "receber_venda": ("patrimonio", "gerencia"),
     "tarefas_do_item": ("resolvia",), "criar_tarefa_do_item": ("resolvia",), "concluir_tarefa_do_item": ("resolvia",),
@@ -616,7 +630,7 @@ SO_COM = {**dict.fromkeys(("novidades", "conferir_novidades", "apps_novidades", 
           **dict.fromkeys(("ler_arquivo", "apagar_pesquisa", "recursos", "buscar_recursos"), "ia"),
           **dict.fromkeys(("avaliar", "pareceres", "avaliar_varios", "amados_e_odiados", "comprei", "substituir_consumivel",
                            "substituir_por_foto", "arquivar_consumivel", "gosto_consumivel", "odiar_marca"), "consumiveis"),
-          "fipe": "bens", **dict.fromkeys(("novo_comodo", "editar_comodo", "ordenar_comodos"), "areas"), "anexos": "anexos"}
+          "fipe": "bens", **dict.fromkeys(("novo_comodo", "editar_comodo", "ordenar_comodos", "conferir_comodo"), "areas"), "anexos": "anexos"}
 GERENCIA_NAO_COMPARTILHA = "O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps."
 DESLIGADO = {
     "ia": "A IA do InventarIA está desligada (Mais › Configurações › Integrações › Usar IA). Diga isso à pessoa.",
@@ -1037,7 +1051,7 @@ def _resumo(srv) -> str:
                 if z and z not in zs:
                     zs.append(z)
             c["zonas"] = zs
-        comodos.append(c)
+        comodos.append(dict(c, **_conferido(srv, r)))
     total = round(sum(val(i) for i in items), 2)
     out = {"total": total, "itens": len(items)}
     if taxas:
@@ -2388,6 +2402,44 @@ def _ordenar_comodos(srv, a, quem) -> str:
     return f"{room.get('name')} agora é o {pos}º. A ordem: " + ", ".join(nomes) + "."
 
 
+def _conferido(srv, room) -> dict:
+    """1.225.0, IN-R44: como está a conferência de um cômodo, para o resumo e o conferir_comodo: quando foi a última, quantos já
+    têm marca na que está andando e os que não achou."""
+    e = srv.conferencia.estado(room.get("conf"), srv.conferencia.do_comodo(srv.STORE.data["items"], room["id"]))
+    out = {"conferido_em": e["conferido_em"][:10]} if e["conferido_em"] else {}
+    if e["andando"]:
+        out["conferindo"] = f"{len(e['aqui']) + len(e['nao'])} de {e['total']}"
+    if e["nao"]:
+        out["nao_achou"] = len(e["nao"])
+    return out
+
+
+def _conferir_comodo(srv, a, quem) -> str:
+    room = _achar_comodo(srv, a.get("comodo"))
+    if isinstance(room, str) or _area(room):
+        raise ErroFerramenta("Só os cômodos da casa se conferem: Bens e Consumíveis não.")
+    daqui = set(srv.conferencia.do_comodo(srv.STORE.data["items"], room["id"]))
+    marcas = {}
+    for campo, v in (("aqui", "aqui"), ("nao_achei", "nao"), ("sem_marca", "")):
+        ids = a.get(campo) or []
+        if not isinstance(ids, list):
+            raise ErroFerramenta(f"{campo}: uma lista de ids.")
+        for i in ids:
+            it = _achar_item(srv, i)
+            if it["id"] not in daqui:
+                raise ErroFerramenta(f"{it.get('name')} está emprestado: não entra na conferência." if it.get("lentTo") and it["room"] == room["id"]
+                                     else f"{it.get('name')} não está em {room.get('name')}: está em {_nome_comodo(srv, it['room'])}.")
+            if it["id"] in marcas:
+                raise ErroFerramenta(f"{it.get('name')} veio duas vezes: mande cada item numa lista só.")
+            marcas[it["id"]] = v
+    if a.get("de_novo") is True or marcas or a.get("terminar") is True:
+        room = srv.STORE.conferir_room(room["id"], {"de_novo": a.get("de_novo") is True, **({"marcas": marcas} if marcas else {}),
+                                                    "terminar": a.get("terminar") is True, "resto": {"nao_achei": "nao"}.get(a.get("o_resto"), a.get("o_resto"))})
+    e = srv.conferencia.estado(room.get("conf"), srv.conferencia.do_comodo(srv.STORE.data["items"], room["id"]))
+    nomes = lambda ids: [{"id": i, "codigo": srv.STORE.tag(srv.STORE.item(i)), "nome": srv.STORE.item(i).get("name")} for i in ids]  # noqa: E731
+    return _json({"comodo": room.get("name"), "itens": e["total"], **_conferido(srv, room), "nao_achou": nomes(e["nao"]), "faltam": nomes(e["falta"])})
+
+
 OPCOES = (("itens_da_casa", "itens"), ("bens", "bens"), ("consumiveis", "consumiveis"), ("zonas", "zones"),
           ("consumiveis_por_comodo", "cons_comodo"), ("novidades", "news"), ("apps_do_celular", "news_apps"), ("apps_do_computador", "news_pc"),
           ("valor_de_hoje", "deprec"), ("sensores", "ha_sensors"), ("avisar_no_celular", "news_aviso"), ("garantia", "garantia"),
@@ -3030,7 +3082,7 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
             faz = {"cadastrar_itens": _cadastrar, "editar_item": _editar, "mover_itens": _mover, "apagar_item": _apagar,
                    "alterar_itens": _alterar_itens, "novo_comodo": _novo_comodo, "comprei": _comprei, "substituir_consumivel": _substituir, "arquivar_consumivel": _arquivar, "gosto_consumivel": _gosto, "odiar_marca": _odiar_marca, "editar_comodo": _editar_comodo, "categoria": _categoria,
                    "por_a_venda": _por_a_venda, "desfazer_venda": _desfazer_venda, "apagar_vendido": _apagar_vendido,
-                   "duplicar_item": _duplicar_item, "tirar_fotos": _tirar_fotos, "ordenar_comodos": _ordenar_comodos}[nome]
+                   "duplicar_item": _duplicar_item, "tirar_fotos": _tirar_fotos, "ordenar_comodos": _ordenar_comodos, "conferir_comodo": _conferir_comodo}[nome]
             return faz(srv, a, quem)
     except srv.ApiError as e:  # as regras do Store (nome obrigatório, valor, cômodo que não existe…) viram 400 para a IA
         raise ErroFerramenta(e.msg) from None

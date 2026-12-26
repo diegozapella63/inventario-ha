@@ -108,6 +108,7 @@ async def body(r, p):
         r.check(not any("SN4455667788" in s or "111111111111111" in s for s in sug), f"{tag} sem número de série nem IMEI")
         await r.shot(pg, f"ler-{w}")
         await pg.locator("dialog.modal input.fcheck[value='loja']").uncheck()
+        antes = next(i for i in r.data()["items"] if i["id"] == "sal-001")
         await pg.click("dialog.modal [data-ok]")
         await pg.wait_for_selector("dialog.modal .anx-sug", state="detached")
         it = next(i for i in r.data()["items"] if i["id"] == "sal-001")
@@ -116,7 +117,7 @@ async def body(r, p):
         await pg.click("#toasts .toast button")
         await pg.wait_for_function("() => [...document.querySelectorAll('#toasts .toast')].some(t => t.textContent.includes('Desfeito'))")
         it = next(i for i in r.data()["items"] if i["id"] == "sal-001")
-        r.check(it["value"] != 1899.9, f"{tag} o Desfazer volta o valor")
+        r.eq((it["value"], it["valueAt"]), (antes["value"], antes.get("valueAt") or antes["createdAt"]), f"{tag} o Desfazer volta o valor e a data dele, com a hora (1.225.0)")
         # o Mandar ao Gemini Notebook: com o CorrerIA conectado
         os.makedirs(os.path.dirname(estado), exist_ok=True)
         with open(estado, "w", encoding="utf-8") as f:

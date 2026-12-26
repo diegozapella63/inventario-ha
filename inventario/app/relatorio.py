@@ -209,7 +209,7 @@ ICONES = {
     "gem": '<path d="M6.8 4.5h10.4l3.3 4.8L12 19.8 3.5 9.3z"/><path d="M3.5 9.3h17M9.6 4.5 8.4 9.3 12 19.8l3.6-10.5-1.2-4.8"/>',
 }
 # o ícone de cada número e de cada gráfico, como no viewReport do app.js (o kpiCard e o graf)
-IC_NUMERO = {"Na casa": "wallet", "Patrimônio": "wallet", "Itens": "package", "Cômodos": "rooms", "Bens": "home", "Consumíveis": "drop"}
+IC_NUMERO = {"Na casa": "wallet", "Patrimônio": "wallet", "Total": "wallet", "Itens": "package", "Cômodos": "rooms", "Bens": "home", "Consumíveis": "drop"}
 IC_GRAFICO = {"Cômodos": "rooms", "Categorias": "grid", "Itens mais valiosos": "gem", "Bens": "home", "Consumíveis": "drop", "Onde está o valor": "wallet",
               "O que acaba e quando": "hourglass", "Garantias vencendo": "receipt",
               "Valiosos sem foto": "image", "Valor dos bens daqui a um ano": "clock"}
@@ -280,18 +280,31 @@ def mosaico(alturas, topo, fim, inicio, vao=12):
     return pos
 
 
-def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
-    """O PDF do relatório. cor: a cor do app (#rrggbb); tinta: a cor do texto em destaque (a cor do app escurecida, que
-    se lê no branco); ler_foto(nome): os bytes da miniatura (JPG) ou None."""
-    A = pdf.cor_rgb(cor if re.fullmatch(r"#[0-9a-fA-F]{6}", cor or "") else "#f5c400")
-    T = pdf.cor_rgb(tinta) if re.fullmatch(r"#[0-9a-fA-F]{6}", tinta or "") else tuple(c * 0.62 for c in A)
-    FG, MUT, LIN, LIN2, CARD = pdf.cor_rgb("#141a22"), pdf.cor_rgb("#5b6573"), pdf.cor_rgb("#e3e7ec"), pdf.cor_rgb("#eef1f4"), pdf.cor_rgb("#f6f7f9")
-    doc = pdf.Documento("Relatório · InventarIA", "InventarIA")
-    M = 40
-    W = doc.largura_pagina - 2 * M
-    FIM = doc.altura_pagina - 64  # o pé: uma linha e a marca da CorrerIA Code
-    y = [M]
+# 1.225.0: o cabeçalho, os números e o pé são os mesmos no Relatório para o seguro (seguro.py)
+M = 40  # a margem
+FG, MUT, LIN, LIN2, CARD = pdf.cor_rgb("#141a22"), pdf.cor_rgb("#5b6573"), pdf.cor_rgb("#e3e7ec"), pdf.cor_rgb("#eef1f4"), pdf.cor_rgb("#f6f7f9")
 
+
+def cores_do_app(cor, tinta) -> tuple:
+    """A cor do app (#rrggbb) e a do texto em destaque (a cor do app escurecida, que se lê no branco)."""
+    A = pdf.cor_rgb(cor if re.fullmatch(r"#[0-9a-fA-F]{6}", cor or "") else "#f5c400")
+    return A, pdf.cor_rgb(tinta) if re.fullmatch(r"#[0-9a-fA-F]{6}", tinta or "") else tuple(c * 0.62 for c in A)
+
+
+def fim_da_pagina(doc):
+    return doc.altura_pagina - 64  # o pé: uma linha e a marca da CorrerIA Code
+
+
+def pagina_nova(doc):
+    """Mais uma página, com o nome no alto. Devolve onde ela começa."""
+    doc.nova_pagina()
+    doc.texto(M, M + 10, "Relatório · InventarIA", 9, False, MUT)
+    return M + 26
+
+
+def cabecalho(doc, linha, A, T):
+    """O cabeçalho dos relatórios dos apps: a faixa na cor do app, o ícone, o app, o título e a linha (a contagem e quando).
+    Devolve onde começa o que vem embaixo."""
     def icone(x, top, s):
         """O ícone do app: a etiqueta com R$, na cor do app (em pé: o texto do PDF não gira)."""
         u = s / 32
@@ -302,48 +315,90 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
         doc.poligono([P(7 + 2.3 * math.cos(t / 10 * math.tau), 17 + 2.3 * math.sin(t / 10 * math.tau)) for t in range(10)], (1, 1, 1))
         rx, ry = P(20.5, 21.2)
         doc.texto(rx, ry, "R$", 10.5 * u * 0.92, True, FG, "centro")
+    y, h = M, 88
+    doc.retangulo(M, y, doc.largura_pagina - 2 * M, h, borda=LIN, fundo=CARD, raio=10)
+    doc.retangulo(M, y, 5, h, fundo=A)
+    icone(M + 18, y + 18, 52)
+    tx = M + 84
+    w1 = pdf.largura("Inventar", 15, True)
+    doc.texto(tx, y + 24, "Inventar", 15, True, FG)
+    doc.texto(tx + w1, y + 24, "IA", 15, True, T)
+    doc.texto(tx + w1 + pdf.largura("IA", 15, True) + 6, y + 24, "· inventário da casa", 10, False, MUT)
+    doc.texto(tx, y + 52, "Relatório", 22, True, FG)
+    doc.texto(tx, y + 72, linha, 10, False, MUT)
+    return y + h + 14
+
+
+def quadros(doc, y, numeros, A, T):
+    """Os números do alto, um quadro para cada um. Devolve onde começa o que vem embaixo."""
+    n = len(numeros)
+    gap = 10
+    tw = (doc.largura_pagina - 2 * M - gap * (n - 1)) / n
+    # 1.216.0: o valor aparece inteiro («R$ 1.529.680»), como na tela: quando um não cabe, a letra dos números diminui, igual em todos
+    letra = max(8, min([17] + [17 * (tw - 24) / max(1, pdf.largura(val, 17, True)) for _, val in numeros]))
+    for k, (rot, val) in enumerate(numeros):
+        x = M + k * (tw + gap)
+        # como na tela: o ícone num quadrado na cor do app e o nome em cima, o número embaixo
+        doc.retangulo(x, y, tw, 60, borda=LIN, raio=8)
+        doc.icone_quadro(x + 10, y + 9, 17, icone_de(rot, IC_NUMERO), T, _tom(A, 0.16))
+        doc.texto(x + 33, y + 21, pdf.cortar(rot, tw - 43, 9), 9, False, MUT)
+        doc.texto(x + 12, y + 47, pdf.cortar(val, tw - 23, letra, True), letra, True, FG)
+    return y + 74
+
+
+def pe(doc, A, T):
+    """No pé de cada página: a marca da CorrerIA Code (como no Mais > Sobre) e, com mais de uma, o número da página."""
+    W = doc.largura_pagina - 2 * M
+    n = len(doc.paginas)
+    oque = "DESENVOLVIMENTO DE SOFTWARES"
+    nome_w = pdf.largura("CorrerIA Code", 10.5, True)
+    bloco = 16 + 8 + max(nome_w, pdf.largura(oque, 6, True) + 0.9 * (len(oque) - 1))
+    ang = math.radians(-8)
+    for k in range(n):
+        doc.ir_para(k)
+        fy = doc.altura_pagina - 34
+        doc.linha(M, fy - 16, M + W, fy - 16, LIN, 0.8)
+        bx = doc.largura_pagina / 2 - bloco / 2
+        cx, cy = bx + 8, fy + 1
+
+        def gira(px, py):
+            return (cx + px * math.cos(ang) - py * math.sin(ang), cy + px * math.sin(ang) + py * math.cos(ang))
+        quad = []
+        for ox, oy, ini in ((4, 4, 0), (-4, 4, 90), (-4, -4, 180), (4, -4, 270)):
+            for j in range(7):
+                t = math.radians(ini + j * 15)
+                quad.append(gira(ox + 4 * math.cos(t), oy + 4 * math.sin(t)))
+        doc.poligono(quad, A)
+        doc.poligono([gira((px - 12) * 0.46, (py - 12) * 0.46) for px, py in RAIO], pdf.cor_rgb("#1a1210"))
+        tx = bx + 24
+        doc.texto(tx, fy, "Correr", 10.5, True, FG)
+        doc.texto(tx + pdf.largura("Correr", 10.5, True), fy, "IA", 10.5, True, T)
+        doc.texto(tx + pdf.largura("CorrerIA", 10.5, True), fy, " Code", 10.5, True, FG)
+        doc.texto(tx, fy + 9, oque, 6, True, MUT, espaco=0.9)
+        if n > 1:
+            doc.texto(M + W, fy + 4, f"página {k + 1} de {n}", 8, False, MUT, "direita")
+
+
+def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
+    """O PDF do relatório. cor e tinta: as do cores_do_app; ler_foto(nome): os bytes da miniatura (JPG) ou None."""
+    A, T = cores_do_app(cor, tinta)
+    doc = pdf.Documento("Relatório · InventarIA", "InventarIA")
+    W = doc.largura_pagina - 2 * M
+    FIM = fim_da_pagina(doc)
 
     def novo():
-        doc.nova_pagina()
-        y[0] = M
-        doc.texto(M, y[0] + 10, "Relatório · InventarIA", 9, False, MUT)
-        y[0] += 26
+        y[0] = pagina_nova(doc)
 
     def cabe(h):
         if y[0] + h > FIM:
             novo()
 
-    # o cabeçalho dos relatórios dos apps: a faixa na cor do app, o ícone, o app, o título, a contagem e quando
-    h = 88
-    doc.retangulo(M, y[0], W, h, borda=LIN, fundo=CARD, raio=10)
-    doc.retangulo(M, y[0], 5, h, fundo=A)
-    icone(M + 18, y[0] + 18, 52)
-    tx = M + 84
-    w1 = pdf.largura("Inventar", 15, True)
-    doc.texto(tx, y[0] + 24, "Inventar", 15, True, FG)
-    doc.texto(tx + w1, y[0] + 24, "IA", 15, True, T)
-    doc.texto(tx + w1 + pdf.largura("IA", 15, True) + 6, y[0] + 24, "· inventário da casa", 10, False, MUT)
-    doc.texto(tx, y[0] + 52, "Relatório", 22, True, FG)
-    doc.texto(tx, y[0] + 72, f"{d['contagem']} · {d['quando']}", 10, False, MUT)
-    y[0] += h + 14
-
+    y = [cabecalho(doc, f"{d['contagem']} · {d['quando']}", A, T)]
     claro = _tom(A, 0.16)
 
     def numeros():
-        n = len(d["numeros"])
-        gap = 10
-        tw = (W - gap * (n - 1)) / n
         cabe(60)
-        # 1.216.0: o valor aparece inteiro («R$ 1.529.680»), como na tela: quando um não cabe, a letra dos números diminui, igual em todos
-        letra = max(8, min([17] + [17 * (tw - 24) / max(1, pdf.largura(val, 17, True)) for _, val in d["numeros"]]))
-        for k, (rot, val) in enumerate(d["numeros"]):
-            x = M + k * (tw + gap)
-            # como na tela: o ícone num quadrado na cor do app e o nome em cima, o número embaixo
-            doc.retangulo(x, y[0], tw, 60, borda=LIN, raio=8)
-            doc.icone_quadro(x + 10, y[0] + 9, 17, icone_de(rot, IC_NUMERO), T, claro)
-            doc.texto(x + 33, y[0] + 21, pdf.cortar(rot, tw - 43, 9), 9, False, MUT)
-            doc.texto(x + 12, y[0] + 47, pdf.cortar(val, tw - 23, letra, True), letra, True, FG)
-        y[0] += 74
+        y[0] = quadros(doc, y[0], d["numeros"], A, T)
 
     # os gráficos em duas colunas, cada um num cartão (como na tela Gráficos), no mosaico: cada um na coluna mais curta
     def grafico(g, x, top, w, h):
@@ -503,34 +558,5 @@ def gerar_pdf(d, cor="#f5c400", tinta=None, ler_foto=lambda nome: None):
         doc.texto(M, y[0] + 12, "Nenhum item cadastrado.", 11, False, MUT)
     elif not saiu:
         doc.texto(M, y[0] + 12, "Todos os cartões estão escondidos. Mostre algum em Ordem dos cartões.", 11, False, MUT)
-
-    # no pé de cada página: a marca da CorrerIA Code (como no Mais > Sobre) e, com mais de uma, o número da página
-    n = len(doc.paginas)
-    oque = "DESENVOLVIMENTO DE SOFTWARES"
-    nome_w = pdf.largura("CorrerIA Code", 10.5, True)
-    bloco = 16 + 8 + max(nome_w, pdf.largura(oque, 6, True) + 0.9 * (len(oque) - 1))
-    ang = math.radians(-8)
-    for k in range(n):
-        doc.ir_para(k)
-        fy = doc.altura_pagina - 34
-        doc.linha(M, fy - 16, M + W, fy - 16, LIN, 0.8)
-        bx = doc.largura_pagina / 2 - bloco / 2
-        cx, cy = bx + 8, fy + 1
-
-        def gira(px, py):
-            return (cx + px * math.cos(ang) - py * math.sin(ang), cy + px * math.sin(ang) + py * math.cos(ang))
-        quad = []
-        for ox, oy, ini in ((4, 4, 0), (-4, 4, 90), (-4, -4, 180), (4, -4, 270)):
-            for j in range(7):
-                t = math.radians(ini + j * 15)
-                quad.append(gira(ox + 4 * math.cos(t), oy + 4 * math.sin(t)))
-        doc.poligono(quad, A)
-        doc.poligono([gira((px - 12) * 0.46, (py - 12) * 0.46) for px, py in RAIO], pdf.cor_rgb("#1a1210"))
-        tx = bx + 24
-        doc.texto(tx, fy, "Correr", 10.5, True, FG)
-        doc.texto(tx + pdf.largura("Correr", 10.5, True), fy, "IA", 10.5, True, T)
-        doc.texto(tx + pdf.largura("CorrerIA", 10.5, True), fy, " Code", 10.5, True, FG)
-        doc.texto(tx, fy + 9, oque, 6, True, MUT, espaco=0.9)
-        if n > 1:
-            doc.texto(M + W, fy + 4, f"página {k + 1} de {n}", 8, False, MUT, "direita")
+    pe(doc, A, T)
     return doc.bytes()

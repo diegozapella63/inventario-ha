@@ -52,7 +52,7 @@ class Tela1142(unittest.TestCase):
         for s in ('SEL_TELA === "room" && SEL_ROOM === id', 'data-act="sel-start"', 'data-act="sel-all"', 'selBarra(n, plural(n, "item", "itens"), "sel-venda", "tag", "Pôr à venda")', "pick: sel.has(it.id)"):
             self.assertIn(s, zonas)
         self.assertIn('if (base.name === "room") { const z = $("#zones"); if (z) z.innerHTML = zonesHtml(base.id); return; }', self.js)
-        self.assertIn('base.name === "room" && base.id !== SEL_ROOM', self.js, "outro cômodo tira a seleção")
+        self.assertIn('base.name === "room" && (base.id !== SEL_ROOM || base.conferir)', self.js, "outro cômodo (e o Conferir, 1.225.0) tira a seleção")
         self.assertIn("#zones .irow", self.js, "segurar o dedo numa linha do cômodo")
 
     def test_venda_pelo_correria(self):

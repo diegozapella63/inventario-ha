@@ -37,6 +37,7 @@ JANELAS = [
     ("selEdit", "Alterar vários itens", "T.SEL = new Set(C.varios.map((x) => x.id)); T.SEL_TELA = 'room'; T.selEdit()"),
     ("selEditBens", "Alterar bens", "T.selEditBens(C.varios)"),
     ("selEditCons", "Alterar consumíveis", "T.selEditCons(C.todosCons)"),
+    ("confResto", "Terminar a conferência", "T.confResto(18)"),
     ("openJuntar", "Juntar itens", "T.SEL = new Set(C.varios.map((x) => x.id)); await T.openJuntar(C.varios, document.createElement('button'))"),
     ("pePesq", "Recursos", "F('GET', 'api/recursos\\\\?item=', { recursos: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ nome: 'Recurso ' + n, detalhe: 'O que ele faz' })), fonte: 'https://exemplo.com.br/manual', site: 'Exemplo' }); T.openRec(C.ele)"),
     ("pePesq", "Parecer", f"F('GET', 'api/parecer\\\\?item=', {{ nota: 4, resumo: 'Rende bastante', fortes: ['Barato', 'Rende'], fracos: ['Cheiro forte'], dicas: ['Dilua na água'], alternativas: [{{ nome: 'Outra marca', porque: 'mais barata' }}], {FONTES}, preco: 'R$ 10', at: '2026-11-01T10:00:00' }}); T.openPar(C.cons)"),
