@@ -128,6 +128,7 @@ GRUPOS = [
         "economia-ha/economia/app/central_ia.py", "odisseia/odisseia/app/central_ia.py"]),
     ("o QR Code novo das embalagens, o GS1 (a tela)", ["economia-ha/economia/pagina/gs1.js", "inventario-ha/inventario/app/web/gs1.js"]),
     ("o erro do servidor em português, com o que fazer (Node)", _lib("falha.js", ("cronologia-ha", "memoria-ha"))),
+    ("os recados que esperam o outro app abrir (Node)", _lib("recados.js", ("cronologia-ha", "resolvia-ha"))),
     ("esta conferência", [f"{r}/tools/iguais.py" for r in REPOS]),
 ]
 
