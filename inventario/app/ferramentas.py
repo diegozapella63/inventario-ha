@@ -2338,7 +2338,7 @@ def _marcar_vendido(srv, a, quem) -> str:
         raise ErroFerramenta("Falta: valor (por quanto foi vendido).")
     r = srv.vender(it["id"], a.get("valor"), a.get("data"), quem, receber=a.get("receber_no_gerencia") is True)
     v = r["sold"]
-    txt = f"Vendido: {v.get('name')} por R$ {_num(v.get('soldValue')):.2f}".replace(".", ",") + f", em {srv.dia_br(v.get('soldAt'))}. Saiu do inventário (id nos vendidos: {v['id']})."
+    txt = f"Vendido: {v.get('name')} por " + f"R$ {_num(v.get('soldValue')):.2f}".replace(".", ",") + f", em {srv.dia_br(v.get('soldAt'))}. Saiu do inventário (id nos vendidos: {v['id']})."
     if r["recebido"]:
         txt += " O recebimento foi lançado no GerencIA."
     elif r["erro_gerencia"]:

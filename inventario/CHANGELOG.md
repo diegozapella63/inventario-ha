@@ -11,6 +11,7 @@
 - **CorrerIA**: o quadro **Garantias** mostra a garantia que vence também quando há muitos consumíveis acabando.
 - **Lançar no GerencIA**: a mesma nota tocada em dois celulares ao mesmo tempo entra uma vez só.
 - **Conversa**: ao cadastrar numa categoria que não existe, a resposta diz que o item ficou em Outros.
+- **Vendido pela Conversa**: a resposta traz o nome do item como você escreveu. Antes, o ponto de «Ar 12.000 BTUs» virava vírgula.
 - **Mudar o nome** e **Juntar**: o EconomIA e o MemorIA continuam achando o item. Precisa do EconomIA 1.153.6 e do MemorIA 1.129.7.
 
 ## 1.226.0

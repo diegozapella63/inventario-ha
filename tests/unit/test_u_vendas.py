@@ -266,8 +266,12 @@ class Ferramentas(Base):
         self.assertIn("De volta ao inventário", de_volta)
         self.assertIn("continua lá", de_volta)
         self.erro("desfazer_venda", {"id": self.it["id"]}, "não está nos vendidos")
-        # sem pedir o recebimento, a resposta lembra que dá para lançar depois; com o GerencIA recusando, diz por quê
-        self.assertIn("dá para lançar na tela Vendas", self.chamar("marcar_vendido", {"id": self.it["id"], "valor": 10}))
+        # sem pedir o recebimento, a resposta lembra que dá para lançar depois; com o GerencIA recusando, diz por quê. 1.226.2: o
+        # ponto do nome fica (só o do valor vira vírgula: saía «12,000 BTUs»)
+        self.store.update_item(self.it["id"], {"name": "Ar 12.000 BTUs"}, "Ana")
+        r = self.chamar("marcar_vendido", {"id": self.it["id"], "valor": 10})
+        self.assertIn("dá para lançar na tela Vendas", r)
+        self.assertIn("Vendido: Ar 12.000 BTUs por R$ 10,00, em ", r)
         self.chamar("desfazer_venda", {"id": self.it["id"]})
         Gerencia.status = 400
         self.assertIn("não foi para o GerencIA: Coloque o valor.", self.chamar("marcar_vendido", {"id": self.it["id"], "valor": 10, "receber_no_gerencia": True}))

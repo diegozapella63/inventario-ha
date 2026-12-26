@@ -118,8 +118,8 @@ async def body(r, p):
         // o mês sozinho, sem quem escolha
         const d = document.createElement('div'); document.body.append(d); const c = T.calendario(d); c.valor = '2026-03-10'; c.valor = ''; c.abrir(); d.querySelector('[data-day]').click(); res.push(c.valor.length); d.remove();
         Flimpa(); return res"""), ["ResolvIA fora do ar", "Nenhuma lista do ResolvIA aceita tarefa nova.", "Dê um nome à tarefa.", 12, True,
-         "Escolha a data.", True, True, True, True, "Lista cheia", "Trocar o filtro já estava em Casa Exemplo: não consegui ligar a este item",
-         "Trocar o filtro já estava em Casa Exemplo: agora ligada a este item também", "Tarefa criada em Mercado Exemplo, sem a ligação com o item", 1, 10],
+         "Escolha a data.", True, True, True, True, "Lista cheia", "Trocar o filtro já estava em Casa Exemplo. O ResolvIA não respondeu: a ligação com o item vai depois.",
+         "Trocar o filtro já estava em Casa Exemplo: agora ligada a este item também", "Tarefa criada em Mercado Exemplo. O ResolvIA não respondeu: a ligação com o item vai depois.", 1, 10],
          "a Nova tarefa: as listas, sem nome, a Outra data, cada resposta do ResolvIA, e o mês sozinho")
 
     # -- os links do painel: antes dos dados, o Adicionar de um tipo que não há, o cômodo pelo nome, o nome quebrado, a tela
