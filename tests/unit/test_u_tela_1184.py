@@ -38,8 +38,10 @@ class Tela1184(unittest.TestCase):
         f = corpo(self.js, "function aiReasonText(st)", 1500)
         self.assertIn('case "gone": return st.gone;', f)
         self.assertIn('(st.gone ? ` ${st.gone}` : "")', f, "a de fotos pronta: o cartão ainda diz da de conversar")
-        self.assertIn('if (st.reason === "error" || st.reason === "gone") { toast(aiReasonText(st), { error: true }); return false; }',
-                      corpo(self.js, "async function needAi()", 600), "sem a janela de configurar o Home Assistant")
+        n = corpo(self.js, "async function needAi()", 1400)
+        self.assertIn('const fora = st.reason === "error" || st.reason === "gone";', n)
+        self.assertIn('if (fora && !JANELA) { toast(aiReasonText(st), { error: true }); return false; }', n, "sem a janela de configurar o Home Assistant")
+        self.assertIn('${fora ? "" : `<p>Configure no Home Assistant:</p>', n, "1.226.2: na janela do CorrerIA, só o porquê")
 
     def test_o_uso_da_ia(self):
         self.assertIn("if (IA_CENTRAL[id]) return IA_CENTRAL[id];", corpo(self.js, "function aiName(id)", 300))
