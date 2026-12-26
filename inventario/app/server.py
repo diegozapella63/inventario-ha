@@ -58,6 +58,7 @@ import seguranca
 import pdf
 import relatorio
 import seguro
+import aparelhos
 import graficos
 import juntar
 import busca
@@ -636,6 +637,13 @@ def _emprestimo_do_arquivo(it) -> None:
         except ApiError:
             dia = ""
         it["lentTo"], it["lentAt"] = quem, dia or news_today().isoformat()
+
+
+def _aparelho_do_arquivo(it, ligados: set) -> None:
+    """1.227.0: num .json feito à mão, a pilha e os aparelhos do Home Assistant como o app os grava; cada aparelho num item só."""
+    ha, pilha = [x for x in aparelhos.clean_ha(it.pop("ha", None)) if x not in ligados], aparelhos.clean_pilha(it.pop("pilha", None))
+    ligados.update(ha)
+    it.update({k: v for k, v in (("ha", ha), ("pilha", pilha)) if v})
 
 
 def emprestado_txt(it) -> str:
@@ -1395,6 +1403,11 @@ class Store:
                     it[k] = marca_modelo(body[k], campo)
             if restore and clean_manual(body.get("manual")):
                 it["manual"] = clean_manual(body["manual"])
+            if aparelhos.clean_pilha(body.get("pilha")):  # 1.227.0, IN-N02
+                it["pilha"] = aparelhos.clean_pilha(body["pilha"])
+            ha = self._livres(body.get("ha"), None, calado=restore)
+            if ha:  # 1.227.0, IN-N01: os aparelhos do Home Assistant (no Desfazer, os que ninguém ligou nesse meio tempo)
+                it["ha"] = ha
         if room.get("kind") != "consumiveis" and clean_sale(body.get("sale")):  # 1.115.0: à venda (um consumível não)
             it["sale"] = clean_sale(body["sale"], body["sale"] if restore else None)
         if room.get("kind") != "consumiveis":  # 1.224.0: um consumível se gasta, não se empresta
@@ -1435,6 +1448,15 @@ class Store:
             base = f"{room['code'].lower()}-{it['seq']:03d}"
             it["id"] = base if base not in ids else f"{base}-{secrets.token_hex(2)}"
         return it
+
+    def _livres(self, ids, iid, calado=False) -> list:
+        """1.227.0, IN-N01: os aparelhos do Home Assistant que este item pode ter. Cada um é de um item só: já em outro, 409 com o nome
+        dele (calado, no Desfazer: fica com quem está)."""
+        ha = aparelhos.clean_ha(ids)
+        dono = {x: i for i in self.data["items"] if i["id"] != iid for x in i.get("ha") or []}
+        if not calado and (outro := next((dono[x] for x in ha if x in dono), None)):
+            raise ApiError(409, f"Este aparelho já está associado a {outro.get('name') or 'outro item'}.")
+        return [x for x in ha if x not in dono]
 
     def _empresta(self, it: dict, body: dict) -> None:
         """O Emprestado para do body no item: vazio, devolvido. Sem o desde, fica o que já valia para a mesma pessoa; outra, hoje."""
@@ -1572,6 +1594,14 @@ class Store:
                 new.pop("lentTo", None), new.pop("lentAt", None)
             else:
                 self._empresta(new, body)
+            if cons or "pilha" in body:  # 1.227.0: um consumível não tem pilha nem aparelho
+                new.pop("pilha", None)
+                if not cons and aparelhos.clean_pilha(body["pilha"]):
+                    new["pilha"] = aparelhos.clean_pilha(body["pilha"])
+            if cons or "ha" in body:
+                new.pop("ha", None)
+                if not cons and self._livres(body["ha"], iid):
+                    new["ha"] = self._livres(body["ha"], iid)
             if cons:  # 1.183.0: um consumível não tem marca, modelo nem manual
                 new.pop("brand", None), new.pop("model", None), new.pop("manual", None)
             else:
@@ -1728,6 +1758,7 @@ class Store:
                         it.pop("archived", None), it.pop("replacedBy", None)
                 if self.is_cons(it["room"]):  # a revisão: como no update_item, um consumível não tem venda nem garantia
                     it.pop("sale", None), it.pop("warranty", None), it.pop("lentTo", None), it.pop("lentAt", None)
+                    it.pop("ha", None), it.pop("pilha", None)  # 1.227.0
                 else:  # e só um consumível fica nos arquivados e tem a validade
                     it.pop("archived", None), it.pop("replacedBy", None)
                     it.pop("validade", None), it.pop("lote", None), it.pop("valAt", None)
@@ -2549,7 +2580,7 @@ class Store:
             except (TypeError, ValueError):
                 r["order"] = n
             room_ids.add(r["id"])
-        item_ids = set()
+        item_ids, ligados = set(), set()
         for i in data["items"]:
             if not isinstance(i, dict) or not id_ok(i.get("id")) or not id_ok(i.get("room")) or i["room"] not in room_ids:
                 raise danificado("um item sem id ou com cômodo desconhecido")
@@ -2565,6 +2596,7 @@ class Store:
                 i["value"] = 0
             _anexos_do_arquivo(i)
             _emprestimo_do_arquivo(i)
+            _aparelho_do_arquivo(i, ligados)
             _junto_do_arquivo(i)
         nomes = clean_lent_names(data.pop("lentNames", None))  # 1.224.0
         if nomes:
@@ -3985,6 +4017,10 @@ def economia_compras(out: dict) -> dict:
 
 
 def economia_consumivel(iid: str) -> dict:
+    """O que se põe na lista de compras: um consumível ou, 1.227.0, a pilha de um aparelho ({id: "pilha:cr2032", name: "Pilha CR2032"})."""
+    pilha = next((p for p in pilhas_de_comprar() if p["id"] == iid), None) if iid.startswith("pilha:") else None
+    if pilha and economia_on():
+        return pilha
     it = STORE.item(iid)
     if not it or not STORE.is_cons(it.get("room")) or not economia_on():
         raise ApiError(404, "Consumível não encontrado.")
@@ -4020,12 +4056,12 @@ def consumiveis_acabando(dias: int, hoje=None) -> list:
 
 
 def consumiveis_em_uso() -> list:
-    """1.226.1: os consumíveis que não estão arquivados: [{id, name}], para o carrinho de cada um."""
-    if not consumiveis_enabled():
-        return []
+    """1.226.1: os consumíveis que não estão arquivados: [{id, name}], para o carrinho de cada um. 1.227.0: e as pilhas dos aparelhos
+    associados, também com os consumíveis desligados."""
     with STORE.lock:
-        room = STORE.consumiveis_room()
-        return [{"id": it["id"], "name": it.get("name") or ""} for it in STORE.data.get("items") or [] if room and it.get("room") == room["id"] and not it.get("archived")]
+        room = STORE.consumiveis_room() if consumiveis_enabled() else None
+        com = [{"id": it["id"], "name": it.get("name") or ""} for it in STORE.data.get("items") or [] if room and it.get("room") == room["id"] and not it.get("archived")]
+    return com + pilhas_de_comprar()
 
 
 def lista_lembrar(it: dict, na: bool, desde: float | None = None):
@@ -4133,7 +4169,7 @@ def lista_por_tras(itens: list, espera: float = 0):
 def r_economia_na_lista(h, query):
     """{na_lista: [ids], na_lista_todos}: os consumíveis que já estão na lista de compras, para o Agora e, 1.226.1, para o carrinho
     de cada um (o lista_de_todos). Sempre 200: sem o EconomIA, nenhum."""
-    lista_conferir(consumiveis_acabando(ferramentas.AGORA_ACABA), consumiveis_em_uso())
+    lista_conferir(consumiveis_acabando(ferramentas.AGORA_ACABA) + pilhas_de_comprar(), consumiveis_em_uso())
     h.send_json(lista_de_todos())
 
 
@@ -6002,6 +6038,92 @@ MOCK_VOICE_RESULT = {"room": "", "items": [
      "zone": "Eletrônicos", "room": "sala", "existing": "", "confidence": "alta"},
     {"name": "Luminária de chão", "details": "", "cat": "decoracao", "qty": "2", "value": 300, "zone": "", "room": "", "existing": "", "confidence": "media"},
 ]}
+
+
+# ---- 1.227.0, IN-N01 e IN-N02: os aparelhos do Home Assistant (aparelhos.py), só com a chave Usar aparelhos do Home Assistant. A
+# janela das Configurações lê de novo; o Agora e a ferramenta pilhas, o que foi lido há menos de APARELHOS_VALE segundos. Cada
+# comando do WebSocket é uma conexão: os três registros, juntos, em linhas separadas
+APARELHOS_VALE = 120
+_aparelhos = {"em": None, "v": []}
+_APARELHOS_LOCK = threading.Lock()
+
+
+def aparelhos_on() -> bool:
+    return STORE.settings.get("aparelhos") is True and itens_enabled()
+
+
+def aparelhos_ler(novo=False) -> list:
+    """O que o Home Assistant conhece agora (o montar do aparelhos.py). ApiError quando ele não responde."""
+    with _APARELHOS_LOCK:
+        if not novo and _aparelhos["em"] is not None and time.monotonic() - _aparelhos["em"] < APARELHOS_VALE:
+            return _aparelhos["v"]
+        if not SUPERVISOR_TOKEN:
+            raise ApiError(503, "Só com o app instalado no Home Assistant.")
+        try:
+            with ThreadPoolExecutor(max_workers=4) as ex:
+                regs = [ex.submit(ha_ws, {"type": f"config/{t}_registry/list"}) for t in ("device", "entity", "area")]
+                estados = ex.submit(ha_request, "GET", "/states", timeout=15)
+                devs, ents, areas = (r.result() for r in regs)
+                v = aparelhos.montar(devs, ents, areas, estados.result(), lambda t: busca.sem_ids(t)[0].strip() if not busca.proibido(t) else "")
+        except (ApiError, OSError, ValueError) as e:
+            log.warning("aparelhos do Home Assistant: não vieram (%s)", getattr(e, "msg", None) or e)
+            raise ApiError(502, "O Home Assistant não respondeu. Tente de novo em instantes.") from None
+        _aparelhos.update(em=time.monotonic(), v=v)
+        return v
+
+
+def aparelhos_do_item(it: dict) -> list:
+    """Dos últimos lidos, os ligados a este item (sem perguntar ao Home Assistant)."""
+    ha = set(it.get("ha") or [])
+    return [a for a in _aparelhos["v"] if ha & set(a["ids"])] if ha else []
+
+
+def pilha_do_item(it: dict) -> dict | None:
+    """A pilha escrita no item ou, sem ela, a que o complemento Battery Notes diz do aparelho dele."""
+    return aparelhos.clean_pilha(it.get("pilha")) or next((a["pilha"] for a in aparelhos_do_item(it) if a["pilha"]), None)
+
+
+def pilhas_de_comprar() -> list:
+    """As pilhas dos itens ligados a um aparelho, uma de cada tipo: [{id: "pilha:cr2032", name: "Pilha CR2032"}]."""
+    if not aparelhos_on():
+        return []
+    with STORE.lock:
+        com = [aparelhos.compra_de(pilha_do_item(it)) for it in STORE.data.get("items") or [] if it.get("ha")]
+    return list({c["id"]: c for c in com if c}.values())
+
+
+def pilhas_fracas() -> list:
+    """Os itens ligados a um aparelho com a bateria fraca e a pilha conhecida, a mais fraca antes: [{id, valor, pilha, compra}]. A
+    recarregável fica de fora: não há o que comprar."""
+    if not aparelhos_on():
+        return []
+    aparelhos_ler()
+    with STORE.lock:
+        com = [(min(ns), it.get("name") or "", it["id"], pilha_do_item(it)) for it in STORE.data.get("items") or []
+               for ns in [[a["bateria"] for a in aparelhos_do_item(it) if a["bateria"] is not None]] if ns and min(ns) <= aparelhos.FRACA]
+    return [{"id": iid, "valor": aparelhos.bateria_txt(n), "pilha": aparelhos.pilha_txt(p), "compra": aparelhos.compra_de(p)}
+            for n, _nome, iid, p in sorted(com, key=lambda x: (x[0], fold(x[1]))) if aparelhos.compra_de(p)]
+
+
+def r_aparelhos(h, query):
+    """A janela Aparelhos do Home Assistant: {aparelhos: [{ids, nome, marca, modelo, area, comodo, pilha, item}]}. comodo: o do inventário com
+    o mesmo nome; item: a quem está ligado. Sempre lê de novo."""
+    if not aparelhos_on():
+        raise ApiError(409, "Ligue Usar aparelhos do Home Assistant em Mais › Configurações › Integrações.")
+    lidos = aparelhos_ler(novo=True)
+    with STORE.lock:
+        salas = {fold(r.get("name") or ""): r["id"] for r in STORE.data["rooms"] if not r.get("kind")}
+        dono = {x: it["id"] for it in STORE.data["items"] for x in it.get("ha") or []}
+    h.send_json({"aparelhos": [{**{k: a[k] for k in ("ids", "nome", "marca", "modelo", "area")}, "pilha": a["pilha"], "comodo": salas.get(fold(a["area"]), "") if a["area"] else "",
+                                "item": next((dono[x] for x in a["ids"] if x in dono), "")} for a in lidos]})
+
+
+def r_pilhas(h, query):
+    """O cartão Pilhas fracas do Agora. Sempre 200: sem o Home Assistant, nenhuma."""
+    try:
+        h.send_json({"pilhas": pilhas_fracas()})
+    except ApiError:
+        h.send_json({"pilhas": []})
 
 
 def ha_ws(command: dict, timeout=10.0):
@@ -10574,7 +10696,7 @@ def r_data(h, query):
                              "news_hora": news_hora(), "news_aviso": news_aviso(), "news_para": news_para_salvo(),
                              "news_apps": STORE.settings.get("news_apps") is True, "news_pc": STORE.settings.get("news_pc") is True,
                              "accent": app_accent(), "accent_daily": app_accent_daily(), "deprec": STORE.settings.get("deprec") is True,
-                             "garantia": garantia_enabled(), "memoria": STORE.settings.get("memoria") is True,
+                             "garantia": garantia_enabled(), "memoria": STORE.settings.get("memoria") is True, "aparelhos": aparelhos_on(),
                              "garantia_aviso": STORE.settings.get("garantia_aviso") is True, "garantia_hora": garantia_hora(), "garantia_para": garantia_para(),
                              "anexos": STORE.settings.get("anexos") is True,
                              "nfce_ignorar": nfce.regras_ignorar(STORE.settings.get("nfce_ignorar")),  # 1.212.0
@@ -11087,7 +11209,7 @@ def aplicar_ajustes(body) -> dict:
                 raise ApiError(400, msg)
             upd[key] = e
     for key in ("ai", "zones", "ha_sensors", "news", "news_apps", "news_pc", "bens", "itens", "consumiveis", "cons_comodo", "correria", "deprec", "garantia", "memoria", "anexos",
-                "backup_auto"):
+                "aparelhos", "backup_auto"):
         if key in body:
             if not isinstance(body[key], bool):
                 raise ApiError(400, "Use verdadeiro ou falso nesta opção.")
@@ -12249,7 +12371,8 @@ JUNTADOS_MAX = 20
 def _fora_do_juntar() -> set:
     """Os campos que as Opções escondem: vêm junto, sem aparecer na frase."""
     return {*(() if zones_enabled() else ("a zona",)), *(() if STORE.settings.get("garantia") is not False else ("a garantia",)),
-            *(() if busca_modo() != "desligado" else ("a marca", "o modelo", "o manual"))}
+            *(() if busca_modo() != "desligado" else ("a marca", "o modelo", "o manual")),
+            *(() if aparelhos_on() else ("a pilha", "o aparelho do Home Assistant"))}
 
 
 def juntar_frase(veio: dict, cons: bool) -> str:
@@ -12607,7 +12730,7 @@ def correria_publicar():
 def correria_recursos() -> dict:
     itens, bens = itens_enabled(), bens_enabled()
     return {"consumiveis": consumiveis_enabled(), "bens": bens, "areas": itens, "novidades": news_enabled() and ai_enabled(),
-            "valor_hoje": deprec_enabled(), "compras_economia": economia_on(), "ia": ai_enabled(),
+            "aparelhos": aparelhos_on(), "valor_hoje": deprec_enabled(), "compras_economia": economia_on(), "ia": ai_enabled(),
             "zonas": zones_enabled() and itens, "garantia": garantia_enabled() and (itens or bens), "anexos": anexos_enabled()}
 
 
@@ -13552,6 +13675,8 @@ def r_nfce_salvar(h, query):
 
 ROUTES = [(m, re.compile(p), fn) for m, p, fn in [
     ("GET", r"/api/data", r_data),
+    ("GET", r"/api/aparelhos", r_aparelhos),  # 1.227.0
+    ("GET", r"/api/pilhas", r_pilhas),
     ("GET", r"/api/economia/compras", r_economia_compras),
     ("GET", r"/api/economia/na-lista", r_economia_na_lista),  # 1.215.0
     ("POST", r"/api/economia/compras", r_economia_fazer),

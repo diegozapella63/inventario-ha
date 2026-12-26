@@ -55,6 +55,8 @@ class Dados(ServerCase):
                                          "memoria": False,
                                          # 1.180.0: os Anexos, desligados de início (De início, o básico)
                                          "anexos": False,
+                                         # 1.227.0: os aparelhos do Home Assistant, desligados de início
+                                         "aparelhos": False,
                                          # 1.187.0: a Ordem dos cartões dos Gráficos: a de sempre, todos à vista
                                          "graficos_ordem": [], "graficos_ocultos": [],
                                          # 1.193.0: a do Agora também

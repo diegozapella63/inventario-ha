@@ -40,6 +40,14 @@
   const usados = (d, v) => [...new Set([].concat(v || []))].filter((id) => d.rooms.some((x) => x.id === id && !x.kind)).slice(0, 40);
   const consCat = (d, k) => (ccatsOf(d).some((c) => c.id === k) ? k : "c-outros");
   const dur = (v) => { const n = Math.trunc(+v); return n > 0 && n <= 3650 ? n : 0; };
+  // 1.227.0: os aparelhos do Home Assistant (de exemplo) e, num item, a pilha e os aparelhos associados
+  const APARELHOS = [["d1", "Sensor da porta", "Marca X", "PX-1", "Sala", { tipo: "CR2032", n: 1 }], ["d2", "TV da sala", "Marca Y", "TV-55", "Sala", null], ["d3", "Lâmpada do teto", "Marca X", "LZ-9", "Quarto", null],
+    ["d4", "Controle da garagem", "Marca Z", "", "Garagem", { tipo: "AA", n: 2 }], ["d5", "Aspirador", "Marca Z", "R-2", "", null]];
+  const doAparelho = (it, b) => {
+    if ("pilha" in b) { delete it.pilha; if (b.pilha && b.pilha.tipo) it.pilha = { tipo: String(b.pilha.tipo).trim(), n: +b.pilha.n || 1 }; }
+    if ("ha" in b) { delete it.ha; if ((b.ha || []).length) it.ha = [...b.ha]; }
+    return it;
+  };
   // 1.226.0, IN-R46: a validade (DD/MM/AAAA ou AAAA-MM-DD) e o lote da embalagem de um consumível, como o servidor
   const valDe = (v) => {
     const t = String(v || "").trim(), m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t), iso = m ? `${m[3]}-${m[2]}-${m[1]}` : t;
@@ -104,7 +112,7 @@
       checked: !!b.checked, flag: (b.flag || "").trim() || null,
       ...(r.kind !== "consumiveis" && /^\d{4}-\d{2}-\d{2}$/.test(b.warranty || "") ? { warranty: b.warranty } : {}), // 1.113.0: a Garantia até
       ...(r.kind !== "consumiveis" && b.cat === "veiculos" && fipeDe(b.fipe) ? fipeDe(b.fipe) : {}), // 1.114.0: a Tabela FIPE de um veículo
-      ...(r.kind !== "consumiveis" ? empDe(b) : {}),
+      ...(r.kind !== "consumiveis" ? { ...empDe(b), ...doAparelho({}, b), ...(b.brand ? { brand: b.brand } : {}), ...(b.model ? { model: b.model } : {}) } : {}),
       approx: true, source: b.source || "manual", createdAt: restore && b.createdAt ? b.createdAt : t, updatedAt: t,
     };
   }
@@ -395,6 +403,7 @@
           delete it.lentTo; delete it.lentAt; Object.assign(it, e);
           if (e.lentTo) d.lentNames = [e.lentTo, ...(d.lentNames || []).filter((n) => foldName(n) !== foldName(e.lentTo))].slice(0, 8);
         }
+        if (isCons(d, it.room)) { delete it.pilha; delete it.ha; } else doAparelho(it, body); // 1.227.0
         if (isCons(d, it.room)) delete it.sale; // 1.115.0: à venda
         else if ("sale" in body) { const s = vendaDe(body.sale, it.sale); if (s) it.sale = s; else delete it.sale; }
         if (isCons(d, it.room) || it.cat !== "veiculos") { delete it.fipe; delete it.fipeYear; }
@@ -1127,6 +1136,10 @@
     }
     if (method === "GET" && path === "api/notebook") return { conectado: false, envios: {} };
     if (method === "GET" && path.startsWith("api/etiqueta?")) return { enderecos: [{ url: "https://casa.exemplo.com", casa: false }] }; // 1.226.0, IN-R05
+    if (method === "GET" && path === "api/aparelhos") return { aparelhos: APARELHOS.map(([id, nome, marca, modelo, area, pilha]) => ({ ids: [id], nome, marca, modelo, area, pilha, // 1.227.0
+      comodo: area ? (d.rooms.find((r) => foldName(r.name) === foldName(area)) || {}).id || "" : "", item: (d.items.find((i) => (i.ha || []).includes(id)) || {}).id || "" })) };
+    if (method === "GET" && path === "api/pilhas") return { pilhas: d.items.filter((i) => (i.ha || []).includes("d1") && (i.pilha || {}).tipo).map((i) => ({ id: i.id, valor: "12%",
+      pilha: i.pilha.n > 1 ? `${i.pilha.n} ${i.pilha.tipo}` : i.pilha.tipo, compra: { id: `pilha:${foldName(i.pilha.tipo)}`, name: `Pilha ${i.pilha.tipo}` } })) };
     if (path === "api/integracoes") return { vision: { tem_chave: false }, serpapi: { tem_chave: false, fotos: true, mercado: true } };
     if (method === "POST" && path === "api/integracoes/testar") return { ok: false, msg: OFF + "o teste confere a chave." };
     if (path === "api/settings") {

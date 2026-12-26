@@ -13,7 +13,7 @@ from _boot import UnitBase, server as S
 import ferramentas as F
 
 ANA = {"id": "person.ana", "nome": "Ana"}
-RECURSOS = {"consumiveis", "bens", "areas", "novidades", "valor_hoje", "compras_economia", "ia", "zonas", "garantia", "anexos"}
+RECURSOS = {"consumiveis", "bens", "areas", "novidades", "valor_hoje", "compras_economia", "ia", "zonas", "garantia", "anexos", "aparelhos"}
 
 
 def props(sch, pre=""):

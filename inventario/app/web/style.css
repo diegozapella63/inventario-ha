@@ -1112,6 +1112,7 @@ button.irow { width: 100%; font: inherit; text-align: left; background: none; bo
    coluna dele, antes da foto, e a linha marcada com o fundo clarinho, os cantos redondos e um respiro nas pontas */
 .irow.selr { grid-template-columns: 26px 56px minmax(0, 1fr) auto; padding-left: 8px; padding-right: 8px; }
 .irow.selr[aria-pressed="true"] { background: var(--tag-soft); border-radius: 12px; border-bottom-color: transparent; }
+.irow.selr[aria-pressed="true"] .meta { color: var(--ink-2); } /* 1.227.0: no fundo do marcado, o cinza ficava claro demais */
 .irow.selr:disabled { opacity: 0.45; cursor: default; }
 .irow .pk { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
   background: var(--surface); border: 2px solid var(--line-2); color: transparent; }
@@ -1849,6 +1850,18 @@ dialog.viewer { width: 100vw; height: 100vh; height: 100dvh; background: var(--p
 .dur-outra { margin-top: 10px; }
 .dur-outra .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .dur-outra .field { margin: 0; }
+/* 1.227.0: os Aparelhos do Home Assistant: o círculo e o nome (sem foto), com a marca e o modelo embaixo, também no celular; uma linha por
+   aparelho, com o Associar ao lado; o cômodo, embaixo, com o respiro do cartão */
+.ilist.ap-l > li.ia-li { border-inline: 0; padding-right: 0; }
+.ilist.ap-l > li.ia-li[hidden] { display: none; }
+.ilist.ap-l > li.ia-li:last-child { border-bottom: 0; }
+.ilist.ap-l > li > .irow { grid-template-columns: minmax(0, 1fr); }
+.ilist.ap-l > li > .irow.selr { grid-template-columns: 26px minmax(0, 1fr); }
+.ilist.ap-l > li > .irow.selr > .pk { grid-row: auto; }
+.ilist.ap-l > li > .irow .meta .z { display: block; white-space: normal; }
+.field.ap-comodo { margin: 12px 0 15px; }
+@media (max-width: 360px) { .ap-l .ia-b { width: 40px; padding: 0; } .ap-l .ia-t { display: none; } }
+.dur-outra .row2:has(> [hidden]) { grid-template-columns: 1fr; } /* 1.227.0: a Pilha de um tipo dos botões: só o Quantas */
 .hbars { container: barras / inline-size; list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .hbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 7px; padding: 12px 4px 13px; border-bottom: 1px solid var(--line); }
 /* 1.216.0 (a revisão da primeira versão: o segundo texto aparecia como «5…» e «3 it…»): ele só aparece quando cabe inteiro ao
@@ -2981,30 +2994,31 @@ dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
    coluna e, na última linha do cartão, nenhuma. Cada linha mede a própria largura (`linha`): estreita, os botões da venda
    ficam no ⋯ e o consumível vai a duas linhas, como no celular; o que ainda não cabe ao lado do nome desce para baixo dele.
    1.216.0: um item sozinho no grupo usa a largura toda; as Vendas, com quatro botões em toda linha, ficam em uma coluna.
-   1.223.0: também o Consumíveis acabando do Agora, que tem as linhas da tela Consumíveis; 1.224.0: e as Garantias vencendo */
+   1.223.0: também o Consumíveis acabando do Agora, que tem as linhas da tela Consumíveis; 1.224.0: e as Garantias vencendo;
+   1.227.0: e as Pilhas fracas */
 @media (min-width: 1200px) {
-  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-garantias) > .ilist:not(.rooms, .vendas *) {
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-pilhas, #home-garantias) > .ilist:not(.rooms, .ap-l, .vendas *) {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0;
   }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-garantias) > .ilist:not(.rooms, .vendas *) > li {
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-pilhas, #home-garantias) > .ilist:not(.rooms, .ap-l, .vendas *) > li {
     position: relative; min-width: 0; border-bottom: 1px solid var(--line); container: linha / inline-size;
   }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-garantias) > .ilist:not(.rooms, .vendas *) > li > .irow { border-bottom: 0; }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-garantias) > .ilist:not(.rooms, .vendas *) > li:nth-child(odd) { padding-left: 0; padding-right: 14px; box-shadow: inset -1px 0 0 var(--line); }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-garantias) > .ilist:not(.rooms, .vendas *) > li:nth-child(even) { padding-left: 14px; padding-right: 0; }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-garantias) > .ilist:not(.rooms, .vendas *) > li:only-child { grid-column: 1 / -1; padding-right: 0; box-shadow: none; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-pilhas, #home-garantias) > .ilist:not(.rooms, .ap-l, .vendas *) > li > .irow { border-bottom: 0; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-pilhas, #home-garantias) > .ilist:not(.rooms, .ap-l, .vendas *) > li:nth-child(odd) { padding-left: 0; padding-right: 14px; box-shadow: inset -1px 0 0 var(--line); }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-pilhas, #home-garantias) > .ilist:not(.rooms, .ap-l, .vendas *) > li:nth-child(even) { padding-left: 14px; padding-right: 0; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-pilhas, #home-garantias) > .ilist:not(.rooms, .ap-l, .vendas *) > li:only-child { grid-column: 1 / -1; padding-right: 0; box-shadow: none; }
   /* no cartão, a última linha sem a linha de baixo (a da direita, com o número par de itens) */
-  .zone > .ilist:not(.rooms, .vendas *) > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
-  :is(#home-cons, #home-garantias) > .ilist > li:nth-last-child(2):nth-child(odd), #home-garantias > .ilist > li:last-child { border-bottom: 0; }
+  .zone > .ilist:not(.rooms, .ap-l, .vendas *) > li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+  :is(#home-cons, #home-pilhas, #home-garantias) > .ilist > li:nth-last-child(2):nth-child(odd), #home-garantias > .ilist > li:last-child { border-bottom: 0; }
   /* fora do cartão, o último sozinho na linha leva a linha de baixo até o fim da outra coluna */
   :where(#results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:last-child { content-visibility: visible; }
   :where(#results, .mscreen.bens) > .ilist:not(.rooms, .vendas *) > li:nth-child(odd):last-child:not(:first-child)::after {
     content: ""; position: absolute; left: 100%; bottom: -1px; width: 100%; border-bottom: 1px solid var(--line); pointer-events: none;
   }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-garantias) > .ilist:not(.rooms, .vendas *) > li.ia-li { flex-wrap: wrap; }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-garantias) > .ilist:not(.rooms, .vendas *) > li.ia-li > .irow { flex: 1 1 240px; }
-  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-garantias) > .ilist:not(.rooms, .vendas *) > li.ia-li:has(> .vacts) > .irow { flex-basis: 350px; } /* o nome com 160 px ou mais; sem lugar, os botões embaixo */
-  #view :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-garantias) > .ilist:not(.rooms, .vendas *) > li.ia-li > .iacts { min-width: 0; flex-wrap: wrap; row-gap: 6px; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-pilhas, #home-garantias) > .ilist:not(.rooms, .ap-l, .vendas *) > li.ia-li { flex-wrap: wrap; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-pilhas, #home-garantias) > .ilist:not(.rooms, .ap-l, .vendas *) > li.ia-li > .irow { flex: 1 1 240px; }
+  :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-pilhas, #home-garantias) > .ilist:not(.rooms, .ap-l, .vendas *) > li.ia-li:has(> .vacts) > .irow { flex-basis: 350px; } /* o nome com 160 px ou mais; sem lugar, os botões embaixo */
+  #view :where(.zone:not(.fechada), #results, .mscreen.bens, #home-cons, #home-pilhas, #home-garantias) > .ilist:not(.rooms, .ap-l, .vendas *) > li.ia-li > .iacts { min-width: 0; flex-wrap: wrap; row-gap: 6px; }
 }
 @container linha (max-width: 420px) { /* 1.211.0: na linha estreita, os três embaixo do item, como no celular */
   .ilist > li.ia-li > .iacts.vacts { flex: 1 0 100%; margin: 0 0 10px; }

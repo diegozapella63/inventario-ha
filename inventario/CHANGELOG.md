@@ -1,5 +1,13 @@
 # Mudanças
 
+## 1.227.0
+
+- **Aparelhos do Home Assistant**: em **Mais › Configurações › Integrações**, ligue **Usar aparelhos do Home Assistant** e toque em **Escolher aparelhos**. Marque os que quer trazer: cada um vira um item, com a marca, o modelo e o cômodo. Nada entra sozinho.
+- **Associar**: um aparelho que já está no inventário se liga ao item que você escolher. O **Desassociar** desfaz.
+- **Pilha**: no Editar de um item, o tipo da pilha e quantas ele usa. Aparece na ficha. Com o complemento Battery Notes no Home Assistant, o tipo vem de lá.
+- **Pilhas fracas** no Agora: os itens com a bateria em 20% ou menos, com o tipo da pilha. O carrinho põe a pilha na lista de compras do EconomIA.
+- **Baterias fracas** do CorrerIA (1.171.0 ou mais novo): o quadro mostra a pilha de cada aparelho.
+
 ## 1.226.4
 
 - **Novo cômodo**, **Vendido** e **Nota fiscal**: se você mudou algo e tocou no X ou fora da janela, o app pergunta antes de fechar. Antes, o que estava escrito se perdia.

@@ -12,6 +12,8 @@ import math
 import re
 from datetime import date, datetime, time, timedelta
 
+import aparelhos
+
 MIN, MAX = 2, 6
 FOTOS, ANEXOS = 12, 6  # o que cabe num item (o clean_photos e o ANEXOS_MAX do server.py)
 LEMBRA = 30  # quantos o joined guarda
@@ -20,7 +22,7 @@ MAIS_ANTIGO = date(2000, 1, 1)  # a data de um valor vai até aqui (o anexo_dia 
 SEM_CAT = ("", "outros", "c-outros")
 EAN = re.compile(r"\bEAN (\d{8,14})\b")  # como a Nota fiscal deixa nos detalhes
 SAFE_ID = re.compile(r"[A-Za-z0-9._-]{1,80}")
-CONTAM = ("details", "zone", "flag", "value", "warranty", "brand", "model", "manual", "fipe", "sale", "lentTo", "dur", "validade", "usedIn", "gosto",
+CONTAM = ("details", "zone", "flag", "value", "warranty", "brand", "model", "manual", "pilha", "ha", "fipe", "sale", "lentTo", "dur", "validade", "usedIn", "gosto",
           "photos", "anexos")
 
 
@@ -98,6 +100,11 @@ def junta(fica: dict, outros: list, cons: bool = False, soma: bool = True) -> tu
         traz("a marca", "brand", de=[o for o in outros if serve(o)])
         traz("o modelo", "model", de=[o for o in outros if serve(o)])
         traz("o manual", "manual", de=[o for o in outros if novo.get("brand") and all(_igual(novo.get(k), o.get(k)) for k in ("brand", "model"))])
+        traz("a pilha", "pilha", de=[o for o in outros if serve(o)])
+        ha = aparelhos.clean_ha([x for o in (fica, *outros) for x in o.get("ha") or []])  # 1.227.0: os aparelhos do Home Assistant dos dois
+        if ha != (fica.get("ha") or []):
+            novo["ha"] = ha
+            campos.append("o aparelho do Home Assistant")
         if novo.get("cat") == "veiculos":
             traz("a Tabela FIPE", "fipe", "fipeYear", de=[o for o in outros if o.get("cat") == "veiculos"])
         traz("a garantia", "warranty")

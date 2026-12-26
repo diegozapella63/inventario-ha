@@ -26,6 +26,8 @@ JANELAS = [
     ("anexoLer", "Ler com a IA", "F('POST', '/ler$', { sugestoes: { comprado_em: '2026-03-10', valor: 1200, loja: 'Loja Exemplo', garantia_ate: '2027-03-10' } }); T.anexoLer(C.anexo.id, C.anexo.anexos[0].file)"),
     ("openVendaPor", "À venda", "T.openVendaPor(C.casa)"),
     ("openVendaPor", "À venda, vários", "T.openVendaPor(C.varios)"),
+    ("openAparelhos", "Aparelhos do Home Assistant", "F('GET', '^api/aparelhos$', { aparelhos: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ ids: ['d' + n], nome: 'Sensor ' + n, marca: 'Marca X', modelo: 'S' + n, "
+     "area: 'Sala', comodo: 'sala', pilha: null, item: '' })) }); T.openAparelhos(); await ate(() => topo() && topo().querySelector('[data-ap]'))"),
     ("abrirPorque", "Por que vocês amam", "T.abrirPorque(C.amado)"),
     ("openOdiar", "Novo odiado", "T.openOdiar('odiados')"),
     ("openOdiar", "Editar gosto", "T.openOdiar('odiados', { tipo: 'marca', nome: 'Rex', por: 'Cheiro forte', id: 'x1' })"),
@@ -96,7 +98,7 @@ VAO = """async () => { const d = topo(); if (!d) return null; const p = [...d.qu
   const esq = c.left + parseFloat(s.paddingLeft), dir = c.left + m.clientWidth - parseFloat(s.paddingRight), passa = [];
   for (const e of m.querySelectorAll('button, input, textarea, select, .chip, .pk, img, li, p')) { if (!naTela(e) || e.closest('.strip, .gal') || e.matches('.chip input, .sw input')) continue; const r = R(e), nome = (e.innerText || e.value || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 30);
     if (r.right > dir + 1 || r.left < esq - 1) passa.push(nome + ' fora da largura');
-    if (e.matches('button, .chip, .pk')) for (const x of e.querySelectorAll('span')) if (x.innerText && (R(x).right > r.right - 2 || R(x).left < r.left + 2)) passa.push(nome + ' encosta na borda'); }
+    if (e.matches('button, .chip, .pk')) for (const x of e.querySelectorAll('span')) if (x.innerText && naTela(x) && (R(x).right > r.right - 2 || R(x).left < r.left + 2)) passa.push(nome + ' encosta na borda'); }
   q.scrollTop = antes; return { vao, quem: quem.slice(0, 60), rola, linha, fora, cortado, passa: [...new Set(passa)] }; }"""
 # a tela baixa: o pé rola com o resto (não fica preso) e o título fica no alto
 BAIXA = """async () => { const d = topo(), c = d.querySelector('.dlg'), p = [...d.querySelectorAll('.dlg-f')].pop(), h = d.querySelector('.dlg-h'), q = INV_T.rolaDaJanela(d), t = (e) => e.getBoundingClientRect(), y0 = t(h).top; q.scrollTop = 0; await dorme(60);

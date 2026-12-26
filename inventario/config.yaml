@@ -1,5 +1,5 @@
 name: InventarIA
-version: "1.226.4"
+version: "1.227.0"
 image: ghcr.io/diegozapella63/inventario
 slug: inventario
 description: Inventário da casa com fotos, valores, relatório em PDF e leitura de fotos por IA.

@@ -428,7 +428,7 @@ GRAF_CARTOES = ("kpis", "acaba", "garantias", "valiosos", "deprec", "time", "val
 # em vermelho por: tudo que eu preciso tomar alguma ação»; «mostrar no agora as nfces pendentes de lançamento»): primeiro os três
 # que pedem ação, os Consumíveis acabando, as notas Pendentes de lançamento e as Novidades para ler
 # 1.224.0, IN-R01: as Garantias vencendo (as que acabam em até GAR_LOGO dias) logo depois deles: só informam
-AGORA_CARTOES = ("cons", "notas", "novas", "garantias", "comodos", "bens", "recentes")
+AGORA_CARTOES = ("cons", "pilhas", "notas", "novas", "garantias", "comodos", "bens", "recentes")
 # 1.223.0 (o dono: «RELATORIOS DEIXAR TER ORDEM DOS CARTÕES EM TODOS OS APPS»): os do Relatório (o REL_CARTOES do app.js e do
 # relatorio.py), em relatorio_ordem e relatorio_ocultos: a tela e o PDF. ORDENS: cada tela com a Ordem dos cartões
 ORDENS = {"graficos": GRAF_CARTOES, "agora": AGORA_CARTOES, "relatorio": REL_CARTOES}
@@ -440,6 +440,8 @@ def ordem_agora(salva) -> list:
     as Garantias vencendo entram logo depois deles. Com o novas, vale a ordem que a pessoa arrastou. Vazia (a de sempre),
     continua vazia."""
     velha = cartoes_graficos(salva, AGORA_CARTOES)
+    if "novas" in velha and "pilhas" not in velha:  # 1.227.0: as Pilhas fracas entram logo depois dos Consumíveis acabando
+        velha.insert(velha.index("cons") + 1 if "cons" in velha else 0, "pilhas")
     if not velha or "novas" in velha:
         return velha
     ordem = ordem_graficos(velha, ("comodos", "bens", "cons", "recentes"))  # a de sempre de antes, para um cartão que ela não tinha
@@ -447,7 +449,7 @@ def ordem_agora(salva) -> list:
         ordem.remove("cons")
         ordem.insert(ordem.index("comodos"), "cons")
     i = ordem.index("cons") + 1
-    ordem[i:i] = ["notas", "novas", "garantias"]
+    ordem[i:i] = ["pilhas", "notas", "novas", "garantias"]
     return ordem_para_guardar(ordem, AGORA_CARTOES)
 
 

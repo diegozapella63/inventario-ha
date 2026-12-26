@@ -180,7 +180,7 @@ if (JANELA) {
   };
   // o campo Cor (as 12 da paleta), o mesmo na categoria e no cômodo
   const campoCor = (id, cor0) => `<div class="field"><span class="lbl" id="${id}-l">Cor</span><div class="swatches cn-cores" role="radiogroup" aria-labelledby="${id}-l">${ACCENTS.map(([k, v]) => `<label class="sw" data-accent="${k}"><input type="radio" name="cor" value="${k}"${k === cor0 ? " checked" : ""}>${SWATCH}<span>${v}</span></label>`).join("")}</div></div>`;
-  const SOURCES = { foto: "Catalogado por foto", informado: "Valor informado", ia: "Leitura por IA", voz: "Cadastro por voz", manual: "Cadastro manual", correria: "Pelo CorrerIA" };
+  const SOURCES = { foto: "Catalogado por foto", informado: "Valor informado", ia: "Leitura por IA", voz: "Cadastro por voz", manual: "Cadastro manual", correria: "Pelo CorrerIA", aparelhos: "Do Home Assistant" };
   const ORDERS = [["rel", "Mais relevantes"], ["val", "Maior valor"], ["valasc", "Menor valor"], ["az", "Nome, de A a Z"], ["new", "Mais recentes"], ["code", "Código"]];
   const PREVIEW = !!window.INV_PREVIEW;
   const COARSE = window.matchMedia("(pointer: coarse)").matches;
@@ -436,6 +436,10 @@ function recusar(campo, win = window) {
   // valor gravado (e o da ficha, ao editar) não muda.
   const deprecOn = () => S.settings.deprec === true && !!(S.gerencia && S.gerencia.taxas);
   // 1.153.0: Anotações no MemorIA (Integrações › MemorIA, desligado de início; o cartão só com o MemorIA oferecendo)
+  // 1.227.0, IN-N01 e IN-N02: os aparelhos do Home Assistant e a pilha de cada item (Integrações; vem desligada)
+  const apOn = () => S.settings.aparelhos === true && itensOn();
+  const PILHAS = ["AA", "AAA", "CR2032", "CR2450", "9V", "Recarregável"]; // os botões da Pilha no Editar; o Outro escreve
+  const pilTxt = (p) => (!p || !p.tipo ? "" : p.n > 1 ? `${p.n} ${p.tipo}` : p.tipo);
   const memoriaOn = () => S.settings.memoria === true && S.memoria === true;
   const taxaDe = (it) => { const t = (S.gerencia && S.gerencia.taxas) || {}, c = it.cat || "outros"; return c in t ? +t[c] : 10; };
   const diaLocal = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || "")); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
@@ -635,7 +639,7 @@ function recusar(campo, win = window) {
   const ICONE_CAMPO = [[/^Fotos/, "image"], [/^Nome|^Tarefa|^Título/, "edit"], [/^Detalhes|^Observa/, "report"], [/^Tipo|^Categoria/, "grid"],
     [/^Cômodo|^Onde/, "rooms"], [/^Zona/, "pin"], [/^Quantidade/, "layers"], [/^Duração/, "clock"], [/^Valor|^Preço/, "wallet"], [/^Código/, "tag"], [/^Lista/, "checks"],
     [/^Prazo|^Data|^Quando|^Garantia|^Validade|^Desde/, "calendar"], [/^Hor/, "clock"], [/^Cor/, "palette"], [/^Mensagem|^Texto/, "chat"], [/^Link|^Endereço|^Página/, "external"],
-    [/^Quem|^Pessoa|^Emprestado/, "user"], [/^Ícone/, "spark"], [/^Opções/, "toggle"],
+    [/^Quem|^Pessoa|^Emprestado/, "user"], [/^Ícone/, "spark"], [/^Opções/, "toggle"], [/^Quantas/, "layers"],
     // 1.216.0 (a revisão da primeira versão): o lápis é só de um nome; cada campo, com o ícone do assunto dele
     [/^Quanto\b|^Unidade/, "clock"], [/^No lugar/, "swap"], [/^Conta|^Lançar/, "wallet"], [/^Cartão|^Parcelas/, "receipt"], [/^Percentual/, "sliders"],
     [/^À venda|^Marca|^Modelo/, "tag"], [/^Gosto/, "heart"], [/^Por quê|^O que é|^Descrição/, "report"], [/^Tabela FIPE/, "car"], [/^Dica/, "spark"], [/^Legenda/, "image"]];
@@ -1433,6 +1437,7 @@ function recusar(campo, win = window) {
     renderTop();
     pintaConta(); // 1.215.0: o número ao lado do Agora
     conferirLista();
+    conferirPilhas();
     markTabs();
     foldPanels();
     foldSecs();
@@ -1560,7 +1565,7 @@ function recusar(campo, win = window) {
       toast("Devolvido", { action: "Desfazer", onAction: () => grava(antes).catch(fail) });
     } catch (e) { fail(e); }
   }
-  function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false, editar = acoes, pe = "" } = {}) { // pe: 1.225.0, os botões do Conferir
+  function itemRow(it, { toks = [], mode = "global", pick = null, acoes = false, editar = acoes, pe = "", pilha = null } = {}) { // pe: 1.225.0, os botões do Conferir; pilha: 1.227.0, a linha das Pilhas fracas
     const ph = it.photos && it.photos[0];
     const room = D.roomById.get(it.room);
     let where;
@@ -1582,6 +1587,8 @@ function recusar(campo, win = window) {
       <span class="ib"><span class="nm">${hl(it.name, toks)}</span>
         <span class="meta"><span class="mt soft">${esc(tagOf(it))}</span>${it.sale && mode !== "venda" ? `<span class="venda-tag">À venda</span>` : ""}${empTag(it)}${gTag}${where ? `<span class="z">${where}</span>` : ""}</span>${porL}</span>`;
     if (pe) return `<li class="conf-li" data-busca="${esc([it.name, tagOf(it), it.zone, it.details, it.brand, it.model].filter(Boolean).join(" "))}"><a class="irow" href="#/i/${encodeURIComponent(it.id)}">${head}</a>${pe}</li>`;
+    if (pilha) return `<li class="ia-li"><a class="irow" href="#/i/${encodeURIComponent(it.id)}">${head}<span class="iv"><span class="val">${esc(pilha.pilha)}</span><span class="qty">bateria ${esc(pilha.valor)}</span></span></a>${S.economia
+      ? `<div class="iacts"><button type="button" class="ia-b ia-compra so-ic" data-act="linha-compra" data-id="${esc(pilha.compra.id)}" aria-pressed="false" aria-label="Pôr na lista de compras" title="Pôr na lista de compras">${ic("cart")}<span class="ia-t">Pôr na lista de compras</span></button></div>` : ""}</li>`;
     const cons = isCons(it.room);
     // 1.186.0 (o dono: "tirar a info de acabou em xxx aqui no amados e odiados e colocar o botão de deletar de amei aqui do
     // amados, igual odiados"): em Mais › Amados e odiados, sem o estado (acabou em, a duração) e com a lixeira das marcas,
@@ -1778,7 +1785,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       ${tiles}
       </section>` : ""}
     </section>
-    ${cartoesAgora({ cons: acabandoCard(), notas: notasCard(), novas: novasCard(), garantias: garantiasCard(), comodos: itensOn() ? `<section class="sec" id="home-comodos">
+    ${cartoesAgora({ cons: acabandoCard(), pilhas: pilhasCard(), notas: notasCard(), novas: novasCard(), garantias: garantiasCard(), comodos: itensOn() ? `<section class="sec" id="home-comodos">
       <div class="sec-h"><h2>${secIc("rooms")}Cômodos</h2></div>
       <ul class="rows">${D.rooms.map((r) => roomRow(r, maxRoom)).join("")}</ul>
       ${D.rooms.length ? "" : `<div class="nova-fim"><button type="button" class="btn nova room-nova" data-act="room-new">${ic("plus")}Novo cômodo</button></div>`}
@@ -1810,7 +1817,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const acabando = () => acabamAte(ACABA_LOGO).filter((it) => !(S.economia && NA_LISTA.has(it.id)));
   const novasLer = () => (newsOn() ? (S.novas || []).filter((n) => (n.tipo === "app" ? (n.pc ? pcOn() : appsOn()) : D.itemById.has(n.id))) : []);
   const notasLancar = () => (itensOn() || consOn() ? S.notas || [] : []);
-  const AGORA_ACAO = { cons: acabando, notas: notasLancar, novas: novasLer }; // as linhas de cada cartão do que pede ação
+  /* 1.227.0, IN-N02: Pilhas fracas: os itens associados a um aparelho com 20% de bateria ou menos, com a pilha que cada um usa; como
+     nos consumíveis, a pilha que já está na lista de compras sai */
+  const pilhasFracas = () => (apOn() ? (S.pilhas || []).filter((p) => D.itemById.has(p.id) && !(S.economia && NA_LISTA.has(p.compra.id))) : []);
+  const AGORA_ACAO = { cons: acabando, pilhas: pilhasFracas, notas: notasLancar, novas: novasLer }; // as linhas de cada cartão do que pede ação
   function acaoCard(id, n, lista, ver = "") {
     const [, icone, nome] = AGORA_CARTOES.find((x) => x[0] === id);
     return n ? `<section class="sec" id="home-${id}">
@@ -1822,6 +1832,10 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const its = acabando();
     return acaoCard("cons", its.length, `<ul class="ilist">${its.map((it) => itemRow(it, { mode: "cons", acoes: true })).join("")}</ul>`,
       `<a class="aside" href="#/consumiveis">Ver todos</a>`);
+  }
+  function pilhasCard() {
+    const ps = pilhasFracas();
+    return acaoCard("pilhas", ps.length, `<ul class="ilist">${ps.map((p) => itemRow(D.itemById.get(p.id), { pilha: p })).join("")}</ul>`);
   }
   const notaQtd = (p) => plural(p.qtd_itens, "item", "itens");
   const notaGasto = (p) => (p.gasto_duvida ? "Confira o gasto no GerencIA" : "Falta o gasto no GerencIA"); // 1.226.3: o gasto pode ter entrado lá
@@ -1896,17 +1910,33 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   const LISTA_VALE = 180000;
   let listaDe = "", listaEm = 0, listaPedida = false;
   function conferirLista() {
-    const de = S.economia && !JANELA ? D.consItems.map((it) => `${it.id} ${it.name}`).join("\n") : "";
+    const de = S.economia && !JANELA ? [...D.consItems, ...comprasPilha()].map((it) => `${it.id} ${it.name}`).join("\n") : "";
     if (!de || listaPedida || (de === listaDe && Date.now() - listaEm < LISTA_VALE)) return;
     listaPedida = true; listaDe = de; listaEm = Date.now();
     API.get("api/economia/na-lista").then((r) => { if (usaLista(r.na_lista, listaEm, r.na_lista_todos)) pintaAgora(); })
-      .catch(() => { /* fica como está; pergunta de novo depois */ }).finally(() => { listaPedida = false; });
+      .catch(() => { /* fica como está; pergunta de novo depois */ }).finally(() => { listaPedida = false; conferirLista(); }); // 1.227.0: a pilha que chegou durante a pergunta
+  }
+  /* 1.227.0: as baterias fracas, que o servidor lê do Home Assistant: depois de desenhar, quando um item associado muda e, aberta, a
+     cada LISTA_VALE. Sem resposta, o cartão fica como estava */
+  let pilhasDe = "", pilhasEm = 0;
+  const comprasPilha = () => [...new Map((apOn() ? S.pilhas || [] : []).map((p) => [p.compra.id, p.compra])).values()];
+  function conferirPilhas() {
+    const de = apOn() && !JANELA ? D.pat.filter((it) => (it.ha || []).length).map((it) => `${it.id} ${it.ha} ${pilTxt(it.pilha)}`).join("\n") : "";
+    if (!de) { S.pilhas = []; pilhasDe = ""; return; }
+    if (de === pilhasDe && Date.now() - pilhasEm < LISTA_VALE) return;
+    pilhasDe = de; pilhasEm = Date.now();
+    API.get("api/pilhas").then((r) => {
+      if (de !== pilhasDe || !Array.isArray(r.pilhas)) return;
+      const mudou = JSON.stringify(r.pilhas) !== JSON.stringify(S.pilhas || []);
+      S.pilhas = r.pilhas;
+      if (mudou) { pintaAgora(); conferirLista(); }
+    }).catch(() => { /* fica como está; pergunta de novo depois */ });
   }
   // marca os consumíveis com o que o servidor disse (todos ou, com um EconomIA de antes, os que acabam); um toque no carrinho depois
   // da pergunta (desde) vale mais. true: mudou quem aparece no Agora
   function usaLista(ids, desde, todos = false) {
-    const na = new Set(Array.isArray(ids) ? ids : []), quais = () => acabando().map((it) => it.id).join(), antes = quais();
-    for (const it of todos ? D.consItems : acabamAte(ACABA_LOGO)) if ((LISTA_EM.get(it.id) || 0) < desde && NA_LISTA.has(it.id) !== na.has(it.id)) marcaCompra(it.id, na.has(it.id), false);
+    const na = new Set(Array.isArray(ids) ? ids : []), quais = () => [...acabando(), ...pilhasFracas()].map((it) => it.id).join(), antes = quais();
+    for (const it of [...(todos ? D.consItems : acabamAte(ACABA_LOGO)), ...comprasPilha()]) if ((LISTA_EM.get(it.id) || 0) < desde && NA_LISTA.has(it.id) !== na.has(it.id)) marcaCompra(it.id, na.has(it.id), false);
     return quais() !== antes;
   }
   // as novidades por ler (novas) e as notas por lançar (notas) que o servidor mandou; a resposta de um pedido de antes da última
@@ -2551,10 +2581,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     const its = D.items.concat(D.bensItems || []).filter((it, i, a) => !it.sale && !isCons(it.room) && a.findIndex((x) => x.id === it.id) === i)
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     if (!its.length) { toast("Nenhum item para pôr à venda."); return; }
+    escolherItem("tag", "Pôr à venda", its, openVendaPor);
+  }
+  // 1.227.0: a lista de itens com a busca no alto, para escolher um: o Pôr à venda e o Associar de um aparelho
+  function escolherItem(icone, titulo, its, aoEscolher) {
     const onde = (it) => [(D.roomById.get(it.room) || {}).name || "", vl(it) > 0 ? money(vl(it)) : ""].filter(Boolean).join(" · "); // 1.216.0: o valor de hoje, como nas outras telas
     const entry = openDialog({
-      cls: "modal", label: "Pôr à venda",
-      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("tag", "Pôr à venda")}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+      cls: "modal", label: titulo,
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT(icone, esc(titulo))}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b">${procurar('data-vq data-input="venda-q"', "Procurar item")}
           ${buscaNada("venda-q", " data-vq-nada hidden")}
           <ul class="nlist venda-esc" data-resultados>${its.map((it) => `<li data-t="${esc(dobra(`${it.name} ${onde(it)}`))}"><button type="button" class="nrow" data-vid="${esc(it.id)}"><span class="nb"><b>${esc(it.name)}</b><span class="nm">${esc(onde(it))}</span></span>${ic("chev", "sm")}</button></li>`).join("")}</ul></div></div>`,
@@ -2570,8 +2604,135 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     dlg.addEventListener("click", (e) => {
       if (e.target.closest("[data-x]")) { requestClose(entry, { force: true }); return; }
       const b = e.target.closest("[data-vid]"), it = b && D.itemById.get(b.dataset.vid);
-      if (it) finalizeThen(entry, () => openVendaPor(it));
+      if (it) finalizeThen(entry, () => aoEscolher(it));
     });
+  }
+  /* 1.227.0, IN-N01 (o dono: «só dos aparelhos tem que ficar lá na configuração isso, não deve ser nada automatico e sim com opção
+     do que trazer... Tmabém permitir associar dai um item do home assistant com um item do inventario já cadastrado»): os
+     aparelhos que o Home Assistant conhece, por cômodo, nenhum marcado. Marcar e Adicionar cria um item de cada; o Associar
+     liga o aparelho a um item que já existe; no fim, os que já estão no inventário, com o Desassociar */
+  async function openAparelhos() {
+    const titulo = "Aparelhos do Home Assistant", SELA = new Set(), SALA = new Map(); // SALA: o cômodo escolhido para o de um cômodo que o inventário não tem
+    let A = null, erro = null, indo = false;
+    const entry = openDialog({
+      cls: "modal", label: titulo,
+      html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("plug", titulo)}</h2><button type="button" class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
+        <div class="dlg-b"><div class="busca-linha">${procurar('data-apq data-input="ap-q"', "Procurar aparelho")}${dobrarGrupos("^.dlg-b")}</div>
+          ${buscaNada("ap-q", " data-ap-nada hidden")}<div data-slot="ap"></div></div>
+        <div class="dlg-f"><button type="button" class="btn primary" data-ok disabled>${ic("plus")}Adicionar</button></div></div>`,
+      guard: guardaPor(() => SELA.size > 0, () => adicionar()),
+    });
+    const dlg = entry.dlg, q = $("[data-apq]", dlg), ok = $("[data-ok]", dlg), alto = $(".busca-linha", dlg), corpo = $('[data-slot="ap"]', dlg);
+    const chave = (a) => a.ids[0], marca = (a) => [a.marca, a.modelo].filter(Boolean).join(" · ");
+    const salaDe = (a) => (D.roomById.has(a.comodo) ? a.comodo : SALA.get(a.area) ?? (a.area ? "+" : "")); // +: um cômodo novo com o nome de lá
+    const itemDe = (a) => D.pat.find((it) => (it.ha || []).some((x) => a.ids.includes(x)));
+    const busca = (a, mais = "") => esc(dobra([a.nome, a.marca, a.modelo, a.area, mais].join(" ")));
+    const linha = (a) => `<li class="ia-li" data-t="${busca(a)}"><button type="button" class="irow selr" data-ap="${esc(chave(a))}" aria-pressed="${SELA.has(chave(a))}"><span class="pk" aria-hidden="true">${ic("check", "sm")}</span>
+      <span class="ib"><span class="nm">${esc(a.nome)}</span>${marca(a) ? `<span class="meta"><span class="z">${esc(marca(a))}</span></span>` : ""}</span></button>
+      <div class="iacts"><button type="button" class="ia-b" data-ap-liga="${esc(chave(a))}" aria-label="Associar ${esc(a.nome)} a um item">${ic("link")}<span class="ia-t">Associar</span></button></div></li>`;
+    const ligada = (a, it) => `<li class="ia-li" data-t="${busca(a, it.name)}"><div class="irow"><span class="ib"><span class="nm">${esc(a.nome)}</span>
+      <span class="meta"><span class="z">${pontoRoom(it.room)}${esc([it.name, (D.roomById.get(it.room) || {}).name].filter(Boolean).join(" · "))}</span></span></span></div>
+      <div class="iacts"><button type="button" class="ia-b" data-ap-solta="${esc(chave(a))}" aria-label="Desassociar ${esc(a.nome)} de ${esc(it.name)}">${ic("close")}<span class="ia-t">Desassociar</span></button></div></li>`;
+    const comodos = (area, as) => {
+      if (!as.some((a) => SELA.has(chave(a))) || D.roomById.has(as[0].comodo)) return "";
+      const v = salaDe(as[0]), bt = (id, cls, attr, ico, nome) => `<button type="button" class="pk${v === id ? " on" : ""}${cls}" data-ap-sala="${esc(id)}" data-area="${esc(area)}" aria-pressed="${v === id}"${attr}>${ico}<span>${esc(nome)}</span></button>`;
+      return `<div class="field ap-comodo" data-ap-comodo><span class="lbl">${oti("rooms")}Em qual cômodo?</span><div class="pick-grid" role="group" aria-label="Em qual cômodo?">${area ? bt("+", "", "", ic("plus", "sm"), `Criar ${area}`) : ""}${
+        D.rooms.map((r) => { const p = roomPk(r.id); return bt(r.id, p.cls, p.attr, p.ico, r.name); }).join("")}</div></div>`;
+    };
+    function pinta() {
+      const novos = (A || []).filter((a) => !itemDe(a)), com = (A || []).filter(itemDe);
+      for (const k of [...SELA]) if (!novos.some((a) => chave(a) === k)) SELA.delete(k);
+      alto.hidden = !A || !A.length;
+      ok.disabled = indo || !SELA.size;
+      ok.innerHTML = indo ? `<span class="spin"></span>Adicionando` : `${ic("plus")}${SELA.size ? `Adicionar ${plural(SELA.size, "item", "itens")}` : "Adicionar"}`;
+      const n = (l) => plural(l.length, "aparelho", "aparelhos");
+      corpo.innerHTML = erro ? naoVeio(erro, "data-ap-denovo") : !A ? `<p class="muted"><span class="spin"></span> Lendo os aparelhos…</p>`
+        : !A.length ? `<p class="muted">O Home Assistant não tem nenhum aparelho.</p>`
+        : [...new Set(novos.map((a) => a.area))].map((area) => { const as = novos.filter((a) => a.area === area);
+          return grupoHtml("ap-fechados", `a:${area}`, area || "Sem cômodo no Home Assistant", "rooms", n(as), `<ul class="ilist ap-l">${as.map(linha).join("")}</ul>${comodos(area, as)}`); }).join("")
+          + (com.length ? grupoHtml("ap-fechados", "com", "Já no inventário", "check", n(com), `<ul class="ilist ap-l">${com.map((a) => ligada(a, itemDe(a))).join("")}</ul>`) : "");
+      filtra();
+    }
+    function filtra() {
+      const t = dobra(q.value), shut = new Set(LS.get("ap-fechados", []));
+      let algum = !t;
+      $$("section.zone", corpo).forEach((z) => {
+        let v = 0;
+        $$("li[data-t]", z).forEach((li) => { li.hidden = !!t && !temTudo(li.dataset.t, t); if (!li.hidden) v++; });
+        z.hidden = !v;
+        z.classList.toggle("fechada", !t && shut.has(z.dataset.zk)); // com uma busca, o grupo fechado mostra o que achou
+        if (v) algum = true;
+      });
+      $("[data-ap-nada]", dlg).hidden = algum;
+    }
+    async function ler() {
+      erro = null; pinta();
+      try { A = (await API.get("api/aparelhos")).aparelhos || []; } catch (e) { erro = e; }
+      if (document.contains(dlg)) pinta();
+    }
+    // grava num item o aparelho (e o que ele não tinha: a marca, o modelo e a pilha); o Desfazer volta o que era
+    async function gravar(it, muda) {
+      const r = await API.put(`api/items/${encodeURIComponent(it.id)}`, muda);
+      setRev(r.rev); upsertItem(r.item); derive(); refreshAll();
+      if (document.contains(dlg)) pinta();
+    }
+    async function mudar(it, muda, txt) {
+      const era = { ha: it.ha || [], brand: it.brand || "", model: it.model || "", pilha: it.pilha || null };
+      try { await gravar(it, muda); toast(txt, { action: "Desfazer", onAction: () => gravar(it, era).catch(fail) }); } catch (e) { fail(e); }
+    }
+    const associar = (a) => escolherItem("link", `Associar ${a.nome}`, D.pat.toSorted((x, y) => x.name.localeCompare(y.name, "pt-BR")), (it) => mudar(it, {
+      ha: [...(it.ha || []), ...a.ids], ...(it.brand || it.model ? {} : { brand: a.marca, model: a.modelo }), ...(a.pilha && !it.pilha ? { pilha: a.pilha } : {}),
+    }, `${a.nome} associado a ${it.name}`));
+    async function adicionar() {
+      const as = (A || []).filter((a) => SELA.has(chave(a)));
+      if (indo || !as.length) return;
+      const falta = as.find((a) => !salaDe(a));
+      if (falta) { toast(`Escolha o cômodo de ${falta.nome}.`, { error: true }); $(`[data-ap-sala][data-area="${CSS.escape(falta.area)}"]`, dlg)?.focus(); return; }
+      indo = true; pinta();
+      const criados = [], novos = [];
+      const desfaz = async () => {
+        for (const it of novos) { setRev((await API.del(`api/items/${encodeURIComponent(it.id)}?desfazer=1`)).rev); removeItem(it.id); }
+        for (const r of criados) { const v = await API.del(`api/rooms/${encodeURIComponent(r.id)}`); setRev(v.rev); S.rooms = v.rooms; }
+        derive(); refreshAll();
+      };
+      try {
+        const sala = new Map();
+        for (const area of new Set(as.filter((a) => salaDe(a) === "+").map((a) => a.area))) {
+          const r = await API.post("api/rooms", { name: area });
+          setRev(r.rev); S.rooms = r.rooms; criados.push(r.room); sala.set(area, r.room.id);
+        }
+        const corpos = as.map((a) => ({ room: salaDe(a) === "+" ? sala.get(a.area) : salaDe(a), name: a.nome, brand: a.marca, model: a.modelo, cat: CAT.eletronicos ? "eletronicos" : "outros",
+          ha: a.ids, pilha: a.pilha, source: "aparelhos" }));
+        for (let i = 0; i < corpos.length; i += 60) {
+          const r = await API.post("api/items/batch", { items: corpos.slice(i, i + 60) });
+          setRev(r.rev); r.items.forEach(upsertItem); novos.push(...r.items);
+        }
+      } catch (e) {
+        indo = false;
+        await desfaz().catch(() => {}); // tudo ou nada
+        fail(e);
+        if (document.contains(dlg)) pinta();
+        return;
+      }
+      derive(); SELA.clear();
+      requestClose(entry, { force: true });
+      refreshAll();
+      toast(plural(novos.length, "item adicionado", "itens adicionados"), { action: "Desfazer", onAction: () => desfaz().catch(fail) });
+    }
+    q.addEventListener("input", filtra);
+    dlg.addEventListener("click", (e) => {
+      const de = (k) => { const b = e.target.closest(`[data-${k}]`); return b && (A || []).find((a) => chave(a) === b.getAttribute(`data-${k}`)); };
+      const m = de("ap"), l = de("ap-liga"), s = de("ap-solta"), c = e.target.closest("[data-ap-sala]");
+      if (e.target.closest("[data-x]")) requestClose(entry);
+      else if (e.target.closest("[data-ap-denovo]")) ler();
+      else if (e.target.closest("[data-ok]")) adicionar();
+      else if (indo) return;
+      else if (m) { if (!SELA.delete(chave(m))) SELA.add(chave(m)); pinta(); $(`[data-ap="${CSS.escape(chave(m))}"]`, dlg)?.focus({ preventScroll: true }); }
+      else if (c) { SALA.set(c.dataset.area, c.dataset.apSala); pinta(); $(`[data-ap-sala="${CSS.escape(c.dataset.apSala)}"][data-area="${CSS.escape(c.dataset.area)}"]`, dlg)?.focus({ preventScroll: true }); }
+      else if (l) associar(l);
+      else if (s) { const it = itemDe(s); if (it) mudar(it, { ha: it.ha.filter((x) => !s.ids.includes(x)) }, `${s.nome} desassociado de ${it.name}`); }
+    });
+    await ler();
   }
   // 1.129.0 (o dono: "Poder colocar um percentual, exemplo -20% ou 20% onde o preço será vendido com base neste valor
   // calculado"; "Poder colocar vários itens a venda"): o Percentual sobre o valor (o de cada item, o de hoje com o Valor de
@@ -4862,7 +5023,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   // 1.193.0: os cartões do Agora que mudam de ordem (o alto, com o Procurar e o Resumo, fica em cima); AGORA_VISTOS: os que a
   // tela tem agora, escondidos também (as linhas da janela)
   // 1.215.0: primeiro os três que pedem ação (AGORA_ACAO); 1.224.0, IN-R01: depois deles, as Garantias vencendo (só informam)
-  const AGORA_CARTOES = [["cons", "drop", "Consumíveis acabando"], ["notas", "receipt", "Pendentes de lançamento"], ["novas", "spark", "Novidades para ler"],
+  const AGORA_CARTOES = [["cons", "drop", "Consumíveis acabando"], ["pilhas", "battery", "Pilhas fracas"], ["notas", "receipt", "Pendentes de lançamento"], ["novas", "spark", "Novidades para ler"],
     ["garantias", "calendar", "Garantias vencendo"], ["comodos", "rooms", "Cômodos"], ["bens", "home", "Bens"], ["recentes", "clock", "Últimos cadastros"]];
   const AGORA_IDS = AGORA_CARTOES.map((x) => x[0]);
   let AGORA_VISTOS = [];
@@ -6210,6 +6371,12 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
         <div class="oa">${switchHtml("correria-on", correriaOn(), "correria-h")}</div></li></ul>
       ${correriaOn() ? `<p class="help" data-slot="correria-uso">${esc(correriaUsoTxt())}</p>` : ""}
     </section>
+    ${itensOn() ? `<section class="panel" id="p-aparelhos">
+      <h2>${secIc("plug")}Aparelhos do Home Assistant</h2>
+      <ul class="opts"><li><div class="ot"><b id="ap-h">${oti("plug")}Usar aparelhos do Home Assistant</b><span>Traga para o inventário os aparelhos que quiser, associe outros a um item e veja qual pilha comprar.</span></div>
+        <div class="oa">${switchHtml("ap-on", apOn(), "ap-h")}</div></li></ul>
+      ${apOn() ? `<button type="button" class="btn block" data-act="aparelhos">${ic("list")}Escolher aparelhos</button>` : ""}
+    </section>` : ""}
     <section class="panel" id="p-ai">
       <h2>${secIc("spark")}IA</h2>
       <p class="lead">Usa a IA do Home Assistant ou o Claude e o Gemini pelo CorrerIA.</p>
@@ -9054,6 +9221,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
               : `<dt>Categoria</dt><dd><a tabindex="-1" href="#/buscar?cat=${esc(CAT[it.cat] ? it.cat : "outros")}&amp;ord=val"><span class="rnm">${esc(CAT[it.cat] || "Outros")}</span></a></dd>
           <dt>Quantidade</dt><dd>${esc(qtyLabel(it.qty))}</dd>`}
           ${room.kind !== "consumiveis" && garTxt(it) ? `<dt>Garantia até</dt><dd data-slot="garantia"${garDias(it) < 0 ? ' class="fim"' : ""}>${esc(garTxt(it))}</dd>` : ""}
+${apOn() && it.pilha && !isCons(it.room) ? `<dt>Pilha</dt><dd data-slot="pilha">${esc(pilTxt(it.pilha))}</dd>` : ""}
 ${manualOn(it) && (it.brand || it.model) ? `<dt>Marca e modelo</dt><dd data-slot="marca-modelo">${esc([it.brand, it.model].filter(Boolean).join(" · "))}</dd>` : ""}
 ${manualOn(it) && it.manual ? `<dt>Manual</dt><dd data-slot="manual">${linkFora(it.manual.url, it.manual.titulo, "file")}</dd>` : ""}
 ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${esc(it.fipe)} · ${esc(String(it.fipeYear || ""))}</dd>` : ""}
@@ -9345,6 +9513,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       validade: item ? garBr(item.validade) : "", lote: (item && item.lote) || "", // 1.226.0: os da embalagem (o Duplicar não leva)
       brand: from.brand || "", model: from.model || "", // 1.183.0: a marca e o modelo (o Manual e recall)
       lentTo: (item && item.lentTo) || "", lentAt: (item && item.lentAt) || "", // 1.224.0: Emprestado (a cópia nasce em casa)
+      pilTipo: (from.pilha || {}).tipo || "", pilN: String((from.pilha || {}).n || 1), pilOutro: false, // 1.227.0: a Pilha
       fipe: from.fipe ? `${from.fipe} ${from.fipeYear || ""}`.trim() : "", // 1.114.0: o código da Tabela FIPE e o ano (um veículo)
       source: item ? item.source || "manual" : dup ? dup.source || "manual" : "manual",
       dirty: !!(dup || (photos && photos.length)), busy: false, uploading: 0, aiBusy: false, hint: "",
@@ -9431,6 +9600,10 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
                 <div class="field"><label for="f-model">Modelo</label><input id="f-model" class="input" name="model" maxlength="60" autocomplete="off" value="${esc(F.model)}" placeholder="Ex.: AB123"></div></div>
               <p class="help">Para o Manual e recall. Nunca o número de série ou o IMEI.</p><p class="err" data-err="brand" hidden></p>
               ${F.id ? `<button type="button" class="btn f-man-btn" data-ed="manual">${ic("search")}Buscar manual e recall</button>` : ""}</div>`}
+            ${cons || bem || !apOn() ? "" : `<div class="field dobravel${F.pilTipo ? "" : " shut"}" data-lembra="nao" data-f="pilha" data-vazio="Nenhuma" id="f-pil-f"><span class="lbl" id="f-pil-l">${oti("battery")}Pilha</span>
+              <div class="chips grid" role="radiogroup" aria-labelledby="f-pil-l">${["", ...PILHAS, "outro"].map((v) => `<label class="chip"><input type="radio" name="pilEsc" value="${v}">${icTxt(!v ? "close" : v === "outro" ? "edit" : v === "Recarregável" ? "plug" : "battery", !v ? "Sem pilha" : v === "outro" ? "Outro" : v)}</label>`).join("")}</div>
+              <div class="sub-box dur-outra" data-pil-mais hidden><div class="row2"><div class="field" data-pil-tipo><label for="f-pil-t">Tipo</label><input id="f-pil-t" class="input" name="pilTipo" maxlength="20" autocomplete="off" placeholder="Ex.: CR123A"></div>
+                <div class="field"><label for="f-pil-n">Quantas</label><input id="f-pil-n" class="input" name="pilN" inputmode="numeric" maxlength="2" autocomplete="off"></div></div></div></div>`}
             ${cons || !anxOn() ? "" : `<div class="field dobravel anx-form${(item && (item.anexos || []).length) ? "" : " shut"}" data-lembra="nao" data-f="anexos"><span class="lbl" id="f-anx-l">${oti("clip")}Anexos</span>
               ${F.id ? `<div data-anexos="${esc(F.id)}">${anexosMiolo(D.itemById.get(F.id) || item)}</div>` : `<div data-slot="anx-novos">${anxNovosHtml()}</div>`}</div>`}
             ${cons || !F.id ? "" : `<div class="field dobravel${F.lentTo ? "" : " shut"}" data-lembra="nao" data-f="lent" data-vazio="Ninguém" id="f-emp-f"><span class="lbl" id="f-emp-l">Emprestado para</span>
@@ -9542,6 +9715,21 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     }
     pintaEmp();
     if (empF) $("[data-emp-outra]", empF).addEventListener("click", (e) => { if (e.target.matches("input") && !empCal.aberto) empCal.abrir(); });
+    // 1.227.0, IN-N02: a Pilha: os tipos em botões, o Outro escreve; embaixo, Quantas (a recarregável, não)
+    const pilF = $("#f-pil-f", dlg);
+    const pilDe = () => { const tipo = F.pilTipo.trim(); return tipo ? { tipo, n: tipo === "Recarregável" ? 1 : Math.min(Math.max(parseInt(F.pilN, 10) || 1, 1), 20) } : null; };
+    function pintaPil() {
+      if (!pilF) return;
+      const v = F.pilOutro || (F.pilTipo && !PILHAS.includes(F.pilTipo)) ? "outro" : F.pilTipo;
+      pilF.querySelector(`input[name="pilEsc"][value="${v}"]`).checked = true;
+      $("[data-pil-mais]", pilF).hidden = !v || v === "Recarregável";
+      $("[data-pil-tipo]", pilF).hidden = v !== "outro";
+      if (form.pilTipo.value !== F.pilTipo) form.pilTipo.value = F.pilTipo;
+      if (form.pilN.value !== F.pilN) form.pilN.value = F.pilN;
+      pilF.dataset.valFixo = pilTxt(pilDe());
+      valoresCampos(dlg);
+    }
+    pintaPil();
     // 1.226.0, IN-R46: a Validade, do mesmo jeito; o Lote só aparece quando há um (o que o código de barras trouxe)
     const valF = $("#f-val-f", dlg);
     const valCal = valF ? calendario($("[data-val-cal]", valF), { aoEscolher: (d) => { F.validade = garBr(d); F.dirty = true; pintaVal("outra"); } }) : null;
@@ -9591,9 +9779,17 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
         F.dirty = true; valCal.fechar(); pintaVal(t.value);
         return;
       }
+      if (t.name === "pilEsc") { // 1.227.0
+        F.pilOutro = t.value === "outro"; F.pilTipo = F.pilOutro ? "" : t.value; F.dirty = true; pintaPil();
+        if (F.pilOutro && !COARSE) form.pilTipo.focus();
+        return;
+      }
+      if (t.name === "pilN") t.value = t.value.replace(/\D/g, "");
+      if (t.name === "pilTipo") F.pilOutro = true;
       if (t.name === "fipe") fieldErr("fipe", "");
       F[t.name] = t.value;
       F.dirty = true;
+      if (t.name === "pilN" || t.name === "pilTipo") pintaPil();
       if (t.name === "lentTo") pintaEmp();
       if (t.name === "durN" || t.name === "durU") { durConta(); fieldErr("dur", ""); }
       if (t.name === "qty" || t.name === "value") renderUnit();
@@ -9669,6 +9865,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       // 1.224.0: e estes, que ficavam com o de antes no Carregar a versão atual e no Adicionar e abrir outro
       for (const k of ["brand", "model", "fipe", "lentTo"]) if (form[k]) form[k].value = F[k];
       const usado = $("#f-usado", form); if (usado) usado.innerHTML = usadoBotoes();
+      F.pilOutro = false; pintaPil();
       pintaEmp(); valoresCampos(dlg);
       renderUnit(); fieldErr("name", ""); fieldErr("value", "");
     }
@@ -9743,6 +9940,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       const body = { name, details: F.details.trim(), room: F.room, zone, cat: F.cat || "outros", qty: F.qty.trim() || "1", value, photos: F.photos, photoSrc: F.photoSrc, flag: F.flag.trim(), source: F.source };
       if (!cons && garOn()) body.warranty = gar; // 1.124.0: desligada, a data gravada fica como está
       if (!cons && buscaOn()) { body.brand = F.brand.trim(); body.model = F.model.trim(); } // 1.183.0: desligada, as gravadas ficam
+      if (pilF) body.pilha = pilDe(); // 1.227.0: com a opção desligada, a gravada fica
       if (!cons && F.id) { body.lentTo = F.lentTo.trim(); body.lentAt = body.lentTo ? F.lentAt || diaMais(0) : ""; } // 1.224.0
       if (bem) {
         const fp = F.cat === "veiculos" ? String(F.fipe || "").trim() : "";
@@ -9765,7 +9963,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           const s = slot("anx-novos"); if (s) s.innerHTML = anxNovosHtml();
         }
         if (again) {
-          Object.assign(F, { name: "", details: "", qty: "1", value: "", flag: "", warranty: "", validade: "", lote: "", fipe: "", brand: "", model: "", photos: [], photoSrc: {}, source: "manual", hint: "", procura: null, dirty: false });
+          Object.assign(F, { name: "", details: "", qty: "1", value: "", flag: "", warranty: "", validade: "", lote: "", fipe: "", brand: "", model: "", pilTipo: "", pilN: "1", photos: [], photoSrc: {}, source: "manual", hint: "", procura: null, dirty: false });
           procurando(false); fill(); renderPhotos();
           const corpo = rolaDaJanela(dlg); if (corpo) corpo.scrollTop = 0;
           form.name.focus();
@@ -9874,7 +10072,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       else if (act === "theirs" && entry.conflict) {
         const c = entry.conflict;
         Object.assign(F, { base: c.updatedAt, name: c.name, details: c.details || "", room: c.room, zone: c.zone || "", cat: c.cat, qty: qtyClean(c.qty), value: moneyInput(c.value), flag: c.flag || "", warranty: garBr(c.warranty), photos: [...(c.photos || [])], dirty: false,
-          photoSrc: { ...(c.photoSrc || {}) }, dur: durNum(c.dur) ? String(durNum(c.dur)) : "", usedIn: usadoIds(c), brand: c.brand || "", model: c.model || "", lentTo: c.lentTo || "", lentAt: c.lentAt || "", validade: garBr(c.validade), lote: c.lote || "", // 1.224.0: tudo o que o Editar grava
+          photoSrc: { ...(c.photoSrc || {}) }, dur: durNum(c.dur) ? String(durNum(c.dur)) : "", usedIn: usadoIds(c), brand: c.brand || "", model: c.model || "", lentTo: c.lentTo || "", lentAt: c.lentAt || "", validade: garBr(c.validade), lote: c.lote || "", pilTipo: (c.pilha || {}).tipo || "", pilN: String((c.pilha || {}).n || 1), // 1.224.0: tudo o que o Editar grava
           fipe: c.fipe ? `${c.fipe} ${c.fipeYear || ""}`.trim() : "" });
         if (form.room) form.room.value = F.room;
         fill(); renderPhotos(); renderZones(); showErr("");
@@ -11666,6 +11864,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "fipe-usar": if (item) usarFipe(item); break;
       case "venda-por": if (item) openVendaPor(item); break; // 1.115.0: Vendas
       case "venda-escolher": openVendaEscolher(); break; // 1.123.0
+      case "aparelhos": openAparelhos(); break; // 1.227.0
       case "venda-tirar": if (item) tirarDaVenda(item); break;
       case "venda-vendido": if (item) openVendido(item); break;
       case "linha-dur": if (item) openLinhaDur(item.id); break;
@@ -11692,7 +11891,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       case "copy-field": copyField(b.dataset.target); break;
       case "item-move": if (item) moveItem(item); break;
       case "item-substituir": if (item) openSubstituir(item); break; // 1.157.0
-      case "linha-compra": if (item) linhaCompra(item, b); break; // 1.167.0
+      case "linha-compra": { const oque = item || comprasPilha().find((p) => p.id === b.dataset.id); if (oque) linhaCompra(oque, b); break; } // 1.167.0; 1.227.0: a pilha
       case "linha-comprei": if (item) compreiHoje(item); break; // 1.223.0
       case "item-arquivar": if (item) arquivarItem(item, true); break;
       case "item-reativar": if (item) arquivarItem(item, false); break;
@@ -11980,8 +12179,8 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
       if (t.checked && !avisoPara("garantia").length && me) patch.garantia_para = [me.id];
       saveNews(patch, t.checked ? "Aviso da garantia ligado" : "Aviso da garantia desligado");
     }
-    else if (k === "ai-on" || k === "zones-on" || k === "sensors-on" || k === "news-on" || k === "bens-on" || k === "itens-on" || k === "cons-on" || k === "consc-on" || k === "correria-on" || k === "deprec-on" || k === "gar-on" || k === "memoria-on" || k === "anx-on" || k === "bk-auto") {
-      const key = { "ai-on": "ai", "zones-on": "zones", "news-on": "news", "bens-on": "bens", "itens-on": "itens", "cons-on": "consumiveis", "consc-on": "cons_comodo", "correria-on": "correria", "deprec-on": "deprec", "gar-on": "garantia", "memoria-on": "memoria", "anx-on": "anexos", "bk-auto": "backup_auto" }[k] || "ha_sensors", on = t.checked;
+    else if (k === "ai-on" || k === "zones-on" || k === "sensors-on" || k === "news-on" || k === "bens-on" || k === "itens-on" || k === "cons-on" || k === "consc-on" || k === "correria-on" || k === "deprec-on" || k === "gar-on" || k === "memoria-on" || k === "anx-on" || k === "bk-auto" || k === "ap-on") {
+      const key = { "ai-on": "ai", "zones-on": "zones", "news-on": "news", "bens-on": "bens", "itens-on": "itens", "cons-on": "consumiveis", "consc-on": "cons_comodo", "correria-on": "correria", "deprec-on": "deprec", "gar-on": "garantia", "memoria-on": "memoria", "anx-on": "anexos", "bk-auto": "backup_auto", "ap-on": "aparelhos" }[k] || "ha_sensors", on = t.checked;
       t.disabled = true;
       try {
         await API.put("api/settings", { [key]: on });
@@ -12004,6 +12203,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           : key === "garantia" ? (on ? "Garantia ligada" : "Garantia desligada")
           : key === "memoria" ? (on ? "Anotações na ficha ligadas" : "Anotações na ficha desligadas")
           : key === "anexos" ? (on ? "Anexos ligados" : "Anexos desligados")
+          : key === "aparelhos" ? (on ? "Opção ligada. Toque em Escolher aparelhos." : "Opção desligada") // sem o nome: «aparelhos desligados» parece outra coisa
           : key === "backup_auto" ? (on ? "Backup sozinho ligado" : "Backup sozinho desligado")
           : on ? "Zonas ligadas" : "Zonas desligadas");
       } catch (er) { t.checked = !on; fail(er); }
@@ -12141,6 +12341,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (document.hidden || !S.loaded || PREVIEW) return;
     if (contaDia && contaDia !== new Date().toDateString()) pintaAgora(); // 1.215.0: virou o dia com a tela aberta
     conferirLista();
+    conferirPilhas();
     try {
       const desde = Date.now(), r = await API.get("api/rev");
       if (r && usaPend("novas", r.novas, desde)) pintaAgora(); // 1.215.0: a conferência sozinha achou uma, ou outro aparelho leu

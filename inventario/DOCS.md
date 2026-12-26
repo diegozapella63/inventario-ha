@@ -22,6 +22,7 @@ Depois disso, tudo o que você muda fica salvo no app. Atualizar ou reiniciar o 
 - **Agora** (a primeira aba; até a 1.52, Início): a etiqueta do patrimônio, o **Procurar** logo abaixo (no computador, o **Procurar** fica em cima, e a etiqueta ao lado do **Resumo**, 1.216.0), o **Resumo** (o mais valioso, o maior cômodo, o último cadastro, as fotos e, com mais de um tipo em uso, um quadro para cada tipo), o que pede uma ação sua (abaixo), os cômodos (com a parte de cada um no total) e os cadastrados recentemente. Os cartões fecham num toque no título; **Fechar tudo** e **Abrir tudo**, à direita do Procurar, fecham ou abrem todos de uma vez. As categorias e os itens mais valiosos ficam em **Mais > Gráficos**. No fim, **Ordem dos cartões** (1.193.0): a mesma janela dos Gráficos, para os cartões de baixo (Consumíveis acabando, Pendentes de lançamento, Novidades para ler, Cômodos, Bens e Últimos cadastros); a etiqueta, a busca e o Resumo ficam sempre em cima.
   - **O número vermelho** ao lado do nome Agora, na barra lateral e na aba do celular (1.215.0): quantas coisas pedem uma ação sua, a soma das linhas dos três cartões abaixo. Um cartão escondido na Ordem dos cartões e uma parte desligada não contam; sem nada para fazer, não há número.
   - **Consumíveis acabando** (1.215.0, com os consumíveis): os que já acabaram ou venceram, o que passou há mais tempo primeiro, e os que acabam ou vencem hoje ou nos próximos 5 dias (a **Validade**, desde a 1.226.0). Cada linha tem os mesmos botões da tela Consumíveis (1.223.0): a data, o − e o + mudam a duração, o **Comprei hoje** faz a duração contar de hoje (com o **Desfazer**), e ali também estão o **Substituir**, o coração e o lápis. O carrinho põe o consumível na lista de compras do EconomIA; o que já está na lista de lá não aparece aqui nem conta no número. **Ver todos** abre os Consumíveis.
+  - **Pilhas fracas** (1.227.0, com os [aparelhos do Home Assistant](#aparelhos-do-home-assistant)): os itens ligados a um aparelho com a bateria em 20% ou menos, a mais fraca primeiro, com o tipo da pilha. O carrinho põe a pilha na lista de compras do EconomIA; o que já está na lista de lá não aparece aqui nem conta no número. Um item sem o tipo da pilha não aparece, nem o de bateria recarregável.
   - **Pendentes de lançamento** (1.215.0): as notas fiscais lidas e ainda não lançadas, com a loja, a data, quantos itens e o total. Um toque abre a nota para conferir e lançar; o **X** dispensa, com o **Desfazer**.
   - **Novidades para ler** (1.215.0, com as Novidades): o que a pesquisa da IA achou e ninguém abriu ainda, um equipamento ou app por linha, com os recalls em cima, em vermelho. Um toque abre a novidade, que conta como lida para a casa toda.
   - **Garantias vencendo** (1.224.0, com **Controlar garantia**): os itens da casa e os bens com a garantia acabando hoje ou nos próximos 30 dias, a mais perto primeiro, com o dia e quantos dias faltam. Um toque abre a ficha. Só informa: não entra no número vermelho.
@@ -347,6 +348,26 @@ Em **Mais > Configurações > Integrações**, o cartão **GerencIA** tem o **Va
 
 O valor gravado não muda: ao editar, você vê e muda o valor que informou, e os outros apps continuam recebendo esse valor. Desligar volta tudo para o valor gravado.
 
+## Aparelhos do Home Assistant
+
+Desde a 1.227.0, as TVs, as lâmpadas e os sensores que o Home Assistant já conhece podem entrar no inventário. Nada entra sozinho: você escolhe.
+
+1. Em **Mais › Configurações › Integrações › Aparelhos do Home Assistant**, ligue **Usar aparelhos do Home Assistant** (vem desligado).
+2. Toque em **Escolher aparelhos**. A lista vem separada pelos cômodos do Home Assistant.
+3. Marque os que quer trazer e toque em **Adicionar**. Cada um vira um item, com o nome, a marca e o modelo.
+
+- **Em qual cômodo?**: quando o cômodo do Home Assistant não existe aqui, o app pergunta onde pôr os aparelhos, ou cria o cômodo com o mesmo nome.
+- **Associar**: liga o aparelho a um item que você já cadastrou, sem criar outro. Um item pode ter até 8 aparelhos, e cada aparelho é de um item só.
+- **Já no inventário**: os aparelhos que já têm um item, com o **Desassociar**. O item continua no inventário.
+- O Adicionar, o Associar e o Desassociar têm **Desfazer** no aviso.
+- O número de série e o endereço do aparelho na rede não vêm. Os serviços do Home Assistant, como o Sol e o Backup, não aparecem na lista.
+
+**Pilha**: no **Editar** de um item da casa, escolha o tipo da pilha (ou escreva outro) e quantas o item usa. A ficha mostra a pilha. Com o complemento **Battery Notes** no Home Assistant, o tipo vem de lá quando o item não tem um.
+
+Os itens com um aparelho associado e a bateria em 20% ou menos aparecem em **Pilhas fracas**, no Agora, e no quadro **Baterias fracas** do CorrerIA (1.171.0 ou mais novo).
+
+Desligando a chave, os itens ficam no inventário. A pilha e a associação voltam quando a chave é ligada de novo.
+
 ## CorrerIA
 
 O **CorrerIA** é o app da família que liga o inventário ao WhatsApp e a qualquer IA com MCP (o Claude, o Gemini, o ChatGPT…). Pelo WhatsApp ou numa conversa com uma dessas IAs, dá para perguntar "quanto vale o que tem na sala?", "onde está a bicicleta?" ou pedir "cadastra uma rede de R$ 150 na varanda".
@@ -377,6 +398,7 @@ Restaurar, importar e Começar do zero não passam pelo CorrerIA. O item cadastr
 | `ia` | **Usar IA** (Integrações › IA) |
 | `zonas` | **Usar zonas** (Opções), com os itens da casa ligados |
 | `garantia` | **Controlar garantia** (Opções), com os itens da casa ou os bens ligados |
+| `aparelhos` | **Usar aparelhos do Home Assistant** (Integrações; 1.227.0): a ferramenta `pilhas`, com a pilha e a bateria de cada item associado |
 | `anexos` | **Usar anexos** (Opções › Anexos), com os itens da casa ou os bens ligados (1.180.0: a ferramenta `anexos`, só os nomes) |
 
 **Indicadores** (1.181.0): a ferramenta `indicadores` dá ao CorrerIA os números que importam agora, cada um com o sinal (`ruim`, `bom` ou `neutro`), para os gráficos da casa e as análises que você pede na Conversa («como estamos?», «o que piorou?»). Só do que está ligado aqui (sem nada ligado, a ferramenta sai da lista). Com `graficos: true`, também os números de cada gráfico da tela Gráficos, com a frase de cada um. O `mensal` traz os mesmos números, um por mês (os últimos 12, do mais antigo ao de agora; o de agora com `parcial: true` e os números de hoje). Desde a 1.182.0, o que tem data sai das datas dos itens, no último dia de cada mês, mesmo de antes de instalar: as garantias (`garantias_30_dias`, `garantias_90_dias`, pelo fim da garantia) e os bens (`bens_valor_hoje`, `bens_12_meses`, pela data do valor, a da compra). O resto (`consumiveis_acabaram`, `acabam_14_dias`, `consumo_mes`, `odiados_em_uso`, `amados`, `odiados`) vem do registro que o app guarda uma vez por mês em `indicadores.json`, na pasta de dados (36 meses). Só entra o que está ligado agora; o mês sem nenhum número fica de fora.

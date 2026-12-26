@@ -90,6 +90,7 @@ class FakeHA:
         self.devices = json.loads(json.dumps(DEFAULT_DEVICES))  # config/device_registry/list
         self.trackers = json.loads(json.dumps(DEFAULT_TRACKERS))  # config/entity_registry/list_for_display (os rastreadores)
         self.users = json.loads(json.dumps(DEFAULT_USERS))  # config/auth/list
+        self.areas = []  # config/area_registry/list (os cômodos do Home Assistant)
         self.registry = None  # config/entity_registry/list: None = os rastreadores (com device_id); uma lista troca tudo
         self.history = {}  # entidade -> [estados] do GET /history/period (só os depois do início, mais o de antes, como o HA)
         self.notify_status = 200
@@ -334,6 +335,8 @@ class FakeHA:
                 reg = self.registry if self.registry is not None else [{"entity_id": t["ei"], "device_id": t["di"], "platform": "mobile_app" if t["di"] == "d-ana" else "ping",
                                                                        "unique_id": t["ei"]} for t in self.trackers]
                 send({"id": cmd.get("id"), "type": "result", "success": True, "result": reg})
+            elif cmd.get("type") == "config/area_registry/list":
+                send({"id": cmd.get("id"), "type": "result", "success": True, "result": self.areas})
             elif cmd.get("type") == "config/device_registry/list":
                 send({"id": cmd.get("id"), "type": "result", "success": True, "result": self.devices})
             else:

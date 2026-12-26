@@ -50,6 +50,7 @@ _OBS = {"type": "string", "description": "Algo para lembrar sobre o item (até 2
 _ITEM = {"type": "string", "description": "O id do item (sal-003) ou o código (SAL-003)."}
 _FIPE = {"type": "string", "description": "Só num veículo (um bem do tipo Veículos): o código da Tabela FIPE e o ano-modelo, como «005340-6 2014» (vazio tira)."}
 _GARANTIA = {"type": "string", "description": "Garantia até: a data em que a garantia acaba, AAAA-MM-DD (num item da casa ou num bem; vazio tira)."}
+_PILHA = {"type": "string", "description": "A pilha ou a bateria que o item usa e quantas, como «CR2032», «2 AA» ou «Recarregável» (vazio tira). Não vale num consumível."}
 _USADO = {"type": "string", "description": "Só num consumível, com Consumíveis por cômodo ligado (opcoes.consumiveis_por_comodo no resumo): "
                                            "o id ou o nome do cômodo onde é usado; mais de um, separados por ponto e vírgula (Cozinha; Lavanderia). Vazio tira."}
 # 1.226.0, IN-R46: a validade e o lote da embalagem
@@ -110,7 +111,7 @@ def vence_grupo(fim, hoje) -> str:
 # depois da revisão: «Sim, todos»): as descrições que dependem das chaves daqui. Com tudo ligado (TODOS), o texto de sempre
 # (o da lista sem o servidor); com uma chave desligada, sem o que ela liga, como o toolList(on) do ResolvIA.
 TODOS = {k: True for k in ("ia", "areas", "bens", "consumiveis", "patrimonio", "novidades", "zonas", "garantia", "consumiveis_por_comodo",
-                           "agora", "resolvia", "gerencia", "apps", "pc", "valor_hoje", "anexos", "indicadores", "recalls", "mercado")}
+                           "agora", "resolvia", "gerencia", "apps", "pc", "valor_hoje", "anexos", "indicadores", "recalls", "mercado", "aparelhos")}
 
 
 def _e(partes) -> str:
@@ -342,6 +343,11 @@ FERRAMENTAS = [
                   "com a categoria e o porquê, e as marcas e os produtos amados e odiados (fora do inventário). Nunca sugira nem "
                   "recomende um odiado. Para comparar com os preços da lista de compras, o EconomIA recebe isso sozinho.",
      "entrada": _obj({}, [])},
+    # 1.227.0, IN-N02: também o quadro Baterias fracas do CorrerIA lê daqui o tipo da pilha, pelo sensor
+    {"nome": "pilhas", "titulo": "Pilhas dos aparelhos", "grava": False,
+     "descricao": "A pilha de cada aparelho do Home Assistant (o tipo e quantas), quanto a bateria tem e se está fraca. Vem do campo Pilha "
+                  "do item associado ao aparelho ou, sem ele, do complemento Battery Notes. Use para dizer qual pilha comprar.",
+     "entrada": _obj({}, [])},
     {"nome": "opcoes", "titulo": "Opções do app", "grava": False,
      "descricao": "As opções de agora do InventarIA (Mais › Configurações): os tipos (itens da casa, bens, consumíveis), as zonas, os "
                   "consumíveis por cômodo, as novidades (e de quanto em quanto tempo, o aviso e quem recebe), a garantia (e o aviso da "
@@ -373,6 +379,7 @@ FERRAMENTAS = [
      "entrada": _obj({"id": _ID, "nome": {"type": "string"}, "valor": _VALOR, "quantidade": _QTD, "categoria": _CATEGORIA,
                       "duracao_dias": _DURACAO, "usado_em": _USADO, "zona": _ZONA, "detalhes": _DETALHES, "observacao": _OBS, "garantia_ate": _GARANTIA, "fipe": _FIPE,
                       "validade": _VALIDADE, "lote": _LOTE,
+                      "pilha": _PILHA,
                       "emprestado_para": {"type": "string", "description": "Com quem o item está (o nome da pessoa); vazio: devolvido. Não vale num consumível (1.224.0)."},
                       "emprestado_desde": {"type": "string", "description": "AAAA-MM-DD, até hoje. Sem ele, hoje."}}, ["id"])},
     {"nome": "mover_itens", "titulo": "Mover itens", "grava": True,
@@ -576,12 +583,12 @@ FERRAMENTAS = [
      "entrada": _obj({"comodo": {"type": "string"}, "posicao": {"type": "integer", "minimum": 1}}, ["comodo", "posicao"])},
     {"nome": "mudar_opcoes", "titulo": "Mudar opções", "grava": True,
      "descricao": "Muda opções de Mais › Configurações (só o que for mandado): itens_da_casa, bens, consumiveis (pelo menos um fica "
-                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, apps_do_computador, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens), anexos (os arquivos dos itens e dos bens), backup_sozinho (um por semana na pasta share; ficam os 10 últimos); das "
+                  "ligado), zonas, consumiveis_por_comodo, novidades, apps_do_celular, apps_do_computador, valor_de_hoje (o do GerencIA), sensores, garantia (a Garantia até dos itens e dos bens), anexos (os arquivos dos itens e dos bens), aparelhos_do_home_assistant (associar os itens aos aparelhos), backup_sozinho (um por semana na pasta share; ficam os 10 últimos); das "
                   "novidades, conferir_a_cada (de 1 a 365 dias; 0 só quando pedir), avisar_no_celular, horario (HH:MM, de meia em meia hora) e aviso_para (as pessoas); "
                   "da garantia, avisar_garantia (uma mensagem no celular 30 dias antes de cada uma acabar), garantia_horario (HH:MM) e garantia_para (as pessoas).",
      "entrada": _obj({k: {"type": "boolean"} for k in ("itens_da_casa", "bens", "consumiveis", "zonas", "consumiveis_por_comodo", "novidades",
                                                        "apps_do_celular", "apps_do_computador", "valor_de_hoje", "sensores", "avisar_no_celular",
-                                                       "garantia", "avisar_garantia", "anexos", "backup_sozinho")} | {
+                                                       "garantia", "avisar_garantia", "anexos", "aparelhos_do_home_assistant", "backup_sozinho")} | {
                      "conferir_a_cada": {"type": "integer", "minimum": 0, "maximum": 365}, "horario": {"type": "string", "description": "HH:MM"},
                      "aviso_para": {"type": "array", "items": {"type": "string"}, "description": "Os nomes das pessoas da casa."},
                      "garantia_horario": {"type": "string", "description": "HH:MM"},
@@ -631,14 +638,14 @@ PRECISA = {
     "vendas": ("patrimonio",), "por_a_venda": ("patrimonio",), "marcar_vendido": ("patrimonio",), "desfazer_venda": ("patrimonio",),
     "apagar_vendido": ("patrimonio",), "receber_venda": ("patrimonio", "gerencia"),
     "tarefas_do_item": ("resolvia",), "criar_tarefa_do_item": ("resolvia",), "concluir_tarefa_do_item": ("resolvia",),
-    "anexos": ("anexos",),
+    "anexos": ("anexos",), "pilhas": ("aparelhos",),
     "preco_mercado": ("patrimonio", "mercado"),
 }
 SO_COM = {**dict.fromkeys(("novidades", "conferir_novidades", "apps_novidades", "apps_computador"), "novidades"),
           **dict.fromkeys(("ler_arquivo", "apagar_pesquisa", "recursos", "buscar_recursos"), "ia"),
           **dict.fromkeys(("avaliar", "pareceres", "avaliar_varios", "amados_e_odiados", "comprei", "substituir_consumivel",
                            "substituir_por_foto", "arquivar_consumivel", "gosto_consumivel", "odiar_marca"), "consumiveis"),
-          "fipe": "bens", **dict.fromkeys(("novo_comodo", "editar_comodo", "ordenar_comodos", "conferir_comodo"), "areas"), "anexos": "anexos"}
+          "fipe": "bens", **dict.fromkeys(("novo_comodo", "editar_comodo", "ordenar_comodos", "conferir_comodo"), "areas"), "anexos": "anexos", "pilhas": "aparelhos"}
 GERENCIA_NAO_COMPARTILHA = "O GerencIA não está compartilhando: ligue em GerencIA › Integrações com outros apps."
 DESLIGADO = {
     "ia": "A IA do InventarIA está desligada (Mais › Configurações › Integrações › Usar IA). Diga isso à pessoa.",
@@ -654,12 +661,14 @@ DESLIGADO = {
     "resolvia": "Ligue Usar equipamentos no ResolvIA (Mais › Configurações › Integrações › InventarIA) para ver e criar tarefas dos itens.",
     "gerencia": GERENCIA_NAO_COMPARTILHA,
     "anexos": "Os anexos estão desligados no InventarIA (Mais › Configurações › Opções › Anexos).",
+    "aparelhos": "O InventarIA não está lendo os aparelhos do Home Assistant (Mais › Configurações › Integrações › Usar aparelhos do Home Assistant).",
     "mercado": "Ligue o SerpApi (Preço de mercado) ou a IA no InventarIA (Mais › Configurações › Integrações) para pesquisar preços de mercado.",
 }
 # os campos de cada chave: desligada, saem das ferramentas que ficam (o mudar_opcoes fica inteiro: é ele que liga)
 PODA = (("consumiveis", {"duracao_dias", "usado_em", "arquivados", "gosto", "acaba_em_dias", "acaba_de", "acaba_ate", "vencimento", "mais_dias", "consumiveis", "validade", "lote"}),
         ("consumiveis_por_comodo", {"usado_em"}), ("garantia", {"garantia_ate", "garantia_em_dias", "garantia"}),
-        ("bens", {"fipe"}), ("zonas", {"zona"}), ("areas", {"falta"}), ("patrimonio", {"emprestados", "emprestado_para", "emprestado_desde"}))
+        ("bens", {"fipe"}), ("zonas", {"zona"}), ("areas", {"falta"}), ("patrimonio", {"emprestados", "emprestado_para", "emprestado_desde"}),
+        ("aparelhos", {"pilha"}))
 PODA_EM = {("bens", "alterar_itens"): {"tipo"}}
 ORDEM_DE = {"acaba": "consumiveis", "garantia": "garantia"}  # as ordens do buscar_itens que dependem de uma chave
 
@@ -672,7 +681,7 @@ def ligados(srv) -> dict:
             "novidades": srv.news_enabled(), "zonas": srv.zones_enabled() and itens, "garantia": gar,
             "consumiveis_por_comodo": srv.cons_comodo_enabled(), "agora": itens or cons or gar or (srv.ai_enabled() and srv.news_enabled()), "resolvia": srv.resolvia_on(),
             "gerencia": srv.gerencia_recebe() is not None, "apps": srv.apps_enabled(), "pc": srv.pc_enabled(),
-            "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled(), "recalls": srv.recall_ligado(),
+            "valor_hoje": srv.deprec_enabled(), "anexos": srv.anexos_enabled(), "recalls": srv.recall_ligado(), "aparelhos": srv.aparelhos_on(),
             "mercado": srv.ai_enabled() or srv.serpapi_mercado_on(),
             "indicadores": itens or cons or gar or (srv.deprec_enabled() and bens) or srv.recall_ligado()}  # 1.185.0: os valiosos, com os itens
 
@@ -1357,7 +1366,7 @@ def _buscar(srv, a) -> str:
 
 
 ORIGENS = {"foto": "catalogado por foto", "informado": "valor informado", "ia": "leitura por IA", "voz": "cadastro por voz",
-           "manual": "cadastro manual", "correria": "pelo CorrerIA"}
+           "manual": "cadastro manual", "correria": "pelo CorrerIA", "aparelhos": "do Home Assistant"}
 
 
 NOVIDADE_TIPO = {"atualizacao": "atualização", "lancamento": "lançamento", "sucessor": "modelo novo", "recall": "recall",
@@ -1461,6 +1470,8 @@ def _ver(srv, a) -> str:
             out["garantia"] = "acabou" if d < 0 else "acaba hoje" if d == 0 else f"faltam {d} dias"
         if it.get("lentTo"):  # 1.224.0
             out["emprestado_para"], out["emprestado_desde"] = it["lentTo"], it.get("lentAt") or ""
+        if srv.aparelhos_on() and srv.pilha_do_item(it):  # 1.227.0
+            out["pilha"] = srv.aparelhos.pilha_txt(srv.pilha_do_item(it))
     rec = srv.rec_of(it["id"]) if srv.ai_enabled() else {}
     if rec.get("recursos"):  # 1.107.0: os recursos guardados (os de Pesquisas da IA › Recursos)
         out["recursos"] = [r.get("nome") for r in rec["recursos"] if r.get("nome")]
@@ -1583,6 +1594,10 @@ def _editar(srv, a, quem) -> str:
         mesmo = srv.fold(quem_tem) == srv.fold(it.get("lentTo") or "")
         novo["lentTo"] = quem_tem
         novo["lentAt"] = (srv.clean_lent_at(a.get("emprestado_desde")) or (it.get("lentAt") if mesmo else "") or srv.news_today().isoformat()) if quem_tem else ""
+    if "pilha" in a:  # 1.227.0: vazio tira
+        if cons:
+            raise ErroFerramenta("pilha só vale num item da casa ou num bem.")
+        novo["pilha"] = srv.aparelhos.clean_pilha(a["pilha"])
     if "fipe" in a:  # 1.114.0: só num veículo; vazio tira
         if a["fipe"] not in (None, "") and (cons or (a.get("categoria") is None and it.get("cat") != "veiculos")):
             raise ErroFerramenta("fipe só vale num veículo (um bem do tipo Veículos).")
@@ -1613,7 +1628,7 @@ def _editar(srv, a, quem) -> str:
                              else "Diga o que muda: nome, valor, quantidade, categoria, zona, detalhes ou observacao.")
     rotulo = {"usedIn": "usado em", "name": "nome", "value": "valor", "qty": "quantidade", "cat": "categoria", "zone": "zona", "details": "detalhes", "flag": "observação",
               "dur": "duração", "warranty": "garantia até", "fipe": "Tabela FIPE", "fipeYear": "ano da FIPE", "validade": "validade", "lote": "lote",
-              "lentTo": "emprestado para", "lentAt": "emprestado desde"}
+              "lentTo": "emprestado para", "lentAt": "emprestado desde", "pilha": "pilha"}
     cats = srv.STORE.cons_cat_map() if cons else srv.STORE.cat_map()
 
     def mostra(k, v):
@@ -1627,6 +1642,8 @@ def _editar(srv, a, quem) -> str:
             return srv.dia_br(v) or "(sem)"
         if k == "lentTo":
             return v or "ninguém"
+        if k == "pilha":
+            return srv.aparelhos.pilha_txt(v) or "(sem)"
         if k == "lentAt":
             return srv.dia_br(v) or "(sem)"
         if k == "usedIn":
@@ -2246,6 +2263,22 @@ def _amados_e_odiados(srv) -> str:
                   "marcas_e_produtos_odiados": marcas(srv.STORE.odiados())})
 
 
+def _pilhas(srv) -> str:
+    """1.227.0: {aparelhos: [{id?, nome, comodo, pilha, bateria, fraca, sensores}]}: os que têm a pilha conhecida, a mais fraca antes. O item
+    ligado manda no nome e na pilha; um aparelho sem item vem com a do Battery Notes, sem o id."""
+    linhas = []
+    for a in srv.aparelhos_ler():
+        it = next((i for i in srv.STORE.data["items"] if set(i.get("ha") or []) & set(a["ids"])), None)
+        p = (srv.pilha_do_item(it) if it else None) or a["pilha"]
+        if p:
+            n = a["bateria"]
+            linhas.append((101 if n is None else n, {
+                **({"id": it["id"]} if it else {}), "nome": (it or {}).get("name") or a["nome"],
+                "comodo": ((srv.STORE.room(it["room"]) or {}).get("name") if it else a["area"]) or "", "pilha": srv.aparelhos.pilha_txt(p),
+                **({"bateria": srv.aparelhos.bateria_txt(n), "fraca": n <= srv.aparelhos.FRACA, "sensores": a["sensores"]} if n is not None else {})}))
+    return _json({"aparelhos": [x for _n, x in sorted(linhas, key=lambda x: (x[0], srv.fold(x[1]["nome"])))]})
+
+
 def _odiar_marca(srv, a, quem) -> str:
     _cons_ligados(srv)
     tipo = a.get("tipo") or "marca"
@@ -2379,7 +2412,7 @@ def _apagar_vendido(srv, a, quem) -> str:
     return f"Tirado dos Vendidos: {vend.get('name')}." + (" O recebimento lançado no GerencIA continua lá." if vend.get("soldReceived") else "") + f" {_devolve(vend['id'])}"
 
 
-COPIA = ("zone", "name", "details", "cat", "qty", "value", "photos", "photoSrc", "flag", "dur", "usedIn", "warranty", "fipe", "fipeYear", "source")
+COPIA = ("zone", "name", "details", "cat", "qty", "value", "photos", "photoSrc", "flag", "dur", "usedIn", "warranty", "fipe", "fipeYear", "pilha", "source")
 
 
 def _duplicar_item(srv, a, quem) -> str:
@@ -2493,7 +2526,8 @@ def _conferir_comodo(srv, a, quem) -> str:
 OPCOES = (("itens_da_casa", "itens"), ("bens", "bens"), ("consumiveis", "consumiveis"), ("zonas", "zones"),
           ("consumiveis_por_comodo", "cons_comodo"), ("novidades", "news"), ("apps_do_celular", "news_apps"), ("apps_do_computador", "news_pc"),
           ("valor_de_hoje", "deprec"), ("sensores", "ha_sensors"), ("avisar_no_celular", "news_aviso"), ("garantia", "garantia"),
-          ("avisar_garantia", "garantia_aviso"), ("anexos", "anexos"), ("backup_sozinho", "backup_auto"))
+          ("avisar_garantia", "garantia_aviso"), ("anexos", "anexos"), ("aparelhos_do_home_assistant", "aparelhos"),
+          ("backup_sozinho", "backup_auto"))
 
 
 def _opcoes(srv, a) -> str:
@@ -3127,6 +3161,8 @@ def chamar(srv, nome, argumentos, pessoa=None, cliente=None, anexo=None, anexos=
                 return _vendas(srv)
             if nome == "amados_e_odiados":
                 return _amados_e_odiados(srv)
+            if nome == "pilhas":
+                return _pilhas(srv)
             if nome == "apagados":
                 return _apagados(srv, a)
             faz = {"cadastrar_itens": _cadastrar, "editar_item": _editar, "mover_itens": _mover, "apagar_item": _apagar,
