@@ -1039,7 +1039,7 @@ def _agora(srv) -> str:
             cabem.append(linha)
     notas = srv.notas_por_lancar()
     papel = [{"texto": n["emitente"][:90], "detalhe": " · ".join(x for x in (
-        "falta lançar o gasto no GerencIA" if n.get("falta_gasto") else "nota por lançar", n["data"],
+        "confira no GerencIA se o gasto entrou" if n.get("gasto_duvida") else "falta lançar o gasto no GerencIA" if n.get("falta_gasto") else "nota por lançar", n["data"],
         f"{n['qtd_itens']} {'item' if n['qtd_itens'] == 1 else 'itens'}", f"R$ {n['total']:.2f}".replace(".", ",")) if x), "tipo": "nota"} for n in notas[:AGORA_NOTAS]]
     novas = srv.novas_por_ler()
     ler = [{"texto": n["nome"][:90], "detalhe": n["titulo"][:90] if n.get("recall") else f"novidade: {n['titulo'][:80]}",

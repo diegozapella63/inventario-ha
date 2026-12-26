@@ -8,12 +8,15 @@ pelo nome (ou pelo código de barras) de antes, e as tarefas do ResolvIA e as an
 from __future__ import annotations
 
 import copy
+import math
 import re
+from datetime import date, datetime, time, timedelta
 
 MIN, MAX = 2, 6
 FOTOS, ANEXOS = 12, 6  # o que cabe num item (o clean_photos e o ANEXOS_MAX do server.py)
 LEMBRA = 30  # quantos o joined guarda
 QTD_MAX = 30  # o texto da quantidade
+MAIS_ANTIGO = date(2000, 1, 1)  # a data de um valor vai até aqui (o anexo_dia do server.py)
 SEM_CAT = ("", "outros", "c-outros")
 EAN = re.compile(r"\bEAN (\d{8,14})\b")  # como a Nota fiscal deixa nos detalhes
 SAFE_ID = re.compile(r"[A-Za-z0-9._-]{1,80}")
@@ -121,6 +124,24 @@ def junta(fica: dict, outros: list, cons: bool = False, soma: bool = True) -> tu
     if nomes:  # 1.226.1: e os nomes que os consumíveis já tiveram
         novo["oldNames"] = nomes
     return novo, veio
+
+
+def dia_do_total(novo: dict, itens: list, taxa, valor_hoje, hoje: date) -> str:
+    """1.226.3: com Somar, a data do valor (valueAt) que o novo recebe: a que faz o total valer hoje o que os itens valiam separados,
+    cada um com a data e a taxa por ano da categoria dele. Vazio: a que ele já tem serve. taxa(item), em %; valor_hoje, o do server.py."""
+    dia = lambda it: it.get("valueAt") or it.get("createdAt")  # noqa: E731
+    antes = sum(valor_hoje(float(i.get("value") or 0), dia(i), taxa(i), hoje) for i in itens)
+    erro = lambda d: abs(valor_hoje(novo["value"], d, taxa(novo), hoje) - antes)  # noqa: E731
+    try:
+        dias = math.log(antes / novo["value"]) / math.log(1 - taxa(novo) / 100) * 365.25
+    except (ValueError, ZeroDivisionError):  # nenhum tem valor, ou a categoria não perde nada (ou perde tudo): a data não muda a conta
+        return ""
+    dias = min(max(dias, 0), (hoje - MAIS_ANTIGO).days)
+    melhor = min((hoje - timedelta(days=n) for n in (math.floor(dias), math.ceil(dias))), key=erro)
+    if erro(dia(novo)) < erro(melhor) + 0.005:
+        return ""
+    # ao meio-dia: a data à meia-noite é a de uma compra (o seguro.compra), e esta é uma conta
+    return datetime.combine(melhor, time(12)).astimezone().isoformat(timespec="seconds")
 
 
 def _arquivos(novo, outros, k, cabem, chave) -> tuple[int, int]:

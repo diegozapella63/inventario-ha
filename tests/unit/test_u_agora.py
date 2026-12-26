@@ -387,6 +387,68 @@ class NotasPorLancar(Base):
         self.assertApiError(400, S.r_nfce_gasto, Tela({"chave": nota(3)["chave"]}), {})
         self.assertEqual([x["emitente"] for x in self.pedir(S.r_nfce_dispensar, {"chave": nota(3)["chave"]})["pendentes"]], ["Mercado 2"], "dispensada, sai")
 
+    def test_o_app_para_no_meio_do_gasto(self):
+        """1.226.3: parado entre gravar os itens e o GerencIA responder, o gasto se perdia calado: a nota dizia que já tinha entrado.
+        Ela fica nas Pendentes, para conferir lá: às vezes o gasto entrou."""
+        self.ler(nota(1))
+        chave = nota(1)["chave"]
+        gasto = {"chave": chave, "gerencia": {"ativo": True, "valor": 50}}
+
+        def marcas():
+            n = self.pedir(S.r_nfce_abrir, {"url": chave})["nota"]
+            pend = [(x.get("falta_gasto"), x.get("gasto_duvida")) for x in S.notas_por_lancar()]
+            self.assertEqual(pend, [(n.get("falta_gasto"), n.get("gasto_duvida"))] if n.get("falta_gasto") else [], "a lista e a janela dizem o mesmo")
+            return n.get("falta_gasto"), n.get("gasto_duvida")
+        with mock.patch.object(S, "correria_chrome_chamar", side_effect=SystemExit), self.assertRaises(SystemExit):
+            self.salvar(nota(1))
+        self.assertEqual(marcas(), (True, True))
+        self.assertEqual(self.agora()["linhas"][-1]["detalhe"].split(" · ")[0], "confira no GerencIA se o gasto entrou")
+        self.assertIs(S._nfce_cache_gravar(nota(1))["gasto_duvida"], True)
+        self.assertEqual(marcas(), (True, True), "ler de novo não perde a marca")
+        with mock.patch.object(S, "correria_chrome_chamar", side_effect=S.ApiError(503, "x")):
+            self.pedir(S.r_nfce_gasto, gasto)
+        self.assertEqual(marcas(), (True, True), "um erro depois não diz se o da vez de antes entrou")
+        with mock.patch.object(S, "correria_chrome_chamar", return_value={"texto": "Lançado."}):
+            self.assertEqual(self.pedir(S.r_nfce_gasto, gasto)["pendentes"], [])
+        self.assertEqual(marcas(), (None, None))
+
+    def test_o_gasto_que_foi_recusado_ou_demorou(self):
+        self.ler(nota(1), nota(2))
+        for n, erro, duvida in ((nota(1), S.ApiError(400, "Esta conta não existe."), None), (nota(2), S.ApiError(502, "O GerencIA não respondeu a tempo."), True)):
+            with mock.patch.object(S, "correria_chrome_chamar", side_effect=erro):
+                r = self.salvar(n)
+            self.assertEqual({x["emitente"]: x.get("gasto_duvida") for x in r["pendentes"]}.get(n["emitente"], "fora"), duvida, erro.msg)
+        gasto = {"chave": nota(1)["chave"], "gerencia": {"ativo": True, "valor": 50}}
+        with mock.patch.object(S, "correria_chrome_chamar", side_effect=SystemExit), self.assertRaises(SystemExit):
+            self.pedir(S.r_nfce_gasto, gasto)
+        self.assertEqual([x.get("gasto_duvida") for x in S.notas_por_lancar()], [True, True], "parado no meio do Lançar, a dúvida fica")
+
+    def test_o_lancar_de_outro_celular_espera_quem_salva(self):
+        """1.226.3: a nota já está nas Pendentes enquanto o gasto vai ao GerencIA: tocada noutro celular, ela não lança outra vez."""
+        self.ler(nota(1))
+        pediu, saiu, no_gerencia, segue = [], [], threading.Event(), threading.Event()
+
+        def gerencia(metodo, rota, corpo=None, timeout=0):
+            pediu.append(corpo["valor"])
+            no_gerencia.set()
+            self.assertTrue(segue.wait(10))
+            return {"texto": "Lançado."}
+
+        def lancar():
+            try:
+                saiu.append(self.pedir(S.r_nfce_gasto, {"chave": nota(1)["chave"], "gerencia": {"ativo": True, "valor": 50}})["gerencia_ok"])
+            except S.ApiError as e:
+                saiu.append(e.status)
+        with mock.patch.object(S, "correria_chrome_chamar", side_effect=gerencia):
+            um, outro = threading.Thread(target=self.salvar, args=(nota(1),)), threading.Thread(target=lancar)
+            um.start()
+            self.assertTrue(no_gerencia.wait(10))
+            outro.start()
+            outro.join(0.3)
+            segue.set()
+            um.join(10), outro.join(10)
+        self.assertEqual((len(pediu), saiu, S.notas_por_lancar()), (1, [409], []))
+
     def test_dois_celulares_no_mesmo_instante_lancam_uma_vez(self):
         """1.226.1: os dois liam «falta o gasto» antes de o primeiro terminar, e o GerencIA ficava com a compra em dobro."""
         self.ler(nota(1))

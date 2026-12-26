@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.226.3
+
+- **Juntar** com **Somar**: o valor de hoje do que fica é a soma dos valores de hoje. Antes, com datas diferentes, valia a data de um só, e o patrimônio mudava, também no GerencIA.
+- **Nota fiscal**: se o app para no meio do lançamento do gasto, a nota continua em **Pendentes de lançamento** e pede para conferir no GerencIA. Antes, o gasto se perdia sem aviso.
+- **Adicionar** do CorrerIA: a categoria nova diz **Salvo no InventarIA**. Antes, a janela fechava sem dizer nada.
+
 ## 1.226.2
 
 - **Desfazer a compra no EconomIA**: a validade e o lote da embalagem antiga voltam também quando o InventarIA foi fechado depois da compra.

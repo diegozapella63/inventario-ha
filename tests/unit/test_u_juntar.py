@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import tempfile
+from datetime import timedelta
 from unittest import mock
 
 from _boot import UnitBase, helpers, server as S
@@ -265,6 +266,47 @@ class NoStore(Base):
         novo = self.store.create_items([{"room": "sala", "name": "Outro"}], "Ana")[0]
         self.assertNotIn(novo["seq"], [i["seq"] for i in antes if i["room"] == "sala"], "o código de ninguém se repete")
         self.assertTrue(marcas is None or isinstance(marcas, dict))
+
+    def test_somar_nao_muda_o_valor_de_hoje(self):
+        """1.226.3: R$ 2.000 de 5 anos atrás com R$ 2.000 de hoje ficavam R$ 4.000 de 5 anos atrás. A data do total é a que faz ele
+        valer hoje o que os dois valiam, a menos de um dia de perda."""
+        hoje, taxas = S.date.today(), {"eletronicos": 20, "moveis": 10, "colecao": 0, "imoveis": -5}
+        dia = lambda anos: (hoje - timedelta(days=round(anos * 365.25))).isoformat() + "T00:00:00-03:00"  # noqa: E731
+        casos = (("a mesma categoria", taxas, [("eletronicos", 2000, 5), ("eletronicos", 2000, 0)]),
+                 ("cada um perde num ritmo", taxas, [("moveis", 3000, 4), ("eletronicos", 1000, 2), ("colecao", 700, 6)]),
+                 ("só um tem valor, de outra categoria", taxas, [("moveis", 0, 1), ("eletronicos", 1500, 3)]),
+                 ("um sem data", taxas, [("moveis", 900, 3), ("moveis", 400, None)]), ("valorizam", taxas, [("imoveis", 90000, 8), ("imoveis", 10000, 1)]),
+                 ("sem o GerencIA", None, [("moveis", 500, 6), ("moveis", 800, 1)]))
+        for nome, tx, itens in casos:
+            with self.subTest(nome), mock.patch.object(S, "gerencia_taxas", lambda tx=tx: tx):
+                criados = self.store.create_items([{"room": "sala", "name": f"{nome} {n}", "cat": c, "value": v} for n, (c, v, _d) in enumerate(itens)], "Ana")
+                for it, (_c, _v, anos) in zip(criados, itens, strict=True):
+                    it["valueAt"] = dia(anos) if anos is not None else None
+                    it["createdAt"] = it["createdAt"] if anos is not None else None
+                antes = copy.deepcopy(self.store.data["items"])
+                valia, taxa = sum(S.item_hoje(i, tx or {}) for i in criados), (tx or {}).get(itens[0][0], 10)
+                r = S.juntar_itens(criados[0]["id"], [i["id"] for i in criados], "Ana")
+                self.assertEqual(r["item"]["value"], sum(v for _c, v, _d in itens), "o total gravado é a soma")
+                um_dia = r["item"]["value"] * abs(1 - (1 - taxa / 100) ** (1 / 365.25)) + 0.01
+                self.assertLess(abs(S.item_hoje(r["item"], tx or {}) - valia), um_dia, nome)
+                S.juntar_desfazer(r["codigo"])
+                self.assertEqual(self.store.data["items"], antes, "o Desfazer devolve o valor e a data de cada um")
+
+    def test_a_data_que_ja_serve_fica(self):
+        """A da compra (à meia-noite, a que o relatório para o seguro mostra) só muda quando a conta pede."""
+        compra, taxas = "2024-03-10T00:00:00-03:00", {"moveis": 10, "colecao": 0, "vestuario": 100}
+        for cat, outro in (("moveis", compra), ("colecao", "2020-01-01T00:00:00-03:00"), ("vestuario", "2020-01-01T00:00:00-03:00")):
+            with self.subTest(cat), mock.patch.object(S, "gerencia_taxas", lambda: taxas):
+                x, y = self.store.create_items([{"room": "sala", "name": n, "cat": cat, "value": 300} for n in ("Um", "Outro")], "Ana")
+                x["valueAt"], y["valueAt"] = compra, outro
+                self.assertEqual(S.juntar_itens(x["id"], [x["id"], y["id"]])["item"]["valueAt"], compra)
+        x, y = self.store.create_items([{"room": "sala", "name": n} for n in ("Sem valor", "Também sem")], "Ana")
+        era = x["valueAt"]
+        self.assertEqual(S.juntar_itens(x["id"], [x["id"], y["id"]])["item"]["valueAt"], era, "nenhum tem valor")
+        x, y = self.store.create_items([{"room": "sala", "name": "Quase não perde", "cat": "moveis", "value": 10}, {"room": "sala", "name": "Perde muito", "cat": "texteis", "value": 5000}], "Ana")
+        y["valueAt"] = "2006-01-01T00:00:00-03:00"
+        with mock.patch.object(S, "gerencia_taxas", lambda: {"moveis": 0.01, "texteis": 60}):
+            self.assertEqual(S.juntar_itens(x["id"], [x["id"], y["id"]])["item"]["valueAt"][:10], "2000-01-01", "a data de um valor não passa de 2000")
 
     def test_o_mesmo_item_e_o_desfazer(self):
         """1.225.0: a mesma luminária cadastrada três vezes continua sendo uma; o Desfazer devolve cada uma."""

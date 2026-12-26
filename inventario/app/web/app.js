@@ -1824,10 +1824,11 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       `<a class="aside" href="#/consumiveis">Ver todos</a>`);
   }
   const notaQtd = (p) => plural(p.qtd_itens, "item", "itens");
+  const notaGasto = (p) => (p.gasto_duvida ? "Confira o gasto no GerencIA" : "Falta o gasto no GerencIA"); // 1.226.3: o gasto pode ter entrado lá
   function notasCard() {
     const ns = notasLancar();
     return acaoCard("notas", ns.length, `<ul class="nlist">${ns.map((p) => `<li><button type="button" class="nrow" data-act="nota-ver" data-id="${esc(p.chave)}"><span class="nb"><b>${esc(p.emitente)}</b>
-        <span class="nm">${[p.data, notaQtd(p)].filter(Boolean).map(esc).join(" · ")}</span>${p.falta_gasto ? '<span class="nm nt ruim">Falta o gasto no GerencIA</span>' : ""}</span><span class="val">${esc(money(p.total))}</span></button>
+        <span class="nm">${[p.data, notaQtd(p)].filter(Boolean).map(esc).join(" · ")}</span>${p.falta_gasto ? `<span class="nm nt ruim">${notaGasto(p)}</span>` : ""}</span><span class="val">${esc(money(p.total))}</span></button>
         <button type="button" class="btn ghost icon nfce-pend-x" data-act="nota-dispensar" data-id="${esc(p.chave)}" tabindex="-1" aria-label="Dispensar ${esc(p.emitente)}" title="Dispensar">${ic("close", "sm")}</button></li>`).join("")}</ul>`);
   }
   function novasCard() {
@@ -7103,6 +7104,7 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
           toast("Adicionado. Pode adicionar o próximo.");
           return;
         }
+        if (!id) JAN.salvo = res.cat.name; // 1.226.3: o Adicionar do CorrerIA diz «Salvo no InventarIA»
         finalizeThen(entry, () => { refreshAll(); toast(!id ? `${res.cat.name} criada` : name !== old ? "Categoria renomeada" : "Categoria salva"); });
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
@@ -12682,7 +12684,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
             <summary>${ic("alert", "sm")}<span class="av-t">Pendentes de lançamento</span><span class="av-n">${plural(ns.length, "nota", "notas")}</span><svg class="av-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
             <ul class="nfce-pend-l">${ns.map((p) => `<li class="nfce-pend-i">
               <button type="button" class="nfce-pend-go" data-nfce="abrir-pend" data-v="${esc(p.chave)}"${st.ocupado ? " disabled" : ""}>
-                <span class="nfce-pend-t"><b>${esc(p.emitente)}</b><small>${[p.data, notaQtd(p), p.falta_gasto && "falta o gasto no GerencIA"].filter(Boolean).map(esc).join(" · ")}</small></span>
+                <span class="nfce-pend-t"><b>${esc(p.emitente)}</b><small>${[p.data, notaQtd(p), p.falta_gasto && notaGasto(p).replace(/^./, (c) => c.toLowerCase())].filter(Boolean).map(esc).join(" · ")}</small></span>
                 <strong class="nfce-pend-v">${esc(money(p.total))}</strong>
               </button>
               <button type="button" class="btn ghost icon nfce-pend-x" data-nfce="disp-pend" data-v="${esc(p.chave)}" tabindex="-1" aria-label="Dispensar ${esc(p.emitente)}" title="Dispensar">${ic("close", "sm")}</button>
@@ -12899,7 +12901,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           <small class="muted" id="nfce-ger-parc-v" aria-live="polite">${esc(parcTxt(Number(g.parcelas) || 1))}</small></div>` : "";
         const txtConfirmar = st.soGasto ? "Lançar no GerencIA" : g.ativo ? "Adicionar e lançar no GerencIA" : "Adicionar só no InventarIA";
         corpo.innerHTML = `${errH}${infoH}
-          ${st.soGasto ? `<div class="nfce-alert">${ic("alert", "sm")}<span>Os itens desta nota já entraram no InventarIA. Falta o gasto no GerencIA.</span></div>` : ""}
+          ${st.soGasto ? `<div class="nfce-alert">${ic("alert", "sm")}<span>Os itens desta nota já entraram no InventarIA. ${n.gasto_duvida ? "Confira no GerencIA se o gasto entrou antes de lançar de novo." : "Falta o gasto no GerencIA."}</span></div>` : ""}
           <div class="nfce-resumo">
             <div><b>${esc(n.emitente)}</b><small>${[n.data, st.soGasto ? plural(st.itens.length, "item", "itens") : partesSel.join(" e ")].filter(Boolean).map(esc).join(" · ")}</small></div>
             <strong class="nfce-tot">${esc(money(n.total))}</strong>

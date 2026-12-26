@@ -13,6 +13,7 @@ Google Gemini, Ollama local...). Sem IA, o app funciona normalmente.
 from __future__ import annotations
 
 import base64
+import contextlib
 import copy
 import csv
 import gzip
@@ -2134,6 +2135,11 @@ class Store:
                 raise ApiError(400, "O que fica precisa ser um dos escolhidos.")
             saem = [i for i in itens if i is not it]
             novo, veio = juntar.junta(it, saem, cons, soma)
+            if soma and not cons:  # 1.226.3: o valor de hoje continua o mesmo, também com os valores de datas diferentes
+                taxas = gerencia_taxas() or {}
+                dia = juntar.dia_do_total(novo, itens, lambda i: taxa_do_item(i, taxas), valor_hoje, date.today())
+                if dia:
+                    novo["valueAt"] = dia
             novo["updatedAt"] = now_iso()
             if user:
                 novo["updatedBy"] = user
@@ -3457,9 +3463,13 @@ def valor_hoje(valor, valor_em, taxa, hoje=None) -> float:
     return valor * (1 - taxa / 100) ** anos
 
 
+def taxa_do_item(it: dict, taxas: dict) -> float:
+    return taxas.get(it.get("cat") or "outros", 10)
+
+
 def item_hoje(it: dict, taxas: dict, hoje=None) -> float:
     v = float(it.get("value") or 0)
-    return valor_hoje(v, it.get("valueAt") or it.get("createdAt"), taxas.get(it.get("cat") or "outros", 10), hoje) if v else 0.0
+    return valor_hoje(v, it.get("valueAt") or it.get("createdAt"), taxa_do_item(it, taxas), hoje) if v else 0.0
 
 
 # ---- Tarefas no ResolvIA (1.47.0): com Usar equipamentos ligado no ResolvIA (Mais › Configurações › Integrações ›
@@ -13022,10 +13032,11 @@ def _nfce_cache_ler(chave):
 
 def _nfce_marcas(reg) -> dict:
     """O que a tela precisa saber de uma nota guardada: já lançada no GerencIA (quando e quanto); 1.215.0, os itens já
-    entraram aqui, mas o gasto não entrou lá (falta_gasto); 1.216.0, quando os itens entraram e quais (lancado_inventario)."""
+    entraram aqui, mas o gasto não entrou lá (falta_gasto; 1.226.3: gasto_duvida, quando ele pode ter entrado); 1.216.0, quando os
+    itens entraram e quais (lancado_inventario)."""
     return {**({"lancado_gerencia": dict(reg["lancado_gerencia"])} if isinstance(reg.get("lancado_gerencia"), dict) else {}),
             **({"lancado_inventario": dict(reg["lancado_inventario"])} if isinstance(reg.get("lancado_inventario"), dict) else {}),
-            **({"falta_gasto": True} if reg.get("falta_gasto") else {})}
+            **{k: True for k in ("falta_gasto", "gasto_duvida") if reg.get(k)}}
 
 
 def _nfce_cache_gravar(nota) -> dict:
@@ -13057,8 +13068,7 @@ def _nfce_cache_gravar(nota) -> dict:
                 novo_reg["lancado_gerencia"] = lanc_ant
             if inv_ant:
                 novo_reg["lancado_inventario"] = inv_ant
-            if reg_ant.get("falta_gasto"):
-                novo_reg["falta_gasto"] = True
+            novo_reg.update({k: True for k in ("falta_gasto", "gasto_duvida") if reg_ant.get(k)})
             dados[ch] = novo_reg
             if len(dados) > 100:
                 ord_k = sorted(dados.items(), key=lambda kv: int((kv[1] or {}).get("em") or 0), reverse=True)
@@ -13141,16 +13151,18 @@ def _nfce_cache_mesclar_itens(chave, indices, itens_novos):
 
 
 def _nfce_cache_marcar_gerencia(chave, resumo):
-    _nfce_cache_atualizar(chave, {"lancado_gerencia": {"em": int(time.time()), "resumo": str(resumo or "")[:160]}, "falta_gasto": False})
+    _nfce_cache_atualizar(chave, {"lancado_gerencia": {"em": int(time.time()), "resumo": str(resumo or "")[:160]}, "falta_gasto": False, "gasto_duvida": False})
 
 
-def _nfce_cache_marcar_inventario(chave, n_cons, n_itens, linhas=()):
+def _nfce_cache_marcar_inventario(chave, n_cons, n_itens, linhas=(), gasto=False):
     """1.216.0: linhas, os nomes que entraram, como estão na nota: lida de novo, ela diz quando entrou e quais. Somam com os
-    da vez de antes (a pessoa volta só para o que faltou)."""
+    da vez de antes (a pessoa volta só para o que faltou). 1.226.3: gasto, quando ele vai ao GerencIA em seguida: se o app parar no
+    meio, a nota continua nas Pendentes, para conferir lá."""
     antes = ((_nfce_cache_ler(chave) or {}).get("lancado_inventario") or {}).get("linhas") or []
     _nfce_cache_atualizar(chave, {"lancado_inventario": {
         "em": int(time.time()), "consumiveis": int(n_cons), "itens": int(n_itens),
-        "linhas": list(dict.fromkeys([*antes, *(str(x)[:160] for x in linhas if x)]))[:240]}, "dispensada": False})
+        "linhas": list(dict.fromkeys([*antes, *(str(x)[:160] for x in linhas if x)]))[:240]}, "dispensada": False,
+        **({"falta_gasto": True, "gasto_duvida": True} if gasto else {})})
 
 
 _NFCE_PEND = [None, []]  # o arquivo lido por último e as pendentes dele: o /api/rev pergunta a cada 30 s
@@ -13187,7 +13199,7 @@ def _nfce_pendentes():
                 "modelo": str(nota.get("modelo") or ""),
                 "em": int(reg.get("em") or 0),
                 "lancado_gerencia": bool(reg.get("lancado_gerencia")),
-                **({"falta_gasto": True} if reg.get("falta_gasto") else {}),
+                **{k: True for k in ("falta_gasto", "gasto_duvida") if reg.get(k)},
             })
         out.sort(key=lambda x: x["em"], reverse=True)
         _NFCE_PEND[:] = [arq, out[:30]]
@@ -13352,10 +13364,11 @@ def r_nfce_foto(h, query):
     h.send_bytes(200, body, WEB_KINDS[kind][1], {"Cache-Control": "private, max-age=86400"})
 
 
-def _nfce_lancar_gasto(ger, emitente, data_n, modelo, chave_n) -> dict:
+def _nfce_lancar_gasto(ger, emitente, data_n, modelo, chave_n, duvida=False) -> dict:
     """Lança no GerencIA, pelo CorrerIA, o gasto que a pessoa conferiu (ger). Devolve gerencia_ok com o resumo, ou gerencia_erro
     com o motivo. 1.215.0: o que não entrou fica marcado na nota guardada (falta_gasto): ela continua nas Pendentes de
-    lançamento até o gasto entrar ou a pessoa dispensar."""
+    lançamento até o gasto entrar ou a pessoa dispensar. 1.226.3: com gasto_duvida, quando ele pode ter entrado (agora ou, com
+    duvida, da vez de antes)."""
     try:
         desc_g = " ".join(str(ger.get("descricao") or emitente or "Compra").split())[:120]
         val_tot = round(float(ger.get("valor") or 0), 2)
@@ -13392,9 +13405,10 @@ def _nfce_lancar_gasto(ger, emitente, data_n, modelo, chave_n) -> dict:
         _nfce_cache_marcar_gerencia(chave_n, resumo_g)
         return {"gerencia_ok": True, "gerencia_resumo": resumo_g, "gerencia_texto": str((r_g or {}).get("texto") or "")}
     except (ApiError, ValueError, TypeError) as e:
-        _nfce_cache_atualizar(chave_n, {"falta_gasto": True})
         msg = str(getattr(e, "msg", None) or e)
-        if getattr(e, "demorou", False) or "não respondeu a tempo" in msg:  # pode ter entrado lá: a tela não diz que não
+        demorou = getattr(e, "demorou", False) or "não respondeu a tempo" in msg
+        _nfce_cache_atualizar(chave_n, {"falta_gasto": True, "gasto_duvida": demorou or duvida})
+        if demorou:  # pode ter entrado lá: a tela não diz que não
             return {"gerencia_ok": False, "gerencia_duvida": True, "gerencia_erro": GASTO_DUVIDA}
         if getattr(e, "status", 0) == 503:
             msg = GASTO_SEM_CORRERIA
@@ -13418,8 +13432,9 @@ def r_nfce_gasto(h, query):
             raise ApiError(409, "O gasto desta nota já foi lançado.")
         if not isinstance(ger, dict):
             raise ApiError(400, "Informe o gasto da nota.")
+        _nfce_cache_atualizar(body.get("chave"), {"gasto_duvida": True})  # 1.226.3: até a resposta; o app pode parar no meio
         r = _nfce_lancar_gasto(ger, str(nota.get("emitente") or ""), str(nota.get("data") or ""), str(nota.get("modelo") or ""),
-                               re.sub(r"\D", "", str(body.get("chave"))))
+                               re.sub(r"\D", "", str(body.get("chave"))), nota.get("gasto_duvida") is True)
     h.send_json({"ok": True, "pendentes": _nfce_pendentes(), **r})
 
 
@@ -13512,23 +13527,25 @@ def r_nfce_salvar(h, query):
     tirei, criados, renovados = tirar_ids(bodies), [], {}
     chave_n = re.sub(r"\D", "", str(body.get("chave") or ""))
     linhas = [str(r.get("nome_original"))[:160] for r in itens_in[:120] if isinstance(r, dict) and r.get("nome_original")]
-    with _NFCE_SALVANDO:
-        # 1.226.2: a mesma nota aberta em dois celulares entrava duas vezes, com o gasto. ja: quando ela tinha entrado, na tela de quem salva
-        foi = (_nfce_cache_ler(chave_n) or {}).get("lancado_inventario") or {}
-        if isinstance(body.get("ja"), int) and foi.get("em", 0) > body["ja"] and set(foi.get("linhas") or []) & set(linhas):
-            raise ApiError(409, "Esta nota já entrou por outro aparelho. Abra a nota de novo para ver o que falta.")
-        with STORE.lock:
-            for i in range(0, len(bodies), 60):
-                criados.extend(STORE.create_items(bodies[i:i + 60], h.user()))
-            for iid, dur in renovar:
-                if STORE.item(iid):
-                    renovados[iid] = STORE.update_item(iid, {"_comprado": True, "_compra": data_n[:10], **({"dur": dur} if dur else {})}, h.user())
-            rev = STORE.data["rev"]
-            rooms = list(STORE.data["rooms"])
-        _nfce_cache_marcar_inventario(chave_n, n_cons, n_itens, linhas)
-
     ger = body.get("gerencia")
-    extra = _nfce_lancar_gasto(ger, emitente, data_n, str(body.get("modelo") or ""), chave_n) if isinstance(ger, dict) and ger.get("ativo") else {}
+    gasto = isinstance(ger, dict) and bool(ger.get("ativo"))
+    # 1.226.3: a nota já está nas Pendentes enquanto o gasto vai: o Lançar de outro celular espera por este
+    with _GASTO_TRAVA if gasto else contextlib.nullcontext():
+        with _NFCE_SALVANDO:
+            # 1.226.2: a mesma nota aberta em dois celulares entrava duas vezes, com o gasto. ja: quando ela tinha entrado, na tela de quem salva
+            foi = (_nfce_cache_ler(chave_n) or {}).get("lancado_inventario") or {}
+            if isinstance(body.get("ja"), int) and foi.get("em", 0) > body["ja"] and set(foi.get("linhas") or []) & set(linhas):
+                raise ApiError(409, "Esta nota já entrou por outro aparelho. Abra a nota de novo para ver o que falta.")
+            with STORE.lock:
+                for i in range(0, len(bodies), 60):
+                    criados.extend(STORE.create_items(bodies[i:i + 60], h.user()))
+                for iid, dur in renovar:
+                    if STORE.item(iid):
+                        renovados[iid] = STORE.update_item(iid, {"_comprado": True, "_compra": data_n[:10], **({"dur": dur} if dur else {})}, h.user())
+                rev = STORE.data["rev"]
+                rooms = list(STORE.data["rooms"])
+            _nfce_cache_marcar_inventario(chave_n, n_cons, n_itens, linhas, gasto)
+        extra = _nfce_lancar_gasto(ger, emitente, data_n, str(body.get("modelo") or ""), chave_n) if gasto else {}
     h.send_json(com_tirei({"ok": True, "consumiveis": n_cons, "itens": n_itens, "renovados": len(renovados), "items": criados, "mudados": list(renovados.values()),
                            "rooms": rooms, "rev": rev, "pendentes": _nfce_pendentes(), **extra}, tirei), 201)
 

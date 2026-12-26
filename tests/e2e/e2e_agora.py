@@ -204,6 +204,21 @@ async def body(r, p):
     await pg.wait_for_selector("dialog[open] .nfce-ger")
     r.check("Os itens desta nota já entraram no InventarIA. Falta o gasto no GerencIA." in await pg.text_content("dialog[open]"), "o toque abre só o passo do gasto")
     r.eq(await pg.locator("dialog[open] .nfce-li").count(), 0, "sem os itens para adicionar de novo")
+    # 1.226.3: o app parou no meio do lançar: o gasto pode ter entrado, e a nota manda conferir antes
+    arq = r.app.path("data", "nfce_cache.json")
+    with open(arq, encoding="utf-8") as f:
+        guardadas = json.load(f)
+    guardadas[CHAVES[1]]["gasto_duvida"] = True
+    with open(arq, "w", encoding="utf-8") as f:
+        json.dump(guardadas, f)
+    await pg.goto("about:blank")
+    await r.open(pg, "#/", "#home-notas")
+    r.eq(await pg.evaluate("[...document.querySelectorAll('#home-notas .nrow .nm')].map((e) => e.textContent)"), ["16/12/2026 · 1 item", "Confira o gasto no GerencIA"], "o gasto pode ter entrado: a linha manda conferir")
+    await espera(pg, 4)
+    await pg.locator("#home-notas .nrow").click()
+    await pg.wait_for_selector("dialog[open] .nfce-ger")
+    r.check("Os itens desta nota já entraram no InventarIA. Confira no GerencIA se o gasto entrou antes de lançar de novo." in await pg.text_content("dialog[open]"), "e a janela também, antes do Lançar")
+    await r.shot(pg, "nota-confira-gasto-janela")
     n = len(r.data()["items"])
     corpos = []
 
