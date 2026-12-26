@@ -584,7 +584,7 @@ function recusar(campo, win = window) {
     });
     applyCats(d.cats, d.consCats || null);
     derive();
-    usaLista(d.na_lista, desde); // 1.215.0: quem já está na lista de compras, do que o EconomIA disse por último
+    usaLista(d.na_lista, desde, d.na_lista_todos); // 1.215.0: quem já está na lista de compras, do que o EconomIA disse por último
     usaPend("novas", d.novas, desde); // e as novidades que ninguém leu
     usaPend("notas", d.notas, desde); // e as notas fiscais por lançar
     syncLook();
@@ -1890,20 +1890,22 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     }
   }
   /* Quem já está na lista de compras: o servidor pergunta ao EconomIA (e lembra por alguns minutos). A tela pede depois de
-     desenhar, quando os que acabam mudam e, aberta, a cada LISTA_VALE. Sem resposta, ninguém some e nada aparece na tela. */
+     desenhar, quando os consumíveis mudam e, aberta, a cada LISTA_VALE. Sem resposta, ninguém some e nada aparece na tela.
+     1.226.1: de todos, e não só dos que acabam: o carrinho dizia Pôr do que já estava na lista, e o toque tirava. */
   const LISTA_VALE = 180000;
   let listaDe = "", listaEm = 0, listaPedida = false;
   function conferirLista() {
-    const de = S.economia && !JANELA ? acabamAte(ACABA_LOGO).map((it) => `${it.id} ${it.name}`).join("\n") : "";
+    const de = S.economia && !JANELA ? D.consItems.map((it) => `${it.id} ${it.name}`).join("\n") : "";
     if (!de || listaPedida || (de === listaDe && Date.now() - listaEm < LISTA_VALE)) return;
     listaPedida = true; listaDe = de; listaEm = Date.now();
-    API.get("api/economia/na-lista").then((r) => { if (usaLista(r.na_lista, listaEm)) pintaAgora(); })
+    API.get("api/economia/na-lista").then((r) => { if (usaLista(r.na_lista, listaEm, r.na_lista_todos)) pintaAgora(); })
       .catch(() => { /* fica como está; pergunta de novo depois */ }).finally(() => { listaPedida = false; });
   }
-  // marca os que acabam com o que o servidor disse; um toque no carrinho depois da pergunta (desde) vale mais. true: algum mudou
-  function usaLista(ids, desde) {
+  // marca os consumíveis com o que o servidor disse (todos ou, com um EconomIA de antes, os que acabam); um toque no carrinho depois
+  // da pergunta (desde) vale mais. true: mudou quem aparece no Agora
+  function usaLista(ids, desde, todos = false) {
     const na = new Set(Array.isArray(ids) ? ids : []), quais = () => acabando().map((it) => it.id).join(), antes = quais();
-    for (const it of acabamAte(ACABA_LOGO)) if ((LISTA_EM.get(it.id) || 0) < desde && NA_LISTA.has(it.id) !== na.has(it.id)) marcaCompra(it.id, na.has(it.id), false);
+    for (const it of todos ? D.consItems : acabamAte(ACABA_LOGO)) if ((LISTA_EM.get(it.id) || 0) < desde && NA_LISTA.has(it.id) !== na.has(it.id)) marcaCompra(it.id, na.has(it.id), false);
     return quais() !== antes;
   }
   // as novidades por ler (novas) e as notas por lançar (notas) que o servidor mandou; a resposta de um pedido de antes da última
@@ -8681,7 +8683,16 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: r.compras, ...(nas && r.compras.na_lista ? { escolher: true, nas } : {}) } });
       paintCompras(it);
       marcaCompra(it.id, !!r.compras.na_lista);
-      toast(r.compras.texto || ({ lista: "Na lista de compras do EconomIA.", repor: "Na Reposição do EconomIA.", tirar_lista: "Tirado da lista de compras.", tirar_repor: "Tirado da Reposição." }[b.dataset.acao] || "Atualizado no EconomIA."));
+      const texto = r.compras.texto || ({ lista: "Na lista de compras do EconomIA.", repor: "Na Reposição do EconomIA.", tirar_lista: "Tirado da lista de compras.", tirar_repor: "Tirado da Reposição." }[b.dataset.acao] || "Atualizado no EconomIA.");
+      toast(texto, b.dataset.acao !== "tirar_lista" ? {} : { action: "Desfazer", onAction: async () => { // 1.226.1: como no carrinho da linha
+        try {
+          const v = await API.post("api/economia/compras", { item: it.id, acao: "lista", desfazer: true });
+          Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: v.compras } });
+          paintCompras(it);
+          marcaCompra(it.id, !!v.compras.na_lista);
+          toast(v.compras.texto || "Na lista de compras do EconomIA.");
+        } catch (err) { fail(err); }
+      } });
     } catch (e) { b.disabled = false; fail(e); }
   }
   // 1.167.0 (o dono: "criar botão ali do lado para adicionar na lista de compra, ao lado do substituir"): atalho direto na linha do consumível
@@ -8694,37 +8705,29 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
     if (b) b.disabled = true;
     // 1.211.0 (o dono, com o print do aviso por cima do «em qual lista?»: "Tirar fora essa notificação"): com a janela das
     // listas aberta, sem o aviso (a lista marcada já diz); com uma lista só, o aviso com o Desfazer, como antes
+    const ficou = (c) => { Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c } }); paintCompras(it); solta(); marcaCompra(it.id, !!c.na_lista); return c; };
+    const fazer = async (mais) => ficou((await API.post("api/economia/compras", { item: it.id, ...mais })).compras);
+    const naLista = (texto) => toast(texto || "Na lista de compras do EconomIA.", {
+      action: "Desfazer",
+      onAction: async () => { try { await fazer({ acao: "tirar_lista" }); toast("Tirado da lista de compras."); } catch (err) { fail(err); } },
+    });
     const por = async (lista = "", aviso = true) => {
-      const r = await API.post("api/economia/compras", { item: it.id, acao: "lista", ...(lista ? { lista } : {}) });
-      Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: r.compras } });
-      paintCompras(it);
-      solta();
-      marcaCompra(it.id, true);
-      if (aviso) toast(r.compras.texto || "Na lista de compras do EconomIA.", {
-        action: "Desfazer",
-        onAction: async () => {
-          try {
-            const u = await API.post("api/economia/compras", { item: it.id, acao: "tirar_lista" });
-            Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: u.compras } });
-            paintCompras(it);
-            marcaCompra(it.id, false);
-            toast("Tirado da lista de compras.");
-          } catch (err) { fail(err); }
-        },
-      });
+      const c = await fazer({ acao: "lista", ...(lista ? { lista } : {}) });
+      if (aviso) naLista(c.texto);
     };
     try {
       const r = await API.get(`api/economia/compras?item=${encodeURIComponent(it.id)}`);
       const c = r.compras || {};
+      // 1.226.1: o botão dizia Pôr e alguém já tinha posto: fica na lista (antes, o toque tirava)
+      if (c.na_lista && !NA_LISTA.has(it.id)) { ficou(c); naLista(); return; }
       Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c } });
-      // 1.169.0: já na lista, o mesmo botão tira (o Desfazer põe de volta, perguntando a lista quando há mais de uma)
+      // 1.169.0: já na lista, o mesmo botão tira. 1.226.1: o Desfazer devolve como era (a quantidade, o setor e as listas)
       if (c.na_lista) {
-        const u = await API.post("api/economia/compras", { item: it.id, acao: "tirar_lista" });
-        Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c: u.compras } });
-        paintCompras(it);
-        solta();
-        marcaCompra(it.id, !!u.compras.na_lista);
-        toast(`${it.name} saiu da lista de compras.`, { action: "Desfazer", onAction: () => linhaCompra(it, b && document.contains(b) ? b : null) });
+        await fazer({ acao: "tirar_lista" });
+        toast(`${it.name} saiu da lista de compras.`, {
+          action: "Desfazer",
+          onAction: async () => { try { toast((await fazer({ acao: "lista", desfazer: true })).texto || "Na lista de compras do EconomIA."); } catch (err) { fail(err); } },
+        });
         return;
       }
       if ((c.listas || []).length > 1) {
@@ -8982,12 +8985,13 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       try {
         const r = await API.post("api/resolvia/tarefa", { item: it.id, lista, tarefa, prazo: comPrazo ? (pv === "outra" ? cal.valor : diaMais(+pv)) : "" });
         LS.set("resolviaLista", lista);
-        const msg = r.ja_existia ? `${r.tarefa} já estava em ${r.nome_lista}: ${r.ligada === false ? "não consegui ligar a este item" : "agora ligada a este item também"}`
-          : r.ligada === false ? `Tarefa criada em ${r.nome_lista}, sem a ligação com o item` : `Tarefa criada em ${r.nome_lista}`;
+        // 1.226.1: com o ResolvIA fechado, o item (e o prazo que ele guarda) vai quando ele voltar
+        const depois = r.ligada === false ? `. O ResolvIA não respondeu: a ligação com o item ${r.prazo_depois ? "e o prazo vão" : "vai"} depois.` : "";
+        const msg = (r.ja_existia ? `${r.tarefa} já estava em ${r.nome_lista}${depois ? "" : ": agora ligada a este item também"}` : `Tarefa criada em ${r.nome_lista}`) + depois;
         if (outro) {
           form.tarefa.value = ""; err.hidden = true; ok.disabled = false; outroBt.disabled = false;
           loadTarefas(it, true);
-          toast(r.ja_existia ? msg : "Adicionado. Pode adicionar o próximo.");
+          toast(r.ja_existia || depois ? msg : "Adicionado. Pode adicionar o próximo.");
           return;
         }
         finalizeThen(entry, () => { toast(msg); loadTarefas(it, true); });
@@ -13099,12 +13103,12 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
     if (window.parent === window) return;
     try { window.parent.postMessage(msg, location.origin); } catch { /* outra origem em volta */ }
   }
-  function abrirJanelaNovo() {
+  async function abrirJanelaNovo() {
     const t = JAN.tipo, n = novoDe(t);
     if (!n) { avisarFora({ novo: "fechou", tipo: t, erro: "tipo" }); return; }
     const antes = new Set([...S.items.map((i) => "i" + i.id), ...S.rooms.map((r) => "r" + r.id)]);
     const aVenda = new Set(S.items.filter((i) => i.sale).map((i) => i.id));
-    n[2]();
+    await n[2](); // 1.226.1: o Catalogar pergunta da IA antes de abrir: sem esperar, a moldura achava que ele tinha fechado
     if (!stack.length) { avisarFora({ novo: "fechou", tipo: t }); return; }
     JAN.aberta = true;
     const acompanhar = (entry) => {

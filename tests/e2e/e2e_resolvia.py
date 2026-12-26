@@ -43,6 +43,17 @@ async def body(r, p):
             json.dump({"app": "ResolvIA", "nome": "ResolvIA", "prazos": True, "listas": PUBLICADAS,
                        "equipamentos": {"lista": [], "tarefas": {"todo.casa": {"limpar o filtro": it["id"]}}}, **mais}, f)
 
+    def recebe(_tipo, d):
+        """O ResolvIA aberto: guarda o item (e o prazo da lista sem datas) e publica na hora."""
+        with open(arq, encoding="utf-8") as f:
+            info = json.load(f)
+        chave = d["tarefa"].lower()
+        info["equipamentos"]["tarefas"].setdefault(d["entity_id"], {})[chave] = d["equipamento"]
+        if d.get("prazo"):
+            info.setdefault("prazos_app", {}).setdefault(d["entity_id"], {})[chave] = d["prazo"]
+        with open(arq, "w", encoding="utf-8") as f:
+            json.dump(info, f)
+    ha.ao_evento = recebe
     b = await r.browser(p)
     ctx, pg = await r.page(b, "cel390", "dark")
     await r.open(pg, f"#/i/{it['id']}", ".ihead")
@@ -185,6 +196,25 @@ async def body(r, p):
     await pg.locator(".toast", has_text="Tarefa criada em Mercado").wait_for(timeout=8000)
     r.eq(ha.todo_items["todo.mercado"][-1].get("due"), None, "sem data no Home Assistant")
     r.eq(ha.events[-1][1].get("prazo"), (date.today() + timedelta(days=1)).isoformat(), "o prazo vai para o ResolvIA no evento")
+    pilhas = sec.locator(".tlist li", has_text="Comprar pilhas AA")
+    await pilhas.wait_for(timeout=8000)
+    r.check("amanhã" in await pilhas.inner_text(), "1.226.1: o prazo que o ResolvIA guarda aparece na ficha")
+    # 1.226.1: com o ResolvIA fechado, a tarefa entra na lista e a ficha já mostra o item e o prazo, que vão para lá depois
+    ha.ao_evento = None
+    await sec.locator('[data-act="tarefa-nova"]').click()
+    await chips.first.wait_for(timeout=8000)
+    await chips.filter(has_text="Mercado").click()
+    await dlg.locator("[data-tn-prazo] .chip", has_text="Hoje").click()
+    await dlg.locator("#tn-nome").fill("Lavar o filtro")
+    await dlg.locator("[data-outro]").click()
+    await pg.locator(".toast", has_text="Tarefa criada em Mercado. O ResolvIA não respondeu: a ligação com o item e o prazo vão depois.").wait_for(timeout=12000)
+    await r.shot(pg, "resolvia-fechado")
+    await dlg.locator("[data-x]").first.click()
+    await dlg.wait_for(state="hidden", timeout=8000)
+    lavar = sec.locator(".tlist li", has_text="Lavar o filtro")
+    await lavar.wait_for(timeout=8000)
+    r.check("hoje" in await lavar.inner_text(), f"a ficha já mostra, com o prazo ({await lavar.inner_text()})")
+    ha.ao_evento = recebe
     # Controlar prazos desligado no ResolvIA: nenhuma lista pede prazo
     resolvia(prazos=False, listas=[{**x, "prazo": False} for x in PUBLICADAS])
     await sec.locator('[data-act="tarefa-nova"]').click()

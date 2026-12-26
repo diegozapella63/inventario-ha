@@ -1,5 +1,18 @@
 # Mudanças
 
+## 1.226.1
+
+- **Compra no EconomIA com o InventarIA fechado**: ela chega quando o app volta e conta do dia em que foi feita. Precisa do EconomIA 1.153.6.
+- **Desfazer a compra no EconomIA**: o consumível volta como estava aqui, com a duração, o **Dura até**, a validade e o lote. Antes, a compra que alguém tinha anotado aqui pouco antes se perdia.
+- **Nova tarefa com o ResolvIA fechado**: a tarefa já aparece na ficha com o prazo, e a ligação com o item vai para o ResolvIA quando ele volta. Antes, ela se perdia, e o app dizia que estava ligada.
+- **Tarefas no ResolvIA**: o prazo das listas que não aceitam data aparece na ficha. Antes, a tarefa vinha sem o dia.
+- **Carrinho dos consumíveis**: já abre certo em todos, e não só nos que estão acabando. Se alguém já tinha posto o item na lista, o toque não tira mais. O **Desfazer** devolve o item à lista como era.
+- **Catalogar itens com IA** pelo **Adicionar** do CorrerIA: a janela abre. Antes, fechava sozinha.
+- **CorrerIA**: o quadro **Garantias** mostra a garantia que vence também quando há muitos consumíveis acabando.
+- **Lançar no GerencIA**: a mesma nota tocada em dois celulares ao mesmo tempo entra uma vez só.
+- **Conversa**: ao cadastrar numa categoria que não existe, a resposta diz que o item ficou em Outros.
+- **Mudar o nome** e **Juntar**: o EconomIA e o MemorIA continuam achando o item. Precisa do EconomIA 1.153.6 e do MemorIA 1.129.7.
+
 ## 1.226.0
 
 - **Imprimir etiqueta**: no cômodo, um PDF com o nome grande e um QR Code. Cole na caixa do depósito, aponte a câmera do celular e veja o que há dentro, sem abrir. Com as zonas ligadas, também uma etiqueta de cada zona.

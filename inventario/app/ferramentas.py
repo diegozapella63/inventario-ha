@@ -608,7 +608,7 @@ FERRAMENTAS = [
      "entrada": _obj({})},
 ]
 # 1.117.0: o agora, para o Agora do CorrerIA
-AGORA_MAX = 8
+AGORA_MAX = 40  # 1.226.1: eram 8, e o CorrerIA, que mostra só o que é de cada quadro, dizia que não havia garantia vencendo
 AGORA_ACABA = 7
 AGORA_GARANTIA = 30
 AGORA_NOVAS = AGORA_NOTAS = 4  # 1.215.0: as linhas das novidades por ler e das notas por lançar, além das AGORA_MAX dos outros
@@ -857,7 +857,7 @@ def _sem_valor(x, n=""):
         raise ErroFerramenta(f"{n}Um consumível não tem valor nem quantidade: mande duracao_dias (quanto costuma durar), sem valor e sem quantidade.")
 
 
-def _achar_categoria(srv, v, cons: bool = False, solta: bool = False) -> str:
+def _achar_categoria(srv, v, cons: bool = False, soltas: list | None = None) -> str:
     cats = srv.STORE.cons_cats() if cons else srv.STORE.cats()
     s = str(v if v is not None and not isinstance(v, (dict, list, bool)) else "").strip()
     if not s:
@@ -867,9 +867,11 @@ def _achar_categoria(srv, v, cons: bool = False, solta: bool = False) -> str:
     if not c:
         parte = [c for c in cats if f and (f in srv.fold(c["name"]) or f in c["id"])]
         c = parte[0] if len(parte) == 1 else None
-    if not c and solta:
+    if not c and soltas is not None:
         # 1.94.0 (o dono, depois do Sim: "Não deu: Categoria não encontrada: Consumíveis", "toda hora isso de não achar"): uma
-        # categoria que não existe não trava o cadastro: o item fica em Outros, como na tela quando ninguém escolhe
+        # categoria que não existe não trava o cadastro: o item fica em Outros, como na tela quando ninguém escolhe. 1.226.1: e a
+        # resposta diz qual (entra em soltas)
+        soltas.append(" ".join(s.split())[:40])
         return srv.CONS_OUTROS if cons else "outros"
     if not c:
         todas = ", ".join(f"{c['name']} ({c['id']})" for c in cats)
@@ -1180,8 +1182,8 @@ def _criar_tarefa_do_item(srv, a, quem) -> str:
         raise ErroFerramenta(("Lista não encontrada" if v and not achadas else "Diga a lista") + ". As listas do ResolvIA: " + (", ".join(x["nome"] for x in listas) or "nenhuma") + ".")
     r = srv.resolvia_nova({"item": it["id"], "lista": achadas[0]["id"], "tarefa": a.get("tarefa"), "prazo": a.get("prazo") or ""}, quem)
     return (f"{'A tarefa já existia' if r['ja_existia'] else 'Tarefa criada'} em {r['nome_lista']}: {r['tarefa']}"
-            + (f", para {srv.dia_br(a['prazo'])}" if a.get("prazo") and not r["ja_existia"] else "") + f", ligada a {it.get('name')}."
-            + ("" if r["ligada"] else " A tarefa está na lista, mas não ficou ligada ao item (o Home Assistant não respondeu)."))
+            + (f", para {srv.dia_br(a['prazo'])}" if a.get("prazo") and not r["ja_existia"] else "")
+            + (f", ligada a {it.get('name')}." if r["ligada"] else f". O ResolvIA não respondeu: a ligação com {it.get('name')} {'e o prazo vão' if r.get('prazo_depois') else 'vai'} depois."))
 
 
 def _concluir_tarefa_do_item(srv, a, quem) -> str:
@@ -1489,7 +1491,7 @@ def _cadastrar(srv, a, quem, fotos=None) -> str:
     cons = _area(room) == "consumiveis"
     zona_geral = _texto(srv, a.get("zona"), 120, "zona") if a.get("zona") not in (None, "") else ""
     _zona_ok(srv, room, bool(zona_geral))
-    corpos = []
+    corpos, soltas = [], []
     for n, x in enumerate(lote, 1):
         if not isinstance(x, dict):
             raise ErroFerramenta(f"Item {n}: mande um objeto, como {{\"nome\": \"Abajur\", \"valor\": 120}}.")
@@ -1508,7 +1510,7 @@ def _cadastrar(srv, a, quem, fotos=None) -> str:
             zona = _texto(srv, x.get("zona"), 120, "zona") if x.get("zona") not in (None, "") else zona_geral
             _zona_ok(srv, room, x.get("zona") not in (None, ""))
             corpos.append({"name": _texto(srv, x.get("nome"), 200, "nome", obrig=True), "value": _valor(srv, x.get("valor")),
-                           "qty": _qtd(srv, x.get("quantidade")), "cat": _achar_categoria(srv, x.get("categoria"), cons=cons, solta=True),
+                           "qty": _qtd(srv, x.get("quantidade")), "cat": _achar_categoria(srv, x.get("categoria"), cons=cons, soltas=soltas),
                            **({"dur": _duracao(srv, x["duracao_dias"])} if cons and x.get("duracao_dias") is not None else {}),
                            **({"usedIn": _usado_em(srv, x["usado_em"])} if cons and x.get("usado_em") not in (None, "") else {}),
                            **(_embalagem(srv, x) if cons else {}),
@@ -1535,6 +1537,9 @@ def _cadastrar(srv, a, quem, fotos=None) -> str:
     txt += "; ".join(_frase(srv, it) for it in novos) + "." + (f" {tirei}" if tirei else "")
     if len(novos) > 1 and not cons:
         txt += f" Total: {srv._money(sum(_num(i.get('value')) for i in novos))}."
+    if soltas:
+        soltas = list(dict.fromkeys(soltas))
+        txt += (f" A categoria {soltas[0]} não existe: ficou em Outros." if len(soltas) == 1 else f" As categorias {', '.join(soltas)} não existem: ficaram em Outros.")
     repetidos = [(it, iguais[srv.fold(it['name'])]) for it in novos if srv.fold(it["name"]) in iguais]
     if repetidos:
         txt += "\nAtenção: já havia " + "; ".join(f"{velho.get('name')} ({srv.STORE.tag(velho)}, id {velho['id']})" for _, velho in repetidos) \
@@ -2075,7 +2080,7 @@ def _comprei(srv, a, quem) -> str:
         raise ErroFerramenta(f"{it.get('name')} não tem duração estimada: mande duracao_dias (quanto costuma durar).")
     mud.update(_embalagem(srv, a))
     novo = srv.STORE.update_item(it["id"], mud, quem)
-    return (f"Comprei anotado: {novo.get('name')} dura {srv.dur_text(novo.get('dur'))}, até {srv.dur_until(novo)}"
+    return (f"Comprei anotado: {novo.get('name')} dura {srv.dur_text(novo.get('dur'))}, até {srv.dia_br(srv.dur_until(novo))}"
             if srv.dur_until(novo) else f"Comprei anotado: {novo.get('name')}") \
         + (f"; validade {srv.dia_br(srv.validade_de(novo))}" if srv.validade_de(novo) else "") + "."
 
@@ -2104,7 +2109,7 @@ def _antigo(srv, v) -> dict:
 
 def _substituiu(srv, out) -> str:
     v, n = out["antigo"], out["novo"]
-    ate = srv.dur_until(n)
+    ate = srv.dia_br(srv.dur_until(n))
     dura = f", dura {srv.dur_text(n.get('dur'))}" + (f", até {ate}" if ate else "") if srv.clean_dur(n.get("dur")) else ""
     como = "voltou dos arquivados" if out["reativado"] else "cadastrado agora" if out["criado"] else "já estava cadastrado"
     return (f"Substituído: {v.get('name')} foi para os arquivados (o parecer dele fica guardado). No lugar, {n.get('name')} "
@@ -2333,7 +2338,7 @@ def _marcar_vendido(srv, a, quem) -> str:
         raise ErroFerramenta("Falta: valor (por quanto foi vendido).")
     r = srv.vender(it["id"], a.get("valor"), a.get("data"), quem, receber=a.get("receber_no_gerencia") is True)
     v = r["sold"]
-    txt = f"Vendido: {v.get('name')} por R$ {_num(v.get('soldValue')):.2f}".replace(".", ",") + f", em {v.get('soldAt')}. Saiu do inventário (id nos vendidos: {v['id']})."
+    txt = f"Vendido: {v.get('name')} por R$ {_num(v.get('soldValue')):.2f}".replace(".", ",") + f", em {srv.dia_br(v.get('soldAt'))}. Saiu do inventário (id nos vendidos: {v['id']})."
     if r["recebido"]:
         txt += " O recebimento foi lançado no GerencIA."
     elif r["erro_gerencia"]:

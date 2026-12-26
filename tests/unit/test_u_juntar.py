@@ -439,13 +439,71 @@ class OQueSeGuardaPeloId(Base):
         self.assertFalse(os.path.exists(S.PAR_FILE))
 
 
+class NosOutrosApps(Base):
+    """1.226.1: quem ficou responde também pelos nomes e pelos ids de quem entrou nele, e um consumível, pelos nomes que já teve."""
+
+    def le_de_la(self, rota):
+        h = mock.Mock()
+        rota(h, {})
+        return h.send_json.call_args.args[0]
+
+    def test_o_nome_de_antes_de_um_consumivel(self):
+        esponja, sal = self.consumiveis("Esponja de aço", "Sal")
+        muda = lambda it, **b: self.store.update_item(it["id"], b, "Ana")  # noqa: E731
+        muda(esponja, name="Palha")
+        muda(esponja, name="palha")
+        muda(esponja, name="Palha de aço")
+        self.assertEqual(self.item(esponja["id"])["oldNames"], ["Esponja de aço", "palha"], "só a maiúscula não é outro nome")
+        self.assertEqual([i["id"] for i in S.pelo_nome(self.store.data["items"], "esponja de ACO")], [esponja["id"]])
+        self.assertEqual(S._consumivel_pelo_nome("Esponja de aço")["id"], esponja["id"])
+        muda(esponja, name="Esponja de aço")
+        self.assertEqual(self.item(esponja["id"])["oldNames"], ["palha", "Palha de aço"], "o nome de hoje não é um de antes")
+        muda(self.a, name="Abajur")
+        self.assertNotIn("oldNames", self.item(self.a["id"]), "só dos consumíveis")
+        muda(sal, name="Palha de aço")
+        por = {c["nome"]: c.get("tambem") for c in self.le_de_la(S.r_integracao_consumiveis)["consumiveis"]}
+        self.assertEqual((por["Esponja de aço"], por["Palha de aço"]), (["palha"], ["Sal"]), "sem o nome que outro usa hoje")
+
+    def test_quem_foi_juntado(self):
+        fica, sai = self.consumiveis("Pilha AA", "Pilhas alcalinas")
+        self.store.update_item(sai["id"], {"name": "Pilhas comuns"}, "Ana")
+        S.juntar_itens(fica["id"], [fica["id"], sai["id"]])
+        por = {c["nome"]: c for c in self.le_de_la(S.r_integracao_consumiveis)["consumiveis"]}
+        self.assertEqual(por["Pilha AA"]["tambem"], ["Pilhas alcalinas", "Pilhas comuns"])
+        self.assertEqual(S._consumivel_pelo_nome("Pilhas alcalinas")["id"], fica["id"])
+        S.juntar_itens(self.a["id"], [self.a["id"], self.b["id"]])
+        por = {i["id"]: i for i in self.le_de_la(S.r_integracao_itens)["itens"]}
+        self.assertEqual((por[self.a["id"]]["juntados"], "juntados" in por[self.c["id"]]), ([self.b["id"]], False))
+        # o que saiu volta dos Apagados: o outro não responde mais pelos nomes dele
+        S.trazer_de_volta(next(x for x in S.apagados_lista() if x["item"] == sai["id"])["id"])
+        por = {c["nome"]: c.get("tambem") for c in self.le_de_la(S.r_integracao_consumiveis)["consumiveis"]}
+        self.assertEqual((por["Pilha AA"], por["Pilhas comuns"]), (None, ["Pilhas alcalinas"]))
+
+    def test_os_nomes_que_vem_de_um_arquivo(self):
+        self.assertEqual(J.clean_nomes(["  Um  ", "um", 3, "", "Dois", "DOIS ", "Hoje"], "hoje"), ["um", "DOIS"])
+        self.assertEqual(J.clean_nomes([str(n) for n in range(9)]), ["4", "5", "6", "7", "8"])
+        self.assertEqual((J.clean_nomes("x"), J.clean_nomes(None)), ([], []))
+        i = {"name": "Sal", "oldNames": ["Sal", "Sal grosso", 4]}
+        S._junto_do_arquivo(i)
+        self.assertEqual(i, {"name": "Sal", "oldNames": ["Sal grosso"]})
+        i = {"name": "Sal", "oldNames": "x"}
+        S._junto_do_arquivo(i)
+        self.assertEqual(i, {"name": "Sal"})
+        mel = self.consumiveis("Mel")[0]
+        self.store.update_item(mel["id"], {"name": "Mel de flores"}, "Ana")
+        antes = dict(self.item(mel["id"]))
+        self.store.delete_item(mel["id"])
+        self.assertEqual(self.store.create_items([antes], "Ana", restore=True)[0]["oldNames"], ["Mel"], "o Desfazer do Apagar")
+
+
 class NoResolvia(Base):
     def setUp(self):
         super().setUp()
         self.arq = os.path.join(tempfile.mkdtemp(prefix="inv-jt-"), "integracao.json")
-        p = mock.patch.object(S, "RESOLVIA_ARQ", self.arq)
-        p.start()
-        self.addCleanup(p.stop)
+        for alvo, novo in (("RESOLVIA_ARQ", self.arq), ("LIGAR_ARQ", self.arq + ".fila")):
+            p = mock.patch.object(S, alvo, novo)
+            p.start()
+            self.addCleanup(p.stop)
         S._rv.update(mtime=None, info=None)
         self.ha = self.fake_ha()
         a, b, _c = self.ids
@@ -459,7 +517,11 @@ class NoResolvia(Base):
         ev = [e[1] for e in self.ha.events if e[0] == "resolvia_comodo"]
         base = {"entity_id": "todo.casa", "origem": "InventarIA"}
         self.assertEqual(ev, [{**base, "tarefa": "trocar a lampada", "equipamento": a}, {**base, "tarefa": "limpar", "equipamento": [a, "outro"]}])
+        # 1.226.1: com o ResolvIA fechado, ficam guardadas e já valem na ficha; o Desfazer troca as guardadas
+        self.assertEqual([(x["chave"], x["ev"]["equipamento"]) for x in S._ligar_fila()], [("trocar a lampada", a), ("limpar", [a, "outro"])])
+        self.assertEqual(S._ligados("todo.casa", "limpar"), [a, "outro"])
         S.juntar_desfazer(r["codigo"])
+        self.assertEqual(S._ligar_fila(), [], "o arquivo do ResolvIA já está assim")
         ev = [e[1] for e in self.ha.events if e[0] == "resolvia_comodo"][2:]
         self.assertEqual(ev, [{**base, "tarefa": "trocar a lampada", "equipamento": b}, {**base, "tarefa": "limpar", "equipamento": [a, b, "outro"]}])
 

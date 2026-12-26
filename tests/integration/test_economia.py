@@ -19,6 +19,7 @@ class EconomiaFalso(BaseHTTPRequestHandler):
     pedidos = []
     recusa = None  # (status, corpo)
     nomes = None  # 1.215.0: quem está na lista de compras, pelo nome (None: o do estado, igual para todos)
+    de_uma_vez = False  # 1.226.1: responde por todos os nomes num pedido só (o EconomIA 1.153.6); um de antes recusa
     estado = {"na_lista": False, "vezes": 2, "ultima": "2026-10-28", "compras": ["2026-10-28", "2026-09-01", "ruim"], "reposicao": None}
 
     def log_message(self, *a):
@@ -26,6 +27,10 @@ class EconomiaFalso(BaseHTTPRequestHandler):
 
     def _responde(self, corpo_pedido=None):
         u = urlsplit(self.path)
+        if (corpo_pedido or {}).get("acao") == "na_lista":
+            na = type(self).nomes if type(self).nomes is not None else set(corpo_pedido["nomes"]) if type(self).estado.get("na_lista") else set()
+            st, out = (200, {"na_lista": [n for n in corpo_pedido["nomes"] if n in na]}) if type(self).de_uma_vez else (400, {"erro": 'Falta "nome": o nome do produto.'})
+            return self._manda(*(type(self).recusa or (st, out)))
         type(self).pedidos.append({"metodo": self.command, "caminho": u.path, "q": parse_qs(u.query), "corpo": corpo_pedido,
                                    "chave": self.headers.get("Authorization"), "app": self.headers.get("X-App")})
         st, out = (200, dict(type(self).estado, versao="1.47.0", nome="x"))
@@ -52,6 +57,9 @@ class EconomiaFalso(BaseHTTPRequestHandler):
             elif acao == "tirar_lista":
                 type(self).nomes.discard(nome)
             out["na_lista"] = nome in type(self).nomes
+        self._manda(st, out)
+
+    def _manda(self, st, out):
         dados = json.dumps(out).encode()
         self.send_response(st)
         self.send_header("Content-Type", "application/json")
@@ -172,7 +180,8 @@ class ComprasNoEconomia(unittest.TestCase):
             ids[nome] = it["id"]
         EconomiaFalso.nomes = {"Papel toalha", "Vela"}
         self.addCleanup(setattr, EconomiaFalso, "nomes", None)
-        self.assertEqual(self.app.ok("GET", "api/economia/na-lista"), {"na_lista": [ids["Papel toalha"]]})
+        na = lambda: [i for i in self.app.ok("GET", "api/economia/na-lista")["na_lista"] if i in ids.values()]  # noqa: E731  (o creme é dos outros testes)
+        self.assertEqual(na(), [ids["Papel toalha"]])
         perguntou = sorted(p["q"]["nome"][0] for p in EconomiaFalso.pedidos)
         self.assertEqual(perguntou, ["Esponja", "Papel toalha"], "a Vela acaba em 9 dias: nem pergunta")
         self.assertEqual({p["metodo"] for p in EconomiaFalso.pedidos}, {"GET"})
@@ -182,12 +191,23 @@ class ComprasNoEconomia(unittest.TestCase):
         self.assertEqual(EconomiaFalso.pedidos, [])
         # o carrinho da linha põe e tira, e a resposta muda na hora
         self.app.ok("POST", "api/economia/compras", {"item": ids["Esponja"], "acao": "lista"})
-        self.assertEqual(self.app.ok("GET", "api/economia/na-lista")["na_lista"], sorted([ids["Esponja"], ids["Papel toalha"]]))
+        self.assertEqual(na(), sorted([ids["Esponja"], ids["Papel toalha"]]))
         self.app.ok("POST", "api/economia/compras", {"item": ids["Papel toalha"], "acao": "tirar_lista"})
-        self.assertEqual(self.app.ok("GET", "api/economia/na-lista")["na_lista"], [ids["Esponja"]])
+        self.assertEqual(na(), [ids["Esponja"]])
+        self.assertFalse(self.app.ok("GET", "api/economia/na-lista")["na_lista_todos"], "da Vela, um EconomIA de antes não diz")
+        # 1.226.1: o EconomIA 1.153.6 responde por todos de uma vez: também a Vela, que não está acabando
+        EconomiaFalso.de_uma_vez = True
+        self.addCleanup(setattr, EconomiaFalso, "de_uma_vez", False)
+        r = self.app.ok("GET", "api/economia/na-lista")
+        self.assertEqual((r["na_lista_todos"], sorted(i for i in r["na_lista"] if i in ids.values())), (True, sorted([ids["Esponja"], ids["Vela"]])))
+        d = self.app.data()
+        self.assertEqual((d["na_lista"], d["na_lista_todos"]), (r["na_lista"], True), "a tela já abre sabendo")
+        # e o Desfazer do Tirar pede o item como era
+        self.app.ok("POST", "api/economia/compras", {"item": ids["Vela"], "acao": "lista", "desfazer": True, "lista": ""})
+        self.assertEqual(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Vela", "acao": "lista", "desfazer": True})
         # sem o arquivo do EconomIA: ninguém está na lista, sem erro
         os.remove(self.arq)
-        self.assertEqual(self.app.ok("GET", "api/economia/na-lista"), {"na_lista": []})
+        self.assertEqual(self.app.ok("GET", "api/economia/na-lista"), {"na_lista": [], "na_lista_todos": False})
 
     def test_o_economia_recusa_ou_some(self):
         EconomiaFalso.recusa = (400, {"erro": "Diga em qual lista pôr (lista): Mercado, Farmácia."})

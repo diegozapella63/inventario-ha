@@ -65,6 +65,7 @@ class NaLista(Base):
     def setUp(self):
         super().setUp()
         self.na, self.pedidos, self.falha = {"Sabão"}, [], {}
+        self.antigo, self.fora, self.todos = True, None, []
         self.itens = [{"id": f"con-{i}", "name": n, "ate": HOJE} for i, n in enumerate(("Creme", "Sabão", "Papel"), 1)]
         self.agora_s = 1000.0
         for alvo, novo in (("economia_on", lambda: True), ("economia_pedir", self.economia)):
@@ -75,7 +76,13 @@ class NaLista(Base):
         p.start()
         self.addCleanup(p.stop)
 
-    def economia(self, metodo, query="", corpo=None, prazo=8):
+    def economia(self, metodo, query="", body=None, prazo=8):
+        if (body or {}).get("acao") == "na_lista":  # 1.226.1: por todos de uma vez; o de antes da 1.153.6 pede o nome
+            self.assertEqual((metodo, prazo), ("POST", S.LISTA_PRAZO))
+            self.todos.append(body["nomes"])
+            if self.fora or self.antigo:
+                raise self.fora or S.ApiError(400, 'Falta "nome": o nome do produto.')
+            return {"na_lista": [n for n in (" ".join(x.split()) for x in body["nomes"]) if n in self.na]}
         nome = S.urllib.parse.parse_qs(query.lstrip("?"))["nome"][0]
         self.pedidos.append(nome)
         self.assertEqual((metodo, prazo), ("GET", S.LISTA_PRAZO), "só pergunta, com o prazo curto")
@@ -131,6 +138,49 @@ class NaLista(Base):
         self.agora_s += 1
         S.lista_lembrar(self.itens[0], False, desde=self.agora_s)
         self.assertEqual(S.lista_sabida(self.itens), set())
+
+    def test_todos_de_uma_vez(self):
+        """1.226.1 (EconomIA 1.153.6): o carrinho de cada consumível, e não só o dos que estão acabando."""
+        self.antigo = False
+        mais = [*self.itens, {"id": "con-9", "name": "Pó  de  café"}]
+        self.na.add("Pó de café")
+        with mock.patch.object(S, "consumiveis_em_uso", lambda: mais):
+            self.assertEqual(S.lista_de_todos(), {"na_lista": [], "na_lista_todos": False}, "antes da resposta, não sabe")
+            self.assertEqual(S.lista_conferir(self.itens[:1], mais), set())
+            self.assertEqual(S.lista_de_todos(), {"na_lista": ["con-2", "con-9"], "na_lista_todos": True})
+            self.assertEqual((len(self.todos), self.pedidos), (1, []), "um pedido só")
+            S.lista_conferir(self.itens[:1], mais)
+            self.assertEqual(len(self.todos), 1, "dentro do prazo, sem perguntar de novo")
+            mais.append({"id": "con-10", "name": "Novo"})
+            self.assertFalse(S.lista_de_todos()["na_lista_todos"])
+            S.lista_conferir([], mais)
+            self.assertEqual((self.todos[1:], S.lista_de_todos()["na_lista_todos"]), ([["Novo"]], True), "só pelo que falta")
+            self.agora_s += S.LISTA_VALE + 1
+            self.fora = S.ApiError(502, "O EconomIA não respondeu.")
+            self.assertEqual((S.lista_conferir([], mais), S.lista_de_todos()), (set(), {"na_lista": [], "na_lista_todos": False}))
+        with mock.patch.object(S, "consumiveis_em_uso", lambda: []):
+            self.assertFalse(S.lista_de_todos()["na_lista_todos"])
+
+    def test_um_economia_de_antes_diz_so_dos_que_acabam(self):
+        mais = [*self.itens, {"id": "con-9", "name": "Pó de café"}]
+        self.assertEqual(S.lista_conferir(self.itens[:2], mais), {"con-2"})
+        self.assertEqual((sorted(self.pedidos), len(self.todos)), (["Creme", "Sabão"], 1))
+        self.assertEqual(S.lista_conferir([], mais), set())
+        self.assertEqual(len(self.pedidos), 2, "ninguém acabando: não pergunta um por um")
+        with mock.patch.object(S, "consumiveis_em_uso", lambda: mais):
+            self.assertEqual(S.lista_de_todos(), {"na_lista": ["con-2"], "na_lista_todos": False})
+        with mock.patch.object(S, "economia_pedir", lambda *a, **k: {"na_lista": True}):
+            self.assertFalse(S._lista_perguntar_todos(mais), "uma resposta que não é uma lista")
+
+    def test_quais_estao_em_uso(self):
+        self.store.settings["consumiveis"] = False
+        self.assertEqual(S.consumiveis_em_uso(), [])
+        self.store.settings["consumiveis"] = True
+        area = self.store.consumiveis_room() or self.store.create_room({"kind": "consumiveis"})
+        um, dois = self.store.create_items([{"room": area["id"], "name": n} for n in ("Mel", "Sal")], "Ana")
+        self.store.archive_item(dois["id"], True, "Ana")
+        nomes = [i["name"] for i in S.consumiveis_em_uso()]
+        self.assertEqual(("Mel" in nomes, "Sal" in nomes), (True, False))
 
     def test_sem_compartilhar_nao_pergunta(self):
         S.lista_conferir(self.itens)
@@ -337,6 +387,35 @@ class NotasPorLancar(Base):
         self.assertApiError(400, S.r_nfce_gasto, Tela({"chave": nota(3)["chave"]}), {})
         self.assertEqual([x["emitente"] for x in self.pedir(S.r_nfce_dispensar, {"chave": nota(3)["chave"]})["pendentes"]], ["Mercado 2"], "dispensada, sai")
 
+    def test_dois_celulares_no_mesmo_instante_lancam_uma_vez(self):
+        """1.226.1: os dois liam «falta o gasto» antes de o primeiro terminar, e o GerencIA ficava com a compra em dobro."""
+        self.ler(nota(1))
+        with mock.patch.object(S, "correria_chrome_chamar", side_effect=S.ApiError(502, "x")):
+            self.salvar(nota(1))
+        gasto, pediu, no_gerencia, segue = {"chave": nota(1)["chave"], "gerencia": {"ativo": True, "valor": 50}}, [], threading.Event(), threading.Event()
+
+        def gerencia(metodo, rota, corpo=None, timeout=0):
+            pediu.append(corpo["valor"])
+            no_gerencia.set()
+            self.assertTrue(segue.wait(10))
+            return {"texto": "Lançado."}
+        saiu = []
+
+        def tocar():
+            try:
+                saiu.append(self.pedir(S.r_nfce_gasto, gasto)["gerencia_ok"])
+            except S.ApiError as e:
+                saiu.append(e.status)
+        with mock.patch.object(S, "correria_chrome_chamar", side_effect=gerencia):
+            um, outro = threading.Thread(target=tocar), threading.Thread(target=tocar)
+            um.start()
+            self.assertTrue(no_gerencia.wait(10))
+            outro.start()
+            outro.join(0.3)
+            segue.set()
+            um.join(10), outro.join(10)
+        self.assertEqual((pediu, saiu), ([50.0], [True, 409]))
+
     def test_sem_pedir_o_gasto_a_nota_esta_lancada(self):
         self.ler(nota(1))
         self.assertEqual(self.salvar(nota(1), gasto=False)["pendentes"], [])
@@ -361,7 +440,7 @@ class NaFerramenta(ComNovas):
     def test_a_lista_de_compras_e_as_novidades(self):
         creme, sabao = self.consumivel("Creme", "2026-11-04"), self.consumivel("Sabão", "2026-11-08")
         self.grava({TV: [nova("Firmware 2")], NOTEBOOK: [nova("Recall da fonte", "recall")]})
-        with mock.patch.object(S, "economia_on", lambda: True), mock.patch.object(S, "economia_pedir", lambda m, q="", c=None, prazo=8: {"na_lista": "nome=Sab" in q}):
+        with mock.patch.object(S, "economia_on", lambda: True), mock.patch.object(S, "economia_pedir", lambda m, q="", body=None, prazo=8: {"na_lista": [n for n in body["nomes"] if n == "Sabão"]}):
             r = self.agora()
         self.assertEqual(r, {"linhas": [
             {"texto": self.store.item(NOTEBOOK)["name"], "detalhe": "Recall da fonte", "tom": "atrasado", "tipo": "recall"},
@@ -370,15 +449,24 @@ class NaFerramenta(ComNovas):
             {"texto": self.store.item(TV)["name"], "detalhe": "novidade: Firmware 2", "tipo": "novidade"}], "total": 4, "novidades_para_ler": 2})
         self.assertEqual(S.lista_sabida([creme, sabao]), set(), "com o EconomIA sem compartilhar, a lembrança não vale")
 
+    def test_a_garantia_aparece_com_muitos_consumiveis_acabando(self):
+        """1.226.1: eram só 8 linhas, e o quadro Garantias do CorrerIA dizia que não havia garantia vencendo."""
+        for i in range(12):
+            self.consumivel(f"Creme {i}", "2026-11-01")
+        tv = self.store.item(TV)
+        with mock.patch.object(S, "warranty_days", lambda it: 5 if it["id"] == TV else None):
+            r = self.agora()
+        self.assertIn({"texto": tv["name"], "detalhe": "garantia acaba em 5 dias", "tipo": "garantia"}, r["linhas"])
+
     def test_muitas_novidades_nao_tiram_o_lugar_dos_outros(self):
-        for i in range(9):
+        for i in range(F.AGORA_MAX + 1):
             self.consumivel(f"Creme {i}", "2026-11-06")
         self.store.settings.update(news_apps=True)
         S.write_json_atomic(S.APPS_FILE, {"apps": {f"com.exemplo.a{i}": {"nome": f"App {i}", "pessoas": ["Ana"]} for i in range(6)}})
         self.grava(apps={f"com.exemplo.a{i}": [nova(f"Versão {i}")] for i in range(6)})
         r = self.agora()
         self.assertEqual([x["tipo"] for x in r["linhas"]], ["consumivel"] * F.AGORA_MAX + ["novidade"] * F.AGORA_NOVAS)
-        self.assertEqual((r["total"], r["novidades_para_ler"]), (15, 6))
+        self.assertEqual((r["total"], r["novidades_para_ler"]), (F.AGORA_MAX + 7, 6))
 
     def test_so_com_as_novidades_ligadas(self):
         self.store.settings.update(consumiveis=False, garantia=False, itens=False, news_apps=True)

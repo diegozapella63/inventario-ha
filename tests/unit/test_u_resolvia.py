@@ -22,9 +22,31 @@ class TarefasNoResolvia(UnitBase):
         p.start()
         self.addCleanup(p.stop)
         S._rv.update(mtime=None, info=None)
+        self.fila = os.path.join(os.path.dirname(self.arq), "resolvia-ligar.json")
+        for alvo, novo in (("LIGAR_ARQ", self.fila), ("LIGAR_ESPERA", 0.3)):
+            p = mock.patch.object(S, alvo, novo)
+            p.start()
+            self.addCleanup(p.stop)
         self.it = next(i for i in self.store.data["items"] if i.get("room"))
         self.ha = self.fake_ha()
         self.ha.states += [dict(x) for x in LISTAS]
+        self.ha.ao_evento = self.recebe
+
+    def recebe(self, tipo, d):
+        """O ResolvIA aberto: guarda o que veio no resolvia_comodo e publica na hora."""
+        with open(self.arq, encoding="utf-8") as f:
+            info = json.load(f)
+        chave = S.task_key(d["tarefa"])
+        info["equipamentos"]["tarefas"].setdefault(d["entity_id"], {})[chave] = d["equipamento"]
+        if d.get("prazo"):
+            info.setdefault("prazos_app", {}).setdefault(d["entity_id"], {})[chave] = d["prazo"]
+        quando = os.path.getmtime(self.arq) + 1
+        with open(self.arq, "w", encoding="utf-8") as f:
+            json.dump(info, f)
+        os.utime(self.arq, (quando, quando))
+
+    def falta(self):
+        return [(x["ev"]["entity_id"], x["chave"], x["ev"]["equipamento"]) for x in S._ligar_fila()]
 
     def resolvia(self, equipamentos=True, tarefas=None, quando=None, **mais):
         with open(self.arq, "w", encoding="utf-8") as f:
@@ -89,6 +111,82 @@ class TarefasNoResolvia(UnitBase):
         self.ha.events_status = 500
         r = S.resolvia_nova({"item": self.it["id"], "lista": "todo.mercado", "tarefa": "Comprar pilhas"})
         self.assertEqual((r["ligada"], len(self.ha.todo_items["todo.mercado"])), (False, 1))
+        # 1.226.1: a ligação fica guardada, vale na ficha e vai quando o Home Assistant voltar
+        self.assertEqual([t["tarefa"] for t in S.resolvia_tarefas(self.it["id"])], ["Comprar pilhas"])
+        with self.assertRaises(S.ApiError):
+            S.ligar_de_novo()
+        self.ha.events_status = 200
+        self.assertEqual((S.ligar_de_novo(), self.falta()), (0, []))
+        self.assertEqual(S._do_resolvia("todo.mercado", "comprar pilhas"), ([self.it["id"]], ""))
+
+    LISTA_APP = {"id": "todo.mercado", "nome": "Mercado", "cor": "#FF5A4F", "prazo": False, "prazo_app": True}
+
+    def test_1_226_1_com_o_resolvia_fechado_o_item_e_o_prazo_vao_depois(self):
+        outro = next(i for i in self.store.data["items"] if i.get("room") and i["id"] != self.it["id"])
+        self.resolvia(listas=[self.LISTA_APP])
+        self.ha.ao_evento = None  # fechado: o Home Assistant aceita o evento, e ninguém recebe
+        nova = {"lista": "todo.mercado", "tarefa": "Lavar o carro"}
+        r = S.resolvia_nova({**nova, "item": self.it["id"], "prazo": "2026-11-20"})
+        self.assertEqual((r["ligada"], r["prazo_depois"]), (False, True))
+        self.assertEqual([(t["tarefa"], t["prazo"]) for t in S.resolvia_tarefas(self.it["id"])], [("Lavar o carro", "2026-11-20")], "a ficha já mostra")
+        r = S.resolvia_nova({**nova, "item": outro["id"]})
+        self.assertEqual((r["ja_existia"], r["ligada"], "prazo_depois" in r), (True, False, False))
+        self.assertEqual(self.falta(), [("todo.mercado", "lavar o carro", [self.it["id"], outro["id"]])], "o outro item entra junto")
+        # enquanto o arquivo do ResolvIA não muda, tenta umas vezes e para
+        antes = len(self.ha.events)
+        for _ in range(S.LIGAR_VEZES + 3):
+            self.assertEqual(S.ligar_de_novo(), 1)
+        self.assertEqual(len(self.ha.events) - antes, S.LIGAR_VEZES)
+        # ele abriu de novo e gravou o arquivo dele
+        self.ha.ao_evento = self.recebe
+        self.resolvia(quando=5000, listas=[self.LISTA_APP])
+        self.assertEqual((S.ligar_de_novo(), self.falta()), (0, []))
+        self.assertEqual(S._do_resolvia("todo.mercado", "lavar o carro"), ([self.it["id"], outro["id"]], "2026-11-20"))
+        self.assertEqual([(t["tarefa"], t["prazo"]) for t in S.resolvia_tarefas(outro["id"])], [("Lavar o carro", "2026-11-20")], "agora, do arquivo dele")
+        antes = len(self.ha.events)
+        self.assertEqual((S.ligar_de_novo(), len(self.ha.events)), (0, antes), "nada mais a mandar")
+
+    def test_1_226_1_o_prazo_de_uma_tarefa_ja_concluida_nao_vai(self):
+        self.resolvia(listas=[self.LISTA_APP])
+        self.ha.ao_evento = None
+        S.resolvia_nova({"item": self.it["id"], "lista": "todo.mercado", "tarefa": "Lavar o carro", "prazo": "2026-11-20"})
+        self.ha.todo_items["todo.mercado"][0]["status"] = "completed"
+        self.ha.ao_evento = self.recebe
+        self.assertEqual(S.ligar_de_novo(), 0)
+        self.assertEqual(S._do_resolvia("todo.mercado", "lavar o carro"), ([self.it["id"]], ""), "a próxima com este nome não nasce com o prazo velho")
+
+    def test_1_226_1_o_que_ficou_guardado_demais_sai(self):
+        self.resolvia()
+        ev = {"entity_id": "todo.casa", "tarefa": "Varrer", "equipamento": self.it["id"], "origem": "InventarIA"}
+        S.write_json_atomic(self.fila, [{"ev": ev, "chave": "varrer", "em": "2020-01-01"}, "x", {"ev": {}, "chave": "y"}])
+        self.assertEqual((S.ligar_de_novo(), self.ha.events, S.read_json(self.fila)), (0, [], []))
+        S.write_json_atomic(self.fila, {"nada": 1})
+        self.assertEqual(S._ligar_fila(), [])
+        # sem o Usar equipamentos no ResolvIA, espera
+        S.write_json_atomic(self.fila, [{"ev": ev, "chave": "varrer", "em": S.now_iso()[:10]}])
+        self.resolvia(equipamentos=False, quando=2000)
+        self.assertEqual((S.ligar_de_novo(), self.ha.events), (1, []))
+
+    def test_1_226_1_o_comecar_do_zero_esquece_o_que_esperava(self):
+        self.resolvia()
+        self.ha.ao_evento = None
+        S.resolvia_nova({"item": self.it["id"], "lista": "todo.mercado", "tarefa": "Lavar o carro"})
+        self.assertEqual(len(self.falta()), 1)
+        S.r_erase(mock.Mock(read_body=lambda: {"confirm": True}), {})
+        self.assertEqual((self.falta(), S.ligar_de_novo()), ([], 0))
+
+    def test_1_226_1_o_laco_nao_para_com_um_erro(self):
+        voltas = []
+
+        def volta():
+            voltas.append(1)
+            if len(voltas) == 3:
+                raise KeyboardInterrupt
+            raise S.ApiError(502, "sem resposta")
+        with mock.patch.object(S.time, "sleep", lambda s: self.assertEqual(s, S.LIGAR_CADA)), mock.patch.object(S, "ligar_de_novo", volta), \
+                self.assertLogs(S.log, "INFO") as lg, self.assertRaises(KeyboardInterrupt):
+            S.ligar_loop()
+        self.assertEqual(len(lg.output), 2)
 
     def test_as_tarefas_abertas_do_item(self):
         iid = self.it["id"]
@@ -118,6 +216,8 @@ class TarefasNoResolvia(UnitBase):
         S.resolvia_nova({"item": self.it["id"], "lista": "todo.mercado", "tarefa": "Comprar pilhas", "prazo": "2026-11-20"})
         self.assertEqual(self.ha.todo_items["todo.mercado"], [{"summary": "Comprar pilhas", "uid": "u1", "status": "needs_action"}], "sem data no Home Assistant")
         self.assertEqual(self.ha.events[-1][1]["prazo"], "2026-11-20")
+        # 1.226.1: e volta do ResolvIA (o prazos_app): a ficha mostrava a tarefa sem a data
+        self.assertEqual([(t["tarefa"], t["prazo"]) for t in S.resolvia_tarefas(self.it["id"])], [("Comprar pilhas", "2026-11-20")])
         self.resolvia(quando=2000, prazos=False, listas=[{"id": "todo.mercado", "nome": "Mercado", "cor": "#FF5A4F", "prazo": False, "prazo_app": True}])
         self.assertEqual(S.resolvia_listas()[0]["prazo"], False, "Controlar prazos desligado lá")
 

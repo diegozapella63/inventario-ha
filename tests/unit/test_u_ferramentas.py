@@ -648,7 +648,7 @@ class Novas1101(Base):
         it = next(i for i in self.store.data["items"] if i["name"] == "Filtro de água")
         it["durAt"] = "2026-01-01T10:00:00-03:00"
         txt = self.chamar("comprei", {"id": it["id"]})
-        self.assertTrue(txt.startswith("Comprei anotado: Filtro de água dura 6 meses, até "), txt)
+        self.assertRegex(txt, r"^Comprei anotado: Filtro de água dura 6 meses, até \d\d/\d\d/\d{4}\.$")
         self.assertNotEqual(self.store.item(it["id"])["durAt"], "2026-01-01T10:00:00-03:00", "conta de hoje")
         self.assertIn("1 ano", self.chamar("comprei", {"id": it["id"], "duracao_dias": 365}))
         pilhas = next(i for i in self.store.data["items"] if i["name"] == "Pilhas")
@@ -808,7 +808,8 @@ class Novas1113(Base):
             feitas.append((body, user))
             if body["tarefa"] == "Falha":
                 raise S.ApiError(400, "Essa lista não aceita prazo.")
-            return {"ok": True, "tarefa": body["tarefa"], "lista": body["lista"], "nome_lista": "Casa", "ligada": body["tarefa"] != "Solta", "ja_existia": body["tarefa"] == "Velha"}
+            return {"ok": True, "tarefa": body["tarefa"], "lista": body["lista"], "nome_lista": "Casa", "ligada": not body["tarefa"].startswith("Solta"), "ja_existia": body["tarefa"] == "Velha",
+                    **({"prazo_depois": True} if body["tarefa"] == "Solta com prazo" else {})}
         with mock.patch.object(S, "resolvia_on", lambda: True), mock.patch.object(S, "resolvia_listas", lambda *a: listas), mock.patch.object(S, "resolvia_nova", nova), \
                 mock.patch.object(S, "resolvia_tarefas", lambda iid: [{"lista": "todo.casa", "nome_lista": "Casa", "tarefa": "Trocar o filtro", "prazo": "2026-11-20", "iguais": 2},
                                                                       {"lista": "todo.casa", "nome_lista": "Casa", "tarefa": "Limpar", "prazo": ""}]):
@@ -819,7 +820,10 @@ class Novas1113(Base):
             self.assertEqual(txt, f"Tarefa criada em Casa: Revisar, para 01/12/2026, ligada a {it['name']}.")
             self.assertEqual(feitas[-1][0], {"item": it["id"], "lista": "todo.casa", "tarefa": "Revisar", "prazo": "2026-12-01"})
             self.assertTrue(self.chamar("criar_tarefa_do_item", {"id": it["id"], "tarefa": "Velha", "lista": "todo.casa"}).startswith("A tarefa já existia em Casa: Velha, ligada"))
-            self.assertIn("não ficou ligada ao item", self.chamar("criar_tarefa_do_item", {"id": it["id"], "tarefa": "Solta", "lista": "Casa"}))
+            self.assertEqual(self.chamar("criar_tarefa_do_item", {"id": it["id"], "tarefa": "Solta", "lista": "Casa"}),
+                             f"Tarefa criada em Casa: Solta. O ResolvIA não respondeu: a ligação com {it['name']} vai depois.")
+            self.assertEqual(self.chamar("criar_tarefa_do_item", {"id": it["id"], "tarefa": "Solta com prazo", "lista": "Casa", "prazo": "2026-12-01"}),
+                             f"Tarefa criada em Casa: Solta com prazo, para 01/12/2026. O ResolvIA não respondeu: a ligação com {it['name']} e o prazo vão depois.")
             self.erro("criar_tarefa_do_item", {"id": it["id"], "tarefa": "x"}, "Diga a lista. As listas do ResolvIA: Casa, Lista de compras.")
             self.erro("criar_tarefa_do_item", {"id": it["id"], "tarefa": "x", "lista": "Jardim"}, "Lista não encontrada")
             self.erro("criar_tarefa_do_item", {"id": it["id"], "tarefa": "Falha", "lista": "Casa"}, "não aceita prazo")

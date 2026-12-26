@@ -258,7 +258,7 @@ class Ferramentas(Base):
         self.gerencia()
         self.erro("marcar_vendido", {"id": "nao-existe", "valor": 10}, "")
         r = self.chamar("marcar_vendido", {"id": self.it["id"], "valor": 650.5, "receber_no_gerencia": True})
-        self.assertIn(f"Vendido: {self.it['name']} por R$ 650,50, em 2026-11-04.", r)
+        self.assertIn(f"Vendido: {self.it['name']} por R$ 650,50, em 04/11/2026.", r)
         self.assertIn("O recebimento foi lançado no GerencIA.", r)
         v = json.loads(self.chamar("vendas"))
         self.assertEqual((v["total_vendidos"], v["soma_vendida"], v["vendidos"][0]["recebimento_no_gerencia"], v["gerencia_recebe"]), (1, 650.5, True, True))

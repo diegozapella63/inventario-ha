@@ -129,12 +129,32 @@ async def body(r, p):
     EconomiaFalso.estado = {"na_lista": True, "vezes": 1, "ultima": "2026-10-30", "compras": ["2026-10-30"], "reposicao": None}
     ctx, pg = await r.page(b, "cel", "light")
     cart = f'[data-act="linha-compra"][data-id="{creme["id"]}"]'
-    await r.open(pg, "#/consumiveis", cart)
+    # 1.226.1: alguém pôs na lista pelo EconomIA há pouco: o botão daqui diz Pôr, e o toque só marca (antes, tirava)
+    EconomiaFalso.estado = dict(EconomiaFalso.estado, na_lista=False)
+    r.api("GET", f"api/economia/compras?item={creme['id']}")
+    EconomiaFalso.estado = dict(EconomiaFalso.estado, na_lista=True)
+    await r.open(pg, "#/consumiveis", cart + '[aria-pressed="false"]')
+    n = len(EconomiaFalso.pedidos)
+    await pg.click(cart)
+    await pg.locator(".toast", has_text="Na lista de compras do EconomIA.").locator("button", has_text="Desfazer").wait_for(timeout=6000)
+    r.eq((await pg.get_attribute(cart, "aria-pressed"), [p["metodo"] for p in EconomiaFalso.pedidos[n:]]), ("true", ["GET"]), "1.226.1: já estava na lista: fica")
+    await ctx.close()
+    # com o EconomIA 1.153.6, o carrinho de cada um já chega certo
+    EconomiaFalso.de_uma_vez = True
+    ctx, pg = await r.page(b, "cel", "light")
+    await r.open(pg, "#/consumiveis", cart + '[aria-pressed="true"]')
     await pg.click(cart)
     await pg.locator(".toast", has_text="Creme de mãos saiu da lista de compras.").wait_for(timeout=6000)
     r.eq(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Creme de mãos", "acao": "tirar_lista"}, "1.169.0: na lista, o carrinho tira")
     estado = "(s) => { const b = document.querySelector(s); return [b.getAttribute('aria-pressed'), b.classList.contains('na-lista'), b.getAttribute('aria-label')]; }"
     r.eq(await pg.evaluate(estado, cart), ["false", False, "Pôr na lista de compras"], "1.169.0: fora da lista, o carrinho diz Pôr na lista")
+    # 1.226.1: o Desfazer pede o item como era (a quantidade, o setor e as listas)
+    await pg.locator(".toast button", has_text="Desfazer").click()
+    await pg.wait_for_selector(cart + '[aria-pressed="true"]', timeout=6000)
+    r.eq(EconomiaFalso.pedidos[-1]["corpo"], {"nome": "Creme de mãos", "acao": "lista", "desfazer": True}, "1.226.1: o Desfazer do carrinho")
+    await pg.wait_for_function("() => !document.querySelector('.toast')", timeout=12000)
+    await pg.click(cart)
+    await pg.locator(".toast", has_text="saiu da lista de compras.").wait_for(timeout=6000)
     # no celular, o carrinho fica na segunda linha (1.168.1), embaixo, e os avisos com o Desfazer (8 s) ficam por cima
     # dele; no GitHub, com a outra fonte, o clique (8 s também) perdia a corrida. Como a pessoa, espera o aviso sair.
     sem_aviso = "() => !document.querySelector('.toast')"

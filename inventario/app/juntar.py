@@ -45,6 +45,17 @@ def clean_joined(v) -> list:
     return out[-LEMBRA:]
 
 
+def clean_nomes(v, nome="", cabem: int = 5) -> list:
+    """1.226.1: os nomes que um consumível já teve (o oldNames), sem repetir nem o de hoje; ficam os últimos."""
+    hoje, por = " ".join(str(nome or "").split()), {}
+    for x in v if isinstance(v, list) else []:
+        n = " ".join(x.split())[:200] if isinstance(x, str) else ""
+        if n and not _igual(n, hoje):
+            por.pop(n.lower(), None)
+            por[n.lower()] = n
+    return list(por.values())[-cabem:]
+
+
 def soma_qtd(textos: list) -> str:
     """«2» e «1»: «3». Com um texto no meio («1 jogo»), um ao lado do outro; não cabendo, a do que fica."""
     ts = [re.sub(r"^~\s*", "", str(t or "1").strip()) or "1" for t in textos]
@@ -106,6 +117,9 @@ def junta(fica: dict, outros: list, cons: bool = False, soma: bool = True) -> tu
         novo["photoSrc"] = src
     lembra = [x for o in outros for x in [{"id": o["id"], "name": o.get("name") or "", "ean": list(dict.fromkeys(EAN.findall(str(o.get("details") or ""))))}, *(o.get("joined") or [])]]
     novo["joined"] = clean_joined([*(fica.get("joined") or []), *lembra])
+    nomes = clean_nomes([n for x in (fica, *outros) for n in x.get("oldNames") or []], novo.get("name")) if cons else []
+    if nomes:  # 1.226.1: e os nomes que os consumíveis já tiveram
+        novo["oldNames"] = nomes
     return novo, veio
 
 

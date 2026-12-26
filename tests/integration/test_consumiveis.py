@@ -110,18 +110,19 @@ class Consumiveis(ServerCase):
         # conta de outro dia: nada muda
         st, _, r = pede("desfazer", {"nome": "Sabonete de lavanda", "dura_ate": "2026-02-01"}, headers=self.chave())
         self.assertEqual((st, r["ok"], r["aviso"], it(a)), (200, False, "A duração não conta de hoje: ficou como estava.", antes))
-        # comprado hoje e desfeito: como antes, também com outra duração dita na compra
+        # comprado hoje e desfeito: como antes, também com outra duração dita na compra (1.226.1: a de antes volta junto)
         for dias in (None, 90):
             with self.subTest(dias=dias):
                 pede("comprado", {"nome": "Sabonete de lavanda", **({"dias": dias} if dias else {})}, headers=self.chave())
                 self.assertNotEqual(it(a)["durAt"], "2026-01-10")
                 st, _, r = pede("desfazer", {"nome": " sabonete de LAVANDA ", "dura_ate": "2026-02-09"}, headers=self.chave())
                 self.assertEqual((st, r["ok"], r["dura_ate"], r["versao"]), (200, True, "2026-02-09", self.app.get("api/health")[2]["version"]))
-                self.assertEqual((it(a)["durAt"], it(a)["dur"], it(a)["updatedBy"]), ("2026-01-10", 30, "EconomIA") if not dias else ("2025-11-11", 90, "EconomIA"))
+                self.assertEqual((it(a)["durAt"], it(a)["dur"], it(a)["updatedBy"]), ("2026-01-10", 30, "EconomIA"))
         # pelo nome de quem foi juntado com ele
         self.app.ok("POST", "api/items/juntar", {"fica": a, "ids": [a, b]})
         pede("comprado", {"nome": "Sabonete LIQ 250ml"}, headers=self.chave())
-        self.assertEqual(pede("desfazer", {"nome": "Sabonete LIQ 250ml", "dura_ate": "2026-03-01"}, headers=self.chave())[2]["dura_ate"], "2026-03-01")
+        self.assertEqual(pede("desfazer", {"nome": "Sabonete LIQ 250ml", "dura_ate": "2026-03-01"}, headers=self.chave())[2]["dura_ate"], "2026-02-09",
+                         "1.226.1: o que havia aqui, e não a data que o EconomIA leu antes")
         # 1.226.0: a validade e o lote da embalagem antiga saem na compra e voltam no desfazer; os da nova, já lidos, ficam
         emb = lambda: tuple(it(a).get(k) for k in ("validade", "lote"))  # noqa: E731
         self.app.ok("PUT", f"api/items/{a}", {"validade": "2026-03-20", "lote": "L20"})

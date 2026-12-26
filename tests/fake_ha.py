@@ -97,6 +97,7 @@ class FakeHA:
         self.todo_items = {}  # todo.x -> [{summary, uid, status, due?}] (todo.add_item e todo.get_items)
         self.events = []  # [(tipo, dados)] dos eventos disparados (POST /api/events/<tipo>)
         self.events_status = 200
+        self.ao_evento = None  # quem recebe cada evento, como um app aberto: f(tipo, dados)
         self.pipelines = json.loads(json.dumps(DEFAULT_PIPELINES))
         self.stt_text = "Sofá cinza, dois mil reais. Televisão de 50 polegadas, mil e quinhentos reais."
         self.stt_status = 200
@@ -242,6 +243,8 @@ class FakeHA:
                     if fake.events_status != 200:
                         return self._send(fake.events_status, {"message": "falhou"})
                     fake.events.append((path.rsplit("/", 1)[1], body))
+                    if fake.ao_evento:
+                        fake.ao_evento(*fake.events[-1])
                     return self._send(200, {"message": "Event fired."})
                 if path.startswith("/core/api/services/notify/"):
                     return self._send(fake.notify_status, [] if fake.notify_status == 200 else {"message": "falhou"})

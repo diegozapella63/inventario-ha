@@ -728,6 +728,15 @@ class PelaFoto(Base):
             F.chamar(S, "editar_item", {"id": por["Coisa"]["id"], "categoria": "Não existe"}, ANA, "CorrerIA")
         self.assertIn("Categoria não encontrada: Não existe. As categorias:", str(cm.exception))
 
+    def test_a_categoria_que_nao_existe_e_dita(self):
+        """1.226.1: o item ia para Outros sem dizer nada."""
+        cad = lambda *itens: F.chamar(S, "cadastrar_itens", {"comodo": "Escritório", "itens": list(itens)}, ANA, "Conversa")  # noqa: E731
+        self.assertIn(" A categoria Cozinhaa não existe: ficou em Outros.", cad({"nome": "Copo", "categoria": "Cozinhaa"}))
+        self.assertIn(" As categorias Cozinhaa, Salão não existem: ficaram em Outros.",
+                      cad({"nome": "Vaso", "categoria": "Cozinhaa"}, {"nome": "Jarra", "categoria": "Cozinhaa"}, {"nome": "Mesa", "categoria": "Salão"}))
+        for certo in ({"nome": "Quadro"}, {"nome": "Tapete", "categoria": "outros"}):
+            self.assertNotIn("Outros", cad(certo))
+
     def test_ler_arquivo_de_consumiveis_traz_so_eles(self):
         """1.94.0 (o dono, na etapa dos consumíveis de uma ronda, com a foto dos cremes: veio o gabinete, a cuba e uma toalha, pedindo
         valor): com consumiveis: true a leitura é a dos consumíveis, com a duração estimada e os que já existem; sem valor."""

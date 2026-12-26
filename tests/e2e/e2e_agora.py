@@ -273,7 +273,7 @@ async def body(r, p):
     ctx, pg = await r.page(b, "c390", "light")
     async with pg.expect_response("**/api/economia/na-lista") as resp:
         await r.open(pg, "#/", "#home-cons")
-    r.eq(await (await resp.value).json(), {"na_lista": []}, "sem o EconomIA, a resposta é nenhum")
+    r.eq(await (await resp.value).json(), {"na_lista": [], "na_lista_todos": False}, "sem o EconomIA, a resposta é nenhum")
     await pg.wait_for_timeout(300)
     r.eq([(await pg.evaluate(VER))["cons"], await pg.locator(".toast").count()], [["Filtro de água da geladeira", "Detergente neutro", "Pilhas do controle", "Sabão em pó"], 0],
          "o EconomIA fora do ar: todos na tela, sem aviso de erro")

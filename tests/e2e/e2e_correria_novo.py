@@ -144,6 +144,12 @@ async def body(r, p):
     await pg.wait_for_function("() => msgs.some((m) => m.novo === 'fechou')")
     r.eq([m for m in await msgs() if m["novo"] != "pronto"], [{"origem": origem, "novo": "fechou", "tipo": "odiado"}], "fechar o Odiar sem mudança: fechou")
 
+    # -- o Catalogar: 1.226.1: ele pergunta da IA antes de abrir, e a janela fechava sozinha
+    q = await abrir("catalog")
+    r.eq(([m["novo"] for m in await msgs()], (await q.text_content("dialog[open] .dlg-h h2")).strip()), (["pronto"], "Catalogar itens com IA"), "o Catalogar abre e fica")
+    await pg.evaluate("ordem({novo: 'fechar'})")
+    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'fechou')")
+
     # -- o cômodo, e os tipos que o app não tem ou que estão desligados
     q = await abrir("comodo")
     r.eq((await q.text_content("dialog[open] .dlg-h h2")).strip(), "Novo cômodo", "Novo cômodo")

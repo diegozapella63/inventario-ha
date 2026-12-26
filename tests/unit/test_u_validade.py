@@ -220,16 +220,65 @@ class ACompraNoEconomIA(Base):
     def test_o_que_nao_se_desfaz(self):
         it, com = self.velha(), self.velha("Leite", dur=30)
         self.chama(S.r_integracao_comprado, nome="Protetor")
-        S.EMBALAGENS[it["id"]] = (dia(-1), S.EMBALAGENS[it["id"]][1])
+        S.EMBALAGENS[it["id"]] = (dia(-1), *S.EMBALAGENS[it["id"]][1:])
         r = self.chama(S.r_integracao_desfazer, nome="Protetor", dura_ate="")
         self.assertEqual((r["ok"], self.como(it)), (False, {}), "a compra de ontem")
         self.chama(S.r_integracao_comprado, nome="Leite")
+        S.EMBALAGENS.clear()  # o app reiniciou entre a compra e o Desfazer
         self.assertFalse(self.chama(S.r_integracao_desfazer, nome="Leite", dura_ate="")["ok"], "o que tem duração volta só com a data de antes")
         r = self.chama(S.r_integracao_desfazer, nome="Leite", dura_ate=dia(3))
-        self.assertEqual((r["ok"], r["dura_ate"], self.item(com["id"])["lote"]), (True, dia(3), "P9"))
+        self.assertEqual((r["ok"], r["dura_ate"], self.item(com["id"]).get("lote")), (True, dia(3), None))
         for ruim in (None, "10/12/2026", 5):
             with self.assertRaises(S.ApiError):
                 self.chama(S.r_integracao_desfazer, nome="Leite", dura_ate=ruim)
+
+
+    def test_volta_ao_que_alguem_anotou_aqui_um_instante_antes(self):
+        """1.226.1: o Dura até que o EconomIA manda é o da última leitura dele; a compra da Ana, anotada aqui depois, sumia."""
+        it = self.velha(dur=40)
+        self.store.item(it["id"])["durAt"] = f"{dia(-60)}T08:00:00"
+        self.muda(it, _comprado=True, validade=dia(300), lote="N1")  # a Ana, no InventarIA
+        ana = self.como(it)
+        with mock.patch.object(S, "now_iso", lambda: f"{HOJE}T18:00:00-03:00"):
+            self.chama(S.r_integracao_comprado, nome="Protetor", dias=60)
+            self.assertEqual(self.item(it["id"])["dur"], 60)
+            r = self.chama(S.r_integracao_desfazer, nome="Protetor", dura_ate=dia(-20))
+        self.assertEqual((r["ok"], r["dura_ate"], self.como(it)), (True, dia(40), ana))
+
+    def test_a_segunda_compra_do_dia_desfeita_deixa_a_primeira(self):
+        it = self.novo("Leite", dur=30)
+        self.store.item(it["id"])["durAt"] = f"{dia(-29)}T08:00:00"
+        self.chama(S.r_integracao_comprado, nome="Leite")
+        self.chama(S.r_integracao_comprado, nome="Leite")
+        r = self.chama(S.r_integracao_desfazer, nome="Leite", dura_ate=dia(30))  # antes da segunda, já durava até lá
+        self.assertEqual((r["ok"], r["dura_ate"]), (True, dia(30)))
+
+    def test_a_duracao_mudada_aqui_depois_da_compra_fica(self):
+        it = self.novo("Leite", dur=30)
+        self.store.item(it["id"])["durAt"] = f"{dia(-29)}T08:00:00"
+        self.chama(S.r_integracao_comprado, nome="Leite")
+        self.muda(it, dur=45)
+        r = self.chama(S.r_integracao_desfazer, nome="Leite", dura_ate=dia(1))
+        self.assertEqual((r["ok"], r["dura_ate"], self.item(it["id"])["dur"]), (True, dia(1), 45), "volta só a data")
+
+    def test_a_compra_que_chega_depois(self):
+        """O EconomIA guarda a compra feita com o InventarIA fechado e a manda depois, com o dia dela."""
+        it = self.velha("Leite", dur=30)
+        self.store.item(it["id"]).update(durAt=f"{dia(-40)}T08:00:00")
+        antes = self.como(it)
+        r = self.chama(S.r_integracao_comprado, nome="Leite", em=dia(-2))
+        self.assertEqual((r["dura_ate"], self.item(it["id"])["durAt"], self.item(it["id"]).get("lote")), (dia(28), dia(-2), None))
+        self.assertEqual(self.chama(S.r_integracao_comprado, nome="Leite", dias=10, em=dia(-2))["dura_ate"], dia(8), "o Dura quanto tempo? dela")
+        self.assertEqual(self.chama(S.r_integracao_desfazer, nome="Leite", dura_ate=dia(-10))["aviso"], "A duração não conta de hoje: ficou como estava.")
+        r = self.chama(S.r_integracao_desfazer, nome="Leite", dura_ate=dia(-10), em=dia(-2))
+        self.assertEqual((r["ok"], self.como(it)), (True, antes))
+        self.assertEqual(self.chama(S.r_integracao_desfazer, nome="Leite", dura_ate=dia(-10), em=dia(-2))["aviso"], "A duração não conta desse dia: ficou como estava.")
+        self.muda(it, _comprado=True)  # comprado hoje, aqui
+        hoje = self.como(it)
+        self.assertEqual((self.chama(S.r_integracao_comprado, nome="Leite", dias=5, em=dia(-2))["dura_ate"], self.como(it)), (dia(30), hoje), "a de hoje vale mais")
+        for em in (HOJE, dia(3), "logo", None):
+            self.store.item(it["id"])["durAt"] = f"{dia(-40)}T08:00:00"
+            self.assertEqual(self.chama(S.r_integracao_comprado, nome="Leite", em=em)["dura_ate"], dia(30), "sem um dia de antes, conta de hoje")
 
 
 class OndeAparece(Base):
