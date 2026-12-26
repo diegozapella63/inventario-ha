@@ -138,6 +138,15 @@ async def body(r, p):
     await pg.click(cart)
     await pg.locator(".toast", has_text="Na lista de compras do EconomIA.").locator("button", has_text="Desfazer").wait_for(timeout=6000)
     r.eq((await pg.get_attribute(cart, "aria-pressed"), [p["metodo"] for p in EconomiaFalso.pedidos[n:]]), ("true", ["GET"]), "1.226.1: já estava na lista: fica")
+    # 1.226.2: e o contrário: o botão diz Tirar, e alguém já comprou ou tirou pelo EconomIA: o toque só desmarca (antes, punha de volta)
+    EconomiaFalso.estado = dict(EconomiaFalso.estado, na_lista=False)
+    await pg.wait_for_function("() => !document.querySelector('.toast')", timeout=12000)
+    n = len(EconomiaFalso.pedidos)
+    await pg.click(cart)
+    await pg.locator(".toast", has_text="Creme de mãos já não estava na lista de compras.").wait_for(timeout=6000)
+    r.eq((await pg.get_attribute(cart, "aria-pressed"), [p["metodo"] for p in EconomiaFalso.pedidos[n:]]), ("false", ["GET"]), "1.226.2: já não estava na lista: sai do botão")
+    EconomiaFalso.estado = dict(EconomiaFalso.estado, na_lista=True)
+    r.api("GET", f"api/economia/compras?item={creme['id']}")
     await ctx.close()
     # com o EconomIA 1.153.6, o carrinho de cada um já chega certo
     EconomiaFalso.de_uma_vez = True

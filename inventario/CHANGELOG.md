@@ -1,5 +1,17 @@
 # Mudanças
 
+## 1.226.2
+
+- **Desfazer a compra no EconomIA**: a validade e o lote da embalagem antiga voltam também quando o InventarIA foi fechado depois da compra.
+- **Tarefas no ResolvIA**: o que alguém muda por lá depois, como o prazo, o cômodo ou os itens da tarefa, fica como está. Antes, com o ResolvIA fechado na hora de criar a tarefa, este app mandava a ligação de novo por cima, e insistia sem parar quando o ResolvIA não aceitava.
+- **Tarefa com 10 itens**: é o limite do ResolvIA, e o app avisa ao tentar pôr mais um.
+- **Tarefas na ficha**: aparecem também depois de uma lista apagada no Home Assistant. Antes, a ficha dizia que o ResolvIA não respondeu.
+- **Carrinho dos consumíveis**: se alguém já comprou ou tirou o item da lista pelo EconomIA, o toque só desmarca. Antes, punha o item de volta.
+- **Nome corrigido no mesmo dia**: um erro de digitação não fica guardado como um nome antigo do consumível.
+- **Nota fiscal em dois celulares**: a mesma nota aberta nos dois entra uma vez só, com o gasto.
+- **Catalogar itens com IA** pelo CorrerIA: com a IA fora do ar, a janela diz o motivo. Antes, fechava sozinha.
+- **CorrerIA**: o quadro **Garantias** mostra as que vencem mesmo com mais de 40 consumíveis acabando.
+
 ## 1.226.1
 
 - **Compra no EconomIA com o InventarIA fechado**: ela chega quando o app volta e conta do dia em que foi feita. Precisa do EconomIA 1.153.6.

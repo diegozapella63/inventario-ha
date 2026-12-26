@@ -7503,13 +7503,14 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
   async function needAi() {
     const st = await aiStatus();
     if (st.ready) return true;
-    if (st.reason === "error" || st.reason === "gone") { toast(aiReasonText(st), { error: true }); return false; } // a IA está configurada, o Home Assistant (ou o CorrerIA) só não deixou
+    const fora = st.reason === "error" || st.reason === "gone"; // a IA está configurada, o Home Assistant (ou o CorrerIA) só não deixou
+    if (fora && !JANELA) { toast(aiReasonText(st), { error: true }); return false; } // 1.226.2: na janela do CorrerIA, o aviso fechava junto com ela
     const entry = openDialog({
       cls: "modal narrow", label: "Leitura por IA",
       html: `<div class="dlg"><div class="dlg-h"><h2>${dlgT("scan", `Leitura por IA`)}</h2><button class="btn ghost icon" data-x tabindex="-1" aria-label="Fechar">${ic("close")}</button></div>
         <div class="dlg-b"><p style="margin-top:0"><span class="status ${st.reason === "no_vision" ? "warn" : "bad"}"><i></i>${esc(aiReasonText(st))}</span></p>
-        <p>Configure no Home Assistant:</p>${AI_STEPS}</div>
-        <div class="dlg-f"><a class="btn" href="#/config/integracoes" data-x>${ic("gear")}Abrir Integrações</a><button class="btn primary" data-x>${ic("check")}Entendi</button></div></div>`,
+        ${fora ? "" : `<p>Configure no Home Assistant:</p>${AI_STEPS}`}</div>
+        <div class="dlg-f">${JANELA ? "" : `<a class="btn" href="#/config/integracoes" data-x>${ic("gear")}Abrir Integrações</a>`}<button class="btn primary" data-x>${ic("check")}Entendi</button></div></div>`,
     });
     entry.dlg.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) requestClose(entry, { force: true }); });
     return false;
@@ -8720,6 +8721,8 @@ const kpiCard = (icone, nome, valor, sub = "", cls = "", roda = "") => `<div cla
       const c = r.compras || {};
       // 1.226.1: o botão dizia Pôr e alguém já tinha posto: fica na lista (antes, o toque tirava)
       if (c.na_lista && !NA_LISTA.has(it.id)) { ficou(c); naLista(); return; }
+      // 1.226.2: e o contrário: o botão dizia Tirar, e já tinham comprado ou tirado lá (o toque punha de volta)
+      if (!c.na_lista && NA_LISTA.has(it.id)) { ficou(c); toast(`${it.name} já não estava na lista de compras.`); return; }
       Object.assign(COMPRAS, { id: it.id, nome: it.name, st: { c } });
       // 1.169.0: já na lista, o mesmo botão tira. 1.226.1: o Desfazer devolve como era (a quantidade, o setor e as listas)
       if (c.na_lista) {
@@ -12582,6 +12585,7 @@ ${room.kind === "bens" && it.fipe ? `<dt>Tabela FIPE</dt><dd data-slot="fipe">${
           data: (st.nota && st.nota.data) || "",
           modelo: (st.nota && st.nota.modelo) || st.modelo || "",
           chave: (st.nota && st.nota.chave) || st.chave || "",
+          ja: ((st.nota && st.nota.lancado_inventario) || {}).em || 0,
           room: st.room,
           itens: sel.map((i, k) => ({ nome: i.nome.trim(), nome_original: i.nome_original, qtd: i.qtd, un: i.un, valor: i.valor, destino: i.destino, ean: i.ean, cat: i.cat,
             ...(i.destino === "consumivel" && i.dur ? { dur: i.dur } : {}), ...(renova[k] ? { renovar: renova[k].id } : fotos[k] ? { foto: fotos[k] } : {}) })),

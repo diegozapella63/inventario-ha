@@ -110,6 +110,7 @@ CHROME_CORRERIA_ARQ = os.environ.get("INV_CHROME_CORRERIA") or os.path.join(os.p
 EAN_CACHE_FILE = os.path.join(DATA_DIR, "ean_cache.json")
 NFCE_CACHE_FILE = os.path.join(DATA_DIR, "nfce_cache.json")
 _NFCE_CACHE_LOCK = threading.Lock()
+_NFCE_SALVANDO = threading.Lock()  # 1.226.2: uma nota de cada vez (r_nfce_salvar)
 MEDIA_ROOT = os.environ.get("INV_MEDIA", "/media")
 PORT = int(os.environ.get("INV_PORT", "8099"))
 ALLOWED_IPS = {ip.strip() for ip in os.environ.get("INV_ALLOW", "172.30.32.2").split(",") if ip.strip()}
@@ -241,6 +242,14 @@ def nao_gravou(e) -> NaoGravou:
 
 def now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def com_menos_de_um_dia(quando) -> bool:
+    """A data (como o now_iso grava) é de menos de 24 horas atrás. Sem ela, ou sem o fuso, não."""
+    try:
+        return datetime.fromisoformat(now_iso()) - datetime.fromisoformat(quando) < timedelta(days=1)
+    except (TypeError, ValueError):
+        return False
 
 
 def history_order(name: str):
@@ -922,6 +931,7 @@ class Store:
     def __init__(self):
         self.lock = threading.RLock()
         self.data: dict = {}
+        self.nome_desde: dict[str, str] = {}  # 1.226.2: {id do consumível: quando ele ganhou o nome de agora}, desde que o app abriu
         self.settings: dict = {}
         self.last_snapshot = 0.0
         self.snap_rev = None  # o rev do que a última cópia guardou
@@ -1493,7 +1503,10 @@ class Store:
                 new["details"] = text(body["details"], 4000, "detalhes")
             cons = self.is_cons(new["room"])
             if cons and fold(new["name"]) != fold(it.get("name") or ""):  # 1.226.1: o EconomIA conhece o consumível pelo nome
-                new["oldNames"] = juntar.clean_nomes([*(it.get("oldNames") or []), it.get("name")], new["name"])
+                # 1.226.2: o nome que não durou um dia era um engano, já corrigido: o produto dele é outro
+                sai = [] if com_menos_de_um_dia(self.nome_desde.get(iid) or it.get("createdAt")) else [it.get("name")]
+                new["oldNames"] = juntar.clean_nomes([*(it.get("oldNames") or []), *sai], new["name"])
+                self.nome_desde[iid] = now_iso()
             if "cat" in body:
                 new["cat"] = body["cat"] if body["cat"] in self.cat_map() else "outros"
             if cons:  # 1.82.0: a categoria dos consumíveis e a duração; a quantidade e o valor não mudam por aqui
@@ -3587,6 +3600,7 @@ LIGAR_ARQ = os.path.join(DATA_DIR, "resolvia-ligar.json")
 LIGAR_ESPERA = 4  # ao criar uma tarefa, quanto esperar o ResolvIA confirmar, em segundos
 LIGAR_CADA, LIGAR_VEZES = 15, 5  # de quantos em quantos segundos mandar de novo, e quantas vezes enquanto o arquivo dele não muda
 LIGAR_DIAS = 30
+LIGAR_ITENS = 10  # quantos itens o ResolvIA guarda numa tarefa (o MAX_LINKS de lá)
 _LIGAR_TRAVA = threading.Lock()
 
 
@@ -3596,7 +3610,7 @@ def _ids_da_tarefa(v) -> list:
 
 
 def _ligar_fila() -> list:
-    """O que falta o ResolvIA confirmar: [{ev, chave, em, arq, vezes}]."""
+    """O que falta o ResolvIA confirmar: [{ev, chave, em, tinha, arq, vezes, recusas}]."""
     fila = read_json_ok(LIGAR_ARQ, [])
     return [x for x in fila if isinstance(x, dict) and isinstance(x.get("ev"), dict) and x["ev"].get("entity_id") and x.get("chave")] if isinstance(fila, list) else []
 
@@ -3609,9 +3623,24 @@ def _do_resolvia(eid: str, chave: str) -> tuple[list, str]:
     return _ids_da_tarefa(um(links)), anexo_dia(um(prazos))
 
 
+def _falta(x: dict) -> dict:
+    """O que ainda vai ao ResolvIA de uma ligação da fila: o evento sem o que ele já tem e, 1.226.2, sem o que alguém mudou lá depois
+    (nem o de antes, o tinha, nem o daqui): a volta seguinte punha o daqui de novo por cima. {} quando não falta nada."""
+    ev, info = x["ev"], resolvia_info() or {}
+    if not isinstance(info.get("equipamentos"), dict):  # fechado, ou abrindo agora: nada a conferir
+        return ev
+    itens, prazo = _do_resolvia(ev["entity_id"], x["chave"])
+    tinha = x["tinha"] if isinstance(x.get("tinha"), dict) else {"itens": [itens], "prazo": [prazo]}  # sem ele: da 1.226.1
+    sai = set()
+    if set(itens) == set(_ids_da_tarefa(ev.get("equipamento"))) or set(itens) not in [set(_ids_da_tarefa(v)) for v in tinha.get("itens") or []]:
+        sai |= {"equipamento", "comodo"}
+    if not ev.get("prazo") or prazo == ev["prazo"] or prazo not in (tinha.get("prazo") or []) or info.get("prazos") is False:
+        sai.add("prazo")
+    return {} if {"equipamento", "prazo"} <= sai else {k: v for k, v in ev.items() if k not in sai}
+
+
 def _ligou(x: dict) -> bool:
-    ids, prazo = _do_resolvia(x["ev"]["entity_id"], x["chave"])
-    return set(ids) == set(_ids_da_tarefa(x["ev"].get("equipamento"))) and x["ev"].get("prazo") in (None, prazo)
+    return not _falta(x)
 
 
 def _links() -> dict:
@@ -3620,7 +3649,8 @@ def _links() -> dict:
     out = {eid: {k: _ids_da_tarefa(v) for k, v in m.items()} for eid, m in (links.items() if isinstance(links, dict) else [])
            if str(eid).startswith("todo.") and isinstance(m, dict)}
     for x in _ligar_fila():
-        out.setdefault(x["ev"]["entity_id"], {})[x["chave"]] = _ids_da_tarefa(x["ev"].get("equipamento"))
+        if "equipamento" in _falta(x):
+            out.setdefault(x["ev"]["entity_id"], {})[x["chave"]] = _ids_da_tarefa(x["ev"]["equipamento"])
     return out
 
 
@@ -3629,9 +3659,10 @@ def _ligados(eid: str, chave: str) -> list:
     return _links().get(eid, {}).get(chave, [])
 
 
-def _ligar(eventos: list, espera: float = 0) -> bool:
+def _ligar(eventos: list, espera: float = 0, nova: bool = False) -> bool:
     """Manda ao ResolvIA os itens de cada tarefa, [(lista, a taskKey, o evento)], e guarda até ele confirmar. espera: quantos
-    segundos esperar por isso. True: confirmou todas."""
+    segundos esperar por isso. nova: a tarefa acabou de nascer, e nada da de mesmo nome que esperava vale para ela (1.226.2: ela
+    herdava o prazo). True: confirmou todas."""
     if not eventos:
         return True
     meus = []
@@ -3639,7 +3670,13 @@ def _ligar(eventos: list, espera: float = 0) -> bool:
         fila = _ligar_fila()
         for eid, chave, ev in eventos:
             antes = next((x for x in fila if (x["ev"]["entity_id"], x["chave"]) == (eid, chave)), {"ev": {}})
-            meus.append({"ev": {**antes["ev"], **ev}, "chave": chave, "em": now_iso()[:10], "arq": None, "vezes": 0})
+            itens, prazo = _do_resolvia(eid, chave)
+            era = antes.get("tinha") if isinstance(antes.get("tinha"), dict) else {}
+            # o que ele pode ter agora sem ninguém ter mexido lá: o de antes, o que já foi mandado e, numa tarefa nova, nada
+            mandado = antes["ev"].get("equipamento")
+            tinha = {"itens": [*(era.get("itens") or []), *([_ids_da_tarefa(mandado)] if mandado else []), itens, *([[]] if nova else [])][-6:],
+                     "prazo": [*(era.get("prazo") or []), antes["ev"].get("prazo") or prazo, prazo, *([""] if nova else [])][-6:]}
+            meus.append({"ev": ev if nova else {**antes["ev"], **ev}, "chave": chave, "em": now_iso()[:10], "tinha": tinha, "arq": None, "vezes": 0})
             fila = [x for x in fila if x is not antes]
         write_json_atomic(LIGAR_ARQ, fila + meus)
     try:
@@ -3667,25 +3704,55 @@ def _ligar_tira() -> int:
     return len(fica)
 
 
+def _sem_a_lista(eid: str) -> bool:
+    """A lista foi apagada no Home Assistant? Uma indisponível ainda existe."""
+    try:
+        ha_request("GET", f"/states/{eid}")
+    except ApiError as e:
+        return str(e.tecnico or "").startswith("404")
+    return False
+
+
+def _na_fila(x: dict, novo: dict | None) -> None:
+    """Troca uma ligação da fila; sem a nova, ela sai."""
+    with _LIGAR_TRAVA:
+        write_json_atomic(LIGAR_ARQ, [z for z in (novo if y == x else y for y in _ligar_fila()) if z])
+
+
 def ligar_de_novo() -> int:
     """Uma volta do ligar_loop: o que falta vai de novo quando o arquivo do ResolvIA muda (ele voltou), até LIGAR_VEZES vezes. O
-    prazo de uma tarefa que não está mais aberta não vai. Devolve quantas faltam."""
+    prazo de uma tarefa que não está mais aberta não vai. Devolve quantas faltam. 1.226.2: a ligação que ele não aceita (o arquivo
+    dele mudou LIGAR_VEZES vezes depois do envio, sem ela) sai, em vez de ir a cada volta por 30 dias; e uma lista que não responde
+    só segura as ligações dela (as de uma lista apagada saem)."""
     if not _ligar_fila() or not _ligar_tira() or not resolvia_on():
         return len(_ligar_fila())
     arq, abertas = _rv["mtime"], {}
     for x in _ligar_fila():
-        vezes = x.get("vezes") or 0 if x.get("arq") == arq else 0
+        eid, vezes, recusas = x["ev"]["entity_id"], x.get("vezes") or 0, x.get("recusas") or 0
+        if x.get("arq") != arq:
+            recusas, vezes = recusas + (x.get("arq") is not None), 0
+        if recusas >= LIGAR_VEZES:
+            log.info("ResolvIA: a ligação com os itens não foi aceita: %s", eid)
+            _na_fila(x, None)
+            continue
         if vezes >= LIGAR_VEZES:
             continue
-        eid, ev = x["ev"]["entity_id"], dict(x["ev"])
-        if ev.get("prazo"):
+        ev, vai = dict(x["ev"]), _falta(x)
+        if vai.get("prazo"):
             if eid not in abertas:
-                abertas[eid] = {task_key(t.get("summary")) for t in _abertas(eid)}
+                try:
+                    abertas[eid] = {task_key(t.get("summary")) for t in _abertas(eid)}
+                except ApiError:
+                    abertas[eid] = "apagada" if _sem_a_lista(eid) else None
+            if not isinstance(abertas[eid], set):
+                if abertas[eid]:
+                    _na_fila(x, None)
+                continue
             if x["chave"] not in abertas[eid]:
-                ev.pop("prazo")
-        ha_request("POST", "/events/resolvia_comodo", ev)
-        with _LIGAR_TRAVA:
-            write_json_atomic(LIGAR_ARQ, [{**y, "ev": ev, "arq": arq, "vezes": vezes + 1} if y == x else y for y in _ligar_fila()])
+                ev.pop("prazo"), vai.pop("prazo")
+        if vai.keys() & {"equipamento", "prazo"}:
+            ha_request("POST", "/events/resolvia_comodo", vai)
+        _na_fila(x, {**x, "ev": ev, "arq": arq, "vezes": vezes + 1, "recusas": recusas})
     return _ligar_tira()
 
 
@@ -3706,7 +3773,7 @@ def resolvia_tarefas(item_id: str) -> list:
     links = _links()
     ids = {item_id, *(j["id"] for j in juntar.clean_joined((STORE.item(item_id) or {}).get("joined")))}  # 1.224.0: e os de quem o Juntar pôs nele
     nomes, out, espelho = None, [], None
-    vai = {(x["ev"]["entity_id"], x["chave"]): x["ev"].get("prazo") or "" for x in _ligar_fila()}
+    vai = {(x["ev"]["entity_id"], x["chave"]): _falta(x).get("prazo") or "" for x in _ligar_fila()}
     for eid, mapa in links.items():
         chaves = {k for k in mapa if ids.intersection(mapa[k])}
         if not chaves:
@@ -3714,7 +3781,13 @@ def resolvia_tarefas(item_id: str) -> list:
         if nomes is None:  # os nomes do ResolvIA; uma lista desmarcada lá, o do Home Assistant
             nomes = {**{x["id"]: x["nome"] for x in listas_do_ha()}, **{x["id"]: x["nome"] for x in resolvia_listas([])}}
         vistas = {}
-        for t in _abertas(eid):
+        try:
+            tarefas = _abertas(eid)
+        except ApiError:
+            if _sem_a_lista(eid):  # 1.226.2: a ficha inteira dava erro com uma lista apagada
+                continue
+            raise
+        for t in tarefas:
             k = task_key(t.get("summary"))
             if k not in chaves:
                 continue
@@ -3769,6 +3842,8 @@ def resolvia_nova(body: dict, user=None) -> dict:
     if existe:
         tarefa = str(existe.get("summary") or tarefa)
         antes = _ligados(lista["id"], chave)
+        if it["id"] not in antes and len(antes) >= LIGAR_ITENS:
+            raise ApiError(409, f"Essa tarefa já tem {LIGAR_ITENS} itens, o limite do ResolvIA. Dê outro nome à tarefa nova.")
         equips = antes + ([] if it["id"] in antes else [it["id"]])
     else:
         no_ha = prazo and not lista.get("app")
@@ -3781,7 +3856,7 @@ def resolvia_nova(body: dict, user=None) -> dict:
     comodos = list(dict.fromkeys(sala[e] for e in equips if sala.get(e)))
     if comodos:
         ev["comodo"] = comodos if len(comodos) > 1 else comodos[0]
-    ligada = _ligar([(lista["id"], chave, ev)], LIGAR_ESPERA)  # sem a confirmação, a tarefa já está na lista e a ligação vai depois
+    ligada = _ligar([(lista["id"], chave, ev)], LIGAR_ESPERA, not existe)  # sem a confirmação, a tarefa já está na lista e a ligação vai depois
     log.info("tarefa no ResolvIA: %s em %s (%s)%s%s", tarefa, lista["id"], it["id"], " (já existia)" if existe else "", f" por {user}" if user else "")
     return {"ok": True, "tarefa": tarefa, "lista": lista["id"], "nome_lista": lista["nome"], "ligada": ligada, "ja_existia": bool(existe),
             **({"prazo_depois": True} if ev.get("prazo") and not ligada else {})}
@@ -12109,7 +12184,8 @@ def r_erase(h, query):
         STORE.data.pop("lentNames", None)  # 1.224.0
         STORE.save(novo=True)
         STORE.apagados.zerar()
-        EMBALAGENS.clear()
+        with _COMPRAS_ECO_TRAVA:
+            write_json_atomic(COMPRAS_ECO_ARQ, {})
         with _LIGAR_TRAVA:  # 1.226.1: a ligação que esperava o ResolvIA era com um item que não existe mais
             write_json_atomic(LIGAR_ARQ, [])
         anexos_soltos(None, uso)  # 1.224.0: contam 30 dias de hoje: a versão de antes pode voltar
@@ -12716,10 +12792,28 @@ def _consumivel_pelo_nome(nome) -> dict:
 
 
 # 1.226.0: como o consumível era antes da compra vinda do EconomIA, para o desfazer dela (1.226.1: inteiro, também com a duração e o
-# dia de onde ela conta: a compra que alguém anotou aqui logo antes sumia): {id: (o dia da compra, o de antes, a duração e o durAt que
-# ela gravou)}. Só na memória, como o Desfazer do Juntar.
-EMBALAGENS: dict[str, tuple] = {}
+# dia de onde ela conta: a compra que alguém anotou aqui logo antes sumia): {id: {dia: o da compra, antes: o que ele era, dela: a duração
+# e o durAt que ela gravou}}. 1.226.2: no disco, por COMPRAS_ECO_DIAS dias: o Desfazer que esperava este app abrir chegava depois de ele
+# reiniciar, e a validade e o lote da embalagem antiga não voltavam.
+COMPRAS_ECO_ARQ, COMPRAS_ECO_DIAS = os.path.join(DATA_DIR, "compras-do-economia.json"), 7
+_COMPRAS_ECO_TRAVA = threading.Lock()
 DA_COMPRA = ("dur", "durAt", "validade", "lote", "valAt")
+
+
+def _compras_do_economia() -> dict:
+    d, corte = read_json_ok(COMPRAS_ECO_ARQ, {}), (news_today() - timedelta(days=COMPRAS_ECO_DIAS)).isoformat()
+    return {k: v for k, v in (d if isinstance(d, dict) else {}).items() if isinstance(v, dict) and str(v.get("dia") or "") >= corte
+            and isinstance(v.get("antes"), dict) and isinstance(v.get("dela"), list)}
+
+
+def _guarda_compra(iid: str, compra: dict | None = None) -> None:
+    """A última compra do EconomIA neste consumível; sem ela, já desfeita."""
+    with _COMPRAS_ECO_TRAVA:
+        d = {k: v for k, v in _compras_do_economia().items() if k != iid}
+        try:
+            write_json_atomic(COMPRAS_ECO_ARQ, {**d, iid: compra} if compra else d)
+        except OSError as e:
+            log.info("A compra do EconomIA não ficou guardada para o Desfazer: %s", e)
 
 
 def _dia_do_aviso(body) -> str:
@@ -12746,11 +12840,11 @@ def r_integracao_comprado(h, query):
     novo = it
     if not (em and clean_dur(it.get("dur")) and str(it.get("durAt") or "")[:10] > em):
         antes, dia = {k: it.get(k) or "" for k in DA_COMPRA}, em or now_iso()[:10]
-        ja = EMBALAGENS.get(it["id"])
-        if ja and ja[0] == dia and ja[2] == (antes["dur"], antes["durAt"]):  # a mesma compra: o EconomIA avisa de novo com a duração escolhida
-            antes = ja[1]
+        ja = _compras_do_economia().get(it["id"])
+        if ja and ja["dia"] == dia and ja["dela"] == [antes["dur"], antes["durAt"]]:  # a mesma compra: o EconomIA avisa de novo com a duração escolhida
+            antes = ja["antes"]
         novo = STORE.update_item(it["id"], mud, "EconomIA")
-        EMBALAGENS[novo["id"]] = (dia, antes, (novo.get("dur") or "", novo.get("durAt") or ""))
+        _guarda_compra(novo["id"], {"dia": dia, "antes": antes, "dela": [novo.get("dur") or "", novo.get("durAt") or ""]})
     h.send_json({"versao": VERSION, "id": novo["id"], "nome": novo.get("name"), "duracao_dias": clean_dur(novo.get("dur")), "duracao": dur_text(novo.get("dur")), "dura_ate": dur_until(novo)})
 
 
@@ -12758,22 +12852,24 @@ def r_integracao_desfazer(h, query):
     """1.225.0: a compra de hoje desfeita no EconomIA (1.153.0: o item reaberto na lista do Home Assistant): {nome, dura_ate}, o
     Dura até de antes. Só o que conta de hoje volta; senão, nada muda e o aviso diz por quê. Devolve {ok, dura_ate ou aviso}.
     1.226.0: a validade e o lote da embalagem antiga voltam junto. dura_ate vazio: o consumível não tinha duração.
-    1.226.1: quando a compra foi a última mudança, tudo volta como era um instante antes dela; em, o dia dela, se o aviso chegou depois."""
+    1.226.1: quando a compra foi a última mudança, tudo volta como era um instante antes dela; em, o dia dela, se o aviso chegou depois.
+    1.226.2: se_chegou, o EconomIA não sabe se a compra chegou aqui: sem ela, nada muda (a que alguém anotou aqui fica)."""
     body = h.read_body() or {}
     ate, dia = body.get("dura_ate"), _dia_do_aviso(body) or now_iso()[:10]
     if ate != "" and not dur_desde(1, ate):
         raise ApiError(400, "dura_ate é uma data, como 2026-12-25.")
     with STORE.lock:
         it = _consumivel_pelo_nome(body.get("nome"))
-        quando, era, dela = EMBALAGENS.get(it["id"], ("", {}, None))
-        volta = dict(era) if quando == dia and dela == (it.get("dur") or "", it.get("durAt") or "") else {}
+        compra = _compras_do_economia().get(it["id"]) or {}
+        era = {k: compra["antes"].get(k) or "" for k in DA_COMPRA} if compra.get("dia") == dia else {}
+        volta = dict(era) if era and compra["dela"] == [it.get("dur") or "", it.get("durAt") or ""] else {}
         if volta and ate == dur_until(it) != dur_until(volta):  # outra compra do mesmo dia, que fica
             volta = {k: it.get(k) or "" for k in DA_COMPRA}
-        if not volta and dur_desde(it.get("dur"), ate) and str(it.get("durAt") or "")[:10] == dia:  # mudou depois da compra: só a data
-            volta = {**(era if quando == dia else {}), "dur": it["dur"], "durAt": dur_desde(it["dur"], ate)}
+        if not volta and (era or body.get("se_chegou") is not True) and dur_desde(it.get("dur"), ate) and str(it.get("durAt") or "")[:10] == dia:  # mudou depois da compra: só a data
+            volta = {**era, "dur": it["dur"], "durAt": dur_desde(it["dur"], ate)}
         de_hoje = bool(volta)
         if de_hoje:
-            EMBALAGENS.pop(it["id"], None)
+            _guarda_compra(it["id"])
             if it.get("validade") or it.get("lote"):  # a da embalagem nova, já lida, fica
                 volta = {k: v for k, v in volta.items() if k in ("dur", "durAt")}
             it, = STORE.update_items([{"id": it["id"], **volta}], "EconomIA")
@@ -13414,16 +13510,22 @@ def r_nfce_salvar(h, query):
     if not bodies and not renovar:
         raise ApiError(400, "Nenhum item válido para adicionar.")
     tirei, criados, renovados = tirar_ids(bodies), [], {}
-    with STORE.lock:
-        for i in range(0, len(bodies), 60):
-            criados.extend(STORE.create_items(bodies[i:i + 60], h.user()))
-        for iid, dur in renovar:
-            if STORE.item(iid):
-                renovados[iid] = STORE.update_item(iid, {"_comprado": True, "_compra": data_n[:10], **({"dur": dur} if dur else {})}, h.user())
-        rev = STORE.data["rev"]
-        rooms = list(STORE.data["rooms"])
     chave_n = re.sub(r"\D", "", str(body.get("chave") or ""))
-    _nfce_cache_marcar_inventario(chave_n, n_cons, n_itens, [r.get("nome_original") for r in itens_in[:120] if isinstance(r, dict)])
+    linhas = [str(r.get("nome_original"))[:160] for r in itens_in[:120] if isinstance(r, dict) and r.get("nome_original")]
+    with _NFCE_SALVANDO:
+        # 1.226.2: a mesma nota aberta em dois celulares entrava duas vezes, com o gasto. ja: quando ela tinha entrado, na tela de quem salva
+        foi = (_nfce_cache_ler(chave_n) or {}).get("lancado_inventario") or {}
+        if isinstance(body.get("ja"), int) and foi.get("em", 0) > body["ja"] and set(foi.get("linhas") or []) & set(linhas):
+            raise ApiError(409, "Esta nota já entrou por outro aparelho. Abra a nota de novo para ver o que falta.")
+        with STORE.lock:
+            for i in range(0, len(bodies), 60):
+                criados.extend(STORE.create_items(bodies[i:i + 60], h.user()))
+            for iid, dur in renovar:
+                if STORE.item(iid):
+                    renovados[iid] = STORE.update_item(iid, {"_comprado": True, "_compra": data_n[:10], **({"dur": dur} if dur else {})}, h.user())
+            rev = STORE.data["rev"]
+            rooms = list(STORE.data["rooms"])
+        _nfce_cache_marcar_inventario(chave_n, n_cons, n_itens, linhas)
 
     ger = body.get("gerencia")
     extra = _nfce_lancar_gasto(ger, emitente, data_n, str(body.get("modelo") or ""), chave_n) if isinstance(ger, dict) and ger.get("ativo") else {}

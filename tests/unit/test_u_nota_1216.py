@@ -288,6 +288,30 @@ class RenovarEmVezDeRepetir(Base):
         r = self.salvar({"nome": "Café", "destino": "consumivel", "renovar": cafe["id"]})
         self.assertEqual((r["ok"], r["renovados"], r["items"], r["consumiveis"]), (True, 1, [], 0))
 
+    def test_a_mesma_nota_em_dois_celulares(self):
+        """1.226.2: as duas telas abertas antes de alguém salvar: a segunda punha os itens (e o gasto) de novo."""
+        import threading
+        nota = xml(("CAFE TORRADO 500G", "7891000100103"), ("LEITE 1L", ""), ("SAL 1KG", ""))
+        self.pedir(S.r_nfce_ler, {"conteudo": nota})
+        cafe, leite = ({"nome": n, "nome_original": o, "destino": "consumivel"} for n, o in (("Café", "CAFE TORRADO 500G"), ("Leite", "LEITE 1L")))
+        n, saiu = len(self.store.data["items"]), []
+
+        def toca():
+            try:
+                self.salvar(cafe, leite, ja=0, gerencia={"ativo": True, "valor": 30})
+                saiu.append("entrou")
+            except S.ApiError as e:
+                saiu.append((e.status, e.msg))
+        with mock.patch.object(S, "correria_chrome_chamar", return_value={"texto": "ok"}) as lanca:
+            ts = [threading.Thread(target=toca) for _ in range(4)]
+            [t.start() for t in ts], [t.join() for t in ts]
+        ja_foi = (409, "Esta nota já entrou por outro aparelho. Abra a nota de novo para ver o que falta.")
+        self.assertEqual((sorted(saiu, key=str), len(self.store.data["items"]) - n, lanca.call_count), ([ja_foi] * 3 + ["entrou"], 2, 1))
+        em = self.pedir(S.r_nfce_ler, {"conteudo": nota})["nota"]["lancado_inventario"]["em"]
+        self.assertEqual(self.salvar({"nome": "Sal", "nome_original": "SAL 1KG", "destino": "consumivel"}, ja=0)["consumiveis"], 1, "o que faltava entra, mesmo da tela de antes")
+        self.assertEqual(self.salvar(cafe, ja=em + 60)["consumiveis"], 1, "quem abriu a nota de novo e quis pôr outra vez, põe")
+        self.assertEqual(self.salvar(cafe)["consumiveis"], 1, "a tela de uma versão de antes")
+
     def test_a_nota_sabe_o_que_ja_entrou(self):
         self.pedir(S.r_nfce_ler, {"conteudo": xml(("CAFE TORRADO 500G", "7891000100103"), ("LEITE 1L", ""), ("SAL 1KG", ""))})
         self.salvar({"nome": "Café", "nome_original": "CAFE TORRADO 500G", "destino": "consumivel"})

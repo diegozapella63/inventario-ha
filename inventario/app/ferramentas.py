@@ -608,7 +608,8 @@ FERRAMENTAS = [
      "entrada": _obj({})},
 ]
 # 1.117.0: o agora, para o Agora do CorrerIA
-AGORA_MAX = 40  # 1.226.1: eram 8, e o CorrerIA, que mostra só o que é de cada quadro, dizia que não havia garantia vencendo
+AGORA_MAX = 40  # 1.226.1: eram 8, e o CorrerIA, que mostra só o que é de cada quadro, dizia que não havia garantia vencendo. 1.226.2: de
+# cada tipo (40 consumíveis acabando escondiam a garantia de novo)
 AGORA_ACABA = 7
 AGORA_GARANTIA = 30
 AGORA_NOVAS = AGORA_NOTAS = 4  # 1.215.0: as linhas das novidades por ler e das notas por lançar, além das AGORA_MAX dos outros
@@ -1031,6 +1032,11 @@ def _agora(srv) -> str:
             if n is not None and 0 <= n <= AGORA_GARANTIA:
                 itens.append((n, {"texto": nome, "detalhe": "garantia " + _dias_txt(n, "acabou", "acaba"), **({"tom": "hoje"} if n == 0 else {}), "tipo": "garantia"}))
     itens.sort(key=lambda x: x[0])
+    conta, cabem = {}, []
+    for _, linha in itens:
+        conta[linha["tipo"]] = conta.get(linha["tipo"], 0) + 1
+        if conta[linha["tipo"]] <= AGORA_MAX:
+            cabem.append(linha)
     notas = srv.notas_por_lancar()
     papel = [{"texto": n["emitente"][:90], "detalhe": " · ".join(x for x in (
         "falta lançar o gasto no GerencIA" if n.get("falta_gasto") else "nota por lançar", n["data"],
@@ -1038,7 +1044,7 @@ def _agora(srv) -> str:
     novas = srv.novas_por_ler()
     ler = [{"texto": n["nome"][:90], "detalhe": n["titulo"][:90] if n.get("recall") else f"novidade: {n['titulo'][:80]}",
             **({"tom": "atrasado"} if n.get("recall") else {}), "tipo": "recall" if n.get("recall") else "novidade"} for n in novas[:AGORA_NOVAS]]
-    return _json({"linhas": [x for x in ler if x["tipo"] == "recall"] + [x[1] for x in itens[:AGORA_MAX]] + papel + [x for x in ler if x["tipo"] == "novidade"],
+    return _json({"linhas": [x for x in ler if x["tipo"] == "recall"] + cabem + papel + [x for x in ler if x["tipo"] == "novidade"],
                   "total": len(itens) + len(notas) + len(novas), **({"notas_por_lancar": len(notas)} if notas else {}),
                   **({"novidades_para_ler": len(novas)} if novas else {})})
 

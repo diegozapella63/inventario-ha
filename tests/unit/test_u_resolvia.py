@@ -175,6 +175,109 @@ class TarefasNoResolvia(UnitBase):
         S.r_erase(mock.Mock(read_body=lambda: {"confirm": True}), {})
         self.assertEqual((self.falta(), S.ligar_de_novo()), ([], 0))
 
+    def edita_la(self, chave, itens=None, prazo=None, lista="todo.mercado"):
+        """Alguém mudou a tarefa no ResolvIA."""
+        self.recebe("x", {"tarefa": chave, "entity_id": lista, "equipamento": S._do_resolvia(lista, chave)[0] if itens is None else itens, "prazo": prazo})
+
+    def test_1_226_2_a_ligacao_que_o_resolvia_nao_aceita_nao_volta_para_sempre(self):
+        """O ResolvIA recebe, regrava o arquivo e não guarda a ligação: a conta de vezes recomeçava a cada arquivo, por 30 dias."""
+        self.resolvia()
+        vezes = []
+
+        def recusa(tipo, d):
+            vezes.append(d["tarefa"])
+            quando = os.path.getmtime(self.arq) + 1
+            os.utime(self.arq, (quando, quando))
+        self.ha.ao_evento = recusa
+        r = S.resolvia_nova({"item": self.it["id"], "lista": "todo.casa", "tarefa": "Limpar os vidros"})
+        self.assertFalse(r["ligada"])
+        faltam = [S.ligar_de_novo() for _ in range(S.LIGAR_VEZES + 4)]
+        self.assertEqual((faltam[0], faltam[-1], self.falta()), (1, 0, []))
+        self.assertEqual(len(vezes), S.LIGAR_VEZES + 1, "a da criação e mais cinco")
+
+    def test_1_226_2_o_que_mudaram_no_resolvia_depois_fica(self):
+        outro, terceiro = [i["id"] for i in self.store.data["items"] if i.get("room") and i["id"] != self.it["id"]][:2]
+        nova = {"lista": "todo.mercado", "tarefa": "Trocar o filtro", "item": self.it["id"], "prazo": "2026-12-30"}
+        self.resolvia(listas=[self.LISTA_APP])
+        self.ha.ao_evento = None  # fechado
+        S.resolvia_nova(nova)
+        self.edita_la("trocar o filtro", outro, "2027-01-15")  # ele abriu, e a pessoa escolheu outro item e outro dia
+        self.assertEqual((S.resolvia_tarefas(self.it["id"]), [t["prazo"] for t in S.resolvia_tarefas(outro)]), ([], ["2027-01-15"]), "a ficha já diz o de lá")
+        self.ha.ao_evento = self.recebe
+        self.assertEqual((S.ligar_de_novo(), S._do_resolvia("todo.mercado", "trocar o filtro")), (0, ([outro], "2027-01-15")))
+        # só o prazo mudou lá: o item vai, e o prazo fica o de lá
+        self.ha.ao_evento = None
+        S.resolvia_nova({**nova, "tarefa": "Lavar o carro"})
+        self.recebe("x", {"tarefa": "lavar o carro", "entity_id": "todo.mercado", "equipamento": [], "prazo": "2027-02-01"})
+        self.ha.ao_evento = self.recebe
+        self.assertEqual((S.ligar_de_novo(), S._do_resolvia("todo.mercado", "lavar o carro")), (0, ([self.it["id"]], "2027-02-01")))
+        self.assertNotIn("prazo", self.ha.events[-1][1])
+        # o Juntar (a ligação de antes trocada por outra), e a pessoa muda a tarefa antes da volta seguinte
+        self.ha.ao_evento = None
+        self.assertFalse(S._ligar_tarefas([("todo.mercado", "lavar o carro", [outro])]))
+        self.edita_la("lavar o carro", terceiro)
+        self.ha.ao_evento = self.recebe
+        self.assertEqual((S.ligar_de_novo(), S._do_resolvia("todo.mercado", "lavar o carro")[0]), (0, [terceiro]))
+        # duas mudanças daqui seguidas: o que a primeira já pôs lá não é uma mudança de ninguém
+        self.ha.ao_evento = None
+        S._ligar_tarefas([("todo.mercado", "lavar o carro", [outro])])
+        S._ligar_tarefas([("todo.mercado", "lavar o carro", [self.it["id"]])])
+        self.edita_la("lavar o carro", outro)
+        self.ha.ao_evento = self.recebe
+        self.assertEqual((S.ligar_de_novo(), S._do_resolvia("todo.mercado", "lavar o carro")[0]), (0, [self.it["id"]]))
+
+    def test_1_226_2_o_resolvia_abrindo_nao_conta_como_mudanca(self):
+        """Nos primeiros segundos ele grava o arquivo sem os equipamentos: não é alguém que tirou o item."""
+        self.resolvia(tarefas={"todo.casa": {"varrer": "velho"}})
+        self.ha.ao_evento = None
+        S._ligar_tarefas([("todo.casa", "varrer", [self.it["id"]])])
+        self.resolvia(equipamentos=False, quando=2000)
+        self.assertEqual((S.ligar_de_novo(), len(self.falta())), (1, 1))
+        self.resolvia(tarefas={"todo.casa": {"varrer": "velho"}}, quando=3000)
+        self.ha.ao_evento = self.recebe
+        self.assertEqual((S.ligar_de_novo(), S._do_resolvia("todo.casa", "varrer")[0]), (0, [self.it["id"]]))
+
+    def test_1_226_2_uma_lista_que_nao_responde_nao_segura_as_outras(self):
+        self.resolvia(listas=[self.LISTA_APP, {"id": "todo.casa", "nome": "Casa", "prazo": True}])
+        self.ha.ao_evento = None
+        S.resolvia_nova({"item": self.it["id"], "lista": "todo.mercado", "tarefa": "Lavar o carro", "prazo": "2026-11-20"})
+        S.resolvia_nova({"item": self.it["id"], "lista": "todo.casa", "tarefa": "Varrer"})
+        self.ha.ao_evento = self.recebe
+        de_verdade = S._abertas
+
+        def abertas(eid):
+            if eid == "todo.mercado":
+                raise S.erro_tecnico(502, S.HA_RECUSOU, "500: x")
+            return de_verdade(eid)
+        with mock.patch.object(S, "_abertas", abertas):
+            self.assertEqual((S.ligar_de_novo(), self.falta()), (1, [("todo.mercado", "lavar o carro", self.it["id"])]), "a da lista fora do ar espera")
+            self.assertApiError(502, S.resolvia_tarefas, self.it["id"])
+            self.ha.states = [x for x in self.ha.states if x["entity_id"] != "todo.mercado"]  # apagada no Home Assistant
+            self.assertEqual([t["tarefa"] for t in S.resolvia_tarefas(self.it["id"])], ["Varrer"], "a ficha segue com as outras")
+            self.assertEqual((S.ligar_de_novo(), self.falta()), (0, []))
+        with mock.patch.object(S, "ha_request", side_effect=S.erro_tecnico(504, S.HA_MUDO, "sem rede")):
+            self.assertFalse(S._sem_a_lista("todo.mercado"), "sem o Home Assistant, não se sabe")
+        self.assertFalse(S._sem_a_lista("todo.casa"))
+
+    def test_1_226_2_a_tarefa_nova_nao_herda_o_prazo_da_de_antes(self):
+        self.resolvia(listas=[self.LISTA_APP])
+        self.ha.ao_evento = None
+        nova = {"item": self.it["id"], "lista": "todo.mercado", "tarefa": "Trocar o filtro"}
+        S.resolvia_nova({**nova, "prazo": "2026-12-30"})
+        self.ha.todo_items["todo.mercado"][0]["status"] = "completed"
+        self.assertFalse(S.resolvia_nova(nova)["ja_existia"])
+        self.assertEqual([t["prazo"] for t in S.resolvia_tarefas(self.it["id"])], [""])
+        self.ha.ao_evento = self.recebe
+        self.assertEqual((S.ligar_de_novo(), S._do_resolvia("todo.mercado", "trocar o filtro")), (0, ([self.it["id"]], "")))
+
+    def test_1_226_2_o_limite_de_itens_de_uma_tarefa(self):
+        dez = [f"x-{n:03d}" for n in range(10)]
+        self.resolvia(tarefas={"todo.casa": {"limpar os vidros": dez, "varrer": [*dez[:9], self.it["id"]]}})
+        self.ha.todo_items["todo.casa"] = [{"summary": n, "uid": n, "status": "needs_action"} for n in ("Limpar os vidros", "Varrer")]
+        self.assertApiError(409, S.resolvia_nova, {"item": self.it["id"], "lista": "todo.casa", "tarefa": "limpar os vidros"}, msg_part="já tem 10 itens")
+        self.assertEqual((self.falta(), self.ha.events), ([], []))
+        self.assertTrue(S.resolvia_nova({"item": self.it["id"], "lista": "todo.casa", "tarefa": "Varrer"})["ligada"], "o item já é um dos dez")
+
     def test_1_226_1_o_laco_nao_para_com_um_erro(self):
         voltas = []
 

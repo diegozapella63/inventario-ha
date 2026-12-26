@@ -220,11 +220,11 @@ class ACompraNoEconomIA(Base):
     def test_o_que_nao_se_desfaz(self):
         it, com = self.velha(), self.velha("Leite", dur=30)
         self.chama(S.r_integracao_comprado, nome="Protetor")
-        S.EMBALAGENS[it["id"]] = (dia(-1), *S.EMBALAGENS[it["id"]][1:])
+        S._guarda_compra(it["id"], dict(S._compras_do_economia()[it["id"]], dia=dia(-1)))
         r = self.chama(S.r_integracao_desfazer, nome="Protetor", dura_ate="")
         self.assertEqual((r["ok"], self.como(it)), (False, {}), "a compra de ontem")
         self.chama(S.r_integracao_comprado, nome="Leite")
-        S.EMBALAGENS.clear()  # o app reiniciou entre a compra e o Desfazer
+        S.write_json_atomic(S.COMPRAS_ECO_ARQ, ["torto"])  # sem o que ele era (o arquivo estragado, ou uma compra de antes da 1.226.2)
         self.assertFalse(self.chama(S.r_integracao_desfazer, nome="Leite", dura_ate="")["ok"], "o que tem duração volta só com a data de antes")
         r = self.chama(S.r_integracao_desfazer, nome="Leite", dura_ate=dia(3))
         self.assertEqual((r["ok"], r["dura_ate"], self.item(com["id"]).get("lote")), (True, dia(3), None))
@@ -232,6 +232,47 @@ class ACompraNoEconomIA(Base):
             with self.assertRaises(S.ApiError):
                 self.chama(S.r_integracao_desfazer, nome="Leite", dura_ate=ruim)
 
+
+    def test_o_desfazer_que_esperou_o_app_abrir(self):
+        """1.226.2: comprou no EconomIA, o InventarIA fechou e a pessoa desfez: o Desfazer chega depois de ele abrir de novo. O que o
+        consumível era fica no disco: antes, a validade e o lote da embalagem antiga se perdiam."""
+        it = self.velha()
+        antes = self.como(it)
+        self.chama(S.r_integracao_comprado, nome="Protetor")
+        self.assertEqual(S.read_json(S.COMPRAS_ECO_ARQ)[it["id"]]["dia"], HOJE)
+        with mock.patch.object(S, "now_iso", lambda: f"{dia(2)}T08:00:00-03:00"), mock.patch.object(S, "news_today", lambda: S.date.fromisoformat(dia(2))):
+            self.assertFalse(self.chama(S.r_integracao_desfazer, nome="Protetor", dura_ate="")["ok"], "sem o dia, seria uma compra de hoje")
+            r = self.chama(S.r_integracao_desfazer, nome="Protetor", dura_ate="", em=HOJE)
+        self.assertEqual((r["ok"], self.como(it), S.read_json(S.COMPRAS_ECO_ARQ)), (True, antes, {}))
+        self.chama(S.r_integracao_comprado, nome="Protetor")
+        with mock.patch.object(S, "news_today", lambda: S.date.fromisoformat(dia(8))):
+            self.assertEqual(S._compras_do_economia(), {}, "passados 7 dias, ela não se desfaz mais")
+        with mock.patch.object(S, "write_json_atomic", side_effect=OSError("disco cheio")):
+            S._guarda_compra(it["id"])  # a compra não falha por isso
+
+    def test_a_mesma_compra_mandada_de_novo(self):
+        """O EconomIA ficou sem a resposta e manda de novo: a validade nova que a Ana leu no meio fica, e o Desfazer ainda volta ao de antes."""
+        it = self.velha(dur=40)
+        antes = self.como(it)
+        self.chama(S.r_integracao_comprado, nome="Protetor")
+        self.chama(S.r_integracao_comprado, nome="Protetor")
+        self.assertTrue(self.chama(S.r_integracao_desfazer, nome="Protetor", dura_ate=dia(9), se_chegou=True)["ok"])
+        self.assertEqual(self.como(it), antes)
+        self.chama(S.r_integracao_comprado, nome="Protetor")
+        self.muda(it, validade=dia(300), lote="N1")
+        self.assertEqual((self.chama(S.r_integracao_comprado, nome="Protetor")["duracao_dias"], self.item(it["id"])["lote"]), (40, "N1"))
+
+    def test_o_desfazer_da_compra_que_talvez_nem_chegou(self):
+        """1.226.2: se_chegou: só desfaz a compra do EconomIA; a que a Ana anotou aqui no mesmo dia fica."""
+        it = self.velha(dur=40)
+        self.muda(it, _comprado=True)
+        ana = self.como(it)
+        pedido = {"nome": "Protetor", "dura_ate": dia(3), "se_chegou": True}
+        self.assertEqual((self.chama(S.r_integracao_desfazer, **pedido)["ok"], self.como(it)), (False, ana))
+        with mock.patch.object(S, "now_iso", lambda: f"{HOJE}T18:00:00-03:00"):
+            self.chama(S.r_integracao_comprado, nome="Protetor")
+            self.assertNotEqual(self.como(it), ana)
+            self.assertEqual((self.chama(S.r_integracao_desfazer, **pedido)["ok"], self.como(it)), (True, ana))
 
     def test_volta_ao_que_alguem_anotou_aqui_um_instante_antes(self):
         """1.226.1: o Dura até que o EconomIA manda é o da última leitura dele; a compra da Ana, anotada aqui depois, sumia."""

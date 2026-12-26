@@ -457,6 +457,11 @@ class NaFerramenta(ComNovas):
         with mock.patch.object(S, "warranty_days", lambda it: 5 if it["id"] == TV else None):
             r = self.agora()
         self.assertIn({"texto": tv["name"], "detalhe": "garantia acaba em 5 dias", "tipo": "garantia"}, r["linhas"])
+        for i in range(F.AGORA_MAX):  # 1.226.2: o limite é de cada tipo
+            self.consumivel(f"Sabão {i}", "2026-11-01")
+        with mock.patch.object(S, "warranty_days", lambda it: 5 if it["id"] == TV else None):
+            r = self.agora()
+        self.assertEqual([[x["tipo"] for x in r["linhas"]].count(t) for t in ("consumivel", "garantia")] + [r["total"]], [F.AGORA_MAX, 1, F.AGORA_MAX + 13])
 
     def test_muitas_novidades_nao_tiram_o_lugar_dos_outros(self):
         for i in range(F.AGORA_MAX + 1):

@@ -150,6 +150,19 @@ async def body(r, p):
     await pg.evaluate("ordem({novo: 'fechar'})")
     await pg.wait_for_function("() => msgs.some((m) => m.novo === 'fechou')")
 
+    # 1.226.2: com a IA fora do ar, a janela diz o motivo (o aviso fechava junto com ela)
+    async def sem_ia(rota):
+        await rota.fulfill(status=200, content_type="application/json", body='{"ready": false, "reason": "gone", "gone": "O CorrerIA não respondeu.", "entities": []}')
+    await ctx.route("**/api/ai/status*", sem_ia)
+    q = await abrir("catalog")
+    r.eq(([m["novo"] for m in await msgs()], (await q.text_content("dialog[open] .dlg-h h2")).strip(), (await q.text_content("dialog[open] .dlg-b")).strip(),
+          [x.strip() for x in await q.locator("dialog[open] .dlg-f .btn").all_text_contents()]),
+         (["pronto"], "Leitura por IA", "O CorrerIA não respondeu.", ["Entendi"]), "1.226.2: a IA fora do ar é dita na janela")
+    await r.shot(pg, "janela-sem-ia")
+    await q.click("dialog[open] .dlg-f .btn")
+    await pg.wait_for_function("() => msgs.some((m) => m.novo === 'fechou')")
+    await ctx.unroute("**/api/ai/status*", sem_ia)
+
     # -- o cômodo, e os tipos que o app não tem ou que estão desligados
     q = await abrir("comodo")
     r.eq((await q.text_content("dialog[open] .dlg-h h2")).strip(), "Novo cômodo", "Novo cômodo")

@@ -442,6 +442,12 @@ class OQueSeGuardaPeloId(Base):
 class NosOutrosApps(Base):
     """1.226.1: quem ficou responde também pelos nomes e pelos ids de quem entrou nele, e um consumível, pelos nomes que já teve."""
 
+    def muda(self, it, **b):
+        """Mudar um item que já tinha o nome dele há mais de um dia."""
+        self.store.nome_desde.pop(it["id"], None)
+        self.store.item(it["id"])["createdAt"] = "2026-01-05T09:00:00-03:00"
+        return self.store.update_item(it["id"], b, "Ana")
+
     def le_de_la(self, rota):
         h = mock.Mock()
         rota(h, {})
@@ -449,7 +455,7 @@ class NosOutrosApps(Base):
 
     def test_o_nome_de_antes_de_um_consumivel(self):
         esponja, sal = self.consumiveis("Esponja de aço", "Sal")
-        muda = lambda it, **b: self.store.update_item(it["id"], b, "Ana")  # noqa: E731
+        muda = self.muda
         muda(esponja, name="Palha")
         muda(esponja, name="palha")
         muda(esponja, name="Palha de aço")
@@ -464,9 +470,21 @@ class NosOutrosApps(Base):
         por = {c["nome"]: c.get("tambem") for c in self.le_de_la(S.r_integracao_consumiveis)["consumiveis"]}
         self.assertEqual((por["Esponja de aço"], por["Palha de aço"]), (["palha"], ["Sal"]), "sem o nome que outro usa hoje")
 
+    def test_1_226_2_o_nome_errado_ja_corrigido_nao_vale(self):
+        """O nome que durou menos de um dia era um engano: a ficha do detergente dizia que ele estava na lista quando era o sabão."""
+        it = self.consumiveis("Detergente")[0]
+        self.muda(it, name="Sabão em pó")
+        self.store.update_item(it["id"], {"name": "Detergente"}, "Ana")
+        self.assertEqual(self.item(it["id"])["oldNames"], [])
+        novo = self.consumiveis("Sabao")[0]
+        self.store.update_item(novo["id"], {"name": "Detergente de coco"}, "Ana")
+        self.assertEqual(self.item(novo["id"])["oldNames"], [], "o nome errado ao cadastrar")
+        for torta in (None, "", "ontem", "2026-01-05T09:00:00"):
+            self.assertFalse(S.com_menos_de_um_dia(torta))
+
     def test_quem_foi_juntado(self):
         fica, sai = self.consumiveis("Pilha AA", "Pilhas alcalinas")
-        self.store.update_item(sai["id"], {"name": "Pilhas comuns"}, "Ana")
+        self.muda(sai, name="Pilhas comuns")
         S.juntar_itens(fica["id"], [fica["id"], sai["id"]])
         por = {c["nome"]: c for c in self.le_de_la(S.r_integracao_consumiveis)["consumiveis"]}
         self.assertEqual(por["Pilha AA"]["tambem"], ["Pilhas alcalinas", "Pilhas comuns"])
@@ -490,7 +508,7 @@ class NosOutrosApps(Base):
         S._junto_do_arquivo(i)
         self.assertEqual(i, {"name": "Sal"})
         mel = self.consumiveis("Mel")[0]
-        self.store.update_item(mel["id"], {"name": "Mel de flores"}, "Ana")
+        self.muda(mel, name="Mel de flores")
         antes = dict(self.item(mel["id"]))
         self.store.delete_item(mel["id"])
         self.assertEqual(self.store.create_items([antes], "Ana", restore=True)[0]["oldNames"], ["Mel"], "o Desfazer do Apagar")
