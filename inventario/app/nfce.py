@@ -86,12 +86,11 @@ PREPOSICOES = {"de", "da", "do", "das", "dos", "e", "em", "com", "sem", "para", 
 UNIDADES_DISCRETAS = {"UN", "UND", "UNID", "CX", "PC", "PÇ", "PCT", "FR", "LT", "GF", "FD", "DZ", "PT", "EMB", "BD", "SC"}
 URL_NOTA_RE = re.compile(r"(nfce|nfe|sefaz|sef\.|fazenda\.|sat\.sef|svrs|dfe\.|sefin|sefa\.|danfe)", re.I)
 
-EAN_FONTES = (
-    ("Open Food Facts", "https://world.openfoodfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags,image_front_url,image_url"),
-    ("Open Beauty Facts", "https://world.openbeautyfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags,image_front_url,image_url"),
-    ("Open Products Facts", "https://world.openproductsfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags,image_front_url,image_url"),
-    ("Open Pet Food Facts", "https://world.openpetfoodfacts.org/api/v2/product/{ean}.json?fields=product_name,product_name_pt,brands,quantity,categories_tags,image_front_url,image_url"),
-)
+# 1.228.1: a API v3 das bases abertas (a v2 está marcada como antiga). Com product_type=all, um pedido só procura nas quatro:
+# o Open Food Facts responde ou manda para a base certa, e o product_type diz qual foi. A versão fica presa na 3.6.
+EAN_API = ("https://world.openfoodfacts.org/api/v3.6/product/{ean}?product_type=all&fields=product_type,product_name,"
+           "product_name_pt,brands,quantity,categories_tags,image_front_url,image_url")
+EAN_BASES = {"food": "Open Food Facts", "beauty": "Open Beauty Facts", "product": "Open Products Facts", "petfood": "Open Pet Food Facts"}
 # 1.212.0 (o dono: "Ler NFCe ver se tem como pegar imagem do produto"): a NFC-e não traz foto; as bases abertas e a SI5
 # Global trazem o endereço de uma, pelo código de barras. Só https, até 400 letras.
 IMG_URL_RE = re.compile(r"^https://[^\s\"'<>]{8,392}$")
@@ -887,6 +886,27 @@ def _montar_nome_ean(prod):
     return " ".join(partes)[:140]
 
 
+def _produto_aberto(cod, fn, timeout):
+    """O produto nas bases abertas ({} se não está lá, com a internet fora ou com a resposta estragada). O código que não
+    existe vem como 404; o 429 (muitos pedidos) e o 503 ganham mais uma tentativa."""
+    req = urllib.request.Request(EAN_API.format(ean=cod), headers={
+        "User-Agent": "InventarIA-HA/1.0 (https://github.com/diegozapella63/inventario-ha)", "Accept": "application/json"})
+    for tent in range(2):
+        try:
+            with fn(req, timeout=timeout) as r:
+                dado = json.loads(r.read().decode("utf-8", "replace") or "{}")
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 503) and tent == 0:
+                time.sleep(0.7)
+                continue
+            return {}
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, TimeoutError):
+            return {}
+        prod = dado.get("product") if isinstance(dado, dict) and str(dado.get("status") or "").startswith("success") else None
+        return prod if isinstance(prod, dict) else {}
+    return {}
+
+
 def consultar_ean(ean, abrir=None, timeout=6, si5_fn=None):
     """Consulta um código EAN/GTIN: tenta primeiro as bases abertas ilimitadas (Open Food/Beauty/Products/Pet Facts)
     e só consome a cota diária da SI5 Global (30/dia) nos produtos não encontrados.
@@ -894,29 +914,10 @@ def consultar_ean(ean, abrir=None, timeout=6, si5_fn=None):
     cod = ean_valido(ean)
     if not cod:
         return None
-    fn = abrir or urllib.request.urlopen
-    for fonte, modelo in EAN_FONTES:
-        url = modelo.format(ean=cod)
-        req = urllib.request.Request(url, headers={"User-Agent": "InventarIA-HA/1.0 (https://github.com/diegozapella63/inventario-ha)"})
-        dado = None
-        for tent in range(2):
-            try:
-                with fn(req, timeout=timeout) as r:
-                    dado = json.loads(r.read().decode("utf-8", "replace") or "{}")
-                break
-            except urllib.error.HTTPError as e:
-                if e.code in (429, 503) and tent == 0:
-                    time.sleep(0.7)
-                    continue
-                break
-            except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError, TimeoutError):
-                break
-        if not isinstance(dado, dict) or dado.get("status") != 1 or not isinstance(dado.get("product"), dict):
-            continue
-        prod = dado["product"]
-        nome = _montar_nome_ean(prod)
-        if not nome:
-            continue
+    prod = _produto_aberto(cod, abrir or urllib.request.urlopen, timeout)
+    nome = _montar_nome_ean(prod)
+    if nome:
+        fonte = EAN_BASES.get(str(prod.get("product_type") or "food"), "Open Food Facts")
         return {
             "nome": nome,
             "marca": " ".join(str(prod.get("brands") or "").split(",")[0].split())[:60],

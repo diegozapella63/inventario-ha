@@ -1,5 +1,9 @@
 # Mudanças
 
+## 1.228.1
+
+- **Código de barras**: a busca do nome e da foto do produto usa a versão nova do Open Food Facts e das bases irmãs (higiene, casa e pets). Um pedido só procura nas quatro, e o produto aparece mais rápido.
+
 ## 1.228.0
 
 - **A nota fiscal marca a lista de compras**: depois do **Adicionar**, a janela mostra os itens da lista do EconomIA que estão na nota. Confira e toque em **Marcar como comprados**: o EconomIA guarda o preço, a loja e o dia, e a Reposição recomeça.

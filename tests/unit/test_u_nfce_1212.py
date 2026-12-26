@@ -71,7 +71,7 @@ class TestRegras(unittest.TestCase):
     def test_foto_pelas_bases_abertas_e_cache(self):
         def abrir(req, timeout=4):
             self.assertIn("image_front_url", req.full_url)
-            return _Resp(json.dumps({"status": 1, "product": {"product_name_pt": "Café de Exemplo", "brands": "Marca X",
+            return _Resp(json.dumps({"status": "success", "product": {"product_name_pt": "Café de Exemplo", "brands": "Marca X",
                                                                "image_front_url": "https://images.exemplo.org/cafe.jpg"}}).encode())
         with tempfile.TemporaryDirectory() as tmp:
             cache = os.path.join(tmp, "ean.json")

@@ -176,8 +176,9 @@ class TestNfceEan(unittest.TestCase):
         def abrir_fake(req, timeout=4):
             chamadas.append(req.full_url)
             return _RespFalsa(json.dumps({
-                "status": 1,
+                "status": "success",
                 "product": {
+                    "product_type": "food",
                     "product_name_pt": "Café Torrado e Moído Tradicional",
                     "brands": "Marca Exemplo",
                     "quantity": "500 g",
@@ -339,8 +340,8 @@ class TestNfceServidor(UnitBase):
         self.assertTrue(h_ab4.data["nota"]["itens"][0]["ean_achado"])
 
     def test_si5_global_e_open_products_pet_facts(self):
-        # Open Products Facts e Open Pet Food Facts estao em EAN_FONTES
-        nomes_fontes = [f[0] for f in nfce.EAN_FONTES]
+        # Open Products Facts e Open Pet Food Facts estao em EAN_BASES
+        nomes_fontes = list(nfce.EAN_BASES.values())
         self.assertIn("Open Products Facts", nomes_fontes)
         self.assertIn("Open Pet Food Facts", nomes_fontes)
         self.assertEqual(nfce._categoria_off([], "Open Pet Food Facts"), "c-pets")

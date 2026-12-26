@@ -316,18 +316,31 @@ class TestBasesAbertas(unittest.TestCase):
 
     def test_consultar_ean_passa_pelas_bases_e_pela_si5(self):
         self.assertIsNone(nfce.consultar_ean("123"))
-        prod = {"status": 1, "product": {"product_name": "Shampoo Exemplo", "brands": "Marca Exemplo", "quantity": "300 ml"}}
-        # a 1ª base não acha, a 2ª dá 429 e acha na nova tentativa
-        abrir = _abrir_que({"status": 0}, _erro_http(429), prod)
+        # 1.228.1: um pedido só, na v3 (product_type=all); o 429 ganha mais uma tentativa
+        prod = {"status": "success", "product": {"product_type": "beauty", "product_name": "Shampoo Exemplo", "brands": "Marca Exemplo", "quantity": "300 ml"}}
+        abrir = _abrir_que(_erro_http(429), prod)
         with mock.patch.object(nfce.time, "sleep") as dorme:
             r = nfce.consultar_ean(EAN13, abrir=abrir)
         dorme.assert_called_once()
         self.assertEqual((r["fonte"], r["categoria"], r["nome"]), ("Open Beauty Facts", "c-higiene", "Shampoo Exemplo Marca Exemplo 300 ml"))
-        # erro 500, sem rede, JSON estragado e um produto sem nome: nenhuma base acha; a SI5 acha
-        si5 = mock.Mock(return_value={"nome": "Produto Exemplo", "fonte": "SI5 Global"})
-        abrir = _abrir_que(_erro_http(500), urllib.error.URLError("x"), b"{", {"status": 1, "product": {"brands": "X"}})
-        self.assertEqual(nfce.consultar_ean(EAN13, abrir=abrir, si5_fn=si5), {"nome": "Produto Exemplo", "fonte": "SI5 Global"})
-        si5.assert_called_once_with(EAN13)
+        self.assertEqual(len(abrir.chamadas), 2)
+        self.assertTrue(abrir.chamadas[0].startswith(f"https://world.openfoodfacts.org/api/v3.6/product/{EAN13}?product_type=all&fields=product_type,"))
+        for tipo, fonte in (("petfood", "Open Pet Food Facts"), ("product", "Open Products Facts"), ("food", "Open Food Facts"), ("novo", "Open Food Facts"), (None, "Open Food Facts")):
+            p = {"status": "success_with_warnings", "product": {"product_type": tipo, "product_name": "Produto Exemplo"}}
+            self.assertEqual(nfce.consultar_ean(EAN13, abrir=_abrir_que(p))["fonte"], fonte)
+        # o código que não existe (404), erro 500, sem rede, JSON estragado, falha dita na resposta e um produto sem nome: a SI5 acha
+        achou = {"nome": "Produto Exemplo", "fonte": "SI5 Global"}
+        for ruim in (_erro_http(404), _erro_http(500), urllib.error.URLError("x"), b"{", b"[]", {"status": "failure", "product": {"product_name": "X"}},
+                     {"status": "success", "product": {"brands": "X"}}, {"status": "success", "product": None}):
+            si5 = mock.Mock(return_value=dict(achou))
+            abrir = _abrir_que(ruim)
+            self.assertEqual(nfce.consultar_ean(EAN13, abrir=abrir, si5_fn=si5), achou)
+            self.assertEqual(len(abrir.chamadas), 1)
+            si5.assert_called_once_with(EAN13)
+        with mock.patch.object(nfce.time, "sleep"):
+            abrir = _abrir_que(_erro_http(503), _erro_http(503))
+            self.assertIsNone(nfce.consultar_ean(EAN13, abrir=abrir), "duas vezes fora do ar: para")
+        self.assertEqual(len(abrir.chamadas), 2)
         self.assertIsNone(nfce.consultar_ean(EAN13, abrir=_abrir_que(), si5_fn=mock.Mock(side_effect=nfce.SI5Error(429, "cota"))))
         self.assertIsNone(nfce.consultar_ean(EAN13, abrir=_abrir_que(), si5_fn=lambda c: {"nome": ""}))
         self.assertIsNone(nfce.consultar_ean(EAN13, abrir=_abrir_que()))
